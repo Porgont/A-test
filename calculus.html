@@ -4,29 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#eeefe8">
 <title>微积分已拆成三页 · 蒲瓜的计算器</title>
 <style>
-body{margin:0;padding:32px 16px;background:#f2f2f7;color:#101014;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-.wrap{max-width:640px;margin:0 auto}
-h1{font-size:21px;margin:0 0 8px}
-p{color:#8a8a92;font-size:13px;line-height:1.7;margin:0 0 18px}
-a.pick{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:12px;border-radius:16px;background:#fff;color:#101014;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(0,0,0,.05)}
-a.pick b{font-size:16px}
-a.pick span.ic{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#0a84ff,#5e5ce6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-style:italic;font-weight:700;flex:0 0 auto}
-a.pick i{display:block;font-style:normal;font-size:12.5px;color:#8a8a92;margin-top:4px}
-a.pick em{margin-left:auto;font-style:normal;color:#8a8a92}
-.foot{font-size:12px;color:#8a8a92;text-align:center;margin-top:20px}
-.foot a{color:#0a84ff}
+body{margin:0;padding:32px 16px;background:#eeefe8;color:#1c251f;font-family:system-ui,"Microsoft YaHei",sans-serif}
+.wrap{max-width:980px;margin:auto}
+.intro{padding:22px;background:#1a211d;color:#f9faf5;border-radius:16px;margin-bottom:16px}
+h1{font-size:clamp(23px,4vw,38px);margin:0 0 8px}
+p{margin:0;font-size:14px;line-height:1.65}
+.routes{display:grid;gap:12px}
+a.pick{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px;background:#fdfdf9;color:inherit;text-decoration:none;border:1px solid #d5dbd1}
+a.pick:is(:hover,:focus-visible){border-color:#88753f}
+a.pick b{font-size:17px}
+.ic{width:42px;height:42px;border-radius:8px;background:#24302a;color:#f4df68;display:grid;place-items:center;font-size:17px;font-weight:700;flex:none}
+a.pick i{display:block;font-style:normal;font-size:13px;color:#535f55;margin-top:4px}
+a.pick em{margin-left:auto;font-style:normal;color:#535f55}
+.foot{font-size:13px;text-align:center;margin-top:18px}
+.foot a{color:#354936}
+@media(min-width:860px){.routes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>微积分已拆成三页</h1>
-  <p>原来的微积分页拆开了，按你要做的事分别打开：</p>
+  <header class="intro">
+    <h1>微积分计算器</h1>
+    <p>请选择极限、微分或积分。</p>
+  </header>
+  <nav class="routes" aria-label="选择微积分工具">
   <a class="pick" href="limits.html"><span class="ic">lim</span><span><b>极限</b><i>存在 / 不存在、左极限、右极限、x→±∞，以及化简判定过程</i></span><em>→</em></a>
   <a class="pick" href="deriv.html"><span class="ic">d/dx</span><span><b>微分</b><i>一阶导、二阶导、切线、泰勒展开</i></span><em>→</em></a>
   <a class="pick" href="integral.html"><span class="ic">∫</span><span><b>积分</b><i>不定积分（原函数）、定积分（精确值或数值）、面积</i></span><em>→</em></a>
+  </nav>
   <p class="foot"><a href="index.html">← 回到首页</a></p>
 </div>
 </body>

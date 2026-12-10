@@ -37,16 +37,16 @@
 /* ==================== 新增皮肤：方舟 / 霓虹 / 终端 ==================== */
 /* 方舟：深黑底、直角、1px 细亮边、亮黄点缀、轻微斜纹（军事科技感） */
 :root[data-skin="ark"]{
-  --bg:#ffffff; --bg-image:repeating-linear-gradient(135deg, rgba(17,17,17,.022) 0 10px, transparent 10px 20px);
-  --fg:#111213; --fg-dim:#6b7280;
-  --card:#ffffff; --card-border:#d5d9de; --card-bw:1px; --radius:2px; --skin-bw:1px;
-  --shadow:0 1px 2px rgba(17,17,17,.05); --track:#f1f3f5;
-  --chip:#f6f7f9; --chip-border:#c9ced4;
-  --chip-on-bg:#ffe600; --chip-on-fg:#111213;
-  --mark:#111213; --mark-fg:#ffe600; --logo-shadow:none;
-  --input-bg:#f4f5f7; --input-border:#111213; --input-bw:1px;
-  --btn-bg:#111213; --btn-fg:#ffffff; --btn-shadow:none;
-  --focus-ring:#ffe600; --accent-line:#111213; --chip-on-shadow:none; --danger:#d92d20; --blur:none;
+  --bg:#eeefe8; --bg-image:none;
+  --fg:#1c251f; --fg-dim:#535f55;
+  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:12px; --skin-bw:1px;
+  --shadow:0 1px 2px #222a210b,0 4px 12px #222a2108; --track:#e8ebe4;
+  --chip:#f4f5ef; --chip-border:#d1d8ce;
+  --chip-on-bg:#f4df68; --chip-on-fg:#242719;
+  --mark:#24302a; --mark-fg:#f4df68; --logo-shadow:none;
+  --input-bg:#f3f5ef; --input-border:#b9c4b9; --input-bw:1px;
+  --btn-bg:#29382f; --btn-fg:#fff; --btn-shadow:none;
+  --focus-ring:#d9bf58; --accent-line:#586c52; --chip-on-shadow:none; --danger:#d92d20; --blur:none;
 }
 /* 霓虹：深紫黑底 + 青/品红辉光 */
 :root[data-skin="neon"]{
@@ -126,32 +126,6 @@ body::before{content:"";position:fixed;inset:0;background-image:var(--bg-image);
   .pdesc{font-size:11px;-webkit-line-clamp:3;line-height:1.55}
   .ptag{font-size:10px;padding:2px 6px}
 }
-/* ===== 动效层 ===== */
-@media (prefers-reduced-motion: no-preference){
-  @keyframes dshRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  @keyframes dshFade{from{opacity:0}to{opacity:1}}
-  @keyframes dshPop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
-  .hero,.toprow,.tabs,.skins,.heroTitle{animation:dshFade .3s ease both}
-  .card,.pick{animation:dshRise .44s cubic-bezier(.22,.9,.3,1) both}
-  .card:nth-of-type(2){animation-delay:.06s}
-  .card:nth-of-type(3){animation-delay:.12s}
-  .card:nth-of-type(4){animation-delay:.18s}
-  .card:nth-of-type(5){animation-delay:.22s}
-  .picks .pick:nth-child(1){animation-delay:.02s}
-  .picks .pick:nth-child(2){animation-delay:.05s}
-  .picks .pick:nth-child(3){animation-delay:.08s}
-  .picks .pick:nth-child(4){animation-delay:.11s}
-  .picks .pick:nth-child(5){animation-delay:.14s}
-  .picks .pick:nth-child(6){animation-delay:.17s}
-  .picks .pick:nth-child(7){animation-delay:.2s}
-  .res,.stepbox,.rgrid,.calclab,.formula,.legend,.msgbox{animation:dshPop .26s ease both}
-  body,.card,.chip,.tabs,.tabs span,.skins button,.pick{transition:background-color .32s ease,color .32s ease,border-color .32s ease}
-  .chip:active,.run:active,.kk:active,.st:active,.skins button:active,.pick:active{transform:scale(.955);transition:transform .09s ease}
-  .chip:hover,.run:hover,.tabs a:hover{transform:translateY(-1px)}
-  html.dsh-leaving body{opacity:0;transform:translateY(-8px);transition:opacity .17s ease,transform .17s ease}
-  .keypad:not([hidden]){animation:dshPop .2s ease both}
-}
-html{scroll-behavior:smooth}
 /* ===== 高级感细节层 ===== */
 /* 1. 排版：更紧的标题字距、抗锯齿、数字等宽 */
 body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
@@ -245,15 +219,60 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   .picks .pick:first-child{grid-column:span 2}
   .picks .pdesc{line-height:1.65}
 }
+/* ===== 界面与过渡 ===== */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
+  :is(button,.tabs a,.pick){transition:transform 130ms ease,border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
+  :is(button,.tabs a,.pick):active{transform:translateY(1px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+.masthead{display:contents}
+:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:16px;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
+:root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
+:root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
+:root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
+:root[data-skin=ark] .masthead :is(.heroSub,.ver,.brandName){color:#c6cec4;letter-spacing:0;opacity:1}
+:root[data-skin=ark] .masthead .ver b{color:#f4df68}
+:root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
+:root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
+:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:9px}
+:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:6px}
+:root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
+:root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
+:root[data-skin=ark] .tabs{background:var(--card);border-radius:12px;padding:5px}
+:root[data-skin=ark] .tabs :is(a,.on){border-radius:8px}
+:root[data-skin=ark] .tabs::after{display:none}
+:root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
+:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:8px}
+:root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
+:root[data-skin=ark] .pick{position:relative}
+:root[data-skin=ark] .pick .plogo{border-radius:8px;font-size:18px;white-space:nowrap}
+:root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
+:root[data-skin=ark] .pick .pdesc{line-height:1.65}
+:root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
+:root[data-skin=ark] .pick:is(:hover,:focus-visible){border-color:#88753f;box-shadow:0 5px 16px #222a211a;transform:none}
+:root[data-skin=ark] .tabs a:hover{background:var(--track)}
+@media(min-width:1000px){
+  .wrap:not(.hitcounter)>.masthead{grid-column:1/-1}
+  .masthead>.hero{grid-column:1}
+  .masthead>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;gap:18px;margin:0}
+  :root[data-skin=ark] .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 26px}
+  :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
+  :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 
+  <div class="masthead">
   <div class="hero">
     <h1 class="heroTitle">蒲瓜的计算器</h1>
     <p class="heroSub">由 Deepseek 制作</p>
-    <p class="ver">版本 <b>V2.19</b>　·　更新于 2026-12-10 15:41</p>
+    <p class="ver">版本 <b>V2.20</b>　·　更新于 2026-12-10 15:52</p>
   </div>
 
   <div class="toprow">
@@ -268,6 +287,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 
       <button data-skin-set="mono">终端</button>
     </div>
+  </div>
   </div>
 
   <nav class="tabs" aria-label="页面切换">
@@ -286,7 +306,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo">Σ</span>
     <span class="pbody">
       <span class="ptitle">矩阵计算器</span>
-      <span class="pdesc">矩阵加减乘、数乘、转置、行列式、逆矩阵、秩、迹；REF 行阶梯形 / RREF 行最简形；一步步的初等行变换与每步初等矩阵；特征值、零空间、列空间；方程组给出向量形式、坐标形式与解集，还能在 3D 里看它把空间变成什么。</span>
+      <span class="pdesc">矩阵运算、特征值与方程组求解。行化简可展开每一步初等行变换。</span>
       <span class="ptags"><span class="ptag">19 个运算</span><span class="ptag">精确分数</span><span class="ptag">回车跳格</span><span class="ptag">3D 几何</span></span>
     </span>
     <span class="parrow">→</span>
@@ -296,7 +316,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo">T</span>
     <span class="pbody">
       <span class="ptitle">线性变换 T(x) = Ax</span>
-      <span class="pdesc">输入矩阵与向量 x，看 T(x) 等于多少，以及这个变换在几何上到底做了什么：体积缩放倍数、定向有没有翻转、是不是纯旋转、哪些方向只被拉伸、哪些方向被压成零；3D 里画出原网格与变换后的网格、单位立方体与它的像。</span>
+      <span class="pdesc">输入矩阵和向量，查看空间如何旋转、缩放或反射。</span>
       <span class="ptags"><span class="ptag">2×2 / 3×3</span><span class="ptag">拖动旋转</span><span class="ptag">几何解读</span></span>
     </span>
     <span class="parrow">→</span>
@@ -306,7 +326,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo i">lim</span>
     <span class="pbody">
       <span class="ptitle">极限</span>
-      <span class="pdesc">判断极限存在或不存在，左极限与右极限分开写，支持 x 趋于某个数、x → +∞ 与 x → −∞；并给出化简与判定过程（直接代入 → 洛必达 → 数值逼近），分式还会写明"比较最高次项"这类方法。</span>
+      <span class="pdesc">计算左右极限与无穷远极限，查看化简和存在性判定。</span>
       <span class="ptags"><span class="ptag">左右极限</span><span class="ptag">洛必达</span><span class="ptag">过程分步</span></span>
     </span>
     <span class="parrow">→</span>
@@ -316,7 +336,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo i">d/dx</span>
     <span class="pbody">
       <span class="ptitle">微分</span>
-      <span class="pdesc">求一阶导、二阶导（结果都是精确分数、已化简）；给出某点的函数值、切线斜率与切线方程；还能做泰勒展开到指定阶数并逐项列出系数；函数图像上会画出切线。</span>
+      <span class="pdesc">求导数、切线方程和指定阶数的泰勒展开。</span>
       <span class="ptags"><span class="ptag">一阶 / 二阶导</span><span class="ptag">切线方程</span><span class="ptag">泰勒展开</span></span>
     </span>
     <span class="parrow">→</span>
@@ -326,7 +346,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo i">∫</span>
     <span class="pbody">
       <span class="ptitle">积分</span>
-      <span class="pdesc">不定积分给出原函数（含 + C）：幂函数、1/x、e^x、sin/cos、1/(1+x²)、线性换元、分部积分等；找不到初等原函数时会如实说明。定积分优先给精确值，否则自动数值积分，并在图像上把面积填色。</span>
+      <span class="pdesc">查看不定积分的原函数与推导，或计算定积分并在图上标出区间。</span>
       <span class="ptags"><span class="ptag">不定积分步骤</span><span class="ptag">定积分</span><span class="ptag">面积填色</span></span>
     </span>
     <span class="parrow">→</span>
@@ -336,7 +356,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo i">ƒ</span>
     <span class="pbody">
       <span class="ptitle">函数图像</span>
-      <span class="pdesc">二维：同时画 f(x) 与 g(x) 两条曲线，拖动平移、滚轮缩放、自动取景，坐标轴带刻度，光标处实时显示坐标读数。三维：z = f(x, y) 曲面，线框或实体渲染，可拖动旋转、滚轮缩放、自动旋转。</span>
+      <span class="pdesc">绘制二维曲线、隐式方程和可旋转的三维曲面。</span>
       <span class="ptags"><span class="ptag">2D 曲线</span><span class="ptag">3D 曲面</span><span class="ptag">缩放平移</span></span>
     </span>
     <span class="parrow">→</span>
@@ -346,7 +366,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="plogo">P</span>
     <span class="pbody">
       <span class="ptitle">概率 · 分布列</span>
-      <span class="pdesc">二项分布、泊松分布、超几何分布、几何分布：一次给出完整的分布列表格（k、P(X=k)、累积概率 P(X≤k)），期望与方差（精确表达式 + 数值），并画出分布柱状图，点柱子看该点的概率。</span>
+      <span class="pdesc">查询常见分布的概率、期望和方差，查看分布表与柱状图。</span>
       <span class="ptags"><span class="ptag">分布列</span><span class="ptag">期望方差</span><span class="ptag">柱状图</span></span>
     </span>
     <span class="parrow">→</span>
@@ -391,25 +411,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   applySkin(saved);
 })();
 
-/* ===== 动效层 JS ===== */
-(function(){
-  var root = document.documentElement;
-  root.classList.remove("dsh-leaving");
-  window.addEventListener("pageshow", function(){ root.classList.remove("dsh-leaving"); });
-  document.addEventListener("click", function(e){
-    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-    if (!a) return;
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var href = a.getAttribute("href") || "";
-    if (href.indexOf(".html") < 0) return;
-    if (/^[a-z]+:/i.test(href) || a.target === "_blank") return;
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    e.preventDefault();
-    root.classList.add("dsh-leaving");
-    setTimeout(function(){ location.href = href; }, 165);
-  }, true);
-})();
+
 </script>
 
 <div class="wrap hitcounter" aria-label="页面访问量">

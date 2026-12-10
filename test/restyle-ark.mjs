@@ -25,6 +25,7 @@ for (const rel of FILES) {
   const p = join(root, rel);
   if (!existsSync(p)) { console.log("  跳过 " + rel + "（不存在）"); continue; }
   let t = readFileSync(p, "utf8");
+  if (t.includes("/* ===== 界面与过渡 ===== */")) continue;
   const m = /:root\[data-skin="ark"\]\{[\s\S]*?\n\}/.exec(t);
   if (!m) { console.log("  跳过 " + rel + "（没有 ark 皮肤块）"); continue; }
   if (m[0] === NEW_ARK) { console.log("  = " + rel + " 已经是终末地风格"); continue; }

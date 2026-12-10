@@ -65,9 +65,9 @@ check("三套皮肤变量齐全",
   page.indexOf(':root[data-skin="light"]') >= 0 &&
   page.indexOf(':root[data-skin="brutal"]') >= 0);
 check("皮肤切换按钮六枚（含方舟/霓虹/终端）", count(page, "data-skin-set=") === 6);
-check("方舟皮肤是终末地风格（白底 + 亮黄标记）",
-  /:root\[data-skin="ark"\]\{[^}]*--bg:#ffffff/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#ffe600/.test(page));
+check("方舟皮肤使用浅底及暖黄选中态",
+  /:root\[data-skin="ark"\]\{[^}]*--bg:#eeefe8/.test(page) &&
+  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#f4df68/.test(page));
 check("皮肤写进 localStorage 的 la-skin-v3",
   ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 && ui.indexOf('localStorage.getItem("la-skin-v3")') >= 0);
 check("同步 theme-color 与 iOS 状态栏",

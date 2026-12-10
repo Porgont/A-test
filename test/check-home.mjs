@@ -19,18 +19,19 @@ try { new Function(ui); check("首页脚本语法", true); }
 catch (e) { check("首页脚本语法", false, e.message); }
 
 check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
-check("默认皮肤是极简", page.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
+check("默认皮肤是方舟", page.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
 check("三套皮肤齐全",
   page.indexOf(':root[data-skin="glass"]') >= 0 && page.indexOf(':root[data-skin="light"]') >= 0 && page.indexOf(':root[data-skin="brutal"]') >= 0);
 check("共六套皮肤（含方舟/霓虹/终端）",
   ["glass", "light", "brutal", "ark", "neon", "mono"].every((s) =>
     page.indexOf(':root[data-skin="' + s + '"]') >= 0 && page.indexOf('data-skin-set="' + s + '"') >= 0) &&
   ui.indexOf('"ark", "neon", "mono"') >= 0);
-check("方舟皮肤：终末地风格（白底 + 直角 + 亮黄标记块）",
-  /:root\[data-skin="ark"\]\{[^}]*--bg:#ffffff/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--radius:2px/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#ffe600/.test(page) &&
-  page.indexOf(':root[data-skin="ark"] .card::before') >= 0);
+check("方舟皮肤使用浅底、圆角及暖黄选中态",
+  /:root\[data-skin="ark"\]\{[^}]*--bg:#eeefe8/.test(page) &&
+  /:root\[data-skin="ark"\]\{[^}]*--radius:12px/.test(page) &&
+  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#f4df68/.test(page) &&
+  page.indexOf('class="masthead"') >= 0);
+check("站内链接使用原生过渡，无点击延时", page.includes("@view-transition{navigation:auto}") && !ui.includes("dsh-leaving"));
 check("终端皮肤：等宽字体",
   page.indexOf(':root[data-skin="mono"] body{font-family:ui-monospace') >= 0);
 

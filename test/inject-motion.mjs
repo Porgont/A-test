@@ -68,6 +68,7 @@ let n = 0;
 for (const rel of FILES) {
   if (!existsSync(rel)) { console.log("  跳过 " + rel); continue; }
   let t = readFileSync(rel, "utf8");
+  if (t.includes("/* ===== 界面与过渡 ===== */")) continue;
   const before = t;
   let did = [];
 
