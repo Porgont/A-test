@@ -615,21 +615,32 @@ function negSplit(n) {
   return null;
 }
 
-function fmt(n, parentPrec) {
+function formatRat(r, display) {
+  if (!display || r.d <= 10000n) return r.toString();
+  const n = r.abs().n;
+  const digits = Math.max(0, r.d.toString().length - n.toString().length) + 12;
+  const scaled = n * 10n ** BigInt(digits);
+  const decimal = (scaled / r.d).toString().padStart(digits + 1, "0");
+  const fraction = decimal.slice(-digits).replace(/0+$/, "");
+  return (r.sign < 0 ? "-" : "") + decimal.slice(0, -digits) +
+    (fraction ? "." + fraction : "") + (scaled % r.d ? "…" : "");
+}
+
+function fmt(n, parentPrec, display = false) {
   const p = prec(n);
   let s;
   switch (n.t) {
-    case "num": s = n.v.toString(); break;
+    case "num": s = formatRat(n.v, display); break;
     case "var": s = n.name; break;
-    case "fn": s = n.arg === null ? n.name : n.name + "(" + fmt(n.arg, 0) + ")"; break;
+    case "fn": s = n.arg === null ? n.name : n.name + "(" + fmt(n.arg, 0, display) + ")"; break;
     case "neg": {
-      s = prec(n.a) < PREC_MUL ? "-(" + fmt(n.a, 0) + ")" : "-" + fmt(n.a, PREC_NEG);
+      s = prec(n.a) < PREC_MUL ? "-(" + fmt(n.a, 0, display) + ")" : "-" + fmt(n.a, PREC_NEG, display);
       break;
     }
     case "pow": {
       const basePrec = isAtomish(n.a) ? PREC_ATOM : PREC_MUL;
-      let base = fmt(n.a, basePrec);
-      if (isNum(n.a) && n.a.v.sign < 0) base = "(" + n.a.v.toString() + ")";
+      let base = fmt(n.a, basePrec, display);
+      if (isNum(n.a) && n.a.v.sign < 0) base = "(" + formatRat(n.a.v, display) + ")";
       // 负整数指数打印成分式，避免出现 x^2^-1 这种令人困惑的写法
       if (isNum(n.b) && n.b.v.isInt && n.b.v.sign < 0) {
         const m = n.b.v.neg();
@@ -637,36 +648,36 @@ function fmt(n, parentPrec) {
         s = "1/" + (isAtomish(n.a) ? denom : "(" + denom + ")");
         break;
       }
-      s = base + "^" + fmt(n.b, PREC_POW);
+      s = base + "^" + fmt(n.b, PREC_POW, display);
       break;
     }
-    case "mul": s = fmtProduct(n); break;
-    case "add": s = fmtSum(n); break;
+    case "mul": s = fmtProduct(n, display); break;
+    case "add": s = fmtSum(n, display); break;
     default: throw new Error("未知的 AST 节点类型：" + n.t);
   }
   if (p < parentPrec) s = "(" + s + ")";
   return s;
 }
 
-function fmtSum(n) {
+function fmtSum(n, display) {
   const terms = flattenSum(n);
   let out = "";
   for (let i = 0; i < terms.length; i++) {
     const t = terms[i];
     if (i === 0) {
-      out += fmtProduct(t);
+      out += fmtProduct(t, display);
     } else {
       const pos = negSplit(t);
-      if (pos !== null) out += " - " + fmtProduct(pos);
-      else out += " + " + fmtProduct(t);
+      if (pos !== null) out += " - " + fmtProduct(pos, display);
+      else out += " + " + fmtProduct(t, display);
     }
   }
   return out;
 }
 
-function fmtProduct(n) {
-  if (n.t === "neg") return "-" + fmtProduct(n.a);
-  if (n.t !== "mul") return fmt(n, PREC_MUL);
+function fmtProduct(n, display) {
+  if (n.t === "neg") return "-" + fmtProduct(n.a, display);
+  if (n.t !== "mul") return fmt(n, PREC_MUL, display);
   const factors = flattenProd(n);
   let c = R1;
   const rest = [];
@@ -674,16 +685,17 @@ function fmtProduct(n) {
     if (isNum(f)) c = c.mul(f.v);
     else rest.push(f);
   }
-  if (rest.length === 0) return c.toString();
+  if (rest.length === 0) return formatRat(c, display);
   rest.sort(factorCmp);
   const sign = c.sign < 0 ? "-" : "";
   const absC = c.abs();
+  const useDenominator = absC.n === 1n && absC.d !== 1n && (!display || absC.d <= 10000n);
   let head = "";
   if (absC.isOne) head = "";
-  else if (absC.n === 1n && absC.d !== 1n) head = "";
-  else head = absC.toString() + "*";
-  let body = rest.map((f) => fmt(f, PREC_MUL)).join("*");
-  if (head === "" && absC.n === 1n && absC.d !== 1n) body = body + "/" + absC.d.toString();
+  else if (useDenominator) head = "";
+  else head = formatRat(absC, display) + "*";
+  let body = rest.map((f) => fmt(f, PREC_MUL, display)).join("*");
+  if (head === "" && useDenominator) body = body + "/" + absC.d.toString();
   return sign + head + body;
 }
 
@@ -1435,11 +1447,12 @@ const MAX_INT_DEPTH = 12;
  * 不定积分。能找到初等原函数就 ok:true。
  * 返回 { ok, F, text, reason }，text 形如 "x^3/3 + C"（带 + C）。
  */
-export function integrate(node, varName = "x") {
+export function integrate(node, varName = "x", { explain = false } = {}) {
+  const steps = explain ? [] : null;
   const x = simplify(clone(node));
   let F = null;
   try {
-    F = intExpr(x, varName, 0);
+    F = intExpr(x, varName, 0, steps);
   } catch (e) {
     F = null;
   }
@@ -1453,31 +1466,44 @@ export function integrate(node, varName = "x") {
     };
   }
   const Fs = simplify(F);
-  return { ok: true, F: Fs, text: toString(Fs) + " + C", reason: null };
+  return { ok: true, F: Fs, text: toString(Fs) + " + C", reason: null, ...(steps && { steps, displayText: fmt(Fs, 0, true) + " + C", inputText: fmt(x, 0, true) }) };
+}
+
+// 每条说明与实际采用的规则一起生成，子步骤只在该分支成功时保留。
+function integralStep(steps, rule, input, result, v, detail = "") {
+  if (steps) {
+    const source = fmt(input, 0, true);
+    const target = fmt(simplify(result), 0, true);
+    const equals = source.includes("…") || target.includes("…") ? " ≈ " : " = ";
+    steps.push({ rule, detail, equation: "∫(" + source + ") d" + v + equals + target });
+  }
+  return result;
 }
 
 /** 表达式级积分：和式拆项、常数因子外提、一般幂与换元。 */
-function intExpr(n, v, depth) {
+function intExpr(n, v, depth, steps) {
   if (depth > MAX_INT_DEPTH) return null;
   const node = simplify(n);
   if (isNum(node)) {
-    if (node.v.isZero) return n0();
-    return makeProd([num(node.v), variable(v)]);
+    return integralStep(steps, "常数积分", node, makeProd([num(node.v), variable(v)]), v);
   }
   if (node.t === "add") {
     const parts = [];
+    const terms = steps ? [] : null;
     for (const t of flattenSum(node)) {
-      const r = intTerm(t, v, depth + 1);
+      const r = intTerm(t, v, depth + 1, terms);
       if (!r) return null;
       parts.push(r);
     }
-    return simplifySum(parts);
+    const result = integralStep(steps, "利用积分的线性性质拆成逐项积分", node, simplifySum(parts), v);
+    if (steps) steps.push(...terms);
+    return result;
   }
   if (node.t === "mul") {
     const fs = flattenProd(node);
     // 多项式 × e^x / sin / cos → 分部积分
     if (fs.length === 2) {
-      const byParts = intByParts(fs[0], fs[1], v, depth);
+      const byParts = intByParts(fs[0], fs[1], v, depth, steps, node);
       if (byParts) return byParts;
     }
     // 常数因子提出来
@@ -1486,47 +1512,62 @@ function intExpr(n, v, depth) {
     for (const f of fs) { if (isNum(f)) c = c.mul(f.v); else rest.push(f); }
     if (rest.length === 0) return makeProd([num(c), variable(v)]);
     if (!c.isOne) {
-      const inner = intExpr(rest.length === 1 ? rest[0] : buildMulList(rest), v, depth + 1);
-      if (inner) return makeProd([num(c), inner]);
+      const terms = steps ? [] : null;
+      const inner = intExpr(rest.length === 1 ? rest[0] : buildMulList(rest), v, depth + 1, terms);
+      if (inner) {
+        const result = integralStep(steps, "提取常数因子", node, makeProd([num(c), inner]), v);
+        if (steps) steps.push(...terms);
+        return result;
+      }
     }
-    if (rest.length === 1) return intTerm(rest[0], v, depth + 1);
+    if (rest.length === 1) return intTerm(rest[0], v, depth + 1, steps);
     // 多因子乘积：交给 intTerm 的模式匹配（如 x/(1+x^2) → (1/2)ln(1+x^2)）
-    return intTerm(node, v, depth + 1);
+    return intTerm(node, v, depth + 1, steps);
   }
-  return intTerm(node, v, depth + 1);
+  return intTerm(node, v, depth + 1, steps);
 }
 
 /** 单项积分。 */
-function intTerm(node, v, depth) {
+function intTerm(node, v, depth, steps) {
   if (depth > MAX_INT_DEPTH) return null;
-  let n = simplify(node);
-  if (isNum(n)) return makeProd([num(n.v), variable(v)]);
-  if (n.t === "add") return intExpr(n, v, depth + 1);
+  const n = simplify(node);
+  const step = (rule, result, detail) => integralStep(steps, rule, n, result, v, detail);
+  if (isNum(n)) return step("常数积分", makeProd([num(n.v), variable(v)]));
+  if (n.t === "add") return intExpr(n, v, depth + 1, steps);
   if (n.t === "neg") {
-    const inner = intTerm(n.a, v, depth + 1);
-    return inner ? makeProd([num(ri(-1)), inner]) : null;
+    const terms = steps ? [] : null;
+    const inner = intTerm(n.a, v, depth + 1, terms);
+    if (!inner) return null;
+    const result = step("提出负号", makeProd([num(ri(-1)), inner]));
+    if (steps) steps.push(...terms);
+    return result;
   }
   // 常数系数外提（含 neg 以外的隐式系数）
   {
     const { c, base } = coeffOf(n);
     if (base !== null && !c.isOne) {
-      const inner = intTerm(base, v, depth + 1);
-      if (inner) return makeProd([num(c), inner]);
+      const terms = steps ? [] : null;
+      const inner = intTerm(base, v, depth + 1, terms);
+      if (inner) {
+        const result = step("提取常数因子", makeProd([num(c), inner]));
+        if (steps) steps.push(...terms);
+        return result;
+      }
     }
   }
 
   // 1/(1+x^2) → atan(x)；1/sqrt(1-x^2) → asin(x)
   const at = matchAtan(n, v);
-  if (at) return at;
+  if (at) return step("反正切积分公式", at);
   const as = matchAsin(n, v);
-  if (as) return as;
+  if (as) return step("反正弦积分公式", as);
 
   // 三角配对：sec^2、csc^2、sec·tan、csc·cot
   const tp = matchTrigPair(n, v);
-  if (tp) return tp;
+  if (tp) return step("三角函数积分公式", tp);
 
   // 除法换元：p(x)/q(x) 且 p 是 q 的常数倍 → k·ln|q|
-  const ql = matchQuotientLog(n, v);
+  const ql = matchQuotientLog(n, v, steps);
   if (ql) return ql;
 
   // 幂形式 u^k（u 为 x 或线性 ax+b）
@@ -1535,19 +1576,22 @@ function intTerm(node, v, depth) {
     const { k, a: linA, u } = pw;
     if (k.eq(ri(-1))) {
       const lnNode = { t: "fn", name: "ln", arg: { t: "fn", name: "abs", arg: u } };
-      return linA.isOne ? lnNode : makeProd([num(linA.inv()), lnNode]);
+      return step("倒数积分公式", linA.isOne ? lnNode : makeProd([num(linA.inv()), lnNode]),
+        steps && "令 u = " + fmt(u, 0, true) + "，du = (" + formatRat(linA, true) + ") d" + v + "。∫du/u = ln|u|。");
     }
     const newK = k.add(R1);
     const coef = newK.mul(linA);
-    return makeProd([num(coef.inv()), { t: "pow", a: u, b: num(newK) }]);
+    return step("幂函数积分公式", makeProd([num(coef.inv()), { t: "pow", a: u, b: num(newK) }]),
+      steps && "令 u = " + fmt(u, 0, true) + "，du = (" + formatRat(linA, true) + ") d" + v + "。指数加 1 得 " + formatRat(newK, true) + "，系数除以新指数和内层导数。");
   }
 
   // 指数形式 a^(cx+d)：a = e 时 ∫ = e^(cx+d)/c；一般常数底数再除以 ln a
   if (n.t === "pow" && (isNum(n.a) || isENode(n.a))) {
     const lin = linearOf(n.b, v);
     if (lin) {
-      if (isENode(n.a)) return lin.a.isOne ? n : makeProd([num(lin.a.inv()), n]);
-      return { t: "mul", a: { t: "pow", a: { t: "fn", name: "ln", arg: n.a }, b: num(ri(-1)) }, b: n };
+      const inner = isENode(n.a) ? n : makeProd([{ t: "pow", a: { t: "fn", name: "ln", arg: n.a }, b: num(ri(-1)) }, n]);
+      return step("指数函数积分公式", makeProd([num(lin.a.inv()), inner]),
+        steps && "令 u = " + fmt(n.b, 0, true) + "，du = (" + formatRat(lin.a, true) + ") d" + v + "。");
     }
   }
 
@@ -1558,7 +1602,9 @@ function intTerm(node, v, depth) {
     const u = simplify({ t: "add", a: makeProd([num(lin.a), variable(v)]), b: num(lin.b) });
     const r = antiderivFn(n.name, u);
     if (!r) return null;
-    return lin.a.isOne ? r : makeProd([num(lin.a.inv()), r]);
+    return step(lin.a.isOne && lin.b.isZero ? "基本积分公式" : "线性换元",
+      lin.a.isOne ? r : makeProd([num(lin.a.inv()), r]),
+      steps && "令 u = " + fmt(u, 0, true) + "，du = (" + formatRat(lin.a, true) + ") d" + v + "。");
   }
   return null;
 }
@@ -1658,7 +1704,7 @@ function matchPow(n, v) {
  * 此时原函数为 k·ln|q|。覆盖 x/(1+x^2)、(2x+1)/(x^2+x+1) 这类常见题
  * （分母允许是二次式，只要它的导数是线性的）。
  */
-function matchQuotientLog(n, v) {
+function matchQuotientLog(n, v, steps) {
   if (n.t !== "mul") return null;
   const fs = flattenProd(n);
   let numNode = null, denNode = null;
@@ -1683,7 +1729,8 @@ function matchQuotientLog(n, v) {
   if (k.isZero) return null;
   const u = simplify(denNode);
   const lnNode = { t: "fn", name: "ln", arg: { t: "fn", name: "abs", arg: u } };
-  return k.isOne ? lnNode : makeProd([num(k), lnNode]);
+  return integralStep(steps, "按分母换元", n, k.isOne ? lnNode : makeProd([num(k), lnNode]), v,
+    steps && "令 u = " + fmt(u, 0, true) + "，分子是 u′ 的 " + formatRat(k, true) + " 倍，使用 ∫du/u = ln|u|。");
 }
 
 /** 线性内层识别：ax+b（a≠0）。 */
@@ -1705,10 +1752,6 @@ function linRec(n, v) {
     if (!A || !B) return null;
     if (!A.a.isZero && !B.a.isZero) return null;
     return { a: A.a.mul(B.b).add(B.a.mul(A.b)), b: A.b.mul(B.b) };
-  }
-  // x^k：k = 0 视为常数；k ≥ 1 不是线性函数，返回零多项式让调用方判为「非线性」
-  if (n.t === "pow" && isNum(n.b) && n.b.v.isInt && n.b.v.sign >= 0) {
-    return n.b.v.isZero ? { a: R0, b: R1 } : { a: R0, b: R0 };
   }
   return null;
 }
@@ -1766,24 +1809,30 @@ function antiderivFn(name, u) {
 }
 
 /** 分部积分：多项式 × e^x / sin / cos。 */
-function intByParts(A, B, v, depth) {
+function intByParts(A, B, v, depth, steps, input) {
   if (depth > MAX_INT_DEPTH) return null;
   for (const [u0, dv0] of [[A, B], [B, A]]) {
     const u = simplify(clone(u0));
     const dv = simplify(clone(dv0));
     if (classifyForParts(u, v) !== "poly") continue;
     if (classifyForParts(dv, v) !== "elementary") continue;
-    const V = intTerm(dv, v, depth + 1);
+    const terms = steps ? [] : null;
+    const V = intTerm(dv, v, depth + 1, terms);
     if (!V) continue;
     const du = deriv(u, v);
     if (isZeroNode(du)) continue;
-    const rest = intExpr({ t: "mul", a: simplify(V), b: du }, v, depth + 1);
+    const rest = intExpr({ t: "mul", a: simplify(V), b: du }, v, depth + 1, terms);
     if (!rest) continue;
-    return simplify({
+    const result = simplify({
       t: "add",
       a: { t: "mul", a: u, b: simplify(V) },
       b: { t: "neg", a: rest },
     });
+    integralStep(steps, "分部积分", input, result, v, steps &&
+      "取 u = " + fmt(u, 0, true) + "，dv = (" + fmt(dv, 0, true) + ") d" + v + "，得到 du = (" +
+      fmt(du, 0, true) + ") d" + v + "、v = " + fmt(simplify(V), 0, true) + "。代入 ∫u dv = uv − ∫v du。");
+    if (steps) steps.push(...terms);
+    return result;
   }
   return null;
 }

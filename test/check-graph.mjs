@@ -54,7 +54,7 @@ try { new Function(ui); check("页面脚本 new Function 可编译", true); }
 catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 check("页面脚本非空", ui.length > 3000, ui.length + " 字符");
 const kb = Math.round(Buffer.byteLength(page) / 1024);
-check("体积在合理范围（模板 ~52 KB + 引擎 ~100 KB）", kb >= 100 && kb <= 170, kb + " KB");
+check("体积在合理范围（含桌面布局和积分步骤引擎）", kb >= 100 && kb <= 175, kb + " KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);

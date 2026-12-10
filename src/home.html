@@ -216,6 +216,35 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 @media (min-width:1440px){
   .wrap{max-width:1240px}
 }
+/* ===== 工作区布局 ===== */
+.workspace,.workspace-column{display:contents}
+@media (min-width:1000px){
+  .wrap:not(.hitcounter){max-width:1344px;gap:16px}
+  .wrap:not(.hitcounter){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .wrap:not(.hitcounter)>*{grid-column:1/-1}
+  .wrap:not(.hitcounter)>.hero{grid-column:1}
+  .wrap:not(.hitcounter)>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;column-gap:18px;margin:0}
+  .picks .pick{position:relative}
+  .picks .plogo{white-space:nowrap;font-size:20px}
+  .picks .parrow{display:block;position:absolute;top:18px;right:18px;color:var(--fg-dim)}
+  .hero{text-align:left;padding:14px 0 4px}
+  .heroTitle{font-size:clamp(28px,2.6vw,40px)}
+  .hero::after{margin:12px 0 0}
+  .tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));max-width:none;width:100%}
+  .tabs .tag{display:none}
+  .workspace{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+  .workspace.workspace-graph{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .workspace .card{min-width:0;padding:clamp(14px,1.3vw,20px)}
+  .workspace .chead{margin-bottom:14px}
+  .workspace .geo{height:clamp(300px,32vw,440px)}
+  .workspace #out{overflow-wrap:anywhere}
+  .workspace .rtitle{font-size:16px}
+  .picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .picks .pick{padding:18px;gap:12px}
+  .picks .pick:first-child{grid-column:span 2}
+  .picks .pdesc{line-height:1.65}
+}
 </style>
 </head>
 <body>
@@ -258,7 +287,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="pbody">
       <span class="ptitle">矩阵计算器</span>
       <span class="pdesc">矩阵加减乘、数乘、转置、行列式、逆矩阵、秩、迹；REF 行阶梯形 / RREF 行最简形；一步步的初等行变换与每步初等矩阵；特征值、零空间、列空间；方程组给出向量形式、坐标形式与解集，还能在 3D 里看它把空间变成什么。</span>
-      <span class="ptags"><span class="ptag">16 个运算</span><span class="ptag">精确分数</span><span class="ptag">回车跳格</span><span class="ptag">3D 几何</span></span>
+      <span class="ptags"><span class="ptag">19 个运算</span><span class="ptag">精确分数</span><span class="ptag">回车跳格</span><span class="ptag">3D 几何</span></span>
     </span>
     <span class="parrow">→</span>
   </a>
@@ -298,7 +327,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <span class="pbody">
       <span class="ptitle">积分</span>
       <span class="pdesc">不定积分给出原函数（含 + C）：幂函数、1/x、e^x、sin/cos、1/(1+x²)、线性换元、分部积分等；找不到初等原函数时会如实说明。定积分优先给精确值，否则自动数值积分，并在图像上把面积填色。</span>
-      <span class="ptags"><span class="ptag">原函数 + C</span><span class="ptag">定积分</span><span class="ptag">面积填色</span></span>
+      <span class="ptags"><span class="ptag">不定积分步骤</span><span class="ptag">定积分</span><span class="ptag">面积填色</span></span>
     </span>
     <span class="parrow">→</span>
   </a>

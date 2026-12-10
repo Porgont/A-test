@@ -341,6 +341,35 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 @media (min-width:1440px){
   .wrap{max-width:1000px}
 }
+/* ===== 工作区布局 ===== */
+.workspace,.workspace-column{display:contents}
+@media (min-width:1000px){
+  .wrap:not(.hitcounter){max-width:1344px;gap:16px}
+  .wrap:not(.hitcounter){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .wrap:not(.hitcounter)>*{grid-column:1/-1}
+  .wrap:not(.hitcounter)>.hero{grid-column:1}
+  .wrap:not(.hitcounter)>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;column-gap:18px;margin:0}
+  .picks .pick{position:relative}
+  .picks .plogo{white-space:nowrap;font-size:20px}
+  .picks .parrow{display:block;position:absolute;top:18px;right:18px;color:var(--fg-dim)}
+  .hero{text-align:left;padding:14px 0 4px}
+  .heroTitle{font-size:clamp(28px,2.6vw,40px)}
+  .hero::after{margin:12px 0 0}
+  .tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));max-width:none;width:100%}
+  .tabs .tag{display:none}
+  .workspace{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+  .workspace.workspace-graph{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .workspace .card{min-width:0;padding:clamp(14px,1.3vw,20px)}
+  .workspace .chead{margin-bottom:14px}
+  .workspace .geo{height:clamp(300px,32vw,440px)}
+  .workspace #out{overflow-wrap:anywhere}
+  .workspace .rtitle{font-size:16px}
+  .picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .picks .pick{padding:18px;gap:12px}
+  .picks .pick:first-child{grid-column:span 2}
+  .picks .pdesc{line-height:1.65}
+}
 </style>
 </head>
 <body>
@@ -380,6 +409,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <a href="stats.html">概率</a>
   </nav>
 
+  <div class="workspace">
+  <div class="workspace-column">
   <section class="card" id="cardA">
     <div class="chead">
       <span class="mtag">A</span>
@@ -454,7 +485,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <p class="hint" id="ophint"></p>
     <button class="run" id="run">计 算</button>
   </section>
-
+  </div>
+  <div class="workspace-column">
   <section class="card">
     <div class="chead">
       <span class="rtitle" id="rlabel">结果</span>
@@ -477,6 +509,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <canvas id="geo" class="geo"></canvas>
     <p class="geoinfo" id="geoinfo"></p>
   </section>
+  </div>
+  </div>
 
   <nav class="tabs" aria-label="页面切换">
     <a href="index.html">首页</a>

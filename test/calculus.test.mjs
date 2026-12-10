@@ -294,6 +294,24 @@ has("29. integrate(x*e^x).text 含 e^x（分部积分）", integrate(P("x*e^x"))
   is("补充：F' = f 数值校验（6 个被积函数）" + (detail.length ? " [" + detail.join("; ") + "]" : ""), allBack);
 }
 
+for (const [source, rule] of [[
+  "3*x^2 + 1", "幂函数积分公式"
+], [
+  "x/(1+x^2)", "按分母换元"
+], [
+  "x*e^x", "分部积分"
+]]) {
+  const result = integrate(P(source), "x", { explain: true });
+  is("积分过程 " + source, result.steps?.some(step => step.rule === rule) ? "yes" : "no", "yes");
+}
+{
+  const result = integrate(P("2^(3*x+1)"), "x", { explain: true });
+  approx("一般指数积分包含内层导数因子", evalAt(deriv(result.F), 0.5), 2 ** 2.5, 1e-12);
+  is("非线性指数不套用线性换元公式", integrate(P("2^(x^2+x)")).ok ? "yes" : "no", "no");
+}
+
+is("大分母的原函数用带省略号的小数展示", integrate(P("x^10000"), "x", { explain: true }).displayText.includes("…") ? "yes" : "no", "yes");
+
 /* ================= 6. 定积分 ================= */
 console.log("== 6. 定积分 ==");
 {

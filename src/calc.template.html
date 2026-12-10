@@ -242,6 +242,41 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 @media (min-width:1440px){
   .wrap{max-width:980px}
 }
+/* ===== 工作区布局 ===== */
+.integ-label{margin-top:16px}
+.integ-steps li{margin:0;padding:8px 0 10px 32px;overflow-wrap:anywhere}
+.integ-steps li+li{border-top:1px solid var(--card-border)}
+.integ-steps li::before{top:8px}
+.integ-steps strong,.integ-equation{color:var(--fg)}
+.integ-equation{margin-top:3px;font-variant-numeric:tabular-nums}
+.workspace,.workspace-column{display:contents}
+@media (min-width:1000px){
+  .wrap:not(.hitcounter){max-width:1344px;gap:16px}
+  .wrap:not(.hitcounter){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .wrap:not(.hitcounter)>*{grid-column:1/-1}
+  .wrap:not(.hitcounter)>.hero{grid-column:1}
+  .wrap:not(.hitcounter)>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;column-gap:18px;margin:0}
+  .picks .pick{position:relative}
+  .picks .plogo{white-space:nowrap;font-size:20px}
+  .picks .parrow{display:block;position:absolute;top:18px;right:18px;color:var(--fg-dim)}
+  .hero{text-align:left;padding:14px 0 4px}
+  .heroTitle{font-size:clamp(28px,2.6vw,40px)}
+  .hero::after{margin:12px 0 0}
+  .tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));max-width:none;width:100%}
+  .tabs .tag{display:none}
+  .workspace{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+  .workspace.workspace-graph{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .workspace .card{min-width:0;padding:clamp(14px,1.3vw,20px)}
+  .workspace .chead{margin-bottom:14px}
+  .workspace .geo{height:clamp(300px,32vw,440px)}
+  .workspace #out{overflow-wrap:anywhere}
+  .workspace .rtitle{font-size:16px}
+  .picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .picks .pick{padding:18px;gap:12px}
+  .picks .pick:first-child{grid-column:span 2}
+  .picks .pdesc{line-height:1.65}
+}
 </style>
 </head>
 <body>
@@ -272,6 +307,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 
   <nav class="tabs" id="nav" aria-label="页面切换"></nav>
 
+  <div class="workspace">
+  <div class="workspace-column">
   <section class="card">
     <div class="chead">
       <span class="mtag">f</span>
@@ -290,7 +327,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <p class="geoinfo" id="ophint"></p>
     <button class="runbtn" id="calcBtn">计 算</button>
   </section>
-
+  </div>
+  <div class="workspace-column">
   <section class="card">
     <div class="chead"><span class="rtitle">结果与化简过程</span></div>
     <div id="out"></div>
@@ -308,6 +346,8 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <canvas id="plot" class="geo"></canvas>
     <p class="geoinfo" id="plotinfo"></p>
   </section>
+  </div>
+  </div>
 
   <nav class="tabs" id="nav2" aria-label="页面切换"></nav>
 
@@ -441,7 +481,6 @@ __CALC_ENGINE__
       .replace(/\^\(([^()]*)\)/g, function(m, d){ return supText(d); })
       .replace(/\^([0-9]+)/g, function(m, d){ return sup(d); })
       .replace(/sqrt\(/g, "√(")
-      .replace(/abs\(/g, "|")
       .replace(/pi/g, "π")
       .replace(/-/g, "−");
   }
@@ -606,16 +645,22 @@ __CALC_ENGINE__
   /* ---------- 积分 ---------- */
   function runInteg(){
     var node = preview(); if (!node) return;
-    var r = C.integrate(node);
-    var h = boxHTML("f(x)", pretty(C.str(node)));
+    var r = C.integrate(node, "x", { explain: true });
+    var h = boxHTML("f(x)", pretty(r.inputText || C.str(node)));
     if (r.ok){
-      h += boxHTML("原函数 ∫f(x)dx", pretty(r.text));
-      h += '<p class="res">把上面这个原函数求导，应该回到 f(x)。</p>';
+      h += boxHTML("原函数 ∫f(x)dx", pretty(r.displayText));
+      h += '<div class="calclab integ-label">求解过程</div><ol class="steps integ-steps">';
+      r.steps.forEach(function(step){
+        h += "<li><strong>" + step.rule + "</strong>" +
+          (step.detail ? "<div>" + step.detail + "</div>" : "") +
+          '<div class="integ-equation">' + pretty(step.equation) + "</div></li>";
+      });
+      h += "<li>加上任意积分常数 C。</li></ol>";
     } else {
       h += '<p class="res">这个函数<b>找不到初等原函数</b>（' + (r.reason || "不在支持表内") + "）。<br>定积分仍然可以用数值方法算，去「积分」页的定积分试试。</p>";
     }
     show(h);
-    lastReport = r.ok ? "∫f(x)dx = " + r.text : "∫f(x)dx：找不到初等原函数";
+    lastReport = r.ok ? "∫f(x)dx = " + r.displayText : "∫f(x)dx：找不到初等原函数";
   }
   function runDefint(){
     var node = preview(); if (!node) return;
