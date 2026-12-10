@@ -26,9 +26,9 @@ check("共六套皮肤（含方舟/霓虹/终端）",
   ["glass", "light", "brutal", "ark", "neon", "mono"].every((s) =>
     page.indexOf(':root[data-skin="' + s + '"]') >= 0 && page.indexOf('data-skin-set="' + s + '"') >= 0) &&
   ui.indexOf('"ark", "neon", "mono"') >= 0);
-check("方舟皮肤使用浅底、圆角及暖黄选中态",
+check("方舟皮肤使用浅底、直角及暖黄选中态",
   /:root\[data-skin="ark"\]\{[^}]*--bg:#eeefe8/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--radius:12px/.test(page) &&
+  /:root\[data-skin="ark"\]\{[^}]*--radius:0px/.test(page) &&
   /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#f4df68/.test(page) &&
   page.indexOf('class="masthead"') >= 0);
 check("站内链接使用原生过渡，无点击延时", page.includes("@view-transition{navigation:auto}") && !ui.includes("dsh-leaving"));

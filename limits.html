@@ -47,7 +47,7 @@
 :root[data-skin="ark"]{
   --bg:#eeefe8; --bg-image:none;
   --fg:#1c251f; --fg-dim:#535f55;
-  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:12px; --skin-bw:1px;
+  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:0px; --skin-bw:1px;
   --shadow:0 1px 2px #222a210b,0 4px 12px #222a2108; --track:#e8ebe4;
   --chip:#f4f5ef; --chip-border:#d1d8ce;
   --chip-on-bg:#f4df68; --chip-on-fg:#242719;
@@ -251,6 +251,9 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   .picks .pick:first-child{grid-column:span 2}
   .picks .pdesc{line-height:1.65}
 }
+.calc-params[hidden]{display:none}
+#out:empty::before{content:"选择运算后点击「计算」。";color:var(--fg-dim);font-size:13px}
+.tools button:disabled{opacity:.55;cursor:default}
 /* ===== 界面与过渡 ===== */
 @media (prefers-reduced-motion:no-preference){
   @view-transition{navigation:auto}
@@ -262,7 +265,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 .masthead{display:contents}
-:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:16px;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
+:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:0;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
 :root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
 :root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
 :root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
@@ -270,18 +273,19 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 :root[data-skin=ark] .masthead .ver b{color:#f4df68}
 :root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
 :root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
-:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:9px}
-:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:6px}
+:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:0}
+:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:0}
 :root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
 :root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
-:root[data-skin=ark] .tabs{background:var(--card);border-radius:12px;padding:5px}
-:root[data-skin=ark] .tabs :is(a,.on){border-radius:8px}
+:root[data-skin=ark] .tabs{background:var(--card);border-radius:0;padding:5px}
+:root[data-skin=ark] .tabs :is(a,.on){border-radius:0}
 :root[data-skin=ark] .tabs::after{display:none}
 :root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
-:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:8px}
+:root[data-skin=ark] :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad){border-radius:0}
+:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:0}
 :root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
 :root[data-skin=ark] .pick{position:relative}
-:root[data-skin=ark] .pick .plogo{border-radius:8px;font-size:18px;white-space:nowrap}
+:root[data-skin=ark] .pick .plogo{border-radius:0;font-size:18px;white-space:nowrap}
 :root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
 :root[data-skin=ark] .pick .pdesc{line-height:1.65}
 :root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
@@ -342,7 +346,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   </section>
 
   <section class="card">
-    <div class="chead"><span class="rtitle" id="opsTitle">运算</span><div class="tools"><button id="copy">复制结果</button></div></div>
+    <div class="chead"><span class="rtitle" id="opsTitle">运算</span><div class="tools"><button id="copy" disabled>复制结果</button></div></div>
     <div id="opsArea"></div>
     <p class="geoinfo" id="ophint"></p>
     <button class="runbtn" id="calcBtn">计 算</button>
@@ -351,7 +355,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   <div class="workspace-column">
   <section class="card">
     <div class="chead"><span class="rtitle">结果与化简过程</span></div>
-    <div id="out"></div>
+    <div id="out" aria-live="polite"></div>
   </section>
 
   <section class="card">
@@ -2931,16 +2935,15 @@ var Calc = {
     el("tagline").textContent = p.tagline;
     el("opsTitle").textContent = p.opsTitle;
 
-    var h = "";
+    var h = '';
     if (p.needs.indexOf("a") >= 0){
-      h += '<div class="chips"><label class="kbox">a = <input id="limA" value="0" autocomplete="off" title="填数字，或写 inf / -inf"></label>';
-      if (p.needs.indexOf("order") >= 0) h += '<label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label>';
-      h += "</div>";
-    } else if (p.needs.indexOf("order") >= 0){
-      h += '<div class="chips"><label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label></div>';
+      h += '<div class="chips calc-params" id="pointParams"><label class="kbox">a = <input id="limA" value="0" autocomplete="off" title="填数字，或写 inf / -inf"></label></div>';
+    }
+    if (p.needs.indexOf("order") >= 0){
+      h += '<div class="chips calc-params" id="orderParams" hidden><label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label></div>';
     }
     if (p.needs.indexOf("fromto") >= 0){
-      h += '<div class="chips"><label class="kbox">从 <input id="intA" value="0" autocomplete="off"></label>' +
+      h += '<div class="chips calc-params" id="intervalParams" hidden><label class="kbox">从 <input id="intA" value="0" autocomplete="off"></label>' +
            '<label class="kbox">到 <input id="intB" value="1" autocomplete="off"></label></div>';
     }
     p.groups.forEach(function(g, gi){
@@ -3013,7 +3016,25 @@ var Calc = {
   }
 
   /* ---------- 输出块 ---------- */
-  function show(html){ el("out").innerHTML = html; }
+  function show(html){
+    el("out").innerHTML = html;
+    el("copy").disabled = !html || !!el("out").querySelector(".msgerr");
+  }
+  function clearResult(){
+    var hadOverlay = !!(PLOT.overlay || PLOT.label);
+    lastReport = "";
+    if (el("out").childNodes.length) show("");
+    PLOT.overlay = null;
+    PLOT.label = "";
+    return hadOverlay;
+  }
+  function updateFunction(resetView){
+    clearResult();
+    PLOT.node = preview();
+    if (resetView){ PLOT.xmin = -6; PLOT.xmax = 6; }
+    if (PLOT.node) autoY();
+    plotDraw();
+  }
   function stepsHTML(steps){
     if (!steps || !steps.length) return "";
     var h = '<ul class="steps">';
@@ -3048,9 +3069,9 @@ var Calc = {
     var p = readPoint(el("limA"), "a");
     return p.bad ? NaN : p.a;
   }
-  function runLimit(side){
+  function runLimit(side, infinity){
     var node = preview(); if (!node) return;
-    var pt = readPoint(el("limA"), "a");
+    var pt = infinity ? { a: infinity > 0 ? "inf" : "-inf", num: infinity, text: infinity > 0 ? "+∞" : "−∞" } : readPoint(el("limA"), "a");
     if (pt.bad){ show('<p class="msgerr">' + pt.bad + "</p>"); return; }
     var a = pt.a;
     var r;
@@ -3078,14 +3099,18 @@ var Calc = {
       h += "</p>";
       var lTxt = r.left && r.left.kind === "infinite" ? (r.left.value > 0 ? "+∞" : "−∞") : (r.left && typeof r.left.value === "number" ? (r.left.exact || fmt(r.left.value)) : "不存在");
       var rTxt = r.right && r.right.kind === "infinite" ? (r.right.value > 0 ? "+∞" : "−∞") : (r.right && typeof r.right.value === "number" ? (r.right.exact || fmt(r.right.value)) : "不存在");
-      h += '<p class="res">左极限 = <b>' + lTxt + "</b>　　右极限 = <b>" + rTxt + "</b>";
-      if (!ok && r.kind !== "infinite") h += "　→ 两侧不相等（或振荡）";
-      h += "</p>";
+      if (isFinite(pt.num)) {
+        h += '<p class="res">左极限 = <b>' + lTxt + "</b>　　右极限 = <b>" + rTxt + "</b>";
+        if (!ok && r.kind !== "infinite") h += "　→ 两侧不相等（或振荡）";
+        h += "</p>";
+      }
     }
     h += '<div class="calclab" style="margin-top:14px">化简与判定过程</div>' + stepsHTML(r.steps);
     show(h);
-    lastReport = "lim x→" + aText + " f(x)：" + (r.exists ? (r.exact || fmt(r.value)) : "不存在");
-    PLOT.overlay = { type: "limit", a: typeof a === "number" ? a : (a === "inf" ? 20 : -20), L: r.exists ? r.value : null };
+    var limitText = r.exists ? (r.exact || fmt(r.value)) : r.kind === "infinite" ? (r.value > 0 ? "+∞" : "−∞") : "不存在";
+    var direction = side === "left" ? "⁻" : side === "right" ? "⁺" : "";
+    lastReport = "lim x→" + aText + direction + " f(x)：" + limitText;
+    PLOT.overlay = isFinite(pt.num) ? { type: "limit", a: pt.num, L: r.exists ? r.value : null } : null;
     PLOT.label = "lim<sub>x→" + aText + "</sub> f(x)" + (r.exists ? " = " + (r.exact || fmt(r.value)) : " 不存在");
     if (a === "inf"){ PLOT.xmin = -2; PLOT.xmax = 20; autoY(); }
     else if (a === "-inf"){ PLOT.xmin = -20; PLOT.xmax = 2; autoY(); }
@@ -3317,7 +3342,11 @@ var Calc = {
 
   /* ---------- 运算选择：先选，再按「计算」 ---------- */
   function selectOp(op){
+    if (S.op !== op && clearResult()) plotDraw();
     S.op = op;
+    if (el("pointParams")) el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
+    if (el("orderParams")) el("orderParams").hidden = op !== "taylor";
+    if (el("intervalParams")) el("intervalParams").hidden = op !== "defint";
     Array.prototype.forEach.call(document.querySelectorAll("[data-op]"), function(x){
       x.classList.toggle("on", x.getAttribute("data-op") === op);
     });
@@ -3325,17 +3354,19 @@ var Calc = {
     el("ophint").textContent = info ? info.hint : "";
   }
   function runCalc(){
+    var hadOverlay = clearResult();
     var op = S.op;
     if (op === "limBoth") runLimit("both");
     else if (op === "limLeft") runLimit("left");
     else if (op === "limRight") runLimit("right");
-    else if (op === "limPosInf"){ if (el("limA")) el("limA").value = "inf"; runLimit("both"); }
-    else if (op === "limNegInf"){ if (el("limA")) el("limA").value = "-inf"; runLimit("both"); }
+    else if (op === "limPosInf") runLimit("both", Infinity);
+    else if (op === "limNegInf") runLimit("both", -Infinity);
     else if (op === "d1") runDeriv(1);
     else if (op === "d2") runDeriv(2);
     else if (op === "taylor") runTaylor();
     else if (op === "integ") runInteg();
     else if (op === "defint") runDefint();
+    if (hadOverlay && !PLOT.overlay && !PLOT.label) plotDraw();
   }
   // 事件委托：运算按钮是 renderChrome() 之后才注入的，
   // 直接给按钮绑事件会绑在空集合上（这正是之前的 bug），所以绑在容器上。
@@ -3371,9 +3402,7 @@ var Calc = {
     var caret = s + v.length;
     inp.focus();
     try { inp.setSelectionRange(caret, caret); } catch (err) {}
-    var n = preview();
-    PLOT.node = n;
-    if (n){ autoY(); plotDraw(); }
+    updateFunction(false);
   }
 
   /* ---------- 例子（按钮上显示好看的写法，点进去插入可解析的原始写法） ---------- */
@@ -3397,25 +3426,23 @@ var Calc = {
     b.title = s.src;
     b.addEventListener("click", function(){
       el("fx").value = s.src;
-      var n = preview();
-      PLOT.node = n; PLOT.overlay = null; PLOT.label = "";
-      if (n){ PLOT.xmin = -6; PLOT.xmax = 6; autoY(); plotDraw(); }
+      updateFunction(true);
     });
     el("examples").appendChild(b);
   });
 
-  el("fx").addEventListener("input", function(){
-    var n = preview();
-    PLOT.node = n;
-    if (n){ autoY(); plotDraw(); }
+  el("fx").addEventListener("input", function(){ updateFunction(false); });
+  el("opsArea").addEventListener("input", function(e){
+    if (e.target.matches("input") && clearResult()) plotDraw();
   });
-  el("fx").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); runCalc(); } });
+  el("fx").addEventListener("keydown", function(e){ if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); runCalc(); } });
   el("fxClear").addEventListener("click", function(){
-    el("fx").value = ""; el("fxinfo").textContent = ""; show("");
-    PLOT.node = null; PLOT.overlay = null; PLOT.label = ""; plotDraw();
+    el("fx").value = "";
+    updateFunction(false);
+    el("fx").focus();
   });
   document.addEventListener("keydown", function(e){
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || e.isComposing) return;
     var id = e.target && e.target.id;
     if (id === "limA" || id === "order" || id === "intA" || id === "intB"){ e.preventDefault(); runCalc(); }
   });
@@ -3430,6 +3457,7 @@ var Calc = {
   el("plotA").addEventListener("click", function(){ var p = readPoint(el("limA"), "a"); plotWindowAround(p.bad || !isFinite(p.num) ? 0 : p.num); plotDraw(); });
   el("copy").addEventListener("click", function(){
     var txt = lastReport || (el("out").textContent || "").trim();
+    if (!txt || el("copy").disabled) return;
     if (navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(txt).then(function(){ flash("已复制"); }, function(){ flash("复制失败"); });
     } else flash("不支持复制");
@@ -3441,7 +3469,7 @@ var Calc = {
     glass: { color: "#080c18", bar: "black-translucent" },
     light: { color: "#f2f2f7", bar: "default" },
     brutal: { color: "#fdf1dd", bar: "default" },
-    ark: { color: "#0b0b0c", bar: "black-translucent" },
+    ark: { color: "#1a211d", bar: "black-translucent" },
     neon: { color: "#07060f", bar: "black-translucent" },
     mono: { color: "#000000", bar: "black-translucent" }
   };

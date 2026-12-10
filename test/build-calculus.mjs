@@ -97,14 +97,14 @@ const notice = `<!doctype html>
 <style>
 body{margin:0;padding:32px 16px;background:#eeefe8;color:#1c251f;font-family:system-ui,"Microsoft YaHei",sans-serif}
 .wrap{max-width:980px;margin:auto}
-.intro{padding:22px;background:#1a211d;color:#f9faf5;border-radius:16px;margin-bottom:16px}
+.intro{padding:22px;background:#1a211d;color:#f9faf5;border-radius:0;margin-bottom:16px}
 h1{font-size:clamp(23px,4vw,38px);margin:0 0 8px}
 p{margin:0;font-size:14px;line-height:1.65}
 .routes{display:grid;gap:12px}
-a.pick{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px;background:#fdfdf9;color:inherit;text-decoration:none;border:1px solid #d5dbd1}
+a.pick{display:flex;align-items:center;gap:12px;padding:16px;border-radius:0;background:#fdfdf9;color:inherit;text-decoration:none;border:1px solid #d5dbd1}
 a.pick:is(:hover,:focus-visible){border-color:#88753f}
 a.pick b{font-size:17px}
-.ic{width:42px;height:42px;border-radius:8px;background:#24302a;color:#f4df68;display:grid;place-items:center;font-size:17px;font-weight:700;flex:none}
+.ic{width:42px;height:42px;border-radius:0;background:#24302a;color:#f4df68;display:grid;place-items:center;font-size:17px;font-weight:700;flex:none}
 a.pick i{display:block;font-style:normal;font-size:13px;color:#535f55;margin-top:4px}
 a.pick em{margin-left:auto;font-style:normal;color:#535f55}
 .foot{font-size:13px;text-align:center;margin-top:18px}
