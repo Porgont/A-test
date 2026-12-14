@@ -1,6 +1,6 @@
 // 「函数图像」页 graph.html 的结构自检：
 //   node test/check-graph.mjs
-// 覆盖皮肤 / 标题署名 / 八项导航与当前页标记 / 两个画布 / 内联引擎语法 /
+// 覆盖皮肤 / 标题署名 / 十项导航与当前页标记 / 两个画布 / 内联引擎语法 /
 // 页面脚本可编译 / 符号面板 / 非法输入的中文提示 / 交互与数字格式化。
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -54,20 +54,22 @@ try { new Function(ui); check("页面脚本 new Function 可编译", true); }
 catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 check("页面脚本非空", ui.length > 3000, ui.length + " 字符");
 const kb = Math.round(Buffer.byteLength(page) / 1024);
-check("体积在合理范围（含界面、动效与求值引擎）", kb >= 100 && kb <= 175, kb + " KB");
+const directory=page.split('<!-- SITE_HEAD -->')[1].split('<!-- /SITE_HEAD -->')[0];
+const navBytes=Buffer.byteLength(directory)+Buffer.byteLength(readFileSync(join(here,"..","src","navigation.css")));
+check("页面和引擎体积，工具目录单独计量",kb>=100 && kb-navBytes/1024<=175 && kb<=205,kb+" KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
-check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
-check("lang 与默认方舟皮肤",
+check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
+check("lang 与默认冰蓝皮肤",
   page.indexOf('<html lang="zh-CN" data-skin="ark">') >= 0 && ui.indexOf('|| "ark"') >= 0);
 check("三套皮肤变量齐全",
   page.indexOf(':root[data-skin="glass"]') >= 0 &&
   page.indexOf(':root[data-skin="light"]') >= 0 &&
   page.indexOf(':root[data-skin="brutal"]') >= 0);
 check("皮肤切换按钮六枚（不重复计入 CSS 属性选择器）", (page.match(/<button\b[^>]*\bdata-skin-set=/g) || []).length === 6);
-check("方舟皮肤使用浅底及暖黄选中态",
-  /:root\[data-skin="ark"\]\{[^}]*--bg:#eeefe8/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#f4df68/.test(page));
+check("冰蓝皮肤使用浅底及蓝色选中态",
+  /:root\[data-skin="ark"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
+  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#1859df/.test(page));
 check("皮肤写进 localStorage 的 la-skin-v3",
   ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 && ui.indexOf('localStorage.getItem("la-skin-v3")') >= 0);
 check("同步 theme-color 与 iOS 状态栏",
@@ -75,12 +77,14 @@ check("同步 theme-color 与 iOS 状态栏",
   page.indexOf('name="apple-mobile-web-app-status-bar-style"') >= 0 &&
   ui.indexOf('meta[name="theme-color"]') >= 0 &&
   ui.indexOf("apple-mobile-web-app-status-bar-style") >= 0);
-check("品牌行：ƒ 与标语",
-  page.indexOf('<span class="logo">ƒ</span>') >= 0 && page.indexOf("二维曲线 · 三维曲面") >= 0);
+check("品牌行：ƒ 与工具标题",
+  page.indexOf('<span class="logo">ƒ</span>') >= 0 && page.indexOf('aria-current="page"><span class="long">函数图像</span>') >= 0);
 
 /* ---------- 导航 ---------- */
 const NAVORDER = [
   { id: "home", label: "首页", href: "index.html" },
+  { id: "calculator", label: "计算", href: "calculator.html" },
+  { id: "space", label: "几何", href: "space.html" },
   { id: "algebra", label: "矩阵", href: "algebra.html" },
   { id: "transform", label: "变换", href: "transform.html" },
   { id: "limits", label: "极限", href: "limits.html" },
@@ -89,7 +93,7 @@ const NAVORDER = [
   { id: "graph", label: "图像", href: "graph.html" },
   { id: "stats", label: "概率", href: "stats.html" },
 ];
-check("八项导航顺序固定",
+check("十项导航顺序固定",
   (function () {
     let pos = -1;
     return NAVORDER.every((n) => {
@@ -99,14 +103,14 @@ check("八项导航顺序固定",
       return true;
     });
   })());
-check("七个其它页面的 href 都在",
+check("九个其它页面的 href 都在",
   NAVORDER.filter((n) => n.href !== "graph.html").every((n) => ui.indexOf('href: "' + n.href + '"') >= 0));
 check("本页写成 span.on + 当前标记",
   ui.indexOf('PAGE_ID = "graph"') >= 0 &&
   ui.indexOf("'<span class=\"on\">' + n.label + '<span class=\"tag\">当前</span></span>'") >= 0);
 check("顶部与底部各一条导航", page.indexOf('id="nav"') >= 0 && page.indexOf('id="nav2"') >= 0 &&
   (page.match(/id="nav2"/g) || []).length === 1);
-check("导航渲染进两个容器", ui.indexOf('el("nav").innerHTML = navHTML()') >= 0 &&
+check("静态主副栏和动态页尾各一份", page.includes('id="mathNav"') && page.includes('id="catalog"') && !ui.includes('el("nav").innerHTML') &&
   ui.indexOf('el("nav2").innerHTML = navHTML()') >= 0);
 check("导航排两排（flex-wrap + 25%）",
   page.indexOf(".tabs{display:flex;flex-wrap:wrap;") >= 0 &&
@@ -394,7 +398,7 @@ if (existsSync(join(here, "_preview-graph.html"))) {
     prev.indexOf('p.get("f") || "x^2+y^2=4"') >= 0 && prev.indexOf('p.get("g") || "sin(x)"') >= 0 &&
     prev.indexOf('getElementById("plotFit")') >= 0);
   check("本页脚本确实挂在预览页末尾",
-    prev.lastIndexOf("__graphReady") > prev.lastIndexOf("二维曲线 · 三维曲面"));
+    prev.lastIndexOf("__graphReady") > prev.lastIndexOf("<h1>函数图像</h1>"));
 }
 
 /* ---------- graph.html 里不该残留的调试痕迹 ---------- */

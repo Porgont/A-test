@@ -1,0 +1,130 @@
+// 工具箱路由、本地依赖、功能入口和文本转换回归。
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+let passed=0,failed=0;
+function test(name,fn){
+  try{fn();passed++;}
+  catch(error){failed++;console.error("FAIL",name,error.message);}
+}
+const approx=(a,b,eps=1e-8)=>assert(Math.abs(a-b)<=eps*Math.max(1,Math.abs(b)),a+" ≠ "+b);
+function closeArray(actual,expected){
+  assert.equal(actual.length,expected.length);
+  actual.forEach((x,i)=>approx(x,expected[i]));
+}
+function finish(){
+  console.log(passed+" passed, "+failed+" failed");
+  process.exitCode=failed?1:0;
+}
+import {registry,route,brand,math,top,utilities,chinese,direct} from "./registry.mjs";
+import {libraries,lazyAssets} from "./build-tools.mjs";
+import {statSync} from "node:fs";
+const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key))]));
+const tiles={
+  index:top.slice(1),calculator:math.slice(2)
+};
+for(const key of Object.keys(tiles)){
+  test(key+" 工具入口",()=>{
+    const cards=[...html[key].matchAll(/<a class="pick[^"]*" href="([^"]+)"/g)].map(m=>m[1]);
+    assert.deepEqual(cards.sort(),tiles[key].map(route).sort());
+    assert(html[key].includes(brand));
+  });
+}
+test("独立离线路径不重复",()=>assert.equal(new Set(Object.keys(registry).map(chinese)).size,Object.keys(registry).length));
+for(const [key,page] of Object.entries(html)){
+  const head=page.split('<!-- SITE_HEAD -->')[1]?.split('<!-- /SITE_HEAD -->')[0]||'';
+  test(key+" 页面链接",()=>{
+    for(const m of page.matchAll(/href(?:=|: )"([a-z-]+\.html)"/g))assert(Object.keys(html).some(k=>route(k)===m[1]),m[1]);
+  });
+  const primary=head.split('id="nav"')[1].split("</nav>")[0],mathPage=(math.includes(key)&&key!=="index")||key==="calculus";
+  test(key+" 主栏保持 9 项顺序",()=>{
+    const links=primary.replace(/<span class="tag">当前<\/span>/g,"");
+    const labels=Array.from(links.matchAll(/<(?:span|a)\b[^>]*>([^<]+)<\//g),m=>m[1]);
+    assert.deepEqual(labels,top.map(id=>registry[id][0]));
+    assert.equal(head.includes('id="mathNav"'),mathPage);
+  });
+  test(key+" 展开菜单完整",()=>{
+    const directory=head.split('id="toolDirectory"')[1].split('id="noToolMatch"')[0];
+    for(const id of math.slice(2).concat(utilities))assert(directory.includes('href="'+route(id)+'"'));
+    for(const [page,details] of Object.entries(direct))for(const [target] of details){
+      assert(directory.includes('href="'+route(page)+'#'+target+'"'));
+      assert(html[page].includes(page==="space"?'value="'+target+'"':page==="algebra"?'data-op="'+target+'"':'id="'+target+'"'));
+    }
+  });
+  test(key+" 导航完整",()=>{
+    for(const k of (key==="index"||utilities.includes(key)?top:math)){
+      if(k===key)continue;
+      const r=route(k);
+      assert(head.includes('href="'+r+'"')||page.includes('href: "'+r+'"'),key+" 缺少 "+r);
+    }
+  });
+}
+for(const id of utilities){
+  const page=html[id];
+  test(id+" 不依赖原站与第三方脚本",()=>{
+    assert(!/<script[^>]*\bsrc="(?:https?:|\/\/)/i.test(page));assert(!/innovaage-site|投稿|InnovaAge/i.test(page));
+    for(const file of libraries[id]||[])assert(page.includes('src="assets/vendor/'+file+'"'));
+  });
+  test(id+" 页面脚本语法",()=>new Function(page.slice(page.indexOf("<script>")+8,page.indexOf("</script>",page.indexOf("<script>")))));
+  test(id+" 表单标识唯一",()=>{
+    const ids=[...page.split("<main")[1].split("</main>")[0].matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+    assert(ids.length>3);assert.equal(new Set(ids).size,ids.length);
+  });
+  for(const file of (libraries[id]||[]).concat(lazyAssets[id]||[])){
+    test(id+" 本地组件 "+file,()=>{
+      const f=new URL("../assets/vendor/"+file,import.meta.url);
+      assert(statSync(f).size>1000);
+      if(file.endsWith(".wasm"))assert.equal(readFileSync(f).subarray(0,4).toString("hex"),"0061736d");
+      if(/\.(wasm|mjs)$|^ffmpeg\//.test(file)){
+        const wrapper=new URL("../assets/offline/"+file.split("/").pop()+".js",import.meta.url);
+        assert(statSync(wrapper).size>statSync(f).size);
+      }
+    });
+  }
+}
+const controls={
+  image:"file-input run-btn max-w max-h whitebg-input whitebg-run download-all",
+  video:"v-file-input v-mode-quick v-run-btn v-mode-pro p-file-input p-run p-cancel p-save p-log",
+  convert:"audio pdf data b64 md imgconv sub radix",pack:"pack downloads history rules faq pack-file pack-build",
+  uuid:"uuid-run uuid-count uuid-out uuid-copy uuid-clear",
+  qrcode:"qr-text qr-level qr-size qr-download qr-copy qr-canvas",
+  manifest:"mf-type mf-download mf-copy mf-out mf-reroll"
+};
+for(const [id,fields] of Object.entries(controls))test(id+" 关键功能",()=>{
+  for(const key of fields.split(" "))assert(html[id].includes('id="'+key+'"'),key);
+});
+for(const [id,n] of [["convert",8],["pack",5]])test(id+" 分栏导航",()=>{
+  const menu=html[id].split('<nav class="module-menu"')[1].split("</nav>")[0];
+  const tabs=[...menu.matchAll(/href="#(\w+)"/g)].map(m=>m[1]);
+  assert.equal(tabs.length,n);for(const t of tabs)assert(html[id].includes('id="'+t+'"'));
+});
+const C=new Function("document","window",read("src/utility/convert-tool.js")+"\nreturn window.IA_CONVERT;")({readyState:"loading",addEventListener(){}},{});
+test("中文 Base64 往返",()=>{const s="向量 u × v 🚲";assert.equal(C.b64Decode(C.b64Encode(s)),s);});
+test("拒绝无效 UTF-8",()=>assert.throws(()=>C.b64Decode("/w==")));
+test("CSV 引号、换行和逗号",()=>{
+  const s=[{a:"hi,world",b:'say "hello"'},{a:"你好",b:"1\n2"}];
+  assert.deepEqual(JSON.parse(C.csvToJson(C.jsonToCsv(JSON.stringify(s)))),s);
+});
+test("CSV 特殊列名",()=>assert.equal(JSON.parse(C.csvToJson("__proto__,name\na,b"))[0].__proto__,"a"));
+test("CSV 异常格式",()=>{
+  for(const s of ['a,b\na,"b','a,a\nc,d','a,b\nc,d,e'])assert.throws(()=>C.csvToJson(s));
+});
+test("字幕保留原文",()=>{
+  const s='1\n00:00:03,100 --> 00:00:04,540\nHello, 3.14. 10:00,00\n\n2\n00:00:04,600 --> 00:00:06,000\nhttps://a.b/c';
+  const v=C.srtToVtt(s);
+  assert(v.includes("03.100 -->"));assert.equal(C.vttToSrt(v).trim(),s);
+});
+test("VTT 样式与注释",()=>assert.equal(C.vttToSrt('WEBVTT\n\nNOTE 示例\n\n00:05.2 --> 00:06.5 align:start\n123').trim(),'1\n00:00:05,200 --> 00:00:06,500\n123'));
+test("进制转换",()=>{assert.equal(C.radixValid("0xFE",16),254);assert.equal(C.radixValid("110",2),6);});
+test("拒绝伪二进制或越界输入",()=>{for(const s of ["102","1x"])assert.throws(()=>C.radixValid(s,2));assert.throws(()=>C.radixValid("9007199254740992",10));});
+test("选择 MP3 支持的采样率",()=>assert.equal(C.nearestMp3Rate(44000),44100));
+test("高清视频预设及自动码率",()=>{
+  const code=read("src/utility/video-tool.js");
+  const presets=new Function(code.slice(code.indexOf("var PRESETS = {"),code.indexOf("};",code.indexOf("var PRESETS = {"))+2)+"\nreturn PRESETS;")();
+  const rate=new Function("resolveTarget",code.match(/function autoMbps\(\)[\s\S]*?\n  }/)[0]+"\nreturn autoMbps();");
+  for(const [key,w,h,mbps] of [["p2160",3840,2160,24],["p1440",2560,1440,12],["p1080",1920,1080,4],["p720",1280,720,2.5]]){
+    assert(html.video.includes('data-preset="'+key+'"'));assert.equal(presets[key].w,w);assert.equal(presets[key].h,h);
+    assert.equal(rate(()=>presets[key]),mbps);
+  }
+});
+finish();

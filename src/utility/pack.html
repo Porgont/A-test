@@ -1,0 +1,190 @@
+  <section class="tool-section" id="pack">
+    <div class="unit">
+      <div class="section-head">
+        <h2>检查资源包</h2>
+        <p>检查目录结构与文件名，导出整理后的副本。</p>
+      </div>
+
+      <div class="panel">
+        <div class="pack-type">
+          <label for="pack-type">资源类型</label>
+          <select id="pack-type">
+            <option value="auto">自动识别</option>
+            <option value="pe_map">PE 地图（zip）</option>
+            <option value="pe_online">PE 联机地图（zip）</option>
+            <option value="pe_addon">PE Add-on（zip）</option>
+            <option value="pe_tex">PE 材质光影（zip）</option>
+            <option value="pe_skin">PE 皮肤（PNG）</option>
+            <option value="pc_map">PC 地图 / 玩法（7z）</option>
+            <option value="pc_mod">PC MOD（7z）</option>
+            <option value="pc_tex">PC 材质 / 光影（7z）</option>
+            <option value="site">通用压缩包（zip）</option>
+          </select>
+          <span class="note" style="margin:0">可自动识别资源类型</span>
+        </div>
+
+        <label class="dropzone" id="pack-drop" for="pack-file" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+          <b>选择或拖入 .zip / .7z / .png</b>
+          <span>仅在本地进行，不上传到服务器</span>
+        </label>
+        <input type="file" id="pack-file" accept=".zip,.7z,.png,application/zip,application/x-7z-compressed,image/png" hidden>
+        <p class="note" id="pack-file-note">还没有选择文件</p>
+
+        <div id="pack-report" hidden>
+          <div class="pack-verdict" id="pack-verdict"></div>
+          <div class="pack-problems" id="pack-problems"></div>
+
+          <div class="btn-row pack-actions" style="margin-top:16px">
+            <button class="btn btn--ghost" type="button" id="pack-use-suggest">一键更名为建议名</button>
+            <button class="btn btn--sm" type="button" id="pack-build">导出整理后的副本</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="pack-reset">换一个文件</button>
+          </div>
+
+          <div class="pack-top" id="pack-top"></div>
+
+          <div class="pack-toolbar">
+            <label class="pack-check"><input type="checkbox" id="pack-drop-junk" checked> 生成时去掉系统垃圾文件（__MACOSX、.DS_Store 等）</label>
+            <button class="btn btn--ghost btn--sm" type="button" id="pack-toggle-table" aria-expanded="true">收起路径</button>
+          </div>
+
+          <div class="pack-table-wrap" id="pack-table-wrap">
+            <table class="pack-table">
+              <thead>
+                <tr><th>类型</th><th>压缩包里的路径</th><th>新路径（可编辑）</th></tr>
+              </thead>
+              <tbody id="pack-rows"></tbody>
+            </table>
+          </div>
+
+          <div class="pack-summary" id="pack-summary"></div>
+          <p class="note" id="pack-result"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="rules">
+    <div class="unit">
+      <div class="section-head">
+        <h2>目录和文件命名规则</h2>
+        <p>根据资源类型检查目录与文件名，保留原始文件内容。</p>
+      </div>
+
+      <div class="pack-rules">
+        <h3 class="pack-rules__h">通用命名规则</h3>
+        <ol>
+          <li>
+            <b>文件夹名只用字母、数字、下划线、连字符；文件名还可以带点号</b>
+            <span>路径和文件名都不能有中文、空格或其它特殊符号；允许 <code>-</code> 与 <code>_</code>，文件名里的点号可以有多段，例如 <code>pack.1.0.0.zip</code>；文件夹名里不能带点号</span>
+          </li>
+          <li>
+            <b>支持的封装格式</b>
+            <span>PE 资源走 zip；皮肤是直接上传的 PNG，不打包，PC 资源按平台要求是 7z</span>
+          </li>
+        </ol>
+      </div>
+
+      <div class="pack-type-rules">
+        <h3>各类型的包体结构</h3>
+        <p class="pack-type-rules__note">
+          依据网易《我的世界中国版资源上传规则》整理；工具只检查结构与命名，不改文件内容，
+          <a href="https://mc.163.com/dev/mcmanual/mc-dev/mcguide/35-%E4%B8%8A%E6%9E%B6%E4%B8%8E%E5%85%A5%E9%A9%BB/%E8%AF%BE%E7%A8%8B11-%E6%88%91%E7%9A%84%E4%B8%96%E7%95%8C%E4%B8%AD%E5%9B%BD%E7%89%88%E8%B5%84%E6%BA%90%E4%B8%8A%E4%BC%A0%E8%A7%84%E5%88%99.html" target="_blank" rel="noopener">原文</a>
+        </p>
+        <div class="pack-table-wrap">
+          <table class="pack-table pack-table--rules">
+            <thead>
+              <tr><th>类型</th><th>格式</th><th>包体结构</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>PE 地图</td><td>zip</td><td>有且仅有一个顶层文件夹，地图文件夹放在里面</td></tr>
+              <tr><td>PE 联机地图</td><td>zip</td><td>有且仅有一个顶层文件夹；带 Add-on 时要同时有 world_behavior_packs.json 与 world_resource_packs.json</td></tr>
+              <tr><td>PE Add-on</td><td>zip</td><td>直接框选 behavior_packs 与 resource_packs 压缩，顶层就是这两个文件夹；两个包里都要有 manifest.json</td></tr>
+              <tr><td>PE 材质光影</td><td>zip</td><td>材质文件夹外再套一个新文件夹（顶层一个）；材质包里必须有 textures</td></tr>
+              <tr><td>PE 皮肤</td><td>PNG</td><td>直接上传带透明通道的 PNG，不打包</td></tr>
+              <tr><td>PC 地图 / 玩法</td><td>7z</td><td>有且仅有一个顶层文件夹，地图文件夹在里面</td></tr>
+              <tr><td>PC MOD</td><td>7z</td><td>有且仅有一个顶层文件夹，jar 放在里面</td></tr>
+              <tr><td>PC 材质 / 光影</td><td>7z</td><td>有且仅有一个顶层文件夹，里面放一个 zip</td></tr>
+              <tr><td>PC 皮肤</td><td>PNG</td><td>直接上传带透明通道的 PNG</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top:22px">
+
+        <div>
+          ZIP 只读目录、不改文件内容，生成的压缩包里原文件字节不变，7z 由本地打包的 7-Zip WASM 引擎读写（仅在选中 .7z 时才加载，约 1.7 MB）：生成时会先解到内存、按新名字重建再重新压缩，文件内容不变，时间戳与压缩参数会变；超过 120 MB 请用 7-Zip 手动处理，引擎许可：<a href="assets/vendor/7z-wasm/License.txt" target="_blank" rel="noopener">LGPL + unRAR 限制</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="history">
+    <div class="unit">
+      <div class="section-head">
+        <h2>本地校验记录</h2>
+        <p>只保存在这台设备上，清除浏览器数据就会清空</p>
+      </div>
+
+      <div class="pack-hist">
+        <div class="pack-hist__head">
+          <p class="pack-hist__note">所有校验记录仅保存在浏览器本地，清除缓存会丢失，不会上传服务器</p>
+          <button class="btn btn--ghost btn--sm" type="button" id="history-clear" disabled>清空全部记录</button>
+        </div>
+        <div class="pack-hist__list" id="history-list" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="faq">
+    <div class="unit">
+      <div class="section-head">
+        <h2>常见问题</h2>
+        <p>了解格式选择和文件处理范围。</p>
+      </div>
+
+      <div class="pack-faq">
+        <details class="faq">
+          <summary>资源文件会上传吗？</summary>
+          <p>文件在本机读取和解析。检查记录保存在当前浏览器，可在「检查记录」中清除。</p>
+        </details>
+        <details class="faq">
+          <summary>提示文件名不合法要怎么修改？</summary>
+          <p>看问题清单里的说明，它会指出第几段含空格、中文还是符号，并给出建议名，点「一键更名为建议名」可以全部替换，也可以直接在路径表的输入框里改，规则是只用字母、数字、下划线、连字符，文件名可以带点号</p>
+        </details>
+        <details class="faq">
+          <summary>7z 和 zip 格式分别什么时候使用？</summary>
+          <p>PE 资源用 zip，皮肤直接给 PNG；PC 的地图、玩法、MOD、材质光影用 7z，工具两种都能读，按所选的资源类型处理</p>
+        </details>
+        <details class="faq">
+          <summary>通过检查的文件能直接使用吗？</summary>
+          <p>这里只检查目录结构与文件名。使用前还需确认清单、版本依赖和资源内容。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="downloads">
+    <div class="unit">
+      <div class="section-head">
+        <h2>辅助资源下载</h2>
+        <p>模板和规则，按需取用</p>
+      </div>
+
+      <div class="pack-links">
+        <button class="pack-link" type="button" id="tpl-download">
+          <b>包体模板</b>
+          <span>按当前资源类型生成空目录结构（zip，内容自己填）</span>
+        </button>
+        <a class="pack-link" href="#rules">
+          <b>命名规范</b>
+          <span>查看文件名和目录要求</span>
+        </a>
+        <a class="pack-link" href="https://mc.163.com/dev/mcmanual/mc-dev/mcguide/35-%E4%B8%8A%E6%9E%B6%E4%B8%8E%E5%85%A5%E9%A9%BB/%E8%AF%BE%E7%A8%8B11-%E6%88%91%E7%9A%84%E4%B8%96%E7%95%8C%E4%B8%AD%E5%9B%BD%E7%89%88%E8%B5%84%E6%BA%90%E4%B8%8A%E4%BC%A0%E8%A7%84%E5%88%99.html" target="_blank" rel="noopener">
+          <b>资源结构参考</b>
+          <span>包体结构与各类型要求原文</span>
+        </a>
+      </div>
+    </div>
+  </section>

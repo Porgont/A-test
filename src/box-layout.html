@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="ark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ff">
+<title>__DOC_TITLE__</title>
+<style>
+@font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
+__BASE_THEMES__
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.6 "Pugua Sans","Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:var(--bg-image)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:var(--ink)}
+.wrap.site{position:relative;z-index:1}
+:root[data-skin=mono] body{font-family:Consolas,"Microsoft YaHei",monospace}
+__SITE_STYLE__
+</style>
+</head>
+<body>
+<div class="wrap site __PAGE_CLASSES__">
+  __SITE_HEAD__
+  <main class="__MAIN_CLASS__">
+__CONTENT__
+  </main>
+  <footer class="foot box-foot">
+    <span>__FOOTNOTE__</span>
+    <span class="ver">V__VERSION__　更新于 __UPDATED__</span>
+  </footer>
+</div>
+<!-- OFFLINE_INSERT -->
+__LIBRARIES__
+<script>
+__THEME__
+__FUNCTIONS__
+__SITE_MOTION__
+</script>
+</body>
+</html>

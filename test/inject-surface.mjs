@@ -1,31 +1,47 @@
 // 用同一套页头、材质和交互动效构建独立 HTML。矩阵页同时是源文件，可重复注入。
 import { readFileSync, writeFileSync } from "node:fs";
 const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").trimEnd();
-const sections = {
-  index: ["首页","蒲瓜的计算器","", "蒲瓜的计算器"],
-  algebra: ["矩阵","矩阵计算器","Σ","矩阵 · 方程组 · 特征值"],
-  transform: ["变换","线性变换","T","线性变换 T(x) = Ax"],
-  limits: ["极限","极限","lim","极限与判定过程"],
-  deriv: ["微分","微分","d/dx","求导 · 切线 · 泰勒展开"],
-  integral: ["积分","积分","∫","原函数 · 定积分 · 面积"],
-  graph: ["图像","函数图像","ƒ","二维曲线 · 三维曲面"],
-  stats: ["概率","概率","P","分布列 · 期望 · 方差"]
-};
+import {registry,top,math,subTitles,route,utilities,icons,icon,catalog,direct,keywords,brand} from "./registry.mjs";
 
-function makeHeader(page) {
-  const [, title, symbol, tagline] = sections[page];
-  const nav = ["index","algebra","transform"].includes(page)
-    ? Object.entries(sections).map(([id,[name]])=>id===page
-      ? '<span class="on">'+name+'<span class="tag">当前</span></span>'
-      : '<a href="'+id+'.html">'+name+'</a>').join("\n      ") : "";
-  const logo = page === "index"
-    ? '<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 6c3-4 7-3 8-2m-9 2c-1-2-2-3-4-3M16 7c-4 0-7 3-5 7 1 2-5 3-5 8 0 8 20 8 20 0 0-5-6-6-5-8 2-4-1-7-5-7Z"/><path d="M12 22c4-5 4 5 8 0"/></svg>'
-    : symbol;
-  return source("site-head.html")
-    .replace("__LOGO__", '<span class="logo"'+(page==="stats"?' id="logo"':"")+'>'+logo+'</span>')
-    .replace("__TITLE__", title).replace("__DESCRIPTION__",tagline).replace("__NAV__",nav);
+function directory(){
+  function entry(id,detail){
+    const [,title,symbol]=registry[id], [anchor,label,hint]=detail||["",title,keywords[id]||""];
+    const href=route(id)+(anchor?"#"+anchor:"");
+    const glyph=icons[id]?icon(id):symbol;
+    return '<a href="'+href+'" data-terms="'+label+' '+hint+(detail?" "+title:"")+'"'+
+      (detail?' data-detail hidden':'')+'><span class="tool-symbol" aria-hidden="true">'+glyph+
+      '</span><span>'+label+(detail?'<small>'+title+'</small>':'')+'</span>'+icon("arrow")+'</a>';
+  }
+  return Object.entries(catalog).map(([name,ids])=>{
+    const cards=ids.map(id=>entry(id)).join("");
+    const extras=ids.flatMap(id=>(direct[id]||[]).map(item=>entry(id,item))).join("");
+    return '<section class="tool-group"><h2>'+name+'</h2><div class="group-items">'+cards+extras+'</div></section>';
+  }).join("\n");
 }
-
+function makeHeader(page) {
+  const [, title, symbol] = registry[page];
+  const inMath=page==="calculus"||(page!=="index"&&math.includes(page));
+  const parent=inMath?"calculator":page;
+  const link=(id,secondary)=>{
+    const label=secondary&&id==="calculator"?"概览":registry[id][0];
+    const content=secondary?'<span class="long">'+subTitles[id]+'</span><span class="short">'+label+'</span>':label;
+    if(id===page)return '<span class="on" aria-current="page">'+content+'<span class="tag">当前</span></span>';
+    const current=!secondary&&id===parent?' class="on" aria-current="location"':"";
+    return '<a href="'+route(id)+'"'+current+'>'+content+'</a>';
+  };
+  const nav=top.map(id=>link(id,false)).join("\n      ");
+  const sub=inMath?'<nav id="mathNav" class="tabs math-nav" aria-label="计算器导航">'+math.slice(1).map(id=>link(id,true)).join("\n      ")+'</nav>':"";
+  const home='<a class="brand-root" href="index.html">'+brand+'</a>';
+  const part=inMath?"计算器":title;
+  const section=inMath&&page!=="calculator"?'<a href="calculator.html">'+part+'</a>':part;
+  const path=page==="index"?brand:home+' <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section">'+section+'</span>';
+  const logo=icons[page]?icon(page):symbol;
+  const badge='<span class="logo"'+(page==="stats"?' id="logo"':"")+'>'+logo+'</span>';
+  return source("site-head.html")
+    .replace("__LOGO__",'<a href="index.html" aria-label="工具箱首页" class="brand-link">'+badge+'</a>')
+    .replace("__PATH__",path).replace("__NAV__",nav).replace("    __SUBNAV__",sub?"    "+sub:"")
+    .replace("__DIRECTORY__",directory());
+}
 // 只替换同一对标记内的内容，不扫描其他 style 或 script 块。
 function block(html, token, value, markup = false) {
   const open = markup ? "<!-- " + token + " -->" : "/* " + token + " */";
@@ -42,12 +58,20 @@ function block(html, token, value, markup = false) {
 export function withSurface(raw, page) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   let html = raw.replace(/\r\n/g,"\n");
-  if (page !== "calculus") html = block(html,"SITE_HEAD",makeHeader(page),true);
+  html = block(html,"BLUE_THEME",source("blue-theme.css"));
+  html = block(html,"SITE_HEAD",makeHeader(page),true);
+  if(page==="algebra"){
+    html=block(html,"MATRIX_SPECTRUM",source("spectrum.js"));
+    html=block(html,"MATRIX_SPECTRUM_UI",source("spectrum-ui.js"));
+  }
   const sheet = ["site.css"];
-  if (page === "index" || page === "calculus") sheet.push("home.css");
+  if (page === "calculator" || page === "calculus") sheet.push("home.css");
+  else if (page === "index") sheet.push("portal.css");
+  else if (page === "space") sheet.push("geometry.css");
+  else if (utilities.includes(page)) sheet.push("utility.css");
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
-  html = block(html, "SITE_STYLE", sheet.map(source).join("\n"));
-  html = block(html, "SITE_MOTION", source("site.js"));
+  html = block(html, "SITE_STYLE", [...sheet,"navigation.css"].map(source).join("\n"));
+  html = block(html, "SITE_MOTION", source("site.js")+"\n"+source("catalog.js"));
   return html.replace(/\r\n?/g,"\n").replace(/\n/g,eol);
 }
 

@@ -30,17 +30,17 @@ const ui = scripts.length > 1 ? scripts[scripts.length - 1].split("</script>")[0
 /* ---------- 构建结果 ---------- */
 check("占位符全部替换", page.indexOf("__PAGE_ID__") < 0 && page.indexOf("__PAGE_TITLE__") < 0 && page.indexOf("__CALC_ENGINE__") < 0);
 check("页面标识正确", ui.indexOf('var PAGE_ID = "stats";') >= 0);
-check("标题正确", page.indexOf("<title>概率 · 蒲瓜的计算器</title>") >= 0);
+check("标题正确", page.indexOf("<title>概率 · Conium Acid 的工具箱</title>") >= 0);
 check("只有一段内联脚本（本页不需要引擎）", scripts.length === 2, "找到 " + (scripts.length - 1) + " 段");
 try { new Function(ui); check("页面脚本 new Function 可编译", true); }
 catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 
 /* ---------- 外观 ---------- */
-check("声明 zh-CN 与默认方舟皮肤", page.indexOf('<html lang="zh-CN" data-skin="ark">') >= 0);
+check("声明 zh-CN 与默认冰蓝皮肤", page.indexOf('<html lang="zh-CN" data-skin="ark">') >= 0);
 check("三套皮肤变量齐全",
   page.indexOf(':root[data-skin="glass"]') >= 0 && page.indexOf(':root[data-skin="light"]') >= 0 &&
   page.indexOf(':root[data-skin="brutal"]') >= 0);
-check("皮肤切换六颗按钮（方舟为默认选中）",
+check("皮肤切换六颗按钮（冰蓝为默认选中）",
   ["glass", "light", "brutal", "ark", "neon", "mono"].every((s) => page.indexOf('data-skin-set="' + s + '"') >= 0) &&
   page.indexOf('data-skin-set="ark" class="on"') >= 0);
 check("皮肤存 localStorage 键 la-skin-v3", ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 &&
@@ -51,17 +51,17 @@ check("同步 theme-color", page.indexOf('<meta name="theme-color"') >= 0 &&
 check("同步 iOS 状态栏样式",
   page.indexOf('<meta name="apple-mobile-web-app-status-bar-style" content="default">') >= 0 &&
   ui.indexOf("apple-mobile-web-app-status-bar-style") >= 0 && ui.indexOf("sb.setAttribute(\"content\", T.bar)") >= 0);
-check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
-check("品牌 logo 用 P、标语写「分布列 · 期望 · 方差」",
-  page.indexOf('<span class="logo" id="logo">P</span>') >= 0 && page.indexOf("分布列 · 期望 · 方差") >= 0);
+check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
+check("品牌 logo 用 P，工具标题为概率",
+  page.indexOf('<span class="logo" id="logo">P</span>') >= 0 && page.indexOf('aria-current="page"><span class="long">概率分布</span>') >= 0);
 check("页脚写明不上传计算内容（并披露计数器）", page.indexOf("不上传计算内容") >= 0 && page.indexOf("计数器") >= 0);
 
-/* ---------- 八项导航 ---------- */
+/* ---------- 十项导航 ---------- */
 const NAV = [
-  ["首页", "index.html"], ["矩阵", "algebra.html"], ["变换", "transform.html"], ["极限", "limits.html"],
+  ["首页", "index.html"], ["计算", "calculator.html"], ["几何", "space.html"], ["矩阵", "algebra.html"], ["变换", "transform.html"], ["极限", "limits.html"],
   ["微分", "deriv.html"], ["积分", "integral.html"], ["图像", "graph.html"], ["概率", "stats.html"],
 ];
-check("导航表有八个入口且顺序固定",
+check("导航表有十个入口且顺序固定",
   NAV.every((n, i) => ui.indexOf('label: "' + n[0] + '", href: "' + n[1] + '"') > (i ? ui.indexOf('label: "' + NAV[i - 1][0] + '"') : -1)) &&
   NAV.every((n) => ui.indexOf('href: "' + n[1] + '"') >= 0),
   NAV.map((n) => n[0]).join(" · "));

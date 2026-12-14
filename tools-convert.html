@@ -1,0 +1,2903 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="ark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ff">
+<title>格式转换 · Conium Acid 的工具箱</title>
+<style>
+@font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
+
+:root{ --radius:18px; --card-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); }
+:root[data-skin="glass"]{
+  --bg:#080c18;
+  --bg-image:radial-gradient(880px 520px at 10% -10%, rgba(94,234,212,.20), transparent 62%), radial-gradient(820px 520px at 102% 2%, rgba(129,140,248,.26), transparent 64%), radial-gradient(700px 460px at 50% 112%, rgba(236,72,153,.14), transparent 62%);
+  --fg:#e9efff; --fg-dim:rgba(233,239,255,.52);
+  --card:rgba(255,255,255,.055); --card-border:rgba(255,255,255,.13);
+  --blur:blur(18px); --shadow:0 12px 34px rgba(0,0,0,.34);
+  --chip:rgba(255,255,255,.06); --chip-border:rgba(255,255,255,.12);
+  --chip-on-bg:linear-gradient(135deg,#5eead4,#818cf8); --chip-on-fg:#08101f;
+  --mark:linear-gradient(135deg,#5eead4,#818cf8); --mark-fg:#08101f; --logo-shadow:0 6px 18px rgba(129,140,248,.35);
+}
+:root[data-skin="light"]{
+  --bg:#f2f2f7; --bg-image:none; --fg:#101014; --fg-dim:#8a8a92;
+  --card:#ffffff; --card-border:rgba(0,0,0,.06); --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
+  --track:#e6e6ec; --chip:#ececf1; --chip-border:transparent;
+  --chip-on-bg:#0a84ff; --chip-on-fg:#ffffff;
+  --mark:linear-gradient(135deg,#0a84ff,#5e5ce6); --mark-fg:#ffffff; --logo-shadow:0 6px 16px rgba(10,132,255,.30);
+}
+:root[data-skin="brutal"]{
+  --bg:#fdf1dd; --bg-image:none; --fg:#141414; --fg-dim:#6f6656;
+  --card:#fffdf8; --card-border:#141414; --card-bw:2px; --radius:14px; --skin-bw:2px;
+  --shadow:6px 6px 0 #141414; --track:#fffdf8;
+  --chip:#ffffff; --chip-border:#141414;
+  --chip-on-bg:#ffd23f; --chip-on-fg:#141414;
+  --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none;
+}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+/* BLUE_THEME */
+:root[data-skin="ark"]{
+  --bg:#eaf2ff;--bg-image:none;--fg:#102448;--fg-dim:#445b80;
+  --card:#fbfdff;--card-border:#c3d6f3;--card-bw:1px;--radius:0px;--skin-bw:1px;
+  --shadow:0 10px 28px -14px #1a4d9d29;--track:#dce9ff;
+  --chip:#f4f8ff;--chip-border:#c4d7f5;
+  --chip-on-bg:#1859df;--chip-on-fg:#fff;--chip-on-shadow:0 2px 6px #164bcb25;
+  --mark:#1859df;--mark-fg:#fff;--logo-shadow:none;
+  --input-bg:#f9fbff;--input-border:#b3c9ef;--input-bw:1px;
+  --btn-bg:#1859df;--btn-fg:#fff;--btn-shadow:0 6px 15px -5px #155ce753;
+  --focus-ring:#1860ff40;--accent-line:#1859df;--danger:#b32335;--blur:none;
+}
+/* /BLUE_THEME */
+/* 霓虹：深紫黑底 + 青/品红辉光 */
+:root[data-skin="neon"]{
+  --bg:#07060f;
+  --bg-image:radial-gradient(1100px 560px at 18% -8%, rgba(0,229,255,.12), transparent 62%), radial-gradient(900px 500px at 100% 0%, rgba(255,62,165,.10), transparent 58%);
+  --fg:#eaf7ff; --fg-dim:#8ea6c8;
+  --card:rgba(18,13,34,.86); --card-border:#312a63; --card-bw:1px; --radius:16px; --skin-bw:1px;
+  --shadow:0 0 26px rgba(0,229,255,.10); --track:#0d0a1c;
+  --chip:rgba(24,18,44,.85); --chip-border:#3a3170;
+  --chip-on-bg:#00e5ff; --chip-on-fg:#04060f;
+  --mark:#00e5ff; --mark-fg:#04060f; --logo-shadow:0 0 18px rgba(0,229,255,.45);
+}
+/* 终端：纯黑 + 绿字 + 等宽 + 扫描线 */
+:root[data-skin="mono"]{
+  --bg:#000000; --bg-image:repeating-linear-gradient(0deg, rgba(57,255,138,.05) 0 1px, transparent 1px 3px);
+  --fg:#39ff8a; --fg-dim:#1f8a4c;
+  --card:#050805; --card-border:#1f6b3d; --card-bw:1px; --radius:0px; --skin-bw:1px;
+  --shadow:none; --track:#020402;
+  --chip:#040a06; --chip-border:#1f6b3d;
+  --chip-on-bg:#39ff8a; --chip-on-fg:#000000;
+  --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
+}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.6 "Pugua Sans","Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:var(--bg-image)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:var(--ink)}
+.wrap.site{position:relative;z-index:1}
+:root[data-skin=mono] body{font-family:Consolas,"Microsoft YaHei",monospace}
+/* SITE_STYLE */
+/* 共用页头与磨砂层。先定义不透明背景，支持背景模糊的浏览器再启用半透明材质。 */
+:root{
+  --flow:cubic-bezier(.2,.8,.2,1);
+  --gutter:clamp(14px,1.45vw,22px);
+  --inset:clamp(18px,1.75vw,26px);
+  --control-radius:min(8px,var(--radius,0px));
+  --ink:var(--fg);
+  --danger:#ac2436;
+  --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
+  --line:var(--card-border);
+  --sheet:var(--card);
+  --bar:var(--card);
+  --bar-fg:var(--fg);
+  --bar-active:var(--fg);
+  --btn-bg:var(--chip-on-bg);
+  --btn-fg:var(--chip-on-fg);
+  --btn-shadow:none;
+  --menu:var(--bg);
+  --panel-shadow:var(--shadow);
+  --surface-blur:none;
+  --bar-blur:none;
+  --paper:var(--input-bg,var(--chip));
+  --edge:var(--input-border,var(--card-border));
+  --focus:var(--fg);
+}
+:root[data-skin=ark] {
+  --ink:#1152ce;--muted:#405878;--fg-dim:#405878;
+  --line:#90afe04d;--bar:#f6fbff;--bar-fg:#152d56;--bar-active:#144fd3;
+  --sheet:#f8fbff;--menu:#f6faff;--paper:#f9fbff;--edge:#a7c1e6;--focus:#1259dc;
+  --panel-shadow:inset 0 1px #fff,0 1px 3px #1a4c9607,0 14px 42px -23px #154d9f42;
+  --bg-image:
+    radial-gradient(ellipse 46% 72% at 90% 5%,#98cffff0,transparent 78%),
+    radial-gradient(ellipse 60% 80% at -12% 15%,#a1bcffda,transparent 77%),
+    radial-gradient(ellipse 50% 65% at 63% 114%,#afbcffab,transparent 80%),
+    linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
+}
+:root[data-skin=ark] body{background:#eaf2ff;color:#102448}
+:root[data-skin=ark] body::before{background-image:var(--bg-image)}
+:root[data-skin=ark] body::after{
+  content:"";position:fixed;inset:-6%;pointer-events:none;filter:blur(37px);opacity:.76;
+  background:radial-gradient(ellipse 26% 42% at 27% 53%,#639aff87,transparent 84%),
+    radial-gradient(ellipse 24% 45% at 101% 58%,#6fe5ff8c,transparent 84%),
+    linear-gradient(128deg,transparent 46%,#fff9 47%,#ffffff2b 53%,transparent 56%);
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]){--danger:#ff9caf}
+:root[data-skin=glass] {
+  --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
+  --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
+  --panel-shadow:inset 0 1px 0 #ffffff20,0 14px 30px -16px #01061775;
+}
+:root[data-skin=light] {--fg-dim:#545864;--ink:#045dc0;--focus:#005fc5;--sheet:#fff;--bar:#fff;--edge:#c5c9d1}
+:root[data-skin=brutal]{--ink:#191919;--fg-dim:#50483b}
+:root[data-skin=neon]{--ink:#12e7fb;--fg-dim:#c8bce2;--focus:#32f8ff;--menu:#130f22}
+:root[data-skin=mono]{--ink:var(--fg);--fg-dim:#57d98d;--menu:#061009}
+:root:is([data-skin=neon],[data-skin=mono]){
+  --accent-line:var(--chip-on-bg);--focus-ring:color-mix(in srgb,var(--ink) 32%,transparent);
+  --input-bg:var(--chip);--input-border:var(--chip-border);--chip-on-shadow:none;
+}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
+    --surface-blur:blur(26px) saturate(148%);
+    --bar-blur:blur(32px) saturate(165%);
+  }
+  :root[data-skin=ark] {
+    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
+    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
+    --menu:#f9fcffbc;
+  }
+  :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
+  :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
+  :root[data-skin=neon]{--bar:#100d20db;--bar-blur:blur(20px) saturate(140%)}
+}
+html{scroll-padding-top:102px}
+body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
+.wrap.site:not(.hitcounter){
+  max-width:1296px;width:100%;display:flex;flex-direction:column;align-items:stretch;
+  margin:0 auto;gap:var(--gutter);isolation:isolate;
+}
+.site :where(button,summary,a,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.site :where(button,summary){cursor:pointer;touch-action:manipulation}
+.site :where(button:disabled){cursor:default;opacity:.52}
+.site :where(.card,.pick){min-width:0}
+.site .card,.site .pick{
+  background:var(--sheet);border:var(--card-bw,1px) solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--panel-shadow);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .site .card::before{display:none}
+:root[data-skin=ark] .site :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad,.fxin,.geo,.tools button,.sym,.run,.runbtn,.kbox,.stepbox,.dim,.grid,.res,.chips){border-radius:0}
+.site .workspace .card,.site .card{padding:var(--inset);min-width:0}
+.site .workspace,.site .workspace-column{display:grid;gap:var(--gutter);align-items:start;min-width:0}
+.site .workspace{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.site .workspace-column{grid-template-columns:minmax(0,1fr)}
+.site :where(.rtitle,h2){font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.site .foot{
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px 16px;
+  color:var(--muted);text-align:left;margin:0;font-size:12px;line-height:1.65;letter-spacing:0;
+}
+.site .foot>span:last-child{text-align:right}
+.site .foot .credit{white-space:nowrap}
+.hitcounter{opacity:.76}
+.site .masthead{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(480px,3.4fr) minmax(max-content,1fr);
+  gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
+  color:var(--bar-fg);border-radius:var(--radius);
+}
+.site .masthead::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #1e56a62c,inset 0 1px #ffffff32;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+}
+:root[data-skin=ark] .site .masthead::before{border-color:#ffffffbd}
+.site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site:is(.portal-page,.utility-page){--tabs:9}
+.site .tool-icon{display:block;width:24px;height:24px;flex:none}
+.site .logo .tool-icon{width:66%;height:66%}
+.site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-skin=ark] .site :is(.card,.pick){border-color:#ffffffa8}
+:root[data-skin=ark] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
+:root[data-skin=ark] .site .masthead #nav>.on::after{background:#2260eb}
+:root[data-skin=ark] .site .site-brand .logo{background:linear-gradient(132deg,#367df5,#1443c2);box-shadow:inset 0 1px #fff5,0 4px 10px -4px #1058e894;color:white}
+.site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.site .site-brand .logo{
+  display:grid;place-items:center;flex:none;width:36px;height:36px;
+  margin:0;background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:0;
+  border-radius:var(--control-radius);font:italic 26px/1 "Cambria Math",Cambria,Georgia,serif;
+}
+.site:is(.limits-page,.deriv-page) .logo{font-size:17px}
+.site nav.tabs{
+  display:grid;position:static;grid-template-columns:repeat(var(--tabs,10),minmax(0,1fr));gap:0;
+  border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.site nav.tabs::after,.site nav.tabs .tag{display:none}
+.site nav.tabs>:is(a,.on){
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;white-space:nowrap;
+  border-radius:0;border:0;background:none;color:var(--muted);box-shadow:none;text-shadow:none;
+  font-size:14px;line-height:1.4;font-weight:500;position:relative;text-decoration:none;
+}
+.site nav.tabs>.on{font-weight:700;color:var(--fg)}
+.site .masthead #nav>:is(a,.on){min-height:66px;color:inherit}
+.site .masthead #nav>.on{color:var(--bar-active)}
+.site .masthead #nav>.on::after{
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;transform-origin:center;
+}
+.site .masthead :is(a,summary):focus-visible{outline-color:var(--bar-active);outline-offset:-4px}
+.site>nav.tabs{border-top:1px solid var(--line);padding-top:6px}
+.site>nav.tabs>:is(a,.on){font-size:13px}
+.site summary{display:flex;align-items:center;gap:10px;list-style:none;font-weight:600;line-height:1.45}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{
+  content:"";width:7px;height:7px;flex:none;margin:0 4px 3px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
+.appearance{position:relative;justify-self:end}
+.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
+.swatch{width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.site .appearance .skins{
+  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
+  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
+  border-radius:var(--control-radius);border:1px solid var(--line);
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
+  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
+}
+.site .appearance .skins button{
+  display:flex;gap:11px;align-items:center;justify-content:start;
+  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
+  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
+}
+.site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
+.site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
+.site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#1256ef 50%,#badcff 50%)}
+.site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
+.site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
+.site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
+.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
+.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
+.site .appearance .skins button:focus-visible{outline-offset:-3px}
+.site :is(.run,.runbtn){
+  font-size:16px;letter-spacing:.06em;min-height:50px;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:linear-gradient(108deg,#185cde,#204fd2);color:#fff;border:1px solid #1a51d5;box-shadow:inset 0 1px #ffffff30,0 7px 16px -6px #1b5adc59}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#1046bc}
+.site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
+@media(hover:hover){
+  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
+  .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
+}
+@media(max-width:1080px){
+  :root{--inset:18px}
+  .site .masthead{grid-template-columns:max-content 1fr max-content;gap:16px;padding-inline:16px}
+  .site .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media(max-width:850px){
+  html{scroll-padding-top:124px}
+  .wrap.site:not(.home-page):not(.hitcounter){max-width:700px}
+  .site .workspace{grid-template-columns:minmax(0,1fr)}
+  .site .masthead{grid-template-columns:1fr auto;gap:0 14px;padding:6px 15px 0}
+  .site-brand{gap:10px}
+  .site-brand h1{font-size:20px}
+  .site .site-brand .logo{width:32px;height:32px;font-size:24px}
+  .site:is(.limits-page,.deriv-page) .site-brand .logo{font-size:15px}
+  .site .masthead #nav{grid-column:1/-1;grid-row:2;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:44px;font-size:14px}
+  .site .foot{flex-direction:column}
+  .site .foot>span:last-child{text-align:left}
+}
+@media(max-width:560px){
+  :root{--gutter:11px;--inset:15px}
+  body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left))}
+  .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
+  .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .appearance summary{padding:0 1px;gap:8px}
+  .site .foot{font-size:12px}
+}
+@media(max-width:355px){
+  .site-brand h1{font-size:17px}
+  .site .masthead #nav>:is(a,.on),.site>nav.tabs>:is(a,.on){font-size:12px}
+}
+@media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light],[data-skin=neon]){
+    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
+    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+  }
+  body::before,body::after{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
+  @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
+  @keyframes settle{from{opacity:0;transform:translateY(11px)}}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
+  @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
+  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
+  .switching-skin .site *{transition:none!important}
+  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
+  .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  ::view-transition-old(root){animation:page-leave 155ms ease both}
+  ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
+  ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
+  /* 常驻的过渡名称会隔开背景与磨砂层，只有在导航截图期间才单独捕获页头。 */
+  .site.capturing-nav .masthead{view-transition-name:site-head}
+  .site.capturing-nav .masthead #nav>.on::after{view-transition-name:site-marker}
+  .site :is(button,summary,a,input,select),.site .pick .parrow,.site summary::after{
+    transition:background-color 180ms ease,color 160ms ease,border-color 190ms ease,box-shadow 230ms var(--flow),transform 210ms var(--flow),filter 170ms ease;
+  }
+  .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
+  .site :is(.st,.sym,.kk):active{transform:scale(.92)}
+  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
+  .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
+  .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
+  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
+  .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
+  .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(2){--enter-delay:95ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(3){--enter-delay:135ms}
+  .site .output-column>.card:nth-child(2){--enter-delay:140ms}
+  .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
+  @supports (interpolate-size:allow-keywords){
+    .site details:not(.appearance,.catalog)::details-content{
+      interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+      transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
+    }
+    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
+}
+.utility{
+  --text-mute:var(--muted);--text-dim:var(--muted);--accent:var(--ink);
+  --warning:#ab5911;--success:#10735a;--danger:#ba223a;min-width:0;
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]) .utility{--warning:#ffd798;--success:#84efd1;--danger:#ff95aa}
+.site .utility [hidden]{display:none!important}
+.utility :is(.tool-section,.unit,.tool,.panel,.field,.module-deck,.tool-col){min-width:0;overflow-wrap:anywhere}
+.utility :is(p,ul,dl,h2,h3,pre){margin:0}
+.utility h2,.utility h3{font-size:17px;font-weight:650;line-height:1.5;margin-bottom:15px}
+.utility h3{display:flex;align-items:center;gap:10px}
+.step-id{display:inline-grid;place-items:center;color:var(--ink);font:650 14px/1 system-ui;min-width:25px;height:25px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){
+  padding:var(--inset);border-radius:var(--radius);background:var(--sheet);border:var(--card-bw) solid var(--line);
+  box-shadow:var(--panel-shadow);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){border-color:#ffffffc4}
+.utility .tool,.utility.tabbed,:is(.uuid-page,.qrcode-page,.manifest-page) .utility .unit{
+  display:grid;gap:var(--gutter);grid-template-columns:minmax(0,6fr) minmax(0,7fr);align-items:start
+}
+.utility .tool-col{display:grid;gap:var(--gutter);align-content:start;grid-template-columns:minmax(0,1fr)}
+.utility .tool-col>.panel,.utility .tool-col>.callout{margin-top:0!important}
+.utility .tool-col:nth-child(2){position:sticky;top:98px}
+.utility .tool-col>.panel:has(.preview-box){display:flex;flex-direction:column;min-height:270px}
+.utility .note,.utility .hint,.note--warn,.utility .callout,.utility .mode-note,.pack-hist__note,.pack-type-rules__note{
+  color:var(--muted);font-size:13px;line-height:1.65;margin-top:10px;overflow-wrap:anywhere
+}
+.utility .mode-note,.utility .note:empty,.utility .hint:empty,.utility .form-status:empty{display:none}
+.utility .mode-note:not(:empty){display:block;margin:8px 3px 16px}
+.utility .note--warn,.utility .is-warn,.utility .t-warn{color:var(--warning)}
+.utility .t-ok,.utility .is-ok{color:var(--success)}
+.utility .t-danger,.utility .is-bad,.utility .is-error{color:var(--danger)}
+.utility .callout{display:flex;gap:8px;padding:0 7px;margin:0}
+.utility .callout b{font-weight:600}
+.utility .unit-grid{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+.utility .grid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.utility .field>label,.utility .field>.label{display:block;font-size:14px;font-weight:600;margin-bottom:7px;color:var(--fg)}
+.utility :is(.preset-row,.btn-row,.pack-type,.mode-switch,.pack-toolbar,.pack-hist__head,.result-bar){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.utility .preset-row+.note{margin-top:10px}
+.utility .size-row{display:flex;align-items:end;gap:12px;margin-top:14px}
+.utility .size-row>.field{flex:1}
+.utility :is(input:not([type=file],[type=range],[type=checkbox],[type=radio]),select,textarea){
+  width:100%;min-width:0;background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
+  font-size:16px;line-height:1.5;padding:9px 12px;min-height:44px;max-width:100%;font-variant-numeric:tabular-nums;
+}
+.utility :is(input,textarea,select):focus-visible{outline-offset:1px;outline-color:var(--ink)}
+.utility :is(textarea,pre){font:14px/1.7 Consolas,ui-monospace,monospace;tab-size:2;resize:vertical;max-width:100%}
+.utility textarea{display:block}
+.utility textarea[readonly]{background:color-mix(in srgb,var(--paper) 78%,transparent)}
+.utility :is(input[type=range],input[type=checkbox]){accent-color:var(--ink)}
+.utility input[type=range]{width:100%;margin:12px 0}
+.utility select{cursor:pointer}
+.utility option{color:var(--fg);background:var(--bg)}
+.utility :is(.btn,.chip,.mode-tab,.swap-btn,.file-del,.pack-hist-more){
+  display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:42px;max-width:100%;padding:8px 15px;
+  white-space:normal;background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
+  font-size:14px;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer
+}
+.utility .btn:not(.btn--ghost){background:var(--btn-bg);color:var(--btn-fg);border-color:transparent;box-shadow:var(--btn-shadow);font-weight:600;min-height:46px;padding-inline:22px}
+.utility .btn--ghost{background:transparent;color:var(--ink)}
+.utility .chip{flex:1 1 auto;min-height:40px;padding:7px 12px}
+.utility .chip.is-active,.utility .mode-tab.is-active{background:var(--chip-on-bg);color:var(--chip-on-fg);border-color:transparent;font-weight:600}
+.utility .mode-tab{min-width:146px}
+.utility .btn:disabled,.utility button:disabled{opacity:.46;cursor:default}
+.utility .swap-btn{min-height:44px;font-size:18px;color:var(--ink);padding:6px 13px}
+.utility .dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;
+  min-height:158px;margin-top:14px;padding:19px 14px;color:var(--muted);font-size:13px;line-height:1.5;
+  border:1.5px dashed color-mix(in srgb,var(--ink) 47%,transparent);border-radius:var(--control-radius);
+  background:color-mix(in srgb,var(--ink) 4%,transparent);cursor:pointer;
+}
+.dropzone b{font-size:15px;font-weight:600;color:var(--fg)}
+.dropzone-icon,.blank-illustration{color:var(--ink);margin-bottom:7px}
+.dropzone .tool-icon,.blank-illustration .tool-icon{width:34px;height:34px;stroke-width:1.55}
+.utility .dropzone:focus-visible,.utility .dropzone.is-over{outline:2px solid var(--focus);outline-offset:2px}
+.utility .file-list{margin-top:14px;max-height:190px;overflow:auto}
+.utility .file-item{display:flex;align-items:center;gap:10px;padding-block:9px;font-size:14px;border-bottom:1px solid var(--line)}
+.utility .file-name{min-width:0;overflow-wrap:anywhere;flex:1}
+.utility .file-size{font-size:12px;color:var(--muted);white-space:nowrap}
+.utility .file-del{font-size:13px;color:var(--danger);min-height:32px;padding:3px 8px}
+.utility .preview-empty{display:grid;justify-items:center;align-content:center;min-height:170px;flex:1;color:var(--muted);font-size:14px;padding:16px;gap:8px;text-align:center;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.utility .preview-box{display:grid;place-items:center;min-height:80px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:5px 0 10px}
+.utility :is(img,canvas,video,audio){display:block;max-width:100%;max-height:48vh;object-fit:contain}
+.utility video{width:100%;background:#070c14}
+.utility .stat-list>div,.utility .diag-list>div,.utility .plan-row,.utility .spec-line,.utility .spec-summary>div,.utility .pack-stat{
+  display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--line)
+}
+.utility :is(dt,.spec-empty,.t-dim){color:var(--muted)}
+.utility dd{margin:0;text-align:right;max-width:74%}
+.utility :is(.stat-list,.diag-list,.plan-list,.spec-summary):not(:empty){margin-bottom:15px}
+.utility .plan-title{font-weight:600;font-size:14px;margin-top:10px}
+.utility .progress{height:6px;position:relative;background:var(--track);overflow:hidden;margin:18px 0 6px}
+.utility .progress-bar{height:100%;width:0;background:var(--ink)}
+.utility :is(details,summary){font-size:14px}
+.utility summary{justify-content:space-between;min-height:40px;font-weight:600}
+.utility .form-status{margin-top:12px;font-size:14px}
+.utility #p-log{background:var(--paper);padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap}
+.utility.tabbed{grid-template-columns:clamp(205px,20vw,266px) minmax(0,1fr)}
+.utility .module-menu{display:grid;gap:3px;padding:10px;position:sticky;top:98px}
+.utility .module-menu a{padding:12px 15px;display:flex;align-items:center;text-decoration:none;color:var(--fg);line-height:1.45;min-height:45px;font-size:15px}
+.utility .module-menu a[aria-current]{background:var(--chip-on-bg);color:var(--chip-on-fg);font-weight:600}
+.utility .section-head{padding:5px 2px 17px}
+.utility .section-head h2{font-size:clamp(20px,2vw,28px);margin:0 0 5px;letter-spacing:-.02em}
+.utility .section-head p{font-size:14px;color:var(--muted)}
+.utility .result-bar{font-size:14px;margin-top:15px;justify-content:space-between}
+.utility .result-bar>b{overflow-wrap:anywhere}
+.utility .pack-type select{width:auto;flex:1 1 195px}
+.utility .pack-type label{font-weight:600}
+.utility .pack-verdict{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:18px}
+.utility .pack-verdict b{font-size:20px;color:var(--ink)}
+.utility .pack-verdict.is-bad b{color:var(--danger)}
+.utility .pack-problem{display:flex;gap:12px;font-size:14px;margin-block:12px;background:var(--paper);padding:14px;border-left:3px solid var(--warning)}
+.pack-problem__path{font-family:Consolas,monospace}
+.pack-problem__why{color:var(--warning)}
+.utility .pack-top,.utility .pack-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.utility .pack-check{flex:1;min-width:160px}
+.utility .pack-top input{flex:1 1 195px}
+.utility .pack-table-wrap{overflow:auto;margin-top:14px;max-height:490px}
+.utility .pack-table{font-size:14px;width:100%;text-align:left;border-collapse:collapse;line-height:1.6}
+.utility .pack-table :is(th,td){vertical-align:middle;border:1px solid var(--line);padding:8px;min-width:80px}
+.utility .pack-table th{background:var(--paper)}
+.utility .pack-table input{min-width:180px}
+.utility .pack-table .is-warn{border-color:var(--warning)}
+.utility .pack-summary,.utility .pack-rules,.utility .pack-type-rules,.utility .pack-hist-item,.utility .pack-hist-detail{margin:15px 0;font-size:14px}
+.utility .pack-links{display:grid;gap:14px}
+.utility .pack-link{display:grid;gap:7px;text-align:left;text-decoration:none}
+.utility .pack-link b{color:var(--ink);font-size:17px}
+.utility .pack-link span{color:var(--muted);font-size:14px}
+.utility .pack-hist__head,.utility .pack-hist-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.utility .pack-hist-item{padding:13px 0;border-top:1px solid var(--line)}
+.utility .pack-hist-item__name{font-weight:600}
+.utility .pack-hist-item__meta{font-size:13px;color:var(--muted)}
+.utility .pack-faq .faq+.faq{border-top:1px solid var(--line)}
+.utility .pack-faq summary{min-height:55px}
+.utility .pack-faq p{padding:0 0 15px;color:var(--muted)}
+.utility .qr-preview canvas{margin-inline:auto;height:auto;max-height:none;width:min(100%,355px);image-rendering:pixelated}
+.utility .display-area label{font-size:17px;margin-bottom:12px}
+.manifest-page .utility .grid--2,.qrcode-page .utility .grid--2{grid-template-columns:minmax(0,1fr)}
+.manifest-page .preset-row input[type=number]{flex:1;text-align:center}
+@media(hover:hover){
+  .utility :is(.chip,.btn,.mode-tab,.swap-btn,.dropzone,.pack-link,.module-menu a):not(:disabled):hover{border-color:var(--ink);filter:brightness(.96)}
+  .utility .module-menu a:not([aria-current]):hover{background:var(--paper)}
+}
+@media(max-width:950px){
+  .utility .unit-grid.grid--3{grid-template-columns:1fr}
+  .utility .tool{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:850px){
+  .utility .tool,.utility.tabbed,:is(.uuid-page,.qrcode-page,.manifest-page) .utility .unit{grid-template-columns:minmax(0,1fr)}
+  .utility .tool-col:nth-child(2),.utility .module-menu{position:static}
+  .utility .module-menu{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .utility .module-menu a{font-size:13px;line-height:1.4;padding:6px;justify-content:center;text-align:center}
+  .utility .chip{min-height:44px}
+  .utility .dropzone{min-height:126px}
+  .utility .panel{scroll-margin-top:10px}
+  .utility .preview-empty{min-height:125px}
+}
+@media(max-width:580px){
+  .utility .section-head{padding:6px 3px 12px}
+  .utility .section-head p{font-size:13px}
+  .utility .unit-grid{grid-template-columns:minmax(0,1fr)}
+  .utility .module-menu{grid-template-columns:repeat(3,minmax(0,1fr));padding:7px}
+  .utility .module-menu a{font-size:12px}
+  .utility .mode-tab{min-width:0;flex:auto;padding:8px 9px}
+  .utility .btn-row .btn{flex:1 1 auto;padding-inline:12px;font-size:14px;min-height:44px}
+  .utility .btn-row .btn:first-child{flex-basis:100%}
+  .utility .tool-col>.panel:has(.preview-box){min-height:210px}
+  .utility .chip{font-size:13px;padding-inline:8px}
+  .utility :is(input,textarea){font-size:16px}
+  .utility .size-row{gap:6px}
+  .utility .preset-row{gap:6px}
+  .site.manifest-page .site-brand h1{font-size:clamp(14px,4.3vw,16px)}
+  .site.pack-page .site-brand h1{font-size:17px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site:not(.is-navigation) .utility :is(.panel,.module-menu,.pack-link,.pack-hist,.pack-faq,.tool-col>.panel){animation:settle 335ms var(--flow) backwards}
+  .utility .tool-col:nth-child(2)>.panel,.utility .tool-col>.panel:nth-child(n+2),.utility .unit>.panel:nth-child(2){animation-delay:65ms}
+  .utility :is(.file-item,.result-bar,.preview-wrap,.pack-verdict,.pack-problem,.pack-hist-detail,.tool:not([hidden])){animation:form-in 310ms var(--flow)}
+  .utility .dropzone{transition:background-color .24s,border-color .2s}
+  .utility .dropzone .tool-icon{transition:transform .26s var(--flow)}
+  .utility .dropzone:is(.is-over,:hover) .tool-icon{transform:translateY(-4px)}
+  .utility .progress-bar{transition:width .24s ease}
+}
+/* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
+.site .masthead{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+  gap:0 clamp(8px,1.2vw,20px);
+}
+/* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
+.site .masthead nav.tabs{z-index:auto}
+.site .masthead #nav{--tabs:9}
+.site .masthead #nav>:is(a,.on){min-height:62px}
+.site .masthead .site-brand{gap:10px}
+.site .masthead .site-brand a{color:inherit;text-decoration:none}
+.site .masthead .brand-link{display:block;flex:none}
+.site .site-brand h1{font-size:clamp(17px,1.38vw,21px);letter-spacing:-.018em;line-height:1.35;margin:0}
+.site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
+.site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
+.site .site-brand .brand-section{font-weight:680}
+.site .masthead .appearance{margin-left:1px;z-index:3}
+.site .masthead .appearance summary{gap:7px;padding-inline:0}
+.site .masthead #nav>.on{font-weight:680}
+.site .math-nav{
+  --tabs:9;
+  grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
+  margin:0;align-items:center;min-height:46px;
+}
+.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
+.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
+.site .math-nav>.on::after{
+  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+}
+.site .math-nav .short{display:none}
+.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
+.site .catalog>summary{
+  padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--bar-fg) 18%,transparent);border-radius:var(--control-radius);
+  font-size:14px;color:inherit;font-weight:560;
+}
+.site .catalog>summary svg{width:17px;height:17px;flex:none}
+.site .catalog>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .catalog[open]>summary{background:color-mix(in srgb,var(--bar-active) 10%,transparent);border-color:var(--bar-active);color:var(--bar-active)}
+.site .catalog-panel{
+  color:var(--fg);background:var(--menu);position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:4;display:grid;gap:16px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  max-height:calc(100vh - 180px);max-height:min(670px,calc(100dvh - 180px));
+  padding:var(--inset);overflow:auto;overscroll-behavior:contain;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 6px 18px -8px #101a3030,0 32px 62px -22px #0a245b55;
+  text-align:left;
+}
+.site .catalog-actions{display:flex;align-items:stretch;gap:10px}
+.site .catalog-actions .tool-search{flex:1;min-width:0}
+.site .catalog-actions #catalogClose{border:1px solid var(--edge);background:var(--paper);color:var(--fg);font-size:23px;line-height:1;border-radius:var(--control-radius);padding:0;width:44px;min-width:44px;cursor:pointer}
+.site .catalog-actions #catalogClose:hover{color:var(--ink);border-color:var(--ink)}
+.site .catalog-panel [hidden]{display:none!important}
+.site .catalog-panel .tool-search{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0 14px;
+  border:1px solid var(--edge);border-radius:var(--control-radius);background:var(--paper);color:var(--muted);
+}
+.site .catalog-panel .tool-search:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring,#2478ff20)}
+.site .tool-search svg{flex:none}
+.site .catalog-panel .tool-search input[type=search]{
+  color:var(--fg);appearance:none;outline:0;border:0;box-shadow:none;
+  min-height:44px;width:100%;padding:0;min-width:0;font:inherit;font-size:16px;background:none;border-radius:0;
+}
+.site .catalog-panel .tool-search input::placeholder{color:var(--muted);opacity:.86;font-size:14px}
+.site #toolDirectory{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:16px 26px}
+.site #toolDirectory .tool-group{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.site #toolDirectory .tool-group:first-child{grid-row:span 2}
+.site #toolDirectory .tool-group:nth-child(2){grid-row:span 2}
+.site #toolDirectory .tool-group:first-child .group-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site #toolDirectory .tool-group h2{font-size:13px;line-height:1.5;font-weight:610;color:var(--muted);margin:0 0 8px;letter-spacing:.035em}
+.site #toolDirectory .group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 10px}
+.site #toolDirectory .group-items a{
+  display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.35;color:var(--fg);
+  font-size:15px;font-weight:520;min-height:50px;padding:8px;border-radius:var(--control-radius);
+  letter-spacing:0;overflow-wrap:anywhere;
+}
+.site #toolDirectory .group-items a small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--muted)}
+.site #toolDirectory .tool-symbol{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;
+  background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);
+  border-radius:var(--control-radius);font:italic 15px/1 Cambria,serif;white-space:nowrap;letter-spacing:-.04em;
+}
+.site #toolDirectory .tool-symbol .tool-icon{width:21px;height:21px}
+.site #toolDirectory a>.tool-icon{width:15px;height:15px;opacity:0;margin-left:auto}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover),.site .catalog>summary:hover{
+  color:var(--bar-active);background:color-mix(in srgb,currentColor 8%,transparent)
+}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover)>.tool-icon{opacity:1}
+.site #toolDirectory.searching{grid-template-columns:1fr;gap:16px}
+.site #toolDirectory.searching .tool-group .group-items{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.site #toolDirectory.searching .tool-group{grid-row:auto}
+.site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
+.site #toolDirectory:empty{display:none}
+:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+html:has(#mathNav){scroll-padding-top:134px}
+.wrap.site:has(#mathNav){--sticky-top:134px}
+.site .masthead #catalog::details-content{overflow:visible}
+@media (max-width:1270px){
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:15px}
+  .site .masthead{column-gap:10px;padding-inline:15px}
+  .site .catalog>summary{font-size:13px;padding-inline:8px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .masthead .appearance summary{font-size:13px}
+}
+@media(max-width:1100px){
+  .site .masthead{column-gap:9px}
+  .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
+  .site .site-brand .path-divider{font-size:12px}
+  .site .site-brand .brand-section{display:block;font-size:16px}
+  .site .masthead .appearance .swatch{display:none}
+  .site #toolDirectory{gap:12px}
+  .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
+  .site #toolDirectory a>.tool-icon{display:none}
+}
+@media(max-width:920px){
+  .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
+  .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
+  .site .masthead .appearance .swatch{display:block}
+  .site .math-nav{grid-row:3;min-height:42px}
+  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
+  .site .site-brand h1{font-size:18px}
+  .site .site-brand h1 .brand-root{font-size:16px}
+  .site .site-brand .brand-section{display:inline}
+  .site #toolDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .site #toolDirectory .tool-group:first-child{grid-column:1/-1;grid-row:auto}
+  html:has(#mathNav){scroll-padding-top:160px}
+  .wrap.site:has(#mathNav){--sticky-top:155px}
+}
+@media(max-width:620px){
+  .site .masthead{gap:0 8px;padding:5px 10px 0}
+  .site .masthead .site-brand{gap:8px}
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
+  .site .site-brand h1:has(.brand-root){line-height:1.1}
+  .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
+  .site .masthead .appearance .swatch{display:none}
+  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
+  .site .math-nav .short{display:inline}
+  .site .math-nav .long{display:none}
+  .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
+  .site .catalog>summary svg{width:15px;height:15px}
+  .site .catalog-panel{padding:12px;gap:12px}
+  .site #toolDirectory{gap:14px 6px}
+  .site #toolDirectory .tool-group:first-child .group-items{gap:4px}
+  .site #toolDirectory .group-items a{font-size:13px;padding:4px 2px;min-height:43px;gap:6px}
+  .site #toolDirectory .tool-symbol{width:29px;height:29px;font-size:13px}
+  .site #toolDirectory .tool-symbol .tool-icon{width:18px;height:18px}
+  .site .catalog-panel .tool-search{padding-inline:8px;gap:6px}
+  .site .catalog-panel .tool-search input::placeholder{font-size:12px}
+  .site #toolDirectory .tool-group h2{margin-left:4px}
+  .site .catalog-panel{max-height:calc(100dvh - 174px)}
+}
+@media(max-width:415px){
+  .site .catalog>summary svg{display:none}
+  .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
+  .site .site-brand h1 .brand-section{font-size:14px}
+  .site .masthead .appearance summary{gap:4px}
+  .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
+  .site .site-brand .logo{width:29px;height:29px}
+}
+@media(max-width:370px){
+  .site .masthead{padding-inline:8px;column-gap:6px}
+  .site .site-brand h1{font-size:14px}
+  .site .masthead .site-brand{gap:5px}
+  .site .site-brand .logo{width:25px;height:25px;font-size:18px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
+  .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
+  .site .masthead .appearance #skinName{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:2px;min-width:34px}
+}
+@media(max-height:490px){
+  .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes catalogue-open{from{opacity:0;filter:blur(6px);transform:translateY(-8px)}to{opacity:1;filter:none;transform:none}}
+  @keyframes subnav-appear{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+  .site:not(.is-navigation) .math-nav{animation:subnav-appear .3s var(--flow) backwards}
+  .site details.catalog[open]>.catalog-panel{animation:catalogue-open .26s var(--flow) both}
+  .site details.catalog[open] .tool-group{animation:form-in .29s var(--flow) backwards}
+  .site .catalog[open] .tool-group:nth-child(2){animation-delay:36ms}
+  .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
+  .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
+  .site.capturing-nav .math-nav{view-transition-name:math-bar}
+  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
+  ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
+  ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
+  .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
+  .site .catalog[open]>summary svg{transform:rotate(90deg)}
+}
+/* /SITE_STYLE */
+</style>
+</head>
+<body>
+<div class="wrap site utility-page convert-page">
+  <!-- SITE_HEAD -->
+<header class="masthead">
+    <div class="site-brand">
+      <a href="index.html" aria-label="工具箱首页" class="brand-link"><span class="logo"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span></a>
+      <h1><a class="brand-root" href="index.html">Conium Acid 的工具箱</a> <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section">格式转换</span></h1>
+    </div>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航"><a href="index.html">首页</a>
+      <a href="calculator.html">计算</a>
+      <a href="tools-image.html">图片</a>
+      <a href="tools-video.html">视频</a>
+      <span class="on" aria-current="page">转换<span class="tag">当前</span></span>
+      <a href="tools-qrcode.html">二维码</a>
+      <a href="tools-uuid.html">UUID</a>
+      <a href="tools-pack.html">资源包</a>
+      <a href="tools-manifest.html">清单</a></nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
+      </div>
+    </details>
+
+  </header>
+<!-- /SITE_HEAD -->
+  <main class="utility tabbed">
+<nav class="module-menu" aria-label="工具选项"><a href="#audio">音频提取</a>
+<a href="#pdf">PDF 转 Word</a>
+<a href="#data">JSON ⇄ CSV</a>
+<a href="#b64">Base64</a>
+<a href="#md">Markdown ⇄ HTML</a>
+<a href="#imgconv">图片格式</a>
+<a href="#sub">SRT ⇄ VTT</a>
+<a href="#radix">进制转换</a></nav>
+<div class="module-deck">  <section class="tool-section" id="audio">
+    <div class="unit">
+      <div class="section-head">
+        <h2>音频提取</h2>
+        <p>从视频或音频文件里抽出音轨，可输出 WAV 或 MP3</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="audio-dropzone" for="audio-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg></span>
+          <b>选择音频或视频，或拖放到这里</b>
+          <span>MP4 / MOV / M4A / MP3 / FLAC / OGG / WebM / WAV —— 浏览器能解码的都行</span>
+          <input type="file" id="audio-input" accept="audio/*,video/*" hidden>
+        </label>
+
+        <div class="file-list" id="audio-file" hidden></div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>采样率</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-rate="0">原始</button>
+              <button class="chip" type="button" data-rate="44100">44100</button>
+              <button class="chip" type="button" data-rate="48000">48000</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>声道</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-channels="0">原始</button>
+              <button class="chip" type="button" data-channels="1">单声道</button>
+              <button class="chip" type="button" data-channels="2">立体声</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>输出格式</label>
+            <div class="preset-row">
+              <button class="chip" type="button" data-format="wav">WAV（无损）</button>
+              <button class="chip is-active" type="button" data-format="mp3">MP3（有损压缩）</button>
+            </div>
+          </div>
+
+          <div class="field" id="bitrate-field">
+            <label>MP3 码率</label>
+            <div class="preset-row">
+              <button class="chip" type="button" data-bitrate="128">128 kbps</button>
+              <button class="chip is-active" type="button" data-bitrate="192">192 kbps</button>
+              <button class="chip" type="button" data-bitrate="320">320 kbps</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="audio-run" disabled>提取音频</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="audio-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="audio-note" style="margin-top:14px">
+          选 MP3 会按码率做有损压缩，体积比 WAV 小一个数量级；码率越高音质越好、体积越大
+        </p>
+
+        <p class="note" style="margin-top:10px">
+          在本机使用浏览器解码，MP3 编码由 lamejs 完成。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="pdf">
+    <div class="unit">
+      <div class="section-head">
+        <h2>PDF 转 Word</h2>
+        <p>把 PDF 里的文字抽出来，按阅读顺序写成 .docx</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="pdf-dropzone" for="pdf-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg></span>
+          <b>点这里选 PDF，或把文件拖进来</b>
+          <span>只提文字：扫描件和图片里的字提不出来</span>
+          <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden>
+        </label>
+
+        <div class="file-list" id="pdf-file" hidden></div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="pdf-run" disabled>转成 Word</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="pdf-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="pdf-note" style="margin-top:14px">
+          转换在本地完成，PDF 不会上传到任何服务器，第一次使用会加载约 2.5 MB 的解析库
+        </p>
+
+        <p class="note note--warn" style="margin-top:10px">
+          只提取文字：扫描件、图片里的文字提不出来；原文档的表格、图片、排版不会保留，会变成按行排列的段落
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="data">
+    <div class="unit">
+      <div class="section-head">
+        <h2>JSON 与 CSV 互转</h2>
+        <p>对象数组转表格，表格转回对象数组</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="data-in">输入</label>
+            <textarea id="data-in" rows="12" spellcheck="false"
+              placeholder='[{"名称":"橡木","数量":12},{"名称":"桦木","数量":3}]'></textarea>
+          </div>
+          <div class="field">
+            <label for="data-out">输出</label>
+            <textarea id="data-out" rows="12" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="data-json2csv">JSON → CSV</button>
+          <button class="btn btn--sm" type="button" id="data-csv2json">CSV → JSON</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="data-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="data-note" style="margin-top:12px">
+          转 CSV 时按所有对象出现过的键合并表头；单元格里有逗号、引号或换行会自动加引号
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="b64">
+    <div class="unit">
+      <div class="section-head">
+        <h2>文本 Base64</h2>
+        <p>使用 UTF-8 在文本与 Base64 之间转换。</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="b64-in">原文</label>
+            <textarea id="b64-in" rows="8" spellcheck="false" placeholder="要编码的文字"></textarea>
+          </div>
+          <div class="field">
+            <label for="b64-out">Base64</label>
+            <textarea id="b64-out" rows="8" spellcheck="false" placeholder="要解码的 Base64"></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="b64-encode">编码 →</button>
+          <button class="btn btn--sm" type="button" id="b64-decode">← 解码</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="b64-copy">复制结果</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="md">
+    <div class="unit">
+      <div class="section-head">
+        <h2>Markdown ⇄ HTML</h2>
+        <p>Markdown 渲染成 HTML，HTML 还原成 Markdown</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="md-in">输入</label>
+            <textarea id="md-in" rows="12" spellcheck="false"
+              placeholder="# 标题&#10;支持 **加粗**、*斜体*、`代码`、列表、链接等常用语法"></textarea>
+          </div>
+          <div class="field">
+            <label for="md-out">输出</label>
+            <textarea id="md-out" rows="12" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="md-to-html">Markdown → HTML</button>
+          <button class="btn btn--sm" type="button" id="md-to-markdown">HTML → Markdown</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="md-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="md-note" style="margin-top:12px">
+          转换由自托管的 marked 与 turndown 完成，内容不会上传
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="imgconv">
+    <div class="unit">
+      <div class="section-head">
+        <h2>图片格式互转</h2>
+        <p>PNG / JPG / WebP / BMP 之间互转，透明区域可垫白底</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="imgconv-dropzone" for="imgconv-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg></span>
+          <b>选择图片或拖放到这里</b>
+          <span>支持 PNG / JPG / WebP / BMP，一次选一张</span>
+          <input type="file" id="imgconv-input" accept="image/*" hidden>
+        </label>
+
+        <div class="file-list" id="imgconv-file" hidden></div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>输出格式</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-img-out="image/png">PNG（无损）</button>
+              <button class="chip" type="button" data-img-out="image/jpeg">JPG（有损）</button>
+              <button class="chip" type="button" data-img-out="image/webp">WebP（最小）</button>
+              <button class="chip" type="button" data-img-out="image/bmp">BMP（不压缩）</button>
+            </div>
+          </div>
+
+          <div class="field" id="imgconv-quality-field">
+            <label for="imgconv-quality">JPG / WebP 画质：<b id="imgconv-quality-value">92</b></label>
+            <input type="range" id="imgconv-quality" min="40" max="100" value="92" step="1" style="width:100%">
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:18px">
+          <label>
+            <input type="checkbox" id="imgconv-whitebg" checked>
+            透明区域垫白底（转 JPG / BMP 时必选，否则透明会变黑）
+          </label>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="imgconv-run" disabled>转换格式</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="imgconv-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="imgconv-note" style="margin-top:14px">
+          转换在本地完成，图片不会上传
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="sub">
+    <div class="unit">
+      <div class="section-head">
+        <h2>字幕 SRT ⇄ VTT</h2>
+        <p>SRT 转 WebVTT，或 WebVTT 还原成 SRT</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="sub-in">输入</label>
+            <textarea id="sub-in" rows="10" spellcheck="false"
+              placeholder="1&#10;00:00:01,000 --> 00:00:03,000&#10;你好，世界"></textarea>
+          </div>
+          <div class="field">
+            <label for="sub-out">输出</label>
+            <textarea id="sub-out" rows="10" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="sub-srt2vtt">SRT → VTT</button>
+          <button class="btn btn--sm" type="button" id="sub-vtt2srt">VTT → SRT</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="sub-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="sub-note" style="margin-top:12px">
+          时间戳自动换算（逗号 ⇄ 小数点），文件全部在本地处理
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="radix">
+    <div class="unit">
+      <div class="section-head">
+        <h2>进制转换</h2>
+        <p>十进制、十六进制、二进制互相转换，适合快速查询色值和数据</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--3" style="gap:14px">
+          <div class="field">
+            <label for="radix-dec">十进制</label>
+            <input type="text" id="radix-dec" data-base="10" inputmode="numeric" spellcheck="false" placeholder="255">
+          </div>
+          <div class="field">
+            <label for="radix-hex">十六进制</label>
+            <input type="text" id="radix-hex" data-base="16" spellcheck="false" placeholder="0xFF 或 FF">
+          </div>
+          <div class="field">
+            <label for="radix-bin">二进制</label>
+            <input type="text" id="radix-bin" data-base="2" inputmode="numeric" spellcheck="false" placeholder="11111111">
+          </div>
+        </div>
+
+        <p class="note" id="radix-note" style="margin-top:12px">
+          支持 0 ~ 2^53-1 的整数，输入任意一格，其余两格自动更新
+        </p>
+      </div>
+    </div>
+  </section></div>
+  </main>
+  <footer class="foot box-foot">
+    <span>仅在本机处理，不上传文件或输入内容。</span>
+    <span class="ver">V3.0　更新于 2026-12-14 23:29</span>
+  </footer>
+</div>
+<!-- OFFLINE_INSERT -->
+<script src="assets/vendor/lamejs/lamejs.iife.js"></script>
+<script src="assets/vendor/marked/marked.umd.js"></script>
+<script src="assets/vendor/turndown/turndown.js"></script>
+<script>
+
+(function(){
+  "use strict";
+  var THEME = {
+    glass: { color: "#080c18", bar: "black-translucent" },
+    light: { color: "#f2f2f7", bar: "default" },
+    brutal: { color: "#fdf1dd", bar: "default" },
+    ark: { color: "#eaf2ff", bar: "default" },
+    neon: { color: "#07060f", bar: "black-translucent" },
+    mono: { color: "#000000", bar: "black-translucent" }
+  };
+  function applySkin(s){
+    document.documentElement.setAttribute("data-skin", s);
+    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
+    });
+    try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
+    var T = THEME[s] || THEME.light;
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute("content", T.color);
+    var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (sb) sb.setAttribute("content", T.bar);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+    b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
+  });
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
+  try {
+    var q = new URLSearchParams(location.search).get("skin");
+    saved = q || localStorage.getItem("la-skin-v3") || "ark";
+  } catch (e) {}
+  if (SKINS.indexOf(saved) < 0) saved = "ark";
+  applySkin(saved);
+})();
+
+
+// 在线按原路径加载。file: 无法 fetch WASM 或导入相邻的 ES 模块时，按需加载构建好的本地副本。
+var ToolAssets = (function(){
+  "use strict";
+  const embedded = document.getElementById("offline-data");
+  const local = !!embedded || location.protocol === "file:";
+  const files = embedded ? JSON.parse(embedded.textContent) : Object.create(null);
+  const binary = new Map(), urls = new Map(), loading = new Map();
+  function needs(path){return local && !files[path] && !binary.has(path);}
+  function prepare(path){
+    if (!needs(path)) return Promise.resolve();
+    if (loading.has(path)) return loading.get(path);
+    const task = new Promise((resolve,reject)=>{
+      const script = document.createElement("script");
+      script.src = "assets/offline/" + path.split("/").pop() + ".js";
+      script.onload = ()=>files[path] ? resolve() : reject(new Error("本地模块内容不完整，请重新构建工具箱。"));
+      script.onerror = ()=>reject(new Error("找不到本地模块，请使用完整的工具箱目录或中文版离线页。"));
+      document.head.appendChild(script);
+    });
+    loading.set(path,task);
+    task.catch(()=>loading.delete(path));
+    return task;
+  }
+  function bytes(path){
+    if (binary.has(path)) return binary.get(path);
+    if (!files[path]) return undefined;
+    const raw = atob(files[path]), data = new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) data[i]=raw.charCodeAt(i);
+    binary.set(path,data);
+    delete files[path];
+    return data;
+  }
+  function source(path,type){
+    if (urls.has(path)) return urls.get(path);
+    const data = bytes(path);
+    if (!data) return path;
+    const url = URL.createObjectURL(new Blob([data],{type:type || "text/javascript"}));
+    urls.set(path,url);
+    return url;
+  }
+  return {local,needs,prepare,source,bytes,register(path,value){files[path]=value;}};
+})();
+/* ============================================================
+   格式转换工具
+   全部在浏览器本地跑，文件不上传服务器。
+
+   能做什么：
+     · 音频提取：浏览器能解码的音视频 → 16 位 PCM 的 WAV
+     · JSON ⇄ CSV
+     · 文本 ⇄ Base64
+     · Markdown ⇄ HTML（自托管 marked + turndown）
+     · 图片格式互转：PNG / JPG / WebP / BMP（BMP 为自写编码器）
+     · 字幕 SRT ⇄ VTT
+     · 进制转换：10 ⇄ 16 ⇄ 2
+     · MP3 由本地 lamejs 编码。PDF 转 Word 使用同页的 pdf-tool.js。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  function $(sel) { return document.querySelector(sel); }
+  function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
+  function fmtBytes(n) {
+    if (!n && n !== 0) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) return '—';
+    var m = Math.floor(sec / 60);
+    var s = Math.floor(sec % 60);
+    var ms = Math.floor((sec - Math.floor(sec)) * 10);
+    return (m > 0 ? m + ':' + (s < 10 ? '0' + s : s) : s + '') + '.' + ms + ' 秒';
+  }
+
+  function AudioCtx() { return window.AudioContext || window.webkitAudioContext; }
+
+  /* ---------- 音频解码与重采样 ---------- */
+
+  /* 解码成 AudioBuffer。decodeAudioData 会把传入的 ArrayBuffer 转移走，所以不要复用。 */
+  async function decodeAudio(file) {
+    var Ctx = AudioCtx();
+    if (!Ctx) throw new Error('这个浏览器没有 Web Audio，解码不了音频');
+    var ctx = new Ctx();
+    try {
+      var raw = await file.arrayBuffer();
+      return await ctx.decodeAudioData(raw);
+    } finally {
+      if (ctx.close) ctx.close();
+    }
+  }
+
+  /* 按目标采样率 / 声道重新渲染。等于原始值就原样返回，避免多做一次无损拷贝。 */
+  async function conformBuffer(buffer, rate, channels) {
+    var sr = rate > 0 ? rate : buffer.sampleRate;
+    var ch = channels > 0 ? channels : buffer.numberOfChannels;
+    if (sr === buffer.sampleRate && ch === buffer.numberOfChannels) return buffer;
+
+    var Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Offline) return buffer;
+
+    var length = Math.max(1, Math.ceil(buffer.duration * sr));
+    var off = new Offline(ch, length, sr);
+    var src = off.createBufferSource();
+    src.buffer = buffer;
+    src.connect(off.destination);
+    src.start();
+    return await off.startRendering();
+  }
+
+  /* 16 位 PCM 的 WAV。头 44 字节，后面跟交错采样。 */
+  function encodeWav(buffer) {
+    var numCh = buffer.numberOfChannels;
+    var len = buffer.length;
+    var bytesPerSample = 2;
+    var blockAlign = numCh * bytesPerSample;
+    var dataSize = len * blockAlign;
+    var ab = new ArrayBuffer(44 + dataSize);
+    var view = new DataView(ab);
+
+    function str(offset, s) {
+      for (var i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+    }
+
+    str(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    str(8, 'WAVE');
+    str(12, 'fmt ');
+    view.setUint32(16, 16, true);                                  // fmt 块长度
+    view.setUint16(20, 1, true);                                   // PCM
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, buffer.sampleRate, true);
+    view.setUint32(28, buffer.sampleRate * blockAlign, true);      // 每秒字节数
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);                                  // 位深
+    str(36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    var chans = [];
+    for (var c = 0; c < numCh; c++) chans.push(buffer.getChannelData(c));
+
+    var off = 44;
+    for (var i2 = 0; i2 < len; i2++) {
+      for (var c2 = 0; c2 < numCh; c2++) {
+        var s = chans[c2][i2];
+        if (s > 1) s = 1; else if (s < -1) s = -1;
+        view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        off += 2;
+      }
+    }
+
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+
+  /* MP3 能用的采样率（MPEG-1 / 2 / 2.5） */
+  var MP3_RATES = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
+
+  function nearestMp3Rate(rate) {
+    if (MP3_RATES.indexOf(rate) >= 0) return rate;
+    var best = MP3_RATES[0];
+    var bestDiff = Math.abs(rate - best);
+    for (var i = 1; i < MP3_RATES.length; i++) {
+      var d = Math.abs(rate - MP3_RATES[i]);
+      if (d < bestDiff) { best = MP3_RATES[i]; bestDiff = d; }
+    }
+    return best;
+  }
+
+  function toInt16(f32) {
+    var out = new Int16Array(f32.length);
+    for (var i = 0; i < f32.length; i++) {
+      var s = f32[i];
+      if (s > 1) s = 1; else if (s < -1) s = -1;
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return out;
+  }
+
+  /* AudioBuffer → MP3。lamejs 是自托管在 assets/vendor/lamejs/ 的，
+     浏览器自己没有 MP3 编码器（MediaRecorder 与 WebCodecs 都不支持）。 */
+  async function encodeMp3(buffer, kbps) {
+    if (typeof lamejs === 'undefined' || !lamejs.Mp3Encoder) {
+      throw new Error('MP3 编码库没加载出来，刷新页面再试');
+    }
+
+    var ch = buffer.numberOfChannels === 1 ? 1 : 2;
+    var enc = new lamejs.Mp3Encoder(ch, buffer.sampleRate, kbps || 192);
+    var left = toInt16(buffer.getChannelData(0));
+    var right = ch === 2 ? toInt16(buffer.getChannelData(1)) : null;
+
+    var BLOCK = 1152;
+    var parts = [];
+    var n = buffer.length;
+    var sinceYield = 0;
+
+    for (var i = 0; i < n; i += BLOCK) {
+      var end = Math.min(i + BLOCK, n);
+      var l = left.subarray(i, end);
+      var buf = right
+        ? enc.encodeBuffer(l, right.subarray(i, end))
+        : enc.encodeBuffer(l);
+      if (buf.length) parts.push(buf);
+
+      // 长文件别把主线程卡死
+      if (++sinceYield >= 400) {
+        sinceYield = 0;
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+    }
+
+    var tail = enc.flush();
+    if (tail.length) parts.push(tail);
+
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
+
+  /* ---------- 音频界面 ---------- */
+
+  var audio = {
+    file: null, buffer: null,
+    rate: 0, channels: 0,
+    format: 'mp3', bitrate: 192,
+    url: null
+  };
+
+  function audioNote(msg, warn) {
+    var el = $('#audio-note');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('note--warn', !!warn);
+  }
+
+  function renderAudioFile(info) {
+    var box = $('#audio-file');
+    if (!box) return;
+    if (!audio.file) { box.hidden = true; box.innerHTML = ''; return; }
+
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="file-item">' +
+        '<b>' + escapeHtml(audio.file.name) + '</b>' +
+        '<span style="color:var(--text-mute)">' + escapeHtml(info) + '</span>' +
+      '</div>';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* 按当前设置算输出参数：MP3 要先把采样率夹到合法的档位 */
+  function outputPlan() {
+    var buf = audio.buffer;
+    if (!buf) return null;
+
+    var isMp3 = audio.format === 'mp3';
+    var rate = audio.rate > 0 ? audio.rate : buf.sampleRate;
+    if (isMp3) rate = audio.rate > 0 ? nearestMp3Rate(audio.rate) : nearestMp3Rate(buf.sampleRate);
+
+    var ch = audio.channels > 0 ? audio.channels : buf.numberOfChannels;
+    if (isMp3) ch = Math.min(2, ch);
+
+    var seconds = buf.duration;
+    var bytes = isMp3
+      ? Math.round(seconds * (audio.bitrate * 1000 / 8))
+      : Math.round(seconds * ch * rate * 2);
+
+    return { isMp3: isMp3, rate: rate, channels: ch, seconds: seconds, bytes: bytes };
+  }
+
+  function describePlan(prefix) {
+    var plan = outputPlan();
+    if (!plan) return;
+    var fmt = plan.isMp3 ? ('MP3 ' + audio.bitrate + ' kbps') : 'WAV（16 位 PCM）';
+    audioNote(prefix + fmt + '，' + plan.rate + ' Hz，' + plan.channels + ' 声道，预计约 ' +
+      fmtBytes(plan.bytes) + '。', false);
+  }
+
+  async function setAudioFile(file) {
+    if (!file) return;
+    audio.file = file;
+    audio.buffer = null;
+    if (audio.url) { URL.revokeObjectURL(audio.url); audio.url = null; }
+
+    var runBtn = $('#audio-run');
+    if (runBtn) runBtn.disabled = true;
+
+    renderAudioFile(fmtBytes(file.size) + ' · 读取中…');
+    audioNote('正在解码，文件大的话要等一会儿。', false);
+
+    try {
+      var buf = await decodeAudio(file);
+      audio.buffer = buf;
+      renderAudioFile(fmtBytes(file.size) + ' · 时长 ' + fmtTime(buf.duration) +
+        ' · ' + buf.sampleRate + ' Hz · ' + buf.numberOfChannels + ' 声道');
+      if (runBtn) runBtn.disabled = false;
+      describePlan('可以提取了：');
+    } catch (e) {
+      audioNote('这个文件浏览器解码不了：' + (e && e.message ? e.message : '未知原因') +
+        '。试一下别的格式，或者先在别的工具里转一次。', true);
+      renderAudioFile(fmtBytes(file.size) + ' · 无法解码');
+    }
+  }
+
+  async function runAudio() {
+    if (!audio.buffer) return;
+    var plan = outputPlan();
+    var btn = $('#audio-run');
+    var old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = plan.isMp3 ? '编码 MP3…' : '转换中…'; }
+
+    try {
+      var out = await conformBuffer(audio.buffer, plan.rate, plan.channels);
+      var blob = plan.isMp3 ? await encodeMp3(out, audio.bitrate) : encodeWav(out);
+      var ext = plan.isMp3 ? '.mp3' : '.wav';
+
+      if (audio.url) URL.revokeObjectURL(audio.url);
+      audio.url = URL.createObjectURL(blob);
+
+      var base = audio.file.name.replace(/.[^.]+$/, '');
+      var a = document.createElement('a');
+      a.className = 'btn btn--sm';
+      a.href = audio.url;
+      a.download = base + ext;
+      a.textContent = '下载 ' + ext.slice(1).toUpperCase() + '（' + fmtBytes(blob.size) + '）';
+
+      var bar = $('#audio-result');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'audio-result';
+        bar.className = 'result-bar';
+        $('#audio-run').parentNode.insertAdjacentElement('afterend', bar);
+      }
+      bar.innerHTML = '';
+      bar.appendChild(a);
+      var tip = document.createElement('span');
+      tip.textContent = out.sampleRate + ' Hz · ' + out.numberOfChannels + ' 声道 · 时长 ' + fmtTime(out.duration);
+      bar.appendChild(tip);
+
+      var src = audio.file.size;
+      audioNote('转换完成' +
+        '\n源文件 ' + fmtBytes(src) +
+        '\n输出 ' + fmtBytes(blob.size) +
+        (src > 0 ? '（原体积的 ' + Math.round(blob.size / src * 100) + '%）' : ''), false);
+    } catch (e) {
+      audioNote('转换失败：' + (e && e.message ? e.message : '未知原因'), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old || '提取音频'; }
+    }
+  }
+
+  function initAudio() {
+    var input = $('#audio-input');
+    var zone = $('#audio-dropzone');
+    if (!input || !zone) return;
+
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) setAudioFile(input.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) setAudioFile(f);
+    });
+
+    function pick(attr, key, cast) {
+      $$('[' + attr + ']').forEach(function (b) {
+        b.addEventListener('click', function () {
+          $$('[' + attr + ']').forEach(function (x) { x.classList.remove('is-active'); });
+          b.classList.add('is-active');
+          audio[key] = cast(b.getAttribute(attr));
+          if (audio.buffer) describePlan('当前设置：');
+        });
+      });
+    }
+
+    pick('data-rate', 'rate', function (v) { return Number(v) || 0; });
+    pick('data-channels', 'channels', function (v) { return Number(v) || 0; });
+    pick('data-bitrate', 'bitrate', function (v) { return Number(v) || 192; });
+
+    // 输出格式：切到 WAV 时把码率那一栏收起来
+    $$('[data-format]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('[data-format]').forEach(function (x) { x.classList.remove('is-active'); });
+        b.classList.add('is-active');
+        audio.format = b.getAttribute('data-format') === 'wav' ? 'wav' : 'mp3';
+
+        var field = $('#bitrate-field');
+        if (field) field.hidden = audio.format !== 'mp3';
+
+        if (audio.buffer) describePlan('当前设置：');
+      });
+    });
+
+    var bitrateField = $('#bitrate-field');
+    if (bitrateField) bitrateField.hidden = audio.format !== 'mp3';
+
+    var run = $('#audio-run');
+    if (run) run.addEventListener('click', runAudio);
+
+    var clear = $('#audio-clear');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        audio.file = null;
+        audio.buffer = null;
+        if (audio.url) { URL.revokeObjectURL(audio.url); audio.url = null; }
+        if (input) input.value = '';
+        renderAudioFile('');
+        audioNote('已经清空了。', false);
+        if (run) run.disabled = true;
+        var bar = $('#audio-result');
+        if (bar) bar.innerHTML = '';
+      });
+    }
+  }
+
+  /* ---------- JSON ⇄ CSV ---------- */
+
+  function csvCell(v) {
+    var s = v === null || v === undefined ? '' : String(v);
+    if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function jsonToCsv(text) {
+    var data = JSON.parse(text);
+    if (!Array.isArray(data)) {
+      if (data && typeof data === 'object') data = [data];
+      else throw new Error('JSON 得是对象数组，比如 [{"a":1}]');
+    }
+    if (!data.length) throw new Error('数组是空的，没有可以转的行');
+
+    var keys = [];
+    data.forEach(function (row) {
+      if (!row || typeof row !== 'object') throw new Error('数组里每一项都得是对象');
+      Object.keys(row).forEach(function (k) {
+        if (keys.indexOf(k) < 0) keys.push(k);
+      });
+    });
+
+    var lines = [keys.map(csvCell).join(',')];
+    data.forEach(function (row) {
+      lines.push(keys.map(function (k) {
+        var v = row[k];
+        if (v && typeof v === 'object') v = JSON.stringify(v);
+        return csvCell(v);
+      }).join(','));
+    });
+
+    return lines.join('\n');
+  }
+
+  /* 支持双引号包裹、字段内逗号与换行、"" 转义 */
+  function parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var cell = '';
+    var inQuotes = false;
+
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { cell += '"'; i++; }
+          else inQuotes = false;
+        } else {
+          cell += ch;
+        }
+        continue;
+      }
+
+      if (ch === '"') { inQuotes = true; continue; }
+      if (ch === ',') { row.push(cell); cell = ''; continue; }
+      if (ch === '\r') continue;
+      if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; continue; }
+      cell += ch;
+    }
+
+    if(inQuotes)throw new Error('CSV 的双引号没有闭合，请检查最后一列。');
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+
+    return rows.filter(function (r) {
+      return r.some(function (c) { return String(c).trim() !== ''; });
+    });
+  }
+
+  function csvToJson(text) {
+    var rows = parseCsv(text);
+    if (rows.length < 2) throw new Error('至少要有表头行和一行数据');
+
+    var keys = rows[0].map(function (k) { return String(k).trim(); });
+    if(new Set(keys).size!==keys.length||keys.some(function(k){return !k;}))throw new Error('请为每列填写不重复的表头。');
+    var out = rows.slice(1).map(function (r) {
+      if(r.length>keys.length)throw new Error('数据列多于表头，请检查逗号或引号。');
+      var o = Object.create(null);
+      keys.forEach(function (k, i) {
+        if (!k) return;
+        o[k] = r[i] === undefined ? '' : r[i];
+      });
+      return o;
+    });
+
+    return JSON.stringify(out, null, 2);
+  }
+
+  function initData() {
+    var inEl = $('#data-in');
+    var outEl = $('#data-out');
+    if (!inEl || !outEl) return;
+
+    var note = $('#data-note');
+    function say(msg, warn) {
+      if (!note) return;
+      note.textContent = msg;
+      note.classList.toggle('note--warn', !!warn);
+    }
+
+    var j2c = $('#data-json2csv');
+    if (j2c) {
+      j2c.addEventListener('click', function () {
+        try { outEl.value = jsonToCsv(inEl.value); say('已转成 CSV。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var c2j = $('#data-csv2json');
+    if (c2j) {
+      c2j.addEventListener('click', function () {
+        try { outEl.value = csvToJson(inEl.value); say('已转成 JSON。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var copy = $('#data-copy');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (!outEl.value) return;
+        outEl.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(outEl.value).then(function () {
+            say('已复制到剪贴板。', false);
+          }, function () {
+            say('复制失败，手动选中再复制。', true);
+          });
+        } else {
+          say('这个浏览器不支持自动复制，手动选中再复制。', true);
+        }
+      });
+    }
+  }
+
+  /* ---------- 文本 Base64 ---------- */
+
+  function b64Encode(text) {
+    var bytes = new TextEncoder().encode(text);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function b64Decode(text) {
+    var clean = String(text).replace(/\s+/g, '');
+    var bin = atob(clean);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  }
+
+  function initB64() {
+    var inEl = $('#b64-in');
+    var outEl = $('#b64-out');
+    if (!inEl || !outEl) return;
+
+    var enc = $('#b64-encode');
+    if (enc) {
+      enc.addEventListener('click', function () {
+        try { outEl.value = b64Encode(inEl.value); }
+        catch (e) { outEl.value = ''; }
+      });
+    }
+
+    var dec = $('#b64-decode');
+    if (dec) {
+      dec.addEventListener('click', function () {
+        try { inEl.value = b64Decode(outEl.value); }
+        catch (e) { inEl.value = '请检查 Base64 内容是否为 UTF-8 文本。'; }
+      });
+    }
+
+    var copy = $('#b64-copy');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (!outEl.value) return;
+        outEl.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(outEl.value).catch(function(){outEl.select();});
+        }
+      });
+    }
+  }
+
+  /* ---------- Markdown ⇄ HTML ---------- */
+
+  function mdToHtml(text) {
+    if (typeof marked === 'undefined') throw new Error('Markdown 解析库没加载出来，刷新页面再试');
+    var parse = marked.parse || marked;
+    return parse(text);
+  }
+
+  function htmlToMd(text) {
+    if (typeof TurndownService === 'undefined') throw new Error('HTML 转 Markdown 的库没加载出来，刷新页面再试');
+    var td = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
+    return td.turndown(text);
+  }
+
+  function initMd() {
+    var inEl = $('#md-in');
+    var outEl = $('#md-out');
+    if (!inEl || !outEl) return;
+
+    var note = $('#md-note');
+    function say(msg, warn) {
+      if (!note) return;
+      note.textContent = msg;
+      note.classList.toggle('note--warn', !!warn);
+    }
+
+    var toHtml = $('#md-to-html');
+    if (toHtml) {
+      toHtml.addEventListener('click', function () {
+        try { outEl.value = mdToHtml(inEl.value); say('已转成 HTML。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var toMd = $('#md-to-markdown');
+    if (toMd) {
+      toMd.addEventListener('click', function () {
+        try { outEl.value = htmlToMd(inEl.value); say('已转成 Markdown。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var copy = $('#md-copy');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (!outEl.value) return;
+        outEl.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(outEl.value).then(function () {
+            say('已复制到剪贴板。', false);
+          }, function () {
+            say('复制失败，手动选中再复制。', true);
+          });
+        } else {
+          say('这个浏览器不支持自动复制，手动选中再复制。', true);
+        }
+      });
+    }
+  }
+
+  /* ---------- 图片格式互转 ---------- */
+
+  var imgconv = {
+    file: null,
+    outType: 'image/png',
+    quality: 0.92,
+    whiteBg: true,
+    url: null
+  };
+
+  var IMG_EXT = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+    'image/bmp': 'bmp'
+  };
+
+  /* 把 canvas 编码成 24 位 BMP（无压缩，自底向上，BGR，每行 4 字节对齐）。
+     浏览器不支持 canvas 直接导出 BMP，所以自己写编码器。 */
+  function encodeBmp(canvas) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var ctx = canvas.getContext('2d');
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var rowSize = Math.ceil((w * 3) / 4) * 4;   // 每行补到 4 字节
+    var pixelBytes = rowSize * h;
+    var headerSize = 14 + 40;
+    var fileSize = headerSize + pixelBytes;
+    var buf = new ArrayBuffer(fileSize);
+    var v = new DataView(buf);
+
+    // BITMAPFILEHEADER
+    v.setUint8(0, 0x42); v.setUint8(1, 0x4D);            // "BM"
+    v.setUint32(2, fileSize, true);
+    v.setUint32(6, 0, true);                              // 保留
+    v.setUint32(10, headerSize, true);                    // 像素数据偏移
+
+    // BITMAPINFOHEADER
+    v.setUint32(14, 40, true);                            // 头部大小
+    v.setInt32(18, w, true);
+    v.setInt32(22, h, true);
+    v.setUint16(26, 1, true);                             // 颜色平面
+    v.setUint16(28, 24, true);                            // 位深
+    v.setUint32(30, 0, true);                             // 无压缩
+    v.setUint32(34, pixelBytes, true);                    // 图像数据大小
+    v.setInt32(38, 2835, true);                           // 水平分辨率 72 DPI
+    v.setInt32(42, 2835, true);                           // 垂直分辨率 72 DPI
+    v.setUint32(46, 0, true);
+    v.setUint32(50, 0, true);
+
+    // 像素：自底向上，BGR
+    var off = headerSize;
+    for (var y = h - 1; y >= 0; y--) {
+      var rowStart = y * w * 4;
+      var rowOff = off;
+      for (var x = 0; x < w; x++) {
+        var i = rowStart + x * 4;
+        v.setUint8(rowOff, data[i + 2]);      // B
+        v.setUint8(rowOff + 1, data[i + 1]);  // G
+        v.setUint8(rowOff + 2, data[i]);      // R
+        rowOff += 3;
+      }
+      off += rowSize;
+    }
+
+    return new Blob([buf], { type: 'image/bmp' });
+  }
+
+  function imgconvToBlob(canvas, type, quality) {
+    if (type === 'image/bmp') return encodeBmp(canvas);
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) {
+        if (blob) resolve(blob); else reject(new Error('导出失败，图片可能太大'));
+      }, type, type === 'image/png' ? undefined : quality);
+    });
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('这个文件不是浏览器能识别的图片')); };
+      img.src = url;
+    });
+  }
+
+  function setImgconvFile(file) {
+    imgconv.file = file || null;
+    if (imgconv.url) { URL.revokeObjectURL(imgconv.url); imgconv.url = null; }
+    var box = $('#imgconv-file');
+    var run = $('#imgconv-run');
+    var clear = $('#imgconv-clear');
+    if (!file) {
+      if (box) { box.hidden = true; box.innerHTML = ''; }
+      if (run) run.disabled = true;
+      if (clear) clear.hidden = true;
+      return;
+    }
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<div class="file-item"><b>' + escapeHtml(file.name) + '</b>' +
+        '<span style="color:var(--text-mute)">' + fmtBytes(file.size) + '</span></div>';
+    }
+    if (run) run.disabled = false;
+    if (clear) clear.hidden = false;
+  }
+
+  function imgconvNote(msg, warn) {
+    var el = $('#imgconv-note');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('note--warn', !!warn);
+  }
+
+  async function runImgConv() {
+    var file = imgconv.file;
+    if (!file) return;
+    var btn = $('#imgconv-run');
+    var old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '转换中…'; }
+
+    try {
+      var img = await loadImageFromFile(file);
+      var w = img.naturalWidth;
+      var h = img.naturalHeight;
+
+      var canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+
+      // 需要白底：JPG / BMP 没有透明通道，不垫会变黑
+      var needWhite = imgconv.whiteBg ||
+        (imgconv.outType === 'image/jpeg' || imgconv.outType === 'image/bmp');
+      if (needWhite) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+
+      var blob = await imgconvToBlob(canvas, imgconv.outType, imgconv.quality);
+      if (imgconv.url) URL.revokeObjectURL(imgconv.url);
+      imgconv.url = URL.createObjectURL(blob);
+
+      var base = file.name.replace(/.[^.]+$/, '');
+      var outName = base + '.' + IMG_EXT[imgconv.outType];
+      var a = document.createElement('a');
+      a.className = 'btn btn--sm';
+      a.href = imgconv.url;
+      a.download = outName;
+      a.textContent = '下载 ' + outName + '（' + fmtBytes(blob.size) + '）';
+
+      var bar = $('#imgconv-result');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'imgconv-result';
+        bar.className = 'result-bar';
+        var runEl = $('#imgconv-run');
+        if (runEl) runEl.parentNode.insertAdjacentElement('afterend', bar);
+      }
+      bar.innerHTML = '';
+      bar.appendChild(a);
+      var tip = document.createElement('span');
+      tip.textContent = w + ' × ' + h + ' 像素' +
+        (needWhite ? ' · 已垫白底' : ' · 透明区域保留');
+      bar.appendChild(tip);
+
+      imgconvNote('转换完成。', false);
+    } catch (e) {
+      imgconvNote('转换失败：' + (e && e.message ? e.message : '未知原因'), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = old || '转换格式'; }
+    }
+  }
+
+  function initImgConv() {
+    var input = $('#imgconv-input');
+    var zone = $('#imgconv-dropzone');
+    if (!input || !zone) return;
+
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) setImgconvFile(input.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) setImgconvFile(f);
+    });
+
+    $$('[data-img-out]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('[data-img-out]').forEach(function (x) { x.classList.remove('is-active'); });
+        b.classList.add('is-active');
+        imgconv.outType = b.getAttribute('data-img-out');
+        var qf = $('#imgconv-quality-field');
+        if (qf) {
+          var lossless = imgconv.outType === 'image/png' || imgconv.outType === 'image/bmp';
+          qf.style.opacity = lossless ? '.45' : '1';
+          qf.style.pointerEvents = lossless ? 'none' : 'auto';
+        }
+      });
+    });
+
+    var q = $('#imgconv-quality');
+    if (q) {
+      q.addEventListener('input', function () {
+        imgconv.quality = Number(q.value) / 100;
+        var v = $('#imgconv-quality-value');
+        if (v) v.textContent = q.value;
+      });
+    }
+
+    var wb = $('#imgconv-whitebg');
+    if (wb) {
+      wb.addEventListener('change', function () {
+        imgconv.whiteBg = wb.checked;
+      });
+    }
+
+    var run = $('#imgconv-run');
+    if (run) run.addEventListener('click', runImgConv);
+
+    var clear = $('#imgconv-clear');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        setImgconvFile(null);
+        if (input) input.value = '';
+        var bar = $('#imgconv-result');
+        if (bar) bar.innerHTML = '';
+        imgconvNote('已经清空了。', false);
+      });
+    }
+  }
+
+  /* ---------- 字幕 SRT ⇄ VTT ---------- */
+
+  /* 时间戳行：hh:mm:ss,mmm / hh:mm:ss.mmm / mm:ss.mmm 都认 */
+  var TS_RE = /(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?[.,](\d{1,3})/g;
+
+  function tsToSrt(m) {
+    var h = m[3] ? Number(m[1]) : 0;
+    var min = m[3] ? Number(m[2]) : Number(m[1]);
+    var sec = m[3] ? Number(m[3]) : Number(m[2]);
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return p2(h) + ':' + p2(min) + ':' + p2(sec) + ',' + (m[4] + '00').slice(0, 3);
+  }
+
+  function tsToVtt(m) {
+    var h = m[3] ? Number(m[1]) : 0;
+    var min = m[3] ? Number(m[2]) : Number(m[1]);
+    var sec = m[3] ? Number(m[3]) : Number(m[2]);
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return p2(h) + ':' + p2(min) + ':' + p2(sec) + '.' + (m[4] + '00').slice(0, 3);
+  }
+
+  // 只处理时间行。正文的标点、网址、小数和类似时间戳的字符串原样保留。
+  function subtitleBlocks(text,asVtt) {
+    var blocks=String(text).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/);
+    var result=[];
+    var timeLine=/^\s*(\d{1,2}:\d{1,2}(?::\d{1,2})?[.,]\d{1,3})\s*-->\s*(\d{1,2}:\d{1,2}(?::\d{1,2})?[.,]\d{1,3})(?:\s+.*)?$/;
+    function stamp(s){
+      return s.replace(TS_RE,function(a,b,c,d,e){return (asVtt?tsToVtt:tsToSrt)([a,b,c,d,e]);});
+    }
+    blocks.forEach(function(block){
+      if(!asVtt&&/^(NOTE|STYLE|REGION)(?:\s|$)/.test(block))return;
+      var lines=block.split('\n');
+      if(!asVtt&&/^WEBVTT(?:\s|$)/.test(lines[0]))lines.shift();
+      if(!lines.length)return;
+      var index=lines.findIndex(function(s){return timeLine.test(s);});
+      if(index<0)throw new Error('未识别第 '+(result.length+1)+' 段字幕的起止时间，请检查时间格式。');
+      var cue=lines[index].match(timeLine);
+      var num=asVtt&&index?lines[index-1]:String(result.length+1);
+      result.push([num,stamp(cue[1])+' --> '+stamp(cue[2])].concat(lines.slice(index+1)).join('\n'));
+    });
+    if(!result.length)throw new Error('没有找到带起止时间的字幕段。');
+    return (asVtt?'WEBVTT\n\n':'')+result.join('\n\n')+'\n';
+  }
+  function srtToVtt(text){return subtitleBlocks(text,true);}
+  function vttToSrt(text){return subtitleBlocks(text,false);}
+  function initSub() {
+    var inEl = $('#sub-in');
+    var outEl = $('#sub-out');
+    if (!inEl || !outEl) return;
+
+    var note = $('#sub-note');
+    function say(msg, warn) {
+      if (!note) return;
+      note.textContent = msg;
+      note.classList.toggle('note--warn', !!warn);
+    }
+
+    var s2v = $('#sub-srt2vtt');
+    if (s2v) {
+      s2v.addEventListener('click', function () {
+        try { outEl.value = srtToVtt(inEl.value); say('已转成 VTT。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var v2s = $('#sub-vtt2srt');
+    if (v2s) {
+      v2s.addEventListener('click', function () {
+        try { outEl.value = vttToSrt(inEl.value); say('已转成 SRT。', false); }
+        catch (e) { outEl.value = ''; say('转换失败：' + e.message, true); }
+      });
+    }
+
+    var copy = $('#sub-copy');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (!outEl.value) return;
+        outEl.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(outEl.value).then(function () {
+            say('已复制到剪贴板。', false);
+          }, function () {
+            say('复制失败，手动选中再复制。', true);
+          });
+        } else {
+          say('这个浏览器不支持自动复制，手动选中再复制。', true);
+        }
+      });
+    }
+  }
+
+  /* ---------- 进制转换 ---------- */
+
+  function radixValid(text, base) {
+    if (!text) return null;
+    var t = String(text).trim();
+    if (base === 16 && /^0x/i.test(t)) t = t.slice(2);
+    if (base === 16) {
+      if (!/^[0-9a-fA-F]+$/.test(t)) throw new Error('十六进制只能输入 0-9、A-F（可带 0x 前缀）');
+    } else if (!(base === 2 ? /^[01]+$/ : /^\d+$/).test(t)) {
+      throw new Error(base === 2 ? '二进制只能输入 0 和 1' : '十进制只能输入数字');
+    }
+    var n = parseInt(t, base);
+    if (!isFinite(n) || n < 0 || n > 9007199254740991) throw new Error('超出支持范围（0 ~ 2^53-1）');
+    return n;
+  }
+
+  function radixFill(src) {
+    try {
+      var n = radixValid(src.value, Number(src.getAttribute('data-base')));
+      if (n === null) return;
+      var dec = $('#radix-dec');
+      var hex = $('#radix-hex');
+      var bin = $('#radix-bin');
+      if (dec && dec !== src) dec.value = String(n);
+      if (hex && hex !== src) hex.value = '0x' + n.toString(16).toUpperCase();
+      if (bin && bin !== src) bin.value = n.toString(2);
+      var note = $('#radix-note');
+      if (note) { note.textContent = '已换算：' + n + '（十进制）'; note.classList.remove('note--warn'); }
+    } catch (e) {
+      var note2 = $('#radix-note');
+      if (note2) { note2.textContent = e.message; note2.classList.add('note--warn'); }
+    }
+  }
+
+  function initRadix() {
+    var els = [$('#radix-dec'), $('#radix-hex'), $('#radix-bin')].filter(Boolean);
+    if (!els.length) return;
+    els.forEach(function (el) {
+      el.addEventListener('input', function () { radixFill(el); });
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+
+  function boot() {
+    if (!document.body || document.body.getAttribute('data-page') !== 'tools') {
+      // 工具页仍然要能跑，这里只判断节点在不在，不靠 data-page
+    }
+    initAudio();
+    initData();
+    initB64();
+    initMd();
+    initImgConv();
+    initSub();
+    initRadix();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  /* 给自检用的入口 */
+  window.IA_CONVERT = {
+    encodeWav: encodeWav,
+    encodeMp3: encodeMp3,
+    nearestMp3Rate: nearestMp3Rate,
+    outputPlan: outputPlan,
+    decodeAudio: decodeAudio,
+    conformBuffer: conformBuffer,
+    jsonToCsv: jsonToCsv,
+    csvToJson: csvToJson,
+    parseCsv: parseCsv,
+    b64Encode: b64Encode,
+    b64Decode: b64Decode,
+    mdToHtml: mdToHtml,
+    htmlToMd: htmlToMd,
+    encodeBmp: encodeBmp,
+    srtToVtt: srtToVtt,
+    vttToSrt: vttToSrt,
+    radixValid: radixValid,
+    state: audio,
+    imgconv: imgconv
+  };
+})();
+/* ============================================================
+   PDF 转 Word
+   pdf.js 抽文字 → docx 生成 .docx，全部在浏览器本地完成。
+
+   两个库都很大（pdf.js 约 1.7 MB，docx 约 790 KB），
+   所以只在用户真的选了 PDF 之后才按需加载，不拖慢页面。
+   只能提 PDF 里的文字：扫描件、图片里的字提不出来。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  function $(sel) { return document.querySelector(sel); }
+
+  var state = { file: null, pdf: null, pages: 0, busy: false };
+
+  var pdfLib = null;
+  var docxLib = null;
+
+  function fmtBytes(n) {
+    if (!n && n !== 0) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function note(msg, warn) {
+    var el = $('#pdf-note');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('note--warn', !!warn);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function renderFile(extra) {
+    var box = $('#pdf-file');
+    if (!box) return;
+    if (!state.file) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="file-item"><b>' + escapeHtml(state.file.name) + '</b>' +
+      '<span style="color:var(--text-mute)">' + escapeHtml(extra) + '</span></div>';
+  }
+
+  /* 这个文件是普通脚本，不能用 import.meta（那是模块语法，写了整份文件都解析失败）。
+     动态 import 的路径按文档地址解析，所以从站点根写起。 */
+  var PDF_LIB = 'assets/vendor/pdfjs/pdf.min.mjs';
+  var PDF_WORKER = 'assets/vendor/pdfjs/pdf.worker.min.mjs';
+
+  function absolute(rel) {
+    try { return new URL(rel, document.baseURI).href; } catch (e) { return rel; }
+  }
+
+  async function loadPdfLib() {
+    if (pdfLib) return pdfLib;
+    note('正在加载 PDF 解析库（约 1.7 MB，只有第一次需要）…');
+    if (ToolAssets.local) await Promise.all([ToolAssets.prepare(PDF_LIB),ToolAssets.prepare(PDF_WORKER)]);
+    var mod = await import(ToolAssets.local ? ToolAssets.source(PDF_LIB) : absolute(PDF_LIB));
+    mod.GlobalWorkerOptions.workerSrc = ToolAssets.local ? ToolAssets.source(PDF_WORKER) : absolute(PDF_WORKER);
+    pdfLib = mod;
+    return mod;
+  }
+
+  /* docx 是 UMD/IIFE，注入 <script> 后从全局取 */
+  function loadDocxLib() {
+    if (docxLib) return Promise.resolve(docxLib);
+    if (window.docx) { docxLib = window.docx; return Promise.resolve(docxLib); }
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = ToolAssets.source('assets/vendor/docx/docx.iife.js');
+      s.onload = function () {
+        if (!window.docx) { reject(new Error('docx 加载完成但没挂上全局')); return; }
+        docxLib = window.docx;
+        resolve(docxLib);
+      };
+      s.onerror = function () { reject(new Error('docx 加载失败')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* 把一页的文字项按纵向位置归成行，再把行合成段落 */
+  function pageToLines(textContent) {
+    var items = (textContent.items || []).filter(function (it) {
+      return it && typeof it.str === 'string' && it.str.trim() !== '';
+    });
+    if (!items.length) return [];
+
+    var rows = [];
+    items.forEach(function (it) {
+      var y = it.transform ? Math.round(it.transform[5]) : 0;
+      var x = it.transform ? it.transform[4] : 0;
+      var row = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (Math.abs(rows[i].y - y) <= 3) { row = rows[i]; break; }
+      }
+      if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+      row.parts.push({ x: x, str: it.str });
+    });
+
+    rows.sort(function (a, b) { return b.y - a.y; });
+    return rows.map(function (r) {
+      r.parts.sort(function (a, b) { return a.x - b.x; });
+      return r.parts.map(function (p) { return p.str; }).join('').replace(/\s+$/, '');
+    }).filter(function (s) { return s.trim() !== ''; });
+  }
+
+  async function extract(pdf) {
+    var pages = [];
+    for (var i = 1; i <= pdf.numPages; i++) {
+      var page = await pdf.getPage(i);
+      var content = await page.getTextContent();
+      pages.push(pageToLines(content));
+      page.cleanup();
+      if (state.pdfTotal && i % 5 === 0) {
+        note('正在读取文字：第 ' + i + ' / ' + pdf.numPages + ' 页…');
+      }
+    }
+    return pages;
+  }
+
+  async function buildDocx(pages, fileName) {
+    var lib = await loadDocxLib();
+    var Document = lib.Document, Paragraph = lib.Paragraph, TextRun = lib.TextRun;
+
+    var children = [];
+    children.push(new Paragraph({
+      children: [new TextRun({ text: fileName.replace(/\.pdf$/i, ''), bold: true, size: 32 })]
+    }));
+
+    var emptyPages = 0;
+    pages.forEach(function (lines) {
+      if (!lines.length) { emptyPages++; return; }
+      lines.forEach(function (line) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: line })],
+          spacing: { after: 120 }
+        }));
+      });
+    });
+
+    if (children.length === 1) {
+      children.push(new Paragraph({
+        children: [new TextRun({ text: '这个 PDF 里没有可提取的文字（可能是扫描件或图片）。', italics: true })]
+      }));
+    }
+
+    var doc = new Document({
+      sections: [{
+        properties: {},
+        children: children
+      }]
+    });
+
+    var blob = await lib.Packer.toBlob(doc);
+    return { blob: blob, emptyPages: emptyPages };
+  }
+
+  async function openPdf(file) {
+    state.file = file;
+    state.pdf = null;
+    state.pages = 0;
+    state.pdfTotal = 0;
+
+    var runBtn = $('#pdf-run');
+    if (runBtn) runBtn.disabled = true;
+
+    renderFile(fmtBytes(file.size) + ' · 读取中…');
+
+    try {
+      var lib = await loadPdfLib();
+      var buf = await file.arrayBuffer();
+      var pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+
+      state.pdf = pdf;
+      state.pages = pdf.numPages;
+      state.pdfTotal = pdf.numPages;
+
+      renderFile(fmtBytes(file.size) + ' · ' + pdf.numPages + ' 页');
+      if (runBtn) runBtn.disabled = false;
+      note('可以转换了。点「转成 Word」会把文字按页面顺序写进 .docx。');
+    } catch (e) {
+      state.file = null;
+      renderFile('');
+      note('这个文件读不了：' + (e && e.message ? e.message : '未知原因') +
+        '。确认它是正常的 PDF（没有加密、没有损坏）。', true);
+    }
+  }
+
+  async function run() {
+    if (!state.pdf || state.busy) return;
+    state.busy = true;
+
+    var btn = $('#pdf-run');
+    var old = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '转换中…'; }
+
+    try {
+      note('正在读取文字…');
+      var pages = await extract(state.pdf);
+
+      note('正在生成 Word 文档…');
+      var out = await buildDocx(pages, state.file.name);
+
+      var url = URL.createObjectURL(out.blob);
+      var bar = $('#pdf-result');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'pdf-result';
+        bar.className = 'result-bar';
+        $('#pdf-run').parentNode.insertAdjacentElement('afterend', bar);
+      }
+      bar.innerHTML = '';
+
+      var a = document.createElement('a');
+      a.className = 'btn btn--sm';
+      a.href = url;
+      a.download = state.file.name.replace(/\.pdf$/i, '') + '.docx';
+      a.textContent = '下载 DOCX（' + fmtBytes(out.blob.size) + '）';
+      bar.appendChild(a);
+
+      var tip = document.createElement('span');
+      tip.textContent = state.pages + ' 页 · 文字已按阅读顺序写入';
+      bar.appendChild(tip);
+
+      note('转换完成。扫描件、图片里的字不会被提取；表格和排版会变成普通段落。',
+        out.emptyPages === state.pages);
+    } catch (e) {
+      note('转换失败：' + (e && e.message ? e.message : '未知原因'), true);
+    } finally {
+      state.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = old || '转成 Word'; }
+    }
+  }
+
+  function init() {
+    var input = $('#pdf-input');
+    var zone = $('#pdf-dropzone');
+    if (!input || !zone) return;
+
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) openPdf(input.files[0]);
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('is-over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) openPdf(f);
+    });
+
+    var runBtn = $('#pdf-run');
+    if (runBtn) runBtn.addEventListener('click', run);
+
+    var clear = $('#pdf-clear');
+    if (clear) {
+      clear.addEventListener('click', function () {
+        if (state.pdf) {
+          try {
+            if (typeof state.pdf.cleanup === 'function') state.pdf.cleanup();
+            else if (typeof state.pdf.destroy === 'function') state.pdf.destroy();
+          } catch (e) {}
+        }
+        state.file = null;
+        state.pdf = null;
+        state.pages = 0;
+        if (input) input.value = '';
+        renderFile('');
+        note('已经清空了。');
+        if (runBtn) runBtn.disabled = true;
+        var bar = $('#pdf-result');
+        if (bar) bar.innerHTML = '';
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  /* 给自检用的入口 */
+  window.IA_PDF = {
+    pageToLines: pageToLines,
+    loadPdfLib: loadPdfLib,
+    loadDocxLib: loadDocxLib,
+    buildDocx: buildDocx,
+    state: state
+  };
+})();
+// 每个分区保留独立的输入、结果和文件状态。
+(function(){
+  "use strict";
+  const main = document.querySelector(".utility");
+  if (!main) return;
+  const tabs = Array.from(main.querySelectorAll(".module-menu a"));
+  if (tabs.length){
+    function choose(hash){
+      const current=tabs.find(link=>link.hash===hash)||tabs[0];
+      tabs.forEach(link=>{
+        const chosen=link===current;
+        const section=document.getElementById(link.hash.slice(1));
+        section.hidden=!chosen;
+        if(chosen)link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      });
+    }
+    main.addEventListener("click",event=>{
+      const link=event.target.closest('a[href^="#"]');
+      if (!link || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || !tabs.some(tab=>tab.hash===link.hash))return;
+      event.preventDefault();
+      if(location.hash!==link.hash){
+        try{history.pushState(null,"",link.hash);}catch(_){location.hash=link.hash;}
+      }
+      choose(link.hash);
+      if (main.getBoundingClientRect().top<0) main.scrollIntoView({block:"start"});
+    });
+    window.addEventListener("hashchange",()=>choose(location.hash));
+    window.addEventListener("popstate",()=>choose(location.hash));
+    choose(location.hash);
+  }
+  main.querySelectorAll(".preset-row button.chip").forEach(button=>{
+    function mark(){button.setAttribute("aria-pressed",String(button.classList.contains("is-active")));}
+    new MutationObserver(mark).observe(button,{attributes:true,attributeFilter:["class"]});
+    mark();
+  });
+  main.querySelectorAll(".dropzone").forEach(zone=>{
+    zone.setAttribute("role","button");
+    if(!zone.hasAttribute("tabindex")) zone.tabIndex=0;
+  });
+  main.querySelectorAll("input[type=number]:not([aria-label])").forEach(field=>{
+    if(field.labels && field.labels.length)return;
+    const label=field.closest(".field")?.querySelector("label")?.textContent||"数值";
+    const tag={major:"主版本号",minor:"次版本号",patch:"修订号"}[field.id.split("-").pop()] || "";
+    field.setAttribute("aria-label",label+" "+tag);
+  });
+  main.querySelectorAll("textarea[readonly],.form-status,.note[id],.pack-verdict").forEach(node=>{
+    if(!node.hasAttribute("aria-live"))node.setAttribute("aria-live","polite");
+  });
+  main.querySelectorAll(".mode-tab").forEach((tab,i,tabs)=>{
+    tab.addEventListener("keydown",event=>{
+      if(!["ArrowLeft","ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const next=tabs[(i+(event.key==="ArrowRight"?1:tabs.length-1))%tabs.length];
+      next.focus();next.click();
+    });
+  });
+})();
+/* SITE_MOTION */
+/* 只处理展示和输入反馈。计算引擎、绘图和主题持久化仍由各页管理。 */
+(function(){
+  "use strict";
+  if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
+  var shell = document.querySelector(".site");
+  if (!shell) return;
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var ease = "cubic-bezier(.2,.8,.2,1)";
+  var active = new Map();
+  function play(target, frames, duration, extra){
+    if (!target || !target.animate) return;
+    var previous = active.get(target);
+    if (previous) previous.cancel();
+    if (reduced.matches) return;
+    var animation = target.animate(frames, Object.assign({duration:duration,easing:ease},extra));
+    active.set(target,animation);
+    function done(){if (active.get(target) === animation) active.delete(target);}
+    animation.oncancel = animation.onfinish = done;
+    return animation;
+  }
+  function stop(){
+    active.forEach(function(a){a.cancel();});
+    active.clear();
+    if (change) change.skipTransition();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
+  window.addEventListener("pagehide",stop);
+
+  // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
+  var nav = document.getElementById("nav");
+  var selected = nav && nav.querySelector(".on");
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
+  shell.querySelectorAll("[data-fill]").forEach(function(b){
+    var parts = b.dataset.fill.split(":");
+    var kind = parts.pop(), key = parts[0] || "A";
+    var labels = {eye:"填入单位矩阵",zero:"填入零矩阵",rand:"随机填充",clear:"清空"};
+    b.setAttribute("aria-label","矩阵 "+key+"，"+labels[kind]);
+  });
+  shell.querySelectorAll(".st[data-axis]").forEach(function(b){
+    b.setAttribute("aria-label","矩阵 "+b.dataset.k+"，"+(b.dataset.d === "1" ? "增加" : "减少")+"一"+(b.dataset.axis === "r" ? "行" : "列"));
+  });
+  var canMoveMarker = window.KeyframeEffect && "pseudoElement" in window.KeyframeEffect.prototype;
+  var markerKey = "pugua.navigation";
+  if (selected && canMoveMarker) {
+    try {
+      var recorded = JSON.parse(sessionStorage.getItem(markerKey));
+      sessionStorage.removeItem(markerKey);
+      if (recorded && recorded.href === location.href && Date.now()-recorded.time < 5000) {
+        var to = selected.getBoundingClientRect();
+        var shift = recorded.center - to.left - to.width/2;
+        if (Math.abs(shift)>1) play(selected,[{transform:"translateX("+shift+"px)"},{transform:"none"}],360,{pseudoElement:"::after"});
+      }
+    } catch(_) {}
+    document.addEventListener("click",function(event){
+      var link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || link.target || reduced.matches) return;
+      var from = selected.getBoundingClientRect();
+      try {sessionStorage.setItem(markerKey,JSON.stringify({href:link.href,center:from.left+from.width/2,time:Date.now()}));} catch(_) {}
+    });
+  }
+  function captureNav(event){
+    if (!event.viewTransition) return;
+    if (reduced.matches){event.viewTransition.skipTransition();return;}
+    if (event.type === "pagereveal") shell.classList.add("is-navigation");
+    shell.classList.add("capturing-nav");
+    function restore(){shell.classList.remove("capturing-nav");}
+    event.viewTransition.finished.then(restore,restore);
+    if (active.has(selected)) active.get(selected).cancel();
+  }
+  window.addEventListener("pageswap",captureNav);
+  window.addEventListener("pagereveal",captureNav);
+
+  var appearance = document.getElementById("appearance");
+  var change;
+  if (appearance) {
+    var trigger = appearance.querySelector("summary");
+    var menu = document.getElementById("skins");
+    var skinName = document.getElementById("skinName");
+    function syncSkin(){
+      var current = root.dataset.skin;
+      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
+        var on = b.dataset.skinSet === current;
+        b.setAttribute("aria-pressed",String(on));
+        if (on) skinName.textContent = b.textContent;
+      });
+      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
+    }
+    function closeMenu(focus){
+      appearance.open = false;
+      if (focus) trigger.focus({preventScroll:true});
+    }
+    syncSkin();
+    document.addEventListener("keydown",function(e){
+      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
+    });
+    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
+    document.addEventListener("click",dismiss);
+    document.addEventListener("focusin",dismiss);
+    window.addEventListener("pagehide",function(){closeMenu(false);});
+    menu.addEventListener("click",function(e){
+      if (!e.target.closest("button")) return;
+      syncSkin();
+      closeMenu(true);
+    });
+    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
+    var redispatch = false;
+    menu.addEventListener("click",function(e){
+      var button = e.target.closest("[data-skin-set]");
+      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
+      e.stopPropagation();
+      if (change) change.skipTransition();
+      var r = trigger.getBoundingClientRect();
+      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
+      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
+      root.classList.add("switching-skin");
+      closeMenu(true);
+      var transition = document.startViewTransition(function(){
+        redispatch = true;
+        try{ button.click(); }finally{ redispatch=false; }
+      });
+      change=transition;
+      transition.finished.finally(function(){
+        if(change!==transition) return;
+        root.classList.remove("switching-skin");
+        root.style.removeProperty("--wipe-x");
+        root.style.removeProperty("--wipe-y");
+        change=null;
+      });
+    },true);
+  }
+
+  // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
+  var changing = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (reduced.matches || !shell.animate || !e.target.closest("[data-op],[data-dist],#calcBtn,#run")) return;
+    var items = [];
+    var form = shell.querySelector("#opsArea,#paramArea");
+    if (form && e.target.closest("[data-op],[data-dist]")) items.push(form);
+    if (result && matchMedia("(min-width:851px)").matches) items.push(result.closest(".card"));
+    changing.set(e,items.filter(Boolean).map(function(el){return [el,el.offsetHeight];}));
+  },true);
+  shell.addEventListener("click",function(e){
+    var items = changing.get(e);
+    if (!items) return;
+    items.forEach(function(pair){
+      var el = pair[0], before = pair[1];
+      var previous = active.get(el);
+      if (previous) previous.cancel();
+      var after = el.offsetHeight;
+      if (Math.abs(after-before) < 2 || Math.max(after,before) > innerHeight) return;
+      play(el,[{height:before+"px",overflow:"clip"},{height:after+"px",overflow:"clip"}],280);
+    });
+  });
+
+  // 同组按钮的底色滑向新选项，不移动文字和焦点。
+  var startRect = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (!canMoveMarker || reduced.matches) return;
+    var next = e.target.closest("button.chip");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
+    if (!current) return;
+    startRect.set(e,current.getBoundingClientRect());
+  },true);
+  shell.addEventListener("click",function(e){
+    var from = startRect.get(e);
+    if (!from) return;
+    var next = e.target.closest("button.chip");
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
+    var to = next.getBoundingClientRect();
+    if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
+    next.classList.add("sliding");
+    var motion = play(next,[
+      {transform:"translateX("+(from.left-to.left)+"px) scaleX("+from.width/to.width+")",opacity:.58},
+      {transform:"none",opacity:1}
+    ],270,{pseudoElement:"::after"});
+    function finish(){
+      if (!active.has(next) || active.get(next) === motion) next.classList.remove("sliding");
+    }
+    if (motion) motion.finished.then(finish,finish); else finish();
+  });
+
+  var result = document.getElementById("out");
+  function showOnSmallScreen(){
+    if (!matchMedia("(max-width:850px)").matches || shell.classList.contains("transform-page") ||
+        result.querySelector(".empty") || shell.querySelector("input[aria-invalid=true]:focus")) return;
+    var panel = result.closest(".card");
+    if (!panel) return;
+    var box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight && box.top > 135) {
+      panel.scrollIntoView({block:box.height > innerHeight-135 ? "start" : "nearest",behavior:reduced.matches ? "instant" : "smooth"});
+    }
+  }
+  function reveal(element){
+    play(element,[{opacity:.3,transform:"translateY(7px)"},{opacity:1,transform:"none"}],290);
+  }
+  if (window.MutationObserver) {
+    var parameters = document.getElementById("paramArea");
+    if (parameters) new MutationObserver(function(){reveal(parameters.querySelector(".chips"));}).observe(parameters,{childList:true});
+    if (result) {
+      var last = 0;
+      new MutationObserver(function(){
+        var previous = active.get(result);
+        if (!result.childElementCount){if (previous) previous.cancel();return;}
+        showOnSmallScreen();
+        var now = performance.now();
+        if (now - last > 160 || !shell.classList.contains("transform-page")) reveal(result);
+        last = now;
+      }).observe(result,{childList:true});
+    }
+  }
+  shell.addEventListener("click",function(e){
+    var b = e.target.closest("#calcBtn,#run,#dim2,#dim3,#geoMode");
+    if (!b || (result && result.querySelector(".msgerr"))) return;
+    var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
+    if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
+})();
+(function(){
+  if(typeof window==="undefined"||!window.document||!document.querySelector)return;
+  const catalog=document.getElementById("catalog");
+  if(!catalog||!catalog.querySelector)return;
+  const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
+  const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
+  const items=[...directory.querySelectorAll("a")];
+  const normalize=text=>text.trim().normalize("NFKC").toLowerCase().replace(/[\s·./_-]+/g,"");
+  function filter(){
+    const key=normalize(input.value);
+    directory.classList.toggle("searching",!!key);
+    let visible=0;
+    for(const link of items){
+      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      if(!link.hidden)visible++;
+    }
+    for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
+    directory.hidden=visible===0;empty.hidden=visible>0;
+    document.getElementById("catalogPanel").scrollTop=0;
+  }
+  function close(focus){
+    catalog.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  catalog.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(catalog.open));
+    trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
+    if(!catalog.open)return;
+    const appearance=document.getElementById("appearance");
+    if(appearance)appearance.open=false;
+    input.value="";filter();
+    if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
+  });
+  input.addEventListener("input",filter);
+  document.getElementById("catalogClose").addEventListener("click",()=>close(true));
+  catalog.addEventListener("keydown",event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==="Escape"){event.preventDefault();close(true);return;}
+    const visible=items.filter(link=>!link.hidden);
+    if(!visible.length)return;
+    const index=visible.indexOf(event.target);
+    if(event.target===input&&event.key==="Enter"){
+      event.preventDefault();
+      visible[0].click();
+    }else if(["ArrowDown","ArrowUp"].includes(event.key)){
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      const next=index<0?(down?0:visible.length-1):index+(down?1:-1);
+      (visible[next]||input).focus();
+    }
+  });
+  function outside(e){if(catalog.open&&!catalog.contains(e.target))close(false);}
+  document.addEventListener("click",outside);
+  document.addEventListener("focusin",outside);
+  window.addEventListener("pagehide",()=>close(false));
+  directory.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+    close(false);
+    if(a.hash&&a.pathname===location.pathname&&a.hash===location.hash){
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  });
+})();
+/* /SITE_MOTION */
+</script>
+</body>
+</html>

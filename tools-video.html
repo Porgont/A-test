@@ -1,0 +1,4148 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="ark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ff">
+<title>视频处理 · Conium Acid 的工具箱</title>
+<style>
+@font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
+
+:root{ --radius:18px; --card-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); }
+:root[data-skin="glass"]{
+  --bg:#080c18;
+  --bg-image:radial-gradient(880px 520px at 10% -10%, rgba(94,234,212,.20), transparent 62%), radial-gradient(820px 520px at 102% 2%, rgba(129,140,248,.26), transparent 64%), radial-gradient(700px 460px at 50% 112%, rgba(236,72,153,.14), transparent 62%);
+  --fg:#e9efff; --fg-dim:rgba(233,239,255,.52);
+  --card:rgba(255,255,255,.055); --card-border:rgba(255,255,255,.13);
+  --blur:blur(18px); --shadow:0 12px 34px rgba(0,0,0,.34);
+  --chip:rgba(255,255,255,.06); --chip-border:rgba(255,255,255,.12);
+  --chip-on-bg:linear-gradient(135deg,#5eead4,#818cf8); --chip-on-fg:#08101f;
+  --mark:linear-gradient(135deg,#5eead4,#818cf8); --mark-fg:#08101f; --logo-shadow:0 6px 18px rgba(129,140,248,.35);
+}
+:root[data-skin="light"]{
+  --bg:#f2f2f7; --bg-image:none; --fg:#101014; --fg-dim:#8a8a92;
+  --card:#ffffff; --card-border:rgba(0,0,0,.06); --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
+  --track:#e6e6ec; --chip:#ececf1; --chip-border:transparent;
+  --chip-on-bg:#0a84ff; --chip-on-fg:#ffffff;
+  --mark:linear-gradient(135deg,#0a84ff,#5e5ce6); --mark-fg:#ffffff; --logo-shadow:0 6px 16px rgba(10,132,255,.30);
+}
+:root[data-skin="brutal"]{
+  --bg:#fdf1dd; --bg-image:none; --fg:#141414; --fg-dim:#6f6656;
+  --card:#fffdf8; --card-border:#141414; --card-bw:2px; --radius:14px; --skin-bw:2px;
+  --shadow:6px 6px 0 #141414; --track:#fffdf8;
+  --chip:#ffffff; --chip-border:#141414;
+  --chip-on-bg:#ffd23f; --chip-on-fg:#141414;
+  --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none;
+}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+/* BLUE_THEME */
+:root[data-skin="ark"]{
+  --bg:#eaf2ff;--bg-image:none;--fg:#102448;--fg-dim:#445b80;
+  --card:#fbfdff;--card-border:#c3d6f3;--card-bw:1px;--radius:0px;--skin-bw:1px;
+  --shadow:0 10px 28px -14px #1a4d9d29;--track:#dce9ff;
+  --chip:#f4f8ff;--chip-border:#c4d7f5;
+  --chip-on-bg:#1859df;--chip-on-fg:#fff;--chip-on-shadow:0 2px 6px #164bcb25;
+  --mark:#1859df;--mark-fg:#fff;--logo-shadow:none;
+  --input-bg:#f9fbff;--input-border:#b3c9ef;--input-bw:1px;
+  --btn-bg:#1859df;--btn-fg:#fff;--btn-shadow:0 6px 15px -5px #155ce753;
+  --focus-ring:#1860ff40;--accent-line:#1859df;--danger:#b32335;--blur:none;
+}
+/* /BLUE_THEME */
+/* 霓虹：深紫黑底 + 青/品红辉光 */
+:root[data-skin="neon"]{
+  --bg:#07060f;
+  --bg-image:radial-gradient(1100px 560px at 18% -8%, rgba(0,229,255,.12), transparent 62%), radial-gradient(900px 500px at 100% 0%, rgba(255,62,165,.10), transparent 58%);
+  --fg:#eaf7ff; --fg-dim:#8ea6c8;
+  --card:rgba(18,13,34,.86); --card-border:#312a63; --card-bw:1px; --radius:16px; --skin-bw:1px;
+  --shadow:0 0 26px rgba(0,229,255,.10); --track:#0d0a1c;
+  --chip:rgba(24,18,44,.85); --chip-border:#3a3170;
+  --chip-on-bg:#00e5ff; --chip-on-fg:#04060f;
+  --mark:#00e5ff; --mark-fg:#04060f; --logo-shadow:0 0 18px rgba(0,229,255,.45);
+}
+/* 终端：纯黑 + 绿字 + 等宽 + 扫描线 */
+:root[data-skin="mono"]{
+  --bg:#000000; --bg-image:repeating-linear-gradient(0deg, rgba(57,255,138,.05) 0 1px, transparent 1px 3px);
+  --fg:#39ff8a; --fg-dim:#1f8a4c;
+  --card:#050805; --card-border:#1f6b3d; --card-bw:1px; --radius:0px; --skin-bw:1px;
+  --shadow:none; --track:#020402;
+  --chip:#040a06; --chip-border:#1f6b3d;
+  --chip-on-bg:#39ff8a; --chip-on-fg:#000000;
+  --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
+}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.6 "Pugua Sans","Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:var(--bg-image)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:var(--ink)}
+.wrap.site{position:relative;z-index:1}
+:root[data-skin=mono] body{font-family:Consolas,"Microsoft YaHei",monospace}
+/* SITE_STYLE */
+/* 共用页头与磨砂层。先定义不透明背景，支持背景模糊的浏览器再启用半透明材质。 */
+:root{
+  --flow:cubic-bezier(.2,.8,.2,1);
+  --gutter:clamp(14px,1.45vw,22px);
+  --inset:clamp(18px,1.75vw,26px);
+  --control-radius:min(8px,var(--radius,0px));
+  --ink:var(--fg);
+  --danger:#ac2436;
+  --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
+  --line:var(--card-border);
+  --sheet:var(--card);
+  --bar:var(--card);
+  --bar-fg:var(--fg);
+  --bar-active:var(--fg);
+  --btn-bg:var(--chip-on-bg);
+  --btn-fg:var(--chip-on-fg);
+  --btn-shadow:none;
+  --menu:var(--bg);
+  --panel-shadow:var(--shadow);
+  --surface-blur:none;
+  --bar-blur:none;
+  --paper:var(--input-bg,var(--chip));
+  --edge:var(--input-border,var(--card-border));
+  --focus:var(--fg);
+}
+:root[data-skin=ark] {
+  --ink:#1152ce;--muted:#405878;--fg-dim:#405878;
+  --line:#90afe04d;--bar:#f6fbff;--bar-fg:#152d56;--bar-active:#144fd3;
+  --sheet:#f8fbff;--menu:#f6faff;--paper:#f9fbff;--edge:#a7c1e6;--focus:#1259dc;
+  --panel-shadow:inset 0 1px #fff,0 1px 3px #1a4c9607,0 14px 42px -23px #154d9f42;
+  --bg-image:
+    radial-gradient(ellipse 46% 72% at 90% 5%,#98cffff0,transparent 78%),
+    radial-gradient(ellipse 60% 80% at -12% 15%,#a1bcffda,transparent 77%),
+    radial-gradient(ellipse 50% 65% at 63% 114%,#afbcffab,transparent 80%),
+    linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
+}
+:root[data-skin=ark] body{background:#eaf2ff;color:#102448}
+:root[data-skin=ark] body::before{background-image:var(--bg-image)}
+:root[data-skin=ark] body::after{
+  content:"";position:fixed;inset:-6%;pointer-events:none;filter:blur(37px);opacity:.76;
+  background:radial-gradient(ellipse 26% 42% at 27% 53%,#639aff87,transparent 84%),
+    radial-gradient(ellipse 24% 45% at 101% 58%,#6fe5ff8c,transparent 84%),
+    linear-gradient(128deg,transparent 46%,#fff9 47%,#ffffff2b 53%,transparent 56%);
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]){--danger:#ff9caf}
+:root[data-skin=glass] {
+  --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
+  --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
+  --panel-shadow:inset 0 1px 0 #ffffff20,0 14px 30px -16px #01061775;
+}
+:root[data-skin=light] {--fg-dim:#545864;--ink:#045dc0;--focus:#005fc5;--sheet:#fff;--bar:#fff;--edge:#c5c9d1}
+:root[data-skin=brutal]{--ink:#191919;--fg-dim:#50483b}
+:root[data-skin=neon]{--ink:#12e7fb;--fg-dim:#c8bce2;--focus:#32f8ff;--menu:#130f22}
+:root[data-skin=mono]{--ink:var(--fg);--fg-dim:#57d98d;--menu:#061009}
+:root:is([data-skin=neon],[data-skin=mono]){
+  --accent-line:var(--chip-on-bg);--focus-ring:color-mix(in srgb,var(--ink) 32%,transparent);
+  --input-bg:var(--chip);--input-border:var(--chip-border);--chip-on-shadow:none;
+}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
+    --surface-blur:blur(26px) saturate(148%);
+    --bar-blur:blur(32px) saturate(165%);
+  }
+  :root[data-skin=ark] {
+    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
+    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
+    --menu:#f9fcffbc;
+  }
+  :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
+  :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
+  :root[data-skin=neon]{--bar:#100d20db;--bar-blur:blur(20px) saturate(140%)}
+}
+html{scroll-padding-top:102px}
+body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
+.wrap.site:not(.hitcounter){
+  max-width:1296px;width:100%;display:flex;flex-direction:column;align-items:stretch;
+  margin:0 auto;gap:var(--gutter);isolation:isolate;
+}
+.site :where(button,summary,a,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.site :where(button,summary){cursor:pointer;touch-action:manipulation}
+.site :where(button:disabled){cursor:default;opacity:.52}
+.site :where(.card,.pick){min-width:0}
+.site .card,.site .pick{
+  background:var(--sheet);border:var(--card-bw,1px) solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--panel-shadow);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .site .card::before{display:none}
+:root[data-skin=ark] .site :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad,.fxin,.geo,.tools button,.sym,.run,.runbtn,.kbox,.stepbox,.dim,.grid,.res,.chips){border-radius:0}
+.site .workspace .card,.site .card{padding:var(--inset);min-width:0}
+.site .workspace,.site .workspace-column{display:grid;gap:var(--gutter);align-items:start;min-width:0}
+.site .workspace{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.site .workspace-column{grid-template-columns:minmax(0,1fr)}
+.site :where(.rtitle,h2){font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.site .foot{
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px 16px;
+  color:var(--muted);text-align:left;margin:0;font-size:12px;line-height:1.65;letter-spacing:0;
+}
+.site .foot>span:last-child{text-align:right}
+.site .foot .credit{white-space:nowrap}
+.hitcounter{opacity:.76}
+.site .masthead{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(480px,3.4fr) minmax(max-content,1fr);
+  gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
+  color:var(--bar-fg);border-radius:var(--radius);
+}
+.site .masthead::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #1e56a62c,inset 0 1px #ffffff32;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+}
+:root[data-skin=ark] .site .masthead::before{border-color:#ffffffbd}
+.site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site:is(.portal-page,.utility-page){--tabs:9}
+.site .tool-icon{display:block;width:24px;height:24px;flex:none}
+.site .logo .tool-icon{width:66%;height:66%}
+.site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-skin=ark] .site :is(.card,.pick){border-color:#ffffffa8}
+:root[data-skin=ark] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
+:root[data-skin=ark] .site .masthead #nav>.on::after{background:#2260eb}
+:root[data-skin=ark] .site .site-brand .logo{background:linear-gradient(132deg,#367df5,#1443c2);box-shadow:inset 0 1px #fff5,0 4px 10px -4px #1058e894;color:white}
+.site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.site .site-brand .logo{
+  display:grid;place-items:center;flex:none;width:36px;height:36px;
+  margin:0;background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:0;
+  border-radius:var(--control-radius);font:italic 26px/1 "Cambria Math",Cambria,Georgia,serif;
+}
+.site:is(.limits-page,.deriv-page) .logo{font-size:17px}
+.site nav.tabs{
+  display:grid;position:static;grid-template-columns:repeat(var(--tabs,10),minmax(0,1fr));gap:0;
+  border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.site nav.tabs::after,.site nav.tabs .tag{display:none}
+.site nav.tabs>:is(a,.on){
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;white-space:nowrap;
+  border-radius:0;border:0;background:none;color:var(--muted);box-shadow:none;text-shadow:none;
+  font-size:14px;line-height:1.4;font-weight:500;position:relative;text-decoration:none;
+}
+.site nav.tabs>.on{font-weight:700;color:var(--fg)}
+.site .masthead #nav>:is(a,.on){min-height:66px;color:inherit}
+.site .masthead #nav>.on{color:var(--bar-active)}
+.site .masthead #nav>.on::after{
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;transform-origin:center;
+}
+.site .masthead :is(a,summary):focus-visible{outline-color:var(--bar-active);outline-offset:-4px}
+.site>nav.tabs{border-top:1px solid var(--line);padding-top:6px}
+.site>nav.tabs>:is(a,.on){font-size:13px}
+.site summary{display:flex;align-items:center;gap:10px;list-style:none;font-weight:600;line-height:1.45}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{
+  content:"";width:7px;height:7px;flex:none;margin:0 4px 3px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
+.appearance{position:relative;justify-self:end}
+.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
+.swatch{width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.site .appearance .skins{
+  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
+  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
+  border-radius:var(--control-radius);border:1px solid var(--line);
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
+  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
+}
+.site .appearance .skins button{
+  display:flex;gap:11px;align-items:center;justify-content:start;
+  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
+  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
+}
+.site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
+.site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
+.site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#1256ef 50%,#badcff 50%)}
+.site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
+.site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
+.site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
+.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
+.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
+.site .appearance .skins button:focus-visible{outline-offset:-3px}
+.site :is(.run,.runbtn){
+  font-size:16px;letter-spacing:.06em;min-height:50px;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:linear-gradient(108deg,#185cde,#204fd2);color:#fff;border:1px solid #1a51d5;box-shadow:inset 0 1px #ffffff30,0 7px 16px -6px #1b5adc59}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#1046bc}
+.site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
+@media(hover:hover){
+  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
+  .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
+}
+@media(max-width:1080px){
+  :root{--inset:18px}
+  .site .masthead{grid-template-columns:max-content 1fr max-content;gap:16px;padding-inline:16px}
+  .site .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media(max-width:850px){
+  html{scroll-padding-top:124px}
+  .wrap.site:not(.home-page):not(.hitcounter){max-width:700px}
+  .site .workspace{grid-template-columns:minmax(0,1fr)}
+  .site .masthead{grid-template-columns:1fr auto;gap:0 14px;padding:6px 15px 0}
+  .site-brand{gap:10px}
+  .site-brand h1{font-size:20px}
+  .site .site-brand .logo{width:32px;height:32px;font-size:24px}
+  .site:is(.limits-page,.deriv-page) .site-brand .logo{font-size:15px}
+  .site .masthead #nav{grid-column:1/-1;grid-row:2;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:44px;font-size:14px}
+  .site .foot{flex-direction:column}
+  .site .foot>span:last-child{text-align:left}
+}
+@media(max-width:560px){
+  :root{--gutter:11px;--inset:15px}
+  body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left))}
+  .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
+  .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .appearance summary{padding:0 1px;gap:8px}
+  .site .foot{font-size:12px}
+}
+@media(max-width:355px){
+  .site-brand h1{font-size:17px}
+  .site .masthead #nav>:is(a,.on),.site>nav.tabs>:is(a,.on){font-size:12px}
+}
+@media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light],[data-skin=neon]){
+    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
+    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+  }
+  body::before,body::after{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
+  @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
+  @keyframes settle{from{opacity:0;transform:translateY(11px)}}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
+  @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
+  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
+  .switching-skin .site *{transition:none!important}
+  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
+  .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  ::view-transition-old(root){animation:page-leave 155ms ease both}
+  ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
+  ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
+  /* 常驻的过渡名称会隔开背景与磨砂层，只有在导航截图期间才单独捕获页头。 */
+  .site.capturing-nav .masthead{view-transition-name:site-head}
+  .site.capturing-nav .masthead #nav>.on::after{view-transition-name:site-marker}
+  .site :is(button,summary,a,input,select),.site .pick .parrow,.site summary::after{
+    transition:background-color 180ms ease,color 160ms ease,border-color 190ms ease,box-shadow 230ms var(--flow),transform 210ms var(--flow),filter 170ms ease;
+  }
+  .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
+  .site :is(.st,.sym,.kk):active{transform:scale(.92)}
+  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
+  .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
+  .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
+  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
+  .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
+  .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(2){--enter-delay:95ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(3){--enter-delay:135ms}
+  .site .output-column>.card:nth-child(2){--enter-delay:140ms}
+  .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
+  @supports (interpolate-size:allow-keywords){
+    .site details:not(.appearance,.catalog)::details-content{
+      interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+      transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
+    }
+    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
+}
+.utility{
+  --text-mute:var(--muted);--text-dim:var(--muted);--accent:var(--ink);
+  --warning:#ab5911;--success:#10735a;--danger:#ba223a;min-width:0;
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]) .utility{--warning:#ffd798;--success:#84efd1;--danger:#ff95aa}
+.site .utility [hidden]{display:none!important}
+.utility :is(.tool-section,.unit,.tool,.panel,.field,.module-deck,.tool-col){min-width:0;overflow-wrap:anywhere}
+.utility :is(p,ul,dl,h2,h3,pre){margin:0}
+.utility h2,.utility h3{font-size:17px;font-weight:650;line-height:1.5;margin-bottom:15px}
+.utility h3{display:flex;align-items:center;gap:10px}
+.step-id{display:inline-grid;place-items:center;color:var(--ink);font:650 14px/1 system-ui;min-width:25px;height:25px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){
+  padding:var(--inset);border-radius:var(--radius);background:var(--sheet);border:var(--card-bw) solid var(--line);
+  box-shadow:var(--panel-shadow);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){border-color:#ffffffc4}
+.utility .tool,.utility.tabbed,:is(.uuid-page,.qrcode-page,.manifest-page) .utility .unit{
+  display:grid;gap:var(--gutter);grid-template-columns:minmax(0,6fr) minmax(0,7fr);align-items:start
+}
+.utility .tool-col{display:grid;gap:var(--gutter);align-content:start;grid-template-columns:minmax(0,1fr)}
+.utility .tool-col>.panel,.utility .tool-col>.callout{margin-top:0!important}
+.utility .tool-col:nth-child(2){position:sticky;top:98px}
+.utility .tool-col>.panel:has(.preview-box){display:flex;flex-direction:column;min-height:270px}
+.utility .note,.utility .hint,.note--warn,.utility .callout,.utility .mode-note,.pack-hist__note,.pack-type-rules__note{
+  color:var(--muted);font-size:13px;line-height:1.65;margin-top:10px;overflow-wrap:anywhere
+}
+.utility .mode-note,.utility .note:empty,.utility .hint:empty,.utility .form-status:empty{display:none}
+.utility .mode-note:not(:empty){display:block;margin:8px 3px 16px}
+.utility .note--warn,.utility .is-warn,.utility .t-warn{color:var(--warning)}
+.utility .t-ok,.utility .is-ok{color:var(--success)}
+.utility .t-danger,.utility .is-bad,.utility .is-error{color:var(--danger)}
+.utility .callout{display:flex;gap:8px;padding:0 7px;margin:0}
+.utility .callout b{font-weight:600}
+.utility .unit-grid{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+.utility .grid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.utility .field>label,.utility .field>.label{display:block;font-size:14px;font-weight:600;margin-bottom:7px;color:var(--fg)}
+.utility :is(.preset-row,.btn-row,.pack-type,.mode-switch,.pack-toolbar,.pack-hist__head,.result-bar){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.utility .preset-row+.note{margin-top:10px}
+.utility .size-row{display:flex;align-items:end;gap:12px;margin-top:14px}
+.utility .size-row>.field{flex:1}
+.utility :is(input:not([type=file],[type=range],[type=checkbox],[type=radio]),select,textarea){
+  width:100%;min-width:0;background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
+  font-size:16px;line-height:1.5;padding:9px 12px;min-height:44px;max-width:100%;font-variant-numeric:tabular-nums;
+}
+.utility :is(input,textarea,select):focus-visible{outline-offset:1px;outline-color:var(--ink)}
+.utility :is(textarea,pre){font:14px/1.7 Consolas,ui-monospace,monospace;tab-size:2;resize:vertical;max-width:100%}
+.utility textarea{display:block}
+.utility textarea[readonly]{background:color-mix(in srgb,var(--paper) 78%,transparent)}
+.utility :is(input[type=range],input[type=checkbox]){accent-color:var(--ink)}
+.utility input[type=range]{width:100%;margin:12px 0}
+.utility select{cursor:pointer}
+.utility option{color:var(--fg);background:var(--bg)}
+.utility :is(.btn,.chip,.mode-tab,.swap-btn,.file-del,.pack-hist-more){
+  display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:42px;max-width:100%;padding:8px 15px;
+  white-space:normal;background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
+  font-size:14px;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer
+}
+.utility .btn:not(.btn--ghost){background:var(--btn-bg);color:var(--btn-fg);border-color:transparent;box-shadow:var(--btn-shadow);font-weight:600;min-height:46px;padding-inline:22px}
+.utility .btn--ghost{background:transparent;color:var(--ink)}
+.utility .chip{flex:1 1 auto;min-height:40px;padding:7px 12px}
+.utility .chip.is-active,.utility .mode-tab.is-active{background:var(--chip-on-bg);color:var(--chip-on-fg);border-color:transparent;font-weight:600}
+.utility .mode-tab{min-width:146px}
+.utility .btn:disabled,.utility button:disabled{opacity:.46;cursor:default}
+.utility .swap-btn{min-height:44px;font-size:18px;color:var(--ink);padding:6px 13px}
+.utility .dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;
+  min-height:158px;margin-top:14px;padding:19px 14px;color:var(--muted);font-size:13px;line-height:1.5;
+  border:1.5px dashed color-mix(in srgb,var(--ink) 47%,transparent);border-radius:var(--control-radius);
+  background:color-mix(in srgb,var(--ink) 4%,transparent);cursor:pointer;
+}
+.dropzone b{font-size:15px;font-weight:600;color:var(--fg)}
+.dropzone-icon,.blank-illustration{color:var(--ink);margin-bottom:7px}
+.dropzone .tool-icon,.blank-illustration .tool-icon{width:34px;height:34px;stroke-width:1.55}
+.utility .dropzone:focus-visible,.utility .dropzone.is-over{outline:2px solid var(--focus);outline-offset:2px}
+.utility .file-list{margin-top:14px;max-height:190px;overflow:auto}
+.utility .file-item{display:flex;align-items:center;gap:10px;padding-block:9px;font-size:14px;border-bottom:1px solid var(--line)}
+.utility .file-name{min-width:0;overflow-wrap:anywhere;flex:1}
+.utility .file-size{font-size:12px;color:var(--muted);white-space:nowrap}
+.utility .file-del{font-size:13px;color:var(--danger);min-height:32px;padding:3px 8px}
+.utility .preview-empty{display:grid;justify-items:center;align-content:center;min-height:170px;flex:1;color:var(--muted);font-size:14px;padding:16px;gap:8px;text-align:center;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.utility .preview-box{display:grid;place-items:center;min-height:80px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:5px 0 10px}
+.utility :is(img,canvas,video,audio){display:block;max-width:100%;max-height:48vh;object-fit:contain}
+.utility video{width:100%;background:#070c14}
+.utility .stat-list>div,.utility .diag-list>div,.utility .plan-row,.utility .spec-line,.utility .spec-summary>div,.utility .pack-stat{
+  display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:8px 0;font-size:14px;border-bottom:1px solid var(--line)
+}
+.utility :is(dt,.spec-empty,.t-dim){color:var(--muted)}
+.utility dd{margin:0;text-align:right;max-width:74%}
+.utility :is(.stat-list,.diag-list,.plan-list,.spec-summary):not(:empty){margin-bottom:15px}
+.utility .plan-title{font-weight:600;font-size:14px;margin-top:10px}
+.utility .progress{height:6px;position:relative;background:var(--track);overflow:hidden;margin:18px 0 6px}
+.utility .progress-bar{height:100%;width:0;background:var(--ink)}
+.utility :is(details,summary){font-size:14px}
+.utility summary{justify-content:space-between;min-height:40px;font-weight:600}
+.utility .form-status{margin-top:12px;font-size:14px}
+.utility #p-log{background:var(--paper);padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap}
+.utility.tabbed{grid-template-columns:clamp(205px,20vw,266px) minmax(0,1fr)}
+.utility .module-menu{display:grid;gap:3px;padding:10px;position:sticky;top:98px}
+.utility .module-menu a{padding:12px 15px;display:flex;align-items:center;text-decoration:none;color:var(--fg);line-height:1.45;min-height:45px;font-size:15px}
+.utility .module-menu a[aria-current]{background:var(--chip-on-bg);color:var(--chip-on-fg);font-weight:600}
+.utility .section-head{padding:5px 2px 17px}
+.utility .section-head h2{font-size:clamp(20px,2vw,28px);margin:0 0 5px;letter-spacing:-.02em}
+.utility .section-head p{font-size:14px;color:var(--muted)}
+.utility .result-bar{font-size:14px;margin-top:15px;justify-content:space-between}
+.utility .result-bar>b{overflow-wrap:anywhere}
+.utility .pack-type select{width:auto;flex:1 1 195px}
+.utility .pack-type label{font-weight:600}
+.utility .pack-verdict{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:18px}
+.utility .pack-verdict b{font-size:20px;color:var(--ink)}
+.utility .pack-verdict.is-bad b{color:var(--danger)}
+.utility .pack-problem{display:flex;gap:12px;font-size:14px;margin-block:12px;background:var(--paper);padding:14px;border-left:3px solid var(--warning)}
+.pack-problem__path{font-family:Consolas,monospace}
+.pack-problem__why{color:var(--warning)}
+.utility .pack-top,.utility .pack-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.utility .pack-check{flex:1;min-width:160px}
+.utility .pack-top input{flex:1 1 195px}
+.utility .pack-table-wrap{overflow:auto;margin-top:14px;max-height:490px}
+.utility .pack-table{font-size:14px;width:100%;text-align:left;border-collapse:collapse;line-height:1.6}
+.utility .pack-table :is(th,td){vertical-align:middle;border:1px solid var(--line);padding:8px;min-width:80px}
+.utility .pack-table th{background:var(--paper)}
+.utility .pack-table input{min-width:180px}
+.utility .pack-table .is-warn{border-color:var(--warning)}
+.utility .pack-summary,.utility .pack-rules,.utility .pack-type-rules,.utility .pack-hist-item,.utility .pack-hist-detail{margin:15px 0;font-size:14px}
+.utility .pack-links{display:grid;gap:14px}
+.utility .pack-link{display:grid;gap:7px;text-align:left;text-decoration:none}
+.utility .pack-link b{color:var(--ink);font-size:17px}
+.utility .pack-link span{color:var(--muted);font-size:14px}
+.utility .pack-hist__head,.utility .pack-hist-item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.utility .pack-hist-item{padding:13px 0;border-top:1px solid var(--line)}
+.utility .pack-hist-item__name{font-weight:600}
+.utility .pack-hist-item__meta{font-size:13px;color:var(--muted)}
+.utility .pack-faq .faq+.faq{border-top:1px solid var(--line)}
+.utility .pack-faq summary{min-height:55px}
+.utility .pack-faq p{padding:0 0 15px;color:var(--muted)}
+.utility .qr-preview canvas{margin-inline:auto;height:auto;max-height:none;width:min(100%,355px);image-rendering:pixelated}
+.utility .display-area label{font-size:17px;margin-bottom:12px}
+.manifest-page .utility .grid--2,.qrcode-page .utility .grid--2{grid-template-columns:minmax(0,1fr)}
+.manifest-page .preset-row input[type=number]{flex:1;text-align:center}
+@media(hover:hover){
+  .utility :is(.chip,.btn,.mode-tab,.swap-btn,.dropzone,.pack-link,.module-menu a):not(:disabled):hover{border-color:var(--ink);filter:brightness(.96)}
+  .utility .module-menu a:not([aria-current]):hover{background:var(--paper)}
+}
+@media(max-width:950px){
+  .utility .unit-grid.grid--3{grid-template-columns:1fr}
+  .utility .tool{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:850px){
+  .utility .tool,.utility.tabbed,:is(.uuid-page,.qrcode-page,.manifest-page) .utility .unit{grid-template-columns:minmax(0,1fr)}
+  .utility .tool-col:nth-child(2),.utility .module-menu{position:static}
+  .utility .module-menu{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .utility .module-menu a{font-size:13px;line-height:1.4;padding:6px;justify-content:center;text-align:center}
+  .utility .chip{min-height:44px}
+  .utility .dropzone{min-height:126px}
+  .utility .panel{scroll-margin-top:10px}
+  .utility .preview-empty{min-height:125px}
+}
+@media(max-width:580px){
+  .utility .section-head{padding:6px 3px 12px}
+  .utility .section-head p{font-size:13px}
+  .utility .unit-grid{grid-template-columns:minmax(0,1fr)}
+  .utility .module-menu{grid-template-columns:repeat(3,minmax(0,1fr));padding:7px}
+  .utility .module-menu a{font-size:12px}
+  .utility .mode-tab{min-width:0;flex:auto;padding:8px 9px}
+  .utility .btn-row .btn{flex:1 1 auto;padding-inline:12px;font-size:14px;min-height:44px}
+  .utility .btn-row .btn:first-child{flex-basis:100%}
+  .utility .tool-col>.panel:has(.preview-box){min-height:210px}
+  .utility .chip{font-size:13px;padding-inline:8px}
+  .utility :is(input,textarea){font-size:16px}
+  .utility .size-row{gap:6px}
+  .utility .preset-row{gap:6px}
+  .site.manifest-page .site-brand h1{font-size:clamp(14px,4.3vw,16px)}
+  .site.pack-page .site-brand h1{font-size:17px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site:not(.is-navigation) .utility :is(.panel,.module-menu,.pack-link,.pack-hist,.pack-faq,.tool-col>.panel){animation:settle 335ms var(--flow) backwards}
+  .utility .tool-col:nth-child(2)>.panel,.utility .tool-col>.panel:nth-child(n+2),.utility .unit>.panel:nth-child(2){animation-delay:65ms}
+  .utility :is(.file-item,.result-bar,.preview-wrap,.pack-verdict,.pack-problem,.pack-hist-detail,.tool:not([hidden])){animation:form-in 310ms var(--flow)}
+  .utility .dropzone{transition:background-color .24s,border-color .2s}
+  .utility .dropzone .tool-icon{transition:transform .26s var(--flow)}
+  .utility .dropzone:is(.is-over,:hover) .tool-icon{transform:translateY(-4px)}
+  .utility .progress-bar{transition:width .24s ease}
+}
+/* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
+.site .masthead{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+  gap:0 clamp(8px,1.2vw,20px);
+}
+/* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
+.site .masthead nav.tabs{z-index:auto}
+.site .masthead #nav{--tabs:9}
+.site .masthead #nav>:is(a,.on){min-height:62px}
+.site .masthead .site-brand{gap:10px}
+.site .masthead .site-brand a{color:inherit;text-decoration:none}
+.site .masthead .brand-link{display:block;flex:none}
+.site .site-brand h1{font-size:clamp(17px,1.38vw,21px);letter-spacing:-.018em;line-height:1.35;margin:0}
+.site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
+.site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
+.site .site-brand .brand-section{font-weight:680}
+.site .masthead .appearance{margin-left:1px;z-index:3}
+.site .masthead .appearance summary{gap:7px;padding-inline:0}
+.site .masthead #nav>.on{font-weight:680}
+.site .math-nav{
+  --tabs:9;
+  grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
+  margin:0;align-items:center;min-height:46px;
+}
+.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
+.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
+.site .math-nav>.on::after{
+  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+}
+.site .math-nav .short{display:none}
+.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
+.site .catalog>summary{
+  padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--bar-fg) 18%,transparent);border-radius:var(--control-radius);
+  font-size:14px;color:inherit;font-weight:560;
+}
+.site .catalog>summary svg{width:17px;height:17px;flex:none}
+.site .catalog>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .catalog[open]>summary{background:color-mix(in srgb,var(--bar-active) 10%,transparent);border-color:var(--bar-active);color:var(--bar-active)}
+.site .catalog-panel{
+  color:var(--fg);background:var(--menu);position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:4;display:grid;gap:16px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  max-height:calc(100vh - 180px);max-height:min(670px,calc(100dvh - 180px));
+  padding:var(--inset);overflow:auto;overscroll-behavior:contain;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 6px 18px -8px #101a3030,0 32px 62px -22px #0a245b55;
+  text-align:left;
+}
+.site .catalog-actions{display:flex;align-items:stretch;gap:10px}
+.site .catalog-actions .tool-search{flex:1;min-width:0}
+.site .catalog-actions #catalogClose{border:1px solid var(--edge);background:var(--paper);color:var(--fg);font-size:23px;line-height:1;border-radius:var(--control-radius);padding:0;width:44px;min-width:44px;cursor:pointer}
+.site .catalog-actions #catalogClose:hover{color:var(--ink);border-color:var(--ink)}
+.site .catalog-panel [hidden]{display:none!important}
+.site .catalog-panel .tool-search{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0 14px;
+  border:1px solid var(--edge);border-radius:var(--control-radius);background:var(--paper);color:var(--muted);
+}
+.site .catalog-panel .tool-search:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring,#2478ff20)}
+.site .tool-search svg{flex:none}
+.site .catalog-panel .tool-search input[type=search]{
+  color:var(--fg);appearance:none;outline:0;border:0;box-shadow:none;
+  min-height:44px;width:100%;padding:0;min-width:0;font:inherit;font-size:16px;background:none;border-radius:0;
+}
+.site .catalog-panel .tool-search input::placeholder{color:var(--muted);opacity:.86;font-size:14px}
+.site #toolDirectory{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:16px 26px}
+.site #toolDirectory .tool-group{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.site #toolDirectory .tool-group:first-child{grid-row:span 2}
+.site #toolDirectory .tool-group:nth-child(2){grid-row:span 2}
+.site #toolDirectory .tool-group:first-child .group-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site #toolDirectory .tool-group h2{font-size:13px;line-height:1.5;font-weight:610;color:var(--muted);margin:0 0 8px;letter-spacing:.035em}
+.site #toolDirectory .group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 10px}
+.site #toolDirectory .group-items a{
+  display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.35;color:var(--fg);
+  font-size:15px;font-weight:520;min-height:50px;padding:8px;border-radius:var(--control-radius);
+  letter-spacing:0;overflow-wrap:anywhere;
+}
+.site #toolDirectory .group-items a small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--muted)}
+.site #toolDirectory .tool-symbol{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;
+  background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);
+  border-radius:var(--control-radius);font:italic 15px/1 Cambria,serif;white-space:nowrap;letter-spacing:-.04em;
+}
+.site #toolDirectory .tool-symbol .tool-icon{width:21px;height:21px}
+.site #toolDirectory a>.tool-icon{width:15px;height:15px;opacity:0;margin-left:auto}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover),.site .catalog>summary:hover{
+  color:var(--bar-active);background:color-mix(in srgb,currentColor 8%,transparent)
+}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover)>.tool-icon{opacity:1}
+.site #toolDirectory.searching{grid-template-columns:1fr;gap:16px}
+.site #toolDirectory.searching .tool-group .group-items{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.site #toolDirectory.searching .tool-group{grid-row:auto}
+.site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
+.site #toolDirectory:empty{display:none}
+:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+html:has(#mathNav){scroll-padding-top:134px}
+.wrap.site:has(#mathNav){--sticky-top:134px}
+.site .masthead #catalog::details-content{overflow:visible}
+@media (max-width:1270px){
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:15px}
+  .site .masthead{column-gap:10px;padding-inline:15px}
+  .site .catalog>summary{font-size:13px;padding-inline:8px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .masthead .appearance summary{font-size:13px}
+}
+@media(max-width:1100px){
+  .site .masthead{column-gap:9px}
+  .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
+  .site .site-brand .path-divider{font-size:12px}
+  .site .site-brand .brand-section{display:block;font-size:16px}
+  .site .masthead .appearance .swatch{display:none}
+  .site #toolDirectory{gap:12px}
+  .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
+  .site #toolDirectory a>.tool-icon{display:none}
+}
+@media(max-width:920px){
+  .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
+  .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
+  .site .masthead .appearance .swatch{display:block}
+  .site .math-nav{grid-row:3;min-height:42px}
+  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
+  .site .site-brand h1{font-size:18px}
+  .site .site-brand h1 .brand-root{font-size:16px}
+  .site .site-brand .brand-section{display:inline}
+  .site #toolDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .site #toolDirectory .tool-group:first-child{grid-column:1/-1;grid-row:auto}
+  html:has(#mathNav){scroll-padding-top:160px}
+  .wrap.site:has(#mathNav){--sticky-top:155px}
+}
+@media(max-width:620px){
+  .site .masthead{gap:0 8px;padding:5px 10px 0}
+  .site .masthead .site-brand{gap:8px}
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
+  .site .site-brand h1:has(.brand-root){line-height:1.1}
+  .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
+  .site .masthead .appearance .swatch{display:none}
+  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
+  .site .math-nav .short{display:inline}
+  .site .math-nav .long{display:none}
+  .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
+  .site .catalog>summary svg{width:15px;height:15px}
+  .site .catalog-panel{padding:12px;gap:12px}
+  .site #toolDirectory{gap:14px 6px}
+  .site #toolDirectory .tool-group:first-child .group-items{gap:4px}
+  .site #toolDirectory .group-items a{font-size:13px;padding:4px 2px;min-height:43px;gap:6px}
+  .site #toolDirectory .tool-symbol{width:29px;height:29px;font-size:13px}
+  .site #toolDirectory .tool-symbol .tool-icon{width:18px;height:18px}
+  .site .catalog-panel .tool-search{padding-inline:8px;gap:6px}
+  .site .catalog-panel .tool-search input::placeholder{font-size:12px}
+  .site #toolDirectory .tool-group h2{margin-left:4px}
+  .site .catalog-panel{max-height:calc(100dvh - 174px)}
+}
+@media(max-width:415px){
+  .site .catalog>summary svg{display:none}
+  .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
+  .site .site-brand h1 .brand-section{font-size:14px}
+  .site .masthead .appearance summary{gap:4px}
+  .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
+  .site .site-brand .logo{width:29px;height:29px}
+}
+@media(max-width:370px){
+  .site .masthead{padding-inline:8px;column-gap:6px}
+  .site .site-brand h1{font-size:14px}
+  .site .masthead .site-brand{gap:5px}
+  .site .site-brand .logo{width:25px;height:25px;font-size:18px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
+  .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
+  .site .masthead .appearance #skinName{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:2px;min-width:34px}
+}
+@media(max-height:490px){
+  .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes catalogue-open{from{opacity:0;filter:blur(6px);transform:translateY(-8px)}to{opacity:1;filter:none;transform:none}}
+  @keyframes subnav-appear{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+  .site:not(.is-navigation) .math-nav{animation:subnav-appear .3s var(--flow) backwards}
+  .site details.catalog[open]>.catalog-panel{animation:catalogue-open .26s var(--flow) both}
+  .site details.catalog[open] .tool-group{animation:form-in .29s var(--flow) backwards}
+  .site .catalog[open] .tool-group:nth-child(2){animation-delay:36ms}
+  .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
+  .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
+  .site.capturing-nav .math-nav{view-transition-name:math-bar}
+  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
+  ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
+  ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
+  .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
+  .site .catalog[open]>summary svg{transform:rotate(90deg)}
+}
+/* /SITE_STYLE */
+</style>
+</head>
+<body>
+<div class="wrap site utility-page video-page">
+  <!-- SITE_HEAD -->
+<header class="masthead">
+    <div class="site-brand">
+      <a href="index.html" aria-label="工具箱首页" class="brand-link"><span class="logo"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span></a>
+      <h1><a class="brand-root" href="index.html">Conium Acid 的工具箱</a> <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section">视频处理</span></h1>
+    </div>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航"><a href="index.html">首页</a>
+      <a href="calculator.html">计算</a>
+      <a href="tools-image.html">图片</a>
+      <span class="on" aria-current="page">视频<span class="tag">当前</span></span>
+      <a href="tools-convert.html">转换</a>
+      <a href="tools-qrcode.html">二维码</a>
+      <a href="tools-uuid.html">UUID</a>
+      <a href="tools-pack.html">资源包</a>
+      <a href="tools-manifest.html">清单</a></nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
+      </div>
+    </details>
+
+  </header>
+<!-- /SITE_HEAD -->
+  <main class="utility">
+  <section class="tool-section">
+    <div class="unit">
+      <div class="mode-switch" role="tablist" aria-label="转换模式">
+        <button class="mode-tab is-active" type="button" id="v-mode-quick" role="tab" aria-selected="true" aria-controls="v-quick">快速模式</button>
+        <button class="mode-tab" type="button" id="v-mode-pro" role="tab" aria-selected="false" aria-controls="v-pro">专业模式 · FFmpeg</button>
+      </div>
+      <p class="mode-note" id="v-mode-note">快速模式：浏览器实时录制，打开即用，长视频和 4K 可能掉帧。</p>
+
+      <div class="tool" id="v-quick">
+
+        <div class="tool-col">
+          <div class="panel">
+            <h3><span class="step-id">1</span>选择视频</h3>
+
+            <label class="dropzone" id="v-dropzone" for="v-file-input" tabindex="0">
+              <span class="dropzone-icon" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg></span>
+              <b>选择视频或拖放到这里</b>
+              <span>建议不超过 200 MB，长视频可使用专业模式</span>
+              <input type="file" id="v-file-input" accept="video/*" hidden>
+            </label>
+
+            <div class="file-list" id="v-file-list" hidden></div>
+          </div>
+
+          <div class="panel">
+            <h3><span class="step-id">2</span>导出规格</h3>
+
+            <div class="field">
+              <label>预设</label>
+              <div class="preset-row">
+                <button class="chip is-active" type="button" data-preset="original">原尺寸</button>
+                <button class="chip" type="button" data-preset="p2160">2160P</button>
+                <button class="chip" type="button" data-preset="p1440">1440P</button>
+                <button class="chip" type="button" data-preset="p1080">1080P</button>
+                <button class="chip" type="button" data-preset="p720">720P</button>
+                <button class="chip" type="button" data-preset="submit">90 秒短片</button>
+                <button class="chip" type="button" data-preset="custom">自定义</button>
+              </div>
+            </div>
+
+            <p class="note" id="v-lock-note">
+              短片预设使用 1280 × 720、16:9 和 H.264，最长 90 秒。修改设置后自动切换到自定义。
+            </p>
+
+            <div class="field" style="margin-top:18px">
+              <label>画面比例</label>
+              <div class="preset-row">
+                <button class="chip" type="button" data-ratio="source">原样</button>
+                <button class="chip is-active" type="button" data-ratio="16:9">16:9</button>
+                <button class="chip" type="button" data-ratio="9:16">9:16</button>
+                <button class="chip" type="button" data-ratio="4:3">4:3</button>
+                <button class="chip" type="button" data-ratio="1:1">1:1</button>
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="v-out-w">宽（像素）</label>
+                <input type="number" id="v-out-w" value="1280" min="16" max="7680" step="1">
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">×</span>
+              <div class="field">
+                <label for="v-out-h">高（像素）</label>
+                <input type="number" id="v-out-h" value="720" min="16" max="7680" step="1">
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:16px">
+              <label>画面不是目标比例时 <span class="hint">源视频和输出比例不一样怎么处理</span></label>
+              <div class="preset-row">
+                <button class="chip is-active" type="button" data-fit="pad">加黑边（画面完整）</button>
+                <button class="chip" type="button" data-fit="crop">裁切填满（无黑边）</button>
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="v-codec">编码</label>
+                <select id="v-codec">
+                  <option value="h264">H.264 (AVC)</option>
+                  <option value="h265">H.265 (HEVC)</option>
+                  <option value="av1">AV1</option>
+                </select>
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="v-fps">帧率（fps）<span class="hint">0 = 跟随源文件</span></label>
+                <input type="number" id="v-fps" value="0" min="0" max="120" step="1">
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="v-max-dur">最长时长（秒）<span class="hint">0 = 不限</span></label>
+                <input type="number" id="v-max-dur" value="0" min="0" max="86400" step="1">
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="v-max-mb">最大体积（MB）<span class="hint">0 = 不限，仅用于检查</span></label>
+                <input type="number" id="v-max-mb" value="0" min="0" max="2000" step="1">
+              </div>
+            </div>
+
+            <div class="field" style="margin-top:16px">
+              <label for="v-bitrate-mode">码率</label>
+              <select id="v-bitrate-mode">
+                <option value="auto">自动（按分辨率估算）</option>
+                <option value="source">保持原码率</option>
+                <option value="manual">手动指定</option>
+              </select>
+              <div id="v-bitrate-field" hidden style="margin-top:10px">
+                <label for="v-bitrate">目标码率（Mbps）</label>
+                <input type="number" id="v-bitrate" value="0" min="0.3" max="50" step="0.5">
+              </div>
+              <p class="note" id="v-bitrate-est" style="margin:8px 0 0"></p>
+            </div>
+
+            <p class="note" id="v-codec-note" hidden style="margin:10px 0 0"></p>
+
+            <div class="spec-summary" id="v-spec-summary" aria-live="polite">
+              <p class="spec-empty">选好视频后显示目标规格与预计体积</p>
+            </div>
+
+            <div class="btn-row" style="margin-top:20px">
+              <button class="btn" type="button" id="v-run-btn" disabled>开始转换</button>
+              <button class="btn btn--ghost" type="button" id="v-clear-btn" disabled>清空</button>
+            </div>
+
+            <div class="progress" id="v-progress" hidden>
+              <div class="progress-bar"><i id="v-progress-fill" style="width:0%"></i></div>
+              <span id="v-progress-text">准备中…</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-col">
+          <div class="panel">
+            <h3><span class="step-id">3</span>诊断</h3>
+            <dl class="stat-list" id="v-diag">
+              <div><dt>状态</dt><dd>等待选择文件…</dd></div>
+            </dl>
+            <div class="plan-list" id="v-plan" aria-live="polite"></div>
+          </div>
+
+          <div class="panel" style="margin-top:18px;display:flex;flex-direction:column;min-height:280px">
+            <h3><span class="step-id">4</span>结果</h3>
+
+            <div class="preview-empty" id="v-preview-empty">
+              <span aria-hidden="true" class="blank-illustration"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span>
+              <p>转换完成后可预览视频，核对编码和尺寸。</p>
+            </div>
+
+            <div class="preview-wrap" id="v-preview-wrap" hidden>
+              <div class="preview-box">
+                <video id="v-preview" controls playsinline style="max-width:100%;max-height:340px"></video>
+              </div>
+              <dl class="stat-list" id="v-result-stats"></dl>
+              <div class="btn-row">
+                <a class="btn" id="v-download" download>下载结果</a>
+              </div>
+            </div>
+
+            <div class="form-status" id="v-status" hidden role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="callout">
+
+            <div>
+              <b>耗时：</b>转换采用实时录制，耗时约等于视频时长。转换期间请保持页面在前台。
+            </div>
+          </div>
+
+          <div class="callout" style="margin-top:14px">
+
+            <div>
+              <b>限制：</b>编码检测仅支持 MP4 容器，WebM、MKV 等只做重新编码。
+              重编码会有画质损失。H.265 与 AV1 输出取决于浏览器与显卡支持。
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="tool" id="v-pro" hidden>
+
+        <div class="tool-col">
+          <div class="panel">
+            <h3><span class="step-id">1</span>选择视频</h3>
+
+            <label class="dropzone" id="p-drop" for="p-file-input" tabindex="0">
+              <span class="dropzone-icon" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg></span>
+              <b>选择视频或拖放到这里</b>
+              <span>在本机内存中处理，建议不超过 800 MB</span>
+              <input type="file" id="p-file-input" accept="video/*" hidden>
+            </label>
+
+            <div class="file-list" id="p-file-list" hidden></div>
+            <p class="note" id="p-size-warn" hidden></p>
+          </div>
+
+          <div class="panel">
+            <h3><span class="step-id">2</span>导出参数</h3>
+
+            <div class="size-row">
+              <div class="field">
+                <label for="p-container">容器</label>
+                <select id="p-container">
+                  <option value="mp4">MP4（最通用）</option>
+                  <option value="mkv">MKV（什么都能装）</option>
+                  <option value="webm">WebM（网页友好）</option>
+                </select>
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="p-vmode">视频处理</label>
+                <select id="p-vmode">
+                  <option value="encode">重新编码</option>
+                  <option value="copy">不重编码（原样复制）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="p-codec">编码</label>
+                <select id="p-codec">
+                  <option value="h264">H.264 (AVC)</option>
+                  <option value="h265" data-unavailable="1">H.265 (HEVC) · 当前内核不可用</option>
+                  <option value="vp9" data-unavailable="1">VP9 · 当前内核不可用</option>
+                </select>
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="p-qmode">质量控制</label>
+                <select id="p-qmode">
+                  <option value="crf">CRF（质量优先）</option>
+                  <option value="bitrate">指定码率</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field" id="p-crf-field">
+                <label for="p-crf">CRF <span class="hint">越小越清晰，18～28 常用</span></label>
+                <input type="number" id="p-crf" value="22" min="0" max="51" step="1">
+              </div>
+              <div class="field" id="p-bitrate-field" hidden>
+                <label for="p-bitrate">码率（Mbps）</label>
+                <input type="number" id="p-bitrate" value="8" min="0.3" max="200" step="0.5">
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="p-scale">分辨率</label>
+                <select id="p-scale">
+                  <option value="source">原尺寸</option>
+                  <option value="2160">2160p（4K）</option>
+                  <option value="1440">1440p</option>
+                  <option value="1080">1080p</option>
+                  <option value="720">720p</option>
+                </select>
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="p-fps">帧率 <span class="hint">0 = 跟随源</span></label>
+                <input type="number" id="p-fps" value="0" min="0" max="120" step="1">
+              </div>
+            </div>
+
+            <div class="size-row" style="margin-top:16px">
+              <div class="field">
+                <label for="p-hdr">动态范围</label>
+                <select id="p-hdr">
+                  <option value="auto">跟随源（自动）</option>
+                  <option value="keep">保留 HDR（需选「不重编码」）</option>
+                  <option value="sdr">转成 SDR（色调映射）</option>
+                </select>
+              </div>
+              <span style="text-align:center;color:var(--text-mute);font-size:13px">/</span>
+              <div class="field">
+                <label for="p-audio">音频</label>
+                <select id="p-audio">
+                  <option value="aac">AAC 192k</option>
+                  <option value="copy">原样复制</option>
+                  <option value="opus">Opus 128k</option>
+                  <option value="none">移除音轨</option>
+                </select>
+              </div>
+            </div>
+
+            <p class="note" id="p-hdr-tip" hidden></p>
+
+            <div class="btn-row" style="margin-top:20px">
+              <button class="btn" type="button" id="p-run" disabled>开始转码</button>
+              <button class="btn btn--ghost" type="button" id="p-cancel" hidden>中止</button>
+              <button class="btn btn--ghost" type="button" id="p-clear" disabled>清空</button>
+            </div>
+
+            <div class="progress" id="p-progress" hidden>
+              <div class="progress-bar"><i id="p-progress-fill" style="width:0%"></i></div>
+              <span id="p-progress-text">准备中…</span>
+            </div>
+
+            <div class="form-status" id="p-status" hidden role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="tool-col">
+          <div class="panel">
+            <h3><span class="step-id">3</span>源信息</h3>
+            <dl class="stat-list" id="p-diag">
+              <div><dt>状态</dt><dd>等待选择文件…</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel" style="margin-top:18px;display:flex;flex-direction:column;min-height:280px">
+            <h3><span class="step-id">4</span>结果</h3>
+
+            <div class="preview-wrap" id="p-result-wrap" hidden>
+              <div class="preview-box">
+                <video id="p-preview" controls playsinline style="max-width:100%;max-height:340px"></video>
+              </div>
+              <p class="note" id="p-preview-tip" hidden></p>
+              <dl class="stat-list" id="p-result-stats"></dl>
+              <div class="btn-row">
+                <a class="btn" id="p-save" download>下载结果</a>
+              </div>
+            </div>
+          </div>
+
+          <details class="panel">
+            <summary style="cursor:pointer;font-weight:600">内核日志</summary>
+            <pre id="p-log"></pre>
+          </details>
+
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+  </main>
+  <footer class="foot box-foot">
+    <span>仅在本机处理，不上传文件或输入内容。</span>
+    <span class="ver">V3.0　更新于 2026-12-14 23:29</span>
+  </footer>
+</div>
+<!-- OFFLINE_INSERT -->
+<script src="assets/vendor/mp4box.all.min.js"></script>
+<script>
+
+(function(){
+  "use strict";
+  var THEME = {
+    glass: { color: "#080c18", bar: "black-translucent" },
+    light: { color: "#f2f2f7", bar: "default" },
+    brutal: { color: "#fdf1dd", bar: "default" },
+    ark: { color: "#eaf2ff", bar: "default" },
+    neon: { color: "#07060f", bar: "black-translucent" },
+    mono: { color: "#000000", bar: "black-translucent" }
+  };
+  function applySkin(s){
+    document.documentElement.setAttribute("data-skin", s);
+    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
+    });
+    try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
+    var T = THEME[s] || THEME.light;
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute("content", T.color);
+    var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (sb) sb.setAttribute("content", T.bar);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+    b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
+  });
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
+  try {
+    var q = new URLSearchParams(location.search).get("skin");
+    saved = q || localStorage.getItem("la-skin-v3") || "ark";
+  } catch (e) {}
+  if (SKINS.indexOf(saved) < 0) saved = "ark";
+  applySkin(saved);
+})();
+
+
+// 在线按原路径加载。file: 无法 fetch WASM 或导入相邻的 ES 模块时，按需加载构建好的本地副本。
+var ToolAssets = (function(){
+  "use strict";
+  const embedded = document.getElementById("offline-data");
+  const local = !!embedded || location.protocol === "file:";
+  const files = embedded ? JSON.parse(embedded.textContent) : Object.create(null);
+  const binary = new Map(), urls = new Map(), loading = new Map();
+  function needs(path){return local && !files[path] && !binary.has(path);}
+  function prepare(path){
+    if (!needs(path)) return Promise.resolve();
+    if (loading.has(path)) return loading.get(path);
+    const task = new Promise((resolve,reject)=>{
+      const script = document.createElement("script");
+      script.src = "assets/offline/" + path.split("/").pop() + ".js";
+      script.onload = ()=>files[path] ? resolve() : reject(new Error("本地模块内容不完整，请重新构建工具箱。"));
+      script.onerror = ()=>reject(new Error("找不到本地模块，请使用完整的工具箱目录或中文版离线页。"));
+      document.head.appendChild(script);
+    });
+    loading.set(path,task);
+    task.catch(()=>loading.delete(path));
+    return task;
+  }
+  function bytes(path){
+    if (binary.has(path)) return binary.get(path);
+    if (!files[path]) return undefined;
+    const raw = atob(files[path]), data = new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++) data[i]=raw.charCodeAt(i);
+    binary.set(path,data);
+    delete files[path];
+    return data;
+  }
+  function source(path,type){
+    if (urls.has(path)) return urls.get(path);
+    const data = bytes(path);
+    if (!data) return path;
+    const url = URL.createObjectURL(new Blob([data],{type:type || "text/javascript"}));
+    urls.set(path,url);
+    return url;
+  }
+  return {local,needs,prepare,source,bytes,register(path,value){files[path]=value;}};
+})();
+/* ============================================================
+   Conium Acid 的工具箱：视频处理
+   ------------------------------------------------------------
+   两件事：
+     1) 诊断：读时长 / 分辨率 / 比例 / 编码（编码靠自托管的 mp4box.js）
+     2) 转换：一边播一边录 —— 画面画到目标尺寸的画布上，
+        编码由 MediaRecorder 输出 H.264（H.265 视浏览器支持情况）。
+
+   为什么要「边播边录」：浏览器里没有直接转码的 API。
+   WebCodecs 能编码，但把编码结果封装成 MP4 要自己写 muxer；
+   MediaRecorder 是唯一能直接吐出 MP4 容器的现成接口，代价是只能实时录。
+
+   导出规格：预设（2160P / 1440P / 1080P / 720P / 90 秒短片）+ 完全自定义，
+   支持改比例、改分辨率、选编码，支持常用的导出预设和自定义参数。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 编码候选 ----------
+     H.264 必须从 High 档开始试：
+     avc1.42E01E（Baseline 3.0）在 1280×720 会因超出 level 上限而直接失败。 */
+  var CODECS = {
+    h264: {
+      label: 'H.264 (AVC)',
+      mimes: [
+        'video/mp4;codecs=avc1.640028',   // High 4.0
+        'video/mp4;codecs=avc1.640020',   // High 3.1
+        'video/mp4;codecs=avc1.4d401f'    // Main 3.1
+      ],
+      isMatch: function (c) { return /^avc[13]/i.test(c || ''); },
+      name: 'H.264'
+    },
+    h265: {
+      label: 'H.265 (HEVC)',
+      mimes: [
+        'video/mp4;codecs=hvc1.1.6.L120.90',
+        'video/mp4;codecs=hvc1.1.6.L93.B0',
+        'video/mp4;codecs=hev1.1.6.L93.B0'
+      ],
+      isMatch: function (c) { return /^(hvc1|hev1)/i.test(c || ''); },
+      name: 'H.265'
+    },
+    av1: {
+      label: 'AV1',
+      mimes: [
+        'video/mp4;codecs=av01.0.08M.08',
+        'video/mp4;codecs=av01.0.05M.08',
+        'video/mp4;codecs=av01',
+        // 部分浏览器只开放 WebM 容器里的 AV1，退到 WebM 也能录
+        'video/webm;codecs=av01'
+      ],
+      isMatch: function (c) { return /^av01/i.test(c || ''); },
+      name: 'AV1'
+    }
+  };
+
+  /* 码率降级档位：高码率在部分机器上会产出放不了的文件，必须能退回 */
+  var BITRATE_TIERS = [4000000, 2500000, 1500000];
+
+  /** 按实际时长预估输出体积（MB） */
+  function estimateMb(bitrateMbps) {
+    var dur = state.info && isFinite(state.info.duration) && state.info.duration > 0
+      ? state.info.duration
+      : (state.spec.maxDur > 0 ? state.spec.maxDur : 600);
+    if (state.spec.maxDur > 0) dur = Math.min(dur, state.spec.maxDur);
+    // 源文件本身的码率是天然上限：重编码一般不会比原文件更大
+    var src = sourceMbps();
+    var srcMbps = src > 0 ? src : Infinity;
+    var used = Math.min(bitrateMbps, srcMbps);
+    return { mb: used * dur / 8, sec: dur, used: used, capped: used < bitrateMbps - 1e-9 };
+  }
+
+  /** 体积文案：小于 0.1 MB 用 KB 显示，避免出现「约 0.0 MB」 */
+  function fmtVolume(mb) {
+    if (!isFinite(mb) || mb <= 0) return '0 KB';
+    if (mb < 0.1) return Math.max(1, Math.round(mb * 1024)) + ' KB';
+    if (mb < 10) return mb.toFixed(1) + ' MB';
+    return Math.round(mb) + ' MB';
+  }
+
+  /** 自动码率时按目标分辨率取一个经验档位 */
+  function autoMbps() {
+    var t = resolveTarget();
+    var px = t.w * t.h;
+    if (px >= 3840 * 2160) return 24;
+    if (px >= 2560 * 1440) return 12;
+    if (px >= 1920 * 1080) return 4;
+    if (px >= 1280 * 720) return 2.5;
+    return 1.5;
+  }
+
+  /** 指定了码率（手动或源码率）就用它，失败时按 72% 和 50% 依次降级 */
+  function bitrateTiers() {
+    var mode = bitrateMode();
+    if (mode === 'manual' || mode === 'source') {
+      var base = Math.round(Math.min(50, Math.max(0.3, targetMbps())) * 1000000);
+      return [base, Math.round(base * 0.72), Math.round(base * 0.5)];
+    }
+    var auto=autoMbps()*1000000;
+    if(auto>BITRATE_TIERS[0])return [auto,Math.round(auto*.75),Math.round(auto*.5)];
+    return auto===BITRATE_TIERS[0]?BITRATE_TIERS:[auto,Math.round(auto*.72),Math.round(auto*.5)];
+  }
+
+  var RATIOS = {
+    source: '原样',
+    '16:9': [16, 9],
+    '9:16': [9, 16],
+    '4:3': [4, 3],
+    '1:1': [1, 1]
+  };
+
+  /* 短片预设：90 秒短片的固定参数 */
+  var SUBMIT_SPEC = {
+    preset: 'submit',
+    w: 1280,
+    h: 720,
+    ratio: '16:9',
+    fit: 'pad',
+    codec: 'h264',
+    maxDur: 90,
+    locked: true
+  };
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function fmtTime(sec) {
+    if (!isFinite(sec)) return '未知';
+    var m = Math.floor(sec / 60);
+    var s = sec - m * 60;
+    return m + '分' + s.toFixed(1) + '秒';
+  }
+
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+  function ratioLabel(w, h) {
+    if (!w || !h) return '未知';
+    var g = gcd(w, h);
+    return (w / g) + ':' + (h / g);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /** H.264 / H.265 要求宽高是偶数；只抹到偶数，别把 180 压成 176 */
+  function alignDim(n) {
+    n = Math.round(Number(n) || 0);
+    if (n < 16) return 16;
+    return Math.floor(n / 2) * 2;
+  }
+
+  /** 找一个当前浏览器真的能用的 MP4 录制格式 */
+  function pickMime(codecKey) {
+    if (typeof MediaRecorder === 'undefined') return '';
+    var c = CODECS[codecKey];
+    if (!c) return '';
+    for (var i = 0; i < c.mimes.length; i++) {
+      if (MediaRecorder.isTypeSupported(c.mimes[i])) return c.mimes[i];
+    }
+    // H.264 退到「随便什么 MP4」（浏览器会自己挑一个）
+    if (codecKey === 'h264' && MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+    return '';
+  }
+
+  /** 这个编码能不能用（用于把不支持的编码置灰） */
+  function codecAvailable(codecKey) {
+    return !!pickMime(codecKey);
+  }
+
+  /** 当前浏览器录不了的编码名，用来写提示 */
+  function unavailableCodecs() {
+    return Object.keys(CODECS).filter(function (k) {
+      return !codecAvailable(k);
+    }).map(function (k) {
+      return CODECS[k].name;
+    });
+  }
+
+  /** 源帧率：优先用 mp4box 读到的，读不到就返回 0 */
+  function sourceFps() {
+    var info = state.info;
+    if (!info) return 0;
+    if (info.fps > 0) return info.fps;
+    if (info.codecInfo && info.codecInfo.fps > 0) return info.codecInfo.fps;
+    return 0;
+  }
+
+  /** 把 29.97 / 23.976 这类广播帧率归到常见整数值，避免显示 30.5 这种数 */
+  function snapFps(f) {
+    if (!isFinite(f) || f <= 0) return 0;
+    var common = [24, 25, 30, 48, 50, 60, 120];
+    for (var i = 0; i < common.length; i++) {
+      if (Math.abs(f - common[i]) < 1.2) return common[i];
+    }
+    return Math.round(f);
+  }
+
+  /** 实际录制帧率：用户填了就按用户的，否则跟随源文件，再兜底 30 */
+  function resolveFps() {
+    var want = Number(state.spec.fps) || 0;
+    if (want > 0) return Math.max(1, Math.min(120, Math.round(want)));
+    var src = sourceFps();
+    if (src > 0) return Math.max(1, Math.min(120, snapFps(src) || 30));
+    return 30;
+  }
+
+  function fpsLabel() {
+    var want = Number(state.spec.fps) || 0;
+    if (want > 0) return want + ' fps';
+    var src = sourceFps();
+    return src > 0
+      ? '跟随源文件（' + (snapFps(src) || Math.round(src)) + ' fps）'
+      : '跟随源文件（读不到，按 30 fps）';
+  }
+
+  /** 源文件平均码率（Mbps）：体积 ÷ 时长，读不到时长返回 0 */
+  function sourceMbps() {
+    var dur = state.info && isFinite(state.info.duration) && state.info.duration > 0
+      ? state.info.duration
+      : 0;
+    if (!dur || !state.file) return 0;
+    return state.file.size * 8 / dur / 1000000;
+  }
+
+  /** 当前码率模式：auto / source / manual */
+  function bitrateMode() {
+    var m = state.spec.bitrateMode;
+    return (m === 'source' || m === 'manual') ? m : 'auto';
+  }
+
+  /** 实际要用的目标码率（Mbps） */
+  function targetMbps() {
+    var mode = bitrateMode();
+    if (mode === 'manual') {
+      var want = Number(state.spec.bitrate) || 0;
+      return Math.min(50, Math.max(0.3, want));
+    }
+    if (mode === 'source') {
+      var src = sourceMbps();
+      if (src > 0) return src;
+    }
+    return autoMbps();
+  }
+
+  function bitrateLabel() {
+    var mode = bitrateMode();
+    var mbps = targetMbps();
+    if (mode === 'source') {
+      return sourceMbps() > 0
+        ? '保持原码率（约 ' + mbps.toFixed(1) + ' Mbps）'
+        : '保持原码率（读不到，按自动 ' + mbps + ' Mbps）';
+    }
+    if (mode === 'manual') return '手动 ' + mbps + ' Mbps';
+    return '自动（约 ' + mbps + ' Mbps）';
+  }
+
+  /** 当前编码实际会落到哪个容器：MP4 或 WebM */
+  function codecContainer(codecKey) {
+    var mime = pickMime(codecKey);
+    return mime && mime.indexOf('webm') >= 0 ? 'WebM' : 'MP4';
+  }
+
+  function outputExt() {
+    return codecContainer(state.spec.codec).toLowerCase();
+  }
+
+  /* ---------- 状态 ---------- */
+  var state = {
+    file: null,
+    spec: {
+      preset: 'original',
+      w: 1280,
+      h: 720,
+      ratio: 'source',
+      fit: 'pad',
+      codec: 'h264',
+      maxDur: 0,
+      maxMb: 0,
+      bitrate: 0,
+      bitrateMode: 'auto',
+      fps: 0,
+      locked: false
+    },
+    info: null,
+    result: null,
+    recording: false
+  };
+
+  /* ---------- 媒体资源登记 ----------
+     浏览器对同时存在的媒体管线（captureStream / 解码器）是有额度限制的。
+     每次转换都会新建 canvas 流、音轨和一个 video 解码器，如果只依赖
+     GC 回收，转两三次之后 MediaRecorder 就再也产不出数据
+     （必须刷新页面才恢复）。
+     所以这里显式登记，每次转换前统一释放一次，不靠运气。 */
+  var LIVE = { streams: [], videos: [] };
+
+  function trackStream(s) {
+    if (s) LIVE.streams.push(s);
+    return s;
+  }
+  function trackVideo(v) {
+    if (v) LIVE.videos.push(v);
+    return v;
+  }
+
+  function untrackStream(s) {
+    var i = LIVE.streams.indexOf(s);
+    if (i >= 0) LIVE.streams.splice(i, 1);
+  }
+  function untrackVideo(v) {
+    var i = LIVE.videos.indexOf(v);
+    if (i >= 0) LIVE.videos.splice(i, 1);
+  }
+
+  /** 把登记过的媒体资源全部释放掉 */
+  function purgeMedia() {
+    LIVE.streams.forEach(function (s) {
+      try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    });
+    LIVE.streams = [];
+
+    LIVE.videos.forEach(function (v) {
+      try { v.pause(); } catch (e) {}
+      try { v.removeAttribute('src'); } catch (e) {}
+      try { v.load(); } catch (e) {}
+      try { if (v.parentNode) v.parentNode.removeChild(v); } catch (e) {}
+    });
+    LIVE.videos = [];
+  }
+
+  /** 放掉上一次结果的预览与它的 blob URL */
+  function releasePreview() {
+    var vid = $('#v-preview');
+    if (vid) {
+      try { vid.pause(); } catch (e) {}
+      try { vid.removeAttribute('src'); } catch (e) {}
+      try { vid.load(); } catch (e) {}
+    }
+    if (state.result && state.result.verify && state.result.verify.url) {
+      try { URL.revokeObjectURL(state.result.verify.url); } catch (e) {}
+    }
+  }
+
+  function setStatus(kind, html) {
+    var box = $('#v-status');
+    if (!box) return;
+    box.hidden = false;
+    box.className = 'form-status form-status--' + kind;
+    box.innerHTML = html;
+  }
+  function clearStatus() {
+    var box = $('#v-status');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  function setProgress(percent, text) {
+    var box = $('#v-progress');
+    var fill = $('#v-progress-fill');
+    var label = $('#v-progress-text');
+    if (!box) return;
+    if (percent === null) { box.hidden = true; return; }
+    box.hidden = false;
+    if (fill) fill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+    if (label && text) label.textContent = text;
+  }
+
+  function diagRow(k, v, ok) {
+    var cls = ok === true ? ' class="t-ok"' : ok === false ? ' class="t-danger"' : '';
+    return '<div><dt>' + escapeHtml(k) + '</dt><dd' + cls + '>' + escapeHtml(v) +
+      (ok === true ? ' ✓' : ok === false ? ' ✗' : '') + '</dd></div>';
+  }
+
+  /* ---------- 目标规格 ---------- */
+  /** 把当前选择换算成实际输出宽高 */
+  function resolveTarget() {
+    var s = state.spec;
+
+    // 「原尺寸」：直接沿用源分辨率，不做缩放
+    if (s.preset === 'original' && state.info && state.info.width) {
+      return {
+        w: Math.max(2, Math.round(state.info.width / 2) * 2),
+        h: Math.max(2, Math.round(state.info.height / 2) * 2)
+      };
+    }
+
+    // 「原样」：跟着源视频走，超过目标框就等比缩下来
+    if (s.ratio === 'source' && state.info && state.info.width) {
+      var sw = state.info.width, sh = state.info.height;
+      var boxW = s.w, boxH = s.h;
+      var scale = Math.min(boxW / sw, boxH / sh, 1);
+      if (s.upScale) scale = Math.min(boxW / sw, boxH / sh);
+      return {
+        w: alignDim(sw * scale),
+        h: alignDim(sh * scale)
+      };
+    }
+    return { w: Math.max(2, Math.round(s.w / 2) * 2), h: Math.max(2, Math.round(s.h / 2) * 2) };
+  }
+
+  /* ---------- 第一步：探测基础信息 ----------
+     注意：<video> 必须挂在文档上（隐藏即可）。
+     游离在 DOM 之外的 video 元素可能根本不开始加载，
+     表现为 readyState 一直停在 0，最后超时。 */
+  function probeBasic(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      v.setAttribute('playsinline', '');
+      v.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+      trackVideo(v);
+      document.body.appendChild(v);
+      v.src = url;
+
+      var done = false;
+      function finish(err, data) {
+        if (done) return;
+        done = true;
+        try { v.pause(); } catch (e) {}
+        v.removeAttribute('src');
+        if (v.parentNode) v.parentNode.removeChild(v);
+        untrackVideo(v);
+        if (err) { URL.revokeObjectURL(url); reject(err); }
+        else resolve({ url: url, data: data });
+      }
+
+      function describeState() {
+        var codes = { 1: '加载中(1)', 2: '已读到元数据(2)', 3: '当前帧可用(3)', 4: '可播放(4)' };
+        return 'readyState=' + (codes[v.readyState] || v.readyState) +
+          '，networkState=' + v.networkState +
+          (v.error ? '，错误码=' + v.error.code + ' ' + (v.error.message || '') : '，无错误对象');
+      }
+
+      v.onloadedmetadata = function () {
+        finish(null, {
+          duration: v.duration,
+          width: v.videoWidth,
+          height: v.videoHeight,
+          // 这里故意不调 captureStream() 去探测有没有音轨：
+          // 每次调用都会建立一条采集会话，转几次之后 MediaRecorder 就
+          // 再也产不出数据（浏览器限制，必须刷新页面才恢复）。
+          // 音轨情况交给转换时实际结果来报，一样准确。
+          hasAudio: null
+        });
+      };
+      v.onerror = function () {
+        finish(new Error('浏览器打不开这个文件（' + describeState() +
+          '）。可能是不支持的视频编码，建议先用别的工具转成 MP4 / H.264 再试'));
+      };
+      setTimeout(function () {
+        finish(new Error('读取视频信息超时（' + describeState() +
+          '）。文件可能损坏、编码不受支持（如 HEVC / AV1），或容器是 MKV 改名成 MP4；先转成标准 MP4 / H.264 再试'));
+      }, 15000);
+
+      v.load();
+    });
+  }
+
+  /* ---------- 第二步：读编码（只对 MP4 容器有效） ---------- */
+  function probeCodec(file) {
+    return new Promise(function (resolve) {
+      var settledOuter = false;
+      function fail(reason) {
+        if (settledOuter) return;
+        settledOuter = true;
+        resolve({ available: false, reason: reason });
+      }
+      setTimeout(function () { fail('读取编码信息超时（容器可能损坏或不是标准 MP4）'); }, 6000);
+      if (typeof MP4Box === 'undefined') {
+        fail('mp4box.js 没加载上');
+        return;
+      }
+      var HEAD = Math.min(file.size, 4 * 1024 * 1024);
+      file.slice(0, HEAD).arrayBuffer().then(function (buf) {
+        buf.fileStart = 0;
+        var f = MP4Box.createFile();
+        var out = { available: true, isMp4: false, brands: '', tracks: [], error: null };
+        var settled = false;
+        function settle() { if (settled) return; settled = true; resolve(out); }
+
+        f.onReady = function (md) {
+          out.isMp4 = true;
+          out.brands = (md.brands || []).join(',');
+          out.tracks = (md.tracks || []).map(function (t) {
+            var fps = 0;
+            try {
+              // 用影片时间轴算时长；track 自己的 duration/timescale 是采样时间，不能用来估帧率
+              var durSec = 0;
+              if (t.movie_duration && t.movie_timescale) {
+                durSec = t.movie_duration / t.movie_timescale;
+              } else if (t.duration && t.timescale) {
+                durSec = t.duration / t.timescale;
+              }
+              if (t.nb_samples && durSec > 0) fps = t.nb_samples / durSec;
+            } catch (e) { fps = 0; }
+            if (!isFinite(fps) || fps <= 0 || fps > 240) fps = 0;
+            return {
+              type: t.type,
+              codec: t.codec || '',
+              fps: fps ? Math.round(fps * 100) / 100 : 0,
+              width: t.video ? t.video.width : 0,
+              height: t.video ? t.video.height : 0
+            };
+          });
+          var vTrack = out.tracks.filter(function (x) { return x.type === 'video'; })[0];
+          out.fps = vTrack ? vTrack.fps : 0;
+          settle();
+        };
+        f.onError = function (e) { out.error = String(e); settle(); };
+        try { f.appendBuffer(buf); f.flush(); } catch (e) { out.error = e.message; }
+        // moov 有时在文件尾部，头部读不到就只能等超时
+        setTimeout(settle, 2500);
+      }).catch(function (e) {
+        resolve({ available: true, isMp4: false, tracks: [], error: e.message });
+      });
+    });
+  }
+
+  /* ---------- 组装诊断 ---------- */
+  function buildDiagnosis(basic, codecInfo) {
+    var target = resolveTarget();
+    var d = {
+      duration: basic.duration,
+      width: basic.width,
+      height: basic.height,
+      hasAudio: basic.hasAudio,
+      codecInfo: codecInfo,
+      target: target
+    };
+
+    d.durationOk = isFinite(d.duration) && (state.spec.maxDur <= 0 || d.duration <= state.spec.maxDur);
+    d.sizeOk = state.spec.maxMb > 0 ? (state.file.size <= state.spec.maxMb * 1024 * 1024) : true;
+    d.resolutionOk = basic.width === target.w && basic.height === target.h;
+    d.ratioOk = basic.width && basic.height
+      ? Math.abs((basic.width / basic.height) - (target.w / target.h)) < 0.01
+      : false;
+    d.fps = sourceFps();
+    d.targetFps = resolveFps();
+
+    var vTrack = (codecInfo.tracks || []).filter(function (t) { return t.type === 'video'; })[0];
+    d.videoCodec = vTrack ? vTrack.codec : '';
+    d.containerOk = !!codecInfo.isMp4;
+    d.codecOk = d.containerOk ? CODECS[state.spec.codec].isMatch(d.videoCodec) : null;
+
+    d.needTrim = !d.durationOk;
+    d.needResize = !d.resolutionOk;
+    d.needFit = !d.ratioOk;
+    return d;
+  }
+
+  function renderDiagnosis(d) {
+    var box = $('#v-diag');
+    if (!box) return;
+
+    var html = '';
+    html += diagRow('文件', state.file.name + '（' + fmtBytes(state.file.size) + '）');
+    html += diagRow('时长', fmtTime(d.duration) + '（' +
+      (state.spec.maxDur > 0 ? '上限 ' + state.spec.maxDur + ' 秒' : '不限') + '）', d.durationOk);
+    html += diagRow('源分辨率', d.width + ' × ' + d.height, null);
+    html += diagRow('源比例', ratioLabel(d.width, d.height), null);
+    html += diagRow('源帧率', d.fps > 0 ? snapFps(d.fps) + ' fps' : '读不到（转换时按 30 fps 处理）');
+
+    var estBr = targetMbps();
+    var est = estimateMb(estBr);
+    var brWord = bitrateMode() === 'source'
+      ? '保持原码率约 ' + estBr.toFixed(1) + ' Mbps'
+      : (bitrateMode() === 'manual'
+        ? estBr + ' Mbps'
+        : '自动按 ' + estBr + ' Mbps 估');
+    html += diagRow('预计导出体积', '约 ' + fmtVolume(est.mb) + '（' +
+      (est.capped && bitrateMode() !== 'source' ? '按源文件码率上限' : brWord) +
+      '，实际随画面复杂度浮动）', null);
+
+    if (d.codecInfo.available) {
+      if (d.containerOk) {
+        var cname = CODECS[state.spec.codec].isMatch(d.videoCodec)
+          ? CODECS[state.spec.codec].name
+          : (CODECS.h264.isMatch(d.videoCodec) ? 'H.264'
+            : (CODECS.h265.isMatch(d.videoCodec) ? 'H.265'
+              : (CODECS.av1.isMatch(d.videoCodec) ? 'AV1' : d.videoCodec || '未知')));
+        html += diagRow('源编码', 'MP4 / ' + cname, d.codecOk);
+      } else {
+        html += diagRow('源编码', '不是 MP4 容器（读不到编码信息）', false);
+        html += '<div><dt>说明</dt><dd>WebM / MKV 等无法直接解析，转换时会重新编码</dd></div>';
+      }
+    } else {
+      html += diagRow('源编码', '检测不可用：' + (d.codecInfo.reason || '未知原因'));
+    }
+
+    if (d.hasAudio === true) html += diagRow('音频', '有音轨（转换时会保留）');
+    else if (d.hasAudio === false) html += diagRow('音频', '无音轨');
+    else html += diagRow('音频', '无法确认（转换时以实际为准）');
+
+    html += diagRow('目标规格', d.target.w + ' × ' + d.target.h + '（' +
+      ratioLabel(d.target.w, d.target.h) + '，' + CODECS[state.spec.codec].name +
+      ' / ' + codecContainer(state.spec.codec) + '）');
+    html += diagRow('目标帧率', state.spec.fps > 0
+      ? state.spec.fps + ' fps（手动指定）'
+      : (d.fps > 0 ? snapFps(d.fps) + ' fps（跟随源文件）' : '30 fps（源帧率读不到）'));
+    html += diagRow('目标码率', bitrateLabel());
+    html += diagRow('体积', fmtBytes(state.file.size), d.sizeOk);
+
+    var issues = [];
+    if (!d.durationOk && state.spec.maxDur > 0) issues.push('时长超出 ' + state.spec.maxDur + ' 秒，会截断');
+    if (!d.resolutionOk) issues.push('分辨率与目标不同');
+    if (!d.ratioOk) issues.push('比例与目标不同，需要' + (state.spec.fit === 'pad' ? '加黑边' : '裁切'));
+    if (!d.containerOk) issues.push('不是 MP4 容器');
+    if (d.codecOk === false) issues.push('编码要转成 ' + CODECS[state.spec.codec].name);
+    if (!d.sizeOk) issues.push('体积超过 ' + state.spec.maxMb + ' MB');
+    if (!issues.length) issues.push('源文件已符合当前目标规格，可以按需压缩或直接导出');
+    var verdict = issues.length > 1
+      ? '<ul class="diag-list">' + issues.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>'
+      : escapeHtml(issues[0]);
+    html += '<div><dt>结论</dt><dd>' + verdict + '</dd></div>';
+
+    box.innerHTML = html;
+
+    var plan = $('#v-plan');
+    if (plan) {
+      var planRows = [
+        ['输出', d.target.w + ' × ' + d.target.h],
+        ['画面', state.spec.fit === 'pad' ? '完整显示，补黑边' : '裁切填满'],
+        ['时长', state.spec.maxDur > 0
+          ? '取前 ' + Math.min(state.spec.maxDur, Math.ceil(d.duration || state.spec.maxDur)) + ' 秒'
+          : '完整保留'],
+        ['编码', CODECS[state.spec.codec].name + ' / ' + codecContainer(state.spec.codec)],
+        ['帧率', fpsLabel()],
+        ['码率', bitrateLabel()]
+      ];
+      plan.innerHTML = '<b class="plan-title">将要执行</b>' + planRows.map(function (r) {
+        return '<span class="plan-row"><i>' + r[0] + '</i><b>' + escapeHtml(r[1]) + '</b></span>';
+      }).join('');
+    }
+  }
+
+  /* ---------- 复用一块画布 ----------
+     每次转换都新建 canvas 会不断累积「画布采集源」，
+     转几次之后 MediaRecorder 就启动但产不出任何数据。
+     所以整个页面共用一块画布，只在尺寸变化时改它。 */
+  var sharedCanvas = null;
+  var sharedCtx = null;
+
+  function getCanvas(w, h) {
+    if (!sharedCanvas) {
+      sharedCanvas = document.createElement('canvas');
+      sharedCtx = sharedCanvas.getContext('2d');
+    }
+    if (sharedCanvas.width !== w || sharedCanvas.height !== h) {
+      sharedCanvas.width = w;
+      sharedCanvas.height = h;
+    }
+    // 每轮开始先把整块刷黑，避免残留上一帧
+    sharedCtx.fillStyle = '#000';
+    sharedCtx.fillRect(0, 0, w, h);
+    return { canvas: sharedCanvas, ctx: sharedCtx };
+  }
+
+  /* ---------- 单次转换 ---------- */
+  function convertOnce(file, d, bitrate) {
+    var target = d.target;
+    var OUT_W = target.w;
+    var OUT_H = target.h;
+
+    return new Promise(function (resolve, reject) {
+      var mime = pickMime(state.spec.codec);
+      if (!mime) {
+        reject(new Error('这个浏览器不支持录制 ' + CODECS[state.spec.codec].label));
+        return;
+      }
+
+      var url = URL.createObjectURL(file);
+      var v = document.createElement('video');
+      trackVideo(v);
+      /* 必须挂到文档上（隐藏即可）。
+         脱离文档的 video 元素在部分情况下不触发 loadeddata，
+         而且连续转换时会越转越容易卡住 —— 这是实测过的坑。 */
+      v.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+      document.body.appendChild(v);
+      v.src = url;
+      v.playsInline = true;
+      v.preload = 'auto';
+      // 未静音的自动播放可能被浏览器降级；静音不影响 captureStream / AudioContext 采集解码后的音频
+      v.muted = true;
+
+      var shared = getCanvas(OUT_W, OUT_H);
+      var canvas = shared.canvas;
+      var ctx = shared.ctx;
+
+      var raf = 0;
+      var rec = null;
+      var chunks = [];
+      var stopped = false;
+      var limit = state.spec.maxDur > 0
+        ? Math.min(state.spec.maxDur, d.duration > 0 ? d.duration : state.spec.maxDur)
+        : (d.duration > 0 && isFinite(d.duration) ? d.duration : 600);
+
+      /* 这两个流必须提到外层，cleanup 才拿得到。
+         否则每转换一次就漏一条媒体管线：转第二个视频时 MediaRecorder
+         录不出任何数据（必须刷新页面才恢复）。 */
+      var canvasStream = null;
+      var audioTracks = [];
+      var allStreams = [];
+      var audioCtx = null;
+      var audioDest = null;
+
+      function cleanup() {
+        if (raf) cancelAnimationFrame(raf);
+        try { v.pause(); } catch (e) {}
+
+        // 关键：把所有轨道都停掉，释放媒体管线
+        allStreams.forEach(function (s) {
+          try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          untrackStream(s);
+        });
+        allStreams = [];
+        audioTracks = [];
+        canvasStream = null;
+
+        // 关闭桥接用的 AudioContext，别让它占着音频管线
+        try { if (audioCtx) audioCtx.close(); } catch (e) {}
+        audioCtx = null;
+        audioDest = null;
+
+        // 视频元素也清理干净，别让它继续占着解码器
+        try {
+          v.removeAttribute('src');
+          v.load();
+        } catch (e) {}
+        if (v.parentNode) v.parentNode.removeChild(v);
+        untrackVideo(v);
+
+        url && URL.revokeObjectURL(url);
+      }
+
+      /** 取音频轨：先 video.captureStream，拿不到再走 AudioContext 桥接兜底 */
+      function resolveAudioTracks() {
+        var tracks = [];
+        // 路径一：captureStream 直接回传
+        try {
+          var src = v.captureStream ? v.captureStream() : (v.mozCaptureStream ? v.mozCaptureStream() : null);
+          if (src) {
+            trackStream(src);
+            allStreams.push(src);
+            tracks = src.getAudioTracks();
+          }
+        } catch (e) { tracks = []; }
+        if (tracks && tracks.length) return tracks;
+
+        // 路径二：AudioContext 把解码后的音频重新汇成一条流
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            audioCtx = new AC();
+            var node = audioCtx.createMediaElementSource(v);
+            audioDest = audioCtx.createMediaStreamDestination();
+            node.connect(audioDest);
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            tracks = audioDest.stream.getAudioTracks();
+          }
+        } catch (e) { tracks = []; }
+        return tracks;
+      }
+
+      v.onloadeddata = function () {
+        // 优先走 video.captureStream；取不到音轨时用 AudioContext 桥接兜底
+        audioTracks = resolveAudioTracks();
+
+        canvasStream = canvas.captureStream(resolveFps());
+        trackStream(canvasStream);
+        allStreams.push(canvasStream);
+
+        var stream = new MediaStream();
+        canvasStream.getVideoTracks().forEach(function (t) { stream.addTrack(t); });
+        audioTracks.forEach(function (t) { stream.addTrack(t); });
+
+        try {
+          rec = new MediaRecorder(stream, {
+            mimeType: mime,
+            videoBitsPerSecond: bitrate,
+            audioBitsPerSecond: 128000
+          });
+        } catch (e) {
+          cleanup();
+          reject(new Error('启动录制失败：' + e.message));
+          return;
+        }
+
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          // 先记下音轨情况，再 cleanup —— cleanup 会把 audioTracks 清空
+          var hadAudio = audioTracks.length > 0;
+          var mimeUsed = rec.mimeType;
+          var type = (mimeUsed || mime).split(';')[0];
+          cleanup();
+          resolve({
+            blob: new Blob(chunks, { type: type }),
+            mimeUsed: mimeUsed,
+            hadAudio: hadAudio,
+            seconds: limit,
+            container: type.indexOf('webm') >= 0 ? 'webm' : 'mp4'
+          });
+        };
+
+        rec.start(1000);
+        state.recording = true;
+
+        function draw() {
+          if (stopped) return;
+          var vw = v.videoWidth || OUT_W;
+          var vh = v.videoHeight || OUT_H;
+
+          if (state.spec.fit === 'pad') {
+            var scale = Math.min(OUT_W / vw, OUT_H / vh);
+            var dw = vw * scale, dh = vh * scale;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, OUT_W, OUT_H);
+            ctx.drawImage(v, (OUT_W - dw) / 2, (OUT_H - dh) / 2, dw, dh);
+          } else {
+            var s2 = Math.max(OUT_W / vw, OUT_H / vh);
+            var sw = OUT_W / s2, sh = OUT_H / s2;
+            ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, OUT_W, OUT_H);
+          }
+
+          var pct = limit > 0 ? (v.currentTime / limit) * 100 : 0;
+          setProgress(pct, '转换中… ' + Math.floor(v.currentTime) + ' / ' + Math.ceil(limit) + ' 秒');
+
+          if (v.currentTime >= limit || v.ended) { stop(); return; }
+          raf = requestAnimationFrame(draw);
+        }
+
+        function stop() {
+          if (stopped) return;
+          stopped = true;
+          state.recording = false;
+          if (raf) cancelAnimationFrame(raf);
+          try { v.pause(); } catch (e) {}
+          if (rec && rec.state !== 'inactive') rec.stop();
+          else { cleanup(); reject(new Error('录制没有产生数据')); }
+        }
+
+        v.onended = stop;
+        v.onerror = function () { stop(); };
+
+        v.currentTime = 0;
+        var p = v.play();
+        if (p && p.catch) {
+          p.catch(function (e) { stop(); reject(new Error('无法播放这个视频：' + e.message)); });
+        }
+        raf = requestAnimationFrame(draw);
+      };
+
+      v.onerror = function () {
+        cleanup();
+        reject(new Error('浏览器读不了这个视频，可能是不支持的编码'));
+      };
+
+      v.load();
+    });
+  }
+
+  /* ---------- 复检产物 ---------- */
+  function verifyResult(blob) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(blob);
+      var v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      v.setAttribute('playsinline', '');
+      v.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+      trackVideo(v);
+      document.body.appendChild(v);
+      v.src = url;
+
+      var out = {
+        url: url, duration: 0, width: 0, height: 0,
+        durationKnown: false,
+        codec: '', isMp4: false, playable: false
+      };
+      var settled = false;
+      function done() {
+        if (settled) return;
+        settled = true;
+        try { v.pause(); } catch (e) {}
+        v.removeAttribute('src');
+        if (v.parentNode) v.parentNode.removeChild(v);
+        untrackVideo(v);
+        resolve(out);
+      }
+      v.onloadedmetadata = function () {
+        out.duration = v.duration;
+        out.width = v.videoWidth;
+        out.height = v.videoHeight;
+        out.durationKnown = isFinite(v.duration) && v.duration > 0;
+        // WebM 录制结果常不写总时长，能读出画面尺寸就算可播放
+        out.playable = v.videoWidth > 0 && v.videoHeight > 0;
+        done();
+      };
+      v.onerror = done;
+      setTimeout(done, 8000);
+      v.load();
+    });
+  }
+
+  async function readOutputCodec(blob, verify) {
+    try {
+      var head = blob.slice(0, Math.min(blob.size, 1024 * 1024));
+      var buf = await head.arrayBuffer();
+      buf.fileStart = 0;
+      var f = MP4Box.createFile();
+      var got = null;
+      f.onReady = function (md) {
+        got = (md.tracks || []).filter(function (t) { return t.type === 'video'; })[0];
+        verify.hasAudioTrack = (md.tracks || []).some(function (t) { return t.type === 'audio'; });
+      };
+      f.appendBuffer(buf);
+      f.flush();
+      await new Promise(function (r) { setTimeout(r, 800); });
+      if (got) { verify.codec = got.codec; verify.isMp4 = true; return; }
+      var b = new Uint8Array(buf);
+      if (b.byteLength >= 8) {
+        verify.isMp4 = String.fromCharCode(b[4], b[5], b[6], b[7]) === 'ftyp';
+      }
+    } catch (e) { /* 复检失败不影响主流程 */ }
+  }
+
+  /* ---------- 转换：逐级降码率重试 ---------- */
+  async function convert(file, d) {
+    var lastError = null;
+    var lastResult = null;
+    state.attempts = [];
+
+    var tiers = bitrateTiers();
+    for (var i = 0; i < tiers.length; i++) {
+      var bitrate = tiers[i];
+      setProgress(0, '准备中…（第 ' + (i + 1) + ' 次尝试，码率 ' + (bitrate / 1000000).toFixed(1) + ' Mbps）');
+
+      var out;
+      try {
+        out = await convertOnce(file, d, bitrate);
+      } catch (e) {
+        lastError = e;
+        state.attempts.push({ bitrate: bitrate, stage: 'record', err: e.message });
+        continue;
+      }
+      if (!out.blob || out.blob.size < 1024) {
+        lastError = new Error('录制没有产生有效数据');
+        state.attempts.push({ bitrate: bitrate, stage: 'size', size: out.blob ? out.blob.size : 0 });
+        continue;
+      }
+
+      var verify = await verifyResult(out.blob);
+      await readOutputCodec(out.blob, verify);
+      lastResult = { out: out, verify: verify, bitrate: bitrate };
+      state.attempts.push({ bitrate: bitrate, stage: 'verify', size: out.blob.size, playable: verify.playable });
+
+      if (verify.playable && (verify.isMp4 || out.container === 'webm')) return lastResult;
+      lastError = new Error('这次录出来的文件无法播放（码率 ' + (bitrate / 1000000).toFixed(1) + ' Mbps 过高）');
+    }
+
+    if (lastResult) return lastResult;
+    throw lastError || new Error('转换失败，请换用新版 Edge / Chrome 再试');
+  }
+
+  function renderResult(r) {
+    var dw = r.verify.width, dh = r.verify.height;
+    var box = $('#v-preview-wrap');
+    var empty = $('#v-preview-empty');
+    if (empty) empty.hidden = true;
+    if (box) box.hidden = false;
+
+    var vid = $('#v-preview');
+    if (vid) { vid.src = r.verify.url; vid.load(); }
+
+    var dl = $('#v-download');
+    if (dl) {
+      dl.href = r.verify.url;
+      dl.setAttribute('download', r.name);
+    }
+
+    var rows = '';
+    rows += diagRow('文件名', r.name);
+    rows += diagRow('体积', fmtBytes(r.blob.size) +
+      (r.estimatedMb ? '（导出前预估约 ' + fmtVolume(r.estimatedMb) + '）' : ''));
+    rows += diagRow('时长', r.verify.durationKnown
+      ? fmtTime(r.verify.duration)
+      : '未知（WebM 未写入总时长）',
+      state.spec.maxDur <= 0 ? null : (!r.verify.durationKnown || r.verify.duration <= state.spec.maxDur + 0.5));
+    rows += diagRow('分辨率', dw + ' × ' + dh, dw === r.target.w && dh === r.target.h);
+    rows += diagRow('比例', ratioLabel(dw, dh));
+    var containerName = r.container === 'webm' ? 'WebM' : (r.verify.isMp4 ? 'MP4' : '未知（复检未能解析）');
+    rows += diagRow('容器', containerName, r.container === 'webm' ? true : r.verify.isMp4);
+    var shownCodec = r.verify.codec ||
+      (r.container === 'webm' ? CODECS[state.spec.codec].name : '未知');
+    rows += diagRow('编码', shownCodec,
+      CODECS[state.spec.codec].isMatch(r.verify.codec) || r.container === 'webm' ? true : null);
+    if (r.targetFps) rows += diagRow('帧率', r.targetFps + ' fps');
+    if (r.bitrate) rows += diagRow('目标码率', (r.bitrate / 1000000).toFixed(1) + ' Mbps' +
+      (bitrateMode() === 'source' ? '（源码率）' : ''));
+    var audioWord;
+    if (r.verify.hasAudioTrack === true) audioWord = '已保留（产物含音频轨）';
+    else if (r.hadAudio) audioWord = '已保留（未能从产物复检到音频轨）';
+    else audioWord = '无（原视频没有可用的音轨）';
+    rows += diagRow('音频', audioWord);
+
+    var host = $('#v-result-stats');
+    if (host) host.innerHTML = rows;
+  }
+
+  /* ---------- 主流程 ---------- */
+  async function loadFile(file) {
+    state.file = file;
+    state.result = null;
+    clearStatus();
+    setProgress(null);
+    // 换文件时也把上一次的媒体资源放干净
+    releasePreview();
+    purgeMedia();
+    $('#v-preview-wrap').hidden = true;
+    $('#v-preview-empty').hidden = false;
+
+    var list = $('#v-file-list');
+    if (list) {
+      list.hidden = false;
+      list.innerHTML = '<div class="file-item"><span class="file-name">' + escapeHtml(file.name) +
+        '</span><span class="file-size">' + fmtBytes(file.size) + '</span></div>';
+    }
+
+    var diag = $('#v-diag');
+    if (diag) diag.innerHTML = '<div><dt>状态</dt><dd>正在读取…</dd></div>';
+
+    var slowTimer = setTimeout(function () {
+      if (diag) diag.innerHTML = '<div><dt>状态</dt><dd>还在读取…（文件较大或编码特殊时会久一点，20 秒内读不出会提示原因）</dd></div>';
+    }, 3500);
+
+    var basics;
+    try {
+      basics = await probeBasic(file);
+    } catch (e) {
+      clearTimeout(slowTimer);
+      if (diag) diag.innerHTML = '<div><dt>状态</dt><dd class="t-danger">' + escapeHtml(e.message) + '</dd></div>';
+      setStatus('err', escapeHtml(e.message));
+      return;
+    }
+    clearTimeout(slowTimer);
+
+    var codecInfo;
+    try {
+      codecInfo = await probeCodec(file);
+    } catch (e) {
+      codecInfo = { available: false, reason: '读取编码信息失败：' + (e.message || '未知原因') };
+    }
+    state.info = basics.data;
+    state.info.codecInfo = codecInfo;
+    var d = buildDiagnosis(state.info, codecInfo);
+    state.info.diag = d;
+    renderDiagnosis(d);
+
+    syncSpecUi();
+    $('#v-run-btn').disabled = false;
+    $('#v-clear-btn').disabled = false;
+    if (basics.url) URL.revokeObjectURL(basics.url);
+  }
+
+  /** 只重算诊断（改规格时调用，不必重新读文件） */
+  function refreshDiagnosis() {
+    if (!state.info || !state.info.codecInfo) return;
+    var d = buildDiagnosis(state.info, state.info.codecInfo);
+    state.info.diag = d;
+    renderDiagnosis(d);
+  }
+
+  async function run() {
+    if (!state.file || !state.info) return;
+    var btn = $('#v-run-btn');
+    btn.disabled = true;
+    btn.textContent = '转换中…';
+    clearStatus();
+    setProgress(0, '准备中…');
+
+    // 上一次的预览与残留媒体先放掉，否则转几次之后录不出数据
+    releasePreview();
+    purgeMedia();
+
+    try {
+      var d = buildDiagnosis(state.info, state.info.codecInfo);
+      var converted = await convert(state.file, d);
+      setProgress(100, '正在复检产物…');
+
+      var out = converted.out;
+      var verify = converted.verify;
+      var target = d.target;
+
+      var base = (state.file.name || 'video').replace(/\.[^.]+$/, '');
+      var ext = out.container === 'webm' ? 'webm' : 'mp4';
+      var name = base + '-' + target.w + 'x' + target.h + '-' +
+        CODECS[state.spec.codec].name.replace('.', '') + '-' + d.targetFps + 'fps.' + ext;
+
+      state.result = {
+        estimatedMb: estimateMb(targetMbps()).mb,
+        blob: out.blob,
+        verify: verify,
+        name: name,
+        mimeUsed: out.mimeUsed,
+        hadAudio: out.hadAudio,
+        bitrate: converted.bitrate,
+        container: out.container,
+        target: target,
+        targetFps: d.targetFps
+      };
+
+      setProgress(null);
+      renderResult(state.result);
+
+      var allOk = verify.playable &&
+        (state.spec.maxDur <= 0 || !verify.durationKnown || verify.duration <= state.spec.maxDur + 0.5) &&
+        verify.width === target.w && verify.height === target.h &&
+        (out.container === 'webm' || verify.isMp4) &&
+        (out.container === 'webm' || CODECS[state.spec.codec].isMatch(verify.codec));
+
+      if (allOk) {
+        state.convCount = (state.convCount || 0) + 1;
+        var hint = state.convCount >= 2
+          ? '<br><span style="opacity:.8">提示：同一次打开里连续转换较多次之后，' +
+            '浏览器可能暂时无法再编码，届时按 F5 刷新页面即可继续。</span>'
+          : '';
+        setStatus('ok', '转换完成，复检全部通过 ✓' + hint);
+      } else {
+        setStatus('err', '转换产出了文件，但复检没有全部通过' +
+          (verify.playable ? '' : '（文件无法播放）') +
+          '。请把右侧表格发给我们，或换用新版 Edge / Chrome 再试一次。');
+      }
+    } catch (e) {
+      setProgress(null);
+      var msg = e.message || '';
+      // 编码器被用尽时给出可执行的下一步，而不是一句「转换失败」
+      var exhausted = (state.attempts || []).length > 0 &&
+        state.attempts.every(function (a) { return a.stage === 'size' && !a.size; });
+      if (exhausted) {
+        setStatus('err',
+          '<b>浏览器的视频编码器暂时用尽了。</b>' +
+          '<br>这是 Chrome / Edge 连续转换多次后的限制，不是文件的问题 —— ' +
+          '<b>按 F5 刷新页面</b>再继续就行，已经转好的结果可以先下载。' +
+          '<br><span style="opacity:.8">（如果一打开就出现这句，请换用新版 Edge / Chrome。）</span>');
+      } else {
+        setStatus('err', '转换失败：' + escapeHtml(msg) +
+          '<br><span style="opacity:.8">如果是编码不支持，请换用新版 Edge / Chrome 再试。</span>');
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '开始转换';
+    }
+  }
+
+  /* ---------- 规格面板 ---------- */
+  var PRESETS = {
+    original: { w: 1280, h: 720, ratio: 'source', codec: 'h264', maxDur: 0, locked: false },
+    p2160:    { w: 3840, h: 2160, ratio: '16:9', codec: 'h264', maxDur: 0, locked: false },
+    p1440:    { w: 2560, h: 1440, ratio: '16:9', codec: 'h264', maxDur: 0, locked: false },
+    p1080:    { w: 1920, h: 1080, ratio: '16:9', codec: 'h264', maxDur: 0, locked: false },
+    p720:     { w: 1280, h: 720, ratio: '16:9', codec: 'h264', maxDur: 0, locked: false },
+    submit:   { w: 1280, h: 720, ratio: '16:9', codec: 'h264', maxDur: 90, locked: true },
+    custom:   { locked: false }
+  };
+
+  function applyPreset(name) {
+    var p = PRESETS[name];
+    if (!p) return;
+    state.spec.preset = name;
+    state.spec.locked = !!p.locked;
+
+    if (name !== 'custom') {
+      state.spec.w = p.w;
+      state.spec.h = p.h;
+      state.spec.ratio = p.ratio;
+      state.spec.maxDur = p.maxDur;
+      // 只有「短片预设」强制 H.264；其余预设保留用户已选的编码
+      if (p.locked) state.spec.codec = p.codec;
+    }
+    syncSpecUi();
+    refreshDiagnosis();
+  }
+
+  /** 把 state.spec 写回界面控件 */
+  function syncSpecUi() {
+    var s = state.spec;
+
+    $$('.chip[data-preset]').forEach(function (c) {
+      c.classList.toggle('is-active', c.getAttribute('data-preset') === s.preset);
+    });
+
+    // 比例：始终可点，点了会自动切到「自定义」
+    $$('.chip[data-ratio]').forEach(function (c) {
+      c.classList.toggle('is-active', c.getAttribute('data-ratio') === s.ratio);
+    });
+
+    // 画面处理
+    $$('.chip[data-fit]').forEach(function (c) {
+      c.classList.toggle('is-active', c.getAttribute('data-fit') === s.fit);
+    });
+
+    // 分辨率输入：锁定预设下不可改
+    var wEl = $('#v-out-w'), hEl = $('#v-out-h');
+    var disp = resolveTarget();
+    // 正在输入的那个框不要被同步覆盖
+    if (wEl && document.activeElement !== wEl) { wEl.value = disp.w; wEl.disabled = false; }
+    if (hEl && document.activeElement !== hEl) { hEl.value = disp.h; hEl.disabled = false; }
+
+    // 编码
+    var codecEl = $('#v-codec');
+    if (codecEl) {
+      codecEl.value = s.codec;
+      $$('option', codecEl).forEach(function (o) {
+        if (!o.dataset.label) o.dataset.label = o.textContent.trim();
+        var ok = o.value === 'h264' || codecAvailable(o.value);
+        o.disabled = !ok;
+        o.textContent = o.dataset.label + (ok ? '' : '（此浏览器不支持）');
+      });
+    }
+
+    // 帧率
+    var fpsEl = $('#v-fps');
+    if (fpsEl && document.activeElement !== fpsEl) { fpsEl.value = s.fps; }
+
+    // 时长
+    var durEl = $('#v-max-dur');
+    if (durEl) { durEl.value = s.maxDur; }
+
+    // 锁定提示
+    var lockNote = $('#v-lock-note');
+    if (lockNote) lockNote.hidden = !s.locked;
+
+    // 不支持的编码说明
+    var codecNote = $('#v-codec-note');
+    if (codecNote) {
+      var bad = unavailableCodecs();
+      if (bad.length) {
+        codecNote.hidden = false;
+        var badAv1 = bad.indexOf('AV1') >= 0;
+        codecNote.textContent = '当前浏览器不支持 ' + bad.join(' / ') + ' 编码，相关选项已禁用；' +
+          (badAv1
+            ? 'AV1 录制需要较新的 Chrome / Edge（126 以上），也可换用支持 AV1 编码的显卡驱动'
+            : '多数场景用 H.264 兼容性最好');
+      } else {
+        codecNote.hidden = true;
+      }
+    }
+
+    // 目标码率：自动 / 保持原码率 / 手动
+    var modeEl = $('#v-bitrate-mode');
+    if (modeEl) modeEl.value = bitrateMode();
+
+    var brField = $('#v-bitrate-field');
+    if (brField) brField.hidden = bitrateMode() !== 'manual';
+
+    var brEl = $('#v-bitrate');
+    if (brEl) brEl.value = s.bitrate;
+
+    var brNote = $('#v-bitrate-est');
+    if (brNote) {
+      var srcBr = sourceMbps();
+      var brEst = estimateMb(targetMbps());
+      if (!state.info) {
+        brNote.textContent = '选好视频后按实际时长估算导出体积';
+      } else if (bitrateMode() === 'source') {
+        brNote.textContent = (srcBr > 0
+          ? '保持源文件码率约 ' + srcBr.toFixed(1) + ' Mbps'
+          : '读不到源文件码率，改按自动处理') +
+          '，' + brEst.sec.toFixed(1) + ' 秒约 ' + fmtVolume(brEst.mb);
+      } else if (bitrateMode() === 'manual') {
+        brNote.textContent = '按 ' + targetMbps() + ' Mbps 估算，' +
+          brEst.sec.toFixed(1) + ' 秒约 ' + fmtVolume(brEst.mb);
+      } else {
+        brNote.textContent = '自动：按 ' + autoMbps() + ' Mbps 估算，' +
+          brEst.sec.toFixed(1) + ' 秒约 ' + fmtVolume(brEst.mb);
+      }
+    }
+
+    // 目标规格与体积：分成多行，字号放大
+    var summary = $('#v-spec-summary');
+    if (summary) {
+      if (!state.info) {
+        summary.innerHTML = '<p class="spec-empty">选好视频后显示目标规格与预计体积</p>';
+      } else {
+        var t = resolveTarget();
+        var usedBr = targetMbps();
+        var se = estimateMb(usedBr);
+        var brDesc = bitrateMode() === 'source'
+          ? (sourceMbps() > 0 ? '源文件码率' : '源文件码率读不到，按自动')
+          : (bitrateMode() === 'manual' ? usedBr + ' Mbps' : '自动 ' + usedBr + ' Mbps');
+        var volText = '约 ' + fmtVolume(se.mb) + '（' + brDesc + '）';
+        summary.innerHTML =
+          '<div class="spec-line"><span>输出</span><b>' + t.w + ' × ' + t.h +
+            '（' + ratioLabel(t.w, t.h) + '）</b></div>' +
+          '<div class="spec-line"><span>编码</span><b>' + CODECS[s.codec].name +
+            ' / ' + codecContainer(s.codec) + '</b></div>' +
+          '<div class="spec-line"><span>帧率</span><b>' + fpsLabel() + '</b></div>' +
+          '<div class="spec-line"><span>码率</span><b>' + bitrateLabel() + '</b></div>' +
+          '<div class="spec-line spec-line--volume"><span>预估体积</span><b>' + volText + '</b></div>' +
+          '<div class="spec-line"><span>最长时长</span><b>' + (s.maxDur > 0 ? s.maxDur + ' 秒' : '不限') + '</b></div>';
+      }
+    }
+  }
+
+  /* ---------- 事件 ---------- */
+  function init() {
+    var dz = $('#v-dropzone');
+    var input = $('#v-file-input');
+    if (!dz || !input) return;
+
+    // 编码可选性：一开始就把不支持的置灰
+    var codecEl = $('#v-codec');
+    if (codecEl) {
+      $$('option', codecEl).forEach(function (o) {
+        if (o.value !== 'h264' && !codecAvailable(o.value)) o.disabled = true;
+      });
+    }
+
+    input.addEventListener('change', function () {
+      if (input.files && input.files[0]) loadFile(input.files[0]);
+      input.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('is-over'); });
+    });
+    dz.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+    dz.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+
+    // 导出预设
+    $$('.chip[data-preset]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        applyPreset(chip.getAttribute('data-preset'));
+      });
+    });
+
+    // 画面比例
+    $$('.chip[data-ratio]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+        state.spec.ratio = chip.getAttribute('data-ratio');
+        // 选具体比例时，短边固定 720，长边按比例算，保证比例和数值对得上
+        var r = RATIOS[state.spec.ratio];
+        if (r) {
+          var base = 720;
+          if (r[0] >= r[1]) {
+            state.spec.h = base;
+            state.spec.w = alignDim(base * r[0] / r[1]);
+          } else {
+            state.spec.w = base;
+            state.spec.h = alignDim(base * r[1] / r[0]);
+          }
+        }
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    });
+
+    // 画面处理
+    $$('.chip[data-fit]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+        state.spec.fit = chip.getAttribute('data-fit');
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    });
+
+    // 分辨率输入
+    var wEl = $('#v-out-w'), hEl = $('#v-out-h');
+    function onDimInput(which) {
+      if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+      var raw = Number(which === 'w' ? wEl.value : hEl.value) || 0;
+      var val = Math.max(16, Math.min(7680, raw));
+      if (which === 'w') { state.spec.w = val; wEl.value = val; }
+      else { state.spec.h = val; hEl.value = val; }
+      // 手动改尺寸后，比例不再是固定档位
+      state.spec.ratio = 'custom';
+      state.spec.preset = 'custom';
+      syncSpecUi();
+      refreshDiagnosis();
+    }
+    if (wEl) wEl.addEventListener('change', function () { onDimInput('w'); });
+    if (hEl) hEl.addEventListener('change', function () { onDimInput('h'); });
+
+    // 编码
+    if (codecEl) {
+      codecEl.addEventListener('change', function () {
+        if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+        state.spec.codec = codecEl.value;
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    }
+
+    // 帧率
+    var fpsEl = $('#v-fps');
+    if (fpsEl) {
+      fpsEl.addEventListener('change', function () {
+        if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+        state.spec.fps = Math.max(0, Math.min(120, Math.round(Number(fpsEl.value) || 0)));
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    }
+
+    // 最长时长
+    var durEl = $('#v-max-dur');
+    if (durEl) {
+      durEl.addEventListener('change', function () {
+        if (state.spec.locked || state.spec.preset === 'original') applyPreset('custom');
+        state.spec.maxDur = Math.max(0, Math.min(86400, Number(durEl.value) || 0));
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    }
+
+    // 最大体积
+    var mbEl = $('#v-max-mb');
+    if (mbEl) {
+      mbEl.addEventListener('change', function () {
+        state.spec.maxMb = Math.max(0, Number(mbEl.value) || 0);
+        refreshDiagnosis();
+      });
+    }
+
+    // 目标码率：自动 / 保持原码率 / 手动
+    var modeEl = $('#v-bitrate-mode');
+    if (modeEl) {
+      modeEl.addEventListener('change', function () {
+        state.spec.bitrateMode = modeEl.value;
+        if (state.spec.bitrateMode === 'manual' && !(state.spec.bitrate > 0)) {
+          state.spec.bitrate = autoMbps();
+        }
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    }
+
+    var brEl = $('#v-bitrate');
+    if (brEl) {
+      brEl.addEventListener('change', function () {
+        var v = Number(brEl.value) || 0;
+        state.spec.bitrate = Math.max(0.3, Math.min(50, v || autoMbps()));
+        state.spec.bitrateMode = 'manual';
+        syncSpecUi();
+        refreshDiagnosis();
+      });
+    }
+
+    $('#v-run-btn').addEventListener('click', run);
+
+    $('#v-clear-btn').addEventListener('click', function () {
+      state.file = null;
+      state.info = null;
+      state.result = null;
+      $('#v-file-list').hidden = true;
+      $('#v-diag').innerHTML = '<div><dt>状态</dt><dd>等待选择文件…</dd></div>';
+      $('#v-preview-wrap').hidden = true;
+      $('#v-preview-empty').hidden = false;
+      $('#v-run-btn').disabled = true;
+      $('#v-clear-btn').disabled = true;
+      setProgress(null);
+      clearStatus();
+      var plan = $('#v-plan');
+      if (plan) plan.textContent = '';
+    });
+
+    // 初始同步一次（预设默认为原尺寸）
+    syncSpecUi();
+
+    // 供自检脚本调用
+    window.__videoTool = {
+      state: state,
+      CODECS: CODECS,
+      PRESETS: PRESETS,
+      pickMime: pickMime,
+      codecAvailable: codecAvailable,
+      unavailableCodecs: unavailableCodecs,
+      resolveFps: resolveFps,
+      sourceFps: sourceFps,
+      fpsLabel: fpsLabel,
+      sourceMbps: sourceMbps,
+      targetMbps: targetMbps,
+      bitrateLabel: bitrateLabel,
+      codecContainer: codecContainer,
+      ratioLabel: ratioLabel,
+      alignDim: alignDim,
+      resolveTarget: resolveTarget,
+      applyPreset: applyPreset,
+      syncSpecUi: syncSpecUi,
+      isH264: function (c) { return CODECS.h264.isMatch(c); },
+      buildDiagnosis: buildDiagnosis,
+      loadFile: loadFile,
+      run: run
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+/*
+ * 视频工具 · 专业模式
+ *
+ * 与「快速模式」的分工：
+ *   快速模式 = MediaRecorder 实时录制，不下载内核、打开就能用，但受实时管线限制
+ *   专业模式 = ffmpeg.wasm 真内核，参数精确、HDR 可控，代价是约 32MB 内核与较慢的速度
+ *
+ * 专业模式依赖跨源隔离（SharedArrayBuffer），由 sw.js 给本页注入 COOP/COEP。
+ * 页面没进隔离状态时这里会明确提示，而不是让用户看着加载卡死。
+ */
+(function () {
+  'use strict';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var VENDOR = 'assets/vendor/ffmpeg/';
+  var IN_NAME = 'in.bin';
+  var OUT_BASE = 'out';
+
+  var state = {
+    file: null,
+    objUrl: null,
+    info: null,
+    probe: null,
+    ffmpeg: null,
+    coreReady: false,
+    coreLoading: false,
+    running: false,
+    cancelled: false,
+    result: null,
+    logText: '',
+    startedAt: 0
+  };
+
+  /* ---------- 格式化 ---------- */
+  function fmtBytes(n) {
+    if (!n) return '0 B';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+
+  function fmtDur(s) {
+    if (!s || !isFinite(s)) return '未知';
+    var m = Math.floor(s / 60);
+    var sec = Math.floor(s % 60);
+    if (m >= 60) {
+      var h = Math.floor(m / 60);
+      return h + ' 时 ' + (m % 60) + ' 分';
+    }
+    return m + ' 分 ' + (sec < 10 ? '0' : '') + sec + ' 秒';
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function setStatus(text, kind) {
+    var box = $('#p-status');
+    if (!box) return;
+    box.hidden = !text;
+    box.className = 'note' + (kind === 'err' ? ' t-danger' : kind === 'ok' ? ' t-ok' : '');
+    box.textContent = text || '';
+  }
+
+  function setProgress(pct, text) {
+    var box = $('#p-progress');
+    if (!box) return;
+    if (pct === null) { box.hidden = true; return; }
+    box.hidden = false;
+    var fill = $('#p-progress-fill');
+    if (fill) fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    var label = $('#p-progress-text');
+    if (label && text) label.textContent = text;
+  }
+
+  function appendLog(line) {
+    var box = $('#p-log');
+    if (!box) return;
+    var text = state.logText + line + '\n';
+    if (text.length > 4000) text = text.slice(text.length - 4000);
+    state.logText = text;
+    box.textContent = text;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- 跨源隔离（已不需要） ----------
+   *
+   * 早期用多线程内核（core-mt）时必须进跨源隔离才有 SharedArrayBuffer，
+   * 于是靠 sw.js 注入 COOP/COEP 再自动刷新一次。多线程内核在 blob worker
+   * 里跑 pthread 会函数表错配，最后换成单线程内核（@ffmpeg/core 0.12.10），
+   * 而单线程内核完全不碰 SharedArrayBuffer（内核脚本里 SAB / pthread
+   * / crossOriginIsolated 都是 0 处引用），隔离就成了纯粹的风险来源：
+   * 刷新时机一错就进不去，还平白限制了 Safari / Firefox。
+   * 所以整套注入 + 自动刷新都删掉，页面直接加载内核。
+   */
+
+  /* ---------- 内核 ----------
+   *
+   * 本站是纯静态托管（GitHub Pages），响应头改不了，COOP/COEP 只能由 sw.js 注入。
+   * 但一旦进了 COEP 上下文，浏览器会拦掉「用网络 URL 创建的 Worker 脚本」
+   * （报 ERR_BLOCKED_BY_RESPONSE，require-corp 和 credentialless 都一样），
+   * 而用 Blob URL 创建的 Worker 不受影响。
+   *
+   * ffmpeg.wasm 的标准 FFmpeg 类在 load() 里写死 new Worker(网络URL)，
+   * 且它的 classWorkerURL 分支强制 type:"module"（module worker 里没有 importScripts，
+   * 内核会加载失败）。所以这里不用它的封装，直接照 814.ffmpeg.js 的消息协议
+   * 自建一个轻量客户端，把内核脚本全部先取成 Blob 再创建 classic worker。
+   *
+   * 协议（与 814.ffmpeg.js 一致）：post {id, type, data}，回 {id, type, data}；
+   * 失败回 {id, type:'ERROR', data:string}；LOG / PROGRESS 无 id，单独分发。
+   */
+  var blobUrls = {};
+
+  function toBlobUrl(path, mime, onBytes) {
+    if (blobUrls[path]) return blobUrls[path];
+    if (ToolAssets.local) return ToolAssets.prepare(path).then(function () {
+      if (onBytes) onBytes(ToolAssets.bytes(path).byteLength);
+      return ToolAssets.source(path, mime);
+    });
+    // 32MB 的 wasm 在弱网下容易半路断掉，失败一次自动重试一轮
+    function attempt(n) {
+      return fetch(path)
+        .then(function (res) {
+          if (!res.ok) throw new Error('内核文件获取失败（HTTP ' + res.status + '）：' + path);
+          // 流式读，边下边报字节数；老浏览器没有 body 就直接整块拿
+          if (!res.body || !res.body.getReader) return res.arrayBuffer();
+          var reader = res.body.getReader();
+          var chunks = [];
+          function pump() {
+            return reader.read().then(function (step) {
+              if (step.done) {
+                var total = chunks.reduce(function (a, c) { return a + c.length; }, 0);
+                var out = new Uint8Array(total);
+                var off = 0;
+                chunks.forEach(function (c) { out.set(c, off); off += c.length; });
+                return out;
+              }
+              chunks.push(step.value);
+              if (onBytes) onBytes(step.value.length);
+              return pump();
+            });
+          }
+          return pump();
+        })
+        .catch(function (err) {
+          if (n > 0) {
+            return new Promise(function (r) { setTimeout(r, 800); }).then(function () { return attempt(n - 1); });
+          }
+          throw new Error('内核文件获取失败（' + (err && err.message ? err.message : err) + '）：' + path);
+        });
+    }
+    var p = attempt(1)
+      .then(function (buf) {
+        return URL.createObjectURL(new Blob([buf], { type: mime || 'application/octet-stream' }));
+      });
+    blobUrls[path] = p;
+    // 重试也失败就把缓存清掉，下次还能再试
+    p.catch(function () { delete blobUrls[path]; });
+    return p;
+  }
+
+  function FfmpegLite() {
+    this.worker = null;
+    this.loaded = false;
+    this.seq = 0;
+    this.pending = {};
+    this.handlers = { log: [], progress: [] };
+  }
+
+  FfmpegLite.prototype.on = function (ev, fn) {
+    var a = this.handlers[ev];
+    if (a && a.indexOf(fn) < 0) a.push(fn);
+  };
+
+  FfmpegLite.prototype.off = function (ev, fn) {
+    var a = this.handlers[ev];
+    if (!a) return;
+    var i = a.indexOf(fn);
+    if (i >= 0) a.splice(i, 1);
+  };
+
+  FfmpegLite.prototype.emit = function (ev, payload) {
+    var a = this.handlers[ev] || [];
+    for (var i = 0; i < a.length; i++) {
+      try { a[i](payload); } catch (e) {}
+    }
+  };
+
+  FfmpegLite.prototype.post = function (type, data, transfer) {
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      if (!self.worker) { reject(new Error('内核未启动')); return; }
+      var id = self.seq++;
+      self.pending[id] = { resolve: resolve, reject: reject };
+      try {
+        self.worker.postMessage({ id: id, type: type, data: data }, transfer || []);
+      } catch (err) {
+        delete self.pending[id];
+        reject(err);
+      }
+    });
+  };
+
+  FfmpegLite.prototype.handle = function (m) {
+    if (!m) return;
+    if (m.type === 'LOG') { this.emit('log', m.data); return; }
+    if (m.type === 'PROGRESS') { this.emit('progress', m.data); return; }
+    var cb = this.pending[m.id];
+    if (!cb) return;
+    delete this.pending[m.id];
+    if (m.type === 'ERROR') cb.reject(new Error(String(m.data)));
+    else cb.resolve(m.data);
+  };
+
+  // file: 的不透明来源不允许 Worker 再用 importScripts 读取另一个本地 Blob。
+  // 把单线程内核与消息处理器打成同一个脚本，通过结构化克隆传入 wasmBinary。
+  function localWorker(){
+    let core;
+    self.onmessage=async function(event){
+      const {id,type,data}=event.data;
+      try{
+        let result=true;
+        switch(type){
+          case 'LOAD':
+            core=await createFFmpegCore({wasmBinary:data.binary});
+            core.setLogger(message=>self.postMessage({type:'LOG',data:message}));
+            core.setProgress(message=>self.postMessage({type:'PROGRESS',data:message}));
+            break;
+          case 'WRITE_FILE':core.FS.writeFile(data.path,data.data);break;
+          case 'READ_FILE':result=core.FS.readFile(data.path,{encoding:'binary'});break;
+          case 'DELETE_FILE':
+            if(core.FS.analyzePath(data.path).exists)core.FS.unlink(data.path);
+            break;
+          case 'EXEC':
+            core.setTimeout(data.timeout);
+            try{core.exec(...data.args);result=core.ret;}finally{core.reset();}
+            break;
+          default:throw Error('不支持的内核操作');
+        }
+        self.postMessage({id,type,data:result},result instanceof Uint8Array?[result.buffer]:[]);
+      }catch(err){
+        self.postMessage({id,type:'ERROR',data:String(err)});
+      }
+    };
+  }
+  function localKernel(onBytes){
+    const js=VENDOR+'ffmpeg-core.js',wasm=VENDOR+'ffmpeg-core.wasm';
+    return Promise.all([ToolAssets.prepare(js),ToolAssets.prepare(wasm)]).then(()=>{
+      const binary=ToolAssets.bytes(wasm);
+      if(onBytes)onBytes(binary.byteLength);
+      const blob=new Blob([ToolAssets.bytes(js),'\n;(',localWorker.toString(),')();\n'],{type:'text/javascript'});
+      return [URL.createObjectURL(blob),binary];
+    });
+  }
+  FfmpegLite.prototype.load = function (onBytes, onStaged) {
+    var self = this;
+    const local=ToolAssets.local;
+    const loader=local?localKernel(onBytes):Promise.all([
+      toBlobUrl(VENDOR + '814.ffmpeg.js', 'text/javascript', onBytes),
+      toBlobUrl(VENDOR + 'ffmpeg-core.js', 'text/javascript', onBytes),
+      toBlobUrl(VENDOR + 'ffmpeg-core.wasm', 'application/wasm', onBytes)
+    ]);
+    return loader.then(function (u) {
+      try{
+        if(self.stopped)throw new Error('已取消');
+        if(onStaged)onStaged();
+        self.worker=new Worker(u[0]);
+      }finally{
+        if(local)URL.revokeObjectURL(u[0]);
+      }
+      self.worker.onmessage = function (e) { self.handle(e.data); };
+      self.worker.onerror = function (ev) {
+        self.terminate();
+        if(state.ffmpeg===self){state.ffmpeg=null;state.coreReady=false;state.coreLoading=false;}
+        self.emit('log',{type:'stderr',message:'内核工作线程出错，'+((ev&&ev.message)||'请检查本地文件是否完整')});
+      };
+      const args=local?{binary:u[1]}:{coreURL:u[1],wasmURL:u[2],workerURL:u[1]};
+      return self.post('LOAD',args).then(function(){self.loaded=true;});
+    });
+  };
+  FfmpegLite.prototype.exec = function (args, timeout) {
+    return this.post('EXEC', { args: args, timeout: typeof timeout === 'number' ? timeout : -1 });
+  };
+
+  FfmpegLite.prototype.writeFile = function (path, data) {
+    var buf = data instanceof Uint8Array ? data : new Uint8Array(data);
+    return this.post('WRITE_FILE', { path: path, data: buf }, [buf.buffer]);
+  };
+
+  FfmpegLite.prototype.readFile = function (path) {
+    return this.post('READ_FILE', { path: path, encoding: 'binary' });
+  };
+
+  FfmpegLite.prototype.deleteFile = function (path) {
+    return this.post('DELETE_FILE', { path: path });
+  };
+
+  FfmpegLite.prototype.terminate = function () {
+    this.stopped=true;
+    if (this.worker) {
+      try { this.worker.terminate(); } catch (e) {}
+      this.worker = null;
+    }
+    for (var id in this.pending) {
+      try { this.pending[id].reject(new Error('内核已终止')); } catch (e) {}
+    }
+    this.pending = {};
+    this.loaded = false;
+  };
+
+  function ensureCore() {
+    if (state.coreReady && state.ffmpeg) return Promise.resolve(state.ffmpeg);
+    if (state.coreLoading) return Promise.reject(new Error('内核正在加载，请稍候'));
+
+    state.coreLoading = true;
+    var t0 = Date.now();
+    var inst = new FfmpegLite();
+    state.ffmpeg=inst;
+
+    inst.on('log', function (e) {
+      if (e && e.message) appendLog(e.message);
+    });
+    inst.on('progress', onProgress);
+
+    // 三个内核文件合计约 32.3MB（decimal），用来算下载百分比
+    var KERNEL_BYTES = 32347655;
+    var gotBytes = 0;
+    var lastPaint = 0;
+    function onBytes(n) {
+      if(inst.stopped)return;
+      gotBytes += n;
+      var now = Date.now();
+      if (now - lastPaint < 200 && gotBytes < KERNEL_BYTES) return;
+      lastPaint = now;
+      var mb = gotBytes / 1048576;
+      var all = KERNEL_BYTES / 1048576;
+      setProgress(Math.min(98, (gotBytes / KERNEL_BYTES) * 100),
+        '正在载入内核（' + mb.toFixed(1) + ' / ' + all.toFixed(1) + ' MB），首次会下完整个内核…');
+    }
+
+    setProgress(0, '正在载入内核（约 30.8MB，首次较慢；之后会走缓存）…');
+
+    return inst.load(onBytes, function () {
+      setProgress(99, '内核已下载，正在初始化…');
+    }).then(function () {
+      if(inst.stopped||state.ffmpeg!==inst)throw new Error('已取消');
+      state.ffmpeg = inst;
+      state.coreReady = true;
+      if(state.ffmpeg!==inst){inst.terminate();throw err;}
+      state.coreLoading = false;
+      setProgress(null);
+      setStatus('内核就绪（' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒）', 'ok');
+      syncUi();
+      return inst;
+    }).catch(function (err) {
+      state.coreLoading = false;
+      setProgress(null);
+      if(state.ffmpeg===inst)state.ffmpeg=null;
+      try { inst.terminate(); } catch (e) {}
+      throw err;
+    });
+  }
+
+  function onProgress(e) {
+    if (!state.running || !e) return;
+    var p = typeof e.progress === 'number' ? e.progress : 0;
+    if (p <= 0) return;
+    var pct = Math.max(0, Math.min(99.5, p * 100));
+    var text = '转码中 ' + pct.toFixed(1) + '%';
+    var dur = state.info && state.info.duration;
+    if (dur > 0 && p > 0) {
+      var elapsed = (Date.now() - state.startedAt) / 1000;
+      var full = elapsed / p;
+      var eta = full - elapsed;
+      if (eta > 0 && isFinite(eta)) text += ' · 剩余约 ' + fmtDur(eta);
+    }
+    setProgress(pct, text);
+  }
+
+  /* ---------- 选文件 ---------- */
+  function pickFile(file) {
+    if(state.running){setStatus('请先停止当前转码，再选择文件。','err');return;}
+    if (!file) return;
+    releaseFile();
+
+    state.file = file;
+    state.objUrl = URL.createObjectURL(file);
+    state.result = null;
+    state.probe = null;
+
+    var list = $('#p-file-list');
+    if (list) {
+      list.hidden = false;
+      list.innerHTML = '<div class="file-item"><span class="file-name">' + escapeHtml(file.name) +
+        '</span><span class="file-size">' + fmtBytes(file.size) + '</span></div>';
+    }
+
+    setStatus('正在读取视频信息…');
+
+    var v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    v.setAttribute('playsinline', '');
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;';
+    var done = false;
+
+    function fin(info, err) {
+      if (done) return;
+      done = true;
+      try { v.removeAttribute('src'); v.load(); v.remove(); } catch (e) {}
+      if(file!==state.file||state.running)return;
+      if (err) {
+        state.info = null;
+        setStatus(err, 'err');
+      } else {
+        state.info = info;
+        countSizeWarning();
+        setStatus('已选择：' + info.width + ' × ' + info.height + ' · ' + fmtDur(info.duration) +
+          '（点「开始转码」后才会分析编码与 HDR）');
+      }
+      syncUi();
+    }
+
+    v.onloadedmetadata = function () {
+      fin({ width: v.videoWidth, height: v.videoHeight, duration: v.duration });
+    };
+    v.onerror = function () {
+      fin(null, '浏览器无法解码这个文件，可能编码或容器比较特殊');
+    };
+    setTimeout(function () { if (!done) fin(null, '读取超时，文件可能过大或格式特殊'); }, 15000);
+
+    v.src = state.objUrl;
+    v.load();
+  }
+
+  function countSizeWarning() {
+    var warn = $('#p-size-warn');
+    if (!warn) return;
+    if (!state.file) { warn.hidden = true; return; }
+    var mb = state.file.size / 1048576;
+    if (mb > 800) {
+      warn.hidden = false;
+      warn.className = 'note t-danger';
+      warn.textContent = '文件 ' + fmtBytes(state.file.size) +
+        '，超过浏览器内转码的稳妥范围（约 800MB）。内核要把整个文件读进内存，很可能中途失败；大文件建议交给本地 ffmpeg。';
+    } else if (mb > 300) {
+      warn.hidden = false;
+      warn.className = 'note';
+      warn.textContent = '文件 ' + fmtBytes(state.file.size) + '，转码期间内存占用较高，建议关掉其他标签页。';
+    } else {
+      warn.hidden = true;
+    }
+  }
+
+  function clearOutput(){
+    if(state.result?.url)URL.revokeObjectURL(state.result.url);
+    state.result=null;
+    const box=$('#p-result-wrap'),video=$('#p-preview'),save=$('#p-save');
+    if(box)box.hidden=true;
+    if(video){video.removeAttribute('src');video.load();}
+    if(save)save.removeAttribute('href');
+  }
+
+  function releaseFile() {
+    clearOutput();
+    if (state.objUrl) { URL.revokeObjectURL(state.objUrl); state.objUrl = null; }
+    state.file = null;
+    state.info = null;
+    state.probe = null;
+    var list = $('#p-file-list');
+    if (list) { list.hidden = true; list.innerHTML = ''; }
+    var warn = $('#p-size-warn');
+    if (warn) warn.hidden = true;
+  }
+
+  /* ---------- 控件取值 ---------- */
+  function readOpts() {
+    var val = function (id) { var el = $('#' + id); return el ? el.value : ''; };
+    var num = function (id) { var el = $('#' + id); return el ? Number(el.value) : 0; };
+    return {
+      container: val('p-container') || 'mp4',
+      vmode: val('p-vmode') || 'encode',
+      codec: val('p-codec') || 'h264',
+      qmode: val('p-qmode') || 'crf',
+      crf: num('p-crf') || 23,
+      bitrate: num('p-bitrate') || 8,
+      scale: val('p-scale') || 'source',
+      fps: num('p-fps') || 0,
+      hdr: val('p-hdr') || 'auto',
+      audio: val('p-audio') || 'aac'
+    };
+  }
+
+  function codecFitsContainer(codec, container) {
+    if (container === 'webm') return codec === 'vp9';
+    if (container === 'mp4') return codec === 'h264' || codec === 'h265';
+    return true;
+  }
+
+  /* 源视频编码能不能原样装进目标容器（不重编码时用）。
+     mp4 不认 vp9/vp8，webm 不认 hevc，mkv 什么都认。 */
+  function videoFitsContainer(codec, container) {
+    var c = (codec || '').toLowerCase();
+    if (!c) return true;
+    if (container === 'mkv') return true;
+    if (container === 'mp4') return /h264|avc|hevc|h265|av1|av01|mpeg4/.test(c);
+    if (container === 'webm') return /vp8|vp9|av1|av01/.test(c);
+    return true;
+  }
+
+  function audioFitsContainer(codec, container) {
+    if (!codec) return true;
+    var a = codec.toLowerCase();
+    if (container === 'mp4') return /aac|mp3|ac3|eac3|alac|pcm/.test(a);
+    if (container === 'webm') return /opus|vorbis/.test(a);
+    return true;
+  }
+
+  function audioWord(codec) {
+    if (!codec) return '';
+    return codec.split(/[\s(]/)[0].toLowerCase();
+  }
+
+  /* ---------- 流信息解析 ---------- */
+  function parseStreams(text) {
+    var out = { video: null, audio: null };
+
+    var vm = text.match(/Stream #\d+:\d+(?:\[[^\]]+\])?(?:[^:]*)?: Video: ([^\n]+)/i);
+    var am = text.match(/Stream #\d+:\d+(?:\[[^\]]+\])?(?:[^:]*)?: Audio: ([^\n]+)/i);
+
+    if (vm) {
+      var v = vm[1];
+      var pix = (v.match(/(yuv\w+|p010le|p016le|gbrp\w*)/) || [])[1] || '';
+      out.video = {
+        codec: (v.split(/[,()]/)[0] || '').trim(),
+        detail: v.trim(),
+        pixFmt: pix,
+        tenBit: /10le|p010|Main 10|10 bit/i.test(v),
+        hdr: /smpte2084|smpte-st-2084|arib-std-b67|bt2020/i.test(v),
+        trc: /smpte2084|smpte-st-2084/.test(v) ? 'smpte2084'
+          : /arib-std-b67/.test(v) ? 'arib-std-b67' : '',
+        dolbyVision: /dovi|dvhe|dvh1|dolby vision/i.test(v),
+        hdr10plus: /smpte2094|hdr10\+/i.test(v)
+      };
+    }
+    if (am) {
+      var a = am[1];
+      out.audio = { codec: (a.split(/[,()]/)[0] || '').trim(), detail: a.trim() };
+    }
+    return out;
+  }
+
+  function analyzeSource(ffmpeg) {
+    return new Promise(function (resolve) {
+      var lines = [];
+      function onLog(e) { if (e && e.message) lines.push(e.message); }
+      ffmpeg.on('log', onLog);
+      ffmpeg.exec(['-hide_banner', '-i', IN_NAME, '-t', '0.01', '-f', 'null', '-'])
+        .catch(function () {})
+        .then(function () {
+          try { ffmpeg.off('log', onLog); } catch (e) {}
+          if(ffmpeg!==state.ffmpeg){resolve(null);return;}
+          state.probe = parseStreams(lines.join('\n'));
+          renderProbe();
+          resolve(state.probe);
+        });
+    });
+  }
+
+  function renderProbe() {
+    var host = $('#p-diag');
+    if (!host) return;
+    var p = state.probe || {};
+    var rows = '';
+
+    rows += '<div><dt>文件</dt><dd>' + escapeHtml(state.file ? state.file.name : '') +
+      '（' + fmtBytes(state.file ? state.file.size : 0) + '）</dd></div>';
+    if (state.info) {
+      rows += '<div><dt>画面</dt><dd>' + state.info.width + ' × ' + state.info.height + '</dd></div>';
+      rows += '<div><dt>时长</dt><dd>' + fmtDur(state.info.duration) + '</dd></div>';
+    }
+    if (p.video) {
+      rows += '<div><dt>视频编码</dt><dd>' + escapeHtml(p.video.codec) + '</dd></div>';
+      rows += '<div><dt>像素格式</dt><dd>' + escapeHtml(p.video.pixFmt || '未识别') + '</dd></div>';
+      rows += '<div><dt>动态范围</dt><dd' + (p.video.hdr ? ' class="t-ok"' : '') + '>' +
+        (p.video.hdr ? 'HDR' + (p.video.trc ? '（' + p.video.trc + '）' : '') : 'SDR') +
+        (p.video.dolbyVision ? ' · Dolby Vision' : '') +
+        (p.video.hdr10plus ? ' · HDR10+' : '') + '</dd></div>';
+    }
+    if (p.audio) {
+      rows += '<div><dt>音频编码</dt><dd>' + escapeHtml(p.audio.codec) + '</dd></div>';
+    }
+    host.innerHTML = rows;
+
+    // 检测到 HDR 时把默认策略切到「保留」
+    var hdrSel = $('#p-hdr');
+    if (hdrSel && p.video && p.video.hdr && hdrSel.value === 'auto') {
+      hdrSel.value = 'keep';
+      syncUi();
+    }
+    // Dolby Vision / HDR10+ 只能靠无损封装保住
+    var tip = $('#p-hdr-tip');
+    if (tip) {
+      if (p.video && (p.video.dolbyVision || p.video.hdr10plus)) {
+        tip.hidden = false;
+        tip.className = 'note t-danger';
+        tip.textContent = '源带' + (p.video.dolbyVision ? ' Dolby Vision' : '') +
+          (p.video.hdr10plus ? ' HDR10+ 动态元数据' : '') +
+          '。重编码会丢掉这部分元数据，只有「不重编码（原样复制）」能完整保留。';
+      } else {
+        tip.hidden = true;
+      }
+    }
+  }
+
+  /* ---------- 参数构建 ---------- */
+  function buildArgs(opts, srcName, outExt) {
+    var args = ['-hide_banner', '-y', '-i', srcName];
+    var pv = state.probe && state.probe.video;
+
+    if (opts.vmode === 'copy') {
+      args.push('-c:v', 'copy');
+    } else {
+      var enc = { h264: 'libx264', h265: 'libx265', vp9: 'libvpx-vp9' }[opts.codec] || 'libx265';
+      args.push('-c:v', enc);
+      args.push('-preset', 'veryfast');
+
+      if (opts.qmode === 'bitrate') {
+        args.push('-b:v', opts.bitrate + 'M');
+        args.push('-maxrate', (opts.bitrate * 1.5).toFixed(1) + 'M');
+        args.push('-bufsize', (opts.bitrate * 2).toFixed(1) + 'M');
+      } else if (opts.codec === 'vp9') {
+        args.push('-crf', String(opts.crf), '-b:v', '0');
+      } else {
+        args.push('-crf', String(opts.crf));
+      }
+
+      var filters = [];
+
+      if (opts.hdr === 'sdr') {
+        // HDR -> SDR：zscale 线性化 + tonemap + 回到 bt709
+        filters.push('zscale=t=linear:npl=100');
+        filters.push('format=gbrpf32le');
+        filters.push('zscale=p=bt709');
+        filters.push('tonemap=hable:desat=0');
+        filters.push('zscale=t=bt709:m=bt709:r=tv');
+        filters.push('format=yuv420p');
+        args.push('-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv');
+      } else {
+        var h = opts.scale === 'source' ? 0 : parseInt(opts.scale, 10);
+        if (h) filters.push('scale=-2:' + h);
+
+        if (opts.hdr === 'keep' && opts.codec !== 'vp9') {
+          args.push('-pix_fmt', 'yuv420p10le');
+          args.push('-color_primaries', 'bt2020');
+          args.push('-color_trc', (pv && pv.trc) || 'smpte2084');
+          args.push('-colorspace', 'bt2020nc');
+          args.push('-color_range', 'tv');
+          if (opts.codec === 'h265') {
+            args.push('-x265-params', 'hdr10=1:hdr10-opt=1');
+          }
+        } else if (opts.codec !== 'vp9') {
+          args.push('-pix_fmt', 'yuv420p');
+        }
+      }
+
+      if (filters.length) args.push('-vf', filters.join(','));
+      if (opts.fps) args.push('-r', String(opts.fps));
+    }
+
+    if (opts.audio === 'none') {
+      args.push('-an');
+    } else if (opts.audio === 'copy') {
+      args.push('-c:a', 'copy');
+    } else if (opts.audio === 'opus') {
+      args.push('-c:a', 'libopus', '-b:a', '128k');
+    } else {
+      args.push('-c:a', 'aac', '-b:a', '192k');
+    }
+
+    if (outExt === 'mp4') {
+      args.push('-movflags', '+faststart');
+      if (opts.codec === 'h265' && opts.vmode !== 'copy') args.push('-tag:v', 'hvc1');
+    }
+
+    args.push(OUT_BASE + '.' + outExt);
+    return args;
+  }
+
+  /* ---------- 运行 ---------- */
+  var jobId=0;
+  function run() {
+    if (state.running) return Promise.resolve();
+    if (!state.file) { setStatus('请先选择视频', 'err'); return Promise.resolve(); }
+
+    var opts = readOpts();
+    var outExt = opts.container;
+
+    // 这个内核（ffmpeg.wasm 单线程）里 H.265 与 VP9 编码器实测不可用：x265 一帧都不出就卡死，
+    // libvpx 首帧就内存越界。所以编码只走 H.264，并在选到不可用组合时明确提示，不静默跑错。
+    if (opts.vmode === 'encode') {
+      if (opts.codec === 'h265' || opts.codec === 'vp9') {
+        setStatus('当前内核的 H.265 / VP9 编码器跑不起来（实测卡死或崩溃），编码只能选 H.264。要原样保留 HDR，请把视频处理改成「不重编码」。', 'err');
+        return Promise.resolve();
+      }
+      if (outExt === 'webm') {
+        setStatus('webm 容器需要 VP9，而 VP9 在当前内核不可用。编码请选 mp4 + H.264。', 'err');
+        return Promise.resolve();
+      }
+      if (opts.hdr === 'keep') {
+        setStatus('保留 HDR 需要 10-bit 的 H.265/VP9 编码器，当前内核没有可用的编码器能做到。两条路：视频处理选「不重编码」（HDR 与元数据完整保留），或动态范围选「转成 SDR」。', 'err');
+        return Promise.resolve();
+      }
+    }
+
+    // 容器容不下所选编码时，直接把下拉改正，不静默跑错参数
+    if (opts.vmode === 'encode' && !codecFitsContainer(opts.codec, outExt)) {
+      var sel = $('#p-codec');
+      if (sel) sel.value = 'h264';
+      syncUi();
+      setStatus('这个容器放不下所选编码，已改成 H.264，再点一次开始', 'err');
+      return Promise.resolve();
+    }
+
+    const ticket=++jobId;
+    clearOutput();
+    state.running = true;
+    state.cancelled = false;
+    state.result = null;
+    state.startedAt = Date.now();
+    syncUi();
+
+    var t0 = Date.now();
+
+    return ensureCore()
+      .then(function (ffmpeg) {
+        if(ticket!==jobId)return;
+        setStatus('正在把文件读入内核内存…（' + fmtBytes(state.file.size) + '，大文件较慢）');
+        setProgress(0, '读取文件…');
+        return state.file.arrayBuffer().then(function (buf) {
+          return ffmpeg.writeFile(IN_NAME, new Uint8Array(buf));
+        });
+      })
+      .then(function () {
+        setStatus('正在分析源文件…');
+        if(ticket===jobId)return analyzeSource(state.ffmpeg);
+      })
+      .then(function () {
+        if (ticket!==jobId||state.cancelled) return null;
+
+        // 不重编码时，源编码装不进目标容器就只能换容器（MKV 全兼容），
+        // 绝不能硬塞，否则 ffmpeg 会在封装阶段报错，白跑一场
+        if (opts.vmode === 'copy') {
+          var srcV = state.probe && state.probe.video ? state.probe.video.codec : '';
+          if (srcV && !videoFitsContainer(srcV, outExt)) {
+            var before = outExt;
+            outExt = 'mkv';
+            setStatus('源视频是 ' + srcV + '，' + before + ' 容器装不下，已改成 MKV 原样封装（画质与 HDR 元数据都不受影响）', 'err');
+          }
+        }
+
+        var audio = opts.audio;
+        var srcAudio = state.probe && state.probe.audio ? audioWord(state.probe.audio.codec) : '';
+        if (audio === 'copy' && srcAudio && !audioFitsContainer(srcAudio, outExt)) {
+          audio = outExt === 'webm' ? 'opus' : 'aac';
+          setStatus('源音频是 ' + srcAudio + '，' + outExt + ' 容器放不下，已自动转成 ' + audio.toUpperCase(), 'err');
+        }
+
+        var useOpts = Object.assign({}, opts, { audio: audio });
+        var args = buildArgs(useOpts, IN_NAME, outExt);
+
+        setStatus('开始转码…');
+        setProgress(0, '转码中…');
+
+        return state.ffmpeg.exec(args).then(function (code) {
+          if(code!==0)throw new Error('编码器返回错误 '+code+'，请检查容器和编码格式');
+          return useOpts;
+        });
+      })
+      .then(function (useOpts) {
+        if (ticket!==jobId||!useOpts) return null;
+        setProgress(99.5, '写出文件…');
+        return state.ffmpeg.readFile(OUT_BASE + '.' + outExt).then(function (data) {
+          if(ticket===jobId)finish(data, outExt, useOpts, t0);
+        });
+      })
+      .catch(function (err) {
+        if(ticket!==jobId)return;
+        setProgress(null);
+        if (state.cancelled) setStatus('已取消');
+        else setStatus('转码失败：' + (err && err.message ? err.message : err) + '（内核日志见下方）', 'err');
+      })
+      .then(function () {
+        if(ticket!==jobId)return;
+        return cleanupFs(outExt).then(function(){
+          if(ticket!==jobId)return;
+          state.running=false;syncUi();
+        });
+      });
+  }
+
+  function finish(data, outExt, opts, t0) {
+    var bytes = data && data.length ? data.length : 0;
+    if(!bytes)throw new Error('编码器没有输出视频，请检查输入文件与设置。');
+    var mime = outExt === 'webm' ? 'video/webm' : outExt === 'mkv' ? 'video/x-matroska' : 'video/mp4';
+    var blob = new Blob([data], { type: mime });
+
+    var base = state.file.name.replace(/\.[^.]+$/, '');
+    var tag;
+    if (opts.vmode === 'copy') {
+      tag = 'copy';
+    } else {
+      tag = opts.codec;
+      if (opts.hdr === 'keep') tag += '-hdr';
+      else if (opts.hdr === 'sdr') tag += '-sdr';
+      if (opts.scale !== 'source') tag += '-' + opts.scale + 'p';
+      if (opts.fps) tag += '-' + opts.fps + 'fps';
+    }
+    var name = base + '-' + tag + '.' + outExt;
+
+    var url = URL.createObjectURL(blob);
+    state.result = { blob: blob, url: url, name: name, size: bytes };
+
+    var wrap = $('#p-result-wrap');
+    if (wrap) wrap.hidden = false;
+    var v = $('#p-preview');
+    var tip = $('#p-preview-tip');
+    if (tip) { tip.hidden = true; tip.textContent = ''; }
+    if (v) {
+      v.src = url;
+      v.load();
+      // 有的浏览器在跑完 wasm 后会卡住媒体管线，预览一直不出画面。
+      // 这时候别让用户以为转码失败：照实说明，并提示直接下载。
+      var ok = false;
+      v.onloadedmetadata = function () { ok = true; if (tip) tip.hidden = true; };
+      setTimeout(function () {
+        if (ok || !tip || state.result?.url!==url) return;
+        tip.hidden = false;
+        tip.textContent = '预览没能加载出来（部分浏览器在转码后会卡住视频解码）。文件已经正常生成，点「下载结果」用本地播放器打开即可。';
+      }, 10000);
+    }
+
+    var stats = $('#p-result-stats');
+    if (stats) {
+      var rows = '';
+      rows += '<div><dt>输出文件</dt><dd>' + escapeHtml(name) + '</dd></div>';
+      rows += '<div><dt>体积</dt><dd>' + fmtBytes(bytes) + '</dd></div>';
+      rows += '<div><dt>用时</dt><dd>' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒</dd></div>';
+      rows += '<div><dt>视频</dt><dd>' + (opts.vmode === 'copy' ? '原样复制（未重编码）' : opts.codec.toUpperCase()) + '</dd></div>';
+      rows += '<div><dt>音频</dt><dd>' + (opts.audio === 'none' ? '已移除' : opts.audio === 'copy' ? '原样复制' : opts.audio.toUpperCase()) + '</dd></div>';
+      rows += '<div><dt>HDR</dt><dd>' + (opts.hdr === 'keep' ? '保留 HDR 元数据' : opts.hdr === 'sdr' ? '已转 SDR' : '跟随源') + '</dd></div>';
+      stats.innerHTML = rows;
+    }
+
+    var dl = $('#p-save');
+    if (dl) { dl.href = url; dl.download = name; }
+
+    setProgress(100, '完成');
+    setStatus('完成：' + name + '（' + fmtBytes(bytes) + '）', 'ok');
+  }
+
+  function cleanupFs(ext) {
+    const ffmpeg=state.ffmpeg;
+    if (!ffmpeg || !state.coreReady) return Promise.resolve();
+    // 只回收这一次作业的输入和目标文件。取消或转换失败时，文件可能尚未创建。
+    return Promise.allSettled([IN_NAME,OUT_BASE+'.'+ext].map(function (path) {
+      return ffmpeg.deleteFile(path);
+    }));
+  }
+  function cancel() {
+    if (!state.running) return;
+    jobId++;
+    state.cancelled = true;
+    setStatus('正在中止…');
+    try { if (state.ffmpeg) state.ffmpeg.terminate(); } catch (e) {}
+    state.ffmpeg = null;
+    state.coreReady = false;
+    state.coreLoading = false;
+    state.running = false;
+    setProgress(null);
+    setStatus('已取消。内核已释放，下次使用需要重新加载。');
+    syncUi();
+  }
+
+  /* ---------- 界面同步 ---------- */
+  function syncUi() {
+    var runBtn = $('#p-run');
+    var cancelBtn = $('#p-cancel');
+    var clearBtn = $('#p-clear');
+    if (runBtn) runBtn.disabled = !state.file || state.running;
+    if (cancelBtn) cancelBtn.hidden = !state.running;
+    if (clearBtn) clearBtn.disabled = !state.file || state.running;
+
+    var opts = readOpts();
+
+    var codecSel = $('#p-codec');
+    if (codecSel) {
+      $$('option', codecSel).forEach(function (o) {
+        // 内核里跑不起来的编码器（H.265 / VP9）永久置灰，不让人点出必然失败的组合
+        o.disabled = !!o.getAttribute('data-unavailable') || !codecFitsContainer(o.value, opts.container);
+      });
+      if (!codecFitsContainer(codecSel.value, opts.container) || codecSel.value === 'h265' || codecSel.value === 'vp9') {
+        codecSel.value = 'h264';
+      }
+    }
+
+    var isCopy = opts.vmode === 'copy';
+    ['p-codec', 'p-qmode', 'p-crf', 'p-bitrate', 'p-scale', 'p-fps'].forEach(function (id) {
+      var el = $('#' + id);
+      if (el) el.disabled = isCopy;
+    });
+
+    var crfField = $('#p-crf-field');
+    var brField = $('#p-bitrate-field');
+    if (crfField) crfField.hidden = opts.qmode !== 'crf';
+    if (brField) brField.hidden = opts.qmode !== 'bitrate';
+
+    // 复制模式下 HDR 选项无意义，置灰并说明
+    var hdrSel = $('#p-hdr');
+    if (hdrSel) {
+      hdrSel.disabled = isCopy;
+      // 「保留 HDR」只有不重编码才做得到（内核没有可用的 10-bit 编码器），编码时置灰
+      $$('option', hdrSel).forEach(function (o) { if (o.value === 'keep') o.disabled = !isCopy; });
+      if (!isCopy && hdrSel.value === 'keep') hdrSel.value = 'sdr';
+    }
+
+    // 音频选项：容器不支持时禁用对应项
+    var audioSel = $('#p-audio');
+    if (audioSel) {
+      $$('option', audioSel).forEach(function (o) {
+        if (o.value === 'opus') o.disabled = opts.container === 'mp4';
+        if (o.value === 'aac') o.disabled = opts.container === 'webm';
+      });
+      if (audioSel.value === 'opus' && opts.container === 'mp4') audioSel.value = 'aac';
+      if (audioSel.value === 'aac' && opts.container === 'webm') audioSel.value = 'opus';
+    }
+
+    var hdrTip = $('#p-hdr-tip');
+    if (hdrTip && isCopy && !hdrTip.textContent) hdrTip.hidden = true;
+  }
+
+  /* ---------- 模式切换 ---------- */
+  function setMode(mode) {
+    var quick = $('#v-quick');
+    var pro = $('#v-pro');
+    var bq = $('#v-mode-quick');
+    var bp = $('#v-mode-pro');
+    var note = $('#v-mode-note');
+    if (!quick || !pro) return;
+
+    var isPro = mode === 'pro';
+    quick.hidden = isPro;
+    pro.hidden = !isPro;
+
+    if (bq) {
+      bq.classList.toggle('is-active', !isPro);
+      bq.setAttribute('aria-selected', String(!isPro));
+    }
+    if (bp) {
+      bp.classList.toggle('is-active', isPro);
+      bp.setAttribute('aria-selected', String(isPro));
+    }
+    if (note) {
+      note.textContent = isPro
+        ? '专业模式：跑真 ffmpeg 内核，参数精确、能把 HDR 转成 SDR；完整保留 HDR 要用「不重编码」。速度比实时慢，长视频耗时较久，首次使用需下载约 32MB 内核。'
+        : '快速模式：浏览器实时录制，打开即用，长视频和 4K 可能掉帧。';
+    }
+    if (isPro) syncUi();
+  }
+
+  /* ---------- 初始化 ---------- */
+  function init() {
+    var mq = $('#v-mode-quick');
+    var mp = $('#v-mode-pro');
+    if (mq) mq.addEventListener('click', function () { setMode('quick'); });
+    if (mp) mp.addEventListener('click', function () { setMode('pro'); });
+
+    var input = $('#p-file-input');
+    if (input) {
+      input.addEventListener('change', function () {
+        if (input.files && input.files[0]) pickFile(input.files[0]);
+      });
+    }
+
+    var drop = $('#p-drop');
+    if (drop) {
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) pickFile(f);
+      });
+    }
+
+    var runBtn = $('#p-run');
+    if (runBtn) runBtn.addEventListener('click', function () { run(); });
+
+    var cancelBtn = $('#p-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', cancel);
+
+    var clearBtn = $('#p-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (state.result && state.result.url) URL.revokeObjectURL(state.result.url);
+        state.result = null;
+        releaseFile();
+        var wrap = $('#p-result-wrap');
+        if (wrap) wrap.hidden = true;
+        var log = $('#p-log');
+        if (log) log.textContent = '';
+        state.logText = '';
+        var diag = $('#p-diag');
+        if (diag) diag.innerHTML = '';
+        setStatus('');
+        syncUi();
+      });
+    }
+
+    ['p-container', 'p-vmode', 'p-codec', 'p-qmode', 'p-scale', 'p-hdr', 'p-audio']
+      .forEach(function (id) {
+        var el = $('#' + id);
+        if (el) el.addEventListener('change', syncUi);
+      });
+
+    syncUi();
+  }
+
+  /* 测试钩子：自检脚本要能直接驱动这套流程，不依赖真实点击 */
+  window.__videoPro = {
+    state: state,
+    pick: pickFile,
+    run: run,
+    cancel: cancel,
+    opts: readOpts,
+    setMode: setMode,
+    ensureCore: ensureCore
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+// 每个分区保留独立的输入、结果和文件状态。
+(function(){
+  "use strict";
+  const main = document.querySelector(".utility");
+  if (!main) return;
+  const tabs = Array.from(main.querySelectorAll(".module-menu a"));
+  if (tabs.length){
+    function choose(hash){
+      const current=tabs.find(link=>link.hash===hash)||tabs[0];
+      tabs.forEach(link=>{
+        const chosen=link===current;
+        const section=document.getElementById(link.hash.slice(1));
+        section.hidden=!chosen;
+        if(chosen)link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      });
+    }
+    main.addEventListener("click",event=>{
+      const link=event.target.closest('a[href^="#"]');
+      if (!link || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || !tabs.some(tab=>tab.hash===link.hash))return;
+      event.preventDefault();
+      if(location.hash!==link.hash){
+        try{history.pushState(null,"",link.hash);}catch(_){location.hash=link.hash;}
+      }
+      choose(link.hash);
+      if (main.getBoundingClientRect().top<0) main.scrollIntoView({block:"start"});
+    });
+    window.addEventListener("hashchange",()=>choose(location.hash));
+    window.addEventListener("popstate",()=>choose(location.hash));
+    choose(location.hash);
+  }
+  main.querySelectorAll(".preset-row button.chip").forEach(button=>{
+    function mark(){button.setAttribute("aria-pressed",String(button.classList.contains("is-active")));}
+    new MutationObserver(mark).observe(button,{attributes:true,attributeFilter:["class"]});
+    mark();
+  });
+  main.querySelectorAll(".dropzone").forEach(zone=>{
+    zone.setAttribute("role","button");
+    if(!zone.hasAttribute("tabindex")) zone.tabIndex=0;
+  });
+  main.querySelectorAll("input[type=number]:not([aria-label])").forEach(field=>{
+    if(field.labels && field.labels.length)return;
+    const label=field.closest(".field")?.querySelector("label")?.textContent||"数值";
+    const tag={major:"主版本号",minor:"次版本号",patch:"修订号"}[field.id.split("-").pop()] || "";
+    field.setAttribute("aria-label",label+" "+tag);
+  });
+  main.querySelectorAll("textarea[readonly],.form-status,.note[id],.pack-verdict").forEach(node=>{
+    if(!node.hasAttribute("aria-live"))node.setAttribute("aria-live","polite");
+  });
+  main.querySelectorAll(".mode-tab").forEach((tab,i,tabs)=>{
+    tab.addEventListener("keydown",event=>{
+      if(!["ArrowLeft","ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const next=tabs[(i+(event.key==="ArrowRight"?1:tabs.length-1))%tabs.length];
+      next.focus();next.click();
+    });
+  });
+})();
+/* SITE_MOTION */
+/* 只处理展示和输入反馈。计算引擎、绘图和主题持久化仍由各页管理。 */
+(function(){
+  "use strict";
+  if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
+  var shell = document.querySelector(".site");
+  if (!shell) return;
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var ease = "cubic-bezier(.2,.8,.2,1)";
+  var active = new Map();
+  function play(target, frames, duration, extra){
+    if (!target || !target.animate) return;
+    var previous = active.get(target);
+    if (previous) previous.cancel();
+    if (reduced.matches) return;
+    var animation = target.animate(frames, Object.assign({duration:duration,easing:ease},extra));
+    active.set(target,animation);
+    function done(){if (active.get(target) === animation) active.delete(target);}
+    animation.oncancel = animation.onfinish = done;
+    return animation;
+  }
+  function stop(){
+    active.forEach(function(a){a.cancel();});
+    active.clear();
+    if (change) change.skipTransition();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
+  window.addEventListener("pagehide",stop);
+
+  // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
+  var nav = document.getElementById("nav");
+  var selected = nav && nav.querySelector(".on");
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
+  shell.querySelectorAll("[data-fill]").forEach(function(b){
+    var parts = b.dataset.fill.split(":");
+    var kind = parts.pop(), key = parts[0] || "A";
+    var labels = {eye:"填入单位矩阵",zero:"填入零矩阵",rand:"随机填充",clear:"清空"};
+    b.setAttribute("aria-label","矩阵 "+key+"，"+labels[kind]);
+  });
+  shell.querySelectorAll(".st[data-axis]").forEach(function(b){
+    b.setAttribute("aria-label","矩阵 "+b.dataset.k+"，"+(b.dataset.d === "1" ? "增加" : "减少")+"一"+(b.dataset.axis === "r" ? "行" : "列"));
+  });
+  var canMoveMarker = window.KeyframeEffect && "pseudoElement" in window.KeyframeEffect.prototype;
+  var markerKey = "pugua.navigation";
+  if (selected && canMoveMarker) {
+    try {
+      var recorded = JSON.parse(sessionStorage.getItem(markerKey));
+      sessionStorage.removeItem(markerKey);
+      if (recorded && recorded.href === location.href && Date.now()-recorded.time < 5000) {
+        var to = selected.getBoundingClientRect();
+        var shift = recorded.center - to.left - to.width/2;
+        if (Math.abs(shift)>1) play(selected,[{transform:"translateX("+shift+"px)"},{transform:"none"}],360,{pseudoElement:"::after"});
+      }
+    } catch(_) {}
+    document.addEventListener("click",function(event){
+      var link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || link.target || reduced.matches) return;
+      var from = selected.getBoundingClientRect();
+      try {sessionStorage.setItem(markerKey,JSON.stringify({href:link.href,center:from.left+from.width/2,time:Date.now()}));} catch(_) {}
+    });
+  }
+  function captureNav(event){
+    if (!event.viewTransition) return;
+    if (reduced.matches){event.viewTransition.skipTransition();return;}
+    if (event.type === "pagereveal") shell.classList.add("is-navigation");
+    shell.classList.add("capturing-nav");
+    function restore(){shell.classList.remove("capturing-nav");}
+    event.viewTransition.finished.then(restore,restore);
+    if (active.has(selected)) active.get(selected).cancel();
+  }
+  window.addEventListener("pageswap",captureNav);
+  window.addEventListener("pagereveal",captureNav);
+
+  var appearance = document.getElementById("appearance");
+  var change;
+  if (appearance) {
+    var trigger = appearance.querySelector("summary");
+    var menu = document.getElementById("skins");
+    var skinName = document.getElementById("skinName");
+    function syncSkin(){
+      var current = root.dataset.skin;
+      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
+        var on = b.dataset.skinSet === current;
+        b.setAttribute("aria-pressed",String(on));
+        if (on) skinName.textContent = b.textContent;
+      });
+      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
+    }
+    function closeMenu(focus){
+      appearance.open = false;
+      if (focus) trigger.focus({preventScroll:true});
+    }
+    syncSkin();
+    document.addEventListener("keydown",function(e){
+      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
+    });
+    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
+    document.addEventListener("click",dismiss);
+    document.addEventListener("focusin",dismiss);
+    window.addEventListener("pagehide",function(){closeMenu(false);});
+    menu.addEventListener("click",function(e){
+      if (!e.target.closest("button")) return;
+      syncSkin();
+      closeMenu(true);
+    });
+    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
+    var redispatch = false;
+    menu.addEventListener("click",function(e){
+      var button = e.target.closest("[data-skin-set]");
+      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
+      e.stopPropagation();
+      if (change) change.skipTransition();
+      var r = trigger.getBoundingClientRect();
+      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
+      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
+      root.classList.add("switching-skin");
+      closeMenu(true);
+      var transition = document.startViewTransition(function(){
+        redispatch = true;
+        try{ button.click(); }finally{ redispatch=false; }
+      });
+      change=transition;
+      transition.finished.finally(function(){
+        if(change!==transition) return;
+        root.classList.remove("switching-skin");
+        root.style.removeProperty("--wipe-x");
+        root.style.removeProperty("--wipe-y");
+        change=null;
+      });
+    },true);
+  }
+
+  // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
+  var changing = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (reduced.matches || !shell.animate || !e.target.closest("[data-op],[data-dist],#calcBtn,#run")) return;
+    var items = [];
+    var form = shell.querySelector("#opsArea,#paramArea");
+    if (form && e.target.closest("[data-op],[data-dist]")) items.push(form);
+    if (result && matchMedia("(min-width:851px)").matches) items.push(result.closest(".card"));
+    changing.set(e,items.filter(Boolean).map(function(el){return [el,el.offsetHeight];}));
+  },true);
+  shell.addEventListener("click",function(e){
+    var items = changing.get(e);
+    if (!items) return;
+    items.forEach(function(pair){
+      var el = pair[0], before = pair[1];
+      var previous = active.get(el);
+      if (previous) previous.cancel();
+      var after = el.offsetHeight;
+      if (Math.abs(after-before) < 2 || Math.max(after,before) > innerHeight) return;
+      play(el,[{height:before+"px",overflow:"clip"},{height:after+"px",overflow:"clip"}],280);
+    });
+  });
+
+  // 同组按钮的底色滑向新选项，不移动文字和焦点。
+  var startRect = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (!canMoveMarker || reduced.matches) return;
+    var next = e.target.closest("button.chip");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
+    if (!current) return;
+    startRect.set(e,current.getBoundingClientRect());
+  },true);
+  shell.addEventListener("click",function(e){
+    var from = startRect.get(e);
+    if (!from) return;
+    var next = e.target.closest("button.chip");
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
+    var to = next.getBoundingClientRect();
+    if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
+    next.classList.add("sliding");
+    var motion = play(next,[
+      {transform:"translateX("+(from.left-to.left)+"px) scaleX("+from.width/to.width+")",opacity:.58},
+      {transform:"none",opacity:1}
+    ],270,{pseudoElement:"::after"});
+    function finish(){
+      if (!active.has(next) || active.get(next) === motion) next.classList.remove("sliding");
+    }
+    if (motion) motion.finished.then(finish,finish); else finish();
+  });
+
+  var result = document.getElementById("out");
+  function showOnSmallScreen(){
+    if (!matchMedia("(max-width:850px)").matches || shell.classList.contains("transform-page") ||
+        result.querySelector(".empty") || shell.querySelector("input[aria-invalid=true]:focus")) return;
+    var panel = result.closest(".card");
+    if (!panel) return;
+    var box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight && box.top > 135) {
+      panel.scrollIntoView({block:box.height > innerHeight-135 ? "start" : "nearest",behavior:reduced.matches ? "instant" : "smooth"});
+    }
+  }
+  function reveal(element){
+    play(element,[{opacity:.3,transform:"translateY(7px)"},{opacity:1,transform:"none"}],290);
+  }
+  if (window.MutationObserver) {
+    var parameters = document.getElementById("paramArea");
+    if (parameters) new MutationObserver(function(){reveal(parameters.querySelector(".chips"));}).observe(parameters,{childList:true});
+    if (result) {
+      var last = 0;
+      new MutationObserver(function(){
+        var previous = active.get(result);
+        if (!result.childElementCount){if (previous) previous.cancel();return;}
+        showOnSmallScreen();
+        var now = performance.now();
+        if (now - last > 160 || !shell.classList.contains("transform-page")) reveal(result);
+        last = now;
+      }).observe(result,{childList:true});
+    }
+  }
+  shell.addEventListener("click",function(e){
+    var b = e.target.closest("#calcBtn,#run,#dim2,#dim3,#geoMode");
+    if (!b || (result && result.querySelector(".msgerr"))) return;
+    var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
+    if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
+})();
+(function(){
+  if(typeof window==="undefined"||!window.document||!document.querySelector)return;
+  const catalog=document.getElementById("catalog");
+  if(!catalog||!catalog.querySelector)return;
+  const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
+  const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
+  const items=[...directory.querySelectorAll("a")];
+  const normalize=text=>text.trim().normalize("NFKC").toLowerCase().replace(/[\s·./_-]+/g,"");
+  function filter(){
+    const key=normalize(input.value);
+    directory.classList.toggle("searching",!!key);
+    let visible=0;
+    for(const link of items){
+      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      if(!link.hidden)visible++;
+    }
+    for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
+    directory.hidden=visible===0;empty.hidden=visible>0;
+    document.getElementById("catalogPanel").scrollTop=0;
+  }
+  function close(focus){
+    catalog.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  catalog.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(catalog.open));
+    trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
+    if(!catalog.open)return;
+    const appearance=document.getElementById("appearance");
+    if(appearance)appearance.open=false;
+    input.value="";filter();
+    if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
+  });
+  input.addEventListener("input",filter);
+  document.getElementById("catalogClose").addEventListener("click",()=>close(true));
+  catalog.addEventListener("keydown",event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==="Escape"){event.preventDefault();close(true);return;}
+    const visible=items.filter(link=>!link.hidden);
+    if(!visible.length)return;
+    const index=visible.indexOf(event.target);
+    if(event.target===input&&event.key==="Enter"){
+      event.preventDefault();
+      visible[0].click();
+    }else if(["ArrowDown","ArrowUp"].includes(event.key)){
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      const next=index<0?(down?0:visible.length-1):index+(down?1:-1);
+      (visible[next]||input).focus();
+    }
+  });
+  function outside(e){if(catalog.open&&!catalog.contains(e.target))close(false);}
+  document.addEventListener("click",outside);
+  document.addEventListener("focusin",outside);
+  window.addEventListener("pagehide",()=>close(false));
+  directory.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+    close(false);
+    if(a.hash&&a.pathname===location.pathname&&a.hash===location.hash){
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  });
+})();
+/* /SITE_MOTION */
+</script>
+</body>
+</html>

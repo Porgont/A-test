@@ -1,0 +1,33 @@
+  <section class="tool-section" id="uuid">
+    <div class="unit">
+
+      <div class="panel"><h2>生成 UUID v4</h2>
+        <div class="field">
+          <label>数量</label>
+          <div class="preset-row" id="uuid-count">
+            <button class="chip" type="button" data-count="1">1 个</button>
+            <button class="chip is-active" type="button" data-count="5">5 个</button>
+            <button class="chip" type="button" data-count="10">10 个</button>
+            <button class="chip" type="button" data-count="20">20 个</button>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:18px">
+          <button class="btn" type="button" id="uuid-run">生成 UUID</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="uuid-copy">复制全部</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="uuid-clear">清空</button>
+        </div>
+
+      </div>
+      <div class="panel display-area">
+        <div class="field">
+          <label for="uuid-out">输出</label>
+          <textarea id="uuid-out" rows="12" spellcheck="false" readonly placeholder="点上面的「生成 UUID」按钮"></textarea>
+        </div>
+
+        <p class="note" id="uuid-note" style="margin-top:12px">
+          使用浏览器的加密随机数生成。再次生成会替换当前结果。
+        </p>
+      </div>
+    </div>
+  </section>

@@ -27,10 +27,7 @@ jobs:
 
       - name: Prepare web resources
         run: |
-          mkdir -p ios/Resources
-          cp index.html algebra.html transform.html limits.html deriv.html integral.html graph.html stats.html ios/Resources/
-          mkdir -p ios/Resources/assets
-          cp assets/*.woff2 ios/Resources/assets/
+          node test/sync-root.mjs --ios
           ls -la ios/Resources
 
       - name: Install XcodeGen

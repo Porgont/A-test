@@ -1,0 +1,89 @@
+    <nav class="geo-sections" aria-label="几何工作区"><a href="#geoView">三维视图</a><a href="#geoEdit">输入坐标</a><a href="#geoCompute">计算与证明</a></nav>
+    <section class="card model-card" id="geoEdit">
+      <div class="geo-head">
+        <h2 id="inputHeading">坐标点</h2>
+        <select id="preset" aria-label="选择示例模型">
+          <option value="pyramid">四棱锥</option><option value="cube">正方体</option><option value="cuboid">长方体</option>
+          <option value="tetra">正四面体</option><option value="prism">三棱柱</option><option value="custom">自定义</option>
+        </select>
+      </div>
+      <div class="geo-tip" id="modelHint">坐标可填分数、√(2) 或 2t。字母会自动生成滑条。</div>
+      <div class="coord-scroll">
+        <div class="coord-row coord-head"><span id="rowName">点</span><span>x</span><span>y</span><span>z</span></div>
+        <div id="pointRows"></div>
+      </div>
+      <button id="pointAdd" type="button" class="sub-action">＋ 添加坐标点</button>
+      <div id="connectBox">
+        <div class="geo-head"><h3>连接顶点</h3>
+          <select id="buildKind" aria-label="连接类型"><option value="2">两点连线</option><option value="3">三点定面</option></select>
+        </div>
+        <div class="point-select" id="connect"></div>
+        <p class="geo-tip" id="pickHint">在上方选择，或依次点选图中的顶点。</p>
+        <button class="sub-action" id="connectAdd" type="button">添加连线</button>
+        <p class="geo-warning" role="status" id="modelMessage"></p>
+        <details id="shapeList">
+          <summary id="shapeCount">已建对象</summary>
+          <div id="shapeItems"></div>
+        </details>
+      </div>
+    </section>
+    <div class="space-center">
+      <section class="card visual-card" id="geoView">
+        <div class="geo-head">
+          <h2 id="modelTitle">三维视图</h2>
+          <div class="view-actions">
+            <button id="gridToggle" type="button" aria-pressed="true">坐标轴</button>
+            <button id="viewReset" type="button">重置视角</button>
+          </div>
+        </div>
+        <div class="space-drawing">
+          <canvas id="spacePlot" tabindex="0" role="img" aria-label="空间坐标系，使用方向键旋转，加减号缩放"></canvas>
+          <div class="view-zoom">
+            <button id="zoomIn" aria-label="放大">＋</button>
+            <button id="zoomOut" aria-label="缩小">−</button>
+          </div>
+        </div>
+        <button type="button" id="pickStatus" hidden></button>
+        <div class="space-legend" id="spaceLegend"></div>
+        <p class="geo-tip">拖动旋转，滚轮或双指缩放。图上连线表示直线的一段。</p>
+      </section>
+      <section class="card parameter-card" id="paramCard" hidden>
+        <div class="geo-head"><h2>动态参数</h2><span class="geo-tip">拖动查看变化</span></div>
+        <div id="paramSliders"></div>
+        <details id="solvePanel">
+          <summary>按条件反求参数</summary>
+          <div class="solve-fields">
+            <label>求解<select id="solveName"></select></label>
+            <label>已知条件<select id="solveGoal"></select></label>
+            <label id="targetLabel">目标值<input id="solveValue" value="45" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="solve-range"><label>从<input id="solveMin" type="number" value="-10" step="any"></label><label>到<input id="solveMax" type="number" value="10" step="any"></label><button type="button" id="solveButton">求解</button></div>
+          <div class="geo-tip">在给定区间内求一个参数的实数解，其余参数保持当前值。支持不超过 32 次的多项式条件。</div>
+          <div id="solveReport" aria-live="polite"></div>
+        </details>
+      </section>
+    </div>
+    <section class="card relation-card" id="geoCompute">
+      <div class="geo-head"><h2>计算与证明</h2></div>
+      <label class="geo-label" for="relation">选择问题</label>
+      <select id="relation">
+        <optgroup label="角度与位置关系">
+          <option value="lp">直线与平面</option><option value="pp">两个平面</option><option value="ll">两条直线</option><option value="dihedral">指定二面角</option>
+        </optgroup>
+        <optgroup label="向量与坐标">
+          <option value="vectors">向量运算与叉乘</option><option value="basis">基底与向量分解</option><option value="pair">两点距离、中点与分点</option><option value="plane">法向量与平面方程</option>
+        </optgroup>
+        <optgroup label="距离、投影与度量">
+          <option value="pl">点到直线</option><option value="pf">点到平面</option>
+          <option value="tetra">四点共面与三棱锥体积</option><option value="sphere">球与平面</option>
+        </optgroup>
+      </select>
+      <div id="selectors"></div>
+      <label id="scaleRow" hidden><span id="scaleLabel"></span><input type="text" id="scalar" value="2" aria-label="系数 k"></label>
+      <div class="geo-tip" id="relationHint"></div>
+      <div id="spaceAnswer" aria-live="polite"></div>
+      <details id="spaceSteps" open>
+        <summary>推导过程</summary><ol id="stepList"></ol>
+      </details>
+      <p id="precisionNote" class="geo-tip">数值随坐标更新，近似值保留至多 9 位有效数字。极接近退化的图形请结合原式复核。</p>
+    </section>

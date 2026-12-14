@@ -30,15 +30,15 @@ for (const p of PAGES) {
   check("占位符全部替换", !/__PAGE_ID__|__PAGE_TITLE__|__CALC_ENGINE__|__TOOL_CSS__|__CALC_LAYOUT__|__INTEGRAL_UI__/.test(page));
   check("积分工作区只装配在积分页", (page.includes('class="integral-workspace"') && page.includes("/* ===== 积分工作区 ===== */") && ui.includes("function calculateIntegral(")) === (p.id === "integral"));
   check("页面标识正确", page.indexOf('var PAGE_ID = "' + p.id + '";') >= 0);
-  check("标题正确", page.indexOf("<title>" + p.title + " · 蒲瓜的计算器</title>") >= 0);
+  check("标题正确", page.indexOf("<title>" + p.title + " · Conium Acid 的工具箱</title>") >= 0);
   check("内联了引擎", inline.length > 500 && !/^export\s/m.test(inline), inline.length + " 字符");
   check("内联内容来自 src/calc-core.mjs", inline.indexOf(engineSrc.trim().slice(0, 120)) === 0);
   try { new Function(inline); check("内联引擎语法", true); } catch (e) { check("内联引擎语法", false, e.message); }
   try { new Function(ui); check("页面 UI 脚本语法", true); } catch (e) { check("页面 UI 脚本语法", false, e.message); }
   check("Calc 命名空间", page.indexOf("var Calc = {") >= 0);
 
-  check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
-  check("默认方舟 + 六套皮肤",
+  check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
+  check("默认冰蓝 + 六套皮肤",
     page.indexOf('data-skin="ark"') >= 0 && page.indexOf(':root[data-skin="glass"]') >= 0 &&
     ["glass","light","brutal","ark","neon","mono"].every(s => page.includes('data-skin-set="' + s + '"')) && ui.indexOf('|| "ark"') >= 0);
 

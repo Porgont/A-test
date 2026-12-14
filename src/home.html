@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f2f2f7">
-<title>蒲瓜的计算器</title>
+<title>数学计算器 · Conium Acid 的工具箱</title>
 <style>
 :root{ --radius:18px; --card-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); }
 :root[data-skin="glass"]{
@@ -34,20 +34,9 @@
   --chip-on-bg:#ffd23f; --chip-on-fg:#141414;
   --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none;
 }
-/* ==================== 新增皮肤：方舟 / 霓虹 / 终端 ==================== */
-/* 方舟：深黑底、直角、1px 细亮边、亮黄点缀、轻微斜纹（军事科技感） */
-:root[data-skin="ark"]{
-  --bg:#eeefe8; --bg-image:none;
-  --fg:#1c251f; --fg-dim:#535f55;
-  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:0px; --skin-bw:1px;
-  --shadow:0 1px 2px #222a210b,0 4px 12px #222a2108; --track:#e8ebe4;
-  --chip:#f4f5ef; --chip-border:#d1d8ce;
-  --chip-on-bg:#f4df68; --chip-on-fg:#242719;
-  --mark:#24302a; --mark-fg:#f4df68; --logo-shadow:none;
-  --input-bg:#f3f5ef; --input-border:#b9c4b9; --input-bw:1px;
-  --btn-bg:#29382f; --btn-fg:#fff; --btn-shadow:none;
-  --focus-ring:#d9bf58; --accent-line:#586c52; --chip-on-shadow:none; --danger:#d92d20; --blur:none;
-}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+__BLUE_THEME__
 /* 霓虹：深紫黑底 + 青/品红辉光 */
 :root[data-skin="neon"]{
   --bg:#07060f;
@@ -70,7 +59,7 @@
   --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
 }
 .skins{flex-wrap:wrap;justify-content:flex-end}
-/* 方舟的直角卡片：左侧亮条 + 右上角标 */
+/* 冰蓝直角卡片 */
 :root[data-skin="ark"] .card{position:relative;overflow:hidden}
 :root[data-skin="ark"] .card::before{content:"";position:absolute;left:0;top:9px;width:3px;height:22px;background:var(--fg)}
 :root[data-skin="ark"] .chip.on,:root[data-skin="ark"] .tabs .on{box-shadow:none;font-weight:700;letter-spacing:.02em;border-color:#111213}
@@ -233,8 +222,19 @@ __SITE_STYLE__
       </svg>
       <span class="pbody">
         <span class="ptitle">矩阵计算器</span>
-        <span class="pdesc">行化简、矩阵运算、方程组与特征值</span>
+        <span class="pdesc">矩阵运算、特征向量、对角化与相似判断</span>
       </span>
+      <span class="parrow" aria-hidden="true">↗</span>
+    </a>
+    <a class="pick" href="space.html">
+      <svg class="illustration" viewBox="0 0 320 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path class="axis" d="M32 86 285 104M150 112 212 24M170 112V3"/>
+        <path class="guide" d="M70 83 133 64 255 72M133 64 155 14M155 14 162 88"/>
+        <path class="soft" d="M70 83 155 14 255 72 192 106Z"/>
+        <path class="tint" d="M70 83 155 14 192 106Z"/><path d="M155 14 255 72 192 106Z"/>
+        <g class="numbers" style="font:italic 16px Cambria"><text x="59" y="97">A</text><text x="205" y="116">B</text><text x="268" y="71">C</text><text x="145" y="14">P</text></g>
+      </svg>
+      <span class="pbody"><span class="ptitle">空间几何</span><span class="pdesc">三维建模、向量、角度、距离与参数求解</span></span>
       <span class="parrow" aria-hidden="true">↗</span>
     </a>
     <a class="pick" href="transform.html">
@@ -299,7 +299,7 @@ __SITE_STYLE__
     </a>
   </main>
   <footer class="foot">
-    <span>蒲瓜的计算器 · 由 Deepseek 制作<br>计算在本机完成，不上传计算内容。页脚计数器只统计访问量。</span>
+    <span>Conium Acid 的工具箱<br>计算在本机完成，不上传计算内容。页脚计数器只统计访问量。</span>
     <span class="ver"><b>V__VERSION__</b>　更新于 __UPDATED__</span>
   </footer>
 </div>
@@ -310,7 +310,7 @@ __SITE_STYLE__
     glass: { color: "#080c18", bar: "black-translucent" },
     light: { color: "#f2f2f7", bar: "default" },
     brutal: { color: "#fdf1dd", bar: "default" },
-    ark: { color: "#1a211d", bar: "black-translucent" },
+    ark: { color: "#eaf2ff", bar: "default" },
     neon: { color: "#07060f", bar: "black-translucent" },
     mono: { color: "#000000", bar: "black-translucent" }
   };
@@ -329,7 +329,7 @@ __SITE_STYLE__
   Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
     b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
   });
-  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "light";
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
   try {
     var q = new URLSearchParams(location.search).get("skin");
     saved = q || localStorage.getItem("la-skin-v3") || "ark";

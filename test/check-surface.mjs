@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { withSurface } from "./inject-surface.mjs";
 
-const pages = ["index","algebra","transform","limits","deriv","integral","graph","stats","calculus"];
+import { registry,route,brand } from "./registry.mjs";
+const pages=Object.keys(registry);
 const skins = ["ark","brutal","glass","light","mono","neon"];
 const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
 let pass = 0, fail = 0;
@@ -11,21 +12,23 @@ function check(label, ok, note = "") {
   else { fail++; console.error("FAIL", label, note); }
 }
 for (const page of pages) {
-  const html = readFileSync(new URL("../" + page + ".html", import.meta.url), "utf8");
-  const legacy = page === "calculus";
+  const html = readFileSync(new URL("../" + route(page), import.meta.url), "utf8");
+  const section=page==="calculus"||["calculator","algebra","transform","space","limits","deriv","integral","stats","graph"].includes(page)?"计算器":registry[page][1];
+  check(page+" 品牌和标题",html.includes(brand) && html.includes("<h1>") && (page==="index"?html.includes("<h1>"+brand+"</h1>"):html.includes('class="brand-section">')&&html.split('class="brand-section">')[1].split("</span>")[0].includes(section)));
+  check(page+" 默认冰蓝配色仅一次",html.split("/* BLUE_THEME */").length===2 && html.includes("--chip-on-bg:#1859df") && html.includes("--bg:#eaf2ff"));
   check(page+" 注入幂等",withSurface(html,page) === html);
   check(page+" 无未替换的占位符",!/__([A-Z][A-Z_]+)__/.test(html));
   check(page+" 只有一份样式与动效",["SITE_STYLE","SITE_MOTION"].every(id=>html.split("/* "+id+" */").length === 2));
-  check(page+" 页头",html.split("<!-- SITE_HEAD -->").length === (legacy ? 1 : 2) && html.split('<header class="masthead">').length === 2);
+  check(page+" 页头",html.split("<!-- SITE_HEAD -->").length === 2 && html.split('<header class="masthead">').length === 2);
   const buttons = Array.from(html.matchAll(/<button data-skin-set="(\w+)"/g),m=>m[1]).sort();
-  check(page+" 外观选项",buttons.join() === (legacy ? "" : skins.join()));
+  check(page+" 外观选项",buttons.join() === skins.join());
   const css = html.split("<style>")[1].split("</style>")[0].replace(/\/\*[^]*?\*\//g,"");
   const base = Array.from(css.matchAll(/:root\[data-skin="(\w+)"\]\s*\{([^{}]*)\}/g))
     .filter(m=>m[2].includes("--bg:")).map(m=>m[1]).sort();
-  check(page+" 主题基础变量各一份",base.join() === (legacy ? "" : skins.join()),base.join());
+  check(page+" 主题基础变量各一份",base.join() === skins.join(),base.join());
   check(page+" 减少动态效果和透明度",css.includes("prefers-reduced-motion:reduce") && css.includes("prefers-reduced-transparency:reduce"));
   // 同时检查通用变量、主题补充变量，以及带 :is() 的多主题声明。内联赋值的变量由运行时管理。
-  for (const skin of legacy ? ["ark"] : skins) {
+  for (const skin of skins) {
     const effective = css.replace(/:root(?:\[data-skin=[^\]]+\]|:is\(\[data-skin=[^)]+\))\s*\{[^{}]*\}/g,block=>{
       const selector = block.split("{")[0].replace(/"/g,"");
       return selector.includes("[data-skin="+skin+"]") ? block : "";

@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#173c32">
-<title>微积分已拆成三页 · 蒲瓜的计算器</title>
+<meta name="theme-color" content="#164cbc">
+<title>微积分已拆成三页 · Conium Acid 的工具箱</title>
 <style>
 @font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
 *{box-sizing:border-box}
-:root{--bg:#e7f1ec;--fg:#172e25;--radius:0px;--card:#fff;--card-border:#bdd1c6;--card-bw:1px;--shadow:none;--chip:#f7faf8;--chip-on-bg:#f4df68;--chip-on-fg:#163826}
+__BASE_THEMES__
+button,input{font:inherit}
+button{cursor:pointer}
 body{min-height:100vh;margin:0;font-family:"Pugua Sans",system-ui,"Microsoft YaHei",sans-serif}
 body::before{position:fixed;content:"";inset:0;pointer-events:none}
 .wrap{position:relative;z-index:1}
 __SITE_STYLE__
 .wrap.site.legacy-page{max-width:1040px}
-.legacy-page .masthead{display:flex;justify-content:space-between;min-height:70px;padding:12px 20px}
-.legacy-page .masthead a{color:inherit;text-decoration:none;font-size:14px;padding-block:10px}
 .legacy-page .picks{grid-template-columns:repeat(3,minmax(0,1fr))}
 .legacy-page .routes .pick:first-child{grid-column:auto}
 .legacy-page .routes .pdesc{font-size:14px}
@@ -26,22 +26,18 @@ __SITE_STYLE__
   .legacy-page .routes .illustration{width:32%;height:auto}
   .legacy-page .routes .pbody{flex:1}
   .legacy-page .routes .pdesc{font-size:13px}
-  .legacy-page .masthead{padding:8px 14px}
-  .legacy-page .site-brand h1{font-size:18px}
 }
 </style>
 </head>
 <body>
 <div class="wrap site legacy-page">
-  <header class="masthead">
-    <div class="site-brand"><span class="logo">∫</span><h1>微积分</h1></div>
-    <a href="index.html">← 回到首页</a>
-  </header>
+  __SITE_HEAD__
   <p class="intro">微积分工具已拆成三页，请选择要使用的计算器。</p>
   <nav class="routes picks" aria-label="微积分工具">__ROUTES__</nav>
-  <footer class="foot"><span>蒲瓜的计算器 · 由 Deepseek 制作</span></footer>
+  <footer class="foot"><span>Conium Acid 的工具箱</span></footer>
 </div>
 <script>
+__THEME__
 __SITE_MOTION__
 </script>
 </body>

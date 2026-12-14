@@ -1,18 +1,36 @@
 <header class="masthead">
-    <div class="site-brand" title="__DESCRIPTION__">
+    <div class="site-brand">
       __LOGO__
-      <h1>__TITLE__</h1>
+      <h1>__PATH__</h1>
     </div>
-    <nav class="tabs" id="nav" aria-label="页面切换">__NAV__</nav>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航">__NAV__</nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory">__DIRECTORY__</div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
     <details class="appearance" id="appearance">
-      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">方舟</span></summary>
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
       <div class="skins" id="skins" role="group" aria-label="外观">
         <button data-skin-set="glass">玻璃</button>
         <button data-skin-set="light">极简</button>
         <button data-skin-set="brutal">粗野</button>
-        <button data-skin-set="ark" class="on">方舟</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
         <button data-skin-set="neon">霓虹</button>
         <button data-skin-set="mono">终端</button>
       </div>
     </details>
+    __SUBNAV__
   </header>

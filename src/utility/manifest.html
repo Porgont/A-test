@@ -1,0 +1,56 @@
+  <section class="tool-section" id="manifest">
+    <div class="unit">
+
+      <div class="panel"><h2>清单设置</h2>
+        <div class="field">
+          <label>包类型</label>
+          <div class="preset-row" id="mf-type">
+            <button class="chip is-active" type="button" data-type="resources">资源包（resources）</button>
+            <button class="chip" type="button" data-type="data">行为包 / Add-on（data）</button>
+          </div>
+        </div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>包版本</label>
+            <div class="preset-row" style="gap:6px">
+              <input type="number" id="mf-ver-major" value="1" min="0" max="99" style="width:70px">
+              <span>.</span>
+              <input type="number" id="mf-ver-minor" value="0" min="0" max="99" style="width:70px">
+              <span>.</span>
+              <input type="number" id="mf-ver-patch" value="0" min="0" max="99" style="width:70px">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>最低引擎版本 min_engine_version</label>
+            <div class="preset-row" style="gap:6px">
+              <input type="number" id="mf-eng-major" value="1" min="0" max="99" style="width:70px">
+              <span>.</span>
+              <input type="number" id="mf-eng-minor" value="18" min="0" max="99" style="width:70px">
+              <span>.</span>
+              <input type="number" id="mf-eng-patch" value="0" min="0" max="99" style="width:70px">
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="mf-run">生成 manifest</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="mf-reroll">换一对 UUID</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="mf-copy">复制 JSON</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="mf-download">下载 manifest.json</button>
+        </div>
+
+      </div>
+      <div class="panel display-area">
+        <div class="field">
+          <label for="mf-out">输出</label>
+          <textarea id="mf-out" rows="16" spellcheck="false" placeholder="点「生成 manifest」"></textarea>
+        </div>
+
+        <p class="note" id="mf-note" style="margin-top:12px">
+          生成的文件直接放在包根目录，和 textures / models 等文件夹同级；header UUID 和 module UUID 必须不同
+        </p>
+      </div>
+    </div>
+  </section>

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f2f2f7">
-<title>__PAGE_TITLE__ · 蒲瓜的计算器</title>
+<title>__PAGE_TITLE__ · Conium Acid 的工具箱</title>
 <style>
 :root{ --radius:18px; --card-bw:1px; --input-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); --danger:#ff6b6b; }
 :root[data-skin="glass"]{
@@ -42,20 +42,9 @@
   --btn-bg:#ff5c4d; --btn-fg:#141414; --btn-shadow:4px 4px 0 #141414;
   --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none; --danger:#c22f22; --ok:#141414;
 }
-/* ==================== 新增皮肤：方舟 / 霓虹 / 终端 ==================== */
-/* 方舟：深黑底、直角、1px 细亮边、亮黄点缀、轻微斜纹（军事科技感） */
-:root[data-skin="ark"]{
-  --bg:#eeefe8; --bg-image:none;
-  --fg:#1c251f; --fg-dim:#535f55;
-  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:0px; --skin-bw:1px;
-  --shadow:0 1px 2px #222a210b,0 4px 12px #222a2108; --track:#e8ebe4;
-  --chip:#f4f5ef; --chip-border:#d1d8ce;
-  --chip-on-bg:#f4df68; --chip-on-fg:#242719;
-  --mark:#24302a; --mark-fg:#f4df68; --logo-shadow:none;
-  --input-bg:#f3f5ef; --input-border:#b9c4b9; --input-bw:1px;
-  --btn-bg:#29382f; --btn-fg:#fff; --btn-shadow:none;
-  --focus-ring:#d9bf58; --accent-line:#586c52; --chip-on-shadow:none; --danger:#d92d20; --blur:none;
-}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+__BLUE_THEME__
 /* 霓虹：深紫黑底 + 青/品红辉光 */
 :root[data-skin="neon"]{
   --bg:#07060f;
@@ -78,7 +67,7 @@
   --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
 }
 .skins{flex-wrap:wrap;justify-content:flex-end}
-/* 方舟的直角卡片：左侧亮条 + 右上角标 */
+/* 冰蓝直角卡片 */
 :root[data-skin="ark"] .card{position:relative;overflow:hidden}
 :root[data-skin="ark"] .card::before{content:"";position:absolute;left:0;top:9px;width:3px;height:22px;background:var(--fg)}
 :root[data-skin="ark"] .chip.on,:root[data-skin="ark"] .tabs .on{box-shadow:none;font-weight:700;letter-spacing:.02em;border-color:#111213}
@@ -293,6 +282,8 @@ __CALC_ENGINE__
   };
   var NAV = [
     { id: "home", label: "首页", href: "index.html" },
+    { id: "calculator", label: "计算", href: "calculator.html" },
+    { id: "space", label: "几何", href: "space.html" },
     { id: "algebra", label: "矩阵", href: "algebra.html" },
     { id: "transform", label: "变换", href: "transform.html" },
     { id: "limits", label: "极限", href: "limits.html" },
@@ -329,8 +320,7 @@ __CALC_ENGINE__
   }
   function renderChrome(){
     var p = PAGES[PAGE_ID];
-    document.title = p.title + " · 蒲瓜的计算器";
-    el("nav").innerHTML = navHTML();
+    document.title = p.title + " · Conium Acid 的工具箱";
     el("nav2").innerHTML = navHTML();
     if (isIntegral) return;
     var buttons = "";
@@ -938,7 +928,7 @@ __INTEGRAL_UI__
     glass: { color: "#080c18", bar: "black-translucent" },
     light: { color: "#f2f2f7", bar: "default" },
     brutal: { color: "#fdf1dd", bar: "default" },
-    ark: { color: "#1a211d", bar: "black-translucent" },
+    ark: { color: "#eaf2ff", bar: "default" },
     neon: { color: "#07060f", bar: "black-translucent" },
     mono: { color: "#000000", bar: "black-translucent" }
   };
@@ -962,7 +952,7 @@ __INTEGRAL_UI__
   window.addEventListener("resize", plotDraw);
 
   /* ---------- 启动 ---------- */
-  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "light";
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
   try {
     var q = new URLSearchParams(location.search).get("skin");
     saved = q || localStorage.getItem("la-skin-v3") || "ark";

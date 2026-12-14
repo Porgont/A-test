@@ -115,6 +115,9 @@ const links = ["limits","deriv","integral"].map(id => {
   if (start < 0 || end < start) throw Error("旧页面缺失链接 " + id);
   return home.slice(start,end+4);
 });
-const notice = withSurface(source("calculus-legacy.html").replace("__ROUTES__",links.join("\n")), "calculus") + "\n";
+const notice = withSurface(source("calculus-legacy.html")
+  .replace("__BASE_THEMES__",()=>home.split("<style>")[1].split(".skins{flex-wrap:")[0])
+  .replace("__THEME__",()=>home.split("<script>")[1].split("__SITE_MOTION__")[0])
+  .replace("__ROUTES__",links.join("\n")), "calculus") + "\n";
 writeFileSync(join(root, "calculus.html"), notice);
 console.log("wrote calculus.html   (旧地址指路页)");

@@ -10,13 +10,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SUITES = [
   ["线代引擎", "engine.test.mjs"],
   ["矩阵页", "check-ui.mjs"],
+  ["矩阵特征与相似", "check-spectrum.mjs"],
+  ["空间几何与求参", "check-space.mjs"],
+  ["工具箱与日常工具", "check-tools.mjs"],
   ["变换页", "check-transform.mjs"],
   ["微积分引擎", "calculus.test.mjs"],
   ["微积分冒烟", "smoke-calculus.mjs"],
   ["极限/微分/积分三页", "check-calculus.mjs"],
   ["函数图像页", "check-graph.mjs"],
   ["概率分布列页", "check-stats.mjs"],
-  ["首页", "check-home.mjs"],
+  ["数学计算器入口", "check-home.mjs"],
   ["全站外观与动效", "check-surface.mjs"],
   ["编码守卫", "check-encoding.mjs"],
 ];

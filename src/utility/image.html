@@ -1,0 +1,138 @@
+  <section class="tool-section">
+    <div class="unit">
+      <div class="tool">
+
+        <div class="tool-col">
+          <div class="panel">
+            <h3><span class="step-id">1</span>选择图片</h3>
+
+            <label class="dropzone" id="dropzone" for="file-input" tabindex="0">
+              <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+              <b>选择图片或拖放到这里</b>
+              <span>支持 JPG / PNG / WebP，可以多选</span>
+              <input type="file" id="file-input" accept="image/*" multiple hidden>
+            </label>
+
+            <div class="file-list" id="file-list" hidden></div>
+          </div>
+
+          <div class="panel">
+            <h3><span class="step-id">2</span>分辨率上限</h3>
+
+            <div class="preset-row">
+              <button class="chip" type="button" data-preset="1000x4000">1000 × 4000</button>
+              <button class="chip" type="button" data-preset="4000x1000">4000 × 1000</button>
+              <button class="chip is-active" type="button" data-preset="2048x2048">2048 × 2048</button>
+              <button class="chip" type="button" data-preset="1920x1080">1920 × 1080</button>
+              <button class="chip" type="button" data-preset="1000x1000">1000 × 1000</button>
+              <button class="chip" type="button" data-preset="unlimited">无限制</button>
+            </div>
+
+            <div class="size-row">
+              <div class="field">
+                <label for="max-w">最大宽度</label>
+                <input type="number" id="max-w" value="2048" min="16" max="20000" step="1">
+              </div>
+              <button class="swap-btn" type="button" id="swap-wh"
+                      title="对调宽高" aria-label="对调宽高">⇄</button>
+              <div class="field">
+                <label for="max-h">最大高度</label>
+                <input type="number" id="max-h" value="2048" min="16" max="20000" step="1">
+              </div>
+            </div>
+
+            <p class="note" id="fit-note">
+              图片保持原始比例，只缩小，不放大
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3><span class="step-id">3</span>输出格式</h3>
+
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-format="image/jpeg">JPG（体积小）</button>
+              <button class="chip" type="button" data-format="image/png">PNG（无损）</button>
+              <button class="chip" type="button" data-format="image/webp">WebP（最小）</button>
+            </div>
+
+            <div class="field" id="quality-field" style="margin-top:16px">
+              <label for="quality">JPG / WebP 画质：<b id="quality-value">92</b>
+                <span class="hint">数字越小体积越小</span>
+              </label>
+              <input type="range" id="quality" min="40" max="100" value="92" step="1">
+            </div>
+
+            <div class="btn-row" style="margin-top:20px">
+              <button class="btn" type="button" id="run-btn" disabled>开始处理</button>
+              <button class="btn btn--ghost" type="button" id="clear-btn" disabled>清空</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin-top:0">透明背景转白底</h3>
+            <p class="note" style="margin:6px 0 12px">
+              给透明背景的图片垫上白底，输出格式与原图一致（PNG→PNG、WebP→WebP），JPG 没有透明通道不受影响
+            </p>
+
+            <label class="dropzone" id="whitebg-dropzone" for="whitebg-input" tabindex="0">
+              <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+              <b>选择透明背景图片或拖放到这里</b>
+              <span>支持 PNG / WebP，一次一张</span>
+              <input type="file" id="whitebg-input" accept="image/*" hidden>
+            </label>
+
+            <div class="file-list" id="whitebg-file" hidden></div>
+
+            <div class="btn-row" style="margin-top:16px">
+              <button class="btn" type="button" id="whitebg-run" disabled>加白底</button>
+            </div>
+
+            <div class="form-status" id="whitebg-status" hidden role="status" aria-live="polite"></div>
+            <div class="btn-row" id="whitebg-result" hidden style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <div class="tool-col">
+          <div class="panel preview-panel">
+            <h3><span class="step-id">4</span>结果</h3>
+
+            <div class="preview-empty" id="preview-empty">
+              <span aria-hidden="true" class="blank-illustration">__BLANK_ICON__</span>
+              <p>处理后可预览图片，对比尺寸和文件大小。</p>
+            </div>
+
+            <div class="preview-wrap" id="preview-wrap" hidden>
+              <div class="preview-box">
+                <img id="preview-img" alt="处理后的预览">
+              </div>
+              <dl class="stat-list" id="stat-list"></dl>
+              <div class="btn-row">
+                <a class="btn" id="download-link" download>下载结果</a>
+                <button class="btn btn--ghost" type="button" id="download-all" hidden>打包下载全部</button>
+              </div>
+            </div>
+
+            <div class="form-status" id="tool-status" hidden role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="callout">
+
+            <div>
+              <b>本地处理：</b>图片不上传，处理过程在你的浏览器内完成。
+              处理长图时页面可能短暂卡顿。
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin-top:0">使用提示</h3>
+            <ul style="color:var(--text-dim);font-size:14px;margin-bottom:0">
+              <li>原图在范围内时，像素尺寸保持不变</li>
+              <li>竖长图可选 1000 × 4000；横图用 4000 × 1000；正方形用 2048 × 2048</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>

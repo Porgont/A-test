@@ -1,0 +1,2385 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="ark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ff">
+<title>空间几何 · Conium Acid 的工具箱</title>
+<style>
+@font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
+
+:root{ --radius:18px; --card-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); }
+:root[data-skin="glass"]{
+  --bg:#080c18;
+  --bg-image:radial-gradient(880px 520px at 10% -10%, rgba(94,234,212,.20), transparent 62%), radial-gradient(820px 520px at 102% 2%, rgba(129,140,248,.26), transparent 64%), radial-gradient(700px 460px at 50% 112%, rgba(236,72,153,.14), transparent 62%);
+  --fg:#e9efff; --fg-dim:rgba(233,239,255,.52);
+  --card:rgba(255,255,255,.055); --card-border:rgba(255,255,255,.13);
+  --blur:blur(18px); --shadow:0 12px 34px rgba(0,0,0,.34);
+  --chip:rgba(255,255,255,.06); --chip-border:rgba(255,255,255,.12);
+  --chip-on-bg:linear-gradient(135deg,#5eead4,#818cf8); --chip-on-fg:#08101f;
+  --mark:linear-gradient(135deg,#5eead4,#818cf8); --mark-fg:#08101f; --logo-shadow:0 6px 18px rgba(129,140,248,.35);
+}
+:root[data-skin="light"]{
+  --bg:#f2f2f7; --bg-image:none; --fg:#101014; --fg-dim:#8a8a92;
+  --card:#ffffff; --card-border:rgba(0,0,0,.06); --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
+  --track:#e6e6ec; --chip:#ececf1; --chip-border:transparent;
+  --chip-on-bg:#0a84ff; --chip-on-fg:#ffffff;
+  --mark:linear-gradient(135deg,#0a84ff,#5e5ce6); --mark-fg:#ffffff; --logo-shadow:0 6px 16px rgba(10,132,255,.30);
+}
+:root[data-skin="brutal"]{
+  --bg:#fdf1dd; --bg-image:none; --fg:#141414; --fg-dim:#6f6656;
+  --card:#fffdf8; --card-border:#141414; --card-bw:2px; --radius:14px; --skin-bw:2px;
+  --shadow:6px 6px 0 #141414; --track:#fffdf8;
+  --chip:#ffffff; --chip-border:#141414;
+  --chip-on-bg:#ffd23f; --chip-on-fg:#141414;
+  --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none;
+}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+/* BLUE_THEME */
+:root[data-skin="ark"]{
+  --bg:#eaf2ff;--bg-image:none;--fg:#102448;--fg-dim:#445b80;
+  --card:#fbfdff;--card-border:#c3d6f3;--card-bw:1px;--radius:0px;--skin-bw:1px;
+  --shadow:0 10px 28px -14px #1a4d9d29;--track:#dce9ff;
+  --chip:#f4f8ff;--chip-border:#c4d7f5;
+  --chip-on-bg:#1859df;--chip-on-fg:#fff;--chip-on-shadow:0 2px 6px #164bcb25;
+  --mark:#1859df;--mark-fg:#fff;--logo-shadow:none;
+  --input-bg:#f9fbff;--input-border:#b3c9ef;--input-bw:1px;
+  --btn-bg:#1859df;--btn-fg:#fff;--btn-shadow:0 6px 15px -5px #155ce753;
+  --focus-ring:#1860ff40;--accent-line:#1859df;--danger:#b32335;--blur:none;
+}
+/* /BLUE_THEME */
+/* 霓虹：深紫黑底 + 青/品红辉光 */
+:root[data-skin="neon"]{
+  --bg:#07060f;
+  --bg-image:radial-gradient(1100px 560px at 18% -8%, rgba(0,229,255,.12), transparent 62%), radial-gradient(900px 500px at 100% 0%, rgba(255,62,165,.10), transparent 58%);
+  --fg:#eaf7ff; --fg-dim:#8ea6c8;
+  --card:rgba(18,13,34,.86); --card-border:#312a63; --card-bw:1px; --radius:16px; --skin-bw:1px;
+  --shadow:0 0 26px rgba(0,229,255,.10); --track:#0d0a1c;
+  --chip:rgba(24,18,44,.85); --chip-border:#3a3170;
+  --chip-on-bg:#00e5ff; --chip-on-fg:#04060f;
+  --mark:#00e5ff; --mark-fg:#04060f; --logo-shadow:0 0 18px rgba(0,229,255,.45);
+}
+/* 终端：纯黑 + 绿字 + 等宽 + 扫描线 */
+:root[data-skin="mono"]{
+  --bg:#000000; --bg-image:repeating-linear-gradient(0deg, rgba(57,255,138,.05) 0 1px, transparent 1px 3px);
+  --fg:#39ff8a; --fg-dim:#1f8a4c;
+  --card:#050805; --card-border:#1f6b3d; --card-bw:1px; --radius:0px; --skin-bw:1px;
+  --shadow:none; --track:#020402;
+  --chip:#040a06; --chip-border:#1f6b3d;
+  --chip-on-bg:#39ff8a; --chip-on-fg:#000000;
+  --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
+}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.6 "Pugua Sans","Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:var(--bg-image)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:var(--ink)}
+.wrap.site{position:relative;z-index:1}
+:root[data-skin=mono] body{font-family:Consolas,"Microsoft YaHei",monospace}
+/* SITE_STYLE */
+/* 共用页头与磨砂层。先定义不透明背景，支持背景模糊的浏览器再启用半透明材质。 */
+:root{
+  --flow:cubic-bezier(.2,.8,.2,1);
+  --gutter:clamp(14px,1.45vw,22px);
+  --inset:clamp(18px,1.75vw,26px);
+  --control-radius:min(8px,var(--radius,0px));
+  --ink:var(--fg);
+  --danger:#ac2436;
+  --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
+  --line:var(--card-border);
+  --sheet:var(--card);
+  --bar:var(--card);
+  --bar-fg:var(--fg);
+  --bar-active:var(--fg);
+  --btn-bg:var(--chip-on-bg);
+  --btn-fg:var(--chip-on-fg);
+  --btn-shadow:none;
+  --menu:var(--bg);
+  --panel-shadow:var(--shadow);
+  --surface-blur:none;
+  --bar-blur:none;
+  --paper:var(--input-bg,var(--chip));
+  --edge:var(--input-border,var(--card-border));
+  --focus:var(--fg);
+}
+:root[data-skin=ark] {
+  --ink:#1152ce;--muted:#405878;--fg-dim:#405878;
+  --line:#90afe04d;--bar:#f6fbff;--bar-fg:#152d56;--bar-active:#144fd3;
+  --sheet:#f8fbff;--menu:#f6faff;--paper:#f9fbff;--edge:#a7c1e6;--focus:#1259dc;
+  --panel-shadow:inset 0 1px #fff,0 1px 3px #1a4c9607,0 14px 42px -23px #154d9f42;
+  --bg-image:
+    radial-gradient(ellipse 46% 72% at 90% 5%,#98cffff0,transparent 78%),
+    radial-gradient(ellipse 60% 80% at -12% 15%,#a1bcffda,transparent 77%),
+    radial-gradient(ellipse 50% 65% at 63% 114%,#afbcffab,transparent 80%),
+    linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
+}
+:root[data-skin=ark] body{background:#eaf2ff;color:#102448}
+:root[data-skin=ark] body::before{background-image:var(--bg-image)}
+:root[data-skin=ark] body::after{
+  content:"";position:fixed;inset:-6%;pointer-events:none;filter:blur(37px);opacity:.76;
+  background:radial-gradient(ellipse 26% 42% at 27% 53%,#639aff87,transparent 84%),
+    radial-gradient(ellipse 24% 45% at 101% 58%,#6fe5ff8c,transparent 84%),
+    linear-gradient(128deg,transparent 46%,#fff9 47%,#ffffff2b 53%,transparent 56%);
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]){--danger:#ff9caf}
+:root[data-skin=glass] {
+  --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
+  --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
+  --panel-shadow:inset 0 1px 0 #ffffff20,0 14px 30px -16px #01061775;
+}
+:root[data-skin=light] {--fg-dim:#545864;--ink:#045dc0;--focus:#005fc5;--sheet:#fff;--bar:#fff;--edge:#c5c9d1}
+:root[data-skin=brutal]{--ink:#191919;--fg-dim:#50483b}
+:root[data-skin=neon]{--ink:#12e7fb;--fg-dim:#c8bce2;--focus:#32f8ff;--menu:#130f22}
+:root[data-skin=mono]{--ink:var(--fg);--fg-dim:#57d98d;--menu:#061009}
+:root:is([data-skin=neon],[data-skin=mono]){
+  --accent-line:var(--chip-on-bg);--focus-ring:color-mix(in srgb,var(--ink) 32%,transparent);
+  --input-bg:var(--chip);--input-border:var(--chip-border);--chip-on-shadow:none;
+}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
+    --surface-blur:blur(26px) saturate(148%);
+    --bar-blur:blur(32px) saturate(165%);
+  }
+  :root[data-skin=ark] {
+    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
+    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
+    --menu:#f9fcffbc;
+  }
+  :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
+  :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
+  :root[data-skin=neon]{--bar:#100d20db;--bar-blur:blur(20px) saturate(140%)}
+}
+html{scroll-padding-top:102px}
+body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
+.wrap.site:not(.hitcounter){
+  max-width:1296px;width:100%;display:flex;flex-direction:column;align-items:stretch;
+  margin:0 auto;gap:var(--gutter);isolation:isolate;
+}
+.site :where(button,summary,a,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.site :where(button,summary){cursor:pointer;touch-action:manipulation}
+.site :where(button:disabled){cursor:default;opacity:.52}
+.site :where(.card,.pick){min-width:0}
+.site .card,.site .pick{
+  background:var(--sheet);border:var(--card-bw,1px) solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--panel-shadow);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .site .card::before{display:none}
+:root[data-skin=ark] .site :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad,.fxin,.geo,.tools button,.sym,.run,.runbtn,.kbox,.stepbox,.dim,.grid,.res,.chips){border-radius:0}
+.site .workspace .card,.site .card{padding:var(--inset);min-width:0}
+.site .workspace,.site .workspace-column{display:grid;gap:var(--gutter);align-items:start;min-width:0}
+.site .workspace{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.site .workspace-column{grid-template-columns:minmax(0,1fr)}
+.site :where(.rtitle,h2){font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.site .foot{
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px 16px;
+  color:var(--muted);text-align:left;margin:0;font-size:12px;line-height:1.65;letter-spacing:0;
+}
+.site .foot>span:last-child{text-align:right}
+.site .foot .credit{white-space:nowrap}
+.hitcounter{opacity:.76}
+.site .masthead{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(480px,3.4fr) minmax(max-content,1fr);
+  gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
+  color:var(--bar-fg);border-radius:var(--radius);
+}
+.site .masthead::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #1e56a62c,inset 0 1px #ffffff32;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+}
+:root[data-skin=ark] .site .masthead::before{border-color:#ffffffbd}
+.site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site:is(.portal-page,.utility-page){--tabs:9}
+.site .tool-icon{display:block;width:24px;height:24px;flex:none}
+.site .logo .tool-icon{width:66%;height:66%}
+.site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-skin=ark] .site :is(.card,.pick){border-color:#ffffffa8}
+:root[data-skin=ark] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
+:root[data-skin=ark] .site .masthead #nav>.on::after{background:#2260eb}
+:root[data-skin=ark] .site .site-brand .logo{background:linear-gradient(132deg,#367df5,#1443c2);box-shadow:inset 0 1px #fff5,0 4px 10px -4px #1058e894;color:white}
+.site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.site .site-brand .logo{
+  display:grid;place-items:center;flex:none;width:36px;height:36px;
+  margin:0;background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:0;
+  border-radius:var(--control-radius);font:italic 26px/1 "Cambria Math",Cambria,Georgia,serif;
+}
+.site:is(.limits-page,.deriv-page) .logo{font-size:17px}
+.site nav.tabs{
+  display:grid;position:static;grid-template-columns:repeat(var(--tabs,10),minmax(0,1fr));gap:0;
+  border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.site nav.tabs::after,.site nav.tabs .tag{display:none}
+.site nav.tabs>:is(a,.on){
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;white-space:nowrap;
+  border-radius:0;border:0;background:none;color:var(--muted);box-shadow:none;text-shadow:none;
+  font-size:14px;line-height:1.4;font-weight:500;position:relative;text-decoration:none;
+}
+.site nav.tabs>.on{font-weight:700;color:var(--fg)}
+.site .masthead #nav>:is(a,.on){min-height:66px;color:inherit}
+.site .masthead #nav>.on{color:var(--bar-active)}
+.site .masthead #nav>.on::after{
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;transform-origin:center;
+}
+.site .masthead :is(a,summary):focus-visible{outline-color:var(--bar-active);outline-offset:-4px}
+.site>nav.tabs{border-top:1px solid var(--line);padding-top:6px}
+.site>nav.tabs>:is(a,.on){font-size:13px}
+.site summary{display:flex;align-items:center;gap:10px;list-style:none;font-weight:600;line-height:1.45}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{
+  content:"";width:7px;height:7px;flex:none;margin:0 4px 3px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
+.appearance{position:relative;justify-self:end}
+.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
+.swatch{width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.site .appearance .skins{
+  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
+  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
+  border-radius:var(--control-radius);border:1px solid var(--line);
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
+  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
+}
+.site .appearance .skins button{
+  display:flex;gap:11px;align-items:center;justify-content:start;
+  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
+  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
+}
+.site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
+.site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
+.site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#1256ef 50%,#badcff 50%)}
+.site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
+.site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
+.site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
+.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
+.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
+.site .appearance .skins button:focus-visible{outline-offset:-3px}
+.site :is(.run,.runbtn){
+  font-size:16px;letter-spacing:.06em;min-height:50px;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:linear-gradient(108deg,#185cde,#204fd2);color:#fff;border:1px solid #1a51d5;box-shadow:inset 0 1px #ffffff30,0 7px 16px -6px #1b5adc59}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#1046bc}
+.site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
+@media(hover:hover){
+  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
+  .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
+}
+@media(max-width:1080px){
+  :root{--inset:18px}
+  .site .masthead{grid-template-columns:max-content 1fr max-content;gap:16px;padding-inline:16px}
+  .site .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media(max-width:850px){
+  html{scroll-padding-top:124px}
+  .wrap.site:not(.home-page):not(.hitcounter){max-width:700px}
+  .site .workspace{grid-template-columns:minmax(0,1fr)}
+  .site .masthead{grid-template-columns:1fr auto;gap:0 14px;padding:6px 15px 0}
+  .site-brand{gap:10px}
+  .site-brand h1{font-size:20px}
+  .site .site-brand .logo{width:32px;height:32px;font-size:24px}
+  .site:is(.limits-page,.deriv-page) .site-brand .logo{font-size:15px}
+  .site .masthead #nav{grid-column:1/-1;grid-row:2;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:44px;font-size:14px}
+  .site .foot{flex-direction:column}
+  .site .foot>span:last-child{text-align:left}
+}
+@media(max-width:560px){
+  :root{--gutter:11px;--inset:15px}
+  body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left))}
+  .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
+  .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .appearance summary{padding:0 1px;gap:8px}
+  .site .foot{font-size:12px}
+}
+@media(max-width:355px){
+  .site-brand h1{font-size:17px}
+  .site .masthead #nav>:is(a,.on),.site>nav.tabs>:is(a,.on){font-size:12px}
+}
+@media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light],[data-skin=neon]){
+    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
+    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+  }
+  body::before,body::after{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
+  @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
+  @keyframes settle{from{opacity:0;transform:translateY(11px)}}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
+  @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
+  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
+  .switching-skin .site *{transition:none!important}
+  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
+  .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  ::view-transition-old(root){animation:page-leave 155ms ease both}
+  ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
+  ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
+  /* 常驻的过渡名称会隔开背景与磨砂层，只有在导航截图期间才单独捕获页头。 */
+  .site.capturing-nav .masthead{view-transition-name:site-head}
+  .site.capturing-nav .masthead #nav>.on::after{view-transition-name:site-marker}
+  .site :is(button,summary,a,input,select),.site .pick .parrow,.site summary::after{
+    transition:background-color 180ms ease,color 160ms ease,border-color 190ms ease,box-shadow 230ms var(--flow),transform 210ms var(--flow),filter 170ms ease;
+  }
+  .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
+  .site :is(.st,.sym,.kk):active{transform:scale(.92)}
+  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
+  .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
+  .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
+  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
+  .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
+  .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(2){--enter-delay:95ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(3){--enter-delay:135ms}
+  .site .output-column>.card:nth-child(2){--enter-delay:140ms}
+  .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
+  @supports (interpolate-size:allow-keywords){
+    .site details:not(.appearance,.catalog)::details-content{
+      interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+      transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
+    }
+    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
+}
+.wrap.space-page.site:not(.hitcounter){max-width:1520px}
+.space-page .space-workspace{
+  display:grid;align-items:start;gap:var(--gutter);min-width:0;
+  grid-template-columns:minmax(292px,.86fr) minmax(0,1.55fr) minmax(320px,1fr)
+}
+.space-page .geo-sections{display:none}
+.space-page .select-field .pick-plot,.space-page .quick-field .quick-pick{min-height:30px;font-size:12px;color:var(--ink);background:none;border-color:var(--line);padding:4px}
+.space-page .select-field .pick-plot{white-space:nowrap;min-width:38px}
+.space-page .quick-field{margin:5px 44px 6px 68px}
+.space-page .quick-field .quick-pick{padding:2px 4px;min-height:27px;text-align:center;color:var(--muted)}
+.space-page .select-field .pick-plot[aria-pressed=true],.space-page #solveReport [aria-pressed=true]{background:var(--btn-bg);color:var(--btn-fg)}
+.space-page .space-workspace #pickStatus{width:100%;padding:3px;min-height:36px;margin-top:8px;color:var(--ink);font-size:13px}
+.space-page #modelMessage:not(:empty){color:var(--ink)}
+.space-page .space-workspace [hidden]{display:none!important}
+.space-page :is(.model-card,.relation-card,.visual-card,.parameter-card){min-width:0;overflow-wrap:anywhere;padding:clamp(15px,1.35vw,22px)}
+.space-center{display:grid;gap:var(--gutter);grid-template-columns:minmax(0,1fr);position:sticky;top:var(--sticky-top,134px);min-width:0}
+.space-page .geo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin-bottom:12px;flex-wrap:wrap}
+.space-page :is(h2,h3){font-size:17px;letter-spacing:0;line-height:1.4;margin:0;font-weight:650}
+.space-page h3{font-size:15px}
+.space-page :is(input:not([type=range]),select,button:not([data-skin-set])){
+  border:1px solid var(--edge);color:var(--fg);background:var(--paper);min-width:0;
+  min-height:38px;border-radius:var(--control-radius);font-size:14px;padding:6px 9px;line-height:1.45
+}
+.space-page .space-workspace :is(input,select){width:100%;max-width:100%;font-variant-numeric:tabular-nums}
+.space-page .space-workspace select{cursor:pointer}
+.space-page .space-workspace option{background:var(--bg);color:var(--fg)}
+.space-page .space-workspace .geo-head select{width:auto;max-width:100%;font-size:13px}
+.space-page .geo-tip{font-size:13px;color:var(--muted);line-height:1.65;margin:7px 0 0}
+.space-page .geo-head .geo-tip{margin:0}
+.coord-scroll{max-height:390px;overflow:auto;margin:12px -3px 8px;padding:3px}
+.coord-row{display:grid;grid-template-columns:35px repeat(3,minmax(0,1fr)) 28px;align-items:center;gap:5px;text-align:center}
+.coord-row+.coord-row{margin-top:5px}
+.coord-head{font-size:13px;color:var(--muted);margin-bottom:7px}
+.space-page .coord-row input:not([type=range]){text-align:center;padding-inline:2px;font:16px/1.25 Cambria,"Cambria Math",serif}
+.space-page .coord-row .coord-name{color:var(--ink);font-weight:600;background:transparent;border-color:transparent}
+.space-page .coord-row .coord-name:focus{background:var(--paper)}
+.space-page .coord-row .remove-point{font-size:18px;background:none;color:var(--muted);padding:2px;border:none}
+.space-page .coord-row .remove-point:hover{color:var(--danger);background:#ff556619}
+.space-page .space-workspace [aria-invalid=true]{outline:2px solid var(--danger);outline-offset:-2px}
+.space-page .sub-action{width:100%;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent);border-color:color-mix(in srgb,var(--ink) 19%,transparent);min-height:41px}
+.space-page #connectBox{padding-top:16px;border-top:1px solid var(--line);margin-top:18px}
+.space-page #connectAdd{margin-block:10px;background:var(--btn-bg);color:var(--btn-fg)}
+.space-page .point-select,.parameter-row,.space-page #scaleRow,.space-page .select-field{display:flex;gap:6px;align-items:center;min-width:0}
+.space-page .point-select{flex:1}
+.space-page .point-select>select{flex:1;min-width:0;padding-inline:4px;text-align:center}
+.space-page .select-field{margin-top:9px}
+.space-page .select-field>span,.space-page .geo-label,.space-page #scaleRow{font-size:13px;color:var(--muted);line-height:1.6}
+.space-page .geo-label{display:block;margin-bottom:6px}
+.space-page .select-field>span{flex:0 0 62px}
+.space-page .space-workspace #relation{font-size:15px;font-weight:600;min-height:44px}
+.space-page #scaleRow{margin-top:12px}
+.space-page #scaleRow span{flex:1}
+.space-page #scaleRow input{width:100px;text-align:center}
+.space-page .geo-warning{color:var(--danger);font-size:14px;line-height:1.65;margin:8px 0}
+.space-page .geo-warning:empty{display:none}
+.space-page .space-workspace summary{min-height:44px;font-weight:600;justify-content:space-between;cursor:pointer;font-size:15px}
+.space-page .space-workspace details{margin-top:12px;border-top:1px solid var(--line)}
+.space-page #shapeItems{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.space-page #shapeItems button{font-size:13px;min-height:33px;padding:4px 7px}
+.space-page .view-actions{display:flex;gap:5px}
+.space-page .view-actions button{font-size:13px;padding-inline:8px;min-height:34px;color:var(--muted);background:none;border-color:var(--line)}
+.space-page .view-actions button[aria-pressed=true]{color:var(--ink);border-color:var(--edge)}
+.space-drawing{position:relative;overflow:hidden;border:1px solid var(--line);background:linear-gradient(146deg,color-mix(in srgb,var(--ink) 4%,transparent),color-mix(in srgb,var(--paper) 76%,transparent))}
+#spacePlot{width:100%;height:clamp(338px,48vh,585px);display:block;touch-action:none;cursor:grab}
+#spacePlot.drag{cursor:grabbing}
+#spacePlot:focus-visible{outline-offset:-3px}
+.view-zoom{position:absolute;display:grid;gap:4px;right:10px;bottom:10px}
+.space-page .view-zoom button{font-size:19px;line-height:1;width:36px;min-height:36px;padding:0;color:var(--ink);background:var(--sheet);backdrop-filter:var(--surface-blur)}
+.space-legend{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:12px;color:var(--muted)}
+.space-legend>span{display:flex;gap:7px;align-items:center}
+.space-legend i{display:inline-block;width:15px;height:3px}
+.space-legend .surface i{height:10px;opacity:.78}
+.parameter-row{gap:12px;margin:6px 0}
+.parameter-row>span{color:var(--ink);font:italic 21px Cambria,serif;min-width:16px}
+.space-page .parameter-row input[type=range]{flex:1;min-width:40px;accent-color:var(--ink);min-height:35px}
+.space-page .parameter-row input[type=number]{width:82px}
+.space-page .parameter-card .geo-head{margin:0 0 4px;min-height:27px}
+.space-page .parameter-card .solve-fields,.solve-range{display:grid;grid-template-columns:minmax(60px,.65fr) minmax(0,1.42fr) minmax(0,1fr);align-items:end;gap:8px;font-size:13px;color:var(--muted);margin-bottom:9px}
+.space-page .solve-range{grid-template-columns:repeat(3,minmax(0,1fr))}
+.space-page :is(.solve-range,.solve-fields) :is(input,select){display:block;margin-top:4px}
+.space-page #solveButton{background:var(--btn-bg);color:var(--btn-fg);border-color:transparent;font-weight:600}
+#solveReport{font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+#solveReport button{margin:9px 6px 0 0;color:var(--ink)}
+#spaceAnswer{border-top:1px solid var(--line);padding-top:16px;margin-top:17px}
+#spaceAnswer strong{display:block;font-size:21px;line-height:1.48;color:var(--ink);font-weight:650}
+#spaceAnswer p{margin:5px 0 0;font-size:14px}
+.space-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}
+.space-stats>div{border:1px solid var(--line);background:color-mix(in srgb,var(--paper) 73%,transparent);padding:9px 11px}
+.space-stats>div.wide{grid-column:1/-1}
+.space-stats dt{font-size:12px;color:var(--muted)}
+.space-stats dd{font:18px/1.4 Cambria,"Cambria Math",serif;margin:3px 0 0;overflow-wrap:anywhere}
+#stepList{list-style:none;padding:0;margin:0;counter-reset:step}
+#stepList li{counter-increment:step;position:relative;padding:12px 0 12px 30px;font-size:13px;color:var(--muted);line-height:1.75}
+#stepList li+li{border-top:1px solid var(--line)}
+#stepList b{display:block;font-weight:600;color:var(--fg);font-size:14px;margin-bottom:4px}
+#stepList li::before{content:counter(step);position:absolute;left:0;top:13px;display:grid;place-items:center;width:20px;height:20px;color:var(--ink);font:600 12px system-ui;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+@media(min-width:1101px){
+  .space-page .model-card{position:sticky;top:var(--sticky-top,134px)}
+  .space-page .model-card:has(details[open]),.space-page .space-center:has(details[open]){position:static}
+}
+@media(max-width:1100px){
+  .space-page .space-workspace{grid-template-columns:minmax(285px,.9fr) minmax(0,1.3fr)}
+  .space-center{position:static;grid-area:1/2}
+  .space-page .relation-card{grid-column:1/-1}
+  .space-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .space-stats>div.wide{grid-column:span 2}
+}
+@media(max-width:850px){
+  .space-page .space-workspace{display:flex;flex-direction:column;align-items:stretch}
+  .space-page .geo-sections{display:flex;gap:5px;justify-content:space-between;order:-3;position:static;padding:5px;z-index:3;background:var(--sheet);backdrop-filter:var(--surface-blur);border:1px solid var(--edge)}
+  .space-page .geo-sections a{flex:1;font-size:14px;text-align:center;text-decoration:none;padding:8px 3px}
+  .space-page .space-workspace section{scroll-margin-top:0}
+  .space-center{order:-2}
+  .relation-card{order:-1}
+  .space-page .space-workspace :is(select,input:not([type=range]),button:not([data-skin-set])){min-height:42px}
+  #spacePlot{height:clamp(256px,73vw,408px)}
+  .space-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .space-page :is(.model-card,.relation-card,.visual-card,.parameter-card){padding:13px}
+  .space-page .space-workspace input:not([type=range]){font-size:16px}
+  .space-page .geo-head{margin-bottom:9px}
+  .space-page .geo-tip{font-size:12px}
+  .space-page .view-zoom button{width:36px}
+  .space-page .geo-head h2{font-size:16px}
+  .space-page .view-actions button{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .space-page:not(.is-navigation) .space-workspace .card{animation:settle .34s var(--flow) backwards}
+  .space-page .space-workspace .model-card{animation-delay:45ms}
+  .space-page .space-workspace .relation-card{animation-delay:85ms}
+  .space-page .space-workspace .parameter-card{animation-delay:110ms}
+  .space-page #selectors .select-field,.space-page #solveReport button{animation:form-in .24s var(--flow)}
+}
+/* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
+.site .masthead{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+  gap:0 clamp(8px,1.2vw,20px);
+}
+/* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
+.site .masthead nav.tabs{z-index:auto}
+.site .masthead #nav{--tabs:9}
+.site .masthead #nav>:is(a,.on){min-height:62px}
+.site .masthead .site-brand{gap:10px}
+.site .masthead .site-brand a{color:inherit;text-decoration:none}
+.site .masthead .brand-link{display:block;flex:none}
+.site .site-brand h1{font-size:clamp(17px,1.38vw,21px);letter-spacing:-.018em;line-height:1.35;margin:0}
+.site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
+.site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
+.site .site-brand .brand-section{font-weight:680}
+.site .masthead .appearance{margin-left:1px;z-index:3}
+.site .masthead .appearance summary{gap:7px;padding-inline:0}
+.site .masthead #nav>.on{font-weight:680}
+.site .math-nav{
+  --tabs:9;
+  grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
+  margin:0;align-items:center;min-height:46px;
+}
+.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
+.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
+.site .math-nav>.on::after{
+  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+}
+.site .math-nav .short{display:none}
+.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
+.site .catalog>summary{
+  padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--bar-fg) 18%,transparent);border-radius:var(--control-radius);
+  font-size:14px;color:inherit;font-weight:560;
+}
+.site .catalog>summary svg{width:17px;height:17px;flex:none}
+.site .catalog>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .catalog[open]>summary{background:color-mix(in srgb,var(--bar-active) 10%,transparent);border-color:var(--bar-active);color:var(--bar-active)}
+.site .catalog-panel{
+  color:var(--fg);background:var(--menu);position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:4;display:grid;gap:16px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  max-height:calc(100vh - 180px);max-height:min(670px,calc(100dvh - 180px));
+  padding:var(--inset);overflow:auto;overscroll-behavior:contain;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 6px 18px -8px #101a3030,0 32px 62px -22px #0a245b55;
+  text-align:left;
+}
+.site .catalog-actions{display:flex;align-items:stretch;gap:10px}
+.site .catalog-actions .tool-search{flex:1;min-width:0}
+.site .catalog-actions #catalogClose{border:1px solid var(--edge);background:var(--paper);color:var(--fg);font-size:23px;line-height:1;border-radius:var(--control-radius);padding:0;width:44px;min-width:44px;cursor:pointer}
+.site .catalog-actions #catalogClose:hover{color:var(--ink);border-color:var(--ink)}
+.site .catalog-panel [hidden]{display:none!important}
+.site .catalog-panel .tool-search{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0 14px;
+  border:1px solid var(--edge);border-radius:var(--control-radius);background:var(--paper);color:var(--muted);
+}
+.site .catalog-panel .tool-search:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring,#2478ff20)}
+.site .tool-search svg{flex:none}
+.site .catalog-panel .tool-search input[type=search]{
+  color:var(--fg);appearance:none;outline:0;border:0;box-shadow:none;
+  min-height:44px;width:100%;padding:0;min-width:0;font:inherit;font-size:16px;background:none;border-radius:0;
+}
+.site .catalog-panel .tool-search input::placeholder{color:var(--muted);opacity:.86;font-size:14px}
+.site #toolDirectory{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:16px 26px}
+.site #toolDirectory .tool-group{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.site #toolDirectory .tool-group:first-child{grid-row:span 2}
+.site #toolDirectory .tool-group:nth-child(2){grid-row:span 2}
+.site #toolDirectory .tool-group:first-child .group-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site #toolDirectory .tool-group h2{font-size:13px;line-height:1.5;font-weight:610;color:var(--muted);margin:0 0 8px;letter-spacing:.035em}
+.site #toolDirectory .group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 10px}
+.site #toolDirectory .group-items a{
+  display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.35;color:var(--fg);
+  font-size:15px;font-weight:520;min-height:50px;padding:8px;border-radius:var(--control-radius);
+  letter-spacing:0;overflow-wrap:anywhere;
+}
+.site #toolDirectory .group-items a small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--muted)}
+.site #toolDirectory .tool-symbol{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;
+  background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);
+  border-radius:var(--control-radius);font:italic 15px/1 Cambria,serif;white-space:nowrap;letter-spacing:-.04em;
+}
+.site #toolDirectory .tool-symbol .tool-icon{width:21px;height:21px}
+.site #toolDirectory a>.tool-icon{width:15px;height:15px;opacity:0;margin-left:auto}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover),.site .catalog>summary:hover{
+  color:var(--bar-active);background:color-mix(in srgb,currentColor 8%,transparent)
+}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover)>.tool-icon{opacity:1}
+.site #toolDirectory.searching{grid-template-columns:1fr;gap:16px}
+.site #toolDirectory.searching .tool-group .group-items{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.site #toolDirectory.searching .tool-group{grid-row:auto}
+.site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
+.site #toolDirectory:empty{display:none}
+:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+html:has(#mathNav){scroll-padding-top:134px}
+.wrap.site:has(#mathNav){--sticky-top:134px}
+.site .masthead #catalog::details-content{overflow:visible}
+@media (max-width:1270px){
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:15px}
+  .site .masthead{column-gap:10px;padding-inline:15px}
+  .site .catalog>summary{font-size:13px;padding-inline:8px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .masthead .appearance summary{font-size:13px}
+}
+@media(max-width:1100px){
+  .site .masthead{column-gap:9px}
+  .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
+  .site .site-brand .path-divider{font-size:12px}
+  .site .site-brand .brand-section{display:block;font-size:16px}
+  .site .masthead .appearance .swatch{display:none}
+  .site #toolDirectory{gap:12px}
+  .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
+  .site #toolDirectory a>.tool-icon{display:none}
+}
+@media(max-width:920px){
+  .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
+  .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
+  .site .masthead .appearance .swatch{display:block}
+  .site .math-nav{grid-row:3;min-height:42px}
+  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
+  .site .site-brand h1{font-size:18px}
+  .site .site-brand h1 .brand-root{font-size:16px}
+  .site .site-brand .brand-section{display:inline}
+  .site #toolDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .site #toolDirectory .tool-group:first-child{grid-column:1/-1;grid-row:auto}
+  html:has(#mathNav){scroll-padding-top:160px}
+  .wrap.site:has(#mathNav){--sticky-top:155px}
+}
+@media(max-width:620px){
+  .site .masthead{gap:0 8px;padding:5px 10px 0}
+  .site .masthead .site-brand{gap:8px}
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
+  .site .site-brand h1:has(.brand-root){line-height:1.1}
+  .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
+  .site .masthead .appearance .swatch{display:none}
+  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
+  .site .math-nav .short{display:inline}
+  .site .math-nav .long{display:none}
+  .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
+  .site .catalog>summary svg{width:15px;height:15px}
+  .site .catalog-panel{padding:12px;gap:12px}
+  .site #toolDirectory{gap:14px 6px}
+  .site #toolDirectory .tool-group:first-child .group-items{gap:4px}
+  .site #toolDirectory .group-items a{font-size:13px;padding:4px 2px;min-height:43px;gap:6px}
+  .site #toolDirectory .tool-symbol{width:29px;height:29px;font-size:13px}
+  .site #toolDirectory .tool-symbol .tool-icon{width:18px;height:18px}
+  .site .catalog-panel .tool-search{padding-inline:8px;gap:6px}
+  .site .catalog-panel .tool-search input::placeholder{font-size:12px}
+  .site #toolDirectory .tool-group h2{margin-left:4px}
+  .site .catalog-panel{max-height:calc(100dvh - 174px)}
+}
+@media(max-width:415px){
+  .site .catalog>summary svg{display:none}
+  .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
+  .site .site-brand h1 .brand-section{font-size:14px}
+  .site .masthead .appearance summary{gap:4px}
+  .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
+  .site .site-brand .logo{width:29px;height:29px}
+}
+@media(max-width:370px){
+  .site .masthead{padding-inline:8px;column-gap:6px}
+  .site .site-brand h1{font-size:14px}
+  .site .masthead .site-brand{gap:5px}
+  .site .site-brand .logo{width:25px;height:25px;font-size:18px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
+  .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
+  .site .masthead .appearance #skinName{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:2px;min-width:34px}
+}
+@media(max-height:490px){
+  .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes catalogue-open{from{opacity:0;filter:blur(6px);transform:translateY(-8px)}to{opacity:1;filter:none;transform:none}}
+  @keyframes subnav-appear{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+  .site:not(.is-navigation) .math-nav{animation:subnav-appear .3s var(--flow) backwards}
+  .site details.catalog[open]>.catalog-panel{animation:catalogue-open .26s var(--flow) both}
+  .site details.catalog[open] .tool-group{animation:form-in .29s var(--flow) backwards}
+  .site .catalog[open] .tool-group:nth-child(2){animation-delay:36ms}
+  .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
+  .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
+  .site.capturing-nav .math-nav{view-transition-name:math-bar}
+  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
+  ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
+  ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
+  .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
+  .site .catalog[open]>summary svg{transform:rotate(90deg)}
+}
+/* /SITE_STYLE */
+</style>
+</head>
+<body>
+<div class="wrap site space-page">
+  <!-- SITE_HEAD -->
+<header class="masthead">
+    <div class="site-brand">
+      <a href="index.html" aria-label="工具箱首页" class="brand-link"><span class="logo"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span></a>
+      <h1><a class="brand-root" href="index.html">Conium Acid 的工具箱</a> <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section"><a href="calculator.html">计算器</a></span></h1>
+    </div>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航"><a href="index.html">首页</a>
+      <a href="calculator.html" class="on" aria-current="location">计算</a>
+      <a href="tools-image.html">图片</a>
+      <a href="tools-video.html">视频</a>
+      <a href="tools-convert.html">转换</a>
+      <a href="tools-qrcode.html">二维码</a>
+      <a href="tools-uuid.html">UUID</a>
+      <a href="tools-pack.html">资源包</a>
+      <a href="tools-manifest.html">清单</a></nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
+      </div>
+    </details>
+    <nav id="mathNav" class="tabs math-nav" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="short">概览</span></a>
+      <span class="on" aria-current="page"><span class="long">空间几何</span><span class="short">几何</span><span class="tag">当前</span></span>
+      <a href="algebra.html"><span class="long">矩阵运算</span><span class="short">矩阵</span></a>
+      <a href="transform.html"><span class="long">线性变换</span><span class="short">变换</span></a>
+      <a href="limits.html"><span class="long">极限</span><span class="short">极限</span></a>
+      <a href="deriv.html"><span class="long">微分</span><span class="short">微分</span></a>
+      <a href="integral.html"><span class="long">积分</span><span class="short">积分</span></a>
+      <a href="graph.html"><span class="long">函数图像</span><span class="short">图像</span></a>
+      <a href="stats.html"><span class="long">概率分布</span><span class="short">概率</span></a></nav>
+  </header>
+<!-- /SITE_HEAD -->
+  <main class="space-workspace">
+    <nav class="geo-sections" aria-label="几何工作区"><a href="#geoView">三维视图</a><a href="#geoEdit">输入坐标</a><a href="#geoCompute">计算与证明</a></nav>
+    <section class="card model-card" id="geoEdit">
+      <div class="geo-head">
+        <h2 id="inputHeading">坐标点</h2>
+        <select id="preset" aria-label="选择示例模型">
+          <option value="pyramid">四棱锥</option><option value="cube">正方体</option><option value="cuboid">长方体</option>
+          <option value="tetra">正四面体</option><option value="prism">三棱柱</option><option value="custom">自定义</option>
+        </select>
+      </div>
+      <div class="geo-tip" id="modelHint">坐标可填分数、√(2) 或 2t。字母会自动生成滑条。</div>
+      <div class="coord-scroll">
+        <div class="coord-row coord-head"><span id="rowName">点</span><span>x</span><span>y</span><span>z</span></div>
+        <div id="pointRows"></div>
+      </div>
+      <button id="pointAdd" type="button" class="sub-action">＋ 添加坐标点</button>
+      <div id="connectBox">
+        <div class="geo-head"><h3>连接顶点</h3>
+          <select id="buildKind" aria-label="连接类型"><option value="2">两点连线</option><option value="3">三点定面</option></select>
+        </div>
+        <div class="point-select" id="connect"></div>
+        <p class="geo-tip" id="pickHint">在上方选择，或依次点选图中的顶点。</p>
+        <button class="sub-action" id="connectAdd" type="button">添加连线</button>
+        <p class="geo-warning" role="status" id="modelMessage"></p>
+        <details id="shapeList">
+          <summary id="shapeCount">已建对象</summary>
+          <div id="shapeItems"></div>
+        </details>
+      </div>
+    </section>
+    <div class="space-center">
+      <section class="card visual-card" id="geoView">
+        <div class="geo-head">
+          <h2 id="modelTitle">三维视图</h2>
+          <div class="view-actions">
+            <button id="gridToggle" type="button" aria-pressed="true">坐标轴</button>
+            <button id="viewReset" type="button">重置视角</button>
+          </div>
+        </div>
+        <div class="space-drawing">
+          <canvas id="spacePlot" tabindex="0" role="img" aria-label="空间坐标系，使用方向键旋转，加减号缩放"></canvas>
+          <div class="view-zoom">
+            <button id="zoomIn" aria-label="放大">＋</button>
+            <button id="zoomOut" aria-label="缩小">−</button>
+          </div>
+        </div>
+        <button type="button" id="pickStatus" hidden></button>
+        <div class="space-legend" id="spaceLegend"></div>
+        <p class="geo-tip">拖动旋转，滚轮或双指缩放。图上连线表示直线的一段。</p>
+      </section>
+      <section class="card parameter-card" id="paramCard" hidden>
+        <div class="geo-head"><h2>动态参数</h2><span class="geo-tip">拖动查看变化</span></div>
+        <div id="paramSliders"></div>
+        <details id="solvePanel">
+          <summary>按条件反求参数</summary>
+          <div class="solve-fields">
+            <label>求解<select id="solveName"></select></label>
+            <label>已知条件<select id="solveGoal"></select></label>
+            <label id="targetLabel">目标值<input id="solveValue" value="45" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="solve-range"><label>从<input id="solveMin" type="number" value="-10" step="any"></label><label>到<input id="solveMax" type="number" value="10" step="any"></label><button type="button" id="solveButton">求解</button></div>
+          <div class="geo-tip">在给定区间内求一个参数的实数解，其余参数保持当前值。支持不超过 32 次的多项式条件。</div>
+          <div id="solveReport" aria-live="polite"></div>
+        </details>
+      </section>
+    </div>
+    <section class="card relation-card" id="geoCompute">
+      <div class="geo-head"><h2>计算与证明</h2></div>
+      <label class="geo-label" for="relation">选择问题</label>
+      <select id="relation">
+        <optgroup label="角度与位置关系">
+          <option value="lp">直线与平面</option><option value="pp">两个平面</option><option value="ll">两条直线</option><option value="dihedral">指定二面角</option>
+        </optgroup>
+        <optgroup label="向量与坐标">
+          <option value="vectors">向量运算与叉乘</option><option value="basis">基底与向量分解</option><option value="pair">两点距离、中点与分点</option><option value="plane">法向量与平面方程</option>
+        </optgroup>
+        <optgroup label="距离、投影与度量">
+          <option value="pl">点到直线</option><option value="pf">点到平面</option>
+          <option value="tetra">四点共面与三棱锥体积</option><option value="sphere">球与平面</option>
+        </optgroup>
+      </select>
+      <div id="selectors"></div>
+      <label id="scaleRow" hidden><span id="scaleLabel"></span><input type="text" id="scalar" value="2" aria-label="系数 k"></label>
+      <div class="geo-tip" id="relationHint"></div>
+      <div id="spaceAnswer" aria-live="polite"></div>
+      <details id="spaceSteps" open>
+        <summary>推导过程</summary><ol id="stepList"></ol>
+      </details>
+      <p id="precisionNote" class="geo-tip">数值随坐标更新，近似值保留至多 9 位有效数字。极接近退化的图形请结合原式复核。</p>
+    </section>
+  </main>
+  <footer class="foot box-foot">
+    <span>空间直角坐标系 · 角度以度为单位</span>
+    <span class="ver">V3.0　更新于 2026-12-14 23:29</span>
+  </footer>
+</div>
+<!-- OFFLINE_INSERT -->
+
+<script>
+
+(function(){
+  "use strict";
+  var THEME = {
+    glass: { color: "#080c18", bar: "black-translucent" },
+    light: { color: "#f2f2f7", bar: "default" },
+    brutal: { color: "#fdf1dd", bar: "default" },
+    ark: { color: "#eaf2ff", bar: "default" },
+    neon: { color: "#07060f", bar: "black-translucent" },
+    mono: { color: "#000000", bar: "black-translucent" }
+  };
+  function applySkin(s){
+    document.documentElement.setAttribute("data-skin", s);
+    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
+    });
+    try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
+    var T = THEME[s] || THEME.light;
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute("content", T.color);
+    var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (sb) sb.setAttribute("content", T.bar);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+    b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
+  });
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
+  try {
+    var q = new URLSearchParams(location.search).get("skin");
+    saved = q || localStorage.getItem("la-skin-v3") || "ark";
+  } catch (e) {}
+  if (SKINS.indexOf(saved) < 0) saved = "ark";
+  applySkin(saved);
+})();
+
+
+/* 向量与空间几何。坐标表达式只经白名单语法解析，不执行用户代码。 */
+const SpaceMath = (function(){
+  "use strict";
+  const sq=x=>x*x, dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+  const plus=(a,b)=>a.map((x,i)=>x+b[i]), minus=(a,b)=>a.map((x,i)=>x-b[i]), scale=(a,k)=>a.map(x=>x*k);
+  const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a], len=a=>Math.hypot(...a);
+  const zero=[0,0,0],eps=1e-10, near=(x,size)=>Math.abs(x)<=eps*Math.abs(size);
+  const trim=p=>{while(p.length>1&&p[p.length-1]===0)p.pop();return p;};
+  const sum=(p,q)=>trim(Array.from({length:Math.max(p.length,q.length)},(_,i)=>(p[i]||0)+(q[i]||0)));
+  const times=(p,k)=>trim(p.map(x=>x*k));
+  const sub=(p,q)=>sum(p,times(q,-1));
+  function mul(p,q){
+    if(p.length+q.length>34)throw Error("方程超过 32 次，请简化坐标或改用滑条观察。");
+    const v=Array(p.length+q.length-1).fill(0);
+    p.forEach((x,i)=>q.forEach((y,j)=>v[i+j]+=x*y));
+    return trim(v);
+  }
+  const valueAt=(p,x)=>p.reduceRight((s,v)=>s*x+v,0);
+  const functions={sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,tan:Math.tan,abs:Math.abs};
+  function parse(source){
+    const text=String(source).trim().replace(/[−–]/g,"-").replace(/[×·]/g,"*").replaceAll("÷","/").replaceAll("π","pi").replaceAll("√","sqrt").replaceAll("²","^2").replaceAll("³","^3").replaceAll("（","(").replaceAll("）",")");
+    if(!text||text.length>110)throw Error("请填写坐标，每项最多 110 个字符。");
+    const names=new Set(),tokens=[];
+    const re=/\s*(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|sqrt|sin|cos|tan|abs|pi|[A-Za-z]|[-+*/^()])/y;
+    let i=0;
+    while(i<text.length){
+      re.lastIndex=i;const t=re.exec(text);
+      if(!t)throw Error("无法识别“"+text[i]+"”。请用数字、字母和四则运算。");
+      if(/^[\d.]/.test(t[1])&&/^[\d.]/.test(tokens.at(-1)||""))throw Error("两个数之间需要运算符，请检查小数点。");
+      tokens.push(t[1]);i=re.lastIndex;
+    }
+    let pos=0;
+    const eat=s=>tokens[pos]===s&&!!(++pos);
+    function primary(){
+      if(eat("(")){const r=add();if(!eat(")"))throw Error("请补全右括号。");return r;}
+      const t=tokens[pos++];
+      if(!t)throw Error("表达式还没写完。");
+      if(t in functions){
+        if(!eat("("))throw Error(t+" 的参数需要括号，例如 "+t+"(2)。");
+        const child=add();if(!eat(")"))throw Error("请补全函数的右括号。");
+        return (env,v)=>{
+          const a=child(env,v);
+          if(a.length>1)throw Error("待求参数出现在 "+t+" 内。此时可用滑条观察，或改写为多项式。");
+          return [functions[t](a[0])];
+        };
+      }
+      if(t==="pi")return ()=>[Math.PI];
+      if(/^[a-zA-Z]$/.test(t)){
+        names.add(t);return (env,v)=>t===v?[0,1]:[env[t]];
+      }
+      if(!Number.isFinite(Number(t)))throw Error("请检查“"+t+"”附近的表达式。");
+      return ()=>[Number(t)];
+    }
+    function unary(){
+      if(eat("-")){const child=unary();return (env,v)=>times(child(env,v),-1);}
+      if(eat("+"))return unary();
+      const left=primary();
+      if(!eat("^"))return left;
+      const right=unary();
+      return (env,v)=>{
+        const a=left(env,v),b=right(env,v);
+        if(a.length===1&&b.length===1)return [a[0]**b[0]];
+        if(b.length>1||!Number.isInteger(b[0])||b[0]<0||b[0]>32)throw Error("含参数的幂需使用 0 至 32 的整数指数。");
+        let y=[1];for(let k=0;k<b[0];k++)y=mul(y,a);return y;
+      };
+    }
+    function product(){
+      let f=unary();
+      while(pos<tokens.length&&!["+", "-", ")"].includes(tokens[pos])){
+        const divide=eat("/");if(!divide)eat("*");
+        const a=f,b=unary();
+        f=(env,v)=>{
+          const p=a(env,v),q=b(env,v);
+          if(!divide)return mul(p,q);
+          if(q.length>1)throw Error("待求参数在分母中，请改写为多项式或拖动滑条。");
+          if(q[0]===0)throw Error("分母不能为零，请调整参数。");
+          return times(p,1/q[0]);
+        };
+      }
+      return f;
+    }
+    function add(){
+      let f=product();
+      while(tokens[pos]==="+"||tokens[pos]==="-"){
+        const operation=tokens[pos++]==="+"?sum:sub,a=f,b=product();
+        f=(env,v)=>operation(a(env,v),b(env,v));
+      }
+      return f;
+    }
+    const tree=add();
+    if(pos!==tokens.length)throw Error("括号不匹配。");
+    function polynomial(env={},variable){
+      const p=tree(env,variable);
+      if(!p.every(Number.isFinite))throw Error("结果不在实数范围，请检查根号、分母和参数。");
+      return p;
+    }
+    return {names:[...names],polynomial,number(env){
+      const x=polynomial(env)[0];
+      if(Math.abs(x)>1e8)throw Error("坐标绝对值不能超过 10⁸，请等比例缩小。");
+      return x;
+    }};
+  }
+
+  const fmt=x=>{
+    if(!Number.isFinite(x))return "无定义";
+    return String(Number(x.toPrecision(9))).replace(/^-/, "−");
+  };
+  const V=a=>"("+a.map(fmt).join(", ")+")";
+  const normSq=a=>dot(a,a);
+  function gcd(a,b){while(b){const k=a%b;a=b;b=k;}return a;}
+  function radical(num,den=1,sign=1){
+    if(num===0)return "0";
+    const approx=()=>"≈ "+fmt(sign*Math.sqrt(num/den));
+    if(!Number.isSafeInteger(num)||!Number.isSafeInteger(den)||num<0||den<=0)return approx();
+    const d=gcd(num,den);num/=d;den/=d;
+    if(den>10000||num*den>1e10)return approx();
+    let inside=num*den,out=1;
+    for(let k=2;k*k<=inside;k++){while(inside%(k*k)===0){inside/=k*k;out*=k;}}
+    const g=gcd(out,den);out/=g;den/=g;
+    const n=inside===1?String(out):(out===1?"":out)+"√"+inside;
+    return (sign<0?"−":"")+n+(den===1?"":"/"+den);
+  }
+  function nonzero(v){if(!len(v))throw Error("两点重合，无法确定方向。请换一个点或调整参数。");return v;}
+  // 用两个垂直条件做消元。先选绝对值较大的系数为主元，自动找一个能自由赋值的未知数。
+  function orthogonal(u,v){
+    const scaleU=len(u),scaleV=len(v);
+    const problem="所选三点重合或共线，无法确定平面。请换一个点或调整参数。";
+    if(!scaleU||!scaleV)throw Error(problem);
+    const largest=a=>a.reduce((idx,x,i)=>Math.abs(x)>Math.abs(a[idx])?i:idx,0);
+    const i=largest(u);
+    const row=minus(scale(v,u[i]),scale(u,v[i]));
+    row[i]=0;
+    const j=largest(row);
+    if(near(len(cross(u,v)),scaleU*scaleV)||!row[j])throw Error(problem);
+    const k=3-i-j,n=[0,0,0];
+    n[k]=row[j];n[j]=-row[k];
+    n[i]=-(u[j]*n[j]+u[k]*n[k])/u[i];
+    // 整数坐标优先取互素整数解。其余坐标把自由未知数取成 1。
+    const ints=n.map(Math.round);
+    if([...u,...v,...ints].every(Number.isSafeInteger)&&len(ints)>0&&
+      [u,v].every(vec=>vec.every((x,h)=>Number.isSafeInteger(x*ints[h]))&&dot(vec,ints)===0)){
+      const common=gcd(gcd(Math.abs(ints[0]),Math.abs(ints[1])),Math.abs(ints[2]));
+      const sign=ints.find(x=>x!==0)<0?-1:1;
+      ints.forEach((value,h)=>n[h]=(value/common*sign)||0);
+    }else{
+      const factor=n[k];n.forEach((value,h)=>n[h]=(value/factor)||0);
+    }
+    if(!n.every(Number.isFinite)||!len(n))throw Error(problem);
+    return {n,row,i,j,k};
+  }
+  function normal(a,b,c){return orthogonal(minus(b,a),minus(c,a)).n;}
+  function unit(a){return scale(nonzero(a),1/len(a));}
+  function footLine(p,a,d){return plus(a,scale(d,dot(minus(p,a),d)/normSq(d)));}
+  function footPlane(p,a,n){return minus(p,scale(n,dot(minus(p,a),n)/normSq(n)));}
+  function equation(n,p){
+    const rhs=dot(n,p);
+    let s="";
+    n.forEach((c,i)=>{
+      if(c===0)return;
+      const sign=c<0?"−":s?"+":"";
+      s+=(s?" ":"")+sign+(s?" ":"")+(Math.abs(c)===1?"":fmt(Math.abs(c)))+"xyz"[i];
+    });
+    return s+" = "+fmt(rhs);
+  }
+  function analyze(mode,points,labels=[],k=1){
+    if(!points.every(v=>v.length===3&&v.every(Number.isFinite))) throw Error("请填入三维实数坐标。");
+    const [a,b,c,d,e,f]=points;
+    const [A,B,C,D,E,F]=points.map((p,i)=>labels[i]||"ABCDEF"[i]);
+    const r={stats:[],steps:[],segments:[],marks:[],title:"",detail:""};
+    const stat=(key,value)=>r.stats.push([key,value]);
+    const step=(title,value)=>r.steps.push([title,value]);
+    const seg=(p,q,type="dash")=>r.segments.push({p,q,type});
+    const mark=(p,name)=>r.marks.push({p,name});
+    function project(p,h){
+      r.foot=h;r.distance=len(minus(p,h));seg(p,h);mark(h,"H");
+      stat("垂足 H",V(h));stat("对称点",V(minus(scale(h,2),p)));
+      step("求垂足与对称点","H = "+V(h)+"，关于所选对象的对称点为 2H − "+V(p)+" = "+V(minus(scale(h,2),p))+"。");
+    }
+    function angle(cos,sin,signed=false){
+      if(near(cos,1))cos=0;if(near(sin,1))sin=0;
+      cos=Math.min(1,Math.max(-1,cos));sin=Math.min(1,Math.max(0,sin));
+      r.cos=cos;r.sin=sin;r.angle=Math.atan2(sin,cos)*180/Math.PI;
+      r.detail=(signed?"夹角 ":"所成角 ")+fmt(r.angle)+"°";
+      stat("角度",fmt(r.angle)+"°");
+      stat("sin θ",r.sinText||fmt(sin));stat("cos θ",r.cosText||fmt(cos));stat("tan θ",!cos?"无定义":fmt(sin/cos));
+    }
+    function directions(u,v,signed=false){
+      const len2=normSq(u)*normSq(v),prod=dot(u,v),cr=cross(u,v);
+      if(!len(u)||!len(v))throw Error("零向量没有方向，无法确定夹角。");
+      r.cosText=radical(sq(prod),len2,signed&&prod<0?-1:1);
+      r.sinText=radical(normSq(cr),len2);
+      angle((signed?prod:Math.abs(prod))/Math.sqrt(len2),len(cr)/Math.sqrt(len2),signed);
+      step("用数量积求角度",(signed?"cos θ = (u · v)":"cos θ = |u · v|")+" / (|u||v|)，u · v = "+fmt(prod)+"，|u||v| ≈ "+fmt(Math.sqrt(len2))+"。代入得 cos θ "+(r.cosText.startsWith("≈")?"":"= ")+r.cosText+"，sin θ = √(1 − cos² θ)，所以 θ ≈ "+fmt(r.angle)+"°。");
+    }
+    function planeInfo(a,b,c,n,tag,variable="n"){
+      const u=minus(b,a),v=minus(c,a),{row,i,j,k}=orthogonal(u,v);
+      const x="xyz"[i],y="xyz"[j],z="xyz"[k];
+      step("设平面 "+tag+" 的法向量","平面内取两个不共线的向量 "+V(u)+"、"+V(v)+"。设 "+variable+" = (x, y, z) ≠ (0, 0, 0)，它与两个向量的数量积都为 0。");
+      const reduce=v[i]===0?(u[i]===1?"由第二式得 ":"第二式不含 "+x+"，将它乘 ("+fmt(u[i])+") 得 "):"用第二式乘 ("+fmt(u[i])+")，减去第一式乘 ("+fmt(v[i])+")，消去 "+x+"，得 ";
+      step("列方程并消元","① "+equation(u,zero)+"，② "+equation(v,zero)+"。"+reduce+equation(row,zero)+"。");
+      const err=[u,v].map(d=>near(dot(d,n),len(d)*len(n))?0:dot(d,n));
+      step("取一个非零解并检验","取 "+z+" = "+fmt(n[k])+"，解得 "+y+" = "+fmt(n[j])+"。代回①得 "+x+" = "+fmt(n[i])+
+        "，所以可取 "+variable+" = "+V(n)+"。代入①、②，左边分别为 "+fmt(err[0])+"、"+fmt(err[1])+"。");
+      stat(tag+" 的法向量",V(n));
+    }
+    if(mode==="vectors"){
+      const x=cross(a,b),dp=dot(a,b);
+      Object.assign(r,{dot:dp,cross:x,length:len(a),area:len(x),perp:near(dp,len(a)*len(b))&&!!(len(a)*len(b)),parallel:near(len(x),len(a)*len(b))&&!!(len(a)*len(b))});
+      r.title="u × v = "+V(x);
+      step("按分量计算","u + v = "+V(plus(a,b))+"，u − v = "+V(minus(a,b))+"，"+fmt(k)+"u = "+V(scale(a,k))+"。");
+      step("计算数量积","u · v = "+a.map((s,i)=>"("+fmt(s)+")×("+fmt(b[i])+")").join(" + ")+" = "+fmt(dp)+"。");
+      step("用右手定则确定叉积","u × v = (u₂v₃ − u₃v₂, u₃v₁ − u₁v₃, u₁v₂ − u₂v₁) = "+V(x)+"。其长度等于两向量张成的平行四边形面积。");
+      stat("数量积",fmt(dp));stat("模 |u|",radical(normSq(a)));stat("模 |v|",radical(normSq(b)));
+      if(len(a)&&len(b)){
+        directions(a,b,true);
+        const proj=scale(b,dp/normSq(b));
+        stat("单位向量 û",V(unit(a)));stat("单位向量 v̂",V(unit(b)));stat("u 在 v 上的投影",V(proj));
+        step("求投影向量","projᵥ u = (u · v / |v|²) v = "+V(proj)+"。");
+        seg(a,proj);
+        if(r.perp||r.parallel)r.detail+=r.perp?" · 两向量垂直":" · 两向量共线";
+      }else r.detail="含零向量，夹角无定义";
+      if(len(x))seg(zero,scale(unit(x),Math.max(len(a),len(b))*.65),"normal");
+    }else if(mode==="basis"){
+      const det=dot(a,cross(b,c));r.volume=Math.abs(det);r.coplanar=near(det,len(a)*len(b)*len(c));
+      if(near(len(cross(a,b)),len(a)*len(b))){
+        step("检验共面","u 与 v 不能给出两个独立方向，因此任意第三个向量与它们共面。");
+      }else{
+        const n=normal(zero,a,b);
+        planeInfo(zero,a,b,n,"Ouv");
+        step("检验第三个向量","w · n = "+fmt(dot(c,n))+"。数量积为 0 时，w 在前两个向量确定的平面内。");
+      }
+      if(r.coplanar){r.title="三个向量不能构成空间基底";r.detail="向量共面，无法唯一分解。";return r;}
+      const coeff=[dot(d,cross(b,c)),dot(d,cross(c,a)),dot(d,cross(a,b))].map(x=>x/det);
+      r.coordinates=coeff;r.title="基底坐标 "+V(coeff);r.detail="三个向量不共面";
+      stat("平行六面体体积",fmt(r.volume));
+      step("按基底分解","设 p = αu + βv + γw。按三个坐标列方程，逐次消元。"+a.map((x,i)=>equation([x,b[i],c[i]],zero).replace(" = 0"," = "+fmt(d[i])).replace("x","α").replace("y","β").replace("z","γ")).join("，")+"。");
+      step("写出结果","(α, β, γ) = "+V(coeff)+"。将三个系数代入可得 p = "+V(d)+"。");
+    }else if(mode==="pair"){
+      const u=minus(b,a),mid=scale(plus(a,b),.5);
+      const distance=radical(normSq(u));
+      r.length=r.distance=len(u);r.title=A+B+(distance.startsWith("≈")?" ":" = ")+distance;r.detail="两点距离";
+      stat("向量 "+A+B,V(u));stat("中点",V(mid));stat("分点 M",V(plus(a,scale(u,k))));
+      step("由终点减去起点",A+B+" 的方向向量为 "+V(b)+" − "+V(a)+" = "+V(u)+"。");
+      step("求距离与分点","距离 = √("+fmt(normSq(u))+")，中点 = ("+A+" + "+B+")/2 = "+V(mid)+"。分点 M = "+A+" + ("+fmt(k)+")("+B+" − "+A+")。");
+      if(len(u)){
+        stat("单位方向",V(unit(u)));step("写出直线","X = "+V(a)+" + s "+V(u)+"，s 取实数。");
+      }else r.detail="两点重合，不能确定直线";
+      mark(plus(a,scale(u,k)),"M");
+    }else if(mode==="plane"){
+      const n=normal(a,b,c),u=minus(b,a),v=minus(c,a),area2=normSq(cross(u,v)),area=Math.sqrt(area2)/2;
+      r.normal=n;r.area=area;r.title="法向量 "+V(n);r.detail=equation(n,a);
+      planeInfo(a,b,c,n,A+B+C);
+      stat("三角形面积",radical(area2,4));stat("重心",V(scale(plus(plus(a,b),c),1/3)));
+      stat("单位法向量",V(unit(n)));stat("周长",fmt(len(minus(a,b))+len(minus(b,c))+len(minus(c,a))));
+      step("求平面方程","动点 X 满足 n · (X − "+A+") = 0。整理得 "+r.detail+"。");
+      step("求三角形面积","以 "+A+B+" 为底，向量 "+A+C+" 沿底边方向的投影长度为 |"+A+C+" · "+A+B+"| / |"+A+B+"|。由勾股定理得高 h ≈ "+fmt(2*area/len(u))+"，S = |"+A+B+"|h / 2 ≈ "+fmt(area)+"。");
+    }else if(mode==="pl"||mode==="pf"){
+      const dir=nonzero(minus(c,b)),w=minus(a,b),plane=mode==="pf";
+      let h;
+      if(plane){
+        const n=normal(b,c,d);
+        planeInfo(b,c,d,n,B+C+D);h=footPlane(a,b,n);
+        step("用法向量作投影","d = |"+B+A+" · n| / |n| = "+fmt(Math.abs(dot(w,n)))+" / "+fmt(len(n))+"。H = "+A+" − ("+B+A+" · n / |n|²)n。");
+        r.distanceText=radical(sq(dot(w,n)),normSq(n));
+      }else{
+        h=footLine(a,b,dir);
+        step("确定直线方向","u = "+B+C+" = "+V(dir)+"，w = "+B+A+" = "+V(w)+"。");
+        step("求垂足","设 H = "+B+" + s u。由 "+A+"H · u = 0 得 s = (w · u)/|u|² ≈ "+fmt(dot(w,dir)/normSq(dir))+"。代回求 H，距离为 |"+A+"H|。");
+        r.distanceText=radical(normSq(cross(w,dir)),normSq(dir));
+      }
+      project(a,h);
+      r.title=(plane?"点面距离 ":"点线距离 ")+r.distanceText;r.on=near(r.distance,len(w));
+      r.detail=r.on?"点在"+(plane?"平面内":"直线上"):"点在"+(plane?"平面外":"直线外");
+    }else if(mode==="ll"){
+      const u=nonzero(minus(b,a)),v=nonzero(minus(d,c)),w=minus(c,a),n=cross(u,v),nn=len(n),dp=dot(u,v);
+      r.parallel=near(nn,len(u)*len(v));r.perp=near(dp,len(u)*len(v));
+      r.coplanar=r.parallel||near(dot(w,n),nn*len(w));
+      step("写出两条直线的方向","u = "+A+B+" = "+V(u)+"，v = "+C+D+" = "+V(v)+"。");
+      step("比较方向向量","由坐标可知"+(r.parallel?" v = ("+fmt(dot(u,v)/normSq(u))+")u，方向平行。":"两个向量不成比例。")+"又有 u · v = "+fmt(dp)+"，因此两个方向"+(r.perp?"垂直。":"不垂直。"));
+      if(r.parallel){
+        r.coincident=near(len(cross(w,u)),len(w)*len(u));r.title=r.coincident?"两直线重合":"两直线平行";
+        const h=footLine(c,a,u);r.distance=len(minus(c,h));seg(c,h);
+        step("区分平行与重合","把 "+C+" 投影到直线 "+A+B+"，垂足 H = "+V(h)+"。距离 |"+C+"H| ≈ "+fmt(r.distance)+"，"+(r.coincident?"两条直线有公共点，所以重合。":"两条直线没有公共点，故平行。"));
+      }else{
+        r.title="两直线"+(r.coplanar?"相交":"异面")+(r.perp?"且垂直":"");
+        const t=dot(cross(w,v),n)/normSq(n),s=dot(cross(w,u),n)/normSq(n);
+        const h=plus(a,scale(u,t)),j=plus(c,scale(v,s));
+        r.distance=Math.abs(dot(w,n))/nn;
+        step("求公垂线或交点","在两直线上分别取 H = "+A+" + t u 和 K = "+C+" + s v。由 HK · u = HK · v = 0，解得 t ≈ "+fmt(t)+"，s ≈ "+fmt(s)+"。");
+        step("判断是否共面","算得 H = "+V(h)+"，K = "+V(j)+"，|HK| ≈ "+fmt(r.distance)+"。"+(r.coplanar?"两点重合，直线相交。":"两点不同，且两直线不平行，所以异面。"));
+        if(r.coplanar){r.intersection=h;stat("交点",V(h));mark(h,"I");}
+        else{seg(h,j);stat("最近点 H",V(h));stat("最近点 K",V(j));}
+      }
+      r.strictParallel=r.parallel&&!r.coincident;
+      directions(u,v);stat("线线距离",fmt(r.distance));
+    }else if(mode==="lp"){
+      const u=nonzero(minus(b,a)),n=normal(c,d,e),w=minus(a,c),prod=dot(u,n),side=dot(w,n);
+      r.parallel=near(prod,len(u)*len(n));r.contained=r.parallel&&near(side,len(w)*len(n));
+      r.strictParallel=r.parallel&&!r.contained;r.perp=near(len(cross(u,n)),len(u)*len(n));
+      r.title=r.contained?"直线在平面内":r.parallel?"直线平行于平面":r.perp?"直线垂直于平面":"直线与平面斜交";
+      step("取直线方向向量","u = "+A+B+" = "+V(u)+"。");
+      planeInfo(c,d,e,n,C+D+E);
+      step("判断位置关系","u · n = "+fmt(prod)+"。"+(r.parallel?"方向平行于平面。再算 "+C+A+" · n = "+fmt(side)+"，"+(r.contained?"因此直线在平面内。":"因此直线和平面没有公共点。"):r.perp?"又有 u = ("+fmt(prod/normSq(n))+")n，方向向量与法向量平行，因此直线垂直于平面。":"数量积非零，两个向量的坐标不成比例，因此斜交。"));
+      const den=normSq(u)*normSq(n);
+      r.sinText=radical(sq(prod),den);r.cosText=radical(normSq(cross(u,n)),den);
+      angle(len(cross(u,n))/Math.sqrt(den),Math.abs(prod)/Math.sqrt(den));
+      step("求线面角","线面角是直线与法向量锐夹角的余角。sin θ = |u · n| / (|u||n|) = "+fmt(Math.abs(prod))+" / "+fmt(Math.sqrt(den))+"，所以 θ ≈ "+fmt(r.angle)+"°。");
+      r.distance=r.parallel?Math.abs(side)/len(n):0;
+      stat("线面距离",fmt(r.distance));
+      const h=footPlane(a,c,n);seg(a,h);
+      if(!r.parallel){
+        const p=plus(a,scale(u,-side/prod));r.intersection=p;stat("交点",V(p));mark(p,"I");
+        step("求交点","将 X = "+A+" + s u 代入 n · (X − "+C+") = 0，得 s = "+fmt(-side/prod)+"，交点为 "+V(p)+"。");
+      }else step("求线面距离","取直线上任一点，向平面作垂线。d = |"+C+A+" · n| / |n| ≈ "+fmt(r.distance)+"。");
+    }else if(mode==="pp"){
+      const u=normal(a,b,c),v=normal(d,e,f),w=minus(d,a),m=cross(u,v);
+      r.parallel=near(len(m),len(u)*len(v));r.perp=near(dot(u,v),len(u)*len(v));
+      r.coincident=r.parallel&&near(dot(u,w),len(u)*len(w));r.strictParallel=r.parallel&&!r.coincident;
+      r.title=r.coincident?"两平面重合":r.parallel?"两平面平行":r.perp?"两平面垂直":"两平面相交";
+      planeInfo(a,b,c,u,A+B+C,"u");planeInfo(d,e,f,v,D+E+F,"v");
+      step("比较两个法向量","u · v = "+fmt(dot(u,v))+"。"+(r.parallel?"v = ("+fmt(dot(u,v)/normSq(u))+")u，两个法向量共线。再算 "+A+D+" · u = "+fmt(dot(w,u))+"，故"+r.title+"。":r.perp?"数量积为零，两个平面互相垂直。":"两个法向量不成比例，两个平面相交。"));
+      r.distance=r.parallel?Math.abs(dot(w,u))/len(u):0;
+      directions(u,v);stat("面面距离",fmt(r.distance));
+      if(r.parallel){
+        const h=footPlane(d,a,u);seg(d,h);
+        step("求距离","取第二个平面上的一点到第一个平面的距离，d = |"+A+D+" · u| / |u| ≈ "+fmt(r.distance)+"。");
+      }else{
+        const p=scale(plus(scale(cross(v,m),dot(u,a)),scale(cross(m,u),dot(v,d))),1/normSq(m));
+        r.intersection=p;r.direction=m;step("求交线","设交线方向为 d。由 d · u = d · v = 0，取 d = "+V(m)+"。联立两个平面方程找一个公共点，得到 X = "+V(p)+" + s "+V(m)+"。");
+        const t=scale(unit(m),Math.max(len(minus(b,a)),len(minus(e,d))));
+        seg(minus(p,t),plus(p,t),"intersection");
+      }
+      step("区分两种角","这里取不超过 90° 的两平面夹角。指定了棱和两侧的点时，使用“二面角”求相应的平面角。");
+    }else if(mode==="dihedral"){
+      const edge=nonzero(minus(c,b)),u=minus(a,footLine(a,b,edge)),v=minus(d,footLine(d,b,edge));
+      if(near(len(u),len(minus(a,b)))||near(len(v),len(minus(d,b))))throw Error("确定半平面的点不能在棱上。");
+      r.title="二面角 "+A+"–"+B+C+"–"+D;
+      step("明确两个半平面","以 "+B+C+" 为公共棱，分别取指向 "+A+" 和 "+D+" 所在一侧的方向。");
+      step("去掉沿棱的分量","设棱方向为 w = "+V(edge)+"。将 "+B+A+" 与 "+B+D+" 分别减去它们在 w 上的投影，得 u = "+V(u)+"，v = "+V(v)+"。");
+      directions(u,v,true);
+      step("保留余弦的正负","指定半平面时不对数量积取绝对值，所得角度范围为 0° 至 180°。");
+      const mid=scale(plus(b,c),.5);seg(mid,plus(mid,u),"angle");seg(mid,plus(mid,v),"angle");
+    }else if(mode==="tetra"){
+      const u=minus(c,b),v=minus(d,b),w=minus(a,b),n=cross(u,v),mix=dot(w,n);
+      r.coplanar=near(mix,len(w)*len(u)*len(v));r.volume=Math.abs(mix)/6;
+      r.title=r.coplanar?"四点共面":"四点不共面";r.detail="三棱锥体积 "+fmt(r.volume);
+      stat("底面积",radical(normSq(n),4));stat("体积",fmt(r.volume));stat("重心",V(scale(plus(plus(a,b),plus(c,d)),.25)));
+      if(!near(len(n),len(u)*len(v))){
+        const baseNormal=normal(b,c,d);
+        planeInfo(b,c,d,baseNormal,B+C+D);
+        step("判断四点共面","算得 "+B+A+" · n = "+fmt(dot(w,baseNormal))+"。"+(r.coplanar?"顶点在底面内，故四点共面。":"顶点在底面外，故四点不共面。"));
+        const h=footPlane(a,b,n);seg(a,h);mark(h,"H");stat("高",fmt(Math.abs(mix)/len(n)));
+        step("求高与体积","由底边和对应高得底面积 S ≈ "+fmt(len(n)/2)+"，顶点到底面的距离 h = |"+B+A+" · n| / |n| ≈ "+fmt(Math.abs(mix)/len(n))+"。所以 V = Sh / 3 ≈ "+fmt(r.volume)+"。");
+      }else step("底面退化","底面三点不能确定平面，体积为零。");
+      if(!r.coplanar){
+        const center=plus(b,scale(plus(plus(scale(cross(v,w),normSq(u)),scale(cross(w,u),normSq(v))),scale(n,normSq(w))),1/(2*mix)));
+        r.center=center;stat("外接球心",V(center));stat("外接球半径",fmt(len(minus(b,center))));
+        step("确定外接球","令球心到四个点的距离相等，三组距离平方相减，得到三个线性方程。解出球心 O = "+V(center)+"。");
+      }
+    }else if(mode==="sphere"){
+      const n=normal(c,d,e),radius=len(nonzero(minus(b,a))),h=footPlane(a,c,n),distance=len(minus(a,h));
+      planeInfo(c,d,e,n,C+D+E);
+      r.radius=radius;r.distance=distance;r.volume=4*Math.PI*radius**3/3;
+      r.title=near(distance-radius,radius)?"平面与球相切":distance<radius?"平面与球相交":"平面与球相离";
+      r.detail="球心 "+A+" · 半径 "+fmt(radius);
+      stat("球心到平面",fmt(distance));stat("球表面积",fmt(4*Math.PI*radius**2));stat("球体积",fmt(r.volume));
+      step("由球心和球面上一点确定球","球心为 "+V(a)+"，半径 R = |"+A+B+"| ≈ "+fmt(radius)+"。球面方程为 |X − "+A+"|² = "+fmt(radius*radius)+"。");
+      step("求球心到平面的距离","d = |"+C+A+" · n| / |n| ≈ "+fmt(distance)+"。比较 d 与 R，可知"+r.title+"。");
+      seg(a,h);mark(h,"H");
+      if(distance<=radius+eps*radius){
+        r.section=Math.sqrt(Math.max(0,radius**2-distance**2));r.center=h;r.normal=n;
+        stat("截面半径",fmt(r.section));stat("截面面积",fmt(Math.PI*sq(r.section)));
+        step("求截面","截面圆心为垂足 H = "+V(h)+"，勾股定理给出 r² = R² − d²，截面面积为 πr²。");
+      }
+    }else throw Error("请选择要计算的对象。");
+    return r;
+  }
+  // 用导数的实根切成单调区间，再用二分法求根。驻点单独检查，避免漏掉偶重根。
+  function roots(raw,lo,hi){
+    if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(lo<hi))throw Error("查找范围的下限必须小于上限。");
+    const c=trim(raw.slice()),size=Math.max(...c.map(Math.abs));
+    if(!Number.isFinite(size))throw Error("系数太大，请等比例缩小坐标。");
+    if(!size||c.length<2)return [];
+    const p=c.map(x=>x/size);
+    if(p.length===2){
+      const x=-p[0]/p[1],gap=Number.EPSILON*8*Math.abs(x);
+      return Number.isFinite(x)&&x>=lo-gap&&x<=hi+gap?[Math.max(lo,Math.min(hi,x))]:[];
+    }
+    const d=p.slice(1).map((x,i)=>x*(i+1)),cuts=[lo,...roots(d,lo,hi),hi],out=[];
+    function append(x){
+      if(!out.length||Math.abs(x-out.at(-1))>1e-10*Math.abs(x))out.push(x);
+    }
+    const magnitudes=p.map(Math.abs);
+    function tiny(x){
+      const bound=valueAt(magnitudes,Math.abs(x));
+      return Math.abs(valueAt(p,x))<=Number.EPSILON*8*p.length*bound;
+    }
+    for(let i=0;i<cuts.length;i++){
+      let a=cuts[i],b=cuts[i+1];
+      if(tiny(a)){append(a);continue;}
+      if(i===cuts.length-1||tiny(b))continue;
+      const sign=Math.sign(valueAt(p,a));
+      if(sign===Math.sign(valueAt(p,b)))continue;
+      for(let j=0;j<128;j++){
+        const x=(a+b)/2,y=valueAt(p,x);
+        if(y===0||x===a||x===b){a=b=x;break;}
+        if(Math.sign(y)===sign)a=x;else b=x;
+      }
+      append((a+b)/2);
+    }
+    return out;
+  }
+  const vs=(a,b)=>a.map((x,i)=>sub(x,b[i]));
+  const vd=(a,b)=>a.map((x,i)=>mul(x,b[i])).reduce(sum);
+  const vc=(a,b)=>[0,1,2].map(i=>{
+    const j=(i+1)%3,k=(i+2)%3;
+    return sub(mul(a[j],b[k]),mul(a[k],b[j]));
+  });
+  const vsq=a=>vd(a,a), vm=(a,k)=>a.map(x=>mul(x,k));
+  const vn=(a,b,c)=>vc(vs(b,a),vs(c,a));
+  function solve(mode,compiled,env,variable,goal,target,lo=-10,hi=10){
+    if(!Number.isFinite(target))throw Error("请填写目标值。");
+    if(!Number.isFinite(lo)||!Number.isFinite(hi)||!(lo<hi))throw Error("查找范围的下限必须小于上限。");
+    const signed=mode==="dihedral"||mode==="vectors";
+    if(goal==="angle"&&(target<0||target>(signed?180:90)))throw Error("角度范围为 0° 到 "+(signed?180:90)+"°。");
+    if(["sin","cos"].includes(goal)&&(target>1||target<(signed&&goal==="cos"?-1:0)))throw Error("目标三角函数值超出范围。");
+    if(["area","length","distance","volume"].includes(goal)&&target<0)throw Error("距离、面积或体积不能为负。");
+    const [a,b,c,d,e,f]=compiled.map(row=>row.map(expr=>expr.polynomial(env,variable)));
+    let constraints,formula;
+    if(mode==="pair"||goal==="length"){
+      const u=mode==="vectors"?a:vs(b,a);
+      constraints=[sub(vsq(u),[target*target])];formula="|u|² = "+fmt(target*target);
+    }else if(mode==="pl"){
+      const v=vs(c,b);constraints=[sub(vsq(vc(vs(a,b),v)),times(vsq(v),sq(target)))];formula="|w|²|u|² − (w · u)² = d² |u|²";
+    }else if(mode==="pf"||mode==="sphere"){
+      const n=mode==="pf"?vn(b,c,d):vn(c,d,e);
+      const prod=vd(vs(a,mode==="pf"?b:c),n);
+      constraints=goal==="on"||!target?[prod]:[sub(mul(prod,prod),times(vsq(n),sq(target)))];formula="(w · n)² = d² |n|²";
+    }else if(mode==="plane"||goal==="area"){
+      const n=mode==="plane"?vn(a,b,c):vc(a,b);
+      constraints=[sub(vsq(n),[sq(target*(mode==="plane"?2:1))])];formula="|u|²|v|² − (u · v)² = "+fmt(sq(target*(mode==="plane"?2:1)));
+    }else if(mode==="tetra"||mode==="basis"){
+      const t=mode==="tetra"?vd(vn(b,c,d),vs(a,b)):vd(a,vc(b,c));
+      const h=mode==="tetra"?6*target:target;
+      constraints=goal==="coplanar"||!h?[t]:[sub(mul(t,t),[sq(h)])];formula="底面积与高的乘积"+(mode==="tetra"?"的 2 倍":"")+" = "+fmt(goal==="coplanar"?0:h);
+    }else{
+      let u,v;
+      if(mode==="ll"){u=vs(b,a);v=vs(d,c);}
+      if(mode==="lp"){u=vs(b,a);v=vn(c,d,e);}
+      if(mode==="pp"){u=vn(a,b,c);v=vn(d,e,f);}
+      if(mode==="vectors"){u=a;v=b;}
+      if(mode==="dihedral"){
+        const edge=vs(c,b);
+        const projected=p=>vs(vm(p,vsq(edge)),vm(edge,vd(edge,p)));
+        u=projected(vs(a,b));v=projected(vs(d,b));
+      }
+      if(!u||!v)throw Error("请选择可用于求参的几何条件。");
+      const dp=vd(u,v),n=vc(u,v);
+      if(goal==="dot"){constraints=[sub(dp,[target])];formula="u · v = "+fmt(target);}
+      else if(goal==="coplanar"){constraints=[vd(vs(c,a),n)];formula="两个方向向量与连接向量共面，联立坐标方程消元";}
+      else if(goal==="parallel"||goal==="perp"){
+        const dotZero=(goal==="parallel")===(mode==="lp");
+        constraints=dotZero?[dp]:n;formula=dotZero?"u · v = 0":"u 与 v 的对应分量成比例";
+      }else{
+        const t=target*Math.PI/180;
+        const standard={0:1,30:.75,45:.5,60:.25,90:0,120:.25,135:.5,150:.75,180:1};
+        const cos2=goal==="sin"?1-sq(target):goal==="cos"?sq(target):(standard[target]??sq(Math.cos(t)));
+        const ratio=mode==="lp"?1-cos2:cos2;
+        if(Math.abs(ratio)<1e-15){constraints=[dp];formula="u · v = 0";}
+        else if(Math.abs(1-ratio)<1e-15){constraints=n;formula="u 与 v 的对应分量成比例";}
+        else{constraints=[sub(mul(dp,dp),times(mul(vsq(u),vsq(v)),ratio))];formula="(u · v)² = "+fmt(ratio)+" |u|² |v|²";}
+      }
+    }
+    function accept(x){
+      try{
+        const val={...env,[variable]:x};
+        const r=analyze(mode,compiled.map(p=>p.map(c=>c.number(val))));
+        if(goal==="parallel")return mode==="vectors"?r.parallel:r.strictParallel;
+        if(["perp","coplanar","on"].includes(goal))return !!r[goal];
+        const y=r[goal];
+        return Number.isFinite(y)&&Math.abs(y-target)<=2e-7*Math.max(1,Math.abs(target));
+      }catch(_){return false;}
+    }
+    const candidates=constraints.filter(p=>p.some(x=>x!==0)).sort((p,q)=>p.length-q.length);
+    if(!candidates.length)return {values:[],identity:true,formula};
+    const poly=candidates[0];
+    const values=roots(poly,lo,hi).filter(accept);
+    const terms=[];
+    for(let i=poly.length-1;i>=0;i--){
+      const c=poly[i];if(!c)continue;
+      const factor=i&&Math.abs(c)===1?"":fmt(Math.abs(c));
+      terms.push((c<0?"− ":terms.length?"+ ":"")+factor+(i===0?"":i===1?variable:variable+"^"+i));
+    }
+    return {values,formula,identity:false,poly:terms.join(" ")+" = 0",multiple:constraints.length>1};
+  }
+  return {parse,analyze,solve,roots,fmt,V,dot,cross,plus,minus,scale,len,unit,normal,footPlane,footLine};
+})();
+// 正交投影。显示坐标网格、选中的直线和平面，以及推导里的垂足和法向量。
+function createSpaceView(canvas,pick){
+  const g=canvas.getContext("2d");
+  const {plus,minus,scale,len,unit,dot,cross}=SpaceMath;
+  let scene=null,az=-.515,el=.50,zoom=1,axes=true,frame=0,hit=[],tap=null;
+  const touches=new Map();
+  const drawSoon=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});};
+  function draw(){
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2.5,window.devicePixelRatio||1);
+    if(!w||!h)return;
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    g.setTransform(dpr,0,0,dpr,0,0);
+    g.clearRect(0,0,w,h);hit=[];
+    const dark=["glass","mono","neon"].includes(document.documentElement.dataset.skin);
+    const ink=dark?"#e8f2ff":"#10294f",blue=dark?"#70ceff":"#135be6",orange=dark?"#ffb460":"#c85314",purple=dark?"#e69cff":"#7c3add";
+    const muted=dark?"#b0c7ea":"#536e94",ground=dark?"#6681b4":"#6f99d0";
+    if(!scene||!scene.nodes.length){
+      g.font='15px "Microsoft YaHei",sans-serif';g.textAlign="center";g.fillStyle=muted;
+      g.fillText("添加坐标点，或选择一个示例",w/2,h/2);return;
+    }
+    const {nodes,edges,faces,lines,planes,selected,result,kind}=scene;
+    const origin=[0,0,0],all=nodes.map(n=>n.p);
+    if(kind==="sphere"&&result){
+      for(const s of [-1,1])all.push(plus(scene.ordered[0],Array(3).fill(s*result.radius)));
+    }
+    const middle=origin.map((_,i)=>(Math.min(...all.map(v=>v[i]))+Math.max(...all.map(v=>v[i])))/2);
+    const radius=Math.max(...all.map(p=>len(minus(p,middle))))||1;
+    const ratio=zoom*Math.min(w*.386,h*.381)/radius;
+    const sin=Math.sin(az),cos=Math.cos(az),a=Math.sin(el),b=Math.cos(el);
+    function project(p){
+      const [x,y,z]=minus(p,middle),eye=x*sin+y*cos;
+      return [w/2+ratio*(x*cos-y*sin),h/2+ratio*(eye*a-z*b),eye*b+z*a];
+    }
+    function line(p,q,color,width=1,dash=[],opacity=1,arrow=false){
+      const [x,y]=project(p),[u,v]=project(q);
+      if(![x,y,u,v].every(Number.isFinite))return;
+      g.save();g.globalAlpha=opacity;g.lineWidth=width;g.strokeStyle=g.fillStyle=color;
+      g.setLineDash(dash);g.lineCap="round";g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+      if(arrow&&Math.hypot(x-u,y-v)>9){
+        const t=Math.atan2(v-y,u-x);
+        g.beginPath();g.moveTo(u,v);g.lineTo(u-10*Math.cos(t+.33),v-10*Math.sin(t+.33));
+        g.lineTo(u-10*Math.cos(t-.33),v-10*Math.sin(t-.33));g.closePath();g.fill();
+      }
+      g.restore();
+    }
+    function poly(points,color,alpha=.12,stroke=0){
+      if(points.length<3)return;
+      g.save();g.fillStyle=g.strokeStyle=color;g.beginPath();
+      points.map(project).forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
+      g.closePath();g.globalAlpha=alpha;g.fill();
+      if(stroke){g.lineWidth=stroke;g.globalAlpha=.8;g.stroke();}
+      g.restore();
+    }
+    const labels=[];
+    function label(p,name,color,weight=600,prefer=[9,-10]){
+      const [x,y]=project(p);
+      if(x<-24||x>w+24||y<-24||y>h+24)return;
+      g.save();
+      g.font=weight+' 14px "Segoe UI","Microsoft YaHei",sans-serif';g.textBaseline="middle";g.textAlign="center";
+      const ww=g.measureText(name).width;
+      let xx=x+prefer[0],yy=y+prefer[1];
+      for(const [dx,dy] of [prefer,[-13,12],[13,12],[0,-17],[0,18],[-16,-10],[21,1]]){
+        xx=Math.min(w-ww/2-4,Math.max(ww/2+4,x+dx));yy=Math.max(11,Math.min(h-11,y+dy));
+        if(!labels.some(([i,j,k])=>Math.abs(xx-i)<(ww+k)/2+3&&Math.abs(yy-j)<15))break;
+      }
+      labels.push([xx,yy,ww]);g.fillStyle=color;g.strokeStyle=dark?"#0d192e":"#f5faff";
+      g.lineWidth=3;g.lineJoin="round";g.strokeText(name,xx,yy);g.fillText(name,xx,yy);g.restore();
+    }
+    function point(p,name,colour,rad){
+      const [x,y]=project(p);
+      g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fillStyle=colour;g.fill();
+      g.strokeStyle=dark?"#0e1930":"#fff";g.lineWidth=1.4;g.stroke();
+      label(p,name,colour,650,[x>w/2?12:-12,y>h/2?12:-12]);
+    }
+    if(axes){
+      const power=10**Math.floor(Math.log10(radius/3)),q=radius/3/power;
+      const step=(q<=1?1:q<=2?2:q<=5?5:10)*power;
+      const ext=radius*3.3,baseX=Math.round(middle[0]/step)*step,baseY=Math.round(middle[1]/step)*step;
+      for(let t=-10;t<=10;t++){
+        const x=baseX+t*step,y=baseY+t*step;
+        line([x,baseY-ext,0],[x,baseY+ext,0],ground,.8,[],.26);
+        line([baseX-ext,y,0],[baseX+ext,y,0],ground,.8,[],.26);
+      }
+      for(let i=0;i<3;i++){
+        const start=origin.slice(),end=origin.slice();
+        start[i]=Math.min(0,middle[i]-radius*1.14);end[i]=Math.max(0,middle[i]+radius*1.19);
+        line(start,end,muted,1.1,[],.84,true);
+        label(end,"xyz"[i],muted,500,[9,-9]);
+        if(ratio*step>16){
+          for(let t=-4;t<=4;t++){
+            const pos=(Math.round(middle[i]/step)+t)*step;
+            if(!pos||pos<start[i]||pos>end[i])continue;
+            const p=origin.slice();p[i]=pos;
+            const [x,y]=project(p);
+            g.fillStyle=muted;g.fillRect(x-1.2,y-1.2,2.4,2.4);
+          }
+        }
+      }
+      if(!nodes.some(n=>len(n.p)<1e-10))label(origin,"O",muted,500,[-9,11]);
+      g.font='12px "Microsoft YaHei",sans-serif';g.fillStyle=muted;g.textAlign="left";g.fillText("每格 "+SpaceMath.fmt(step),12,h-13);
+    }
+    const depth=poly=>poly.reduce((n,p)=>n+project(p)[2],0)/poly.length;
+    faces.slice().sort((a,b)=>depth(a)-depth(b)).forEach(face=>poly(face,blue,.047,.65));
+    edges.forEach(([u,v])=>line(u,v,muted,1.45,[],.77));
+    planes.forEach((p,i)=>poly(p,i?purple:blue,.20,2.05));
+    function ring(c,n,r,col,fill){
+      const u=unit(cross(n,Math.abs(unit(n)[0])>.88?[0,1,0]:[1,0,0])),v=unit(cross(n,u));
+      const pts=Array.from({length:96},(_,i)=>plus(c,plus(scale(u,r*Math.cos(i*Math.PI/48)),scale(v,r*Math.sin(i*Math.PI/48)))));
+      poly(pts,col,fill,1.5);
+    }
+    if(kind==="sphere"&&result){
+      const [x,y]=project(scene.ordered[0]);g.beginPath();g.arc(x,y,ratio*result.radius,0,Math.PI*2);
+      g.strokeStyle=blue;g.lineWidth=1.6;g.stroke();g.save();g.fillStyle=blue;g.globalAlpha=.09;g.fill();g.restore();
+      ring(scene.ordered[0],[0,0,1],result.radius,blue,0);
+      if(result.section>0)ring(result.center,result.normal,result.section,orange,.27);
+    }
+    lines.forEach(([u,v],i)=>{
+      const colour=[orange,purple,blue,muted][i%4],dir=minus(v,u);
+      if(len(dir)&&["ll","pl","lp","dihedral"].includes(kind)){
+        const pad=scale(unit(dir),radius*.18);
+        line(minus(u,pad),plus(v,pad),colour,1.2,[4,4],.8);
+      }
+      line(u,v,colour,3.1,[],1,["vectors","basis","pair"].includes(kind));
+    });
+    if(result){
+      result.segments.forEach(s=>line(s.p,s.q,s.type==="intersection"?orange:s.type==="normal"?blue:purple,2.1,s.type==="dash"?[5,4]:[],.95,s.type==="normal"));
+      if(["plane","pf","lp","pp"].includes(kind)){
+        planes.forEach((plane,i)=>{
+          const offset=kind==="lp"?2:kind==="pf"?1:i*3;
+          const [p,q,t]=scene.ordered.slice(offset,offset+3),n=SpaceMath.normal(p,q,t);
+          if(!len(n))return;
+          const c=scale(plane.reduce(plus,origin),1/plane.length);
+          const end=plus(c,scale(unit(n),radius*.55));
+          line(c,end,i?purple:blue,2,[4,3],1,true);label(end,planes.length>1?"n"+(i+1):"n",i?purple:blue);
+        });
+      }
+      // 在原空间画弧后再投影。图上的角随视角改变，读数取自三维向量。
+      function markAngle(vertex,u,v){
+        if(!len(u)||!len(v)||!result.angle||!Number.isFinite(result.angle))return;
+        const a=unit(u),b=unit(v),z=cross(a,b);
+        if(len(z)<1e-10)return;
+        const axis=unit(cross(z,a)),r=radius*.225,theta=result.angle*Math.PI/180;
+        const at=t=>plus(vertex,scale(plus(scale(a,Math.cos(t)),scale(axis,Math.sin(t))),r));
+        if(Math.abs(result.angle-90)<1e-7){
+          const corner=plus(vertex,scale(plus(a,b),r*.7));
+          line(plus(vertex,scale(a,r*.7)),corner,orange,1.9);
+          line(corner,plus(vertex,scale(b,r*.7)),orange,1.9);
+        }else{
+          const list=Array.from({length:33},(_,i)=>at(theta*i/32));
+          poly([vertex,...list],orange,.17);
+          list.slice(1).forEach((q,i)=>line(list[i],q,orange,2));
+        }
+        label(plus(vertex,scale(minus(at(theta/2),vertex),1.5)),"θ",orange,700,[0,0]);
+      }
+      const [A,B,C,D,E,F]=scene.ordered;
+      if(kind==="lp"&&result.intersection){
+        const p=result.intersection,n=SpaceMath.normal(C,D,E);
+        const end=len(minus(A,p))>len(minus(B,p))?A:B;
+        const foot=SpaceMath.footPlane(end,C,n);
+        const base=result.perp?minus(D,C):minus(foot,p);
+        line(end,foot,purple,1.65,[5,4]);line(p,plus(p,base),orange,1.7,[5,4]);
+        markAngle(p,minus(end,p),base);
+      }
+      if(kind==="dihedral"){
+        const [x,y]=result.segments;
+        markAngle(x.p,minus(x.q,x.p),minus(y.q,y.p));
+      }
+      if(kind==="vectors")markAngle(origin,A,B);
+      if(kind==="ll"&&!result.parallel){
+        const p=result.intersection||result.segments[0].p;
+        const ray=(a,b)=>len(minus(b,p))>len(minus(a,p))?minus(b,a):minus(a,b);
+        const u=unit(ray(A,B)),w=unit(ray(C,D)),v=dot(u,w)<0?scale(w,-1):w;
+        line(p,plus(p,scale(u,radius*.48)),orange,1.8,[4,3]);
+        line(p,plus(p,scale(v,radius*.48)),purple,1.8,[4,3]);
+        markAngle(p,u,v);
+      }
+      if(kind==="pp"&&result.intersection){
+        const center=scale(scene.ordered.reduce(plus,origin),1/6);
+        const p=SpaceMath.footLine(center,result.intersection,result.direction);
+        const u=unit(cross(SpaceMath.normal(A,B,C),result.direction));
+        const w=unit(cross(SpaceMath.normal(D,E,F),result.direction));
+        const r=dot(u,minus(center,p))<0?scale(u,-1):u,v=dot(r,w)<0?scale(w,-1):w;
+        line(p,plus(p,scale(r,radius*.58)),blue,2,[5,3]);
+        line(p,plus(p,scale(v,radius*.58)),purple,2,[5,3]);
+        markAngle(p,r,v);
+      }
+      result.marks.forEach(m=>{
+        if(!nodes.some(n=>len(minus(n.p,m.p))<1e-9*radius))point(m.p,m.name,purple,3.8);
+      });
+    }
+    nodes.slice().sort((a,b)=>project(a.p)[2]-project(b.p)[2]).forEach(n=>{
+      const active=selected.includes(n.name),[x,y]=project(n.p);
+      if(active){g.save();g.fillStyle=blue;g.globalAlpha=.16;g.beginPath();g.arc(x,y,11,0,Math.PI*2);g.fill();g.restore();}
+      point(n.p,n.name,active?blue:ink,active?5.5:4.5);hit.push({x,y,name:n.name});
+    });
+  }
+  function pinch(){const [p,q]=[...touches.values()];return Math.hypot(p.x-q.x,p.y-q.y);}
+  function enlarge(s){zoom=Math.max(.32,Math.min(5,zoom*s));drawSoon();}
+  function rotate(x,y){az+=x;el=Math.min(1.5,Math.max(-1.5,el+y));drawSoon();}
+  canvas.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    tap=touches.size===1?[e.clientX,e.clientY]:null;canvas.classList.add("drag");
+  });
+  canvas.addEventListener("pointermove",e=>{
+    const old=touches.get(e.pointerId);if(!old)return;
+    const before=touches.size===2?pinch():0;
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>5)tap=null;
+    if(before)enlarge(pinch()/before);
+    else if(touches.size===1&&!tap)rotate((e.clientX-old.x)*.011,(e.clientY-old.y)*.009);
+  });
+  function up(e){
+    if(!touches.has(e.pointerId))return;
+    if(tap&&e.type==="pointerup"){
+      const box=canvas.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+      let best=null,dist=21;
+      hit.forEach(p=>{const d=Math.hypot(x-p.x,y-p.y);if(d<=dist){best=p.name;dist=d;}});
+      if(best)pick(best);
+    }
+    touches.delete(e.pointerId);tap=null;
+    if(!touches.size)canvas.classList.remove("drag");
+  }
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,up);
+  canvas.addEventListener("wheel",e=>{e.preventDefault();enlarge(Math.exp(-e.deltaY*.0012));},{passive:false});
+  canvas.addEventListener("keydown",e=>{
+    const map={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowDown:[0,.12],ArrowUp:[0,-.12]};
+    if(map[e.key]){e.preventDefault();rotate(...map[e.key]);}
+    else if(["+","=","-"].includes(e.key)){e.preventDefault();enlarge(e.key==="-"?.9:1.11);}
+  });
+  new ResizeObserver(drawSoon).observe(canvas);
+  new MutationObserver(drawSoon).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
+  return {set(s){scene=s;drawSoon();},reset(){az=-.515;el=.50;zoom=1;drawSoon();},axes(v){axes=v;drawSoon();},zoom:enlarge};
+}
+// 每个模型独立保留编辑状态。连接记录引用点名，计算直接引用坐标，补画辅助线不会改变题目。
+(function(){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const {parse,analyze,solve,normal,minus,len,dot,fmt}=SpaceMath;
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const entries=(obj,selected)=>Object.entries(obj).map(([k,s])=>'<option value="'+esc(k)+'"'+(k===selected?" selected":"")+'>'+esc(s)+'</option>').join("");
+  const base={A:[0,0,0],B:[4,0,0],C:[4,4,0],D:[0,4,0]};
+  const cubeFaces="ABCD EFGH ABFE BCGF CDHG DAHE";
+  function model(coords,polygons,top,initialLine){
+    const rows=Object.entries(coords).map(([name,p])=>({name,p:p.map(String)}));
+    const faces=polygons?polygons.split(" ").map(s=>s.split("")):[];
+    const edges=[];
+    for(const face of faces)face.forEach((u,i)=>{
+      const v=face[(i+1)%face.length];
+      if(!edges.some(e=>e.includes(u)&&e.includes(v)))edges.push([u,v]);
+    });
+    const aliases=Object.fromEntries(rows.map(({name})=>[name,name]));
+    return {rows,edges,faces,top,initialLine,aliases,values:{t:3},answers:{},connect:[]};
+  }
+  const models={
+    pyramid:model({...base,P:[2,2,"t"]},"ABCD ABP BCP CDP DAP","P","PA"),
+    cube:model({...base,E:[0,0,4],F:[4,0,4],G:[4,4,4],H:[0,4,4]},cubeFaces,"E","AG"),
+    cuboid:model({A:[0,0,0],B:[6,0,0],C:[6,4,0],D:[0,4,0],E:[0,0,"t"],F:[6,0,"t"],G:[6,4,"t"],H:[0,4,"t"]},cubeFaces,"E","AG"),
+    tetra:model({A:[0,0,0],B:[2,0,0],C:[1,"√(3)",0],P:[1,"√(3)/3","2√(6)/3"]},"ABC ABP BCP CAP","P","PA"),
+    prism:model({A:[0,0,0],B:[4,0,0],C:[1,3,0],D:[0,0,"t"],E:[4,0,"t"],F:[1,3,"t"]},"ABC DEF ABED BCEF CAFD","D","AE"),
+    custom:model({A:[0,0,0],B:[3,0,0]},"","D","AB"),
+    vector:model({u:[1,0,0],v:[0,1,"t"],w:[0,0,1],p:[2,3,4]},"")
+  };
+  const groups={
+    lp:[["直线",2],["平面",3]],pp:[["平面 1",3],["平面 2",3]],ll:[["直线 1",2],["直线 2",2]],
+    dihedral:[["一侧的点",1],["公共棱",2],["另一侧",1]],pl:[["点",1],["直线",2]],pf:[["点",1],["平面",3]],
+    pair:[["两点",2]],plane:[["平面",3]],tetra:[["顶点",1],["底面",3]],sphere:[["球心",1],["球面点",1],["平面",3]],
+    vectors:[],basis:[]
+  };
+  const hints={
+    lp:"角度取 0° 至 90°。方向与平面平行时，另检验直线是否在平面内。",
+    pp:"取两法向量的锐角或直角。若题目指定了棱和两侧的点，请选“指定二面角”。",
+    ll:"比较两条直线的方向，再用两条直线间的距离判定是否相交。",
+    dihedral:"例如 P–AB–C。棱外的 P、C 分别指定两个半平面，角度范围为 0° 至 180°。",
+    vectors:"按顺序计算 u × v。调换两个向量，叉积方向相反。",
+    basis:"判断 u、v、w 是否构成基底，并将 p 用它们表示。",
+    pair:"k = 0.5 时取中点，k 在 [0, 1] 外时取延长线上的点。",
+    plane:"设法向量与平面内两个不共线向量都垂直。法向量的非零倍数也满足条件。",
+    pl:"求垂足、距离和关于直线的对称点。",
+    pf:"求垂足、距离和关于平面的对称点。",
+    tetra:"用底面和顶点确定三棱锥，同时检查四点是否共面。",
+    sphere:"指定球心和球面上的一点，再选三个不共线的点确定截面所在平面。"
+  };
+  const goals={
+    lp:"angle sin cos parallel perp",pp:"angle sin cos parallel perp",ll:"angle sin cos parallel perp coplanar",
+    dihedral:"angle sin cos",vectors:"angle sin cos dot length area parallel perp",basis:"volume coplanar",
+    pair:"length",plane:"area",pl:"distance on",pf:"distance on",tetra:"volume coplanar",sphere:"distance"
+  };
+  const goalNames={angle:"角度 (°)",sin:"角的正弦",cos:"角的余弦",dot:"数量积",area:"面积",perp:"垂直",parallel:"平行",on:"点在其上",coplanar:"共面",length:"两点距离",distance:"距离",volume:"体积"};
+  const noTarget=["parallel","perp","coplanar","on"];
+  let mode="lp",shape="pyramid",state=models[shape],pool={},params=[],pointData={},currentNames=[],activePick=null;
+  const view=createSpaceView($("spacePlot"),pick);
+  const scales={vectors:"2",pair:"0.5"};
+  const vectorMode=()=>mode==="vectors"||mode==="basis";
+  const rows=()=>vectorMode()?state.rows.slice(0,mode==="vectors"?2:4):state.rows;
+  const names=()=>rows().map(row=>row.name);
+  function fill(source,count){
+    const list=names(),chosen=source.slice(0,count).map(v=>list.includes(v)?v:"");
+    for(let i=0;i<count;i++)if(!chosen[i])chosen[i]=list.find(v=>!chosen.includes(v))||"";
+    return chosen;
+  }
+  function initial(){
+    const t=state.top;
+    const preset={
+      lp:[state.initialLine,"ABC"],pp:[t+"AB","ABC"],ll:["AB",t+"C"],dihedral:[t,"AB","C"],
+      pair:["AB"],plane:["ABC"],pl:[t,"AB"],pf:[t,"ABC"],tetra:[t,"ABC"],sphere:[t,"B","ABC"]
+    };
+    return (preset[mode]||[]).map(s=>s.split("").map(name=>state.aliases[name]??name));
+  }
+  function chooseFields(values,label){
+    return values.map((v,i)=>'<select aria-label="'+label+' 第 '+(i+1)+' 点">'+(!v?'<option value="">选点</option>':'')+
+      entries(Object.fromEntries(names().map(n=>[n,n])),v)+'</select>').join("");
+  }
+  function renderRows(){
+    const vectors=vectorMode(),list=rows();
+    $("preset").hidden=$("pointAdd").hidden=$("connectBox").hidden=vectors;
+    $("inputHeading").textContent=vectors?"输入向量":"坐标点";
+    $("rowName").textContent=vectors?"向量":"点";
+    $("modelHint").textContent=(vectors?"每行一个向量。":"点名可改，坐标可用 ")+(vectors?"分量可用 ":"")+"分数、√(2) 或 2t。字母会自动生成滑条。";
+    $("pointRows").innerHTML=list.map(({name,p},i)=>'<div class="coord-row" data-row="'+i+'">'+
+      (vectors?'<b>'+name+'</b>':'<input class="coord-name" value="'+name+'" spellcheck="false" aria-label="点名 '+name+'" maxlength="4" autocomplete="off">')+
+      p.map((s,j)=>'<input class="coord" data-axis="'+j+'" aria-label="'+name+' 的 '+"xyz"[j]+'" maxlength="110" spellcheck="false" autocomplete="off" value="'+esc(s)+'">').join("")+
+      (vectors?"":'<button type="button" class="remove-point" aria-label="删除点 '+name+'">×</button>')+'</div>').join("");
+  }
+  function renderShape(){
+    if(vectorMode())return;
+    const {faces,edges}=state;
+    $("shapeCount").textContent="已建 "+edges.length+" 条线、"+faces.length+" 个面";
+    function items(list,type,label){
+      return list.map((item,i)=>'<button type="button" data-remove="'+type+'" data-index="'+i+'" title="移除'+label+item.join("")+'">'+label+" "+item.join("")+" ×</button>").join("");
+    }
+    $("shapeItems").innerHTML=items(edges,"edges","线")+items(faces,"faces","面");
+  }
+  function renderConnector(){
+    if(vectorMode())return;
+    const count=Number($("buildKind").value);
+    state.connect=fill(state.connect,count);
+    $("connect").innerHTML=chooseFields(state.connect,"连接");
+    $("connectAdd").textContent=count===2?"添加连线":"添加平面";
+    $("modelMessage").textContent="";
+    renderShape();
+  }
+  function renderSelectors(){
+    const seed=state.answers[mode]||initial();
+    state.answers[mode]=groups[mode].map(([,n],i)=>fill(seed[i]||[],n));
+    $("selectors").innerHTML=groups[mode].map(([label,n],i)=>{
+      const arr=state.answers[mode][i],items=n===3?state.faces:n===2?state.edges:[];
+      const shortcut=items.length?'<select class="quick-pick" aria-label="'+label+' 已建对象"><option value="">已建'+(n===3?"面":"线")+'</option>'+
+        items.map((item,k)=>'<option value="'+k+'">'+item.join("")+'</option>').join("")+'</select>':"";
+      return '<div class="select-field" data-group="'+i+'"><span>'+label+'</span><div class="point-select">'+chooseFields(arr,label)+'</div>'+
+        '<button class="pick-plot" aria-label="在图上选择'+label+'" title="在图上选择'+label+'" type="button" aria-pressed="false">图选</button></div>'+
+        (shortcut?'<div class="quick-field" data-group="'+i+'">'+shortcut+'</div>':"");
+    }).join("");
+    $("relationHint").textContent=hints[mode];
+    $("scaleRow").hidden=!(mode in scales);
+    if(mode in scales){
+      $("scalar").value=scales[mode];
+      $("scaleLabel").textContent=mode==="pair"?"分点系数 k":"数乘系数 k";
+    }
+  }
+  function picking(group,points=[]){
+    activePick=group==null?null:{group,points};
+    document.querySelectorAll(".pick-plot").forEach((b,i)=>b.setAttribute("aria-pressed",String(group===i)));
+    const tag=group===-1?"连接顶点":group==null?"":groups[mode][group][0];
+    const n=group===-1?state.connect.length:group==null?0:groups[mode][group][1];
+    $("pickStatus").hidden=group==null;
+    if(activePick)$("pickStatus").textContent=tag+" · 已选 "+(points.join("、")||"0 点")+"，还需 "+(n-points.length)+" 点。点此取消";
+    $("pickHint").textContent=group===-1?"已选 "+points.join("、")+"，请继续点选。":"在上方选择，或依次点选图中的顶点。";
+  }
+  function pick(name){
+    if(vectorMode())return;
+    const {group,points}=activePick||{group:-1,points:[]};
+    if(points.includes(name))return;
+    const chosen=points.concat(name);
+    const n=group===-1?state.connect.length:groups[mode][group][1];
+    if(group===-1){
+      state.connect=fill(chosen,n);renderConnector();
+      if(chosen.length===n)$("modelMessage").textContent="已选 "+chosen.join("")+"，可点击下方按钮添加。";
+    }
+    if(chosen.length===n){
+      if(group!==-1){state.answers[mode][group]=chosen;renderSelectors();}
+      picking(null);
+    }else picking(group,chosen);
+    update();
+  }
+  function goalMenu(){
+    const labels={...goalNames};
+    if(mode==="vectors")Object.assign(labels,{length:"模 |u|",area:"平行四边形面积",parallel:"共线"});
+    if(mode==="sphere")labels.distance="球心到平面";
+    if(mode==="plane")labels.area="三角形面积";
+    $("solveGoal").innerHTML=entries(Object.fromEntries(goals[mode].split(" ").map(v=>[v,labels[v]])));
+    targetField();
+  }
+  function targetField(){
+    const goal=$("solveGoal").value;
+    $("targetLabel").hidden=noTarget.includes(goal);
+    $("solveValue").value=({angle:"45",sin:"1/2",cos:"1/2",volume:"2",dot:"0"})[goal]||"2";
+    $("solveReport").textContent="";
+  }
+  function render(){
+    picking(null);
+    renderRows();renderConnector();renderSelectors();goalMenu();view.reset();update();
+  }
+  function showParams(keys){
+    if(params.join("")===keys.join(""))return;
+    params=keys;
+    $("paramCard").hidden=!keys.length;
+    const v=$("solveName").value;
+    $("solveName").innerHTML=entries(Object.fromEntries(keys.map(k=>[k,k])),v);
+    $("paramSliders").innerHTML=keys.map(k=>{
+      const n=state.values[k]??=1;
+      const bound=Math.max(10,Math.ceil(Math.abs(n)));
+      return '<div class="parameter-row" data-param="'+k+'"><span>'+k+'</span>'+
+        '<input type="range" step=".01" aria-label="拖动参数 '+k+'" min="-'+bound+'" max="'+bound+'" value="'+n+'">'+
+        '<input type="number" aria-label="参数 '+k+' 的值" step="any" min="-100000000" max="100000000" value="'+n+'"></div>';
+    }).join("");
+  }
+  function setParam(k,value,source=null,retain=false){
+    if(!Number.isFinite(value)||Math.abs(value)>1e8)return;
+    state.values[k]=value;
+    const row=$("paramSliders").querySelector('[data-param="'+k+'"]');
+    const [slider,input]=row.querySelectorAll("input");
+    const bound=Math.max(10,Number(slider.max),Math.ceil(Math.abs(value)));
+    slider.min=-bound;slider.max=bound;
+    if(source!==slider)slider.value=value;
+    if(source!==input)input.value=value;
+    input.removeAttribute("aria-invalid");
+    update(retain);
+  }
+  function draw(result){
+    const nodes=Object.entries(pointData).map(([name,p])=>({name,p}));
+    const scene={kind:mode,result,nodes,edges:[],faces:[],lines:[],planes:[],selected:activePick?activePick.points:currentNames,ordered:currentNames.map(n=>pointData[n])};
+    const keys=[],colors=["#c85314","#7c3add","#135be6","#536e94"];
+    const pts=names=>names.map(n=>pointData[n]);
+    function validFace(face){
+      if(!face.every(Boolean))return false;
+      try{
+        const n=normal(...face);
+        return face.slice(3).every(p=>Math.abs(dot(minus(p,face[0]),n))<=1e-9*len(minus(p,face[0]))*len(n));
+      }catch(_){return false;}
+    }
+    function line(names){
+      const points=pts(names);
+      if(!points.every(Boolean))return;
+      keys.push([false,colors[scene.lines.length],(mode==="pair"?"向量 ":"直线 ")+names.join("")]);
+      scene.lines.push(points);
+    }
+    function face(names,expand=true){
+      let points=pts(names);
+      if(!validFace(points))return;
+      if(expand){
+        const full=state.faces.find(f=>f.length>3&&names.every(n=>f.includes(n))&&validFace(pts(f)));
+        if(full)points=pts(full);
+      }
+      keys.push([true,scene.planes.length?"#7c3add":"#135be6","平面 "+names.join("")]);
+      scene.planes.push(points);
+    }
+    const [a,b,c]=state.answers[mode];
+    if(vectorMode()){
+      nodes.unshift({name:"O",p:[0,0,0]});
+      for(const item of nodes.slice(1)){
+        keys.push([false,colors[scene.lines.length],"向量 "+item.name]);
+        scene.lines.push([[0,0,0],item.p]);
+      }
+      if(mode==="vectors"&&result&&len(result.cross))keys.push([false,colors[2],"u × v 的方向"]);
+    }else{
+      scene.edges=state.edges.map(pts).filter(e=>e.every(Boolean));
+      scene.faces=state.faces.map(pts).filter(validFace);
+      if(mode==="lp"){line(a);face(b);}
+      if(mode==="ll"){line(a);line(b);}
+      if(mode==="pl")line(b);
+      if(mode==="pp"){face(a);face(b);}
+      if(mode==="dihedral"){line(b);face(a.concat(b),false);face(c.concat(b),false);}
+      if(mode==="pair")line(a);
+      if(mode==="plane")face(a,false);
+      if(mode==="pf"||mode==="tetra")face(b,mode!=="tetra");
+      if(mode==="sphere")face(c);
+    }
+    $("spaceLegend").innerHTML=keys.map(([isPlane,color,s])=>'<span class="'+(isPlane?"surface":"")+'"><i style="background:'+color+'"></i>'+esc(s)+'</span>').join("");
+    view.set(scene);
+  }
+  function show(result,problem){
+    $("spaceSteps").hidden=!result;
+    $("precisionNote").hidden=!result;
+    if(!result){
+      $("spaceAnswer").innerHTML='<div class="geo-warning">'+esc(problem)+'</div>';
+      $("stepList").textContent="";
+      return;
+    }
+    const {title,detail,stats,steps}=result;
+    $("spaceAnswer").innerHTML='<strong>'+esc(title)+'</strong><p>'+esc(detail)+'</p>'+
+      (stats.length?'<dl class="space-stats">'+stats.map(([k,v])=>'<div'+(v.length>13||k.length>9?' class="wide"':"")+'><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl>':"");
+    $("stepList").innerHTML=steps.map(([a,b])=>'<li><b>'+esc(a)+'</b>'+esc(b)+'</li>').join("");
+  }
+  function problemRows(){
+    if(currentNames.some(n=>!n))throw Error("可用点数不足。请添加坐标点，或换一个示例。");
+    if(currentNames.some(n=>!pool[n]?.every(Boolean)))throw Error("请先填全所选点的坐标。");
+    return currentNames.map(n=>pool[n]);
+  }
+  function update(retain=false){
+    if(!retain)$("solveReport").textContent="";
+    pool={};pointData={};
+    const vars=new Set(),fields=$("pointRows").querySelectorAll(".coord");
+    let problem="";
+    function invalid(name,i,message){
+      const input=fields[3*names().indexOf(name)+i];
+      input.setAttribute("aria-invalid","true");input.title=message;
+      problem=problem||name+" 的 "+"xyz"[i]+" 坐标有误。"+message;
+    }
+    fields.forEach(f=>{f.removeAttribute("aria-invalid");f.title=f.value;});
+    for(const {name,p} of rows()){
+      pool[name]=p.map((raw,i)=>{
+        try{
+          const expr=parse(raw);expr.names.forEach(k=>vars.add(k));return expr;
+        }catch(e){invalid(name,i,e.message);return null;}
+      });
+    }
+    showParams([...vars].sort());
+    for(const name of names()){
+      const coords=pool[name].map((expr,i)=>{
+        try{return expr?.number(state.values);}
+        catch(e){invalid(name,i,e.message);return null;}
+      });
+      if(coords.every(Number.isFinite))pointData[name]=coords;
+    }
+    currentNames=vectorMode()?names():state.answers[mode].flat();
+    let result=null;
+    try{
+      if(problem)throw Error(problem);
+      problemRows();
+      let k=1;
+      if(mode in scales){
+        const scalar=parse(scales[mode]);
+        if(scalar.names.some(n=>!vars.has(n)))throw Error("系数可填数字、分数或已出现的参数。");
+        k=scalar.number(state.values);
+      }
+      result=analyze(mode,currentNames.map(n=>pointData[n]),currentNames,k);
+    }catch(err){problem=err.message;}
+    show(result,problem);draw(result);
+  }
+  function solveParameter(){
+    const k=$("solveName").value,goal=$("solveGoal").value;
+    const report=$("solveReport");
+    const lo=$("solveMin").valueAsNumber,hi=$("solveMax").valueAsNumber;
+    try{
+      if(!(lo<hi)||Math.max(Math.abs(lo),Math.abs(hi))>1e8)throw Error("请给出从小到大的区间，端点绝对值不超过 10⁸。");
+      const expr=parse(noTarget.includes(goal)?"0":$("solveValue").value);
+      if(expr.names.length)throw Error("请用常数表示目标值，例如 1/2 或 √(2)/2。");
+      const target=expr.number();
+      const r=solve(mode,problemRows(),state.values,k,goal,target,lo,hi);
+      const intro='<p>代入条件 '+esc(r.formula)+'。'+(r.poly?'<br>'+(r.multiple?"取非零分量方程":"整理得")+" "+esc(r.poly)+"。":"")+'</p>';
+      report.innerHTML=intro;
+      if(r.identity){
+        report.append("列出的等式恒成立，无法由它单独确定参数。仍需排除退化、方向符号不符、重合或包含等不满足原条件的取值。");
+        return;
+      }
+      if(!r.values.length){report.append("区间内未找到符合原条件的实数解。已回代检查候选值。");return;}
+      report.append("已回代检查。点击近似解查看对应图形。");
+      const buttons=document.createElement("div");
+      for(const x of r.values){
+        const b=document.createElement("button");
+        b.type="button";b.textContent=k+" ≈ "+fmt(x);
+        b.addEventListener("click",()=>{
+          setParam(k,x,null,true);
+          for(const button of buttons.children)button.setAttribute("aria-pressed",String(button===b));
+        });
+        buttons.append(b);
+      }
+      report.append(buttons);
+    }catch(err){report.innerHTML='<p class="geo-warning">'+esc(err.message)+'</p>';}
+  }
+  $("relation").addEventListener("change",()=>{
+    mode=$("relation").value;
+    state=vectorMode()?models.vector:models[shape];
+    params=[];$("paramCard").hidden=true;render();
+  });
+  $("preset").addEventListener("change",()=>{
+    shape=$("preset").value;state=models[shape];
+    if(shape==="custom"&&state.rows.length===2)mode=$("relation").value="pair";
+    params=[];$("paramCard").hidden=true;render();
+  });
+  $("pointRows").addEventListener("input",e=>{
+    const field=e.target;
+    if(!field.classList.contains("coord"))return;
+    rows()[field.closest(".coord-row").dataset.row].p[field.dataset.axis]=field.value;
+    $("modelMessage").textContent="";update();
+  });
+  function relabel(old,fresh){
+    const swap=n=>n===old?fresh:n;
+    const changed=arr=>arr.map(swap);
+    if(!fresh)for(const key of ["edges","faces"])state[key]=state[key].filter(item=>!item.includes(old));
+    state.edges=state.edges.map(changed);state.faces=state.faces.map(changed);
+    state.connect=changed(state.connect);
+    Object.keys(state.answers).forEach(key=>state.answers[key]=state.answers[key].map(changed));
+    for(const name of Object.keys(state.aliases))state.aliases[name]=swap(state.aliases[name]);
+    picking(null);
+  }
+  $("pointRows").addEventListener("change",e=>{
+    const field=e.target;
+    if(!field.classList.contains("coord-name"))return;
+    const row=state.rows[field.closest(".coord-row").dataset.row];
+    const val=field.value.trim().normalize("NFKC").toUpperCase().replaceAll("′","'");
+    if(val===row.name){field.value=val;return;}
+    if(!/^[A-Z](?:[0-9]{1,2}|'{1,2})?$/.test(val)||names().includes(val)){
+      field.value=row.name;$("modelMessage").textContent="点名不能重复。可用大写字母、数字下标或撇号，如 A、B1、C′。";return;
+    }
+    relabel(row.name,val);row.name=val;renderRows();renderConnector();renderSelectors();update();
+  });
+  $("pointRows").addEventListener("click",e=>{
+    const b=e.target.closest(".remove-point");if(!b)return;
+    const [old]=state.rows.splice(Number(b.closest(".coord-row").dataset.row),1);
+    relabel(old.name,"");renderRows();renderConnector();renderSelectors();update();
+  });
+  $("pointAdd").addEventListener("click",()=>{
+    const list=names();
+    let name;
+    for(let i=0;i<260;i++){
+      name=String.fromCharCode(65+i%26)+(i>=26?String(Math.floor(i/26)):"");
+      if(!list.includes(name))break;
+    }
+    if(list.includes(name)){$("modelMessage").textContent="当前模型已达 260 个点。";return;}
+    state.rows.push({name,p:["0","0","0"]});
+    renderRows();renderConnector();renderSelectors();update();
+    const field=$("pointRows").querySelector(".coord-row:last-child .coord");field.focus();field.select();
+  });
+  $("buildKind").addEventListener("change",()=>{picking(null);renderConnector();update();});
+  $("connect").addEventListener("change",()=>{
+    state.connect=Array.from($("connect").querySelectorAll("select"),s=>s.value);
+    picking(null);$("modelMessage").textContent="";update();
+  });
+  $("connectAdd").addEventListener("click",()=>{
+    const points=state.connect.slice(),values=points.map(n=>pointData[n]);
+    const group=points.length===2?"edges":"faces";
+    try{
+      if(!values.every(Boolean))throw Error("请先添加足够的有效坐标点。");
+      if(points.length===2&&!len(minus(...values)))throw Error("两个点重合，请选择不同的位置。");
+      if(points.length===3)normal(...values);
+      if(state[group].some(item=>item.length===points.length&&item.every(n=>points.includes(n))))throw Error("该对象已经建好，可在右侧选择它。");
+      state[group].push(points);
+      picking(null);renderShape();renderSelectors();update();
+      $("modelMessage").textContent="已添加 "+points.join("")+"。";
+    }catch(err){$("modelMessage").textContent=err.message;}
+  });
+  $("shapeItems").addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    state[b.dataset.remove].splice(Number(b.dataset.index),1);
+    renderShape();renderSelectors();update();
+  });
+  $("selectors").addEventListener("change",e=>{
+    const select=e.target,field=select.closest("[data-group]"),i=Number(field.dataset.group);
+    if(select.classList.contains("quick-pick")){
+      if(select.value==="")return;
+      const n=groups[mode][i][1];
+      const item=(n===3?state.faces:state.edges)[Number(select.value)];
+      state.answers[mode][i]=item.slice(0,n);
+      renderSelectors();
+    }else state.answers[mode][i]=Array.from(field.querySelectorAll("select"),s=>s.value);
+    picking(null);update();
+  });
+  $("selectors").addEventListener("click",e=>{
+    const b=e.target.closest(".pick-plot");if(!b)return;
+    const group=Number(b.closest("[data-group]").dataset.group);
+    picking(activePick?.group===group?null:group);update();
+    if(activePick&&matchMedia("(max-width:1100px)").matches)$("spacePlot").scrollIntoView({block:"center"});
+  });
+  $("pickStatus").addEventListener("click",()=>{picking(null);update();});
+  $("scalar").addEventListener("input",()=>{scales[mode]=$("scalar").value;update();});
+  $("paramSliders").addEventListener("input",e=>{
+    const field=e.target,k=field.closest(".parameter-row").dataset.param;
+    if(!field.validity.valid||!Number.isFinite(field.valueAsNumber)){
+      field.setAttribute("aria-invalid","true");return;
+    }
+    setParam(k,field.valueAsNumber,field);
+  });
+  $("paramSliders").addEventListener("focusout",e=>{
+    const input=e.target;
+    if(input.getAttribute("aria-invalid")==="true"){
+      input.value=state.values[input.closest(".parameter-row").dataset.param];
+      input.removeAttribute("aria-invalid");
+    }
+  });
+  $("solveGoal").addEventListener("change",targetField);
+  $("solvePanel").addEventListener("input",()=>$("solveReport").textContent="");
+  $("solveButton").addEventListener("click",solveParameter);
+  $("solvePanel").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input"))solveParameter();});
+  $("gridToggle").addEventListener("click",()=>{
+    const flag=$("gridToggle").getAttribute("aria-pressed")!=="true";
+    $("gridToggle").setAttribute("aria-pressed",flag);view.axes(flag);
+  });
+  $("viewReset").addEventListener("click",view.reset);
+  $("zoomIn").addEventListener("click",()=>view.zoom(1.2));
+  $("zoomOut").addEventListener("click",()=>view.zoom(1/1.2));
+  function fromShortcut(){
+    const key=location.hash.slice(1);
+    if(!Object.hasOwn(groups,key))return;
+    $("relation").value=key;
+    $("relation").dispatchEvent(new Event("change"));
+    if(matchMedia("(max-width:850px)").matches)requestAnimationFrame(()=>$("geoCompute").scrollIntoView({block:"start"}));
+  }
+  render();
+  window.addEventListener("hashchange",fromShortcut);
+  fromShortcut();
+})();
+/* SITE_MOTION */
+/* 只处理展示和输入反馈。计算引擎、绘图和主题持久化仍由各页管理。 */
+(function(){
+  "use strict";
+  if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
+  var shell = document.querySelector(".site");
+  if (!shell) return;
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var ease = "cubic-bezier(.2,.8,.2,1)";
+  var active = new Map();
+  function play(target, frames, duration, extra){
+    if (!target || !target.animate) return;
+    var previous = active.get(target);
+    if (previous) previous.cancel();
+    if (reduced.matches) return;
+    var animation = target.animate(frames, Object.assign({duration:duration,easing:ease},extra));
+    active.set(target,animation);
+    function done(){if (active.get(target) === animation) active.delete(target);}
+    animation.oncancel = animation.onfinish = done;
+    return animation;
+  }
+  function stop(){
+    active.forEach(function(a){a.cancel();});
+    active.clear();
+    if (change) change.skipTransition();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
+  window.addEventListener("pagehide",stop);
+
+  // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
+  var nav = document.getElementById("nav");
+  var selected = nav && nav.querySelector(".on");
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
+  shell.querySelectorAll("[data-fill]").forEach(function(b){
+    var parts = b.dataset.fill.split(":");
+    var kind = parts.pop(), key = parts[0] || "A";
+    var labels = {eye:"填入单位矩阵",zero:"填入零矩阵",rand:"随机填充",clear:"清空"};
+    b.setAttribute("aria-label","矩阵 "+key+"，"+labels[kind]);
+  });
+  shell.querySelectorAll(".st[data-axis]").forEach(function(b){
+    b.setAttribute("aria-label","矩阵 "+b.dataset.k+"，"+(b.dataset.d === "1" ? "增加" : "减少")+"一"+(b.dataset.axis === "r" ? "行" : "列"));
+  });
+  var canMoveMarker = window.KeyframeEffect && "pseudoElement" in window.KeyframeEffect.prototype;
+  var markerKey = "pugua.navigation";
+  if (selected && canMoveMarker) {
+    try {
+      var recorded = JSON.parse(sessionStorage.getItem(markerKey));
+      sessionStorage.removeItem(markerKey);
+      if (recorded && recorded.href === location.href && Date.now()-recorded.time < 5000) {
+        var to = selected.getBoundingClientRect();
+        var shift = recorded.center - to.left - to.width/2;
+        if (Math.abs(shift)>1) play(selected,[{transform:"translateX("+shift+"px)"},{transform:"none"}],360,{pseudoElement:"::after"});
+      }
+    } catch(_) {}
+    document.addEventListener("click",function(event){
+      var link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || link.target || reduced.matches) return;
+      var from = selected.getBoundingClientRect();
+      try {sessionStorage.setItem(markerKey,JSON.stringify({href:link.href,center:from.left+from.width/2,time:Date.now()}));} catch(_) {}
+    });
+  }
+  function captureNav(event){
+    if (!event.viewTransition) return;
+    if (reduced.matches){event.viewTransition.skipTransition();return;}
+    if (event.type === "pagereveal") shell.classList.add("is-navigation");
+    shell.classList.add("capturing-nav");
+    function restore(){shell.classList.remove("capturing-nav");}
+    event.viewTransition.finished.then(restore,restore);
+    if (active.has(selected)) active.get(selected).cancel();
+  }
+  window.addEventListener("pageswap",captureNav);
+  window.addEventListener("pagereveal",captureNav);
+
+  var appearance = document.getElementById("appearance");
+  var change;
+  if (appearance) {
+    var trigger = appearance.querySelector("summary");
+    var menu = document.getElementById("skins");
+    var skinName = document.getElementById("skinName");
+    function syncSkin(){
+      var current = root.dataset.skin;
+      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
+        var on = b.dataset.skinSet === current;
+        b.setAttribute("aria-pressed",String(on));
+        if (on) skinName.textContent = b.textContent;
+      });
+      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
+    }
+    function closeMenu(focus){
+      appearance.open = false;
+      if (focus) trigger.focus({preventScroll:true});
+    }
+    syncSkin();
+    document.addEventListener("keydown",function(e){
+      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
+    });
+    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
+    document.addEventListener("click",dismiss);
+    document.addEventListener("focusin",dismiss);
+    window.addEventListener("pagehide",function(){closeMenu(false);});
+    menu.addEventListener("click",function(e){
+      if (!e.target.closest("button")) return;
+      syncSkin();
+      closeMenu(true);
+    });
+    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
+    var redispatch = false;
+    menu.addEventListener("click",function(e){
+      var button = e.target.closest("[data-skin-set]");
+      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
+      e.stopPropagation();
+      if (change) change.skipTransition();
+      var r = trigger.getBoundingClientRect();
+      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
+      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
+      root.classList.add("switching-skin");
+      closeMenu(true);
+      var transition = document.startViewTransition(function(){
+        redispatch = true;
+        try{ button.click(); }finally{ redispatch=false; }
+      });
+      change=transition;
+      transition.finished.finally(function(){
+        if(change!==transition) return;
+        root.classList.remove("switching-skin");
+        root.style.removeProperty("--wipe-x");
+        root.style.removeProperty("--wipe-y");
+        change=null;
+      });
+    },true);
+  }
+
+  // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
+  var changing = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (reduced.matches || !shell.animate || !e.target.closest("[data-op],[data-dist],#calcBtn,#run")) return;
+    var items = [];
+    var form = shell.querySelector("#opsArea,#paramArea");
+    if (form && e.target.closest("[data-op],[data-dist]")) items.push(form);
+    if (result && matchMedia("(min-width:851px)").matches) items.push(result.closest(".card"));
+    changing.set(e,items.filter(Boolean).map(function(el){return [el,el.offsetHeight];}));
+  },true);
+  shell.addEventListener("click",function(e){
+    var items = changing.get(e);
+    if (!items) return;
+    items.forEach(function(pair){
+      var el = pair[0], before = pair[1];
+      var previous = active.get(el);
+      if (previous) previous.cancel();
+      var after = el.offsetHeight;
+      if (Math.abs(after-before) < 2 || Math.max(after,before) > innerHeight) return;
+      play(el,[{height:before+"px",overflow:"clip"},{height:after+"px",overflow:"clip"}],280);
+    });
+  });
+
+  // 同组按钮的底色滑向新选项，不移动文字和焦点。
+  var startRect = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (!canMoveMarker || reduced.matches) return;
+    var next = e.target.closest("button.chip");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
+    if (!current) return;
+    startRect.set(e,current.getBoundingClientRect());
+  },true);
+  shell.addEventListener("click",function(e){
+    var from = startRect.get(e);
+    if (!from) return;
+    var next = e.target.closest("button.chip");
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
+    var to = next.getBoundingClientRect();
+    if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
+    next.classList.add("sliding");
+    var motion = play(next,[
+      {transform:"translateX("+(from.left-to.left)+"px) scaleX("+from.width/to.width+")",opacity:.58},
+      {transform:"none",opacity:1}
+    ],270,{pseudoElement:"::after"});
+    function finish(){
+      if (!active.has(next) || active.get(next) === motion) next.classList.remove("sliding");
+    }
+    if (motion) motion.finished.then(finish,finish); else finish();
+  });
+
+  var result = document.getElementById("out");
+  function showOnSmallScreen(){
+    if (!matchMedia("(max-width:850px)").matches || shell.classList.contains("transform-page") ||
+        result.querySelector(".empty") || shell.querySelector("input[aria-invalid=true]:focus")) return;
+    var panel = result.closest(".card");
+    if (!panel) return;
+    var box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight && box.top > 135) {
+      panel.scrollIntoView({block:box.height > innerHeight-135 ? "start" : "nearest",behavior:reduced.matches ? "instant" : "smooth"});
+    }
+  }
+  function reveal(element){
+    play(element,[{opacity:.3,transform:"translateY(7px)"},{opacity:1,transform:"none"}],290);
+  }
+  if (window.MutationObserver) {
+    var parameters = document.getElementById("paramArea");
+    if (parameters) new MutationObserver(function(){reveal(parameters.querySelector(".chips"));}).observe(parameters,{childList:true});
+    if (result) {
+      var last = 0;
+      new MutationObserver(function(){
+        var previous = active.get(result);
+        if (!result.childElementCount){if (previous) previous.cancel();return;}
+        showOnSmallScreen();
+        var now = performance.now();
+        if (now - last > 160 || !shell.classList.contains("transform-page")) reveal(result);
+        last = now;
+      }).observe(result,{childList:true});
+    }
+  }
+  shell.addEventListener("click",function(e){
+    var b = e.target.closest("#calcBtn,#run,#dim2,#dim3,#geoMode");
+    if (!b || (result && result.querySelector(".msgerr"))) return;
+    var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
+    if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
+})();
+(function(){
+  if(typeof window==="undefined"||!window.document||!document.querySelector)return;
+  const catalog=document.getElementById("catalog");
+  if(!catalog||!catalog.querySelector)return;
+  const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
+  const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
+  const items=[...directory.querySelectorAll("a")];
+  const normalize=text=>text.trim().normalize("NFKC").toLowerCase().replace(/[\s·./_-]+/g,"");
+  function filter(){
+    const key=normalize(input.value);
+    directory.classList.toggle("searching",!!key);
+    let visible=0;
+    for(const link of items){
+      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      if(!link.hidden)visible++;
+    }
+    for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
+    directory.hidden=visible===0;empty.hidden=visible>0;
+    document.getElementById("catalogPanel").scrollTop=0;
+  }
+  function close(focus){
+    catalog.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  catalog.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(catalog.open));
+    trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
+    if(!catalog.open)return;
+    const appearance=document.getElementById("appearance");
+    if(appearance)appearance.open=false;
+    input.value="";filter();
+    if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
+  });
+  input.addEventListener("input",filter);
+  document.getElementById("catalogClose").addEventListener("click",()=>close(true));
+  catalog.addEventListener("keydown",event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==="Escape"){event.preventDefault();close(true);return;}
+    const visible=items.filter(link=>!link.hidden);
+    if(!visible.length)return;
+    const index=visible.indexOf(event.target);
+    if(event.target===input&&event.key==="Enter"){
+      event.preventDefault();
+      visible[0].click();
+    }else if(["ArrowDown","ArrowUp"].includes(event.key)){
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      const next=index<0?(down?0:visible.length-1):index+(down?1:-1);
+      (visible[next]||input).focus();
+    }
+  });
+  function outside(e){if(catalog.open&&!catalog.contains(e.target))close(false);}
+  document.addEventListener("click",outside);
+  document.addEventListener("focusin",outside);
+  window.addEventListener("pagehide",()=>close(false));
+  directory.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+    close(false);
+    if(a.hash&&a.pathname===location.pathname&&a.hash===location.hash){
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  });
+})();
+/* /SITE_MOTION */
+</script>
+</body>
+</html>

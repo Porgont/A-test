@@ -1,0 +1,314 @@
+  <section class="tool-section" id="audio">
+    <div class="unit">
+      <div class="section-head">
+        <h2>音频提取</h2>
+        <p>从视频或音频文件里抽出音轨，可输出 WAV 或 MP3</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="audio-dropzone" for="audio-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+          <b>选择音频或视频，或拖放到这里</b>
+          <span>MP4 / MOV / M4A / MP3 / FLAC / OGG / WebM / WAV —— 浏览器能解码的都行</span>
+          <input type="file" id="audio-input" accept="audio/*,video/*" hidden>
+        </label>
+
+        <div class="file-list" id="audio-file" hidden></div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>采样率</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-rate="0">原始</button>
+              <button class="chip" type="button" data-rate="44100">44100</button>
+              <button class="chip" type="button" data-rate="48000">48000</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>声道</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-channels="0">原始</button>
+              <button class="chip" type="button" data-channels="1">单声道</button>
+              <button class="chip" type="button" data-channels="2">立体声</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>输出格式</label>
+            <div class="preset-row">
+              <button class="chip" type="button" data-format="wav">WAV（无损）</button>
+              <button class="chip is-active" type="button" data-format="mp3">MP3（有损压缩）</button>
+            </div>
+          </div>
+
+          <div class="field" id="bitrate-field">
+            <label>MP3 码率</label>
+            <div class="preset-row">
+              <button class="chip" type="button" data-bitrate="128">128 kbps</button>
+              <button class="chip is-active" type="button" data-bitrate="192">192 kbps</button>
+              <button class="chip" type="button" data-bitrate="320">320 kbps</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="audio-run" disabled>提取音频</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="audio-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="audio-note" style="margin-top:14px">
+          选 MP3 会按码率做有损压缩，体积比 WAV 小一个数量级；码率越高音质越好、体积越大
+        </p>
+
+        <p class="note" style="margin-top:10px">
+          在本机使用浏览器解码，MP3 编码由 lamejs 完成。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="pdf">
+    <div class="unit">
+      <div class="section-head">
+        <h2>PDF 转 Word</h2>
+        <p>把 PDF 里的文字抽出来，按阅读顺序写成 .docx</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="pdf-dropzone" for="pdf-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+          <b>点这里选 PDF，或把文件拖进来</b>
+          <span>只提文字：扫描件和图片里的字提不出来</span>
+          <input type="file" id="pdf-input" accept="application/pdf,.pdf" hidden>
+        </label>
+
+        <div class="file-list" id="pdf-file" hidden></div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="pdf-run" disabled>转成 Word</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="pdf-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="pdf-note" style="margin-top:14px">
+          转换在本地完成，PDF 不会上传到任何服务器，第一次使用会加载约 2.5 MB 的解析库
+        </p>
+
+        <p class="note note--warn" style="margin-top:10px">
+          只提取文字：扫描件、图片里的文字提不出来；原文档的表格、图片、排版不会保留，会变成按行排列的段落
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="data">
+    <div class="unit">
+      <div class="section-head">
+        <h2>JSON 与 CSV 互转</h2>
+        <p>对象数组转表格，表格转回对象数组</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="data-in">输入</label>
+            <textarea id="data-in" rows="12" spellcheck="false"
+              placeholder='[{"名称":"橡木","数量":12},{"名称":"桦木","数量":3}]'></textarea>
+          </div>
+          <div class="field">
+            <label for="data-out">输出</label>
+            <textarea id="data-out" rows="12" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="data-json2csv">JSON → CSV</button>
+          <button class="btn btn--sm" type="button" id="data-csv2json">CSV → JSON</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="data-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="data-note" style="margin-top:12px">
+          转 CSV 时按所有对象出现过的键合并表头；单元格里有逗号、引号或换行会自动加引号
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="b64">
+    <div class="unit">
+      <div class="section-head">
+        <h2>文本 Base64</h2>
+        <p>使用 UTF-8 在文本与 Base64 之间转换。</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="b64-in">原文</label>
+            <textarea id="b64-in" rows="8" spellcheck="false" placeholder="要编码的文字"></textarea>
+          </div>
+          <div class="field">
+            <label for="b64-out">Base64</label>
+            <textarea id="b64-out" rows="8" spellcheck="false" placeholder="要解码的 Base64"></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="b64-encode">编码 →</button>
+          <button class="btn btn--sm" type="button" id="b64-decode">← 解码</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="b64-copy">复制结果</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="md">
+    <div class="unit">
+      <div class="section-head">
+        <h2>Markdown ⇄ HTML</h2>
+        <p>Markdown 渲染成 HTML，HTML 还原成 Markdown</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="md-in">输入</label>
+            <textarea id="md-in" rows="12" spellcheck="false"
+              placeholder="# 标题&#10;支持 **加粗**、*斜体*、`代码`、列表、链接等常用语法"></textarea>
+          </div>
+          <div class="field">
+            <label for="md-out">输出</label>
+            <textarea id="md-out" rows="12" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="md-to-html">Markdown → HTML</button>
+          <button class="btn btn--sm" type="button" id="md-to-markdown">HTML → Markdown</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="md-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="md-note" style="margin-top:12px">
+          转换由自托管的 marked 与 turndown 完成，内容不会上传
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="imgconv">
+    <div class="unit">
+      <div class="section-head">
+        <h2>图片格式互转</h2>
+        <p>PNG / JPG / WebP / BMP 之间互转，透明区域可垫白底</p>
+      </div>
+
+      <div class="panel">
+        <label class="dropzone" id="imgconv-dropzone" for="imgconv-input" tabindex="0">
+          <span class="dropzone-icon" aria-hidden="true">__DROP_ICON__</span>
+          <b>选择图片或拖放到这里</b>
+          <span>支持 PNG / JPG / WebP / BMP，一次选一张</span>
+          <input type="file" id="imgconv-input" accept="image/*" hidden>
+        </label>
+
+        <div class="file-list" id="imgconv-file" hidden></div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>输出格式</label>
+            <div class="preset-row">
+              <button class="chip is-active" type="button" data-img-out="image/png">PNG（无损）</button>
+              <button class="chip" type="button" data-img-out="image/jpeg">JPG（有损）</button>
+              <button class="chip" type="button" data-img-out="image/webp">WebP（最小）</button>
+              <button class="chip" type="button" data-img-out="image/bmp">BMP（不压缩）</button>
+            </div>
+          </div>
+
+          <div class="field" id="imgconv-quality-field">
+            <label for="imgconv-quality">JPG / WebP 画质：<b id="imgconv-quality-value">92</b></label>
+            <input type="range" id="imgconv-quality" min="40" max="100" value="92" step="1" style="width:100%">
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:18px">
+          <label>
+            <input type="checkbox" id="imgconv-whitebg" checked>
+            透明区域垫白底（转 JPG / BMP 时必选，否则透明会变黑）
+          </label>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="imgconv-run" disabled>转换格式</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="imgconv-clear" hidden>清空</button>
+        </div>
+
+        <p class="note" id="imgconv-note" style="margin-top:14px">
+          转换在本地完成，图片不会上传
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="sub">
+    <div class="unit">
+      <div class="section-head">
+        <h2>字幕 SRT ⇄ VTT</h2>
+        <p>SRT 转 WebVTT，或 WebVTT 还原成 SRT</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--2">
+          <div class="field">
+            <label for="sub-in">输入</label>
+            <textarea id="sub-in" rows="10" spellcheck="false"
+              placeholder="1&#10;00:00:01,000 --> 00:00:03,000&#10;你好，世界"></textarea>
+          </div>
+          <div class="field">
+            <label for="sub-out">输出</label>
+            <textarea id="sub-out" rows="10" spellcheck="false" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--sm" type="button" id="sub-srt2vtt">SRT → VTT</button>
+          <button class="btn btn--sm" type="button" id="sub-vtt2srt">VTT → SRT</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="sub-copy">复制输出</button>
+        </div>
+
+        <p class="note" id="sub-note" style="margin-top:12px">
+          时间戳自动换算（逗号 ⇄ 小数点），文件全部在本地处理
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tool-section" id="radix">
+    <div class="unit">
+      <div class="section-head">
+        <h2>进制转换</h2>
+        <p>十进制、十六进制、二进制互相转换，适合快速查询色值和数据</p>
+      </div>
+
+      <div class="panel">
+        <div class="unit-grid grid--3" style="gap:14px">
+          <div class="field">
+            <label for="radix-dec">十进制</label>
+            <input type="text" id="radix-dec" data-base="10" inputmode="numeric" spellcheck="false" placeholder="255">
+          </div>
+          <div class="field">
+            <label for="radix-hex">十六进制</label>
+            <input type="text" id="radix-hex" data-base="16" spellcheck="false" placeholder="0xFF 或 FF">
+          </div>
+          <div class="field">
+            <label for="radix-bin">二进制</label>
+            <input type="text" id="radix-bin" data-base="2" inputmode="numeric" spellcheck="false" placeholder="11111111">
+          </div>
+        </div>
+
+        <p class="note" id="radix-note" style="margin-top:12px">
+          支持 0 ~ 2^53-1 的整数，输入任意一格，其余两格自动更新
+        </p>
+      </div>
+    </div>
+  </section>

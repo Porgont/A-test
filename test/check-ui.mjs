@@ -26,8 +26,8 @@ try { new Function(ui); check("UI 脚本语法", true); }
 catch (e) { check("UI 脚本语法", false, e.message); }
 
 const chipOps = [...html.matchAll(/data-op="([A-Za-z]+)"/g)].map((m) => m[1]);
-check("运算按钮数量", chipOps.length === 19, chipOps.join(","));
-check("每个按钮都带中文名", (html.match(/<button class="chip[^"]*" data-op="[A-Za-z]+">[^<]+<i>[^<]+<\/i><\/button>/g) || []).length === 19,
+check("运算按钮数量", chipOps.length === 22, chipOps.join(","));
+check("每个按钮都带中文名", (html.match(/<button class="chip[^"]*" data-op="[A-Za-z]+">[^<]+<i>[^<]+<\/i><\/button>/g) || []).length === 22,
   "带中文名的有 " + (html.match(/<button class="chip[^"]*" data-op="[A-Za-z]+">[^<]+<i>[^<]+<\/i><\/button>/g) || []).length + " 个");
 check("有矩阵求幂与施密特正交化按钮",
   html.indexOf('data-op="pow"') >= 0 && html.indexOf('data-op="gs"') >= 0 &&
@@ -53,29 +53,30 @@ check("REF/RREF 用大号按钮", (html.match(/class="chip big"/g) || []).length
 check("有初等行变换步骤功能", html.indexOf('data-op="steps"') >= 0 && ui.indexOf("rowSteps") >= 0 && ui.indexOf("初等矩阵") >= 0);
 check("步骤按钮写明化简到什么形式", html.indexOf("化到行最简形") >= 0 && ui.indexOf("行最简形（RREF）") >= 0);
 check("步骤块有渲染分支", ui.indexOf('b.type === "step"') >= 0 && ui.indexOf("stepbox") >= 0 && ui.indexOf("stepDescHTML") >= 0);
-check("分组标签齐全", html.indexOf("基本运算") >= 0 && html.indexOf("单个矩阵") >= 0 && html.indexOf("方程与特征") >= 0);
+check("分组标签齐全", html.indexOf("基本运算") >= 0 && html.indexOf("单个矩阵") >= 0 && html.includes("方程与空间") && html.indexOf("特征值与相似") >= 0);
 check("有解集形式输出", ui.indexOf("解集") >= 0 && ui.indexOf("setHTML") >= 0 && ui.indexOf("coordLines") >= 0);
 check("有一键清空按钮", html.indexOf('data-fill="A:clear"') >= 0 && html.indexOf('data-fill="B:clear"') >= 0 && ui.indexOf('kind === "clear"') >= 0);
 
 for (const op of chipOps) {
-  check("已实现：" + op, ui.indexOf('op === "' + op + '"') >= 0 || ui.indexOf('"' + op + '":') >= 0);
+  check("已实现：" + op, ui.indexOf('op === "' + op + '"') >= 0 || ui.indexOf('"' + op + '":') >= 0 ||
+    (["eig","evec","diag","sim"].includes(op) && ui.includes('["eig","evec","diag","sim"].includes(op)') && ui.includes('res = spectralAnswer(op,A,B)')));
 }
 check("未知运算兜底", ui.indexOf("未知运算") >= 0);
 
 const skins = [...html.matchAll(/data-skin-set="([a-z]+)"/g)].map((m) => m[1]);
-check("皮肤数量 6（含方舟/霓虹/终端）", skins.length === 6, skins.join(","));
+check("皮肤数量 6（含冰蓝/霓虹/终端）", skins.length === 6, skins.join(","));
 for (const s of ["glass", "light", "brutal"]) {
   check("皮肤定义：" + s, html.indexOf(':root[data-skin="' + s + '"]') >= 0);
   check("皮肤可选：" + s, skins.indexOf(s) >= 0);
 }
 check("皮肤参数校验", ui.indexOf("SKINS.indexOf(saved)") >= 0);
-check("默认皮肤是极简", html.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
-check("大标题与署名", html.indexOf("蒲瓜的计算器") >= 0 && html.indexOf("由 Deepseek 制作") >= 0);
+check("默认皮肤是冰蓝", html.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
+check("工具箱品牌与页标题", html.indexOf("Conium Acid 的工具箱") >= 0 && html.indexOf("<h1>") >= 0);
 check("切换皮肤会同步主题色", ui.indexOf("theme-color") >= 0);
-check("八项导航齐全（顶+底各一条）",
-  ["index.html", "transform.html", "limits.html", "deriv.html", "integral.html", "graph.html", "stats.html"]
-    .every((h) => (html.match(new RegExp('href="' + h.replace(/\./g, "\\.") + '"', "g")) || []).length === 2) &&
-  html.indexOf('<span class="on">矩阵') >= 0);
+check("计算器副栏和页底导航都能到达其他数学工具",
+  ["transform","space","limits","deriv","integral","graph","stats","calculator"].every(id=>
+    html.split('id="mathNav"')[1].split('</nav>')[0].includes('href="'+id+'.html"')&&html.split('</main>').at(-1).includes('href="'+id+'.html"'))
+  &&html.includes('<span class="long">矩阵运算</span>'));
 check("视口 meta", html.indexOf('name="viewport"') >= 0);
 
 console.log("");

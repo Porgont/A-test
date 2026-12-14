@@ -1,0 +1,48 @@
+  <section class="tool-section" id="qr">
+    <div class="unit">
+
+      <div class="panel"><h2>二维码内容</h2>
+        <div class="field">
+          <label for="qr-text">内容</label>
+          <textarea id="qr-text" rows="3" spellcheck="false" placeholder="输入网址、联系方式或一段文字"></textarea>
+        </div>
+
+        <div class="unit-grid grid--2" style="margin-top:18px">
+          <div class="field">
+            <label>容错等级</label>
+            <div class="preset-row" id="qr-level">
+              <button class="chip" type="button" data-level="L">L · 7%</button>
+              <button class="chip is-active" type="button" data-level="M">M · 15%</button>
+              <button class="chip" type="button" data-level="Q">Q · 25%</button>
+              <button class="chip" type="button" data-level="H">H · 30%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>尺寸</label>
+            <div class="preset-row" id="qr-size">
+              <button class="chip" type="button" data-size="4">小</button>
+              <button class="chip is-active" type="button" data-size="8">中</button>
+              <button class="chip" type="button" data-size="12">大</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn" type="button" id="qr-download">下载 PNG</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="qr-copy">复制图片</button>
+        </div>
+
+        </div>
+      <div class="panel qr-output"><h2>预览</h2>
+        <div class="qr-preview" style="margin-top:20px; text-align:center;">
+          <canvas id="qr-canvas" width="320" height="320" style="max-width:100%; background:#fff; border:1px solid var(--line,#e5e7eb); border-radius:2px;"></canvas>
+          <p class="note" id="qr-note" style="margin-top:10px; text-align:center">输入内容后自动生成</p>
+        </div>
+
+        <p class="note" style="margin-top:14px">
+          链接建议使用 M，印刷或有遮挡时建议使用 H。
+        </p>
+      </div>
+    </div>
+  </section>

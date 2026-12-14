@@ -30,7 +30,7 @@
   // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
   var nav = document.getElementById("nav");
   var selected = nav && nav.querySelector(".on");
-  document.querySelectorAll(".tabs .on").forEach(function(a){a.setAttribute("aria-current","page");});
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
   shell.querySelectorAll("[data-fill]").forEach(function(b){
     var parts = b.dataset.fill.split(":");
     var kind = parts.pop(), key = parts[0] || "A";
@@ -158,8 +158,8 @@
   shell.addEventListener("click",function(e){
     if (!canMoveMarker || reduced.matches) return;
     var next = e.target.closest("button.chip");
-    if (!next || next.classList.contains("on")) return;
-    var current = next.parentElement.querySelector("button.chip.on");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
     if (!current) return;
     startRect.set(e,current.getBoundingClientRect());
   },true);
@@ -167,7 +167,7 @@
     var from = startRect.get(e);
     if (!from) return;
     var next = e.target.closest("button.chip");
-    if (!next || !next.isConnected || !next.classList.contains("on")) return;
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
     var to = next.getBoundingClientRect();
     if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
     next.classList.add("sliding");

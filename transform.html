@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f2f2f7">
-<title>线性变换 T(x) = Ax · 几何演示</title>
+<title>线性变换 · Conium Acid 的工具箱</title>
 <style>
 :root{ --radius:18px; --card-bw:1px; --input-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); --danger:#ff6b6b; }
 :root[data-skin="glass"]{
@@ -40,20 +40,21 @@
   --btn-bg:#ff5c4d; --btn-fg:#141414; --btn-shadow:4px 4px 0 #141414;
   --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none; --danger:#c22f22;
 }
-/* ==================== 新增皮肤：方舟 / 霓虹 / 终端 ==================== */
-/* 方舟：深黑底、直角、1px 细亮边、亮黄点缀、轻微斜纹（军事科技感） */
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+/* BLUE_THEME */
 :root[data-skin="ark"]{
-  --bg:#eeefe8; --bg-image:none;
-  --fg:#1c251f; --fg-dim:#535f55;
-  --card:#fdfdf9; --card-border:#d5dbd1; --card-bw:1px; --radius:0px; --skin-bw:1px;
-  --shadow:0 1px 2px #222a210b,0 4px 12px #222a2108; --track:#e8ebe4;
-  --chip:#f4f5ef; --chip-border:#d1d8ce;
-  --chip-on-bg:#f4df68; --chip-on-fg:#242719;
-  --mark:#24302a; --mark-fg:#f4df68; --logo-shadow:none;
-  --input-bg:#f3f5ef; --input-border:#b9c4b9; --input-bw:1px;
-  --btn-bg:#29382f; --btn-fg:#fff; --btn-shadow:none;
-  --focus-ring:#d9bf58; --accent-line:#586c52; --chip-on-shadow:none; --danger:#d92d20; --blur:none;
+  --bg:#eaf2ff;--bg-image:none;--fg:#102448;--fg-dim:#445b80;
+  --card:#fbfdff;--card-border:#c3d6f3;--card-bw:1px;--radius:0px;--skin-bw:1px;
+  --shadow:0 10px 28px -14px #1a4d9d29;--track:#dce9ff;
+  --chip:#f4f8ff;--chip-border:#c4d7f5;
+  --chip-on-bg:#1859df;--chip-on-fg:#fff;--chip-on-shadow:0 2px 6px #164bcb25;
+  --mark:#1859df;--mark-fg:#fff;--logo-shadow:none;
+  --input-bg:#f9fbff;--input-border:#b3c9ef;--input-bw:1px;
+  --btn-bg:#1859df;--btn-fg:#fff;--btn-shadow:0 6px 15px -5px #155ce753;
+  --focus-ring:#1860ff40;--accent-line:#1859df;--danger:#b32335;--blur:none;
 }
+/* /BLUE_THEME */
 /* 霓虹：深紫黑底 + 青/品红辉光 */
 :root[data-skin="neon"]{
   --bg:#07060f;
@@ -76,7 +77,7 @@
   --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
 }
 .skins{flex-wrap:wrap;justify-content:flex-end}
-/* 方舟的直角卡片：左侧亮条 + 右上角标 */
+/* 冰蓝直角卡片 */
 :root[data-skin="ark"] .card{position:relative;overflow:hidden}
 :root[data-skin="ark"] .card::before{content:"";position:absolute;left:0;top:9px;width:3px;height:22px;background:var(--fg)}
 :root[data-skin="ark"] .chip.on,:root[data-skin="ark"] .tabs .on{box-shadow:none;font-weight:700;letter-spacing:.02em;border-color:#111213}
@@ -245,6 +246,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   --inset:clamp(18px,1.75vw,26px);
   --control-radius:min(8px,var(--radius,0px));
   --ink:var(--fg);
+  --danger:#ac2436;
   --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
   --line:var(--card-border);
   --sheet:var(--card);
@@ -263,40 +265,25 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   --focus:var(--fg);
 }
 :root[data-skin=ark] {
-  --ink:#0a654e;
-  --muted:#445f54;
-  --fg-dim:#455e55;
-  --line:#b1c8bb99;
-  --bar:#173c32;
-  --bar-fg:#f8fffb;
-  --bar-active:#ffe66e;
-  --sheet:#fafffc;
-  --menu:#f8fcf9;
-  --paper:#f7faf8;
-  --edge:#aec4b9;
-  --focus:#097556;
-  --panel-shadow:inset 0 1px #fffe,0 1px 3px #164b3908,0 12px 35px -20px #0c433326;
-  --btn-bg:#164536;
-  --btn-fg:#fff;
-  --mark:#173d32;
-  --accent-line:#107158;
-  --danger:#b42521;
+  --ink:#1152ce;--muted:#405878;--fg-dim:#405878;
+  --line:#90afe04d;--bar:#f6fbff;--bar-fg:#152d56;--bar-active:#144fd3;
+  --sheet:#f8fbff;--menu:#f6faff;--paper:#f9fbff;--edge:#a7c1e6;--focus:#1259dc;
+  --panel-shadow:inset 0 1px #fff,0 1px 3px #1a4c9607,0 14px 42px -23px #154d9f42;
   --bg-image:
-    radial-gradient(ellipse 43% 70% at 92% 0%,#fcf2a5aa,transparent 77%),
-    radial-gradient(ellipse 55% 75% at 3% 21%,#9fd4c7b3,transparent 74%),
-    radial-gradient(ellipse 57% 85% at 105% 101%,#92cbbb94,transparent 75%),
-    linear-gradient(133deg,#e1ede7 0%,#edf4ed 46%,#dfebe6 100%);
+    radial-gradient(ellipse 46% 72% at 90% 5%,#98cffff0,transparent 78%),
+    radial-gradient(ellipse 60% 80% at -12% 15%,#a1bcffda,transparent 77%),
+    radial-gradient(ellipse 50% 65% at 63% 114%,#afbcffab,transparent 80%),
+    linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
 }
-:root[data-skin=ark] body{background:#e7f1ec;color:#172e25}
-:root[data-skin=ark] body::before{
-  background-image:var(--bg-image);
-}
+:root[data-skin=ark] body{background:#eaf2ff;color:#102448}
+:root[data-skin=ark] body::before{background-image:var(--bg-image)}
 :root[data-skin=ark] body::after{
-  content:"";position:fixed;inset:0;pointer-events:none;
-  background:linear-gradient(124deg,transparent 21%,#fff4 21.08%,transparent 41%),
-    linear-gradient(146deg,transparent 57%,#fff4 57.1%,#fff1 72%,transparent 72.1%),
-    linear-gradient(64deg,transparent 77%,#fcfff757 77.1%,transparent 96%);
+  content:"";position:fixed;inset:-6%;pointer-events:none;filter:blur(37px);opacity:.76;
+  background:radial-gradient(ellipse 26% 42% at 27% 53%,#639aff87,transparent 84%),
+    radial-gradient(ellipse 24% 45% at 101% 58%,#6fe5ff8c,transparent 84%),
+    linear-gradient(128deg,transparent 46%,#fff9 47%,#ffffff2b 53%,transparent 56%);
 }
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]){--danger:#ff9caf}
 :root[data-skin=glass] {
   --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
   --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
@@ -312,13 +299,13 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 }
 @supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
   :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
-    --surface-blur:blur(22px) saturate(132%);
-    --bar-blur:blur(26px) saturate(155%);
+    --surface-blur:blur(26px) saturate(148%);
+    --bar-blur:blur(32px) saturate(165%);
   }
   :root[data-skin=ark] {
-    --bar:linear-gradient(115deg,#123b30e8,#113328e3 58%,#17402fd6);
-    --sheet:linear-gradient(125deg,#ffffffc9,#ffffff93);
-    --menu:#f8fffbbc;
+    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
+    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
+    --menu:#f9fcffbc;
   }
   :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
   :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
@@ -355,17 +342,26 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .hitcounter{opacity:.76}
 .site .masthead{
   position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
-  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(430px,2.9fr) minmax(max-content,1fr);
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(480px,3.4fr) minmax(max-content,1fr);
   gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
   color:var(--bar-fg);border-radius:var(--radius);
 }
 .site .masthead::before{
   content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
-  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #16372830,inset 0 1px #ffffff32;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #1e56a62c,inset 0 1px #ffffff32;
   -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
 }
-:root[data-skin=ark] .site .masthead::before{border-color:#11352d50}
+:root[data-skin=ark] .site .masthead::before{border-color:#ffffffbd}
 .site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site:is(.portal-page,.utility-page){--tabs:9}
+.site .tool-icon{display:block;width:24px;height:24px;flex:none}
+.site .logo .tool-icon{width:66%;height:66%}
+.site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-skin=ark] .site :is(.card,.pick){border-color:#ffffffa8}
+:root[data-skin=ark] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
+:root[data-skin=ark] .site .masthead #nav>.on::after{background:#2260eb}
+:root[data-skin=ark] .site .site-brand .logo{background:linear-gradient(132deg,#367df5,#1443c2);box-shadow:inset 0 1px #fff5,0 4px 10px -4px #1058e894;color:white}
 .site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 .site .site-brand .logo{
   display:grid;place-items:center;flex:none;width:36px;height:36px;
@@ -374,7 +370,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 }
 .site:is(.limits-page,.deriv-page) .logo{font-size:17px}
 .site nav.tabs{
-  display:grid;position:static;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;
+  display:grid;position:static;grid-template-columns:repeat(var(--tabs,10),minmax(0,1fr));gap:0;
   border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
   background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
 }
@@ -407,7 +403,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   position:absolute;top:calc(100% + 7px);right:0;z-index:1;
   padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
   border-radius:var(--control-radius);border:1px solid var(--line);
-  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #10251946;
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
   -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
   max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
 }
@@ -419,7 +415,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
 .site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
 .site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
-.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#164334 50%,#f4df68 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#1256ef 50%,#badcff 50%)}
 .site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
 .site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
 .site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
@@ -430,12 +426,12 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   font-size:16px;letter-spacing:.06em;min-height:50px;
   background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
 }
-:root[data-skin=ark] .site :is(.run,.runbtn){background:#164536;color:#fff;border:1px solid #0e3f31;box-shadow:inset 0 1px #ffffff24,0 5px 13px -8px #0028177d}
-:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#0e5741}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:linear-gradient(108deg,#185cde,#204fd2);color:#fff;border:1px solid #1a51d5;box-shadow:inset 0 1px #ffffff30,0 7px 16px -6px #1b5adc59}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#1046bc}
 .site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
 @media(hover:hover){
   .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
-  :root[data-skin=ark] .site .masthead #nav a:hover{background:#ffffff16;color:white}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
   .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
 }
 @media(max-width:1080px){
@@ -489,8 +485,8 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .switching-skin .site *{transition:none!important}
   .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
   .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
-  .site button.chip.sliding.on{position:relative;isolation:isolate;background:transparent!important;transition:none}
-  .site .chip.sliding.on::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
   ::view-transition-old(root){animation:page-leave 155ms ease both}
   ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
   ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
@@ -505,7 +501,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
   .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
   .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
-  .site details:not(.appearance)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
   .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
   .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
   .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
@@ -514,11 +510,11 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .output-column>.card:nth-child(2){--enter-delay:140ms}
   .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
   @supports (interpolate-size:allow-keywords){
-    .site details:not(.appearance)::details-content{
+    .site details:not(.appearance,.catalog)::details-content{
       interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
       transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
     }
-    .site details:not(.appearance)[open]::details-content{block-size:auto;opacity:1}
+    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
   }
 }
 @media (prefers-reduced-motion:reduce){
@@ -590,8 +586,22 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .algebra-page .workspace .matrix-inputs .tools button{min-width:29px;font-size:13px;padding-inline:7px}
 .algebra-page .op-list .chips{display:grid;gap:5px;margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
 .algebra-page .op-list #g0,.algebra-page .op-list #g2{grid-template-columns:repeat(3,minmax(0,1fr))}
-.algebra-page .op-list #g3{grid-template-columns:repeat(2,minmax(0,1fr))}
-.algebra-page .op-list #g3 .chip:last-child{grid-column:1/-1}
+.algebra-page .op-list #g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.algebra-page .op-list #g4 .chip{font-size:13px}
+.algebra-page .spectral{margin:10px 0;font-size:14px;line-height:1.75;color:var(--muted)}
+.algebra-page .spectral.verdict{font-size:21px;color:var(--ink);font-weight:650;line-height:1.4}
+.algebra-page .spectral.notice{color:var(--danger)}
+.algebra-page .spectral.equation,.algebra-page .spectral.spec-root b{font:18px/1.55 Cambria,"Cambria Math",serif;color:var(--fg)}
+.algebra-page .spectral.spec-root{display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px;padding:10px 12px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-left:3px solid var(--ink)}
+.algebra-page .spectral.spec-root b{color:var(--ink);font-weight:600}
+.algebra-page .spectral.spec-root span{font-size:13px}
+.algebra-page .spectral.spec-root:has(em) b{flex-basis:100%}
+.algebra-page .spectral.spec-root em{font:17px/1.5 Cambria,"Cambria Math",serif;color:var(--fg)}
+.algebra-page .spectral.spec-definition{border-top:1px solid var(--line);padding-top:10px}
+.algebra-page .spectral.spec-root:has(em){gap:4px 14px}
+.algebra-page .spec-scroll{overflow:auto;margin:6px 0 14px}
+.algebra-page .spec-matrix table{border-collapse:collapse;width:max-content;min-width:min(100%,154px);font:17px/1.4 Cambria,"Cambria Math",serif}
+.algebra-page .spec-matrix td{border:1px solid var(--line);padding:8px 12px;min-width:45px;color:var(--fg);background:var(--paper);text-align:center;white-space:nowrap}
 .algebra-page .op-list .chip{
   min-height:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:3px;padding:5px 3px;font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
@@ -612,7 +622,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .algebra-page .workspace .matrix-controls{padding-top:9px}
   .algebra-page .workspace-column{gap:16px}
   .algebra-page .workspace .geo{height:clamp(250px,40vh,430px)}
-  .algebra-page .matrix-results{position:sticky;top:94px}
+  .algebra-page .matrix-results{position:sticky;top:var(--sticky-top,134px)}
   .algebra-page .op-list .glabel{margin:10px 0 5px}
   .algebra-page .op-list .chip{min-height:44px}
   .algebra-page .matrix-controls #run{margin-top:12px}
@@ -628,12 +638,12 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site.algebra-page .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:max-content minmax(max-content,1fr)}
   .algebra-page .matrix-inputs{grid-area:1/1}
   .algebra-page .matrix-controls{grid-area:2/1;padding-block:10px 16px}
-  .algebra-page .matrix-results{grid-area:1/2/3/3;position:sticky;top:94px}
+  .algebra-page .matrix-results{grid-area:1/2/3/3;position:sticky;top:var(--sticky-top,134px)}
 }
 /* 线性变换 */
 .transform-page #gridX{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
 .transform-page .workspace .geo{height:clamp(355px,54vh,610px)}
-.transform-page .workspace-column:last-child{position:sticky;top:94px}
+.transform-page .workspace-column:last-child{position:sticky;top:var(--sticky-top,134px)}
 .transform-page .chips{gap:4px}
 .transform-page .chips .chip{padding:7px 11px;min-height:36px}
 .transform-page .workspace .legend{margin-top:12px;line-height:1.6}
@@ -748,6 +758,205 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site :is(#run,#calcBtn)>span{display:none}
   .site .workspace :is(.tools button,.chip,.kk,.sym){min-height:44px}
 }
+/* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
+.site .masthead{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+  gap:0 clamp(8px,1.2vw,20px);
+}
+/* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
+.site .masthead nav.tabs{z-index:auto}
+.site .masthead #nav{--tabs:9}
+.site .masthead #nav>:is(a,.on){min-height:62px}
+.site .masthead .site-brand{gap:10px}
+.site .masthead .site-brand a{color:inherit;text-decoration:none}
+.site .masthead .brand-link{display:block;flex:none}
+.site .site-brand h1{font-size:clamp(17px,1.38vw,21px);letter-spacing:-.018em;line-height:1.35;margin:0}
+.site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
+.site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
+.site .site-brand .brand-section{font-weight:680}
+.site .masthead .appearance{margin-left:1px;z-index:3}
+.site .masthead .appearance summary{gap:7px;padding-inline:0}
+.site .masthead #nav>.on{font-weight:680}
+.site .math-nav{
+  --tabs:9;
+  grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
+  margin:0;align-items:center;min-height:46px;
+}
+.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
+.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
+.site .math-nav>.on::after{
+  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+}
+.site .math-nav .short{display:none}
+.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
+.site .catalog>summary{
+  padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--bar-fg) 18%,transparent);border-radius:var(--control-radius);
+  font-size:14px;color:inherit;font-weight:560;
+}
+.site .catalog>summary svg{width:17px;height:17px;flex:none}
+.site .catalog>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .catalog[open]>summary{background:color-mix(in srgb,var(--bar-active) 10%,transparent);border-color:var(--bar-active);color:var(--bar-active)}
+.site .catalog-panel{
+  color:var(--fg);background:var(--menu);position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:4;display:grid;gap:16px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  max-height:calc(100vh - 180px);max-height:min(670px,calc(100dvh - 180px));
+  padding:var(--inset);overflow:auto;overscroll-behavior:contain;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 6px 18px -8px #101a3030,0 32px 62px -22px #0a245b55;
+  text-align:left;
+}
+.site .catalog-actions{display:flex;align-items:stretch;gap:10px}
+.site .catalog-actions .tool-search{flex:1;min-width:0}
+.site .catalog-actions #catalogClose{border:1px solid var(--edge);background:var(--paper);color:var(--fg);font-size:23px;line-height:1;border-radius:var(--control-radius);padding:0;width:44px;min-width:44px;cursor:pointer}
+.site .catalog-actions #catalogClose:hover{color:var(--ink);border-color:var(--ink)}
+.site .catalog-panel [hidden]{display:none!important}
+.site .catalog-panel .tool-search{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0 14px;
+  border:1px solid var(--edge);border-radius:var(--control-radius);background:var(--paper);color:var(--muted);
+}
+.site .catalog-panel .tool-search:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring,#2478ff20)}
+.site .tool-search svg{flex:none}
+.site .catalog-panel .tool-search input[type=search]{
+  color:var(--fg);appearance:none;outline:0;border:0;box-shadow:none;
+  min-height:44px;width:100%;padding:0;min-width:0;font:inherit;font-size:16px;background:none;border-radius:0;
+}
+.site .catalog-panel .tool-search input::placeholder{color:var(--muted);opacity:.86;font-size:14px}
+.site #toolDirectory{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:16px 26px}
+.site #toolDirectory .tool-group{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.site #toolDirectory .tool-group:first-child{grid-row:span 2}
+.site #toolDirectory .tool-group:nth-child(2){grid-row:span 2}
+.site #toolDirectory .tool-group:first-child .group-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site #toolDirectory .tool-group h2{font-size:13px;line-height:1.5;font-weight:610;color:var(--muted);margin:0 0 8px;letter-spacing:.035em}
+.site #toolDirectory .group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 10px}
+.site #toolDirectory .group-items a{
+  display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.35;color:var(--fg);
+  font-size:15px;font-weight:520;min-height:50px;padding:8px;border-radius:var(--control-radius);
+  letter-spacing:0;overflow-wrap:anywhere;
+}
+.site #toolDirectory .group-items a small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--muted)}
+.site #toolDirectory .tool-symbol{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;
+  background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);
+  border-radius:var(--control-radius);font:italic 15px/1 Cambria,serif;white-space:nowrap;letter-spacing:-.04em;
+}
+.site #toolDirectory .tool-symbol .tool-icon{width:21px;height:21px}
+.site #toolDirectory a>.tool-icon{width:15px;height:15px;opacity:0;margin-left:auto}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover),.site .catalog>summary:hover{
+  color:var(--bar-active);background:color-mix(in srgb,currentColor 8%,transparent)
+}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover)>.tool-icon{opacity:1}
+.site #toolDirectory.searching{grid-template-columns:1fr;gap:16px}
+.site #toolDirectory.searching .tool-group .group-items{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.site #toolDirectory.searching .tool-group{grid-row:auto}
+.site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
+.site #toolDirectory:empty{display:none}
+:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+html:has(#mathNav){scroll-padding-top:134px}
+.wrap.site:has(#mathNav){--sticky-top:134px}
+.site .masthead #catalog::details-content{overflow:visible}
+@media (max-width:1270px){
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:15px}
+  .site .masthead{column-gap:10px;padding-inline:15px}
+  .site .catalog>summary{font-size:13px;padding-inline:8px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .masthead .appearance summary{font-size:13px}
+}
+@media(max-width:1100px){
+  .site .masthead{column-gap:9px}
+  .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
+  .site .site-brand .path-divider{font-size:12px}
+  .site .site-brand .brand-section{display:block;font-size:16px}
+  .site .masthead .appearance .swatch{display:none}
+  .site #toolDirectory{gap:12px}
+  .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
+  .site #toolDirectory a>.tool-icon{display:none}
+}
+@media(max-width:920px){
+  .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
+  .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
+  .site .masthead .appearance .swatch{display:block}
+  .site .math-nav{grid-row:3;min-height:42px}
+  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
+  .site .site-brand h1{font-size:18px}
+  .site .site-brand h1 .brand-root{font-size:16px}
+  .site .site-brand .brand-section{display:inline}
+  .site #toolDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .site #toolDirectory .tool-group:first-child{grid-column:1/-1;grid-row:auto}
+  html:has(#mathNav){scroll-padding-top:160px}
+  .wrap.site:has(#mathNav){--sticky-top:155px}
+}
+@media(max-width:620px){
+  .site .masthead{gap:0 8px;padding:5px 10px 0}
+  .site .masthead .site-brand{gap:8px}
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
+  .site .site-brand h1:has(.brand-root){line-height:1.1}
+  .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
+  .site .masthead .appearance .swatch{display:none}
+  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
+  .site .math-nav .short{display:inline}
+  .site .math-nav .long{display:none}
+  .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
+  .site .catalog>summary svg{width:15px;height:15px}
+  .site .catalog-panel{padding:12px;gap:12px}
+  .site #toolDirectory{gap:14px 6px}
+  .site #toolDirectory .tool-group:first-child .group-items{gap:4px}
+  .site #toolDirectory .group-items a{font-size:13px;padding:4px 2px;min-height:43px;gap:6px}
+  .site #toolDirectory .tool-symbol{width:29px;height:29px;font-size:13px}
+  .site #toolDirectory .tool-symbol .tool-icon{width:18px;height:18px}
+  .site .catalog-panel .tool-search{padding-inline:8px;gap:6px}
+  .site .catalog-panel .tool-search input::placeholder{font-size:12px}
+  .site #toolDirectory .tool-group h2{margin-left:4px}
+  .site .catalog-panel{max-height:calc(100dvh - 174px)}
+}
+@media(max-width:415px){
+  .site .catalog>summary svg{display:none}
+  .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
+  .site .site-brand h1 .brand-section{font-size:14px}
+  .site .masthead .appearance summary{gap:4px}
+  .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
+  .site .site-brand .logo{width:29px;height:29px}
+}
+@media(max-width:370px){
+  .site .masthead{padding-inline:8px;column-gap:6px}
+  .site .site-brand h1{font-size:14px}
+  .site .masthead .site-brand{gap:5px}
+  .site .site-brand .logo{width:25px;height:25px;font-size:18px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
+  .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
+  .site .masthead .appearance #skinName{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:2px;min-width:34px}
+}
+@media(max-height:490px){
+  .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes catalogue-open{from{opacity:0;filter:blur(6px);transform:translateY(-8px)}to{opacity:1;filter:none;transform:none}}
+  @keyframes subnav-appear{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+  .site:not(.is-navigation) .math-nav{animation:subnav-appear .3s var(--flow) backwards}
+  .site details.catalog[open]>.catalog-panel{animation:catalogue-open .26s var(--flow) both}
+  .site details.catalog[open] .tool-group{animation:form-in .29s var(--flow) backwards}
+  .site .catalog[open] .tool-group:nth-child(2){animation-delay:36ms}
+  .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
+  .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
+  .site.capturing-nav .math-nav{view-transition-name:math-bar}
+  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
+  ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
+  ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
+  .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
+  .site .catalog[open]>summary svg{transform:rotate(90deg)}
+}
 /* /SITE_STYLE */
 </style>
 </head>
@@ -755,29 +964,59 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 <div class="wrap site transform-page">
   <!-- SITE_HEAD -->
 <header class="masthead">
-    <div class="site-brand" title="线性变换 T(x) = Ax">
-      <span class="logo">T</span>
-      <h1>线性变换</h1>
+    <div class="site-brand">
+      <a href="index.html" aria-label="工具箱首页" class="brand-link"><span class="logo">T</span></a>
+      <h1><a class="brand-root" href="index.html">Conium Acid 的工具箱</a> <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section"><a href="calculator.html">计算器</a></span></h1>
     </div>
-    <nav class="tabs" id="nav" aria-label="页面切换"><a href="index.html">首页</a>
-      <a href="algebra.html">矩阵</a>
-      <span class="on">变换<span class="tag">当前</span></span>
-      <a href="limits.html">极限</a>
-      <a href="deriv.html">微分</a>
-      <a href="integral.html">积分</a>
-      <a href="graph.html">图像</a>
-      <a href="stats.html">概率</a></nav>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航"><a href="index.html">首页</a>
+      <a href="calculator.html" class="on" aria-current="location">计算</a>
+      <a href="tools-image.html">图片</a>
+      <a href="tools-video.html">视频</a>
+      <a href="tools-convert.html">转换</a>
+      <a href="tools-qrcode.html">二维码</a>
+      <a href="tools-uuid.html">UUID</a>
+      <a href="tools-pack.html">资源包</a>
+      <a href="tools-manifest.html">清单</a></nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
     <details class="appearance" id="appearance">
-      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">方舟</span></summary>
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
       <div class="skins" id="skins" role="group" aria-label="外观">
         <button data-skin-set="glass">玻璃</button>
         <button data-skin-set="light">极简</button>
         <button data-skin-set="brutal">粗野</button>
-        <button data-skin-set="ark" class="on">方舟</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
         <button data-skin-set="neon">霓虹</button>
         <button data-skin-set="mono">终端</button>
       </div>
     </details>
+    <nav id="mathNav" class="tabs math-nav" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="short">概览</span></a>
+      <a href="space.html"><span class="long">空间几何</span><span class="short">几何</span></a>
+      <a href="algebra.html"><span class="long">矩阵运算</span><span class="short">矩阵</span></a>
+      <span class="on" aria-current="page"><span class="long">线性变换</span><span class="short">变换</span><span class="tag">当前</span></span>
+      <a href="limits.html"><span class="long">极限</span><span class="short">极限</span></a>
+      <a href="deriv.html"><span class="long">微分</span><span class="short">微分</span></a>
+      <a href="integral.html"><span class="long">积分</span><span class="short">积分</span></a>
+      <a href="graph.html"><span class="long">函数图像</span><span class="short">图像</span></a>
+      <a href="stats.html"><span class="long">概率分布</span><span class="short">概率</span></a></nav>
   </header>
 <!-- /SITE_HEAD -->
   <main class="workspace">
@@ -844,6 +1083,8 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 
   <nav class="tabs" aria-label="页面切换">
     <a href="index.html">首页</a>
+    <a href="calculator.html">计算</a>
+    <a href="space.html">几何</a>
     <a href="algebra.html">矩阵</a>
     <span class="on">变换<span class="tag">当前</span></span>
     <a href="limits.html">极限</a>
@@ -853,7 +1094,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
     <a href="stats.html">概率</a>
   </nav>
 
-  <p class="foot"><span class="credit">蒲瓜的计算器 · 由 Deepseek 制作</span><span>拖动旋转 · 滚轮缩放 · 矩阵格里回车跳格</span></p>
+  <p class="foot"><span class="credit">Conium Acid 的工具箱</span><span>拖动旋转 · 滚轮缩放 · 矩阵格里回车跳格</span></p>
 </div>
 
 <script>
@@ -2324,110 +2565,455 @@ var Calc = {
     return { type: "infinite", particular: r.x, basis: ns.basis, free: r.free, rankA: r.rankA, rankAug: r.rankAug };
   }
 
-  function numMat(A){ return A.map(function(r){ return r.map(function(v){ return v.toNumber(); }); }); }
-  function idNum(n){ var M = []; for (var i = 0; i < n; i++){ var r = []; for (var j = 0; j < n; j++) r.push(i === j ? 1 : 0); M.push(r); } return M; }
-  function mulNum(A, B){
-    var n = A.length, m = B[0].length, k = B.length, R = [];
-    for (var i = 0; i < n; i++){
-      var r = [];
-      for (var j = 0; j < m; j++){ var s = 0; for (var t = 0; t < k; t++) s += A[i][t] * B[t][j]; r.push(s); }
-      R.push(r);
+/* MATRIX_SPECTRUM */
+  // 在 Q[λ] 中计算行列式因子。重根、可对角化性和相似性不依赖浮点求根。
+  var Spectral = (function(){
+    "use strict";
+    const list=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+    const matrix=(n,fn)=>list(n,i=>list(n,j=>fn(i,j)));
+    const equal=(A,B)=>A.every((r,i)=>r.every((x,j)=>x.eq(B[i][j])));
+    function check(M){
+      const [r,c]=shape(M);
+      if(r!==c)throw Error("该运算要求方阵，请将行数和列数调成相同。");
+      if(r>6)throw Error("支持 1 至 6 阶方阵。");
+      guardNumOnly(M);
+      if(M.some(row=>row.some(x=>String(x.n).length+String(x.d).length>180)))throw Error("输入数值位数过多，请先约分或缩放矩阵。");
     }
-    return R;
-  }
-  function charPoly(A){
-    var n = A.length, M = numMat(A), Mk = idNum(n), coef = [];
-    for (var k = 1; k <= n; k++){
-      Mk = mulNum(M, Mk);
-      var tr = 0;
-      for (var i = 0; i < n; i++) tr += Mk[i][i];
-      var ck = -tr / k;
-      coef.push(ck);
-      for (var i2 = 0; i2 < n; i2++) Mk[i2][i2] += ck;
+    // 系数按升幂保存，零多项式用 [] 表示。
+    function trim(p){while(p.length&&p.at(-1).isZero())p.pop();return p;}
+    function multiply(p,q){
+      if(!p.length||!q.length)return [];
+      const out=list(p.length+q.length-1,()=>ZERO);
+      p.forEach((a,i)=>{if(!a.isZero())q.forEach((b,j)=>{if(!b.isZero())out[i+j]=out[i+j].add(a.mul(b));});});
+      return trim(out);
     }
-    return coef;
-  }
-  function durandKerner(coef){
-    var n = coef.length;
-    if (n === 0) return [];
-    var p = [1].concat(coef);
-    function evalP(z){
-      var vr = p[0], vi = 0;
-      for (var i = 1; i < p.length; i++){
-        var nr = vr * z.re - vi * z.im + p[i];
-        var ni = vr * z.im + vi * z.re;
-        vr = nr; vi = ni;
+    function addTo(p,q,negative){
+      q.forEach((c,i)=>p[i]=(p[i]||ZERO).add(negative?c.neg():c));
+      return trim(p);
+    }
+    function divide(p,q){
+      if(!q.length)throw Error("多项式除数不能为零。");
+      const r=p.slice(),quot=list(Math.max(0,p.length-q.length+1),()=>ZERO);
+      while(r.length>=q.length){
+        const j=r.length-q.length,a=r.at(-1).div(q.at(-1));
+        quot[j]=a;
+        q.forEach((v,i)=>r[j+i]=r[j+i].sub(v.mul(a)));
+        trim(r);
       }
-      return { re: vr, im: vi };
+      return [quot,r];
     }
-    var cur = { re: 1, im: 0 }, seed = { re: 0.4, im: 0.9 }, roots = [];
-    for (var k = 0; k < n; k++){
-      roots.push({ re: cur.re, im: cur.im });
-      var nr = cur.re * seed.re - cur.im * seed.im;
-      var ni = cur.re * seed.im + cur.im * seed.re;
-      cur = { re: nr, im: ni };
+    function quotient(p,q){
+      const [v,r]=divide(p,q);
+      if(r.length)throw Error("行列式因子未能整除，请检查输入。");
+      return v;
     }
-    for (var iter = 0; iter < 400; iter++){
-      var maxd = 0;
-      for (var i = 0; i < n; i++){
-        var num = evalP(roots[i]);
-        var dr = 1, di = 0;
-        for (var j = 0; j < n; j++){
-          if (j === i) continue;
-          var ar = roots[i].re - roots[j].re, ai = roots[i].im - roots[j].im;
-          var q = dr * ar - di * ai, q2 = dr * ai + di * ar;
-          dr = q; di = q2;
+    const monic=p=>p.length?p.map(c=>c.div(p.at(-1))):[];
+    function gcd(p,q){
+      while(q.length){
+        if(q.length===1)return [ONE];
+        [p,q]=[q,divide(p,q)[1]];
+      }
+      return monic(p);
+    }
+    const derivative=p=>p.slice(1).map((c,i)=>c.mul(i+1));
+    const squareFree=p=>quotient(p,gcd(p,derivative(p)));
+    function invariants(A){
+      check(A);
+      const n=A.length,mask=(1<<n)-1,memo=new Map(),subsets=list(n+1,()=>[]);
+      const mat=matrix(n,(i,j)=>trim(i===j?[A[i][j].neg(),ONE]:[A[i][j].neg()]));
+      for(let bits=1;bits<=mask;bits++){
+        let count=0;
+        for(let b=bits;b;b&=b-1)count++;
+        subsets[count].push(bits);
+      }
+      function minor(rows,cols){
+        if(!rows)return [ONE];
+        const key=rows*(mask+1)+cols;
+        if(memo.has(key))return memo.get(key);
+        const bit=rows&-rows,i=31-Math.clz32(bit);
+        let negative=false;
+        const out=[];
+        for(let c=cols;c;c&=c-1){
+          const flag=c&-c,j=31-Math.clz32(flag);
+          if(mat[i][j].length)addTo(out,multiply(mat[i][j],minor(rows^bit,cols^flag)),negative);
+          negative=!negative;
         }
-        var den = dr * dr + di * di;
-        if (den === 0) continue;
-        var ur = (num.re * dr + num.im * di) / den;
-        var ui = (num.im * dr - num.re * di) / den;
-        roots[i] = { re: roots[i].re - ur, im: roots[i].im - ui };
-        var mag = Math.sqrt(ur * ur + ui * ui);
-        if (mag > maxd) maxd = mag;
+        memo.set(key,out);
+        return out;
       }
-      if (maxd < 1e-15) break;
+      const divisors=[[ONE]],factors=[];
+      for(let k=1;k<=n;k++){
+        let d=[];
+        outer:for(const i of subsets[k])for(const j of subsets[k]){
+          const p=minor(i,j);
+          if(p.length)d=gcd(d,p);
+          if(d.length===1)break outer;
+        }
+        factors.push(quotient(d,divisors[k-1]));divisors.push(d);
+      }
+      return {n,divisors,factors,characteristic:divisors.at(-1),minimal:factors.at(-1)};
     }
-    roots.forEach(function(r){
-      if (Math.abs(r.re) < 1e-12) r.re = 0;
-      if (Math.abs(r.im) < 1e-12) r.im = 0;
-    });
-    roots.sort(function(a, b){ return a.re !== b.re ? a.re - b.re : a.im - b.im; });
-    return roots;
-  }
-  function eigen(A){
-    var s = shape(A), n = s[0];
-    if (n !== s[1]) throw new Error("特征值要求方阵");
-    guardNumOnly(A);
-    if (n === 1) return [{ re: A[0][0].toNumber(), im: 0, exact: A[0][0] }];
-    if (n === 2){
-      var a = A[0][0], b = A[0][1], c = A[1][0], d = A[1][1];
-      var half = a.add(d).div(TWO);
-      var disc = half.mul(half).sub(a.mul(d).sub(b.mul(c)));
-      if (disc.sign() >= 0){
-        var rn = perfectSqrt(disc.n), rd = perfectSqrt(disc.d);
-        if (rn !== null && rd !== null){
-          var sq = new Frac(rn, rd);
-          return [
-            { re: half.add(sq).toNumber(), im: 0, exact: half.add(sq) },
-            { re: half.sub(sq).toNumber(), im: 0, exact: half.sub(sq) }
-          ];
+    // 对特征多项式逐层去重。某根出现于几个不变因子，就有几维特征空间。
+    function groups({characteristic,factors}){
+      const blocks=[];
+      let p=characteristic;
+      for(let alg=1;p.length>1;alg++){
+        const level=squareFree(p);
+        p=quotient(p,level);
+        let remaining=quotient(level,squareFree(p));
+        for(let geo=1;remaining.length>1&&geo<=factors.length;geo++){
+          const more=geo<factors.length?gcd(remaining,factors[factors.length-geo-1]):[ONE];
+          const part=quotient(remaining,more);
+          if(part.length>1)blocks.push({part,alg,geo});
+          remaining=more;
         }
       }
-      var h = half.toNumber(), dd = disc.toNumber();
-      if (dd >= 0){ var r0 = Math.sqrt(dd); return [{ re: h - r0, im: 0 }, { re: h + r0, im: 0 }]; }
-      var r1 = Math.sqrt(-dd);
-      return [{ re: h, im: -r1 }, { re: h, im: r1 }];
+      return blocks;
     }
-    if (n > 4) throw new Error("特征值目前支持 1–4 阶");
-    return durandKerner(charPoly(A));
-  }
-
+    // Sturm 链按整数系数在二进有理点上判号，避免靠虚部的阈值判断实根个数。
+    function integerPolynomial(p){
+      const d=p.reduce((a,x)=>a/bigGcd(a,x.d)*x.d,1n);
+      return p.map(x=>x.n*(d/x.d));
+    }
+    function signAt(p,n,d){
+      let acc=p.at(-1),power=d;
+      for(let k=p.length-2;k>=0;k--){acc=acc*n+p[k]*power;power*=d;}
+      return acc>0n?1:acc<0n?-1:0;
+    }
+    function sturm(poly){
+      let p=poly,q=derivative(p);
+      const chain=[integerPolynomial(p)];
+      while(q.length){
+        chain.push(integerPolynomial(q));
+        [p,q]=[q,divide(p,q)[1].map(x=>x.neg())];
+      }
+      function changes(sign){
+        let prev=0,count=0;
+        for(const r of chain){
+          const s=sign(r);if(!s)continue;
+          if(prev&&prev!==s)count++;
+          prev=s;
+        }
+        return count;
+      }
+      const left=changes(r=>(r.at(-1)<0n?-1:1)*(r.length%2?1:-1)),right=changes(r=>r.at(-1)<0n?-1:1);
+      return {left,right,at:(n,d)=>changes(r=>signAt(r,n,d)),coeff:chain[0]};
+    }
+    const numericError="数值过大或特征根过于接近，无法可靠地分离。请尝试等比例缩放矩阵后复核。";
+    const exRoot=exact=>({exact,re:exact.toNumber(),im:0});
+    function isolated(poly,seq){
+      if(poly.length===2)return [exRoot(poly[0].neg().div(poly[1]))];
+      if(poly.length===3){
+        const disc=poly[1].mul(poly[1]).sub(poly[0].mul(4));
+        const num=perfectSqrt(disc.n),den=perfectSqrt(disc.d);
+        if(num!==null&&den!==null){
+          const s=new Frac(num,den);
+          return [exRoot(poly[1].neg().sub(s).div(TWO)),exRoot(poly[1].neg().add(s).div(TWO))];
+        }
+      }
+      const out=[];
+      let bound=1n;
+      for(let i=0;i<poly.length-1;i++){
+        const a=Math.abs(poly[i].toNumber())**(1/(poly.length-1-i));
+        if(!Number.isFinite(a))throw Error(numericError);
+        while(Number(bound)<=2*a)bound*=2n;
+      }
+      function visit(l,r,d,L,R,depth){
+        if(L===R)return;
+        if(depth>560)throw Error(numericError);
+        if(L-R===1){
+          if(signAt(seq.coeff,r,d)===0){out.push(exRoot(new Frac(r,d)));return;}
+          const mid=(Number(l)+Number(r))/(2*Number(d));
+          if(depth>40&&Number(r-l)/Number(d)<Math.max(Math.abs(mid),1e-120)*2e-16){
+            // 从区间中点的连分数寻找有理根，须在隔离区间内且精确回代为零。
+            let u=l+r,v=d*2n,s=1n;
+            if(u<0n){u=-u;s=-1n;}
+            let a=0n,b=1n,c=1n,e=0n;
+            while(v){
+              const h=u/v;
+              [u,v]=[v,u%v];[a,c]=[c,a+h*c];[b,e]=[e,b+h*e];
+              if(e>10000n)break;
+              const x=c*s;
+              if(x*d>l*e&&x*d<=r*e&&signAt(seq.coeff,x,e)===0){out.push(exRoot(new Frac(x,e)));return;}
+            }
+            out.push({re:mid,im:0});return;
+          }
+        }
+        const m=l+r,den=d*2n,M=seq.at(m,den);
+        visit(l*2n,m,den,L,M,depth+1);visit(m,r*2n,den,M,R,depth+1);
+      }
+      visit(-bound,bound,1n,seq.left,seq.right,0);
+      return out;
+    }
+    const z=(re=0,im=0)=>({re,im});
+    const abs=a=>Math.hypot(a.re,a.im);
+    const add=(a,b)=>z(a.re+b.re,a.im+b.im);
+    const sub=(a,b)=>z(a.re-b.re,a.im-b.im);
+    const mul=(a,b)=>z(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
+    const div=(a,b)=>{
+      const s=abs(b),u=b.re/s,v=b.im/s;
+      return z((a.re*u+a.im*v)/s,(a.im*u-a.re*v)/s);
+    };
+    function valueAt(coef,x){
+      let y=z(coef.at(-1)),der=z();
+      for(let j=coef.length-2;j>=0;j--){
+        der=add(mul(der,x),y);y=add(mul(y,x),z(coef[j]));
+      }
+      return [y,der];
+    }
+    function residual(coef,x){
+      const scale=coef.reduceRight((s,a)=>s*abs(x)+Math.abs(a),0);
+      return abs(valueAt(coef,x)[0])/Math.max(Number.MIN_VALUE,scale);
+    }
+    function nonReal(poly,real){
+      if(real.length===poly.length-1)return [];
+      for(const root of real)if(root.exact)poly=quotient(poly,[root.exact.neg(),ONE]);
+      const approx=real.filter(r=>!r.exact);
+      if(poly.length===3){
+        const [c,b]=poly,h=b.neg().div(TWO),disc=c.sub(h.mul(h)).toNumber();
+        if(!(disc>0&&Number.isFinite(disc)))throw Error(numericError);
+        return [z(h.toNumber(),-Math.sqrt(disc)),z(h.toNumber(),Math.sqrt(disc))];
+      }
+      // Aberth–Ehrlich 迭代只求剩余的非实根，实根保持固定。按共轭对和残差校验。
+      const n=poly.length-1,count=n-approx.length,half=count/2,coef=poly.map(c=>c.toNumber());
+      const scale=Math.max(...coef.slice(0,-1).map((x,i)=>Math.abs(x)**(1/(n-i))));
+      if(!scale||!Number.isFinite(scale))throw Error(numericError);
+      const normalized=coef.map((x,i)=>x/(scale**(n-i)));
+      const pinned=approx.map(a=>z(a.re/scale));
+      for(let retry=0;retry<5;retry++){
+        let roots=list(count,i=>{
+          const theta=2*Math.PI*(i+.32+.131*retry)/count;
+          const len=1.21+.16*Math.sin(1.3+i*2+retry);
+          return z(len*Math.cos(theta),len*Math.sin(theta));
+        });
+        for(let round=0;round<140;round++){
+          let correction=0;
+          const all=roots.concat(pinned);
+          roots=roots.map((x,i)=>{
+            const [p,dp]=valueAt(normalized,x);
+            if(!abs(p))return x;
+            let s=z();
+            all.forEach((w,j)=>{if(i!==j)s=add(s,div(z(1),sub(x,w)));});
+            const step=div(p,sub(dp,mul(p,s)));
+            correction=Math.max(correction,abs(step));
+            return sub(x,step);
+          });
+          if(!(correction>5e-16))break;
+        }
+        const pos=roots.filter(x=>x.im>0),neg=roots.filter(x=>x.im<0);
+        if(pos.length!==half||neg.length!==half)continue;
+        const result=[];
+        for(const x of pos){
+          const k=neg.findIndex(y=>abs(sub(z(x.re,-x.im),y))<1e-7*Math.max(1,abs(x)));
+          if(k<0)break;
+          const [y]=neg.splice(k,1);
+          const a=(x.re+y.re)*scale/2,b=(x.im-y.im)*scale/2;
+          const u=z(a,b);
+          if(!(residual(coef,u)<2e-9)||result.some(t=>abs(sub(t,u))<2e-13*scale))break;
+          result.push(z(a,-b),u);
+        }
+        if(result.length===count)return result;
+      }
+      throw Error(numericError);
+    }
+    // 短因式只在有理系数长除法余数严格为零时采用。数值根只用于提出候选。
+    function candidate(x){
+      if(!Number.isFinite(x))return null;
+      const sign=x<0?-1:1;
+      let t=Math.abs(x),p=0,q=1,r=1,s=0;
+      for(let i=0;i<35;i++){
+        const a=Math.floor(t);[p,r]=[r,p+a*r];[q,s]=[s,q+a*s];
+        if(!Number.isSafeInteger(r)||s>10000)return null;
+        if(Math.abs(sign*r/s-x)<1e-10*Math.max(1,Math.abs(x)))return new Frac(sign*r,s);
+        if(t===a)return null;
+        t=1/(t-a);
+      }
+      return null;
+    }
+    function splitPolys(poly,roots){
+      const n=roots.length;
+      if(n<4)return [{poly,roots}];
+      for(let m=2;m<=Math.floor(n/2);m++){
+        for(let bits=1;bits<(1<<n);bits++){
+          const selected=roots.filter((_,i)=>(bits>>i)&1);
+          if(selected.length!==m)continue;
+          let coeff=[z(1)];
+          for(const x of selected){
+            const next=list(coeff.length+1,()=>z());
+            coeff.forEach((a,i)=>{next[i]=sub(next[i],mul(a,x));next[i+1]=add(next[i+1],a);});
+            coeff=next;
+          }
+          if(coeff.some(x=>Math.abs(x.im)>1e-9))continue;
+          const part=coeff.map(x=>candidate(x.re));
+          if(part.includes(null))continue;
+          const [rest,rem]=divide(poly,part);
+          if(rem.length)continue;
+          // 用共轭配对与两个因式的残差共同检查，避免给相近根配错因式。
+          const other=roots.filter(x=>!selected.includes(x));
+          const belongs=(set,p,q)=>set.every(x=>{
+            const a=residual(p.map(t=>t.toNumber()),x),b=residual(q.map(t=>t.toNumber()),x);
+            return a<1e-9&&a<b*1e-4;
+          });
+          if(!belongs(selected,part,rest)||!belongs(other,rest,part))continue;
+          return [...splitPolys(part,selected),...splitPolys(rest,other)];
+        }
+      }
+      return [{poly,roots}];
+    }
+    function descriptions(poly,roots,counter){
+      const real=roots.filter(x=>!x.im).sort((a,b)=>a.re-b.re);
+      const factor={poly,kind:"algebraic",count:real.length};
+      for(const x of roots){
+        x.symbolic={factor,realIndex:real.indexOf(x)+1};
+      }
+      if(roots.length===2){
+        const h=poly[1].neg().div(TWO),disc=h.mul(h).sub(poly[0]);
+        Object.assign(factor,{kind:"quadratic",h,disc});
+        const sorted=roots.slice().sort((x,y)=>x.re-y.re||x.im-y.im);
+        sorted.forEach((x,i)=>x.symbolic.sign=i?1:-1);
+      }else if(roots.length===3){
+        const [c,b,a]=poly,h=a.neg().div(3);
+        const p=b.sub(h.mul(h).mul(3)),q=c.add(b.mul(h)).sub(h.mul(h).mul(h).mul(2));
+        const delta=q.mul(q).div(4).add(p.mul(p).mul(p).div(27));
+        if(delta.sign()<0&&real.length===3){
+          Object.assign(factor,{kind:"trigonometric",h,p,q,delta,index:++counter.trig,
+            radiusSquared:p.neg().div(3),coefficient:q.mul(3).div(p.mul(2)),radicand:F(-3).div(p)});
+          // θ∈(0,π/3)，从小到大分别取 θ+2π/3、θ−2π/3、θ。
+          real.forEach((x,i)=>x.symbolic.turn=[1,-1,0][i]);
+        }else if(delta.sign()>0&&real.length===1){
+          Object.assign(factor,{kind:"cardano",h,p,q,delta,index:++counter.cube});
+          roots.forEach(x=>x.symbolic.sign=Math.sign(x.im));
+        }
+      }
+    }
+    function eigenRoots(info){
+      const out=[],counter={trig:0,cube:0};
+      for(const {part,alg,geo} of groups(info)){
+        const real=isolated(part,sturm(part)),all=real.concat(nonReal(part,real));
+        let rest=part;
+        for(const x of real)if(x.exact)rest=quotient(rest,[x.exact.neg(),ONE]);
+        const other=all.filter(x=>!x.exact);
+        if(other.length){
+          for(const {poly,roots} of splitPolys(rest,other))descriptions(poly,roots,counter);
+        }
+        for(const x of all){
+          if(!Number.isFinite(abs(x)))throw Error(numericError);
+          out.push({...x,alg,geo});
+        }
+      }
+      return out.sort((a,b)=>a.re-b.re||a.im-b.im);
+    }
+    function complexBasis(A,lambda){
+      const n=A.length,rank=n-lambda.geo;
+      const S=matrix(n,(i,j)=>sub(z(A[i][j].toNumber()),i===j?lambda:z()));
+      const T=S.map(r=>r.slice()),order=list(n,i=>i);
+      for(let k=0;k<rank;k++){
+        let p=k,q=k;
+        for(let i=k;i<n;i++)for(let j=k;j<n;j++)if(abs(T[i][j])>abs(T[p][q])){p=i;q=j;}
+        if(!abs(T[p][q]))throw Error(numericError);
+        [T[k],T[p]]=[T[p],T[k]];
+        for(const row of T)[row[k],row[q]]=[row[q],row[k]];
+        [order[k],order[q]]=[order[q],order[k]];
+        const pivot=T[k][k];
+        T[k]=T[k].map(x=>div(x,pivot));
+        T.forEach((row,i)=>{if(i!==k)T[i]=row.map((x,j)=>sub(x,mul(row[k],T[k][j])));});
+      }
+      const bound=Math.max(...S.flat().map(abs),Number.MIN_VALUE);
+      return list(lambda.geo,f=>{
+        const vec=list(n,()=>z());
+        vec[order[rank+f]]=z(1);
+        for(let j=0;j<rank;j++)vec[order[j]]=sub(z(),T[j][rank+f]);
+        const norm=Math.max(...vec.map(abs));
+        for(const row of S){
+          const dot=row.reduce((s,v,i)=>add(s,mul(v,vec[i])),z());
+          if(!(abs(dot)<=2e-8*bound*norm))throw Error(numericError);
+        }
+        return vec;
+      });
+    }
+    function complexInverse(P){
+      const n=P.length,M=P.map((r,i)=>r.concat(list(n,j=>z(i===j?1:0))));
+      for(let k=0;k<n;k++){
+        let p=k;for(let i=k+1;i<n;i++)if(abs(M[i][k])>abs(M[p][k]))p=i;
+        if(!(abs(M[p][k])>1e-14))throw Error(numericError);
+        [M[k],M[p]]=[M[p],M[k]];
+        const pivot=M[k][k];M[k]=M[k].map(x=>div(x,pivot));
+        M.forEach((r,i)=>{if(i!==k)M[i]=r.map((x,j)=>sub(x,mul(r[k],M[k][j])));});
+      }
+      const inv=M.map(row=>row.slice(n));
+      for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+        const dot=P[i].reduce((s,x,k)=>add(s,mul(x,inv[k][j])),z());
+        if(!(abs(sub(dot,z(i===j?1:0)))<1e-7))throw Error(numericError);
+      }
+      return inv;
+    }
+    function spectrum(A){
+      const info=invariants(A),n=A.length;
+      const chain=sturm(squareFree(info.minimal));
+      info.diagonalComplex=gcd(info.minimal,derivative(info.minimal)).length===1;
+      info.diagonalReal=info.diagonalComplex&&chain.left-chain.right===info.minimal.length-1;
+      try{
+        const roots=eigenRoots(info);info.roots=roots;
+        for(const root of roots){
+          if(root.exact)root.basis=nullspaceBasis(matSub(A,scaleMat(eyeFrac(n),root.exact))).basis;
+          else root.basis=complexBasis(A,root);
+          if(root.basis.length!==root.geo)throw Error(numericError);
+        }
+        if(info.diagonalComplex){
+          const exact=roots.every(x=>x.exact);
+          const cols=[],values=[];
+          for(const x of roots)for(const vector of x.basis){
+            cols.push(exact||!x.exact?vector:vector.map(c=>z(c.toNumber())));
+            values.push(exact?x.exact:z(x.re,x.im));
+          }
+          const P=matrix(n,(i,j)=>cols[j][i]);
+          const D=matrix(n,(i,j)=>i===j?values[i]:exact?ZERO:z());
+          if(exact&&!equal(matMul(A,P),matMul(P,D)))throw Error(numericError);
+          info.decomposition={P,D,Pinv:exact?inverse(P):complexInverse(P),exact};
+        }
+      }catch(err){
+        if(err.message!==numericError)throw err;
+        info.warning=err.message;
+      }
+      return info;
+    }
+    function eigen(A){
+      return eigenRoots(invariants(A)).flatMap(x=>list(x.alg,()=>({re:x.re,im:x.im,exact:x.exact})));
+    }
+    function witness(A,B){
+      const n=A.length;
+      if(equal(A,B))return eyeFrac(n);
+      // AP = PB 是关于 P 的 n² 个线性方程。只显示已精确验证可逆且满足等式的解。
+      const system=matrix(n*n,(r,s)=>{
+        const i=Math.floor(r/n),j=r%n,u=Math.floor(s/n),v=s%n;
+        return (v===j?A[i][u]:ZERO).sub(u===i?B[v][j]:ZERO);
+      });
+      const basis=nullspaceBasis(system).basis;
+      for(let trial=0;trial<basis.length+24;trial++){
+        const weights=basis.map((_,i)=>trial<basis.length?+(i===trial):trial===basis.length?1:
+          ((Math.imul((i+13)*(i+31),Math.imul(trial+17,2654435761))>>>17)%7)-3);
+        const P=matrix(n,(i,j)=>basis.reduce((val,v,k)=>weights[k]?val.add(v[i*n+j].mul(weights[k])):val,ZERO));
+        if(!det(P).isZero()&&equal(matMul(A,P),matMul(P,B)))return P;
+      }
+      return null;
+    }
+    function similarity(A,B){
+      check(A);check(B);
+      if(A.length!==B.length)return {similar:false,reason:"order"};
+      const a=invariants(A),b=invariants(B);
+      const index=a.factors.findIndex((p,i)=>p.length!==b.factors[i].length||!p.every((x,k)=>x.eq(b.factors[i][k])));
+      const sameChar=a.characteristic.every((x,i)=>x.eq(b.characteristic[i]));
+      return {a,b,similar:index<0,index,sameChar,P:index<0?witness(A,B):null};
+    }
+    return {spectrum,similarity,eigen,invariants};
+  })();
+  function eigen(A){return Spectral.eigen(A);}
+/* /MATRIX_SPECTRUM */
   return {
     Frac: Frac, F: F, ZERO: ZERO, ONE: ONE, TWO: TWO,
     shape: shape, matAdd: matAdd, matSub: matSub, matMul: matMul, scaleMat: scaleMat,
     transpose: transpose, trace: trace, det: det, rref: rref, ref: ref, rank: rank,
-    inverse: inverse, solve: solve, eigen: eigen,
+    inverse: inverse, solve: solve, eigen: eigen, spectrum: Spectral.spectrum, similarity: Spectral.similarity,
     nullspaceBasis: nullspaceBasis, colspaceBasis: colspaceBasis,
     generalSolution: generalSolution, rowSteps: rowSteps, eyeFrac: eyeFrac,
     matPow: matPow, gramSchmidt: gramSchmidt,
@@ -2872,7 +3458,7 @@ var Calc = {
     glass: { color: "#080c18", bar: "black-translucent" },
     light: { color: "#f2f2f7", bar: "default" },
     brutal: { color: "#fdf1dd", bar: "default" },
-    ark: { color: "#1a211d", bar: "black-translucent" },
+    ark: { color: "#eaf2ff", bar: "default" },
     neon: { color: "#07060f", bar: "black-translucent" },
     mono: { color: "#000000", bar: "black-translucent" }
   };
@@ -2909,7 +3495,7 @@ var Calc = {
   }
 
   rebuild();
-  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "light";
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
   try {
     var q = new URLSearchParams(location.search).get("skin");
     saved = q || localStorage.getItem("la-skin-v3") || "ark";
@@ -2951,7 +3537,7 @@ var Calc = {
   // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
   var nav = document.getElementById("nav");
   var selected = nav && nav.querySelector(".on");
-  document.querySelectorAll(".tabs .on").forEach(function(a){a.setAttribute("aria-current","page");});
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
   shell.querySelectorAll("[data-fill]").forEach(function(b){
     var parts = b.dataset.fill.split(":");
     var kind = parts.pop(), key = parts[0] || "A";
@@ -3079,8 +3665,8 @@ var Calc = {
   shell.addEventListener("click",function(e){
     if (!canMoveMarker || reduced.matches) return;
     var next = e.target.closest("button.chip");
-    if (!next || next.classList.contains("on")) return;
-    var current = next.parentElement.querySelector("button.chip.on");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
     if (!current) return;
     startRect.set(e,current.getBoundingClientRect());
   },true);
@@ -3088,7 +3674,7 @@ var Calc = {
     var from = startRect.get(e);
     if (!from) return;
     var next = e.target.closest("button.chip");
-    if (!next || !next.isConnected || !next.classList.contains("on")) return;
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
     var to = next.getBoundingClientRect();
     if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
     next.classList.add("sliding");
@@ -3136,6 +3722,70 @@ var Calc = {
     if (!b || (result && result.querySelector(".msgerr"))) return;
     var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
     if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
+})();
+(function(){
+  if(typeof window==="undefined"||!window.document||!document.querySelector)return;
+  const catalog=document.getElementById("catalog");
+  if(!catalog||!catalog.querySelector)return;
+  const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
+  const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
+  const items=[...directory.querySelectorAll("a")];
+  const normalize=text=>text.trim().normalize("NFKC").toLowerCase().replace(/[\s·./_-]+/g,"");
+  function filter(){
+    const key=normalize(input.value);
+    directory.classList.toggle("searching",!!key);
+    let visible=0;
+    for(const link of items){
+      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      if(!link.hidden)visible++;
+    }
+    for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
+    directory.hidden=visible===0;empty.hidden=visible>0;
+    document.getElementById("catalogPanel").scrollTop=0;
+  }
+  function close(focus){
+    catalog.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  catalog.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(catalog.open));
+    trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
+    if(!catalog.open)return;
+    const appearance=document.getElementById("appearance");
+    if(appearance)appearance.open=false;
+    input.value="";filter();
+    if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
+  });
+  input.addEventListener("input",filter);
+  document.getElementById("catalogClose").addEventListener("click",()=>close(true));
+  catalog.addEventListener("keydown",event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==="Escape"){event.preventDefault();close(true);return;}
+    const visible=items.filter(link=>!link.hidden);
+    if(!visible.length)return;
+    const index=visible.indexOf(event.target);
+    if(event.target===input&&event.key==="Enter"){
+      event.preventDefault();
+      visible[0].click();
+    }else if(["ArrowDown","ArrowUp"].includes(event.key)){
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      const next=index<0?(down?0:visible.length-1):index+(down?1:-1);
+      (visible[next]||input).focus();
+    }
+  });
+  function outside(e){if(catalog.open&&!catalog.contains(e.target))close(false);}
+  document.addEventListener("click",outside);
+  document.addEventListener("focusin",outside);
+  window.addEventListener("pagehide",()=>close(false));
+  directory.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+    close(false);
+    if(a.hash&&a.pathname===location.pathname&&a.hash===location.hash){
+      window.dispatchEvent(new Event("hashchange"));
+    }
   });
 })();
 /* /SITE_MOTION */

@@ -1,0 +1,86 @@
+// 页面路径只在这里确定，离线中文版复用同一份清单。
+export const brand = "Conium Acid 的工具箱";
+export const registry = {
+  index:["首页",brand,"CA","Conium Acid的工具箱"],
+  calculator:["计算","数学计算器","∑","蒲瓜的计算器"],
+  algebra:["矩阵","矩阵计算器","Σ","线性代数计算器"],
+  transform:["变换","线性变换","T","线性变换演示"],
+  space:["几何","空间几何","xyz","空间几何计算器"],
+  limits:["极限","极限","lim","极限计算器"],
+  deriv:["微分","微分","d/dx","微分计算器"],
+  integral:["积分","积分","∫","积分计算器"],
+  graph:["图像","函数图像","ƒ","函数图像"],
+  stats:["概率","概率","P","概率分布列"],
+  calculus:["微积分","微积分","∫","微积分计算器"],
+  image:["图片","图片处理","image","图片处理"],
+  video:["视频","视频处理","video","视频处理"],
+  convert:["转换","格式转换","convert","格式转换"],
+  qrcode:["二维码","二维码生成器","qrcode","二维码生成器"],
+  uuid:["UUID","UUID 生成器","uuid","UUID 生成器"],
+  pack:["资源包","资源包检测与转换","pack","资源包检测与转换"],
+  manifest:["清单","manifest.json 生成器","manifest","manifest.json 生成器"]
+};
+export const utilities = ["image","video","convert","qrcode","uuid","pack","manifest"];
+// 顶栏仅保留这些常用入口。注册新页面时，分类目录会自动收录它。
+export const top = ["index","calculator","image","video","convert","qrcode","uuid","pack","manifest"];
+export const math = ["index","calculator","space","algebra","transform","limits","deriv","integral","graph","stats"];
+export const subTitles={
+  calculator:"计算概览",space:"空间几何",algebra:"矩阵运算",transform:"线性变换",
+  limits:"极限",deriv:"微分",integral:"积分",graph:"函数图像",stats:"概率分布"
+};
+const categories={
+  "数学计算":math.slice(2),
+  "文件处理":["image","video","convert"],
+  "日常生成":["qrcode","uuid"],
+  "资源包":["pack","manifest"]
+};
+const uncategorized=Object.keys(registry).filter(id=>!["index","calculator","calculus",...Object.values(categories).flat()].includes(id));
+export const catalog=uncategorized.length?{...categories,"其他工具":uncategorized}:categories;
+export const keywords={
+  image:"缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp",
+  video:"视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码",convert:"转换 换算 文件",
+  uuid:"随机 唯一 标识符 生成器 guid",qrcode:"二维码 扫码 qr code 链接",manifest:"资源包 行为包 清单 uuid",
+  pack:"压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft",graph:"画图 绘图 曲面 方程 二维 三维",
+  stats:"分布列 期望 方差 二项 正态 泊松 超几何",limits:"函数 左极限 右极限 趋向 lim",
+  deriv:"求导 导数 导函数 泰勒 切线 二阶 derivative",integral:"积分 面积 反常积分 不定积分 定积分 原函数 integral",
+  space:"三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何",
+  algebra:"矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"
+};
+export const direct={
+  convert:[
+    ["audio","音频提取","音轨 mp3 wav"],["pdf","PDF 转 Word","docx 文档"],["data","JSON 与 CSV","表格 数据"],
+    ["b64","Base64 编解码","编码 解码"],["md","Markdown 与 HTML","网页 md"],["imgconv","图片格式转换","jpg bmp png webp"],
+    ["sub","字幕转换","SRT VTT"],["radix","进制转换","二进制 十六进制 十进制"]
+  ],
+  space:[
+    ["lp","直线与平面","线面角 线面垂直 相交 平行"],["pp","两个平面","面面角 面面垂直 平行 交线"],
+    ["ll","两条直线","线线角 异面 垂直 平行 交点"],["dihedral","指定二面角","二面角 半平面"],
+    ["vectors","向量运算","叉乘 叉积 点积 数量积 单位向量 投影"],["basis","基底与向量分解","共面"],
+    ["pair","两点距离与分点","中点 方向向量"],["plane","法向量与平面方程","三角形面积 法线"],
+    ["pl","点到直线","距离 投影 垂足 对称点"],["pf","点到平面","距离 投影 垂足 对称点"],
+    ["tetra","三棱锥体积","四点共面 四面体 外接球"],["sphere","球与平面","球面 截面 半径"]
+  ],
+  algebra:[
+    ["eig","特征值","特征多项式 重根 eigenvalue"],["evec","特征向量","特征空间 eigenvector"],
+    ["diag","矩阵对角化","相似对角化"],["sim","相似判断","不变因子 相似矩阵"]
+  ]
+};
+export const route = key=>(utilities.includes(key) ? "tools-" : "")+key+".html";
+export const chinese = key=>registry[key][3]+".html";
+export const icons = {
+  index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
+  calculator:'<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/>',
+  image:'<rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/>',
+  video:'<rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/>',
+  convert:'<path d="M3 7h17l-5-5m6 15H4l5 5"/>',
+  uuid:'<path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/>',
+  qrcode:'<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/>',
+  pack:'<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/>',
+  manifest:'<path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/>',
+  space:'<path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/>',
+  upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/>',
+  arrow:'<path d="M6 18 18 6M7 6h11v11"/>'
+};
+export function icon(key){
+  return '<svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';
+}
