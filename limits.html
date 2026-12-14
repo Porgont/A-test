@@ -255,128 +255,614 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 #out:empty::before{content:"选择运算后点击「计算」。";color:var(--fg-dim);font-size:13px}
 .tools button:disabled{opacity:.55;cursor:default}
 /* ===== 界面与过渡 ===== */
+/* SITE_STYLE */
+/* 共用页头与磨砂层。先定义不透明背景，支持背景模糊的浏览器再启用半透明材质。 */
+:root{
+  --flow:cubic-bezier(.2,.8,.2,1);
+  --gutter:clamp(14px,1.45vw,22px);
+  --inset:clamp(18px,1.75vw,26px);
+  --control-radius:min(8px,var(--radius,0px));
+  --ink:var(--fg);
+  --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
+  --line:var(--card-border);
+  --sheet:var(--card);
+  --bar:var(--card);
+  --bar-fg:var(--fg);
+  --bar-active:var(--fg);
+  --btn-bg:var(--chip-on-bg);
+  --btn-fg:var(--chip-on-fg);
+  --btn-shadow:none;
+  --menu:var(--bg);
+  --panel-shadow:var(--shadow);
+  --surface-blur:none;
+  --bar-blur:none;
+  --paper:var(--input-bg,var(--chip));
+  --edge:var(--input-border,var(--card-border));
+  --focus:var(--fg);
+}
+:root[data-skin=ark] {
+  --ink:#0a654e;
+  --muted:#445f54;
+  --fg-dim:#455e55;
+  --line:#b1c8bb99;
+  --bar:#173c32;
+  --bar-fg:#f8fffb;
+  --bar-active:#ffe66e;
+  --sheet:#fafffc;
+  --menu:#f8fcf9;
+  --paper:#f7faf8;
+  --edge:#aec4b9;
+  --focus:#097556;
+  --panel-shadow:inset 0 1px #fffe,0 1px 3px #164b3908,0 12px 35px -20px #0c433326;
+  --btn-bg:#164536;
+  --btn-fg:#fff;
+  --mark:#173d32;
+  --accent-line:#107158;
+  --danger:#b42521;
+  --bg-image:
+    radial-gradient(ellipse 43% 70% at 92% 0%,#fcf2a5aa,transparent 77%),
+    radial-gradient(ellipse 55% 75% at 3% 21%,#9fd4c7b3,transparent 74%),
+    radial-gradient(ellipse 57% 85% at 105% 101%,#92cbbb94,transparent 75%),
+    linear-gradient(133deg,#e1ede7 0%,#edf4ed 46%,#dfebe6 100%);
+}
+:root[data-skin=ark] body{background:#e7f1ec;color:#172e25}
+:root[data-skin=ark] body::before{
+  background-image:var(--bg-image);
+}
+:root[data-skin=ark] body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(124deg,transparent 21%,#fff4 21.08%,transparent 41%),
+    linear-gradient(146deg,transparent 57%,#fff4 57.1%,#fff1 72%,transparent 72.1%),
+    linear-gradient(64deg,transparent 77%,#fcfff757 77.1%,transparent 96%);
+}
+:root[data-skin=glass] {
+  --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
+  --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
+  --panel-shadow:inset 0 1px 0 #ffffff20,0 14px 30px -16px #01061775;
+}
+:root[data-skin=light] {--fg-dim:#545864;--ink:#045dc0;--focus:#005fc5;--sheet:#fff;--bar:#fff;--edge:#c5c9d1}
+:root[data-skin=brutal]{--ink:#191919;--fg-dim:#50483b}
+:root[data-skin=neon]{--ink:#12e7fb;--fg-dim:#c8bce2;--focus:#32f8ff;--menu:#130f22}
+:root[data-skin=mono]{--ink:var(--fg);--fg-dim:#57d98d;--menu:#061009}
+:root:is([data-skin=neon],[data-skin=mono]){
+  --accent-line:var(--chip-on-bg);--focus-ring:color-mix(in srgb,var(--ink) 32%,transparent);
+  --input-bg:var(--chip);--input-border:var(--chip-border);--chip-on-shadow:none;
+}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
+    --surface-blur:blur(22px) saturate(132%);
+    --bar-blur:blur(26px) saturate(155%);
+  }
+  :root[data-skin=ark] {
+    --bar:linear-gradient(115deg,#123b30e8,#113328e3 58%,#17402fd6);
+    --sheet:linear-gradient(125deg,#ffffffc9,#ffffff93);
+    --menu:#f8fffbbc;
+  }
+  :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
+  :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
+  :root[data-skin=neon]{--bar:#100d20db;--bar-blur:blur(20px) saturate(140%)}
+}
+html{scroll-padding-top:102px}
+body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
+.wrap.site:not(.hitcounter){
+  max-width:1296px;width:100%;display:flex;flex-direction:column;align-items:stretch;
+  margin:0 auto;gap:var(--gutter);isolation:isolate;
+}
+.site :where(button,summary,a,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.site :where(button,summary){cursor:pointer;touch-action:manipulation}
+.site :where(button:disabled){cursor:default;opacity:.52}
+.site :where(.card,.pick){min-width:0}
+.site .card,.site .pick{
+  background:var(--sheet);border:var(--card-bw,1px) solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--panel-shadow);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .site .card::before{display:none}
+:root[data-skin=ark] .site :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad,.fxin,.geo,.tools button,.sym,.run,.runbtn,.kbox,.stepbox,.dim,.grid,.res,.chips){border-radius:0}
+.site .workspace .card,.site .card{padding:var(--inset);min-width:0}
+.site .workspace,.site .workspace-column{display:grid;gap:var(--gutter);align-items:start;min-width:0}
+.site .workspace{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.site .workspace-column{grid-template-columns:minmax(0,1fr)}
+.site :where(.rtitle,h2){font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.site .foot{
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px 16px;
+  color:var(--muted);text-align:left;margin:0;font-size:12px;line-height:1.65;letter-spacing:0;
+}
+.site .foot>span:last-child{text-align:right}
+.site .foot .credit{white-space:nowrap}
+.hitcounter{opacity:.76}
+.site .masthead{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(430px,2.9fr) minmax(max-content,1fr);
+  gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
+  color:var(--bar-fg);border-radius:var(--radius);
+}
+.site .masthead::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #16372830,inset 0 1px #ffffff32;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+}
+:root[data-skin=ark] .site .masthead::before{border-color:#11352d50}
+.site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.site .site-brand .logo{
+  display:grid;place-items:center;flex:none;width:36px;height:36px;
+  margin:0;background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:0;
+  border-radius:var(--control-radius);font:italic 26px/1 "Cambria Math",Cambria,Georgia,serif;
+}
+.site:is(.limits-page,.deriv-page) .logo{font-size:17px}
+.site nav.tabs{
+  display:grid;position:static;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;
+  border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.site nav.tabs::after,.site nav.tabs .tag{display:none}
+.site nav.tabs>:is(a,.on){
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;white-space:nowrap;
+  border-radius:0;border:0;background:none;color:var(--muted);box-shadow:none;text-shadow:none;
+  font-size:14px;line-height:1.4;font-weight:500;position:relative;text-decoration:none;
+}
+.site nav.tabs>.on{font-weight:700;color:var(--fg)}
+.site .masthead #nav>:is(a,.on){min-height:66px;color:inherit}
+.site .masthead #nav>.on{color:var(--bar-active)}
+.site .masthead #nav>.on::after{
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;transform-origin:center;
+}
+.site .masthead :is(a,summary):focus-visible{outline-color:var(--bar-active);outline-offset:-4px}
+.site>nav.tabs{border-top:1px solid var(--line);padding-top:6px}
+.site>nav.tabs>:is(a,.on){font-size:13px}
+.site summary{display:flex;align-items:center;gap:10px;list-style:none;font-weight:600;line-height:1.45}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{
+  content:"";width:7px;height:7px;flex:none;margin:0 4px 3px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
+.appearance{position:relative;justify-self:end}
+.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
+.swatch{width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.site .appearance .skins{
+  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
+  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
+  border-radius:var(--control-radius);border:1px solid var(--line);
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #10251946;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
+  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
+}
+.site .appearance .skins button{
+  display:flex;gap:11px;align-items:center;justify-content:start;
+  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
+  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
+}
+.site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
+.site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
+.site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#164334 50%,#f4df68 50%)}
+.site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
+.site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
+.site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
+.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
+.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
+.site .appearance .skins button:focus-visible{outline-offset:-3px}
+.site :is(.run,.runbtn){
+  font-size:16px;letter-spacing:.06em;min-height:50px;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:#164536;color:#fff;border:1px solid #0e3f31;box-shadow:inset 0 1px #ffffff24,0 5px 13px -8px #0028177d}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#0e5741}
+.site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
+@media(hover:hover){
+  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#ffffff16;color:white}
+  .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
+}
+@media(max-width:1080px){
+  :root{--inset:18px}
+  .site .masthead{grid-template-columns:max-content 1fr max-content;gap:16px;padding-inline:16px}
+  .site .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media(max-width:850px){
+  html{scroll-padding-top:124px}
+  .wrap.site:not(.home-page):not(.hitcounter){max-width:700px}
+  .site .workspace{grid-template-columns:minmax(0,1fr)}
+  .site .masthead{grid-template-columns:1fr auto;gap:0 14px;padding:6px 15px 0}
+  .site-brand{gap:10px}
+  .site-brand h1{font-size:20px}
+  .site .site-brand .logo{width:32px;height:32px;font-size:24px}
+  .site:is(.limits-page,.deriv-page) .site-brand .logo{font-size:15px}
+  .site .masthead #nav{grid-column:1/-1;grid-row:2;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:44px;font-size:14px}
+  .site .foot{flex-direction:column}
+  .site .foot>span:last-child{text-align:left}
+}
+@media(max-width:560px){
+  :root{--gutter:11px;--inset:15px}
+  body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left))}
+  .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
+  .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .appearance summary{padding:0 1px;gap:8px}
+  .site .foot{font-size:12px}
+}
+@media(max-width:355px){
+  .site-brand h1{font-size:17px}
+  .site .masthead #nav>:is(a,.on),.site>nav.tabs>:is(a,.on){font-size:12px}
+}
+@media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light],[data-skin=neon]){
+    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
+    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+  }
+  body::before,body::after{display:none}
+}
 @media (prefers-reduced-motion:no-preference){
   @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
-  :is(button,.tabs a,.pick){transition:transform 130ms ease,border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
-  :is(button,.tabs a,.pick):active{transform:translateY(1px)}
+  @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
+  @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
+  @keyframes settle{from{opacity:0;transform:translateY(11px)}}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
+  @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
+  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
+  .switching-skin .site *{transition:none!important}
+  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
+  .site button.chip.sliding.on{position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding.on::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  ::view-transition-old(root){animation:page-leave 155ms ease both}
+  ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
+  ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
+  /* 常驻的过渡名称会隔开背景与磨砂层，只有在导航截图期间才单独捕获页头。 */
+  .site.capturing-nav .masthead{view-transition-name:site-head}
+  .site.capturing-nav .masthead #nav>.on::after{view-transition-name:site-marker}
+  .site :is(button,summary,a,input,select),.site .pick .parrow,.site summary::after{
+    transition:background-color 180ms ease,color 160ms ease,border-color 190ms ease,box-shadow 230ms var(--flow),transform 210ms var(--flow),filter 170ms ease;
+  }
+  .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
+  .site :is(.st,.sym,.kk):active{transform:scale(.92)}
+  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
+  .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
+  .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
+  .site details:not(.appearance)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
+  .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
+  .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(2){--enter-delay:95ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(3){--enter-delay:135ms}
+  .site .output-column>.card:nth-child(2){--enter-delay:140ms}
+  .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
+  @supports (interpolate-size:allow-keywords){
+    .site details:not(.appearance)::details-content{
+      interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+      transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
+    }
+    .site details:not(.appearance)[open]::details-content{block-size:auto;opacity:1}
+  }
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
 }
-.masthead{display:contents}
-:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:0;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
-:root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
-:root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
-:root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
-:root[data-skin=ark] .masthead :is(.heroSub,.ver,.brandName){color:#c6cec4;letter-spacing:0;opacity:1}
-:root[data-skin=ark] .masthead .ver b{color:#f4df68}
-:root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
-:root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
-:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:0}
-:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:0}
-:root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
-:root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
-:root[data-skin=ark] .tabs{background:var(--card);border-radius:0;padding:5px}
-:root[data-skin=ark] .tabs :is(a,.on){border-radius:0}
-:root[data-skin=ark] .tabs::after{display:none}
-:root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
-:root[data-skin=ark] :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad){border-radius:0}
-:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:0}
-:root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
-:root[data-skin=ark] .pick{position:relative}
-:root[data-skin=ark] .pick .plogo{border-radius:0;font-size:18px;white-space:nowrap}
-:root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
-:root[data-skin=ark] .pick .pdesc{line-height:1.65}
-:root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
-:root[data-skin=ark] .pick:is(:hover,:focus-visible){border-color:#88753f;box-shadow:0 5px 16px #222a211a;transform:none}
-:root[data-skin=ark] .tabs a:hover{background:var(--track)}
-@media(min-width:1000px){
-  .wrap:not(.hitcounter)>.masthead{grid-column:1/-1}
-  .masthead>.hero{grid-column:1}
-  .masthead>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;gap:18px;margin:0}
-  :root[data-skin=ark] .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 26px}
-  :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
-  :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
+/* /SITE_STYLE */
+/* 三个微积分页面共享输入、结果与图像布局。 */
+.calc-page{
+  --plot-ink:var(--ink);--key:var(--paper);--curve-alt:#bd3364;
+  --math-font:"Cambria Math",Cambria,"Times New Roman",serif;
+}
+:root:is([data-skin=glass],[data-skin=mono],[data-skin=neon]) .calc-page{--curve-alt:#ff91bc}
+.calc-page summary {justify-content:space-between;font-size:15px}
+.calc-page .input-aids,.calc-page .answer-card {position:relative}
+.calc-page .bound[hidden]{display:none}
+.calc-page #opsArea{display:flow-root}
+.calc-page #opChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.limits-page #opChoices{grid-template-columns:repeat(6,minmax(0,1fr))}
+.limits-page #opChoices button{grid-column:span 2}
+.limits-page #opChoices button:nth-child(n+4){grid-column:span 3}
+.calc-page #opChoices .chip{font-size:14px;line-height:1.2;padding:8px 3px;min-height:41px}
+.calc-page .point-fields{display:flex;gap:14px}
+.calc-page .point-fields .bound{margin:12px 0 8px;grid-template-columns:auto minmax(0,1fr);align-items:center;flex:1;min-width:0;gap:10px}
+.calc-page .point-fields #orderParams{flex:.68}
+.calc-page :is(.point-fields,.calc-params) input{box-sizing:border-box}
+.calc-page #out .steps:not(.integ-steps){margin:10px 0 0;padding:0}
+.calc-page #out .steps>li{overflow-wrap:anywhere;line-height:1.65;color:var(--muted);font-size:14px}
+.calc-page #out .steps>li::before{border-radius:var(--control-radius)}
+.calc-page #fxinfo.field-error{color:var(--danger)}
+.calc-page #out .res{font-size:15px;line-height:1.75;margin:10px 0}
+.calc-page #out .answer-line{overflow-wrap:anywhere}
+.calc-page .derivation summary{gap:7px}
+.calc-page .derivation .method{min-width:0}
+.calc-page .graph-actions{flex-wrap:wrap}
+.calc-page .graph-actions button[hidden]{display:none}
+.calc-page .point-fields:has(#pointParams[hidden])+#ophint{margin-top:12px}
+.calc-page #out .msgerr{margin:12px 0 0;line-height:1.65}
+.calc-page #plotinfo .math{font-size:17px}
+@media(max-width:560px){
+  .calc-page .point-fields .bound{font-size:13px;gap:7px}
+  .calc-page .point-fields input{padding:7px 8px}
+  .calc-page #opChoices .chip{font-size:13px;min-height:44px}
+  .calc-page .graph-actions{gap:5px}
+  .calc-page .graph-actions button{font-size:13px;min-height:42px}
+  .calc-page .mode-options .chip.on:before{margin-right:4px}
+}
+:is(.integral-workspace,.calc-workspace) {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gutter);align-items:start}
+.entry-column,.output-column {display:grid;min-width:0;gap:var(--gutter);grid-template-columns:minmax(0,1fr)}
+
+
+.calc-page .mode-options {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3px;
+  padding:3px;
+  border-radius:var(--control-radius);
+  background:var(--track);
+}
+.calc-page .mode-options .chip {
+  position:relative;
+  padding:10px 6px;
+  border:none;
+  font-size:15px;
+  min-height:44px;
+  color:var(--muted);
+  background:transparent;
+  box-shadow:none;
+  border-radius:var(--control-radius);
+}
+.calc-page .mode-options .chip.on {
+  background:var(--chip-on-bg);
+  color:var(--chip-on-fg);
+  font-weight:700;
+}
+.mode-options .chip.on::before {content:"✓";margin-right:7px;font-size:14px}
+.field-heading,.panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.field-heading {margin:16px 0 7px}
+.field-heading label,.bound label {font-size:14px;font-weight:600}
+.calc-page .quiet {
+  background:none;border:none;color:var(--muted);font:inherit;font-size:14px;
+  min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 2px;
+}
+.calc-page .quiet:enabled:hover {color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.function-entry {
+  display:flex;align-items:center;gap:12px;
+  background:var(--key);
+  border:1px solid var(--edge);
+  border-radius:var(--control-radius);
+  padding:0 16px;
+}
+.function-entry>span {font:italic 21px var(--math-font);white-space:nowrap;color:var(--muted)}
+.calc-page #fx {
+  font:500 20px/1.45 "Cascadia Mono", Consolas, monospace;
+  padding:13px 0;
+  min-width:0;
+  border:0;
+  background:none;
+  outline:none;
+  box-shadow:none;
+}
+.function-entry:focus-within,.calc-page .bound input:focus {
+  border-color:var(--plot-ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--plot-ink) 25%,transparent);
+}
+.function-entry:has([aria-invalid=true]),.calc-page .bound input[aria-invalid=true] {border-color:var(--danger)}
+#fxinfo {margin:10px 0 0;font-size:14px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+#fxinfo:empty {display:none}
+#fxinfo .math {font-size:19px}
+.calc-page .field-error,#fxinfo.field-error {font-size:14px;color:var(--danger);line-height:1.55}
+.bound {display:grid;gap:6px;align-content:start}
+.bound input {
+  width:100%;min-width:0;border:1px solid var(--edge);background:var(--key);color:var(--fg);
+  padding:9px 12px;font:inherit;font-size:16px;min-height:44px;border-radius:var(--control-radius);
+}
+.calc-page #ophint {grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
+.calc-page .runbtn {
+  position:relative;
+  min-height:50px;
+  padding:12px;
+  margin-top:18px;
+  letter-spacing:.08em;
+  font-size:16px;
+  border-radius:var(--control-radius);
+}
+.enter-hint {position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:12px;letter-spacing:0;font-weight:400;opacity:.8}
+.calc-page .input-aids {padding:0 var(--inset)}
+.input-aids details+details {border-top:1px solid var(--card-border)}
+.input-aids summary {min-height:54px}
+.input-aids #syms {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  margin:0;
+  padding-bottom:20px;
+}
+.input-aids #syms button {
+  min-width:0;
+  min-height:42px;
+  font:18px var(--math-font);
+  color:var(--fg);
+  background:var(--key);
+  border:1px solid var(--card-border);
+  border-radius:var(--control-radius);
+  padding:4px 0;
+}
+.input-aids #syms .fn {font:15px "Segoe UI",system-ui,sans-serif}
+.input-aids #examples {padding:0 0 18px;gap:7px}
+.input-aids #examples .chip {font:16px var(--math-font);padding:8px 12px;border-radius:var(--control-radius);min-height:38px}
+.syntax-help p {font-size:14px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere;margin:0 0 14px}
+.panel-heading h2 {font-size:17px;line-height:1.35;font-weight:650;margin:0;letter-spacing:0}
+#copy::before {
+  content:"";width:10px;height:12px;border:1.5px solid;border-radius:1px;
+  box-shadow:-3px -3px 0 -1px var(--card),-3px -3px 0 0 currentColor;
+}
+.answer-card #out {overflow-wrap:anywhere;min-height:58px}
+.answer-card #out:empty::before {
+  content:"输入函数，点击「计算」查看结果。";display:block;padding:20px 0 6px;font-size:15px;color:var(--muted);
+}
+.math {font-family:var(--math-font);font-weight:400;letter-spacing:0;font-variant-numeric:lining-nums}
+.math sup {font-size:.7em;line-height:0}
+.answer-line {margin:12px 0 20px;font-size:clamp(26px,2.4vw,34px);line-height:1.5;color:var(--fg)}
+.answer-line .lhs {color:var(--plot-ink)}
+.answer-note {font-size:14px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+.answer-card .derivation {border-top:1px solid var(--card-border)}
+.derivation summary {padding:14px 0 0;min-height:40px;font-weight:500}
+.derivation .method {margin-right:auto;font-weight:600}
+.derivation .step-count {font-size:14px;color:var(--muted);white-space:nowrap}
+.derivation .less,.derivation[open] .more {display:none}
+.derivation[open] .less {display:inline}
+.graph-actions {display:flex;gap:8px}
+.graph-actions button {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:none;color:var(--muted);border:1px solid var(--card-border);padding:7px 11px;
+  border-radius:var(--control-radius);font:inherit;font-size:13px;min-height:36px;
+}
+.graph-actions button[aria-pressed=true] {border-color:var(--curve-alt);color:var(--fg)}
+.graph-actions button[aria-pressed=true]::before {content:"✓";color:var(--curve-alt)}
+.calc-page #plot {
+  height:clamp(264px,37vh,410px);margin:17px 0 0;touch-action:pan-y;
+  background:var(--key);border:1px solid var(--card-border);border-radius:var(--control-radius);
+}
+.calc-page #plotinfo {display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:12px;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.line-key {display:flex;align-items:center;gap:8px;min-width:0}
+.line-key::before {content:"";display:inline-block;flex:none;width:20px;border-top:3px solid var(--plot-ink)}
+.line-key.derivative::before {border-color:var(--curve-alt);border-top-style:dashed}
+.line-key .math {font-size:17px}
+@media (hover:hover) {
+  .calc-page .runbtn:hover {filter:brightness(1.15)}
+  .input-aids #syms button:hover,.input-aids #examples .chip:hover,.graph-actions button:hover {border-color:var(--plot-ink);color:var(--fg)}
+  .calc-page :is(.derivation,.input-aids) summary:hover {color:var(--plot-ink)}
 }
 
+@media (max-width:1080px) {
+  :is(.integral-workspace,.calc-workspace) {grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media (max-width:850px) {
+  :is(.integral-workspace,.calc-workspace) {grid-template-columns:minmax(0,1fr)}
+  .calc-page #plot {height:clamp(240px,65vw,330px)}
+  .calc-page .quiet,.input-aids #syms button,.input-aids #examples .chip,.graph-actions button,.input-aids summary {min-height:44px}
+  .calc-page .quiet {min-width:44px}
+  .calc-page .input-aids {padding-top:48px}
+  .input-aids details+details {border:0}
+  .input-aids details>summary {
+    position:absolute;top:0;left:0;width:33.333%;min-height:48px;
+    font-size:14px;gap:6px;justify-content:center;
+  }
+  .input-aids #examplePanel>summary {left:33.333%}
+  .input-aids .syntax-help>summary {left:66.666%}
+  .input-aids details[open]>summary {box-shadow:inset 0 -2px var(--plot-ink);color:var(--plot-ink)}
+  .input-aids details>summary:focus-visible {outline-offset:-4px}
+  .input-aids #syms,.input-aids #examples,.syntax-help p:first-of-type {padding-top:14px}
+  .calc-page .field-heading {margin:5px 0 0}
+  .calc-page .runbtn {margin-top:12px}
+  .enter-hint {display:none}
+  .calc-page .answer-line {margin:4px 0 14px}
+  .derivation summary {min-height:48px;padding-top:6px}
+  .calc-page .answer-card {padding-block:10px 14px}
+}
+@media (max-width:560px) {
+  .graph-actions {gap:5px}
+  .graph-actions button {padding-inline:8px}
+  .input-aids #syms {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .input-aids #syms .fn {font-size:14px}
+  .calc-page .graph-card {padding-block:12px 14px}
+  .calc-page #plot {margin-top:10px}
+  .calc-page #fx {font-size:17px}
+  .function-entry {gap:9px;padding-inline:12px}
+  .function-entry>span {font-size:18px}
+  .calc-page .panel-heading {flex-wrap:wrap;gap:5px 10px}
+}
+@media (max-width:374px) {
+  .calc-page .graph-actions {margin-left:auto}
+}
+@media (pointer:coarse) {
+  .enter-hint {display:none}
+  .input-aids #syms button,.input-aids #examples .chip,.calc-page .quiet,.graph-actions button {min-height:44px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <div class="masthead">
-  <div class="hero">
-    <h1 class="heroTitle">蒲瓜的计算器</h1>
-    <p class="heroSub">由 Deepseek 制作</p>
-  </div>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo" id="logo">∫</span>
-      <span class="brandName" id="tagline"></span>
+<div class="wrap site calc-page limits-page">
+  <!-- SITE_HEAD -->
+<header class="masthead">
+    <div class="site-brand" title="极限与判定过程">
+      <span class="logo">lim</span>
+      <h1>极限</h1>
     </div>
-    <div class="skins" id="skins">
-      <button data-skin-set="glass">玻璃</button>
-      <button data-skin-set="light">极简</button>
-      <button data-skin-set="brutal">粗野</button>
-
-      <button data-skin-set="ark" class="on">方舟</button>
-
-      <button data-skin-set="neon">霓虹</button>
-
-      <button data-skin-set="mono">终端</button>
-    </div>
-  </header>
-  </div>
-
-  <nav class="tabs" id="nav" aria-label="页面切换"></nav>
-
-  <div class="workspace">
-  <div class="workspace-column">
-  <section class="card">
-    <div class="chead">
-      <span class="mtag">f</span>
-      <span class="note">输入函数：sin cos tan csc sec cot、asin acos atan、sinh cosh tanh、ln exp sqrt abs，以及 pi、e；可以写 2x 这种隐式乘法</span>
-      <div class="tools"><button id="fxClear">清空</button></div>
-    </div>
-    <input id="fx" class="fxin" value="sin(x)/x" autocomplete="off" spellcheck="false" inputmode="text">
-    <div class="syms" id="syms"></div>
-    <div class="chips" style="margin-top:10px" id="examples"></div>
-    <p class="geoinfo" id="fxinfo"></p>
-  </section>
-
-  <section class="card">
-    <div class="chead"><span class="rtitle" id="opsTitle">运算</span><div class="tools"><button id="copy" disabled>复制结果</button></div></div>
-    <div id="opsArea"></div>
-    <p class="geoinfo" id="ophint"></p>
-    <button class="runbtn" id="calcBtn">计 算</button>
-  </section>
-  </div>
-  <div class="workspace-column">
-  <section class="card">
-    <div class="chead"><span class="rtitle">结果与化简过程</span></div>
-    <div id="out" aria-live="polite"></div>
-  </section>
-
-  <section class="card">
-    <div class="chead">
-      <span class="rtitle">函数图像</span>
-      <div class="tools">
-        <button id="plotFit">自动取景</button>
-        <button id="plotA">以 a 为中心</button>
-        <button id="plotDeriv">导数曲线</button>
+    <nav class="tabs" id="nav" aria-label="页面切换"></nav>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">方舟</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">方舟</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
       </div>
+    </details>
+  </header>
+<!-- /SITE_HEAD -->
+  <main class="calc-workspace">
+    <div class="entry-column">
+      <section class="card integrate-form" aria-label="运算设置">
+        <div id="opsArea">
+          <div id="opChoices" class="mode-options" role="group" aria-label="运算类型"></div>
+          <div class="field-heading">
+            <label for="fx">函数</label>
+            <button class="quiet" id="fxClear">清空</button>
+          </div>
+          <div class="function-entry">
+            <span aria-hidden="true">f(x) =</span>
+            <input id="fx" class="fxin" value="sin(x)/x" autocomplete="off" spellcheck="false"
+                   autocapitalize="off" aria-describedby="fxinfo" enterkeyhint="go" placeholder="例如 sin(x)/x">
+          </div>
+          <p id="fxinfo" aria-live="polite"></p>
+          <div class="point-fields"><label class="bound" id="pointParams" for="limA">趋近值 a<input id="limA" value="0" autocomplete="off" spellcheck="false" aria-describedby="ophint"></label></div><p id="ophint"></p>
+        </div>
+        <button class="runbtn" id="calcBtn">计算<span class="enter-hint" aria-hidden="true">Enter ↵</span></button>
+      </section>
+
+      <section class="card input-aids" aria-label="输入辅助">
+        <details id="keyPanel">
+          <summary>数学键盘</summary>
+          <div class="syms" id="syms"></div>
+        </details>
+        <details id="examplePanel">
+          <summary>函数示例</summary>
+          <div class="chips" id="examples"></div>
+        </details>
+        <details class="syntax-help">
+          <summary>输入说明</summary>
+          <p>可以写 2x、x^2、pi 和 e。括号用于分组，例如 1/(1+x^2)。</p>
+          <p>支持 sin cos tan csc sec cot、asin acos atan、sinh cosh tanh、ln exp sqrt abs。三角函数使用弧度。</p>
+        </details>
+      </section>
     </div>
-    <canvas id="plot" class="geo"></canvas>
-    <p class="geoinfo" id="plotinfo"></p>
-  </section>
-  </div>
-  </div>
 
-  <nav class="tabs" id="nav2" aria-label="页面切换"></nav>
+    <div class="output-column">
+      <section class="card answer-card" aria-labelledby="answerTitle">
+        <div class="panel-heading">
+          <h2 id="answerTitle">计算结果</h2>
+          <button id="copy" class="quiet" aria-live="polite" disabled>复制结果</button>
+        </div>
+        <div id="out" aria-live="polite" aria-atomic="true"></div>
+      </section>
+      <section class="card graph-card" aria-labelledby="graphTitle">
+        <div class="panel-heading">
+          <h2 id="graphTitle">函数图像</h2>
+          <div class="graph-actions">
+            <button id="plotA">以 a 为中心</button>
+            <button id="plotDeriv" aria-pressed="false">导数曲线</button>
+            <button id="plotFit">自动取景</button>
+          </div>
+        </div>
+        <canvas id="plot" class="geo" role="img" aria-label="函数图像"></canvas>
+        <div class="geoinfo" id="plotinfo"></div>
+      </section>
+    </div>
+  </main>
 
-  <p class="foot">计算全部在本机完成，不上传计算内容；页脚计数器只统计页面访问量。<br>极限用直接代入 → 洛必达 → 数值逼近的顺序判定，并如实给出判定过程。</p>
+  <nav class="tabs" id="nav2" aria-label="页尾导航"></nav>
+  <footer class="foot">
+    <span>蒲瓜的计算器 · 由 Deepseek 制作</span>
+    <span>计算在本机完成，不上传计算内容。页脚计数器只统计访问量。</span>
+  </footer>
 </div>
 
 <script>
@@ -1109,10 +1595,15 @@ function evalAt(node, x, varName = "x") {
   return ev(node, { x, varName });
 }
 
+// 图像网格中的浮点坐标直接传给求值器，避免把每个 y 转成字符串再解析成有理数。
+function evalPoint(node, x, y) {
+  return ev(node, { x, y, varName: "x" });
+}
+
 function ev(n, env) {
   switch (n.t) {
     case "num": return n.v.toNumber();
-    case "var": return n.name === env.varName ? env.x : NaN;
+    case "var": return n.name === env.varName ? env.x : n.name === "y" && typeof env.y === "number" ? env.y : NaN;
     case "neg": return -ev(n.a, env);
     case "add": return ev(n.a, env) + ev(n.b, env);
     case "mul": return ev(n.a, env) * ev(n.b, env);
@@ -1163,6 +1654,7 @@ function evalRat(n, x, varName = "x") {
   }
 }
 
+/* ==== GRAPH ENGINE END ==== */
 /* ============================== 9. 求导 ============================== */
 
 const DERIV_FN = {
@@ -2942,26 +3434,13 @@ var Calc = {
     el("nav").innerHTML = navHTML();
     el("nav2").innerHTML = navHTML();
     if (isIntegral) return;
-    el("logo").textContent = p.logo;
-    el("tagline").textContent = p.tagline;
-    el("opsTitle").textContent = p.opsTitle;
-
-    var h = '';
-    if (p.needs.indexOf("a") >= 0){
-      h += '<div class="chips calc-params" id="pointParams"><label class="kbox">a = <input id="limA" value="0" autocomplete="off" title="填数字，或写 inf / -inf"></label></div>';
-    }
-    if (p.needs.indexOf("order") >= 0){
-      h += '<div class="chips calc-params" id="orderParams" hidden><label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label></div>';
-    }
-    p.groups.forEach(function(g, gi){
-      if (g.label) h += '<div class="glabel">' + g.label + "</div>";
-      h += '<div class="chips">';
-      g.ops.forEach(function(op){
-        h += '<button class="chip big' + (gi === 0 && g.ops[0] === op ? " on" : "") + '" data-op="' + op + '">' + OPDEF[op].label + "</button>";
+    var buttons = "";
+    p.groups.forEach(function(group) {
+      group.ops.forEach(function(op){
+        buttons += '<button class="chip" data-op="' + op + '">' + OPDEF[op].label + "</button>";
       });
-      h += "</div>";
     });
-    el("opsArea").innerHTML = h;
+    el("opChoices").innerHTML = buttons;
   }
   renderChrome();   // 先把导航与运算区注入 DOM，后面的事件绑定才有对象可绑
 
@@ -3020,9 +3499,10 @@ var Calc = {
   function preview(){
     var c = current();
     if (isIntegral) return previewIntegral(c);
-    if (c.err){ el("fxinfo").textContent = c.err; el("fxinfo").classList.add("msgerr"); return null; }
-    el("fxinfo").classList.remove("msgerr");
-    el("fxinfo").innerHTML = "识别为：<b>" + pretty(C.str(c.node)) + "</b>";
+    el("fx").setAttribute("aria-invalid",String(!!c.err));
+    el("fxinfo").classList.toggle("field-error",!!c.err);
+    if (c.err){ el("fxinfo").textContent = c.err; return null; }
+    el("fxinfo").innerHTML = '<span class="math"><i>f</i>(<i>x</i>) = ' + mathHTML(c.src.trim()) + "</span>";
     return c.node;
   }
 
@@ -3051,7 +3531,7 @@ var Calc = {
   function stepsHTML(steps){
     if (!steps || !steps.length) return "";
     var h = '<ul class="steps">';
-    steps.forEach(function(s){ h += "<li>" + s.desc + "</li>"; });
+    steps.forEach(function(s){ h += "<li>" + escapeCalcText(s.desc) + "</li>"; });
     return h + "</ul>";
   }
   function boxHTML(label, body){
@@ -3118,13 +3598,13 @@ var Calc = {
         h += "</p>";
       }
     }
-    h += '<div class="calclab" style="margin-top:14px">化简与判定过程</div>' + stepsHTML(r.steps);
+    if (r.steps && r.steps.length) h += breakdown("化简与判定过程",stepsHTML(r.steps),r.steps.length);
     show(h);
     var limitText = r.exists ? (r.exact || fmt(r.value)) : r.kind === "infinite" ? (r.value > 0 ? "+∞" : "−∞") : "不存在";
     var direction = side === "left" ? "⁻" : side === "right" ? "⁺" : "";
     lastReport = "lim x→" + aText + direction + " f(x)：" + limitText;
     PLOT.overlay = isFinite(pt.num) ? { type: "limit", a: pt.num, L: r.exists ? r.value : null } : null;
-    PLOT.label = "lim<sub>x→" + aText + "</sub> f(x)" + (r.exists ? " = " + (r.exact || fmt(r.value)) : " 不存在");
+    PLOT.label = "x → " + aText + direction + "，极限" + (r.exists ? "为 " + limitText : "不存在");
     if (a === "inf"){ PLOT.xmin = -2; PLOT.xmax = 20; autoY(); }
     else if (a === "-inf"){ PLOT.xmin = -20; PLOT.xmax = 2; autoY(); }
     else plotWindowAround(isFinite(pt.num) ? pt.num : 0);
@@ -3139,19 +3619,24 @@ var Calc = {
   function runDeriv(order){
     var node = preview(); if (!node) return;
     var d1 = C.deriv(node), d2 = order === 2 ? C.deriv(d1) : null;
-    var h = boxHTML("f(x)", pretty(C.str(node)));
-    h += boxHTML(order === 2 ? "二阶导 f″(x)" : "一阶导 f′(x)", pretty(C.str(order === 2 ? d2 : d1)));
-    if (order === 2) h += boxHTML("（顺带）一阶导 f′(x)", pretty(C.str(d1)));
+    var h = '<div class="answer-line math"><span class="lhs"><i>f</i>' +
+      (order === 2 ? "″" : "′") + '(<i>x</i>) = </span>' + mathHTML(C.str(d2 || d1)) + "</div>";
+    if (order === 2) h += '<p class="answer-note math">f′(x) = ' + mathHTML(C.str(d1)) + "</p>";
     var ptd = readPoint(el("limA"), "a");
     var a = ptd.bad ? NaN : ptd.num;
-    if (!isNaN(a)){
+    if (isFinite(a)){
       var s1 = safeEval(node, a), s2 = safeEval(d1, a);
-      h += '<p class="res">在 x = ' + fmt(a, 6) + " 处：f = <b>" + fmt(s1) + "</b>，切线斜率 f′ = <b>" + fmt(s2) + "</b></p>";
-      h += '<p class="res">切线方程：y = ' + fmt(s2) + "(x − " + fmt(a, 6) + ") + " + fmt(s1) + "</p>";
-      PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
-      PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
+      if (isFinite(s1) && isFinite(s2)) {
+        h += '<p class="res">当 x = ' + fmt(a, 6) + " 时，函数值为 <b>" + fmt(s1) + "</b>，切线斜率为 <b>" + fmt(s2) + "</b>。</p>";
+        var factor = a === 0 ? "x" : "(x " + (a < 0 ? "+ " : "− ") + fmt(Math.abs(a),6) + ")";
+        var line = s2 === 0 ? fmt(s1) : (s2 === 1 ? "" : s2 === -1 ? "−" : fmt(s2)) + factor +
+          (s1 === 0 ? "" : (s1 < 0 ? " − " : " + ") + fmt(Math.abs(s1)));
+        h += '<p class="answer-note">切线方程　<span class="math">y = ' + line + "</span></p>";
+        PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
+        PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
+      } else h += '<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
       plotWindowAround(a);
-    }
+    } else h += '<p class="answer-note">计算切线还需要一个有限的计算点，例如 0 或 pi/2。</p>';
     show(h);
     lastReport = "f′(x) = " + C.str(d1) + (d2 ? "\nf″(x) = " + C.str(d2) : "");
     plotDraw();
@@ -3161,24 +3646,111 @@ var Calc = {
   function runTaylor(){
     var node = preview(); if (!node) return;
     var ptt = readPoint(el("limA"), "a");
-    var a = ptt.bad ? 0 : ptt.num;
-    var order = Math.max(1, Math.min(12, Math.round(num(el("order") ? el("order").value : 5) || 5)));
+    var a = ptt.num;
+    var order = Number(el("order").value);
+    if (ptt.bad || !Number.isFinite(a)) { show('<p class="msgerr">展开点必须是有限数值，例如 0 或 pi/2。</p>'); return; }
+    if (!Number.isInteger(order) || order < 1 || order > 12) { show('<p class="msgerr">请输入 1 到 12 之间的整数阶数。</p>'); return; }
     var t;
     try { t = C.taylor(node, a, order); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
-    var h = '<p class="res">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶：</p>";
-    h += boxHTML("泰勒多项式", pretty(t.text));
+    var h = '<p class="answer-note">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶</p>";
+    h += '<div class="answer-line math">' + mathHTML(t.text) + "</div>";
     if (t.terms && t.terms.length){
-      h += '<div class="calclab" style="margin-top:12px">逐项系数</div><ul class="steps">';
+      var terms = '<ul class="steps">';
       t.terms.forEach(function(term){
-        h += "<li>" + (term.power === 0 ? "常数项" : "x" + sup(term.power) + " 项") + "系数 <b>" + term.coefText + "</b></li>";
+        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − " + fmt(a) + ")" : "x") + sup(term.power) + " 项") + "系数 <b>" + escapeCalcText(term.coefText) + "</b></li>";
       });
-      h += "</ul>";
+      h += breakdown("逐项系数",terms + "</ul>",t.terms.length);
     }
     show(h);
     lastReport = "泰勒展开：" + t.text;
   }
 
+  function breakdown(label, body, count){
+    return '<details class="derivation"><summary><span class="method">' + label +
+      '</span><span class="step-count"><span class="more">展开 · ' + count +
+      ' 项</span><span class="less">收起</span></span></summary>' + body + '</details>';
+  }
+  function initCalcControls(){
+    var desktop = window.matchMedia("(min-width:851px)");
+    function arrangeTools(){
+      document.querySelectorAll(".input-aids details").forEach(function(panel){
+        if (desktop.matches) panel.removeAttribute("name");
+        else panel.setAttribute("name", "input-aids");
+      });
+      el("keyPanel").open = desktop.matches;
+      el("examplePanel").open = desktop.matches;
+    }
+    arrangeTools();
+    desktop.addEventListener("change", arrangeTools);
+  }
+
+  function escapeCalcText(value){
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // 只把完整的简单指数排成上标，保留嵌套表达式的分组。
+  function mathHTML(value){
+    var html = escapeCalcText(value)
+      .replace(/\bpi\b/g, "π")
+      .replace(/\babs\(([^()]+)\)/g, "|$1|");
+    // 连续幂保留 ^，避免把 x^2^3 误排成 x 的 23 次方。
+    if (!/\^\s*(?:-?[\d.]+|x|\([^()]*\))\s*\^/.test(html)) {
+      html = html.replace(/\bexp\(([^()]+)\)/g, "e<sup>$1</sup>")
+        .replace(/\^\(([^()]*)\)/g, "<sup>$1</sup>")
+        .replace(/\^(-?\d+(?:\.\d+)?|x)\b/g, "<sup>$1</sup>");
+    }
+    return html
+      .replace(/\bsqrt\(/g, "√(")
+      .replace(/\b([xCeuv])\b/g, "<i>$1</i>")
+      .replace(/\s*\*\s*/g, " · ")
+      .replace(/-/g, "−");
+  }
+
+
+  function drawPlotTicks(g, w, height, X, Y, stepX, stepY){
+    var xAxis = Math.min(height - 24, Math.max(16, Y(0)));
+    var yAxis = Math.min(w - 16, Math.max(36, X(0)));
+    g.save();
+    g.font = '12px "Segoe UI", sans-serif';
+    g.textAlign = "center";
+    var firstX = Math.ceil(PLOT.xmin / stepX), previousRight = 0;
+    for (var i = 0; i <= 10; i++){
+      var x = (firstX + i) * stepX;
+      if (x > PLOT.xmax) break;
+      var label = fmt(x, 4);
+      var half = g.measureText(label).width / 2 + 3;
+      var px = X(x);
+      if (px < previousRight + half || px >= w - half || Math.abs(px - yAxis) < half + 8) continue;
+      var curveY = PLOT.node ? Y(safeEval(PLOT.node, x)) : NaN;
+      var offset = xAxis > 22 && curveY > xAxis && curveY < xAxis + 23 ? -8 : 16;
+      g.fillText(label, px, xAxis + offset);
+      previousRight = px + half;
+    }
+    g.textAlign = "right";
+    var firstY = Math.ceil(PLOT.ymin / stepY);
+    for (var j = 0; j <= 7; j++){
+      var y = (firstY + j) * stepY;
+      if (y > PLOT.ymax) break;
+      if (Math.abs(Y(y) - xAxis) > 16) g.fillText(fmt(y, 4), yAxis - 8, Y(y) + 4);
+    }
+    if (X(0) === yAxis && Y(0) === xAxis) g.fillText("0", yAxis - 7, xAxis + 16);
+    g.restore();
+  }
+
+
+  function updateCalcLegend(){
+    var info = el("plotinfo");
+    var description = PLOT.node ? "f(x) = " + el("fx").value.trim() : "";
+    info.innerHTML = description
+      ? '<span class="line-key"><span class="math">' + mathHTML(description) + "</span></span>" : "";
+    if (PLOT.showDeriv && PLOT.node){
+      info.innerHTML += '<span class="line-key derivative"><span class="math">f′(<i>x</i>)</span></span>';
+      description += " 和导数曲线";
+    }
+    if (PLOT.label) info.innerHTML += "<span>" + escapeCalcText(PLOT.label) + "</span>";
+    el("plot").setAttribute("aria-label", description || "等待输入有效函数");
+  }
 
 
   /* ---------- 画图 ---------- */
@@ -3192,14 +3764,13 @@ var Calc = {
       v = safeEval(PLOT.node, x);
       if (isFinite(v)){ if (v < lo) lo = v; if (v > hi) hi = v; }
     }
-    if (isIntegral && isFinite(lo) && isFinite(hi) && (lo === hi || PLOT.overlay || PLOT.showDeriv)){
+    if (isFinite(lo) && isFinite(hi) && (lo === hi || PLOT.overlay || PLOT.showDeriv)){
       lo = Math.min(0, lo);
       hi = Math.max(0, hi);
     }
     if (!isFinite(hi - lo) || lo === hi){ PLOT.ymin = -3; PLOT.ymax = 3; return; }
     var span = hi - lo, mid = lo + span / 2;
     if (span < 1e-6) span = 2;
-    if (!isIntegral) span = Math.min(span, 60);
     PLOT.ymin = mid - span * 0.7;
     PLOT.ymax = mid + span * 0.7;
   }
@@ -3215,10 +3786,10 @@ var Calc = {
     var cs = getComputedStyle(cv);
     var dim = (cs.getPropertyValue("--fg-dim") || "").trim() || "#888";
     var accent = (cs.getPropertyValue("--accent-line") || "").trim() || "#0a84ff";
-    if (isIntegral) accent = cs.getPropertyValue("--plot-ink").trim() || accent;
+    accent = cs.getPropertyValue("--plot-ink").trim() || accent;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
-    var pad = isIntegral ? 14 : 6;
+    var pad = 14;
     var X = function(x){ return pad + (x - PLOT.xmin) / (PLOT.xmax - PLOT.xmin) * (w - pad * 2); };
     var Y = function(y){ return hgt - pad - (y - PLOT.ymin) / (PLOT.ymax - PLOT.ymin) * (hgt - pad * 2); };
 
@@ -3234,11 +3805,7 @@ var Calc = {
     if (PLOT.ymin <= 0 && PLOT.ymax >= 0){ g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(w - pad, Y(0)); g.stroke(); }
     if (PLOT.xmin <= 0 && PLOT.xmax >= 0){ g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), hgt - pad); g.stroke(); }
     g.globalAlpha = 1; g.fillStyle = dim; g.font = "11px system-ui,sans-serif";
-    if (isIntegral) drawIntegralTicks(g, w, hgt, X, Y, stepX, stepY);
-    else {
-      g.fillText("x", w - pad - 12, Y(0) - 6);
-      g.fillText("y", X(0) + 6, pad + 12);
-    }
+    drawPlotTicks(g, w, hgt, X, Y, stepX, stepY);
     g.restore();
 
     if (PLOT.overlay && PLOT.overlay.type === "area" && PLOT.node){
@@ -3277,8 +3844,8 @@ var Calc = {
       try { dn = C.deriv(PLOT.node); } catch (e){ dn = null; }
       if (dn){
         g.save();
-        g.strokeStyle = isIntegral ? cs.getPropertyValue("--curve-alt").trim() : "#f06595";
-        if (isIntegral) g.setLineDash([6, 5]);
+        g.strokeStyle = cs.getPropertyValue("--curve-alt").trim();
+        g.setLineDash([6, 5]);
         g.lineWidth = 2; g.lineJoin = "round";
         g.beginPath();
         var st2 = false, i4, x4, v4, qx, qy, span2 = PLOT.ymax - PLOT.ymin;
@@ -3315,11 +3882,8 @@ var Calc = {
       g.restore();
     }
 
-    if (isIntegral) { updateIntegralLegend(); return; }
-    el("plotinfo").innerHTML = (PLOT.label || "算完之后，这里会标出极限点 / 切线 / 面积。")
-      + (PLOT.showDeriv ? '<br><span style="color:#f06595">粉色曲线是 f′(x)</span>' : "");
+    updateCalcLegend();
   }
-
   /* ---------- 运算选择：先选，再按「计算」 ---------- */
   function selectOp(op){
     if (S.op !== op) {
@@ -3327,7 +3891,12 @@ var Calc = {
       else if (clearResult()) plotDraw();
     }
     S.op = op;
-    if (el("pointParams")) el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
+    if (el("pointParams")) {
+      el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
+      el("plotA").hidden = el("pointParams").hidden;
+      var titles = {d1:"一阶导数",d2:"二阶导数",taylor:"泰勒多项式",limPosInf:"正无穷处的极限",limNegInf:"负无穷处的极限"};
+      el("answerTitle").textContent = titles[op] || OPDEF[op].label + "结果";
+    }
     if (el("orderParams")) el("orderParams").hidden = op !== "taylor";
     if (isIntegral) {
       el("intervalParams").hidden = op !== "defint";
@@ -3445,9 +4014,8 @@ var Calc = {
   el("plotDeriv").addEventListener("click", function(){
     PLOT.showDeriv = !PLOT.showDeriv;
     this.setAttribute("aria-pressed", String(PLOT.showDeriv));
-    if (!isIntegral) this.textContent = PLOT.showDeriv ? "导数曲线：开" : "导数曲线";
     this.style.fontWeight = PLOT.showDeriv ? "600" : "";
-    if (isIntegral) autoY();
+    autoY();
     plotDraw();
   });
   if (el("plotA")) el("plotA").addEventListener("click", function(){ var p = readPoint(el("limA"), "a"); plotWindowAround(p.bad || !isFinite(p.num) ? 0 : p.num); plotDraw(); });
@@ -3480,7 +4048,6 @@ var Calc = {
     Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
       b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
       b.setAttribute("aria-pressed", String(b.classList.contains("on")));
-      if (isIntegral && b.classList.contains("on")) el("skinName").textContent = b.textContent;
     });
     try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
     var T = THEME[s] || THEME.light;
@@ -3502,7 +4069,7 @@ var Calc = {
     saved = q || localStorage.getItem("la-skin-v3") || "ark";
   } catch (e) {}
   if (SKINS.indexOf(saved) < 0) saved = "ark";
-  if (isIntegral) initIntegralControls();
+  initCalcControls();
   applySkin(saved);
 
   selectOp(PAGES[PAGE_ID].groups[0].ops[0]);
@@ -3511,19 +4078,227 @@ var Calc = {
   plotDraw();
 })();
 
-/* ===== 结果过渡 ===== */
+/* SITE_MOTION */
+/* 只处理展示和输入反馈。计算引擎、绘图和主题持久化仍由各页管理。 */
 (function(){
+  "use strict";
+  if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
+  var shell = document.querySelector(".site");
+  if (!shell) return;
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var ease = "cubic-bezier(.2,.8,.2,1)";
+  var active = new Map();
+  function play(target, frames, duration, extra){
+    if (!target || !target.animate) return;
+    var previous = active.get(target);
+    if (previous) previous.cancel();
+    if (reduced.matches) return;
+    var animation = target.animate(frames, Object.assign({duration:duration,easing:ease},extra));
+    active.set(target,animation);
+    function done(){if (active.get(target) === animation) active.delete(target);}
+    animation.oncancel = animation.onfinish = done;
+    return animation;
+  }
+  function stop(){
+    active.forEach(function(a){a.cancel();});
+    active.clear();
+    if (change) change.skipTransition();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
+  window.addEventListener("pagehide",stop);
+
+  // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
+  var nav = document.getElementById("nav");
+  var selected = nav && nav.querySelector(".on");
+  document.querySelectorAll(".tabs .on").forEach(function(a){a.setAttribute("aria-current","page");});
+  shell.querySelectorAll("[data-fill]").forEach(function(b){
+    var parts = b.dataset.fill.split(":");
+    var kind = parts.pop(), key = parts[0] || "A";
+    var labels = {eye:"填入单位矩阵",zero:"填入零矩阵",rand:"随机填充",clear:"清空"};
+    b.setAttribute("aria-label","矩阵 "+key+"，"+labels[kind]);
+  });
+  shell.querySelectorAll(".st[data-axis]").forEach(function(b){
+    b.setAttribute("aria-label","矩阵 "+b.dataset.k+"，"+(b.dataset.d === "1" ? "增加" : "减少")+"一"+(b.dataset.axis === "r" ? "行" : "列"));
+  });
+  var canMoveMarker = window.KeyframeEffect && "pseudoElement" in window.KeyframeEffect.prototype;
+  var markerKey = "pugua.navigation";
+  if (selected && canMoveMarker) {
+    try {
+      var recorded = JSON.parse(sessionStorage.getItem(markerKey));
+      sessionStorage.removeItem(markerKey);
+      if (recorded && recorded.href === location.href && Date.now()-recorded.time < 5000) {
+        var to = selected.getBoundingClientRect();
+        var shift = recorded.center - to.left - to.width/2;
+        if (Math.abs(shift)>1) play(selected,[{transform:"translateX("+shift+"px)"},{transform:"none"}],360,{pseudoElement:"::after"});
+      }
+    } catch(_) {}
+    document.addEventListener("click",function(event){
+      var link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || link.target || reduced.matches) return;
+      var from = selected.getBoundingClientRect();
+      try {sessionStorage.setItem(markerKey,JSON.stringify({href:link.href,center:from.left+from.width/2,time:Date.now()}));} catch(_) {}
+    });
+  }
+  function captureNav(event){
+    if (!event.viewTransition) return;
+    if (reduced.matches){event.viewTransition.skipTransition();return;}
+    if (event.type === "pagereveal") shell.classList.add("is-navigation");
+    shell.classList.add("capturing-nav");
+    function restore(){shell.classList.remove("capturing-nav");}
+    event.viewTransition.finished.then(restore,restore);
+    if (active.has(selected)) active.get(selected).cancel();
+  }
+  window.addEventListener("pageswap",captureNav);
+  window.addEventListener("pagereveal",captureNav);
+
+  var appearance = document.getElementById("appearance");
+  var change;
+  if (appearance) {
+    var trigger = appearance.querySelector("summary");
+    var menu = document.getElementById("skins");
+    var skinName = document.getElementById("skinName");
+    function syncSkin(){
+      var current = root.dataset.skin;
+      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
+        var on = b.dataset.skinSet === current;
+        b.setAttribute("aria-pressed",String(on));
+        if (on) skinName.textContent = b.textContent;
+      });
+      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
+    }
+    function closeMenu(focus){
+      appearance.open = false;
+      if (focus) trigger.focus({preventScroll:true});
+    }
+    syncSkin();
+    document.addEventListener("keydown",function(e){
+      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
+    });
+    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
+    document.addEventListener("click",dismiss);
+    document.addEventListener("focusin",dismiss);
+    window.addEventListener("pagehide",function(){closeMenu(false);});
+    menu.addEventListener("click",function(e){
+      if (!e.target.closest("button")) return;
+      syncSkin();
+      closeMenu(true);
+    });
+    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
+    var redispatch = false;
+    menu.addEventListener("click",function(e){
+      var button = e.target.closest("[data-skin-set]");
+      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
+      e.stopPropagation();
+      if (change) change.skipTransition();
+      var r = trigger.getBoundingClientRect();
+      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
+      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
+      root.classList.add("switching-skin");
+      closeMenu(true);
+      var transition = document.startViewTransition(function(){
+        redispatch = true;
+        try{ button.click(); }finally{ redispatch=false; }
+      });
+      change=transition;
+      transition.finished.finally(function(){
+        if(change!==transition) return;
+        root.classList.remove("switching-skin");
+        root.style.removeProperty("--wipe-x");
+        root.style.removeProperty("--wipe-y");
+        change=null;
+      });
+    },true);
+  }
+
+  // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
+  var changing = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (reduced.matches || !shell.animate || !e.target.closest("[data-op],[data-dist],#calcBtn,#run")) return;
+    var items = [];
+    var form = shell.querySelector("#opsArea,#paramArea");
+    if (form && e.target.closest("[data-op],[data-dist]")) items.push(form);
+    if (result && matchMedia("(min-width:851px)").matches) items.push(result.closest(".card"));
+    changing.set(e,items.filter(Boolean).map(function(el){return [el,el.offsetHeight];}));
+  },true);
+  shell.addEventListener("click",function(e){
+    var items = changing.get(e);
+    if (!items) return;
+    items.forEach(function(pair){
+      var el = pair[0], before = pair[1];
+      var previous = active.get(el);
+      if (previous) previous.cancel();
+      var after = el.offsetHeight;
+      if (Math.abs(after-before) < 2 || Math.max(after,before) > innerHeight) return;
+      play(el,[{height:before+"px",overflow:"clip"},{height:after+"px",overflow:"clip"}],280);
+    });
+  });
+
+  // 同组按钮的底色滑向新选项，不移动文字和焦点。
+  var startRect = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (!canMoveMarker || reduced.matches) return;
+    var next = e.target.closest("button.chip");
+    if (!next || next.classList.contains("on")) return;
+    var current = next.parentElement.querySelector("button.chip.on");
+    if (!current) return;
+    startRect.set(e,current.getBoundingClientRect());
+  },true);
+  shell.addEventListener("click",function(e){
+    var from = startRect.get(e);
+    if (!from) return;
+    var next = e.target.closest("button.chip");
+    if (!next || !next.isConnected || !next.classList.contains("on")) return;
+    var to = next.getBoundingClientRect();
+    if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
+    next.classList.add("sliding");
+    var motion = play(next,[
+      {transform:"translateX("+(from.left-to.left)+"px) scaleX("+from.width/to.width+")",opacity:.58},
+      {transform:"none",opacity:1}
+    ],270,{pseudoElement:"::after"});
+    function finish(){
+      if (!active.has(next) || active.get(next) === motion) next.classList.remove("sliding");
+    }
+    if (motion) motion.finished.then(finish,finish); else finish();
+  });
+
   var result = document.getElementById("out");
-  if (!result || !result.animate) return;
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var animation;
-  new MutationObserver(function(){
-    if (animation) animation.cancel();
-    if (reduced.matches || !result.childElementCount) return;
-    animation = result.animate([{opacity:.72},{opacity:1}], {duration:160,easing:'ease-out'});
-  }).observe(result,{childList:true});
-  reduced.addEventListener("change",function(){if (reduced.matches && animation) animation.cancel();});
+  function showOnSmallScreen(){
+    if (!matchMedia("(max-width:850px)").matches || shell.classList.contains("transform-page") ||
+        result.querySelector(".empty") || shell.querySelector("input[aria-invalid=true]:focus")) return;
+    var panel = result.closest(".card");
+    if (!panel) return;
+    var box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight && box.top > 135) {
+      panel.scrollIntoView({block:box.height > innerHeight-135 ? "start" : "nearest",behavior:reduced.matches ? "instant" : "smooth"});
+    }
+  }
+  function reveal(element){
+    play(element,[{opacity:.3,transform:"translateY(7px)"},{opacity:1,transform:"none"}],290);
+  }
+  if (window.MutationObserver) {
+    var parameters = document.getElementById("paramArea");
+    if (parameters) new MutationObserver(function(){reveal(parameters.querySelector(".chips"));}).observe(parameters,{childList:true});
+    if (result) {
+      var last = 0;
+      new MutationObserver(function(){
+        var previous = active.get(result);
+        if (!result.childElementCount){if (previous) previous.cancel();return;}
+        showOnSmallScreen();
+        var now = performance.now();
+        if (now - last > 160 || !shell.classList.contains("transform-page")) reveal(result);
+        last = now;
+      }).observe(result,{childList:true});
+    }
+  }
+  shell.addEventListener("click",function(e){
+    var b = e.target.closest("#calcBtn,#run,#dim2,#dim3,#geoMode");
+    if (!b || (result && result.querySelector(".msgerr"))) return;
+    var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
+    if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
 })();
+/* /SITE_MOTION */
 </script>
 
 <div class="wrap hitcounter" aria-label="页面访问量">

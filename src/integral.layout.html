@@ -1,41 +1,8 @@
-<div class="wrap integral-page">
-  <header class="integral-head">
-    <div class="integral-brand">
-      <span class="integral-mark" aria-hidden="true">∫</span>
-      <h1>积分</h1>
-    </div>
-    <nav class="tabs" id="nav" aria-label="页面切换"></nav>
-    <details class="appearance" id="appearance">
-      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">方舟</span></summary>
-      <div class="skins" id="skins" role="group" aria-label="外观">
-        <button data-skin-set="glass">玻璃</button>
-        <button data-skin-set="light">极简</button>
-        <button data-skin-set="brutal">粗野</button>
-        <button data-skin-set="ark" class="on">方舟</button>
-        <button data-skin-set="neon">霓虹</button>
-        <button data-skin-set="mono">终端</button>
-      </div>
-    </details>
-  </header>
-
-  <main class="integral-workspace">
-    <div class="entry-column">
-      <section class="card integrate-form" aria-label="积分设置">
-        <div id="opsArea">
           <div class="mode-options" role="group" aria-label="积分类型">
             <button class="chip on" data-op="integ" aria-pressed="true">不定积分</button>
             <button class="chip" data-op="defint" aria-pressed="false">定积分</button>
           </div>
-          <div class="field-heading">
-            <label for="fx">被积函数</label>
-            <button class="quiet" id="fxClear">清空</button>
-          </div>
-          <div class="function-entry">
-            <span aria-hidden="true">f(x) =</span>
-            <input id="fx" class="fxin" value="x*cos(x)" autocomplete="off" spellcheck="false"
-                   autocapitalize="off" aria-describedby="fxinfo" enterkeyhint="go" placeholder="例如 x*cos(x)">
-          </div>
-          <p id="fxinfo" aria-live="polite"></p>
+<!-- field divider -->
           <div class="calc-params" id="intervalParams" hidden>
             <div class="bound">
               <label for="intA">下限</label>
@@ -49,52 +16,3 @@
             </div>
             <p id="ophint"></p>
           </div>
-        </div>
-        <button class="runbtn" id="calcBtn">计算<span class="enter-hint" aria-hidden="true">Enter ↵</span></button>
-      </section>
-
-      <section class="card input-aids" aria-label="输入辅助">
-        <details id="keyPanel">
-          <summary>数学键盘</summary>
-          <div class="syms" id="syms"></div>
-        </details>
-        <details id="examplePanel">
-          <summary>函数示例</summary>
-          <div class="chips" id="examples"></div>
-        </details>
-        <details class="syntax-help">
-          <summary>输入说明</summary>
-          <p>可以写 2x、x^2、pi 和 e。括号用于分组，例如 1/(1+x^2)。</p>
-          <p>支持 sin cos tan csc sec cot、asin acos atan、sinh cosh tanh、ln exp sqrt abs。三角函数使用弧度。</p>
-        </details>
-      </section>
-    </div>
-
-    <div class="output-column">
-      <section class="card answer-card" aria-labelledby="answerTitle">
-        <div class="panel-heading">
-          <h2 id="answerTitle">原函数</h2>
-          <button id="copy" class="quiet" aria-live="polite" disabled>复制结果</button>
-        </div>
-        <div id="out" aria-live="polite" aria-atomic="true"></div>
-      </section>
-      <section class="card graph-card" aria-labelledby="graphTitle">
-        <div class="panel-heading">
-          <h2 id="graphTitle">函数图像</h2>
-          <div class="graph-actions">
-            <button id="plotDeriv" aria-pressed="false">导数曲线</button>
-            <button id="plotFit">自动取景</button>
-          </div>
-        </div>
-        <canvas id="plot" class="geo" role="img" aria-label="被积函数的图像"></canvas>
-        <div class="geoinfo" id="plotinfo"></div>
-      </section>
-    </div>
-  </main>
-
-  <nav class="tabs" id="nav2" aria-label="页尾导航"></nav>
-  <footer class="foot">
-    <span>蒲瓜的计算器 · 由 Deepseek 制作</span>
-    <span>计算在本机完成，页脚计数器只统计访问量。</span>
-  </footer>
-</div>

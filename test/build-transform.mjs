@@ -1,14 +1,14 @@
-// Builds transform.html from src/transform.template.html by splicing in the
-// engine block taken from index.html, so both pages share one engine source.
+// Refresh the shared UI in algebra.html, then embed its engine into transform.html.
 // With --preview it also writes test/_preview-transform.html with demo values.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { withSurface, updateMatrixPage } from "./inject-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-const srcHtml = readFileSync(join(root, "algebra.html"), "utf8");
+const srcHtml = updateMatrixPage();
 const parts = srcHtml.split("/* ==== ENGINE START ==== */");
 const engine = parts[1] ? parts[1].split("/* ==== ENGINE END ==== */")[0] : "";
 if (!engine.trim()) {
@@ -23,7 +23,7 @@ if (tpl.indexOf("__ENGINE__") < 0) {
   process.exit(2);
 }
 
-const out = tpl.replace("__ENGINE__", engine.trim());
+const out = withSurface(tpl.replace("__ENGINE__", () => engine.trim()), "transform");
 const outPath = join(root, "transform.html");
 writeFileSync(outPath, out);
 console.log("wrote transform.html  " + Math.round(out.length / 1024) + " KB  (engine "

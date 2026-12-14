@@ -54,7 +54,7 @@ try { new Function(ui); check("页面脚本 new Function 可编译", true); }
 catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 check("页面脚本非空", ui.length > 3000, ui.length + " 字符");
 const kb = Math.round(Buffer.byteLength(page) / 1024);
-check("体积在合理范围（含桌面布局和积分步骤引擎）", kb >= 100 && kb <= 175, kb + " KB");
+check("体积在合理范围（含界面、动效与求值引擎）", kb >= 100 && kb <= 175, kb + " KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
@@ -64,7 +64,7 @@ check("三套皮肤变量齐全",
   page.indexOf(':root[data-skin="glass"]') >= 0 &&
   page.indexOf(':root[data-skin="light"]') >= 0 &&
   page.indexOf(':root[data-skin="brutal"]') >= 0);
-check("皮肤切换按钮六枚（含方舟/霓虹/终端）", count(page, "data-skin-set=") === 6);
+check("皮肤切换按钮六枚（不重复计入 CSS 属性选择器）", (page.match(/<button\b[^>]*\bdata-skin-set=/g) || []).length === 6);
 check("方舟皮肤使用浅底及暖黄选中态",
   /:root\[data-skin="ark"\]\{[^}]*--bg:#eeefe8/.test(page) &&
   /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#f4df68/.test(page));
@@ -179,7 +179,7 @@ check("只画零水平集（F = 0）",
   ui.indexOf('ch + "：F(x,y) = "') >= 0 &&
   ui.indexOf("if (!node || !(w > 0) || !(h > 0)) return 0;") >= 0);
 check("NaN / 无穷大不当普通值连（bads 标记）",
-  ui.indexOf("function msSample(row, x, avals, bads)") >= 0 &&
+  ui.indexOf("function msSample(row, x, bads)") >= 0 &&
   ui.indexOf("bads.push(true)") >= 0 && ui.indexOf("if (cbad[u] || cbad[v]) return null;") >= 0);
 check("交点用二分法收敛到真曲线（极点收敛不了就丢掉）",
   ui.indexOf("function onEdge(u, v)") >= 0 &&
@@ -303,9 +303,13 @@ check("范围/密度填错也有中文提示",
 check("求值用 safeEval 兜住异常（不抛未捕获异常）",
   ui.indexOf("function safeEval(node, x, varName)") >= 0 &&
   ui.indexOf("} catch (e){ return NaN; }") >= 0);
-check("二元函数靠代换 y 求值（引擎 evalAt 只认一个变量）",
-  ui.indexOf("function substVar(node, name, value)") >= 0 &&
-  ui.indexOf('safeEval(substVar(G3.node, "y", G3.ys[j]), G3.xs[i], "x")') >= 0);
+check("三维曲面按行复用 y，两个坐标均传入求值器",
+  ui.includes('var row = substY(G3.node, G3.ys[j]);') && ui.includes('evalX(row, G3.xs[i])') &&
+  CalcShim.evalPoint(CalcShim.parse("x^2+2*y"),3,-2) === 5);
+check("二元求值保留小坐标与定义域，单变量求值仍拒绝未赋值的 y",
+  CalcShim.evalPoint(CalcShim.parse("y"),1,1e-12) === 1e-12 &&
+  Number.isNaN(CalcShim.evalPoint(CalcShim.parse("sqrt(y)"),1,-1)) &&
+  Number.isNaN(CalcShim.evalAt(CalcShim.parse("x+y"),1)));
 check("起手就画一次（启动即渲染）",
   ui.indexOf("read2D();") >= 0 && ui.indexOf("refresh3D(true);") >= 0 &&
   ui.indexOf("window.__graphReady = true;") >= 0);
@@ -324,8 +328,7 @@ check("起手就画一次（启动即渲染）",
     }
     return null;
   }
-  const fns = ["substVar", "substY", "evalX", "evalXY", "msSample", "msCell", "marchingSquares",
-    "msCount", "msMedian", "msScale"];
+  const fns = ["substY", "evalX", "evalXY", "msSample", "msCell", "marchingSquares", "msCount"];
   const parts = fns.map(pick);
   const stepM = /var MS_STEP = [^;]+;/.exec(uiAll);
   const bigM = /var MS_BIG = [^;]+;/.exec(uiAll);

@@ -17,6 +17,7 @@ const SUITES = [
   ["函数图像页", "check-graph.mjs"],
   ["概率分布列页", "check-stats.mjs"],
   ["首页", "check-home.mjs"],
+  ["全站外观与动效", "check-surface.mjs"],
   ["编码守卫", "check-encoding.mjs"],
 ];
 

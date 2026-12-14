@@ -243,105 +243,46 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   .picks .pdesc{line-height:1.65}
 }
 /* ===== 界面与过渡 ===== */
-@media (prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
-  :is(button,.tabs a,.pick){transition:transform 130ms ease,border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
-  :is(button,.tabs a,.pick):active{transform:translateY(1px)}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-}
-.masthead{display:contents}
-:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:0;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
-:root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
-:root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
-:root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
-:root[data-skin=ark] .masthead :is(.heroSub,.ver,.brandName){color:#c6cec4;letter-spacing:0;opacity:1}
-:root[data-skin=ark] .masthead .ver b{color:#f4df68}
-:root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
-:root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
-:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:0}
-:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:0}
-:root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
-:root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
-:root[data-skin=ark] .tabs{background:var(--card);border-radius:0;padding:5px}
-:root[data-skin=ark] .tabs :is(a,.on){border-radius:0}
-:root[data-skin=ark] .tabs::after{display:none}
-:root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
-:root[data-skin=ark] :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad){border-radius:0}
-:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:0}
-:root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
-:root[data-skin=ark] .pick{position:relative}
-:root[data-skin=ark] .pick .plogo{border-radius:0;font-size:18px;white-space:nowrap}
-:root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
-:root[data-skin=ark] .pick .pdesc{line-height:1.65}
-:root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
-:root[data-skin=ark] .pick:is(:hover,:focus-visible){border-color:#88753f;box-shadow:0 5px 16px #222a211a;transform:none}
-:root[data-skin=ark] .tabs a:hover{background:var(--track)}
-@media(min-width:1000px){
-  .wrap:not(.hitcounter)>.masthead{grid-column:1/-1}
-  .masthead>.hero{grid-column:1}
-  .masthead>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;gap:18px;margin:0}
-  :root[data-skin=ark] .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 26px}
-  :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
-  :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
-}
+__SITE_STYLE__
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <div class="masthead">
-  <div class="hero">
-    <h1 class="heroTitle">蒲瓜的计算器</h1>
-    <p class="heroSub">由 Deepseek 制作</p>
-  </div>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">ƒ</span>
-      <span class="brandName">二维曲线 · 三维曲面</span>
-    </div>
-    <div class="skins" id="skins">
-      <button data-skin-set="glass">玻璃</button>
-      <button data-skin-set="light">极简</button>
-      <button data-skin-set="brutal">粗野</button>
-
-      <button data-skin-set="ark" class="on">方舟</button>
-
-      <button data-skin-set="neon">霓虹</button>
-
-      <button data-skin-set="mono">终端</button>
-    </div>
-  </header>
-  </div>
-
-  <nav class="tabs" id="nav" aria-label="页面切换"></nav>
-
-  <div class="workspace workspace-graph">
+<div class="wrap site graph-page">
+  __SITE_HEAD__
+  <main class="workspace workspace-graph">
   <div class="workspace-column">
   <section class="card">
     <div class="chead">
-      <span class="mtag">f</span>
-      <span class="note">输入函数或方程：支持 sin cos tan ln exp sqrt abs 和 pi、e，可写 2x 这种隐式乘法</span>
+      <span class="rtitle">二维曲线</span>
       <div class="tools"><button id="graphClear">清空</button></div>
     </div>
 
-    <div class="glabel">第一条曲线 f(x) 或方程</div>
+    <label class="graph-field" for="fx"><span>f(x) =</span>
     <input id="fx" class="fxin" value="sin(x)/x" autocomplete="off" spellcheck="false" inputmode="text">
+    </label>
     <p class="exerr" id="fxErr"></p>
 
-    <div class="glabel">第二条曲线 g(x) 或方程（留空就只画 f）</div>
+    <label class="graph-field" for="gx"><span>g(x) =</span>
     <input id="gx" class="fxin" value="" placeholder="留空不画" autocomplete="off" spellcheck="false" inputmode="text">
+    </label>
     <p class="exerr" id="gxErr"></p>
 
-    <p class="hint" id="inputHint">含「=」的按隐式方程处理（例如 x^2+y^2=4 是圆），画它等于 0 的那条线；不含「=」的按函数画。</p>
-
+    <div class="graph-aids">
+    <details name="plot-tools">
+    <summary>数学键盘</summary>
     <div class="syms" id="syms"></div>
     <p class="hint" id="symHint">符号插到当前光标所在的输入框（默认是 f(x)）。</p>
-
+    </details>
+    <details name="plot-tools">
+    <summary>函数示例</summary>
     <div class="chips" style="margin-top:10px" id="examples2d"></div>
+    </details>
+    <details name="plot-tools">
+    <summary>输入说明</summary>
+    <p class="hint">支持 sin cos tan ln exp sqrt abs 和 pi、e，也可以写 2x。</p>
+    <p class="hint" id="inputHint">含「=」时按隐式方程绘图，例如 x^2+y^2=4 是半径为 2 的圆。不含「=」时按函数绘图。</p>
+    </details>
+    </div>
   </section>
 
   <section class="card">
@@ -361,13 +302,13 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   <div class="workspace-column">
   <section class="card">
     <div class="chead">
-      <span class="mtag">z</span>
-      <span class="note">输入 z = f(x, y)，可写 x、y 两个变量</span>
+      <span class="rtitle">三维函数</span>
+      <span class="note">z = f(x, y)</span>
     </div>
+    <label class="graph-field" for="fxy"><span>z =</span>
     <input id="fxy" class="fxin" value="sin(x)*cos(y)" autocomplete="off" spellcheck="false" inputmode="text">
-
-    <div class="glabel">x、y 取值范围与网格密度</div>
-    <div class="chips">
+    </label>
+    <div class="chips plot-range" role="group" aria-label="x、y 取值范围与网格密度">
       <label class="kbox">x 从 <input id="x0" value="-3" autocomplete="off"></label>
       <label class="kbox">到 <input id="x1" value="3" autocomplete="off"></label>
       <label class="kbox">y 从 <input id="y0" value="-3" autocomplete="off"></label>
@@ -375,7 +316,10 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
       <label class="kbox">密度 <input id="dens" value="40" autocomplete="off"></label>
     </div>
 
-    <div class="chips" style="margin-top:10px" id="examples3d"></div>
+    <details class="surface-examples">
+      <summary>曲面示例</summary>
+      <div class="chips" style="margin-top:10px" id="examples3d"></div>
+    </details>
   </section>
 
   <section class="card">
@@ -392,11 +336,11 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <p class="hint">拖动旋转 · 滚轮缩放 · 双击画布也能切换线框／实体。</p>
   </section>
   </div>
-  </div>
+  </main>
 
   <nav class="tabs" id="nav2" aria-label="页面切换"></nav>
 
-  <p class="foot">计算全部在本机完成，不上传计算内容；页脚计数器只统计页面访问量。</p>
+  <p class="foot"><span class="credit">蒲瓜的计算器 · 由 Deepseek 制作</span><span>计算全部在本机完成，不上传计算内容；页脚计数器只统计页面访问量。</span></p>
 </div>
 
 <script>
@@ -509,12 +453,11 @@ __CALC_ENGINE__
     for (i = 0; i < s.length; i++) if (s.charAt(i) === "=") n++;
     return n;
   }
-  // 代入两个变量求 F(x,y)：引擎的 evalAt 一次只认一个变量，先把 y 换掉
-  // substY 单独拿出来是为了省事：同一行的 y 只换一次，x 逐点求值，快 200 倍
-  function substY(node, y){ return substVar(node, "y", y); }
+  // 行内共用同一个 y 与原始表达式，保持 2D 和 3D 的求值行为一致。
+  function substY(node, y){ return { expr:node, y:y }; }
   function evalX(node, x){
     try {
-      var v = C.evalAt(node, x, "x");
+      var v = C.evalPoint(node.expr, x, node.y);
       return typeof v === "number" ? v : NaN;
     } catch (e){ return NaN; }
   }
@@ -582,23 +525,6 @@ __CALC_ENGINE__
       else if (s.charAt(i) === ")"){ d--; if (d < 0) return "括号不匹配：多了一个右括号「)」"; }
     }
     return d > 0 ? "括号不匹配：还有 " + d + " 个左括号没有闭合" : null;
-  }
-  // 把某个变量的数值代入常量化：引擎的 evalAt 一次只认一个变量，这里先把另一个变量换掉。
-  // 每一层都返回新节点（连 num / var 也不复用），否则算出来的树会和原树共享子节点，
-  // 下一次代入就把上一次的结果改掉了。
-  function substVar(node, name, value){
-    switch (node.t){
-      case "num": return { t: "num", v: node.v };
-      case "var": return node.name === name ? C.parse("(" + String(value) + ")") : { t: "var", name: node.name };
-      case "neg": return { t: "neg", a: substVar(node.a, name, value) };
-      case "add": return { t: "add", a: substVar(node.a, name, value), b: substVar(node.b, name, value) };
-      case "mul": return { t: "mul", a: substVar(node.a, name, value), b: substVar(node.b, name, value) };
-      case "pow": return { t: "pow", a: substVar(node.a, name, value), b: substVar(node.b, name, value) };
-      case "fn": return node.arg
-        ? { t: "fn", name: node.name, arg: substVar(node.arg, name, value) }
-        : { t: "fn", name: node.name, arg: null };
-      default: return node;
-    }
   }
   function safeEval(node, x, varName){
     try {
@@ -734,25 +660,13 @@ __CALC_ENGINE__
     if (m > 220) m = 220; else if (m < 16) m = 16;
     return [n, m];
   }
-  function msMedian(a){
-    if (!a.length) return 1;
-    var b = a.slice().sort(function(p, q){ return p - q; });
-    return b[b.length >> 1] || 1;
-  }
-  // 典型量级：只用真实取值算（占位巨值和 NaN 不算），免得被极点带偏
-  function msScale(a){
-    var f = [], i;
-    for (i = 0; i < a.length; i++) if (isFinite(a[i]) && a[i] < 1e6) f.push(a[i]);
-    return f.length ? msMedian(f) : 1;
-  }
   // 格子角点取值；NaN / 无穷大换成带符号的巨大值，让等值线在那儿断开而不是乱连
   // row 是已经代入好 y 的节点（见 substY），逐点只算 x
   var MS_BIG = 1e12;
-  function msSample(row, x, avals, bads){
+  function msSample(row, x, bads){
     var v = evalX(row, x);
-    if (typeof v !== "number" || isNaN(v)){ avals.push(MS_BIG); bads.push(true); return MS_BIG; }
-    if (!isFinite(v)){ avals.push(MS_BIG); bads.push(true); return v > 0 ? MS_BIG : -MS_BIG; }
-    avals.push(Math.abs(v)); bads.push(false);
+    if (!Number.isFinite(v)){ bads.push(true); return v < 0 ? -MS_BIG : MS_BIG; }
+    bads.push(false);
     return v;
   }
   // 一个格子：两条边各求一个交点，连成一条线段
@@ -777,13 +691,9 @@ __CALC_ENGINE__
     // 真曲线几次二分就收敛；穿过极点的假交点（两侧都是巨值）永远收不进去，直接丢掉。
     function onEdge(u, v){
       if (cbad[u] || cbad[v]) return null;
-      var v0 = cv[u], v1 = cv[v];
-      if (v0 === 0) return [cx[u], cy[u]];
-      if (v1 === 0) return [cx[v], cy[v]];
-      if ((v0 > 0) === (v1 > 0)) return null;
-      var fl = evalX(substY(node, cy[u]), cx[u]);
-      var fh = evalX(substY(node, cy[v]), cx[v]);
-      if (!isFinite(fl) || !isFinite(fh) || fl === 0 || fh === 0) return null;
+      var fl = cv[u], fh = cv[v];
+      if (fl === 0) return [cx[u], cy[u]];
+      if (fh === 0) return [cx[v], cy[v]];
       if ((fl > 0) === (fh > 0)) return null;
       var horiz = (cy[u] === cy[v]);      // 横边：沿 x 二分，y 固定
       var row = null, yFix = cy[u];
@@ -835,17 +745,14 @@ __CALC_ENGINE__
     if (!bd) bd = { x0: P2.xmin, x1: P2.xmax, y0: P2.ymin, y1: P2.ymax };
     var dims = msCount(w, h), mx = dims[0] + 1, my = dims[1] + 1;
     var spanX = bd.x1 - bd.x0, spanY = bd.y1 - bd.y0;
-    var vals = new Array(mx * my), bads = [];
-    var avals = [], i, j, row;
+    var vals = new Float64Array(mx * my), bads = [];
+    var i, j, row;
     for (j = 0; j < my; j++){
       row = substY(node, bd.y1 - spanY * j / dims[1]);
       for (i = 0; i < mx; i++){
-        vals[j * mx + i] = msSample(row, bd.x0 + spanX * i / dims[0], avals, bads);
+        vals[j * mx + i] = msSample(row, bd.x0 + spanX * i / dims[0], bads);
       }
     }
-    // 典型量级：只用来给中点实测兜个底（真正管用的是每格自己的值域）
-    var scale = msScale(avals);
-    var tol = scale * 0.05 + 1e-9;
     ctx.save();
     ctx.strokeStyle = color; ctx.lineWidth = 2.3; ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.beginPath();
@@ -1220,10 +1127,9 @@ __CALC_ENGINE__
     var all = [], zrow, okrow;
     for (j = 0; j <= m; j++){
       zrow = new Array(n + 1); okrow = new Array(n + 1);
+      var row = substY(G3.node, G3.ys[j]);
       for (i = 0; i <= n; i++){
-        var v = NaN;
-        try { v = safeEval(substVar(G3.node, "y", G3.ys[j]), G3.xs[i], "x"); }
-        catch (e){ v = NaN; }
+        var v = evalX(row, G3.xs[i]);
         if (typeof v === "number" && isFinite(v)){ zrow[i] = v; okrow[i] = true; all.push(v); }
         else { zrow[i] = NaN; okrow[i] = false; }
       }
@@ -1612,7 +1518,7 @@ __CALC_ENGINE__
   };
 })();
 
-
+__SITE_MOTION__
 </script>
 
 <div class="wrap hitcounter" aria-label="页面访问量">

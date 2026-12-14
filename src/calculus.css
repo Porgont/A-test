@@ -1,0 +1,230 @@
+/* 三个微积分页面共享输入、结果与图像布局。 */
+.calc-page{
+  --plot-ink:var(--ink);--key:var(--paper);--curve-alt:#bd3364;
+  --math-font:"Cambria Math",Cambria,"Times New Roman",serif;
+}
+:root:is([data-skin=glass],[data-skin=mono],[data-skin=neon]) .calc-page{--curve-alt:#ff91bc}
+.calc-page summary {justify-content:space-between;font-size:15px}
+.calc-page .input-aids,.calc-page .answer-card {position:relative}
+.calc-page .bound[hidden]{display:none}
+.calc-page #opsArea{display:flow-root}
+.calc-page #opChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+.limits-page #opChoices{grid-template-columns:repeat(6,minmax(0,1fr))}
+.limits-page #opChoices button{grid-column:span 2}
+.limits-page #opChoices button:nth-child(n+4){grid-column:span 3}
+.calc-page #opChoices .chip{font-size:14px;line-height:1.2;padding:8px 3px;min-height:41px}
+.calc-page .point-fields{display:flex;gap:14px}
+.calc-page .point-fields .bound{margin:12px 0 8px;grid-template-columns:auto minmax(0,1fr);align-items:center;flex:1;min-width:0;gap:10px}
+.calc-page .point-fields #orderParams{flex:.68}
+.calc-page :is(.point-fields,.calc-params) input{box-sizing:border-box}
+.calc-page #out .steps:not(.integ-steps){margin:10px 0 0;padding:0}
+.calc-page #out .steps>li{overflow-wrap:anywhere;line-height:1.65;color:var(--muted);font-size:14px}
+.calc-page #out .steps>li::before{border-radius:var(--control-radius)}
+.calc-page #fxinfo.field-error{color:var(--danger)}
+.calc-page #out .res{font-size:15px;line-height:1.75;margin:10px 0}
+.calc-page #out .answer-line{overflow-wrap:anywhere}
+.calc-page .derivation summary{gap:7px}
+.calc-page .derivation .method{min-width:0}
+.calc-page .graph-actions{flex-wrap:wrap}
+.calc-page .graph-actions button[hidden]{display:none}
+.calc-page .point-fields:has(#pointParams[hidden])+#ophint{margin-top:12px}
+.calc-page #out .msgerr{margin:12px 0 0;line-height:1.65}
+.calc-page #plotinfo .math{font-size:17px}
+@media(max-width:560px){
+  .calc-page .point-fields .bound{font-size:13px;gap:7px}
+  .calc-page .point-fields input{padding:7px 8px}
+  .calc-page #opChoices .chip{font-size:13px;min-height:44px}
+  .calc-page .graph-actions{gap:5px}
+  .calc-page .graph-actions button{font-size:13px;min-height:42px}
+  .calc-page .mode-options .chip.on:before{margin-right:4px}
+}
+:is(.integral-workspace,.calc-workspace) {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gutter);align-items:start}
+.entry-column,.output-column {display:grid;min-width:0;gap:var(--gutter);grid-template-columns:minmax(0,1fr)}
+
+
+.calc-page .mode-options {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3px;
+  padding:3px;
+  border-radius:var(--control-radius);
+  background:var(--track);
+}
+.calc-page .mode-options .chip {
+  position:relative;
+  padding:10px 6px;
+  border:none;
+  font-size:15px;
+  min-height:44px;
+  color:var(--muted);
+  background:transparent;
+  box-shadow:none;
+  border-radius:var(--control-radius);
+}
+.calc-page .mode-options .chip.on {
+  background:var(--chip-on-bg);
+  color:var(--chip-on-fg);
+  font-weight:700;
+}
+.mode-options .chip.on::before {content:"✓";margin-right:7px;font-size:14px}
+.field-heading,.panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.field-heading {margin:16px 0 7px}
+.field-heading label,.bound label {font-size:14px;font-weight:600}
+.calc-page .quiet {
+  background:none;border:none;color:var(--muted);font:inherit;font-size:14px;
+  min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 2px;
+}
+.calc-page .quiet:enabled:hover {color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.function-entry {
+  display:flex;align-items:center;gap:12px;
+  background:var(--key);
+  border:1px solid var(--edge);
+  border-radius:var(--control-radius);
+  padding:0 16px;
+}
+.function-entry>span {font:italic 21px var(--math-font);white-space:nowrap;color:var(--muted)}
+.calc-page #fx {
+  font:500 20px/1.45 "Cascadia Mono", Consolas, monospace;
+  padding:13px 0;
+  min-width:0;
+  border:0;
+  background:none;
+  outline:none;
+  box-shadow:none;
+}
+.function-entry:focus-within,.calc-page .bound input:focus {
+  border-color:var(--plot-ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--plot-ink) 25%,transparent);
+}
+.function-entry:has([aria-invalid=true]),.calc-page .bound input[aria-invalid=true] {border-color:var(--danger)}
+#fxinfo {margin:10px 0 0;font-size:14px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+#fxinfo:empty {display:none}
+#fxinfo .math {font-size:19px}
+.calc-page .field-error,#fxinfo.field-error {font-size:14px;color:var(--danger);line-height:1.55}
+.bound {display:grid;gap:6px;align-content:start}
+.bound input {
+  width:100%;min-width:0;border:1px solid var(--edge);background:var(--key);color:var(--fg);
+  padding:9px 12px;font:inherit;font-size:16px;min-height:44px;border-radius:var(--control-radius);
+}
+.calc-page #ophint {grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
+.calc-page .runbtn {
+  position:relative;
+  min-height:50px;
+  padding:12px;
+  margin-top:18px;
+  letter-spacing:.08em;
+  font-size:16px;
+  border-radius:var(--control-radius);
+}
+.enter-hint {position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:12px;letter-spacing:0;font-weight:400;opacity:.8}
+.calc-page .input-aids {padding:0 var(--inset)}
+.input-aids details+details {border-top:1px solid var(--card-border)}
+.input-aids summary {min-height:54px}
+.input-aids #syms {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  margin:0;
+  padding-bottom:20px;
+}
+.input-aids #syms button {
+  min-width:0;
+  min-height:42px;
+  font:18px var(--math-font);
+  color:var(--fg);
+  background:var(--key);
+  border:1px solid var(--card-border);
+  border-radius:var(--control-radius);
+  padding:4px 0;
+}
+.input-aids #syms .fn {font:15px "Segoe UI",system-ui,sans-serif}
+.input-aids #examples {padding:0 0 18px;gap:7px}
+.input-aids #examples .chip {font:16px var(--math-font);padding:8px 12px;border-radius:var(--control-radius);min-height:38px}
+.syntax-help p {font-size:14px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere;margin:0 0 14px}
+.panel-heading h2 {font-size:17px;line-height:1.35;font-weight:650;margin:0;letter-spacing:0}
+#copy::before {
+  content:"";width:10px;height:12px;border:1.5px solid;border-radius:1px;
+  box-shadow:-3px -3px 0 -1px var(--card),-3px -3px 0 0 currentColor;
+}
+.answer-card #out {overflow-wrap:anywhere;min-height:58px}
+.answer-card #out:empty::before {
+  content:"输入函数，点击「计算」查看结果。";display:block;padding:20px 0 6px;font-size:15px;color:var(--muted);
+}
+.math {font-family:var(--math-font);font-weight:400;letter-spacing:0;font-variant-numeric:lining-nums}
+.math sup {font-size:.7em;line-height:0}
+.answer-line {margin:12px 0 20px;font-size:clamp(26px,2.4vw,34px);line-height:1.5;color:var(--fg)}
+.answer-line .lhs {color:var(--plot-ink)}
+.answer-note {font-size:14px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+.answer-card .derivation {border-top:1px solid var(--card-border)}
+.derivation summary {padding:14px 0 0;min-height:40px;font-weight:500}
+.derivation .method {margin-right:auto;font-weight:600}
+.derivation .step-count {font-size:14px;color:var(--muted);white-space:nowrap}
+.derivation .less,.derivation[open] .more {display:none}
+.derivation[open] .less {display:inline}
+.graph-actions {display:flex;gap:8px}
+.graph-actions button {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:none;color:var(--muted);border:1px solid var(--card-border);padding:7px 11px;
+  border-radius:var(--control-radius);font:inherit;font-size:13px;min-height:36px;
+}
+.graph-actions button[aria-pressed=true] {border-color:var(--curve-alt);color:var(--fg)}
+.graph-actions button[aria-pressed=true]::before {content:"✓";color:var(--curve-alt)}
+.calc-page #plot {
+  height:clamp(264px,37vh,410px);margin:17px 0 0;touch-action:pan-y;
+  background:var(--key);border:1px solid var(--card-border);border-radius:var(--control-radius);
+}
+.calc-page #plotinfo {display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:12px;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.line-key {display:flex;align-items:center;gap:8px;min-width:0}
+.line-key::before {content:"";display:inline-block;flex:none;width:20px;border-top:3px solid var(--plot-ink)}
+.line-key.derivative::before {border-color:var(--curve-alt);border-top-style:dashed}
+.line-key .math {font-size:17px}
+@media (hover:hover) {
+  .calc-page .runbtn:hover {filter:brightness(1.15)}
+  .input-aids #syms button:hover,.input-aids #examples .chip:hover,.graph-actions button:hover {border-color:var(--plot-ink);color:var(--fg)}
+  .calc-page :is(.derivation,.input-aids) summary:hover {color:var(--plot-ink)}
+}
+
+@media (max-width:1080px) {
+  :is(.integral-workspace,.calc-workspace) {grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media (max-width:850px) {
+  :is(.integral-workspace,.calc-workspace) {grid-template-columns:minmax(0,1fr)}
+  .calc-page #plot {height:clamp(240px,65vw,330px)}
+  .calc-page .quiet,.input-aids #syms button,.input-aids #examples .chip,.graph-actions button,.input-aids summary {min-height:44px}
+  .calc-page .quiet {min-width:44px}
+  .calc-page .input-aids {padding-top:48px}
+  .input-aids details+details {border:0}
+  .input-aids details>summary {
+    position:absolute;top:0;left:0;width:33.333%;min-height:48px;
+    font-size:14px;gap:6px;justify-content:center;
+  }
+  .input-aids #examplePanel>summary {left:33.333%}
+  .input-aids .syntax-help>summary {left:66.666%}
+  .input-aids details[open]>summary {box-shadow:inset 0 -2px var(--plot-ink);color:var(--plot-ink)}
+  .input-aids details>summary:focus-visible {outline-offset:-4px}
+  .input-aids #syms,.input-aids #examples,.syntax-help p:first-of-type {padding-top:14px}
+  .calc-page .field-heading {margin:5px 0 0}
+  .calc-page .runbtn {margin-top:12px}
+  .enter-hint {display:none}
+  .calc-page .answer-line {margin:4px 0 14px}
+  .derivation summary {min-height:48px;padding-top:6px}
+  .calc-page .answer-card {padding-block:10px 14px}
+}
+@media (max-width:560px) {
+  .graph-actions {gap:5px}
+  .graph-actions button {padding-inline:8px}
+  .input-aids #syms {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .input-aids #syms .fn {font-size:14px}
+  .calc-page .graph-card {padding-block:12px 14px}
+  .calc-page #plot {margin-top:10px}
+  .calc-page #fx {font-size:17px}
+  .function-entry {gap:9px;padding-inline:12px}
+  .function-entry>span {font-size:18px}
+  .calc-page .panel-heading {flex-wrap:wrap;gap:5px 10px}
+}
+@media (max-width:374px) {
+  .calc-page .graph-actions {margin-left:auto}
+}
+@media (pointer:coarse) {
+  .enter-hint {display:none}
+  .input-aids #syms button,.input-aids #examples .chip,.calc-page .quiet,.graph-actions button {min-height:44px}
+}

@@ -1,0 +1,223 @@
+/* 共享的矩阵、曲线与概率输入控件 */
+.site .workspace .chead{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 0 14px}
+.site .workspace .rtitle{line-height:1.45;font-size:17px;font-weight:650;letter-spacing:0}
+.site .workspace .note{font-size:13px;color:var(--muted);line-height:1.5;letter-spacing:0}
+.site .tools{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.site .workspace .tools button{
+  padding:6px 10px;min-height:36px;min-width:36px;border:1px solid var(--line);
+  background:transparent;color:var(--muted);font:inherit;font-size:13px;line-height:1.25;
+  border-radius:var(--control-radius)
+}
+.site .workspace .tools button:disabled{opacity:.55;cursor:default}
+.site .tools #copy{
+  display:flex;align-items:center;gap:9px;font-size:14px;border:0;
+  background:none;color:var(--muted);padding-inline:6px 0;
+}
+.site #copy::before{
+  content:"";display:inline-block;width:10px;height:12px;border:1.5px solid;border-radius:1px;
+  box-shadow:-3px -3px 0 -1px var(--paper),-3px -3px 0 0 currentColor;
+}
+.site .workspace .tools #copy:enabled:hover{color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.site :where(.hint,.geoinfo,.empty,.limit){font-size:13px;line-height:1.6;color:var(--muted);letter-spacing:0}
+.site .workspace .geoinfo{color:var(--muted);font-size:14px;line-height:1.65;overflow-wrap:anywhere;margin:12px 0 0}
+.site .geoinfo:empty,.site .hint:empty,.site .note:empty,.site .exerr:empty{display:none}
+.site .workspace .geo{
+  display:block;box-sizing:border-box;width:100%;height:clamp(290px,40vh,490px);background:var(--paper);
+  border:1px solid var(--line);border-radius:var(--control-radius);margin:0;
+}
+.site #out{min-width:0;overflow-wrap:anywhere}
+.site :is(#run,#calcBtn){width:100%;position:relative;font-size:16px;font-weight:650;margin-top:16px}
+.site :is(#run,#calcBtn)>span{
+  font-weight:400;font-size:12px;line-height:1;position:absolute;right:14px;top:50%;transform:translateY(-50%);letter-spacing:0;opacity:.84
+}
+.site .workspace .msgerr{font-size:14px;line-height:1.55}
+.site .workspace :is(.chip,.sym,.kk){border-radius:var(--control-radius)}
+.site .workspace .chip:not(.on){background:var(--paper);color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.site .workspace .chip.on{background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:1px solid transparent;font-weight:650}
+.site .workspace .mtag{width:32px;height:32px;display:grid;place-items:center;background:var(--mark);color:var(--mark-fg);font-size:17px}
+.site .workspace .grid{gap:6px;overflow-x:auto;min-width:0;grid-template-columns:repeat(var(--cols),minmax(42px,1fr))}
+.site .workspace :is(.grid input,.kbox input,.fxin) {
+  background:var(--paper);border:1px solid var(--edge);color:var(--fg);min-height:44px;
+  font-variant-numeric:tabular-nums;border-radius:var(--control-radius);font-size:17px;
+}
+.site .workspace .grid input{padding:8px 4px;line-height:1.35;font-size:18px}
+.site .workspace .grid input:focus{outline:none;box-shadow:inset 0 0 0 1px var(--ink);border-color:var(--ink)}
+.site .workspace :is(.kbox input,.fxin):focus{outline:2px solid var(--ink);outline-offset:1px;box-shadow:none}
+.site .workspace :is(.rgrid,.stepbox){min-width:0}
+.site .workspace .rgrid{grid-template-columns:repeat(var(--cols),minmax(42px,1fr));overflow-x:auto}
+.site .workspace .rcell{background:var(--paper);border-color:var(--line);line-height:1.35;overflow-wrap:anywhere}
+.site .workspace .keypad{gap:4px;padding:8px 0 0;margin-top:5px}
+.site .workspace .keypad .kk{padding:5px 0;font-size:16px;min-height:39px}
+.site .workspace .glabel{color:var(--muted);font-size:14px;font-weight:600;letter-spacing:0}
+.site .workspace summary{font-size:15px;min-height:44px;justify-content:space-between}
+.site .workspace summary:hover{color:var(--ink)}
+/* 矩阵 */
+.algebra-page .matrix-controls{align-self:start;width:100%;min-width:0}
+.algebra-page #opPicker summary{gap:14px}
+.algebra-page #operationName{margin-left:auto;font-family:"Cambria Math",Cambria,serif;font-weight:600;color:var(--ink)}
+.algebra-page .dim{background:var(--paper);border:1px solid var(--line);gap:0}
+.algebra-page .dim .st{height:31px;width:26px;color:var(--fg);font-size:18px}
+.algebra-page .dim b{font-size:15px}
+.algebra-page .workspace .matrix-inputs .chead{gap:8px}
+.algebra-page .workspace .matrix-inputs .tools{gap:4px}
+.algebra-page .workspace .matrix-inputs .tools button{min-width:29px;font-size:13px;padding-inline:7px}
+.algebra-page .op-list .chips{display:grid;gap:5px;margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.algebra-page .op-list #g0,.algebra-page .op-list #g2{grid-template-columns:repeat(3,minmax(0,1fr))}
+.algebra-page .op-list #g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.algebra-page .op-list #g3 .chip:last-child{grid-column:1/-1}
+.algebra-page .op-list .chip{
+  min-height:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:5px 3px;font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+}
+.algebra-page .op-list .chip i{font-size:11px;opacity:.8;margin:0;line-height:1.25;letter-spacing:0}
+.algebra-page .op-list #g0 .chip{min-height:58px;font-size:14px;font-weight:650}
+.algebra-page .op-list .glabel{margin:14px 0 6px;font-size:13px}
+.algebra-page #ophint{margin:12px 0 0;font-size:13px;color:var(--muted);line-height:1.55}
+.algebra-page #kbox:not([hidden]){display:flex;align-items:center;gap:10px;margin-top:12px}
+.algebra-page #kbox input{width:100%;min-width:0;flex:1}
+.algebra-page .empty{font-size:15px;text-align:left;padding:14px 0;color:var(--muted)}
+.algebra-page #cardB[hidden],.algebra-page #kbox[hidden]{display:none}
+.algebra-page .matrix-controls #opPicker[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+@media(min-width:1160px){
+  .wrap.algebra-page.site{max-width:1460px}
+  .site.algebra-page .workspace{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.22fr);gap:16px}
+  .algebra-page .workspace .card{padding:clamp(14px,1.2vw,20px)}
+  .algebra-page .workspace .matrix-controls{padding-top:9px}
+  .algebra-page .workspace-column{gap:16px}
+  .algebra-page .workspace .geo{height:clamp(250px,40vh,430px)}
+  .algebra-page .matrix-results{position:sticky;top:94px}
+  .algebra-page .op-list .glabel{margin:10px 0 5px}
+  .algebra-page .op-list .chip{min-height:44px}
+  .algebra-page .matrix-controls #run{margin-top:12px}
+  .algebra-page .matrix-controls #ophint{margin-top:10px}
+}
+@media(min-width:1160px) and (max-height:810px){
+  .algebra-page .op-list .glabel{margin:6px 0 4px}
+  .algebra-page .op-list .chip{min-height:40px;padding-block:3px}
+  .algebra-page .op-list #g0 .chip{min-height:52px}
+  .algebra-page .matrix-controls #run{min-height:48px;margin-top:8px}
+}
+@media(max-width:1159px){
+  .site.algebra-page .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:max-content minmax(max-content,1fr)}
+  .algebra-page .matrix-inputs{grid-area:1/1}
+  .algebra-page .matrix-controls{grid-area:2/1;padding-block:10px 16px}
+  .algebra-page .matrix-results{grid-area:1/2/3/3;position:sticky;top:94px}
+}
+/* 线性变换 */
+.transform-page #gridX{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.transform-page .workspace .geo{height:clamp(355px,54vh,610px)}
+.transform-page .workspace-column:last-child{position:sticky;top:94px}
+.transform-page .chips{gap:4px}
+.transform-page .chips .chip{padding:7px 11px;min-height:36px}
+.transform-page .workspace .legend{margin-top:12px;line-height:1.6}
+.transform-page .workspace #out .rgrid{gap:5px}
+.transform-page #out .value-vector{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding-block:5px 16px;font:23px/1.5 "Cambria Math",Cambria,serif;color:var(--ink);overflow-wrap:anywhere}
+.transform-page .transform-detail{border-top:1px solid var(--line)}
+.transform-page #out .transform-detail summary{min-height:46px}
+.transform-page #out .eqrow{align-items:center}
+.transform-page #out .rcell{font-size:16px;padding:7px 5px}
+.transform-page #geoText{padding-top:14px;border-top:1px solid var(--line)}
+/* 二维和三维图像 */
+.wrap.graph-page.site{max-width:1460px}
+.site .workspace.workspace-graph{grid-template-columns:repeat(2,minmax(0,1fr))}
+.graph-page .workspace .card{padding:clamp(16px,1.55vw,24px)}
+.graph-page .graph-field{display:flex;align-items:center;gap:14px}
+.graph-page .graph-field>span{color:var(--muted);font:italic 19px/1 "Cambria Math",serif;min-width:58px}
+.graph-page .graph-field>.fxin{width:100%;flex:1;min-width:0;margin:0;font:17px/1.5 Consolas,monospace;padding:10px 14px}
+.graph-page .exerr+.graph-field{margin-top:10px}
+.graph-page .chead{min-height:36px}
+.graph-page .graph-aids,.graph-page .surface-examples{position:relative;border-top:1px solid var(--line);margin:14px 0 -7px}
+.graph-page .graph-aids{padding-top:45px}
+.graph-page .graph-aids summary{position:absolute;top:0;left:0;width:33.333%;justify-content:center;font-size:14px}
+.graph-page .graph-aids details:nth-child(2) summary{left:33.333%}
+.graph-page .graph-aids details:nth-child(3) summary{left:66.666%}
+.graph-page .graph-aids details[open] summary{box-shadow:inset 0 -2px var(--ink);color:var(--ink)}
+.graph-page .workspace .surface-examples>summary{font-size:14px}
+.graph-page .workspace #syms{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-top:12px}
+.graph-page .workspace #syms button{padding:4px 1px;min-height:40px;min-width:0;font-size:15px}
+.graph-page .workspace #syms button.fn{font-size:13px}
+.graph-page .workspace .plot-range{display:flex;align-items:center;gap:8px;min-height:48px;margin:10px 0 0}
+.graph-page .plot-range .kbox{flex:1;display:flex;align-items:center;gap:5px;color:var(--muted);font-size:13px;white-space:nowrap;min-width:0}
+.graph-page .plot-range .kbox input{min-width:0;flex:1;width:100%;padding-inline:2px;text-align:center;font-size:16px}
+.graph-page .workspace .geo{height:clamp(295px,39vh,485px)}
+.graph-page .workspace .hint{color:var(--muted);line-height:1.6;font-size:13px}
+.graph-page .workspace details .chips{padding:4px 0 8px}
+.graph-page .workspace details .chip{font-size:14px;min-height:38px}
+@media(min-width:851px){
+  .graph-page .workspace-column{grid-row:span 2;grid-template-rows:subgrid}
+  .graph-page .workspace-column>.card:first-child{align-self:stretch}
+}
+/* 概率 */
+.stats-page .workspace .chips{gap:8px}
+.stats-page #distChips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch}
+.stats-page #distChips button{grid-column:span 2;font-size:14px;line-height:1.5;white-space:normal;padding:8px 6px;min-height:46px}
+.stats-page #distChips button:nth-child(n+4){grid-column:span 3}
+.stats-page #distChips .notation{white-space:nowrap}
+.stats-page #paramArea{display:flow-root}
+.stats-page #paramArea .glabel{font-size:15px;margin:21px 0 13px;color:var(--fg)}
+.stats-page #paramArea>.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stats-page #paramArea>.chips>:not(label){grid-column:1/-1;margin:0!important}
+.stats-page #paramArea .kbox{display:flex;flex-direction:column;align-items:stretch;gap:6px;font-size:14px;color:var(--muted);min-width:0}
+.stats-page #paramArea .kbox input{min-width:0;padding:9px 12px;width:100%;text-align:left}
+.stats-page #paramArea .chips .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats-page #paramArea .chips .chips .chip{padding:8px 6px;min-height:40px;font-size:14px}
+.stats-page #phint{font-size:13px;margin-top:14px}
+.stats-page #out:empty::before{content:"填写参数，点击「计算」查看结果。";color:var(--muted);display:block;font-size:15px;line-height:1.6;padding:14px 0}
+.stats-page #out .res{margin:8px 0;line-height:1.65}
+.stats-page #out .tagline{display:inline-block;padding:4px 8px;font-size:13px;line-height:1.4}
+.stats-page .workspace .geo{height:clamp(235px,32vh,370px);touch-action:pan-y}
+.stats-page .stat-detail{border-top:1px solid var(--line)}
+.stats-page .stat-detail summary{font-size:14px;min-height:46px}
+.stats-page .stat-detail summary span{font-weight:400;opacity:.8;margin-left:auto}
+.stats-page .tablewrap{border-radius:var(--control-radius);max-height:320px;overflow:auto;margin-bottom:12px}
+.stats-page .tablewrap th{position:sticky;top:0;z-index:1;background:var(--bg)}
+.stats-page #out .formula{font-size:14px;line-height:1.6}
+@media(max-width:1050px){
+  .graph-page .workspace #syms{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .graph-page .workspace .plot-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .graph-page .plot-range .kbox:nth-child(5){grid-column:3;grid-row:1/3}
+  .graph-page .plot-range .kbox:nth-child(5){flex-direction:column}
+}
+@media(max-width:850px){
+  .site.algebra-page .workspace,.site .workspace.workspace-graph{display:flex;flex-direction:column;align-items:stretch}
+  .algebra-page .matrix-results,.transform-page .workspace-column:last-child{position:static}
+  .transform-page .workspace .geo{height:clamp(284px,76vw,408px)}
+  .graph-page .workspace .geo{height:clamp(265px,72vw,385px)}
+  .site .workspace .tools button{min-height:42px}
+  .site :is(#run,#calcBtn)>span{display:none}
+}
+@media(max-width:560px){
+  .site .workspace .chead{gap:6px 8px;margin-bottom:10px}
+  .site .workspace .rtitle{font-size:16px}
+  .site .workspace .tools button{font-size:13px;min-width:34px;padding:5px 8px}
+  .site .workspace .geo{height:270px}
+  .site .workspace .grid{gap:5px}
+  .site .workspace .grid input{font-size:17px;padding:7px 3px}
+  .site .workspace .mtag{width:28px;height:28px}
+  .algebra-page .workspace .matrix-inputs .tools button{font-size:12px;padding-inline:6px}
+  .algebra-page .matrix-inputs .tools{flex-wrap:nowrap}
+  .algebra-page .workspace .matrix-inputs .chead{gap:5px}
+  .algebra-page .matrix-controls{padding-top:5px}
+  .algebra-page .dim .st{height:38px;width:24px}
+  .algebra-page .dim b{min-width:16px}
+  .algebra-page .dims{gap:3px}
+  .algebra-page .matrix-controls #run{margin-top:8px}
+  .algebra-page .matrix-controls #ophint{margin-top:5px}
+  .algebra-page .workspace .card{padding-inline:12px}
+  .graph-page .workspace .card{padding:14px}
+  .graph-page .workspace .graph-aids summary{gap:4px;font-size:13px}
+  .graph-page .graph-field{gap:6px}
+  .graph-page .graph-field>span{font-size:18px;min-width:51px}
+  .graph-page .workspace #syms{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .stats-page #distChips button{font-size:13px}
+  .stats-page #out table.dist :is(td,th){font-size:12px;padding:6px 5px}
+  .stats-page #paramArea>.chips{gap:10px}
+}
+@media(max-width:449px){
+  .stats-page #distChips .notation{display:block;font-size:12px;line-height:1.45}
+  .stats-page #distChips button{padding:6px 2px}
+}
+@media(pointer:coarse){
+  .site :is(#run,#calcBtn)>span{display:none}
+  .site .workspace :is(.tools button,.chip,.kk,.sym){min-height:44px}
+}

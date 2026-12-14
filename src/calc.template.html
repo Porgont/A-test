@@ -255,50 +255,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 #out:empty::before{content:"选择运算后点击「计算」。";color:var(--fg-dim);font-size:13px}
 .tools button:disabled{opacity:.55;cursor:default}
 /* ===== 界面与过渡 ===== */
-@media (prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
-  :is(button,.tabs a,.pick){transition:transform 130ms ease,border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
-  :is(button,.tabs a,.pick):active{transform:translateY(1px)}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-}
-.masthead{display:contents}
-:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:0;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
-:root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
-:root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
-:root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
-:root[data-skin=ark] .masthead :is(.heroSub,.ver,.brandName){color:#c6cec4;letter-spacing:0;opacity:1}
-:root[data-skin=ark] .masthead .ver b{color:#f4df68}
-:root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
-:root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
-:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:0}
-:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:0}
-:root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
-:root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
-:root[data-skin=ark] .tabs{background:var(--card);border-radius:0;padding:5px}
-:root[data-skin=ark] .tabs :is(a,.on){border-radius:0}
-:root[data-skin=ark] .tabs::after{display:none}
-:root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
-:root[data-skin=ark] :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad){border-radius:0}
-:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:0}
-:root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
-:root[data-skin=ark] .pick{position:relative}
-:root[data-skin=ark] .pick .plogo{border-radius:0;font-size:18px;white-space:nowrap}
-:root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
-:root[data-skin=ark] .pick .pdesc{line-height:1.65}
-:root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
-:root[data-skin=ark] .pick:is(:hover,:focus-visible){border-color:#88753f;box-shadow:0 5px 16px #222a211a;transform:none}
-:root[data-skin=ark] .tabs a:hover{background:var(--track)}
-@media(min-width:1000px){
-  .wrap:not(.hitcounter)>.masthead{grid-column:1/-1}
-  .masthead>.hero{grid-column:1}
-  .masthead>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;gap:18px;margin:0}
-  :root[data-skin=ark] .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 26px}
-  :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
-  :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
-}
+__SITE_STYLE__
 __TOOL_CSS__
 </style>
 </head>
@@ -376,26 +333,13 @@ __CALC_ENGINE__
     el("nav").innerHTML = navHTML();
     el("nav2").innerHTML = navHTML();
     if (isIntegral) return;
-    el("logo").textContent = p.logo;
-    el("tagline").textContent = p.tagline;
-    el("opsTitle").textContent = p.opsTitle;
-
-    var h = '';
-    if (p.needs.indexOf("a") >= 0){
-      h += '<div class="chips calc-params" id="pointParams"><label class="kbox">a = <input id="limA" value="0" autocomplete="off" title="填数字，或写 inf / -inf"></label></div>';
-    }
-    if (p.needs.indexOf("order") >= 0){
-      h += '<div class="chips calc-params" id="orderParams" hidden><label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label></div>';
-    }
-    p.groups.forEach(function(g, gi){
-      if (g.label) h += '<div class="glabel">' + g.label + "</div>";
-      h += '<div class="chips">';
-      g.ops.forEach(function(op){
-        h += '<button class="chip big' + (gi === 0 && g.ops[0] === op ? " on" : "") + '" data-op="' + op + '">' + OPDEF[op].label + "</button>";
+    var buttons = "";
+    p.groups.forEach(function(group) {
+      group.ops.forEach(function(op){
+        buttons += '<button class="chip" data-op="' + op + '">' + OPDEF[op].label + "</button>";
       });
-      h += "</div>";
     });
-    el("opsArea").innerHTML = h;
+    el("opChoices").innerHTML = buttons;
   }
   renderChrome();   // 先把导航与运算区注入 DOM，后面的事件绑定才有对象可绑
 
@@ -454,9 +398,10 @@ __CALC_ENGINE__
   function preview(){
     var c = current();
     if (isIntegral) return previewIntegral(c);
-    if (c.err){ el("fxinfo").textContent = c.err; el("fxinfo").classList.add("msgerr"); return null; }
-    el("fxinfo").classList.remove("msgerr");
-    el("fxinfo").innerHTML = "识别为：<b>" + pretty(C.str(c.node)) + "</b>";
+    el("fx").setAttribute("aria-invalid",String(!!c.err));
+    el("fxinfo").classList.toggle("field-error",!!c.err);
+    if (c.err){ el("fxinfo").textContent = c.err; return null; }
+    el("fxinfo").innerHTML = '<span class="math"><i>f</i>(<i>x</i>) = ' + mathHTML(c.src.trim()) + "</span>";
     return c.node;
   }
 
@@ -485,7 +430,7 @@ __CALC_ENGINE__
   function stepsHTML(steps){
     if (!steps || !steps.length) return "";
     var h = '<ul class="steps">';
-    steps.forEach(function(s){ h += "<li>" + s.desc + "</li>"; });
+    steps.forEach(function(s){ h += "<li>" + escapeCalcText(s.desc) + "</li>"; });
     return h + "</ul>";
   }
   function boxHTML(label, body){
@@ -552,13 +497,13 @@ __CALC_ENGINE__
         h += "</p>";
       }
     }
-    h += '<div class="calclab" style="margin-top:14px">化简与判定过程</div>' + stepsHTML(r.steps);
+    if (r.steps && r.steps.length) h += breakdown("化简与判定过程",stepsHTML(r.steps),r.steps.length);
     show(h);
     var limitText = r.exists ? (r.exact || fmt(r.value)) : r.kind === "infinite" ? (r.value > 0 ? "+∞" : "−∞") : "不存在";
     var direction = side === "left" ? "⁻" : side === "right" ? "⁺" : "";
     lastReport = "lim x→" + aText + direction + " f(x)：" + limitText;
     PLOT.overlay = isFinite(pt.num) ? { type: "limit", a: pt.num, L: r.exists ? r.value : null } : null;
-    PLOT.label = "lim<sub>x→" + aText + "</sub> f(x)" + (r.exists ? " = " + (r.exact || fmt(r.value)) : " 不存在");
+    PLOT.label = "x → " + aText + direction + "，极限" + (r.exists ? "为 " + limitText : "不存在");
     if (a === "inf"){ PLOT.xmin = -2; PLOT.xmax = 20; autoY(); }
     else if (a === "-inf"){ PLOT.xmin = -20; PLOT.xmax = 2; autoY(); }
     else plotWindowAround(isFinite(pt.num) ? pt.num : 0);
@@ -573,19 +518,24 @@ __CALC_ENGINE__
   function runDeriv(order){
     var node = preview(); if (!node) return;
     var d1 = C.deriv(node), d2 = order === 2 ? C.deriv(d1) : null;
-    var h = boxHTML("f(x)", pretty(C.str(node)));
-    h += boxHTML(order === 2 ? "二阶导 f″(x)" : "一阶导 f′(x)", pretty(C.str(order === 2 ? d2 : d1)));
-    if (order === 2) h += boxHTML("（顺带）一阶导 f′(x)", pretty(C.str(d1)));
+    var h = '<div class="answer-line math"><span class="lhs"><i>f</i>' +
+      (order === 2 ? "″" : "′") + '(<i>x</i>) = </span>' + mathHTML(C.str(d2 || d1)) + "</div>";
+    if (order === 2) h += '<p class="answer-note math">f′(x) = ' + mathHTML(C.str(d1)) + "</p>";
     var ptd = readPoint(el("limA"), "a");
     var a = ptd.bad ? NaN : ptd.num;
-    if (!isNaN(a)){
+    if (isFinite(a)){
       var s1 = safeEval(node, a), s2 = safeEval(d1, a);
-      h += '<p class="res">在 x = ' + fmt(a, 6) + " 处：f = <b>" + fmt(s1) + "</b>，切线斜率 f′ = <b>" + fmt(s2) + "</b></p>";
-      h += '<p class="res">切线方程：y = ' + fmt(s2) + "(x − " + fmt(a, 6) + ") + " + fmt(s1) + "</p>";
-      PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
-      PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
+      if (isFinite(s1) && isFinite(s2)) {
+        h += '<p class="res">当 x = ' + fmt(a, 6) + " 时，函数值为 <b>" + fmt(s1) + "</b>，切线斜率为 <b>" + fmt(s2) + "</b>。</p>";
+        var factor = a === 0 ? "x" : "(x " + (a < 0 ? "+ " : "− ") + fmt(Math.abs(a),6) + ")";
+        var line = s2 === 0 ? fmt(s1) : (s2 === 1 ? "" : s2 === -1 ? "−" : fmt(s2)) + factor +
+          (s1 === 0 ? "" : (s1 < 0 ? " − " : " + ") + fmt(Math.abs(s1)));
+        h += '<p class="answer-note">切线方程　<span class="math">y = ' + line + "</span></p>";
+        PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
+        PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
+      } else h += '<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
       plotWindowAround(a);
-    }
+    } else h += '<p class="answer-note">计算切线还需要一个有限的计算点，例如 0 或 pi/2。</p>';
     show(h);
     lastReport = "f′(x) = " + C.str(d1) + (d2 ? "\nf″(x) = " + C.str(d2) : "");
     plotDraw();
@@ -595,26 +545,113 @@ __CALC_ENGINE__
   function runTaylor(){
     var node = preview(); if (!node) return;
     var ptt = readPoint(el("limA"), "a");
-    var a = ptt.bad ? 0 : ptt.num;
-    var order = Math.max(1, Math.min(12, Math.round(num(el("order") ? el("order").value : 5) || 5)));
+    var a = ptt.num;
+    var order = Number(el("order").value);
+    if (ptt.bad || !Number.isFinite(a)) { show('<p class="msgerr">展开点必须是有限数值，例如 0 或 pi/2。</p>'); return; }
+    if (!Number.isInteger(order) || order < 1 || order > 12) { show('<p class="msgerr">请输入 1 到 12 之间的整数阶数。</p>'); return; }
     var t;
     try { t = C.taylor(node, a, order); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
-    var h = '<p class="res">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶：</p>";
-    h += boxHTML("泰勒多项式", pretty(t.text));
+    var h = '<p class="answer-note">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶</p>";
+    h += '<div class="answer-line math">' + mathHTML(t.text) + "</div>";
     if (t.terms && t.terms.length){
-      h += '<div class="calclab" style="margin-top:12px">逐项系数</div><ul class="steps">';
+      var terms = '<ul class="steps">';
       t.terms.forEach(function(term){
-        h += "<li>" + (term.power === 0 ? "常数项" : "x" + sup(term.power) + " 项") + "系数 <b>" + term.coefText + "</b></li>";
+        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − " + fmt(a) + ")" : "x") + sup(term.power) + " 项") + "系数 <b>" + escapeCalcText(term.coefText) + "</b></li>";
       });
-      h += "</ul>";
+      h += breakdown("逐项系数",terms + "</ul>",t.terms.length);
     }
     show(h);
     lastReport = "泰勒展开：" + t.text;
   }
 
-__INTEGRAL_UI__
+  function breakdown(label, body, count){
+    return '<details class="derivation"><summary><span class="method">' + label +
+      '</span><span class="step-count"><span class="more">展开 · ' + count +
+      ' 项</span><span class="less">收起</span></span></summary>' + body + '</details>';
+  }
+  function initCalcControls(){
+    var desktop = window.matchMedia("(min-width:851px)");
+    function arrangeTools(){
+      document.querySelectorAll(".input-aids details").forEach(function(panel){
+        if (desktop.matches) panel.removeAttribute("name");
+        else panel.setAttribute("name", "input-aids");
+      });
+      el("keyPanel").open = desktop.matches;
+      el("examplePanel").open = desktop.matches;
+    }
+    arrangeTools();
+    desktop.addEventListener("change", arrangeTools);
+  }
 
+  function escapeCalcText(value){
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // 只把完整的简单指数排成上标，保留嵌套表达式的分组。
+  function mathHTML(value){
+    var html = escapeCalcText(value)
+      .replace(/\bpi\b/g, "π")
+      .replace(/\babs\(([^()]+)\)/g, "|$1|");
+    // 连续幂保留 ^，避免把 x^2^3 误排成 x 的 23 次方。
+    if (!/\^\s*(?:-?[\d.]+|x|\([^()]*\))\s*\^/.test(html)) {
+      html = html.replace(/\bexp\(([^()]+)\)/g, "e<sup>$1</sup>")
+        .replace(/\^\(([^()]*)\)/g, "<sup>$1</sup>")
+        .replace(/\^(-?\d+(?:\.\d+)?|x)\b/g, "<sup>$1</sup>");
+    }
+    return html
+      .replace(/\bsqrt\(/g, "√(")
+      .replace(/\b([xCeuv])\b/g, "<i>$1</i>")
+      .replace(/\s*\*\s*/g, " · ")
+      .replace(/-/g, "−");
+  }
+
+
+  function drawPlotTicks(g, w, height, X, Y, stepX, stepY){
+    var xAxis = Math.min(height - 24, Math.max(16, Y(0)));
+    var yAxis = Math.min(w - 16, Math.max(36, X(0)));
+    g.save();
+    g.font = '12px "Segoe UI", sans-serif';
+    g.textAlign = "center";
+    var firstX = Math.ceil(PLOT.xmin / stepX), previousRight = 0;
+    for (var i = 0; i <= 10; i++){
+      var x = (firstX + i) * stepX;
+      if (x > PLOT.xmax) break;
+      var label = fmt(x, 4);
+      var half = g.measureText(label).width / 2 + 3;
+      var px = X(x);
+      if (px < previousRight + half || px >= w - half || Math.abs(px - yAxis) < half + 8) continue;
+      var curveY = PLOT.node ? Y(safeEval(PLOT.node, x)) : NaN;
+      var offset = xAxis > 22 && curveY > xAxis && curveY < xAxis + 23 ? -8 : 16;
+      g.fillText(label, px, xAxis + offset);
+      previousRight = px + half;
+    }
+    g.textAlign = "right";
+    var firstY = Math.ceil(PLOT.ymin / stepY);
+    for (var j = 0; j <= 7; j++){
+      var y = (firstY + j) * stepY;
+      if (y > PLOT.ymax) break;
+      if (Math.abs(Y(y) - xAxis) > 16) g.fillText(fmt(y, 4), yAxis - 8, Y(y) + 4);
+    }
+    if (X(0) === yAxis && Y(0) === xAxis) g.fillText("0", yAxis - 7, xAxis + 16);
+    g.restore();
+  }
+
+
+  function updateCalcLegend(){
+    var info = el("plotinfo");
+    var description = PLOT.node ? "f(x) = " + el("fx").value.trim() : "";
+    info.innerHTML = description
+      ? '<span class="line-key"><span class="math">' + mathHTML(description) + "</span></span>" : "";
+    if (PLOT.showDeriv && PLOT.node){
+      info.innerHTML += '<span class="line-key derivative"><span class="math">f′(<i>x</i>)</span></span>';
+      description += " 和导数曲线";
+    }
+    if (PLOT.label) info.innerHTML += "<span>" + escapeCalcText(PLOT.label) + "</span>";
+    el("plot").setAttribute("aria-label", description || "等待输入有效函数");
+  }
+
+__INTEGRAL_UI__
   /* ---------- 画图 ---------- */
   var PLOT = { xmin: -6, xmax: 6, ymin: -3, ymax: 3, node: null, overlay: null, label: "", showDeriv: false };
   function plotWindowAround(a){ PLOT.xmin = a - 6; PLOT.xmax = a + 6; autoY(); }
@@ -626,14 +663,13 @@ __INTEGRAL_UI__
       v = safeEval(PLOT.node, x);
       if (isFinite(v)){ if (v < lo) lo = v; if (v > hi) hi = v; }
     }
-    if (isIntegral && isFinite(lo) && isFinite(hi) && (lo === hi || PLOT.overlay || PLOT.showDeriv)){
+    if (isFinite(lo) && isFinite(hi) && (lo === hi || PLOT.overlay || PLOT.showDeriv)){
       lo = Math.min(0, lo);
       hi = Math.max(0, hi);
     }
     if (!isFinite(hi - lo) || lo === hi){ PLOT.ymin = -3; PLOT.ymax = 3; return; }
     var span = hi - lo, mid = lo + span / 2;
     if (span < 1e-6) span = 2;
-    if (!isIntegral) span = Math.min(span, 60);
     PLOT.ymin = mid - span * 0.7;
     PLOT.ymax = mid + span * 0.7;
   }
@@ -649,10 +685,10 @@ __INTEGRAL_UI__
     var cs = getComputedStyle(cv);
     var dim = (cs.getPropertyValue("--fg-dim") || "").trim() || "#888";
     var accent = (cs.getPropertyValue("--accent-line") || "").trim() || "#0a84ff";
-    if (isIntegral) accent = cs.getPropertyValue("--plot-ink").trim() || accent;
+    accent = cs.getPropertyValue("--plot-ink").trim() || accent;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
-    var pad = isIntegral ? 14 : 6;
+    var pad = 14;
     var X = function(x){ return pad + (x - PLOT.xmin) / (PLOT.xmax - PLOT.xmin) * (w - pad * 2); };
     var Y = function(y){ return hgt - pad - (y - PLOT.ymin) / (PLOT.ymax - PLOT.ymin) * (hgt - pad * 2); };
 
@@ -668,11 +704,7 @@ __INTEGRAL_UI__
     if (PLOT.ymin <= 0 && PLOT.ymax >= 0){ g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(w - pad, Y(0)); g.stroke(); }
     if (PLOT.xmin <= 0 && PLOT.xmax >= 0){ g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), hgt - pad); g.stroke(); }
     g.globalAlpha = 1; g.fillStyle = dim; g.font = "11px system-ui,sans-serif";
-    if (isIntegral) drawIntegralTicks(g, w, hgt, X, Y, stepX, stepY);
-    else {
-      g.fillText("x", w - pad - 12, Y(0) - 6);
-      g.fillText("y", X(0) + 6, pad + 12);
-    }
+    drawPlotTicks(g, w, hgt, X, Y, stepX, stepY);
     g.restore();
 
     if (PLOT.overlay && PLOT.overlay.type === "area" && PLOT.node){
@@ -711,8 +743,8 @@ __INTEGRAL_UI__
       try { dn = C.deriv(PLOT.node); } catch (e){ dn = null; }
       if (dn){
         g.save();
-        g.strokeStyle = isIntegral ? cs.getPropertyValue("--curve-alt").trim() : "#f06595";
-        if (isIntegral) g.setLineDash([6, 5]);
+        g.strokeStyle = cs.getPropertyValue("--curve-alt").trim();
+        g.setLineDash([6, 5]);
         g.lineWidth = 2; g.lineJoin = "round";
         g.beginPath();
         var st2 = false, i4, x4, v4, qx, qy, span2 = PLOT.ymax - PLOT.ymin;
@@ -749,11 +781,8 @@ __INTEGRAL_UI__
       g.restore();
     }
 
-    if (isIntegral) { updateIntegralLegend(); return; }
-    el("plotinfo").innerHTML = (PLOT.label || "算完之后，这里会标出极限点 / 切线 / 面积。")
-      + (PLOT.showDeriv ? '<br><span style="color:#f06595">粉色曲线是 f′(x)</span>' : "");
+    updateCalcLegend();
   }
-
   /* ---------- 运算选择：先选，再按「计算」 ---------- */
   function selectOp(op){
     if (S.op !== op) {
@@ -761,7 +790,12 @@ __INTEGRAL_UI__
       else if (clearResult()) plotDraw();
     }
     S.op = op;
-    if (el("pointParams")) el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
+    if (el("pointParams")) {
+      el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
+      el("plotA").hidden = el("pointParams").hidden;
+      var titles = {d1:"一阶导数",d2:"二阶导数",taylor:"泰勒多项式",limPosInf:"正无穷处的极限",limNegInf:"负无穷处的极限"};
+      el("answerTitle").textContent = titles[op] || OPDEF[op].label + "结果";
+    }
     if (el("orderParams")) el("orderParams").hidden = op !== "taylor";
     if (isIntegral) {
       el("intervalParams").hidden = op !== "defint";
@@ -879,9 +913,8 @@ __INTEGRAL_UI__
   el("plotDeriv").addEventListener("click", function(){
     PLOT.showDeriv = !PLOT.showDeriv;
     this.setAttribute("aria-pressed", String(PLOT.showDeriv));
-    if (!isIntegral) this.textContent = PLOT.showDeriv ? "导数曲线：开" : "导数曲线";
     this.style.fontWeight = PLOT.showDeriv ? "600" : "";
-    if (isIntegral) autoY();
+    autoY();
     plotDraw();
   });
   if (el("plotA")) el("plotA").addEventListener("click", function(){ var p = readPoint(el("limA"), "a"); plotWindowAround(p.bad || !isFinite(p.num) ? 0 : p.num); plotDraw(); });
@@ -914,7 +947,6 @@ __INTEGRAL_UI__
     Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
       b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
       b.setAttribute("aria-pressed", String(b.classList.contains("on")));
-      if (isIntegral && b.classList.contains("on")) el("skinName").textContent = b.textContent;
     });
     try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
     var T = THEME[s] || THEME.light;
@@ -936,7 +968,7 @@ __INTEGRAL_UI__
     saved = q || localStorage.getItem("la-skin-v3") || "ark";
   } catch (e) {}
   if (SKINS.indexOf(saved) < 0) saved = "ark";
-  if (isIntegral) initIntegralControls();
+  initCalcControls();
   applySkin(saved);
 
   selectOp(PAGES[PAGE_ID].groups[0].ops[0]);
@@ -945,19 +977,7 @@ __INTEGRAL_UI__
   plotDraw();
 })();
 
-/* ===== 结果过渡 ===== */
-(function(){
-  var result = document.getElementById("out");
-  if (!result || !result.animate) return;
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var animation;
-  new MutationObserver(function(){
-    if (animation) animation.cancel();
-    if (reduced.matches || !result.childElementCount) return;
-    animation = result.animate([{opacity:.72},{opacity:1}], {duration:160,easing:'ease-out'});
-  }).observe(result,{childList:true});
-  reduced.addEventListener("change",function(){if (reduced.matches && animation) animation.cancel();});
-})();
+__SITE_MOTION__
 </script>
 
 <div class="wrap hitcounter" aria-label="页面访问量">

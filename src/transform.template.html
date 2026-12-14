@@ -237,99 +237,20 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   .picks .pdesc{line-height:1.65}
 }
 /* ===== 界面与过渡 ===== */
-@media (prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
-  :is(button,.tabs a,.pick){transition:transform 130ms ease,border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
-  :is(button,.tabs a,.pick):active{transform:translateY(1px)}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-}
-.masthead{display:contents}
-:root[data-skin=ark] .masthead{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid #29312d;border-radius:0;background:radial-gradient(ellipse at 92% 0%,#344139,transparent 60%),#1a211d;color:#f9faf5}
-:root[data-skin=ark] .masthead .hero{text-align:left;padding:0}
-:root[data-skin=ark] .masthead .hero::after,:root[data-skin=ark] .card::before{display:none}
-:root[data-skin=ark] .masthead .heroTitle{font-weight:800;letter-spacing:-.045em}
-:root[data-skin=ark] .masthead :is(.heroSub,.ver,.brandName){color:#c6cec4;letter-spacing:0;opacity:1}
-:root[data-skin=ark] .masthead .ver b{color:#f4df68}
-:root[data-skin=ark] .masthead .toprow{justify-content:flex-start;margin:0}
-:root[data-skin=ark] .masthead :is(.topbar,.skins){margin:0}
-:root[data-skin=ark] .masthead .skins{background:#29322c;border-color:#566159;border-radius:0}
-:root[data-skin=ark] .masthead .skins button{color:#e1e7dc;border-radius:0}
-:root[data-skin=ark] .masthead .skins button.on{color:var(--chip-on-fg)}
-:root[data-skin=ark] .masthead .logo{background:#f4df68;color:#1a211d}
-:root[data-skin=ark] .tabs{background:var(--card);border-radius:0;padding:5px}
-:root[data-skin=ark] .tabs :is(a,.on){border-radius:0}
-:root[data-skin=ark] .tabs::after{display:none}
-:root[data-skin=ark] :is(.pick,.card){box-shadow:var(--shadow)}
-:root[data-skin=ark] :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad){border-radius:0}
-:root[data-skin=ark] :is(.fxin,.geo,.grid input,.tools button,.sym,.run,.runbtn){border-radius:0}
-:root[data-skin=ark] :is(.run,.runbtn){background:var(--btn-bg);color:var(--btn-fg);letter-spacing:.05em}
-:root[data-skin=ark] .pick{position:relative}
-:root[data-skin=ark] .pick .plogo{border-radius:0;font-size:18px;white-space:nowrap}
-:root[data-skin=ark] .pick .ptitle{font-size:17px;color:var(--fg)}
-:root[data-skin=ark] .pick .pdesc{line-height:1.65}
-:root[data-skin=ark] .picks .pick:first-child{background:#f7f1d9;border-color:#d9cca1}
-:root[data-skin=ark] .pick:is(:hover,:focus-visible){border-color:#88753f;box-shadow:0 5px 16px #222a211a;transform:none}
-:root[data-skin=ark] .tabs a:hover{background:var(--track)}
-@media(min-width:1000px){
-  .wrap:not(.hitcounter)>.masthead{grid-column:1/-1}
-  .masthead>.hero{grid-column:1}
-  .masthead>:is(.topbar,.toprow){grid-column:2;justify-content:flex-end;gap:18px;margin:0}
-  :root[data-skin=ark] .masthead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 26px}
-  :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
-  :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
-}
+__SITE_STYLE__
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <div class="masthead">
-  <div class="hero">
-    <h1 class="heroTitle">蒲瓜的计算器</h1>
-    <p class="heroSub">由 Deepseek 制作</p>
-  </div>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">T</span>
-      <span class="brandName">线性变换 T(x) = Ax</span>
-    </div>
-    <div class="skins" id="skins">
-      <button data-skin-set="glass">玻璃</button>
-      <button data-skin-set="light">极简</button>
-      <button data-skin-set="brutal">粗野</button>
-
-      <button data-skin-set="ark" class="on">方舟</button>
-
-      <button data-skin-set="neon">霓虹</button>
-
-      <button data-skin-set="mono">终端</button>
-    </div>
-  </header>
-  </div>
-
-  <nav class="tabs" aria-label="页面切换">
-    <a href="index.html">首页</a>
-    <a href="algebra.html">矩阵</a>
-    <span class="on">变换<span class="tag">当前</span></span>
-    <a href="limits.html">极限</a>
-    <a href="deriv.html">微分</a>
-    <a href="integral.html">积分</a>
-    <a href="graph.html">图像</a>
-    <a href="stats.html">概率</a>
-  </nav>
-
-  <div class="workspace">
+<div class="wrap site transform-page">
+  __SITE_HEAD__
+  <main class="workspace">
   <div class="workspace-column">
   <section class="card">
     <div class="chead">
       <span class="mtag">A</span>
       <div class="chips" style="margin:0">
-        <button class="chip on" id="dim2">2×2</button>
-        <button class="chip" id="dim3">3×3</button>
+        <button class="chip" id="dim2" aria-pressed="false">2×2</button>
+        <button class="chip on" id="dim3" aria-pressed="true">3×3</button>
       </div>
       <div class="tools">
         <button data-fill="eye">I</button>
@@ -344,7 +265,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   <section class="card">
     <div class="chead">
       <span class="mtag">x</span>
-      <span class="note">输入一个向量，看它被 T 变到哪去</span>
+      <span class="rtitle">输入向量</span>
       <div class="tools"><button id="xReset">设为单位向量</button></div>
     </div>
     <div class="grid" id="gridX" style="--cols:1"></div>
@@ -352,26 +273,26 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
 
   <section class="card">
     <div class="chead">
-      <span class="rtitle">T(x) 算出来是多少</span>
+      <span class="rtitle">变换结果 T(x)</span>
       <div class="tools">
         <button id="dec">小数</button>
-        <button id="copy">复制</button>
+        <button id="copy">复制结果</button>
       </div>
     </div>
-    <div id="out"></div>
+    <div id="out" aria-live="polite"></div>
   </section>
   </div>
   <div class="workspace-column">
   <section class="card">
     <div class="chead">
-      <span class="rtitle">几何上发生了什么</span>
+      <span class="rtitle">变换前后</span>
       <div class="tools">
         <button id="geoNet">网格：开</button>
         <button id="geoSpin">自动旋转</button>
         <button id="geoReset">重置视角</button>
       </div>
     </div>
-    <canvas id="geo" class="geo"></canvas>
+    <canvas id="geo" class="geo" role="img" aria-label="原向量和变换后的向量"></canvas>
     <div class="legend">
       <span><i style="background:#ffd43b"></i>原向量 x</span>
       <span><i style="background:#f06595"></i>像 T(x)</span>
@@ -382,7 +303,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <p class="geoinfo" id="geoinfo"></p>
   </section>
   </div>
-  </div>
+  </main>
 
   <nav class="tabs" aria-label="页面切换">
     <a href="index.html">首页</a>
@@ -395,7 +316,7 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
     <a href="stats.html">概率</a>
   </nav>
 
-  <p class="foot">拖动旋转 · 滚轮缩放 · 矩阵格里回车跳格</p>
+  <p class="foot"><span class="credit">蒲瓜的计算器 · 由 Deepseek 制作</span><span>拖动旋转 · 滚轮缩放 · 矩阵格里回车跳格</span></p>
 </div>
 
 <script>
@@ -431,6 +352,7 @@ __ENGINE__
         inp.type = "text";
         inp.inputMode = "text";
         inp.setAttribute("autocomplete", "off");
+        inp.setAttribute("aria-label", box.id === "gridX" ? "向量 x 第"+(r+1)+"项" : "矩阵 A 第"+(r+1)+"行第"+(c+1)+"列");
         inp.placeholder = "0";
         inp.value = (values && values[r] && values[r][c] !== undefined) ? values[r][c] : "";
         inp.addEventListener("keydown", function(e){
@@ -505,14 +427,22 @@ __ENGINE__
       x = readFracs(el("gridX"), n, 1);
       Tx = L.matMul(A, x);
     } catch (e){
-      el("out").innerHTML = '<p class="msgerr">' + (e && e.message ? e.message : String(e)) + "</p>";
+      lastText = "";
+      geoWords = [];
+      el("copy").disabled = true;
+      el("out").innerHTML = '<p class="msgerr"></p>';
+      el("out").firstChild.textContent = e && e.message ? e.message : String(e);
+      draw();
       return;
     }
-    var rows = "";
+    el("copy").disabled = false;
+    var prior = el("out").querySelector("details");
+    var rows = '<div class="value-vector">T(x) = (' + Tx.map(function(row){return cellHTML(row[0]);}).join(", ") + ")</div>";
+    rows += '<details class="transform-detail"' + (prior && prior.open ? ' open' : '') + '><summary>矩阵、向量与几何说明</summary>';
     rows += '<div class="eqrow"><span class="eqlab">A =</span>' + matHTML(A) + "</div>";
     rows += '<div class="eqrow"><span class="eqlab">x =</span>' + vecHTML(x.map(function(r){ return r[0]; })) + "</div>";
     rows += '<div class="eqrow"><span class="eqlab">T(x) = A x =</span>' + vecHTML(Tx.map(function(r){ return r[0]; })) + "</div>";
-    rows += '<p class="geoinfo" id="geoText"></p>';
+    rows += '<p class="geoinfo" id="geoText"></p></details>';
     el("out").innerHTML = rows;
 
     lastText = "A = [" + A.map(function(r){ return r.map(function(v){ return v.toString(); }).join(", "); }).join("; ") + "]\n" +
@@ -645,6 +575,7 @@ __ENGINE__
     var accent = (cs.getPropertyValue("--accent-line") || "").trim() || "#4dabf7";
     ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    if (el("copy").disabled) return;
 
     function P(p){ return project(p, w, h); }
     function seg(p1, p2, color, width, dash, alpha){
@@ -776,6 +707,8 @@ __ENGINE__
       S.dim = b.id === "dim2" ? 2 : 3;
       el("dim2").classList.toggle("on", S.dim === 2);
       el("dim3").classList.toggle("on", S.dim === 3);
+      el("dim2").setAttribute("aria-pressed", String(S.dim === 2));
+      el("dim3").setAttribute("aria-pressed", String(S.dim === 3));
       rebuild();
     });
   });
@@ -819,7 +752,7 @@ __ENGINE__
   function flash(t){
     var b = el("copy");
     b.textContent = t;
-    setTimeout(function(){ b.textContent = "复制"; }, 1200);
+    setTimeout(function(){ b.textContent = "复制结果"; }, 1200);
   }
 
   var THEME = {
@@ -872,19 +805,7 @@ __ENGINE__
   applySkin(saved);
 })();
 
-/* ===== 结果过渡 ===== */
-(function(){
-  var result = document.getElementById("out");
-  if (!result || !result.animate) return;
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var animation;
-  new MutationObserver(function(){
-    if (animation) animation.cancel();
-    if (reduced.matches || !result.childElementCount) return;
-    animation = result.animate([{opacity:.72},{opacity:1}], {duration:160,easing:'ease-out'});
-  }).observe(result,{childList:true});
-  reduced.addEventListener("change",function(){if (reduced.matches && animation) animation.cancel();});
-})();
+__SITE_MOTION__
 </script>
 
 <div class="wrap hitcounter" aria-label="页面访问量">

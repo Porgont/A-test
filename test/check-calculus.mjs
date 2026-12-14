@@ -28,7 +28,7 @@ for (const p of PAGES) {
   const inline = (page.split("/* ==== CALC ENGINE START ==== */")[1] || "").split("/* ==== CALC ENGINE END ==== */")[0].trim();
 
   check("占位符全部替换", !/__PAGE_ID__|__PAGE_TITLE__|__CALC_ENGINE__|__TOOL_CSS__|__CALC_LAYOUT__|__INTEGRAL_UI__/.test(page));
-  check("积分工作区只装配在积分页", (page.includes('class="integral-workspace"') && page.includes("/* ===== 积分工作区 ===== */") && ui.includes("function initIntegralControls()")) === (p.id === "integral"));
+  check("积分工作区只装配在积分页", (page.includes('class="integral-workspace"') && page.includes("/* ===== 积分工作区 ===== */") && ui.includes("function calculateIntegral(")) === (p.id === "integral"));
   check("页面标识正确", page.indexOf('var PAGE_ID = "' + p.id + '";') >= 0);
   check("标题正确", page.indexOf("<title>" + p.title + " · 蒲瓜的计算器</title>") >= 0);
   check("内联了引擎", inline.length > 500 && !/^export\s/m.test(inline), inline.length + " 字符");

@@ -1,0 +1,40 @@
+// 构建产物检查。各页独立加载，任何一个主题都不能借用其他主题的变量。
+import { readFileSync } from "node:fs";
+import { withSurface } from "./inject-surface.mjs";
+
+const pages = ["index","algebra","transform","limits","deriv","integral","graph","stats","calculus"];
+const skins = ["ark","brutal","glass","light","mono","neon"];
+const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
+let pass = 0, fail = 0;
+function check(label, ok, note = "") {
+  if (ok) pass++;
+  else { fail++; console.error("FAIL", label, note); }
+}
+for (const page of pages) {
+  const html = readFileSync(new URL("../" + page + ".html", import.meta.url), "utf8");
+  const legacy = page === "calculus";
+  check(page+" 注入幂等",withSurface(html,page) === html);
+  check(page+" 无未替换的占位符",!/__([A-Z][A-Z_]+)__/.test(html));
+  check(page+" 只有一份样式与动效",["SITE_STYLE","SITE_MOTION"].every(id=>html.split("/* "+id+" */").length === 2));
+  check(page+" 页头",html.split("<!-- SITE_HEAD -->").length === (legacy ? 1 : 2) && html.split('<header class="masthead">').length === 2);
+  const buttons = Array.from(html.matchAll(/<button data-skin-set="(\w+)"/g),m=>m[1]).sort();
+  check(page+" 外观选项",buttons.join() === (legacy ? "" : skins.join()));
+  const css = html.split("<style>")[1].split("</style>")[0].replace(/\/\*[^]*?\*\//g,"");
+  const base = Array.from(css.matchAll(/:root\[data-skin="(\w+)"\]\s*\{([^{}]*)\}/g))
+    .filter(m=>m[2].includes("--bg:")).map(m=>m[1]).sort();
+  check(page+" 主题基础变量各一份",base.join() === (legacy ? "" : skins.join()),base.join());
+  check(page+" 减少动态效果和透明度",css.includes("prefers-reduced-motion:reduce") && css.includes("prefers-reduced-transparency:reduce"));
+  // 同时检查通用变量、主题补充变量，以及带 :is() 的多主题声明。内联赋值的变量由运行时管理。
+  for (const skin of legacy ? ["ark"] : skins) {
+    const effective = css.replace(/:root(?:\[data-skin=[^\]]+\]|:is\(\[data-skin=[^)]+\))\s*\{[^{}]*\}/g,block=>{
+      const selector = block.split("{")[0].replace(/"/g,"");
+      return selector.includes("[data-skin="+skin+"]") ? block : "";
+    });
+    const used = new Set(Array.from(effective.matchAll(/var\(\s*(--[\w-]+)\s*\)/g),m=>m[1]));
+    const defined = new Set(Array.from(effective.matchAll(/(--[\w-]+)\s*:/g),m=>m[1]));
+    const missing = [...used].filter(k=>!runtime.has(k)&&!defined.has(k));
+    check(page+" "+skin+" 变量完整",!missing.length,missing.join(" "));
+  }
+}
+console.log(pass+" passed, "+fail+" failed");
+process.exitCode = fail ? 1 : 0;

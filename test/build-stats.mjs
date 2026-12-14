@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { withSurface } from "./inject-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -23,7 +24,7 @@ for (const need of ['id="calcBtn"', 'id="plot"', 'id="distChips"', 'id="paramAre
 }
 if (tpl.indexOf("__CALC_ENGINE__") >= 0) { console.error("FAIL: 本页不需要引擎占位符"); process.exit(2); }
 
-const html = tpl.replace("__PAGE_ID__", PAGE.id).replace("__PAGE_TITLE__", PAGE.title);
+const html = withSurface(tpl.replace("__PAGE_ID__", PAGE.id).replace("__PAGE_TITLE__", PAGE.title), PAGE.id);
 if (html.indexOf("__PAGE_ID__") >= 0 || html.indexOf("__PAGE_TITLE__") >= 0) {
   console.error("FAIL: 占位符没替换干净"); process.exit(2);
 }

@@ -726,10 +726,15 @@ export function evalAt(node, x, varName = "x") {
   return ev(node, { x, varName });
 }
 
+// 图像网格中的浮点坐标直接传给求值器，避免把每个 y 转成字符串再解析成有理数。
+export function evalPoint(node, x, y) {
+  return ev(node, { x, y, varName: "x" });
+}
+
 function ev(n, env) {
   switch (n.t) {
     case "num": return n.v.toNumber();
-    case "var": return n.name === env.varName ? env.x : NaN;
+    case "var": return n.name === env.varName ? env.x : n.name === "y" && typeof env.y === "number" ? env.y : NaN;
     case "neg": return -ev(n.a, env);
     case "add": return ev(n.a, env) + ev(n.b, env);
     case "mul": return ev(n.a, env) * ev(n.b, env);
@@ -780,6 +785,7 @@ function evalRat(n, x, varName = "x") {
   }
 }
 
+/* ==== GRAPH ENGINE END ==== */
 /* ============================== 9. 求导 ============================== */
 
 const DERIV_FN = {

@@ -5,12 +5,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { withSurface } from "./inject-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
 /* ---------- 1. 取出引擎并剥掉 ESM 语法 ---------- */
 let engine = readFileSync(join(root, "src", "calc-core.mjs"), "utf8");
+const parts = engine.split("/* ==== GRAPH ENGINE END ==== */");
+if (parts.length !== 2 || !parts[0].includes("export function evalAt(")) throw Error("图像页的求值引擎边界不正确");
+engine = parts[0];
 engine = engine.replace(/^export\s+default\s+/gm, "var __defaultExport = ");
 engine = engine.replace(/^export\s*\{[^}]*\}\s*;?[ \t]*$/gm, "");
 engine = engine.replace(/^export\s+(async\s+function|function|const|let|var|class)\s/gm, "$1 ");
@@ -24,8 +28,7 @@ if (/^export\s/m.test(engine)) {
 const SHIM = `
 var Calc = {
   parse: parse, simplify: simplify, str: toString, evalAt: evalAt,
-  deriv: deriv, taylor: taylor, limit: limit,
-  integrate: integrate, definiteIntegral: definiteIntegral, Rat: Rat
+  evalPoint: evalPoint, Rat: Rat
 };
 `;
 
@@ -36,7 +39,7 @@ if (tpl.indexOf("__CALC_ENGINE__") < 0) {
   process.exit(2);
 }
 
-const html = tpl.replace("__CALC_ENGINE__", engine.trim() + "\n" + SHIM);
+const html = withSurface(tpl.replace("__CALC_ENGINE__", () => engine.trim() + "\n" + SHIM), "graph");
 const left = html.match(/__[A-Z_]+__/g);
 if (left) {
   console.error("FAIL: 还有占位符没替换: " + Array.from(new Set(left)).join(", "));

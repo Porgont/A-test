@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { withSurface } from "./inject-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -37,18 +38,31 @@ for (const need of ["__CALC_ENGINE__", "__PAGE_ID__", "__PAGE_TITLE__", "__TOOL_
   if (tpl.indexOf(need) < 0) { console.error("FAIL: 模板里缺少占位符 " + need); process.exit(2); }
 }
 
+const source = name => readFileSync(join(root,"src",name),"utf8").trimEnd();
+const [modes, bounds] = source("integral.layout.html").split("<!-- field divider -->").map(s=>s.trim());
+const fields = '<div class="point-fields"><label class="bound" id="pointParams" for="limA">__LABEL__<input id="limA" value="0" autocomplete="off" spellcheck="false" aria-describedby="ophint"></label>__ORDER__</div><p id="ophint"></p>';
+const orderField = '<label class="bound" id="orderParams" for="order" hidden>阶数<input id="order" value="5" type="number" min="1" max="12" step="1" inputmode="numeric" autocomplete="off"></label>';
 for (const p of PAGES) {
   const integral = p.id === "integral";
-  const layout = integral ? "integral.layout.html" : "calc.layout.html";
-  const css = integral ? readFileSync(join(root, "src", "integral.css"), "utf8") : "";
-  const actions = integral ? readFileSync(join(root, "src", "integral-ui.js"), "utf8") : "";
-  const html = tpl
+  const derivative = p.id === "deriv";
+  const layout = source("calc.layout.html")
+    .replace("__CALC_PAGE__",p.id)
+    .replace("__CALC_MAIN__",integral ? "integral-workspace" : "calc-workspace")
+    .replace("__OP_ROW__",integral ? modes : '<div id="opChoices" class="mode-options" role="group" aria-label="运算类型"></div>')
+    .replace("__OP_FIELDS__",integral ? bounds : fields.replace("__LABEL__", derivative ? "计算点 a" : "趋近值 a").replace("__ORDER__",derivative ? orderField : ""))
+    .replace("__FX_LABEL__",integral ? "被积函数" : "函数")
+    .replaceAll("__EXAMPLE__",integral ? "x*cos(x)" : derivative ? "x^2" : "sin(x)/x")
+    .replace("__ANSWER__",integral ? "原函数" : "计算结果")
+    .replace("            __PLOT_POINT__",integral ? "" : '            <button id="plotA">以 a 为中心</button>');
+  const css = source("calculus.css") + (integral ? "\n" + source("integral.css") : "");
+  const actions = integral ? source("integral-ui.js") : "";
+  const html = withSurface(tpl
     .replace("__TOOL_CSS__", () => css.trimEnd())
     .replace("__INTEGRAL_UI__", () => actions.trimEnd())
-    .replace("__CALC_LAYOUT__", () => readFileSync(join(root, "src", layout), "utf8").trimEnd())
+    .replace("__CALC_LAYOUT__", () => layout)
     .replace("__CALC_ENGINE__", engine.trim() + "\n" + SHIM)
     .replace("__PAGE_ID__", p.id)
-    .replace("__PAGE_TITLE__", p.title);
+    .replace("__PAGE_TITLE__", p.title), p.id);
   writeFileSync(join(root, p.out), html);
   console.log("wrote " + p.out.padEnd(14) + Math.round(html.length / 1024) + " KB  (" + p.title + ")");
 
@@ -94,51 +108,13 @@ for (const p of PAGES) {
 }
 
 // 旧的 calculus.html 保留为指路页
-const notice = `<!doctype html>
-<html lang="zh-CN" data-skin="light">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#eeefe8">
-<title>微积分已拆成三页 · 蒲瓜的计算器</title>
-<style>
-body{margin:0;padding:32px 16px;background:#eeefe8;color:#1c251f;font-family:system-ui,"Microsoft YaHei",sans-serif}
-.wrap{max-width:980px;margin:auto}
-.intro{padding:22px;background:#1a211d;color:#f9faf5;border-radius:0;margin-bottom:16px}
-h1{font-size:clamp(23px,4vw,38px);margin:0 0 8px}
-p{margin:0;font-size:14px;line-height:1.65}
-.routes{display:grid;gap:12px}
-a.pick{display:flex;align-items:center;gap:12px;padding:16px;border-radius:0;background:#fdfdf9;color:inherit;text-decoration:none;border:1px solid #d5dbd1}
-a.pick:is(:hover,:focus-visible){border-color:#88753f}
-a.pick b{font-size:17px}
-.ic{width:42px;height:42px;border-radius:0;background:#24302a;color:#f4df68;display:grid;place-items:center;font-size:17px;font-weight:700;flex:none}
-a.pick i{display:block;font-style:normal;font-size:13px;color:#535f55;margin-top:4px}
-a.pick em{margin-left:auto;font-style:normal;color:#535f55}
-.foot{font-size:13px;text-align:center;margin-top:18px}
-.foot a{color:#354936}
-@media(min-width:860px){.routes{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(prefers-reduced-motion:no-preference){
-  @view-transition{navigation:auto}
-  ::view-transition-old(root),::view-transition-new(root){animation-duration:160ms;animation-timing-function:ease-out}
-}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header class="intro">
-    <h1>微积分计算器</h1>
-    <p>请选择极限、微分或积分。</p>
-  </header>
-  <nav class="routes" aria-label="选择微积分工具">
-  <a class="pick" href="limits.html"><span class="ic">lim</span><span><b>极限</b><i>存在 / 不存在、左极限、右极限、x→±∞，以及化简判定过程</i></span><em>→</em></a>
-  <a class="pick" href="deriv.html"><span class="ic">d/dx</span><span><b>微分</b><i>一阶导、二阶导、切线、泰勒展开</i></span><em>→</em></a>
-  <a class="pick" href="integral.html"><span class="ic">∫</span><span><b>积分</b><i>不定积分（原函数）、定积分（精确值或数值）、面积</i></span><em>→</em></a>
-  </nav>
-  <p class="foot"><a href="index.html">← 回到首页</a></p>
-</div>
-</body>
-</html>
-`;
+const home = source("home.html");
+const links = ["limits","deriv","integral"].map(id => {
+  const start = home.indexOf('<a class="pick" href="' + id + '.html">');
+  const end = home.indexOf("</a>",start);
+  if (start < 0 || end < start) throw Error("旧页面缺失链接 " + id);
+  return home.slice(start,end+4);
+});
+const notice = withSurface(source("calculus-legacy.html").replace("__ROUTES__",links.join("\n")), "calculus") + "\n";
 writeFileSync(join(root, "calculus.html"), notice);
 console.log("wrote calculus.html   (旧地址指路页)");
