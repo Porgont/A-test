@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import * as Calc from "../src/calc-core.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -26,7 +27,8 @@ for (const p of PAGES) {
   const ui = scripts[2] ? scripts[2].split("</script>")[0] : "";
   const inline = (page.split("/* ==== CALC ENGINE START ==== */")[1] || "").split("/* ==== CALC ENGINE END ==== */")[0].trim();
 
-  check("占位符全部替换", page.indexOf("__PAGE_ID__") < 0 && page.indexOf("__PAGE_TITLE__") < 0 && page.indexOf("__CALC_ENGINE__") < 0);
+  check("占位符全部替换", !/__PAGE_ID__|__PAGE_TITLE__|__CALC_ENGINE__|__TOOL_CSS__|__CALC_LAYOUT__|__INTEGRAL_UI__/.test(page));
+  check("积分工作区只装配在积分页", (page.includes('class="integral-workspace"') && page.includes("/* ===== 积分工作区 ===== */") && ui.includes("function initIntegralControls()")) === (p.id === "integral"));
   check("页面标识正确", page.indexOf('var PAGE_ID = "' + p.id + '";') >= 0);
   check("标题正确", page.indexOf("<title>" + p.title + " · 蒲瓜的计算器</title>") >= 0);
   check("内联了引擎", inline.length > 500 && !/^export\s/m.test(inline), inline.length + " 字符");
@@ -36,9 +38,9 @@ for (const p of PAGES) {
   check("Calc 命名空间", page.indexOf("var Calc = {") >= 0);
 
   check("大标题与署名", page.indexOf("蒲瓜的计算器") >= 0 && page.indexOf("由 Deepseek 制作") >= 0);
-  check("默认极简 + 三套皮肤",
+  check("默认方舟 + 六套皮肤",
     page.indexOf('data-skin="ark"') >= 0 && page.indexOf(':root[data-skin="glass"]') >= 0 &&
-    page.indexOf(':root[data-skin="brutal"]') >= 0 && ui.indexOf('|| "ark"') >= 0);
+    ["glass","light","brutal","ark","neon","mono"].every(s => page.includes('data-skin-set="' + s + '"')) && ui.indexOf('|| "ark"') >= 0);
 
   check("导航表有八项（含本页与图像/概率）",
     ["首页", "矩阵", "变换", "极限", "微分", "积分", "图像", "概率"].every((t) => ui.indexOf('label: "' + t + '"') >= 0) &&
@@ -50,9 +52,28 @@ for (const p of PAGES) {
     ui.indexOf('t: "csc"') >= 0 && ui.indexOf('t: "sec"') >= 0 && ui.indexOf('t: "cot"') >= 0 &&
     ui.indexOf('t: "arcsin"') >= 0 && ui.indexOf('t: "arccos"') >= 0 && ui.indexOf('t: "arctan"') >= 0);
   check("说明文字列出 csc/sec/cot", page.indexOf("csc sec cot") >= 0);
-  check("a 与积分上下限支持 π/e 表达式",
-    ui.indexOf("function readPoint(") >= 0 && ui.indexOf("pi / e 的表达式") >= 0 &&
-    ui.indexOf('readPoint(el("intA")') >= 0 && ui.indexOf('readPoint(el("limA")') >= 0);
+  const points = p.id === "integral" ? ["intA", "intB"] : ["limA"];
+  check("当前页的参数使用完整表达式解析",
+    ui.includes("function readPoint(") && ui.includes("pi / e 的表达式") &&
+    points.every(id => ui.includes('readPoint(el("' + id + '")')));
+  if (p.id === "integral") {
+    const helpers = new Function("C",
+      ui.slice(ui.indexOf("function fmt("), ui.indexOf("function current(")) +
+      ui.slice(ui.indexOf("function readPoint("), ui.indexOf("function readA(")) +
+      "return {fmt,readPoint};")(Calc);
+    const point = value => helpers.readPoint({value}, "积分上限");
+    check("1/3、2*pi、π/2 按整个表达式求值", point("1/3").num === 1/3 &&
+      point("2*pi").num === 2*Math.PI && point("π/2").num === Math.PI/2);
+    check("非法后缀和变量不按数字前缀计算", !!point("2a").bad && !!point("2*x").bad);
+    check("科学计数法保留指数的末尾零", helpers.fmt(1.2345678912e-10, 10) === "1.2345678912e−10");
+    check("积分类型、函数和计算按钮在输入辅助之前",
+      page.indexOf('data-op="integ"') < page.indexOf('id="fx"') &&
+      page.indexOf('id="fx"') < page.indexOf('id="calcBtn"') &&
+      page.indexOf('id="calcBtn"') < page.indexOf('id="syms"'));
+    check("复制归入结果区，推导支持展开",
+      page.includes('aria-labelledby="answerTitle"') && page.indexOf('id="copy"') > page.indexOf('id="answerTitle"') &&
+      ui.includes('<details class="derivation">') && ui.includes("r.steps.forEach"));
+  }
   check("有导数曲线开关", page.indexOf('id="plotDeriv"') >= 0 && ui.indexOf("PLOT.showDeriv") >= 0);
   check("例子含 cot 一条", ui.indexOf('src: "x*cot(x)"') >= 0);
   check("顶部与底部各一条导航", (page.match(/id="nav"/g) || []).length === 1 && (page.match(/id="nav2"/g) || []).length === 1);

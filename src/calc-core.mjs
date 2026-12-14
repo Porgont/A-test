@@ -1495,9 +1495,8 @@ function intExpr(n, v, depth, steps) {
       if (!r) return null;
       parts.push(r);
     }
-    const result = integralStep(steps, "利用积分的线性性质拆成逐项积分", node, simplifySum(parts), v);
     if (steps) steps.push(...terms);
-    return result;
+    return integralStep(steps, "逐项积分后相加", node, simplifySum(parts), v);
   }
   if (node.t === "mul") {
     const fs = flattenProd(node);
@@ -1515,9 +1514,8 @@ function intExpr(n, v, depth, steps) {
       const terms = steps ? [] : null;
       const inner = intExpr(rest.length === 1 ? rest[0] : buildMulList(rest), v, depth + 1, terms);
       if (inner) {
-        const result = integralStep(steps, "提取常数因子", node, makeProd([num(c), inner]), v);
         if (steps) steps.push(...terms);
-        return result;
+        return integralStep(steps, "提取常数因子", node, makeProd([num(c), inner]), v);
       }
     }
     if (rest.length === 1) return intTerm(rest[0], v, depth + 1, steps);
@@ -1538,9 +1536,8 @@ function intTerm(node, v, depth, steps) {
     const terms = steps ? [] : null;
     const inner = intTerm(n.a, v, depth + 1, terms);
     if (!inner) return null;
-    const result = step("提出负号", makeProd([num(ri(-1)), inner]));
     if (steps) steps.push(...terms);
-    return result;
+    return step("提出负号", makeProd([num(ri(-1)), inner]));
   }
   // 常数系数外提（含 neg 以外的隐式系数）
   {
@@ -1549,9 +1546,8 @@ function intTerm(node, v, depth, steps) {
       const terms = steps ? [] : null;
       const inner = intTerm(base, v, depth + 1, terms);
       if (inner) {
-        const result = step("提取常数因子", makeProd([num(c), inner]));
         if (steps) steps.push(...terms);
-        return result;
+        return step("提取常数因子", makeProd([num(c), inner]));
       }
     }
   }
@@ -1602,7 +1598,8 @@ function intTerm(node, v, depth, steps) {
     const u = simplify({ t: "add", a: makeProd([num(lin.a), variable(v)]), b: num(lin.b) });
     const r = antiderivFn(n.name, u);
     if (!r) return null;
-    return step(lin.a.isOne && lin.b.isZero ? "基本积分公式" : "线性换元",
+    if (lin.a.isOne && lin.b.isZero) return step("基本积分公式", r);
+    return step("线性换元",
       lin.a.isOne ? r : makeProd([num(lin.a.inv()), r]),
       steps && "令 u = " + fmt(u, 0, true) + "，du = (" + formatRat(lin.a, true) + ") d" + v + "。");
   }
@@ -1817,21 +1814,37 @@ function intByParts(A, B, v, depth, steps, input) {
     if (classifyForParts(u, v) !== "poly") continue;
     if (classifyForParts(dv, v) !== "elementary") continue;
     const terms = steps ? [] : null;
-    const V = intTerm(dv, v, depth + 1, terms);
+    // v 的原函数直接写在选取 u、dv 之后，剩余积分单独记录。
+    const V = intTerm(dv, v, depth + 1, null);
     if (!V) continue;
     const du = deriv(u, v);
     if (isZeroNode(du)) continue;
-    const rest = intExpr({ t: "mul", a: simplify(V), b: du }, v, depth + 1, terms);
+    const integrand = { t: "mul", a: simplify(V), b: du };
+    const rest = intExpr(integrand, v, depth + 1, terms);
     if (!rest) continue;
     const result = simplify({
       t: "add",
       a: { t: "mul", a: u, b: simplify(V) },
       b: { t: "neg", a: rest },
     });
-    integralStep(steps, "分部积分", input, result, v, steps &&
-      "取 u = " + fmt(u, 0, true) + "，dv = (" + fmt(dv, 0, true) + ") d" + v + "，得到 du = (" +
-      fmt(du, 0, true) + ") d" + v + "、v = " + fmt(simplify(V), 0, true) + "。代入 ∫u dv = uv − ∫v du。");
-    if (steps) steps.push(...terms);
+    if (steps) {
+      const text = expr => fmt(simplify(expr), 0, true);
+      const differential = "d" + v;
+      const duText = isOneNode(du) ? differential : "(" + text(du) + ") " + differential;
+      const integral = expr => "∫(" + text(expr) + ") " + differential;
+      const equation = (a, b) => a + ((a + b).includes("…") ? " ≈ " : " = ") + b;
+      steps.push({
+        rule: "分部积分",
+        detail: "取 u = " + text(u) + "，dv = " + text(dv) + " " + differential + "，则 du = " + duText + "。",
+        equation: "v = " + equation(integral(dv), text(V)),
+      }, {
+        rule: "代入分部积分公式",
+        detail: "∫u dv = uv − ∫v du",
+        equation: equation(integral(input), text(makeProd([u, V])) + " − " + integral(integrand)),
+      }, ...terms);
+      integralStep(steps, "合并结果", input, result, v);
+      steps[steps.length - 1].method = "分部积分";
+    }
     return result;
   }
   return null;

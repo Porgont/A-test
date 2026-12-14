@@ -305,6 +305,14 @@ for (const [source, rule] of [[
   is("积分过程 " + source, result.steps?.some(step => step.rule === rule) ? "yes" : "no", "yes");
 }
 {
+  const { steps } = integrate(P("x*cos(x)"), "x", { explain: true });
+  eq("分部积分按选取、代入、积分、合并的顺序推导", steps.map(s => s.rule).join("/"), "分部积分/代入分部积分公式/基本积分公式/合并结果");
+  has("分部积分列出尚未求解的剩余积分", steps[1].equation, "x*sin(x) − ∫(sin(x)) dx");
+  has("分部积分最后合并负号", steps.at(-1).equation, "= x*sin(x) + cos(x)");
+  const nested = integrate(P("x^2*e^x"), "x", { explain: true });
+  eq("二次分部积分按层次回代", nested.steps.filter(s => s.rule === "分部积分").length, 2);
+}
+{
   const result = integrate(P("2^(3*x+1)"), "x", { explain: true });
   approx("一般指数积分包含内层导数因子", evalAt(deriv(result.F), 0.5), 2 ** 2.5, 1e-12);
   is("非线性指数不套用线性换元公式", integrate(P("2^(x^2+x)")).ok ? "yes" : "no", "no");

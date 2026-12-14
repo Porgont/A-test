@@ -1,6 +1,6 @@
 // 用一份模板 src/calc.template.html 生成三个页面：
 //   limits.html（极限）/ deriv.html（微分）/ integral.html（积分）
-// 三页共用同一份引擎（src/calc-core.mjs）与同一套 UI 代码，只有 __PAGE_ID__ 不同。
+// 三页共用引擎和交互逻辑，积分页单独装配布局与样式。
 // 另外把旧的 calculus.html 写成一个「已拆分」的指路页，避免老链接失效。
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,12 +33,19 @@ var Calc = {
 `;
 
 const tpl = readFileSync(join(root, "src", "calc.template.html"), "utf8");
-for (const need of ["__CALC_ENGINE__", "__PAGE_ID__", "__PAGE_TITLE__"]) {
+for (const need of ["__CALC_ENGINE__", "__PAGE_ID__", "__PAGE_TITLE__", "__TOOL_CSS__", "__CALC_LAYOUT__", "__INTEGRAL_UI__"]) {
   if (tpl.indexOf(need) < 0) { console.error("FAIL: 模板里缺少占位符 " + need); process.exit(2); }
 }
 
 for (const p of PAGES) {
+  const integral = p.id === "integral";
+  const layout = integral ? "integral.layout.html" : "calc.layout.html";
+  const css = integral ? readFileSync(join(root, "src", "integral.css"), "utf8") : "";
+  const actions = integral ? readFileSync(join(root, "src", "integral-ui.js"), "utf8") : "";
   const html = tpl
+    .replace("__TOOL_CSS__", () => css.trimEnd())
+    .replace("__INTEGRAL_UI__", () => actions.trimEnd())
+    .replace("__CALC_LAYOUT__", () => readFileSync(join(root, "src", layout), "utf8").trimEnd())
     .replace("__CALC_ENGINE__", engine.trim() + "\n" + SHIM)
     .replace("__PAGE_ID__", p.id)
     .replace("__PAGE_TITLE__", p.title);
@@ -51,6 +58,7 @@ for (const p of PAGES) {
     const demo = `<script>
 (function(){
   document.getElementById("fx").value = ${JSON.stringify(demoFn)};
+  document.getElementById("fx").dispatchEvent(new Event("input", { bubbles: true }));
   var a = document.getElementById("limA"); if (a) a.value = ${JSON.stringify(demoA)};
   setTimeout(function(){
     var c = document.getElementById("calcBtn");

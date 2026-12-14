@@ -299,83 +299,485 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   :root[data-skin=ark] .masthead .topbar{flex-direction:column;align-items:flex-end;gap:9px}
   :root[data-skin=ark] .masthead .heroTitle{font-size:clamp(32px,3.1vw,46px)}
 }
+/* ===== 积分工作区 ===== */
+.integral-page {
+  --muted: color-mix(in srgb, var(--fg) 70%, var(--bg));
+  --plot-ink: var(--accent-line, var(--fg));
+  --edge: var(--input-border, var(--card-border));
+  --key: var(--input-bg, var(--chip));
+  --math-font: "Cambria Math", Cambria, "Times New Roman", serif;
+  --inset: clamp(18px, 2vw, 28px);
+  --gutter: clamp(14px, 1.5vw, 22px);
+  --control-radius: min(9px, var(--radius));
+  --curve-alt: #c34373;
+}
+:root[data-skin=ark] .integral-page {
+  --plot-ink: #11664b;
+  --muted: #506158;
+  --key: #f6f8f5;
+  --edge: #bdc9c0;
+  --card: #fff;
+  --card-border: #d4ddd5;
+  --shadow: 0 2px 5px #1a392405;
+  --btn-bg: #193d31;
+  --mark: #18372d;
+}
+:root:is([data-skin=glass],[data-skin=mono],[data-skin=neon]) .integral-page {
+  --curve-alt: #ff91bc;
+  --edge: color-mix(in srgb, var(--fg) 38%, transparent);
+}
+:root:is([data-skin=mono],[data-skin=neon]) .integral-page {
+  --plot-ink: var(--fg);
+  --btn-bg: var(--mark);
+  --btn-fg: var(--mark-fg);
+  --focus-ring: var(--fg);
+}
+:root[data-skin=ark] body {background:#eff2ee}
+.wrap.integral-page:not(.hitcounter) {
+  display: flex;
+  max-width: 1256px;
+  align-items: stretch;
+  gap: var(--gutter);
+}
+.integral-page :is(button,summary,a,input):focus-visible {
+  outline: 2px solid var(--plot-ink);
+  outline-offset: 3px;
+}
+.integral-page :is(button,summary) {cursor:pointer;touch-action:manipulation}
+.integral-page button:disabled {opacity:.55;cursor:default}
+.integral-page summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  list-style:none;
+  gap:10px;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.45;
+}
+.integral-page summary::-webkit-details-marker {display:none}
+.integral-page summary::after {
+  content:"";
+  width:7px;
+  height:7px;
+  flex:none;
+  margin:0 4px 4px;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+}
+.integral-page details[open]>summary::after {transform:rotate(225deg);margin-block:4px 0}
+.integral-head {
+  position:relative;
+  z-index:35;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:clamp(16px,4vw,62px);
+  padding:0 24px;
+  color:var(--fg);
+  background:var(--card);
+  border:var(--card-bw) solid var(--card-border);
+  border-radius:var(--radius);
+}
+.integral-brand {display:flex;align-items:center;gap:12px}
+.integral-brand h1 {font-size:24px;line-height:1.2;margin:0;font-weight:700}
+.integral-mark {
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:var(--control-radius);
+  background:var(--chip-on-bg);
+  color:var(--chip-on-fg);
+  font:italic 28px/1 var(--math-font);
+}
+.integral-page nav:is(#nav,#nav2) {
+  position:static;
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  margin:0 auto;
+  gap:0;
+  border:none;
+  border-radius:0;
+  max-width:760px;
+  width:100%;
+  background:transparent;
+  padding:0;
+  backdrop-filter:none;
+}
+.integral-page nav.tabs::after,.integral-page .tabs .tag {display:none}
+.integral-page nav.tabs>:is(a,.on) {
+  display:grid;
+  place-items:center;
+  border-radius:0;
+  padding:0;
+  min-height:64px;
+  font-size:14px;
+  line-height:1.4;
+  color:var(--muted);
+  background:none;
+  box-shadow:none;
+  position:relative;
+}
+.integral-page nav.tabs>.on {color:var(--fg);font-weight:700}
+.integral-page nav.tabs>.on::after {
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;
+}
+.integral-page nav.tabs>a:hover {background:color-mix(in srgb,currentColor 8%,transparent);color:var(--fg)}
+.integral-page nav.tabs>a:focus-visible {outline-offset:-4px}
+:root[data-skin=ark] .integral-head {background:#192f26;color:#fcfff9;border:0}
+:root[data-skin=ark] .integral-head #nav a {color:#e1e9e4}
+:root[data-skin=ark] .integral-head #nav a:hover {background:#304b40;color:white}
+:root[data-skin=ark] .integral-head #nav .on {color:#f6e067}
+:root[data-skin=ark] .integral-head :is(a,summary):focus-visible {outline-color:#f6e067}
+.appearance {position:relative;justify-self:end}
+.appearance summary {min-height:44px;font-size:14px;font-weight:500}
+.swatch {width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.appearance .skins {
+  position:absolute;
+  top:calc(100% + 6px);
+  right:0;
+  z-index:40;
+  padding:6px;
+  width:148px;
+  display:grid;
+  grid-template-columns:1fr;
+  border-radius:var(--control-radius);
+  border:1px solid var(--edge);
+  background:var(--bg);
+  box-shadow:0 12px 32px #1025192b;
+  color:var(--fg);
+}
+.appearance .skins button {color:var(--fg);font-size:14px;min-height:42px;border-radius:var(--control-radius)}
+.appearance .skins button.on {color:var(--chip-on-fg);box-shadow:none}
+.appearance .skins button.on::before {content:"✓ ";font-weight:700}
+.integral-workspace {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gutter);align-items:start}
+.entry-column,.output-column {display:grid;min-width:0;gap:var(--gutter);grid-template-columns:minmax(0,1fr)}
+.integral-page .card {min-width:0;padding:var(--inset);box-shadow:var(--shadow)}
+.integral-page .card:hover {box-shadow:var(--shadow)}
+.integral-page .mode-options {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3px;
+  padding:3px;
+  border-radius:var(--control-radius);
+  background:var(--track);
+}
+.integral-page .mode-options .chip {
+  position:relative;
+  padding:10px 6px;
+  border:none;
+  font-size:15px;
+  min-height:44px;
+  color:var(--muted);
+  background:transparent;
+  box-shadow:none;
+  border-radius:var(--control-radius);
+}
+.integral-page .mode-options .chip.on {
+  background:var(--chip-on-bg);
+  color:var(--chip-on-fg);
+  font-weight:700;
+}
+.mode-options .chip.on::before {content:"✓";margin-right:7px;font-size:14px}
+.field-heading,.panel-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.field-heading {margin:16px 0 7px}
+.field-heading label,.bound label {font-size:14px;font-weight:600}
+.integral-page .quiet {
+  background:none;border:none;color:var(--muted);font:inherit;font-size:14px;
+  min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 2px;
+}
+.integral-page .quiet:enabled:hover {color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.function-entry {
+  display:flex;align-items:center;gap:12px;
+  background:var(--key);
+  border:1px solid var(--edge);
+  border-radius:var(--control-radius);
+  padding:0 16px;
+}
+.function-entry>span {font:italic 21px var(--math-font);white-space:nowrap;color:var(--muted)}
+.integral-page #fx {
+  font:500 20px/1.45 "Cascadia Mono", Consolas, monospace;
+  padding:13px 0;
+  min-width:0;
+  border:0;
+  background:none;
+  outline:none;
+  box-shadow:none;
+}
+.function-entry:focus-within,.integral-page .bound input:focus {
+  border-color:var(--plot-ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--plot-ink) 25%,transparent);
+}
+.function-entry:has([aria-invalid=true]),.integral-page .bound input[aria-invalid=true] {border-color:var(--danger)}
+#fxinfo {margin:10px 0 0;font-size:14px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+#fxinfo:empty {display:none}
+#fxinfo .math {font-size:19px}
+.integral-page .field-error,#fxinfo.field-error {font-size:14px;color:var(--danger);line-height:1.55}
+#intervalParams:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:14px}
+.bound {display:grid;gap:6px;align-content:start}
+.bound input {
+  width:100%;min-width:0;border:1px solid var(--edge);background:var(--key);color:var(--fg);
+  padding:9px 12px;font:inherit;font-size:16px;min-height:44px;border-radius:var(--control-radius);
+}
+.bound .field-error:empty {display:none}
+.integral-page #ophint {grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
+.integral-page .runbtn {
+  position:relative;
+  min-height:50px;
+  padding:12px;
+  margin-top:18px;
+  letter-spacing:.08em;
+  font-size:16px;
+  border-radius:var(--control-radius);
+}
+.enter-hint {position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:12px;letter-spacing:0;font-weight:400;opacity:.8}
+.integral-page .input-aids {padding:0 var(--inset)}
+.input-aids details+details {border-top:1px solid var(--card-border)}
+.input-aids summary {min-height:54px}
+.input-aids #syms {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  margin:0;
+  padding-bottom:20px;
+}
+.input-aids #syms button {
+  min-width:0;
+  min-height:42px;
+  font:18px var(--math-font);
+  color:var(--fg);
+  background:var(--key);
+  border:1px solid var(--card-border);
+  border-radius:var(--control-radius);
+  padding:4px 0;
+}
+.input-aids #syms .fn {font:15px "Segoe UI",system-ui,sans-serif}
+.input-aids #examples {padding:0 0 18px;gap:7px}
+.input-aids #examples .chip {font:16px var(--math-font);padding:8px 12px;border-radius:var(--control-radius);min-height:38px}
+.syntax-help p {font-size:14px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere;margin:0 0 14px}
+.panel-heading h2 {font-size:17px;line-height:1.35;font-weight:650;margin:0;letter-spacing:0}
+#copy::before {
+  content:"";width:10px;height:12px;border:1.5px solid;border-radius:1px;
+  box-shadow:-3px -3px 0 -1px var(--card),-3px -3px 0 0 currentColor;
+}
+.answer-card #out {overflow-wrap:anywhere;min-height:58px}
+.answer-card #out:empty::before {
+  content:"输入函数，点击「计算」查看结果。";display:block;padding:20px 0 6px;font-size:15px;color:var(--muted);
+}
+.math {font-family:var(--math-font);font-weight:400;letter-spacing:0;font-variant-numeric:lining-nums}
+.math sup {font-size:.7em;line-height:0}
+.bounded {display:inline-flex;align-items:center;vertical-align:middle;gap:.08em;font-size:1.15em;line-height:1}
+.bounds {display:inline-grid;max-width:8em;gap:.28em;font-size:.52em;overflow-wrap:anywhere}
+.bounds>sup,.bounds>sub {font-size:inherit;line-height:1.08}
+.bounds>sup {grid-area:1/1}
+.bounds>sub {grid-area:2/1}
+#fxinfo .bounds {font-size:13px}
+.answer-line {margin:12px 0 20px;font-size:clamp(26px,2.4vw,34px);line-height:1.5;color:var(--fg)}
+.answer-line .lhs {color:var(--plot-ink)}
+.answer-note {font-size:14px;line-height:1.65;color:var(--muted);margin:10px 0 0}
+.answer-card .derivation {border-top:1px solid var(--card-border)}
+.derivation summary {padding:14px 0 0;min-height:40px;font-weight:500}
+.derivation .method {margin-right:auto;font-weight:600}
+.derivation .step-count {font-size:14px;color:var(--muted);white-space:nowrap}
+.derivation .less,.derivation[open] .more {display:none}
+.derivation[open] .less {display:inline}
+.integ-steps li {font-size:14px;color:var(--muted);line-height:1.7;padding:14px 0 14px 35px}
+.integ-steps li::before {top:15px;border-radius:var(--control-radius);width:22px;height:22px}
+.integ-steps li:last-child {padding-bottom:0}
+.integ-equation {font-size:19px;line-height:1.65}
+.graph-actions {display:flex;gap:8px}
+.graph-actions button {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  background:none;color:var(--muted);border:1px solid var(--card-border);padding:7px 11px;
+  border-radius:var(--control-radius);font:inherit;font-size:13px;min-height:36px;
+}
+.graph-actions button[aria-pressed=true] {border-color:var(--curve-alt);color:var(--fg)}
+.graph-actions button[aria-pressed=true]::before {content:"✓";color:var(--curve-alt)}
+.integral-page #plot {
+  height:clamp(264px,37vh,410px);margin:17px 0 0;touch-action:pan-y;
+  background:var(--key);border:1px solid var(--card-border);border-radius:var(--control-radius);
+}
+.integral-page #plotinfo {display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:12px;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.line-key {display:flex;align-items:center;gap:8px;min-width:0}
+.line-key::before {content:"";display:inline-block;flex:none;width:20px;border-top:3px solid var(--plot-ink)}
+.line-key.derivative::before {border-color:var(--curve-alt);border-top-style:dashed}
+.line-key .math {font-size:17px}
+.integral-page nav#nav2 {border-top:1px solid var(--card-border);max-width:none;padding-top:8px}
+.integral-page #nav2>:is(a,.on) {font-size:13px;min-height:40px}
+.integral-page #nav2>.on::after {display:none}
+.integral-page .foot {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;color:var(--muted);margin:0;font-size:12px}
+@media (hover:hover) {
+  .integral-page .runbtn:hover {filter:brightness(1.15)}
+  .input-aids #syms button:hover,.input-aids #examples .chip:hover,.graph-actions button:hover {border-color:var(--plot-ink);color:var(--fg)}
+  .integral-page :is(.mode-options,.appearance .skins) button:not(.on):hover {background:color-mix(in srgb,var(--fg) 8%,transparent)}
+  .integral-page :is(.derivation,.input-aids) summary:hover {color:var(--plot-ink)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .integral-page details[open]>.integ-steps {animation:revealSteps .16s ease-out}
+  @keyframes revealSteps {from {opacity:.65;transform:translateY(-2px)}to {opacity:1;transform:none}}
+}
+@media (max-width:1080px) {
+  .integral-page {--inset:18px}
+  .integral-workspace {grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+  .integral-head {gap:20px;padding-inline:18px}
+}
+@media (max-width:850px) {
+  .wrap.integral-page:not(.hitcounter) {max-width:680px}
+  .integral-workspace {grid-template-columns:minmax(0,1fr)}
+  .integral-head {grid-template-columns:1fr auto;gap:0 14px;padding:6px 14px 0}
+  .integral-brand h1 {font-size:21px}
+  .integral-mark {width:30px;height:30px;font-size:24px}
+  .integral-page #nav {grid-row:2;grid-column:1/-1;margin-top:3px}
+  .integral-page nav.tabs>:is(a,.on) {min-height:44px;font-size:13px}
+  .integral-page .foot {flex-direction:column}
+  .integral-page #plot {height:clamp(240px,65vw,330px)}
+  .integral-page .quiet,.input-aids #syms button,.input-aids #examples .chip,.graph-actions button,.input-aids summary {min-height:44px}
+  .integral-page .quiet {min-width:44px}
+  .integral-page .input-aids {padding-top:48px}
+  .input-aids details+details {border:0}
+  .input-aids details>summary {
+    position:absolute;top:0;left:0;width:33.333%;min-height:48px;
+    font-size:14px;gap:6px;justify-content:center;
+  }
+  .input-aids #examplePanel>summary {left:33.333%}
+  .input-aids .syntax-help>summary {left:66.666%}
+  .input-aids details[open]>summary {box-shadow:inset 0 -2px var(--plot-ink);color:var(--plot-ink)}
+  .input-aids details>summary:focus-visible {outline-offset:-4px}
+  .input-aids #syms,.input-aids #examples,.syntax-help p:first-of-type {padding-top:14px}
+  .integral-page .field-heading {margin:5px 0 0}
+  .integral-page .runbtn {margin-top:12px}
+  .enter-hint {display:none}
+  .integral-page .answer-line {margin:4px 0 14px}
+  .derivation summary {min-height:48px;padding-top:6px}
+  .integral-page .answer-card {padding-block:10px 14px}
+}
+@media (max-width:560px) {
+  body {padding: max(10px,env(safe-area-inset-top)) 10px max(24px,env(safe-area-inset-bottom))}
+  .integral-page {--inset:15px;--gutter:10px}
+  .integral-page #nav {width:calc(100% + 16px);margin-inline:-8px}
+  .integral-page #nav a,.integral-page #nav .on {font-size:13px}
+  .graph-actions {gap:5px}
+  .graph-actions button {padding-inline:8px}
+  .input-aids #syms {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .input-aids #syms .fn {font-size:14px}
+  .integral-page .graph-card {padding-block:12px 14px}
+  .integral-page #plot {margin-top:10px}
+  .integral-page #fx {font-size:17px}
+  .function-entry {gap:9px;padding-inline:12px}
+  .function-entry>span {font-size:18px}
+  .integral-page .panel-heading {flex-wrap:wrap;gap:5px 10px}
+}
+@media (max-width:374px) {
+  .integral-page nav:is(#nav,#nav2) {grid-template-columns:repeat(4, minmax(0,1fr))}
+  .integral-page .graph-actions {margin-left:auto}
+}
+@media (pointer:coarse) {
+  .enter-hint {display:none}
+  .input-aids #syms button,.input-aids #examples .chip,.integral-page .quiet,.graph-actions button {min-height:44px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <div class="masthead">
-  <div class="hero">
-    <h1 class="heroTitle">蒲瓜的计算器</h1>
-    <p class="heroSub">由 Deepseek 制作</p>
-  </div>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo" id="logo">∫</span>
-      <span class="brandName" id="tagline"></span>
+<div class="wrap integral-page">
+  <header class="integral-head">
+    <div class="integral-brand">
+      <span class="integral-mark" aria-hidden="true">∫</span>
+      <h1>积分</h1>
     </div>
-    <div class="skins" id="skins">
-      <button data-skin-set="glass">玻璃</button>
-      <button data-skin-set="light">极简</button>
-      <button data-skin-set="brutal">粗野</button>
-
-      <button data-skin-set="ark" class="on">方舟</button>
-
-      <button data-skin-set="neon">霓虹</button>
-
-      <button data-skin-set="mono">终端</button>
-    </div>
-  </header>
-  </div>
-
-  <nav class="tabs" id="nav" aria-label="页面切换"></nav>
-
-  <div class="workspace">
-  <div class="workspace-column">
-  <section class="card">
-    <div class="chead">
-      <span class="mtag">f</span>
-      <span class="note">输入函数：sin cos tan csc sec cot、asin acos atan、sinh cosh tanh、ln exp sqrt abs，以及 pi、e；可以写 2x 这种隐式乘法</span>
-      <div class="tools"><button id="fxClear">清空</button></div>
-    </div>
-    <input id="fx" class="fxin" value="sin(x)/x" autocomplete="off" spellcheck="false" inputmode="text">
-    <div class="syms" id="syms"></div>
-    <div class="chips" style="margin-top:10px" id="examples"></div>
-    <p class="geoinfo" id="fxinfo"></p>
-  </section>
-
-  <section class="card">
-    <div class="chead"><span class="rtitle" id="opsTitle">运算</span><div class="tools"><button id="copy" disabled>复制结果</button></div></div>
-    <div id="opsArea"></div>
-    <p class="geoinfo" id="ophint"></p>
-    <button class="runbtn" id="calcBtn">计 算</button>
-  </section>
-  </div>
-  <div class="workspace-column">
-  <section class="card">
-    <div class="chead"><span class="rtitle">结果与化简过程</span></div>
-    <div id="out" aria-live="polite"></div>
-  </section>
-
-  <section class="card">
-    <div class="chead">
-      <span class="rtitle">函数图像</span>
-      <div class="tools">
-        <button id="plotFit">自动取景</button>
-        <button id="plotA">以 a 为中心</button>
-        <button id="plotDeriv">导数曲线</button>
+    <nav class="tabs" id="nav" aria-label="页面切换"></nav>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">方舟</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">方舟</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
       </div>
+    </details>
+  </header>
+
+  <main class="integral-workspace">
+    <div class="entry-column">
+      <section class="card integrate-form" aria-label="积分设置">
+        <div id="opsArea">
+          <div class="mode-options" role="group" aria-label="积分类型">
+            <button class="chip on" data-op="integ" aria-pressed="true">不定积分</button>
+            <button class="chip" data-op="defint" aria-pressed="false">定积分</button>
+          </div>
+          <div class="field-heading">
+            <label for="fx">被积函数</label>
+            <button class="quiet" id="fxClear">清空</button>
+          </div>
+          <div class="function-entry">
+            <span aria-hidden="true">f(x) =</span>
+            <input id="fx" class="fxin" value="x*cos(x)" autocomplete="off" spellcheck="false"
+                   autocapitalize="off" aria-describedby="fxinfo" enterkeyhint="go" placeholder="例如 x*cos(x)">
+          </div>
+          <p id="fxinfo" aria-live="polite"></p>
+          <div class="calc-params" id="intervalParams" hidden>
+            <div class="bound">
+              <label for="intA">下限</label>
+              <input id="intA" value="0" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="intAError ophint">
+              <span id="intAError" class="field-error" role="alert"></span>
+            </div>
+            <div class="bound">
+              <label for="intB">上限</label>
+              <input id="intB" value="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="intBError ophint">
+              <span id="intBError" class="field-error" role="alert"></span>
+            </div>
+            <p id="ophint"></p>
+          </div>
+        </div>
+        <button class="runbtn" id="calcBtn">计算<span class="enter-hint" aria-hidden="true">Enter ↵</span></button>
+      </section>
+
+      <section class="card input-aids" aria-label="输入辅助">
+        <details id="keyPanel">
+          <summary>数学键盘</summary>
+          <div class="syms" id="syms"></div>
+        </details>
+        <details id="examplePanel">
+          <summary>函数示例</summary>
+          <div class="chips" id="examples"></div>
+        </details>
+        <details class="syntax-help">
+          <summary>输入说明</summary>
+          <p>可以写 2x、x^2、pi 和 e。括号用于分组，例如 1/(1+x^2)。</p>
+          <p>支持 sin cos tan csc sec cot、asin acos atan、sinh cosh tanh、ln exp sqrt abs。三角函数使用弧度。</p>
+        </details>
+      </section>
     </div>
-    <canvas id="plot" class="geo"></canvas>
-    <p class="geoinfo" id="plotinfo"></p>
-  </section>
-  </div>
-  </div>
 
-  <nav class="tabs" id="nav2" aria-label="页面切换"></nav>
+    <div class="output-column">
+      <section class="card answer-card" aria-labelledby="answerTitle">
+        <div class="panel-heading">
+          <h2 id="answerTitle">原函数</h2>
+          <button id="copy" class="quiet" aria-live="polite" disabled>复制结果</button>
+        </div>
+        <div id="out" aria-live="polite" aria-atomic="true"></div>
+      </section>
+      <section class="card graph-card" aria-labelledby="graphTitle">
+        <div class="panel-heading">
+          <h2 id="graphTitle">函数图像</h2>
+          <div class="graph-actions">
+            <button id="plotDeriv" aria-pressed="false">导数曲线</button>
+            <button id="plotFit">自动取景</button>
+          </div>
+        </div>
+        <canvas id="plot" class="geo" role="img" aria-label="被积函数的图像"></canvas>
+        <div class="geoinfo" id="plotinfo"></div>
+      </section>
+    </div>
+  </main>
 
-  <p class="foot">计算全部在本机完成，不上传计算内容；页脚计数器只统计页面访问量。<br>极限用直接代入 → 洛必达 → 数值逼近的顺序判定，并如实给出判定过程。</p>
+  <nav class="tabs" id="nav2" aria-label="页尾导航"></nav>
+  <footer class="foot">
+    <span>蒲瓜的计算器 · 由 Deepseek 制作</span>
+    <span>计算在本机完成，页脚计数器只统计访问量。</span>
+  </footer>
 </div>
 
 <script>
@@ -1877,9 +2279,8 @@ function intExpr(n, v, depth, steps) {
       if (!r) return null;
       parts.push(r);
     }
-    const result = integralStep(steps, "利用积分的线性性质拆成逐项积分", node, simplifySum(parts), v);
     if (steps) steps.push(...terms);
-    return result;
+    return integralStep(steps, "逐项积分后相加", node, simplifySum(parts), v);
   }
   if (node.t === "mul") {
     const fs = flattenProd(node);
@@ -1897,9 +2298,8 @@ function intExpr(n, v, depth, steps) {
       const terms = steps ? [] : null;
       const inner = intExpr(rest.length === 1 ? rest[0] : buildMulList(rest), v, depth + 1, terms);
       if (inner) {
-        const result = integralStep(steps, "提取常数因子", node, makeProd([num(c), inner]), v);
         if (steps) steps.push(...terms);
-        return result;
+        return integralStep(steps, "提取常数因子", node, makeProd([num(c), inner]), v);
       }
     }
     if (rest.length === 1) return intTerm(rest[0], v, depth + 1, steps);
@@ -1920,9 +2320,8 @@ function intTerm(node, v, depth, steps) {
     const terms = steps ? [] : null;
     const inner = intTerm(n.a, v, depth + 1, terms);
     if (!inner) return null;
-    const result = step("提出负号", makeProd([num(ri(-1)), inner]));
     if (steps) steps.push(...terms);
-    return result;
+    return step("提出负号", makeProd([num(ri(-1)), inner]));
   }
   // 常数系数外提（含 neg 以外的隐式系数）
   {
@@ -1931,9 +2330,8 @@ function intTerm(node, v, depth, steps) {
       const terms = steps ? [] : null;
       const inner = intTerm(base, v, depth + 1, terms);
       if (inner) {
-        const result = step("提取常数因子", makeProd([num(c), inner]));
         if (steps) steps.push(...terms);
-        return result;
+        return step("提取常数因子", makeProd([num(c), inner]));
       }
     }
   }
@@ -1984,7 +2382,8 @@ function intTerm(node, v, depth, steps) {
     const u = simplify({ t: "add", a: makeProd([num(lin.a), variable(v)]), b: num(lin.b) });
     const r = antiderivFn(n.name, u);
     if (!r) return null;
-    return step(lin.a.isOne && lin.b.isZero ? "基本积分公式" : "线性换元",
+    if (lin.a.isOne && lin.b.isZero) return step("基本积分公式", r);
+    return step("线性换元",
       lin.a.isOne ? r : makeProd([num(lin.a.inv()), r]),
       steps && "令 u = " + fmt(u, 0, true) + "，du = (" + formatRat(lin.a, true) + ") d" + v + "。");
   }
@@ -2199,21 +2598,37 @@ function intByParts(A, B, v, depth, steps, input) {
     if (classifyForParts(u, v) !== "poly") continue;
     if (classifyForParts(dv, v) !== "elementary") continue;
     const terms = steps ? [] : null;
-    const V = intTerm(dv, v, depth + 1, terms);
+    // v 的原函数直接写在选取 u、dv 之后，剩余积分单独记录。
+    const V = intTerm(dv, v, depth + 1, null);
     if (!V) continue;
     const du = deriv(u, v);
     if (isZeroNode(du)) continue;
-    const rest = intExpr({ t: "mul", a: simplify(V), b: du }, v, depth + 1, terms);
+    const integrand = { t: "mul", a: simplify(V), b: du };
+    const rest = intExpr(integrand, v, depth + 1, terms);
     if (!rest) continue;
     const result = simplify({
       t: "add",
       a: { t: "mul", a: u, b: simplify(V) },
       b: { t: "neg", a: rest },
     });
-    integralStep(steps, "分部积分", input, result, v, steps &&
-      "取 u = " + fmt(u, 0, true) + "，dv = (" + fmt(dv, 0, true) + ") d" + v + "，得到 du = (" +
-      fmt(du, 0, true) + ") d" + v + "、v = " + fmt(simplify(V), 0, true) + "。代入 ∫u dv = uv − ∫v du。");
-    if (steps) steps.push(...terms);
+    if (steps) {
+      const text = expr => fmt(simplify(expr), 0, true);
+      const differential = "d" + v;
+      const duText = isOneNode(du) ? differential : "(" + text(du) + ") " + differential;
+      const integral = expr => "∫(" + text(expr) + ") " + differential;
+      const equation = (a, b) => a + ((a + b).includes("…") ? " ≈ " : " = ") + b;
+      steps.push({
+        rule: "分部积分",
+        detail: "取 u = " + text(u) + "，dv = " + text(dv) + " " + differential + "，则 du = " + duText + "。",
+        equation: "v = " + equation(integral(dv), text(V)),
+      }, {
+        rule: "代入分部积分公式",
+        detail: "∫u dv = uv − ∫v du",
+        equation: equation(integral(input), text(makeProd([u, V])) + " − " + integral(integrand)),
+      }, ...terms);
+      integralStep(steps, "合并结果", input, result, v);
+      steps[steps.length - 1].method = "分部积分";
+    }
     return result;
   }
   return null;
@@ -2868,6 +3283,7 @@ var Calc = {
   "use strict";
   var C = Calc;
   var PAGE_ID = "integral";
+  var isIntegral = PAGE_ID === "integral";
 
   /* ---------- 页面与导航配置（三页共用） ---------- */
   var PAGES = {
@@ -2883,12 +3299,7 @@ var Calc = {
         { label: "导数", ops: ["d1", "d2"] },
         { label: "泰勒展开", ops: ["taylor"] }
       ] },
-    integral: { title: "积分", logo: "∫", tagline: "原函数 · 定积分 · 面积", opsTitle: "积分运算",
-      needs: ["fromto"],
-      groups: [
-        { label: "不定积分", ops: ["integ"] },
-        { label: "定积分", ops: ["defint"] }
-      ] }
+    integral: { title: "积分", groups: [{ ops: ["integ", "defint"] }] }
   };
   var NAV = [
     { id: "home", label: "首页", href: "index.html" },
@@ -2909,8 +3320,8 @@ var Calc = {
     d1:        { label: "一阶导 f′", hint: "求一阶导数 f′(x)，并给出 x = a 处的取值与切线斜率。" },
     d2:        { label: "二阶导 f″", hint: "求二阶导数 f″(x)。" },
     taylor:    { label: "泰勒展开", hint: "在 x = a 处按指定阶数做泰勒展开（阶数默认 5）。" },
-    integ:     { label: "不定积分 ∫f dx", hint: "求原函数（+ C）；找不到初等原函数会如实说明。" },
-    defint:    { label: "定积分", hint: "在「从 … 到 …」区间上求定积分；优先精确值，否则数值积分。上下限可以写 inf / -inf，算无穷区间的反常积分（如 0 到 inf）。" }
+    integ:     { label: "不定积分", hint: "" },
+    defint:    { label: "定积分", hint: "上下限支持 1/3、pi/2、inf 和 -inf。" }
   };
 
   function el(id){ return document.getElementById(id); }
@@ -2921,7 +3332,7 @@ var Calc = {
     var h = "";
     NAV.forEach(function(n){
       h += (n.id === PAGE_ID)
-        ? '<span class="on">' + n.label + '<span class="tag">当前</span></span>'
+        ? '<span class="on" aria-current="page">' + n.label + '<span class="tag">当前</span></span>'
         : '<a href="' + n.href + '">' + n.label + "</a>";
     });
     return h;
@@ -2931,6 +3342,7 @@ var Calc = {
     document.title = p.title + " · 蒲瓜的计算器";
     el("nav").innerHTML = navHTML();
     el("nav2").innerHTML = navHTML();
+    if (isIntegral) return;
     el("logo").textContent = p.logo;
     el("tagline").textContent = p.tagline;
     el("opsTitle").textContent = p.opsTitle;
@@ -2941,10 +3353,6 @@ var Calc = {
     }
     if (p.needs.indexOf("order") >= 0){
       h += '<div class="chips calc-params" id="orderParams" hidden><label class="kbox">泰勒阶数 <input id="order" value="5" autocomplete="off"></label></div>';
-    }
-    if (p.needs.indexOf("fromto") >= 0){
-      h += '<div class="chips calc-params" id="intervalParams" hidden><label class="kbox">从 <input id="intA" value="0" autocomplete="off"></label>' +
-           '<label class="kbox">到 <input id="intB" value="1" autocomplete="off"></label></div>';
     }
     p.groups.forEach(function(g, gi){
       if (g.label) h += '<div class="glabel">' + g.label + "</div>";
@@ -2966,10 +3374,12 @@ var Calc = {
     if (x === Infinity) return "+∞";
     if (x === -Infinity) return "−∞";
     if (typeof x !== "number" || isNaN(x)) return "不存在";
-    if (Math.abs(x) < 1e-12) x = 0;
     var d = digits === undefined ? 8 : digits;
-    var s = (x === 0 || (Math.abs(x) >= 1e-4 && Math.abs(x) < 1e7)) ? x.toFixed(Math.min(d, 10)) : x.toExponential(6);
-    if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    var s = (x === 0 || (Math.abs(x) >= 1e-4 && Math.abs(x) < 1e7)) ? x.toFixed(Math.min(d, 10)) : x.toExponential(d);
+    // 只去掉尾数的小数零，保留 1.2345678912e-10 的完整指数。
+    var pieces = s.split("e");
+    if (pieces[0].indexOf(".") >= 0) pieces[0] = pieces[0].replace(/0+$/, "").replace(/\.$/, "");
+    s = pieces.join("e");
     if (s === "-0") s = "0";
     return s.replace("-", "−");
   }
@@ -3010,7 +3420,9 @@ var Calc = {
   }
   function preview(){
     var c = current();
-    if (c.err){ el("fxinfo").innerHTML = '<span style="color:var(--danger)">' + c.err + "</span>"; return null; }
+    if (isIntegral) return previewIntegral(c);
+    if (c.err){ el("fxinfo").textContent = c.err; el("fxinfo").classList.add("msgerr"); return null; }
+    el("fxinfo").classList.remove("msgerr");
     el("fxinfo").innerHTML = "识别为：<b>" + pretty(C.str(c.node)) + "</b>";
     return c.node;
   }
@@ -3023,6 +3435,8 @@ var Calc = {
   function clearResult(){
     var hadOverlay = !!(PLOT.overlay || PLOT.label);
     lastReport = "";
+    clearTimeout(copyTimer);
+    el("copy").textContent = "复制结果";
     if (el("out").childNodes.length) show("");
     PLOT.overlay = null;
     PLOT.label = "";
@@ -3054,11 +3468,11 @@ var Calc = {
     if (raw === "") raw = "0";
     if (/^(inf|infinity|\+inf|\+∞|∞)$/i.test(raw)) return { a: "inf", num: Infinity, text: "+∞" };
     if (/^(-inf|-infinity|-∞)$/i.test(raw)) return { a: "-inf", num: -Infinity, text: "−∞" };
-    var v = num(raw);
-    if (!isNaN(v)) return { a: v, num: v, text: fmt(v, 8) };
+    var v = Number(raw);
+    if (Number.isFinite(v) && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) return { a: v, num: v, text: String(v) };
     try {
-      if (/x/.test(raw)) throw new Error("含 x");
-      var vv = C.evalAt(C.parse(raw.replace(/π/g, "pi")), 0);
+      if (/\bx\b/.test(raw)) throw new Error("含 x");
+      var vv = C.evalAt(C.parse(raw.replace(/π/g, "pi")), NaN);
       if (typeof vv === "number" && isFinite(vv)) return { a: raw.replace(/π/g, "pi"), num: vv, text: pretty(raw.replace(/π/g, "pi")) };
       throw new Error("算不出有限值");
     } catch (e){
@@ -3166,52 +3580,232 @@ var Calc = {
     lastReport = "泰勒展开：" + t.text;
   }
 
-  /* ---------- 积分 ---------- */
-  function runInteg(){
-    var node = preview(); if (!node) return;
-    var r = C.integrate(node, "x", { explain: true });
-    var h = boxHTML("f(x)", pretty(r.inputText || C.str(node)));
-    if (r.ok){
-      h += boxHTML("原函数 ∫f(x)dx", pretty(r.displayText));
-      h += '<div class="calclab integ-label">求解过程</div><ol class="steps integ-steps">';
-      r.steps.forEach(function(step){
-        h += "<li><strong>" + step.rule + "</strong>" +
-          (step.detail ? "<div>" + step.detail + "</div>" : "") +
-          '<div class="integ-equation">' + pretty(step.equation) + "</div></li>";
+  /* 积分页专用交互，由 build-calculus.mjs 内联到共享页面脚本。 */
+  function initIntegralControls(){
+    var appearance = el("appearance");
+    var trigger = appearance.querySelector("summary");
+    function closeAppearance(){
+      appearance.open = false;
+      trigger.focus({preventScroll:true});
+    }
+    el("skins").addEventListener("click", function(e){
+      if (e.target.closest("button")) closeAppearance();
+    });
+    document.addEventListener("keydown", function(e){
+      if (e.key === "Escape" && appearance.open) closeAppearance();
+    });
+    function dismissOutside(e){
+      if (!appearance.contains(e.target)) appearance.open = false;
+    }
+    document.addEventListener("click", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+
+    var desktop = window.matchMedia("(min-width:851px)");
+    function arrangeTools(){
+      document.querySelectorAll(".input-aids details").forEach(function(panel){
+        if (desktop.matches) panel.removeAttribute("name");
+        else panel.setAttribute("name", "input-aids");
       });
-      h += "<li>加上任意积分常数 C。</li></ol>";
-    } else {
-      h += '<p class="res">这个函数<b>找不到初等原函数</b>（' + (r.reason || "不在支持表内") + "）。<br>定积分仍然可以用数值方法算，去「积分」页的定积分试试。</p>";
+      el("keyPanel").open = desktop.matches;
+      el("examplePanel").open = desktop.matches;
+    }
+    arrangeTools();
+    desktop.addEventListener("change", arrangeTools);
+  }
+
+  function escapeIntegralText(value){
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // 只把完整的简单指数排成上标，保留嵌套表达式的分组。
+  function mathHTML(value){
+    var html = escapeIntegralText(value)
+      .replace(/\bpi\b/g, "π")
+      .replace(/\babs\(([^()]+)\)/g, "|$1|");
+    // 连续幂保留 ^，避免把 x^2^3 误排成 x 的 23 次方。
+    if (!/\^\s*(?:-?[\d.]+|x|\([^()]*\))\s*\^/.test(html)) {
+      html = html.replace(/\bexp\(([^()]+)\)/g, "e<sup>$1</sup>")
+        .replace(/\^\(([^()]*)\)/g, "<sup>$1</sup>")
+        .replace(/\^(-?\d+(?:\.\d+)?|x)\b/g, "<sup>$1</sup>");
+    }
+    return html
+      .replace(/\bsqrt\(/g, "√(")
+      .replace(/\b([xCeuv])\b/g, "<i>$1</i>")
+      .replace(/\s*\*\s*/g, " · ")
+      .replace(/-/g, "−");
+  }
+
+  function boundedIntegral(lower, upper){
+    function bound(s){
+      if (/^\+?(inf(inity)?|∞)$/i.test(s)) return "+∞";
+      if (/^-(inf(inity)?|∞)$/i.test(s)) return "−∞";
+      return mathHTML(s);
+    }
+    return '<span class="bounded">∫<span class="bounds"><sub>' + bound(lower) +
+      "</sub><sup>" + bound(upper) + "</sup></span></span>";
+  }
+
+  function previewIntegral(c){
+    var info = el("fxinfo");
+    info.classList.toggle("field-error", !!c.err);
+    el("fx").setAttribute("aria-invalid", String(!!c.err));
+    if (c.err){
+      info.textContent = el("fx").value.trim() ? c.err : "请输入函数，例如 x*cos(x)。";
+      return null;
+    }
+    var symbol = S.op === "defint"
+      ? boundedIntegral(el("intA").value.trim() || "a", el("intB").value.trim() || "b") : "∫";
+    info.innerHTML = '<span class="math">' + symbol + " " + mathHTML(c.src.trim()) + " d<i>x</i></span>";
+    return c.node;
+  }
+
+  function resetBoundError(field){
+    field.removeAttribute("aria-invalid");
+    el(field.id + "Error").textContent = "";
+  }
+  function clearBoundErrors(){
+    resetBoundError(el("intA"));
+    resetBoundError(el("intB"));
+  }
+  function checkBound(field, point){
+    resetBoundError(field);
+    if (!point.bad && field.value.trim()) return true;
+    field.setAttribute("aria-invalid", "true");
+    el(field.id + "Error").textContent = field.value.trim()
+      ? "请输入常数表达式或无穷大，例如 pi/2。"
+      : "请填写积分" + (field.id === "intA" ? "下限" : "上限") + "。";
+    return false;
+  }
+
+  function calculateIntegral(op){
+    var node = preview();
+    if (!node) { el("fx").focus(); return; }
+    try {
+      if (op === "integ") runInteg(node);
+      else runDefint(node);
+    } catch (err){
+      show('<p class="msgerr">' + escapeIntegralText(err.message || "积分计算失败，请检查函数和积分区间。") + "</p>");
+    }
+    if (el("out").childElementCount && window.matchMedia("(max-width:850px)").matches){
+      var panel = el("out").closest("section");
+      if (panel.getBoundingClientRect().bottom > window.innerHeight) {
+        panel.scrollIntoView({block:"nearest",behavior:"instant"});
+      }
+    }
+  }
+
+  function runInteg(node){
+    var r = C.integrate(node, "x", {explain:true});
+    if (!r.ok){
+      show('<p class="msgerr">当前积分规则无法求出这个函数的初等原函数。若只需要区间上的积分值，请选择「定积分」并填写上下限。</p>');
+      return;
+    }
+    var sign = r.displayText.includes("…") ? " ≈ " : " = ";
+    var h = '<div class="answer-line math"><span class="lhs"><i>F</i>(<i>x</i>)' +
+      sign + "</span>" + mathHTML(r.displayText) + "</div>";
+    lastReport = "∫(" + el("fx").value.trim() + ") dx" + sign + r.displayText;
+    if (!r.steps.length) { show(h); return; }
+    var last = r.steps[r.steps.length - 1];
+    var method = last.method || last.rule;
+    var combine = !!last.method;
+    var count = r.steps.length + (combine ? 0 : 1);
+    h += '<details class="derivation"><summary><span class="method">' + escapeIntegralText(method) +
+      '</span><span class="step-count"><span class="more">查看推导 · ' + count +
+      ' 步</span><span class="less">收起推导</span></span></summary><ol class="steps integ-steps">';
+    r.steps.forEach(function(step){
+      var finish = combine && step === last;
+      h += "<li><strong>" + escapeIntegralText(step.rule) + (finish ? "并加上积分常数" : "") + "</strong>" +
+        (step.detail ? "<div>" + mathHTML(step.detail) + "</div>" : "") +
+        '<div class="integ-equation math">' + mathHTML(step.equation + (finish ? " + C" : "")) + "</div></li>";
+    });
+    if (!combine) h += "<li>加上任意积分常数 <i>C</i>。</li>";
+    show(h + "</ol></details>");
+  }
+
+  function runDefint(node){
+    var pa = readPoint(el("intA"), "积分下限");
+    var pb = readPoint(el("intB"), "积分上限");
+    var validA = checkBound(el("intA"), pa);
+    var validB = checkBound(el("intB"), pb);
+    if (!validA || !validB){
+      el(validA ? "intB" : "intA").focus();
+      return;
+    }
+    var r = C.definiteIntegral(node, pa.a, pb.a);
+    var exact = r.exact && Array.from(r.exact.matchAll(/\/(\d+)\b/g)).every(function(match){
+      return Number(match[1]) <= 10000;
+    });
+    var value = r.divergent ? "发散" : exact ? r.exact : fmt(r.numeric, 10);
+    var sign = r.divergent ? "　" : exact ? " = " : " ≈ ";
+    var interval = boundedIntegral(pa.text, pb.text);
+    var h = '<div class="answer-line math"><span class="lhs">' + interval +
+      " <i>f</i>(<i>x</i>) d<i>x</i>" + sign + "</span>" + mathHTML(value) + "</div>";
+    if (r.note) h += '<p class="answer-note">' + escapeIntegralText(r.note) + "</p>";
+    if (exact && !r.divergent && r.exact !== r.approxText) {
+      h += '<p class="answer-note">数值核对　' + escapeIntegralText(r.approxText) + "</p>";
     }
     show(h);
-    lastReport = r.ok ? "∫f(x)dx = " + r.displayText : "∫f(x)dx：找不到初等原函数";
+    lastReport = "∫[" + pa.text + ", " + pb.text + "] (" + el("fx").value.trim() + ") dx" + sign + value;
+
+    var a = pa.num, b = pb.num;
+    if (!r.divergent){
+      PLOT.overlay = {type:"area", a:a, b:b};
+      PLOT.label = isFinite(a) && isFinite(b) ? "阴影标出积分区间" : "阴影仅展示当前范围内的积分区间";
+    }
+    fitIntegralInterval(a, b);
   }
-  function runDefint(){
-    var node = preview(); if (!node) return;
-    var pa = readPoint(el("intA"), "积分下限"), pb = readPoint(el("intB"), "积分上限");
-    if (pa.bad || pb.bad){ show('<p class="msgerr">' + (pa.bad || pb.bad) + "</p>"); return; }
-    var r = C.definiteIntegral(node, pa.a, pb.a);
-    var an = pa.num, bn = pb.num;
-    var h = boxHTML("积分区间", "从 " + pa.text + " 到 " + pb.text);
-    var shown = r.exact ? pretty(r.exact) : (r.divergent ? "发散" : fmt(r.numeric));
-    var kind = r.exact ? "　（精确值）"
-      : r.divergent ? "　（广义积分发散）"
-      : r.improper ? "　（瑕积分·收敛，数值结果）"
-      : "　（数值积分）";
-    h += '<p class="res">∫<sub>' + pa.text + "</sub><sup>" + pb.text + "</sup> f(x) dx = <b class=\"bigval\">" + shown + "</b>" + kind + "</p>";
-    if (r.note) h += '<p class="res" style="color:var(--fg-dim)">' + r.note + "</p>";
-    if (r.exact) h += '<p class="res">数值核对：' + r.approxText + "</p>";
-    show(h);
-    lastReport = "∫ from " + pa.a + " to " + pb.a + " = " + (r.exact || (r.divergent ? "发散" : r.numeric));
-    PLOT.overlay = { type: "area", a: an, b: bn, node: node };
-    PLOT.label = "阴影面积 = " + (r.exact ? pretty(r.exact) : (r.divergent ? "发散" : fmt(r.numeric)));
-    /* 无穷区间画不出阴影，取有限的一段当示意窗口 */
-    var anP = isFinite(an) ? an : (isFinite(bn) ? bn - 8 : -8);
-    var bnP = isFinite(bn) ? bn : (isFinite(an) ? an + 8 : 8);
-    var lo = Math.min(anP, bnP), hi = Math.max(anP, bnP), pad = Math.max((hi - lo) * 0.8, 1);
-    PLOT.xmin = lo - pad; PLOT.xmax = hi + pad;
+
+  function fitIntegralInterval(a, b){
+    var left = isFinite(a) ? a : (isFinite(b) ? b : 0) + Math.sign(a) * 8;
+    var right = isFinite(b) ? b : (isFinite(a) ? a : 0) + Math.sign(b) * 8;
+    var pad = Math.max(Math.abs(right - left) * 0.25, 1);
+    PLOT.xmin = Math.min(left, right) - pad;
+    PLOT.xmax = Math.max(left, right) + pad;
     autoY();
     plotDraw();
+  }
+
+  function drawIntegralTicks(g, w, height, X, Y, stepX, stepY){
+    var xAxis = Math.min(height - 24, Math.max(16, Y(0)));
+    var yAxis = Math.min(w - 16, Math.max(36, X(0)));
+    g.save();
+    g.font = '12px "Segoe UI", sans-serif';
+    g.textAlign = "center";
+    var firstX = Math.ceil(PLOT.xmin / stepX), previousRight = 0;
+    for (var i = 0; i <= 10; i++){
+      var x = (firstX + i) * stepX;
+      if (x > PLOT.xmax) break;
+      var label = fmt(x, 4);
+      var half = g.measureText(label).width / 2 + 3;
+      var px = X(x);
+      if (px < previousRight + half || px >= w - half || Math.abs(px - yAxis) < half + 8) continue;
+      var curveY = PLOT.node ? Y(safeEval(PLOT.node, x)) : NaN;
+      var offset = xAxis > 22 && curveY > xAxis && curveY < xAxis + 23 ? -8 : 16;
+      g.fillText(label, px, xAxis + offset);
+      previousRight = px + half;
+    }
+    g.textAlign = "right";
+    var firstY = Math.ceil(PLOT.ymin / stepY);
+    for (var j = 0; j <= 7; j++){
+      var y = (firstY + j) * stepY;
+      if (y > PLOT.ymax) break;
+      if (Math.abs(Y(y) - xAxis) > 16) g.fillText(fmt(y, 4), yAxis - 8, Y(y) + 4);
+    }
+    if (X(0) === yAxis && Y(0) === xAxis) g.fillText("0", yAxis - 7, xAxis + 16);
+    g.restore();
+  }
+
+  function updateIntegralLegend(){
+    var info = el("plotinfo");
+    var description = PLOT.node ? "f(x) = " + el("fx").value.trim() : "";
+    info.innerHTML = description
+      ? '<span class="line-key"><span class="math">' + mathHTML(description) + "</span></span>" : "";
+    if (PLOT.showDeriv && PLOT.node){
+      info.innerHTML += '<span class="line-key derivative"><span class="math">f′(<i>x</i>)</span></span>';
+      description += " 和导数曲线";
+    }
+    if (PLOT.label) info.innerHTML += "<span>" + escapeIntegralText(PLOT.label) + "</span>";
+    el("plot").setAttribute("aria-label", description || "等待输入有效函数");
   }
 
   /* ---------- 画图 ---------- */
@@ -3225,10 +3819,14 @@ var Calc = {
       v = safeEval(PLOT.node, x);
       if (isFinite(v)){ if (v < lo) lo = v; if (v > hi) hi = v; }
     }
-    if (!isFinite(lo) || !isFinite(hi) || lo === hi){ PLOT.ymin = -3; PLOT.ymax = 3; return; }
-    var span = hi - lo, mid = (hi + lo) / 2;
+    if (isIntegral && isFinite(lo) && isFinite(hi) && (lo === hi || PLOT.overlay || PLOT.showDeriv)){
+      lo = Math.min(0, lo);
+      hi = Math.max(0, hi);
+    }
+    if (!isFinite(hi - lo) || lo === hi){ PLOT.ymin = -3; PLOT.ymax = 3; return; }
+    var span = hi - lo, mid = lo + span / 2;
     if (span < 1e-6) span = 2;
-    span = Math.min(span, 60);
+    if (!isIntegral) span = Math.min(span, 60);
     PLOT.ymin = mid - span * 0.7;
     PLOT.ymax = mid + span * 0.7;
   }
@@ -3241,20 +3839,21 @@ var Calc = {
     var w = cv.clientWidth || 600, hgt = cv.clientHeight || 290, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hgt * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); }
     var g = cv.getContext("2d");
-    var cs = getComputedStyle(document.documentElement);
+    var cs = getComputedStyle(cv);
     var dim = (cs.getPropertyValue("--fg-dim") || "").trim() || "#888";
     var accent = (cs.getPropertyValue("--accent-line") || "").trim() || "#0a84ff";
+    if (isIntegral) accent = cs.getPropertyValue("--plot-ink").trim() || accent;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, hgt);
-    var pad = 6;
+    var pad = isIntegral ? 14 : 6;
     var X = function(x){ return pad + (x - PLOT.xmin) / (PLOT.xmax - PLOT.xmin) * (w - pad * 2); };
     var Y = function(y){ return hgt - pad - (y - PLOT.ymin) / (PLOT.ymax - PLOT.ymin) * (hgt - pad * 2); };
 
     g.save();
     g.strokeStyle = dim; g.globalAlpha = 0.18; g.lineWidth = 1;
     var stepX = niceStep((PLOT.xmax - PLOT.xmin) / 8), stepY = niceStep((PLOT.ymax - PLOT.ymin) / 5), t;
-    for (t = Math.ceil(PLOT.xmin / stepX) * stepX; t <= PLOT.xmax; t += stepX){ g.beginPath(); g.moveTo(X(t), pad); g.lineTo(X(t), hgt - pad); g.stroke(); }
-    for (t = Math.ceil(PLOT.ymin / stepY) * stepY; t <= PLOT.ymax; t += stepY){ g.beginPath(); g.moveTo(pad, Y(t)); g.lineTo(w - pad, Y(t)); g.stroke(); }
+    for (t = Math.ceil(PLOT.xmin / stepX) * stepX; t <= PLOT.xmax && t + stepX > t; t += stepX){ g.beginPath(); g.moveTo(X(t), pad); g.lineTo(X(t), hgt - pad); g.stroke(); }
+    for (t = Math.ceil(PLOT.ymin / stepY) * stepY; t <= PLOT.ymax && t + stepY > t; t += stepY){ g.beginPath(); g.moveTo(pad, Y(t)); g.lineTo(w - pad, Y(t)); g.stroke(); }
     g.restore();
 
     g.save();
@@ -3262,12 +3861,17 @@ var Calc = {
     if (PLOT.ymin <= 0 && PLOT.ymax >= 0){ g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(w - pad, Y(0)); g.stroke(); }
     if (PLOT.xmin <= 0 && PLOT.xmax >= 0){ g.beginPath(); g.moveTo(X(0), pad); g.lineTo(X(0), hgt - pad); g.stroke(); }
     g.globalAlpha = 1; g.fillStyle = dim; g.font = "11px system-ui,sans-serif";
-    g.fillText("x", w - pad - 12, Y(0) - 6);
-    g.fillText("y", X(0) + 6, pad + 12);
+    if (isIntegral) drawIntegralTicks(g, w, hgt, X, Y, stepX, stepY);
+    else {
+      g.fillText("x", w - pad - 12, Y(0) - 6);
+      g.fillText("y", X(0) + 6, pad + 12);
+    }
     g.restore();
 
     if (PLOT.overlay && PLOT.overlay.type === "area" && PLOT.node){
-      var a = Math.min(PLOT.overlay.a, PLOT.overlay.b), b = Math.max(PLOT.overlay.a, PLOT.overlay.b);
+      var a = Math.max(PLOT.xmin, Math.min(PLOT.overlay.a, PLOT.overlay.b));
+      var b = Math.min(PLOT.xmax, Math.max(PLOT.overlay.a, PLOT.overlay.b));
+      if (b < a) b = a;
       g.save(); g.globalAlpha = 0.22; g.fillStyle = accent;
       g.beginPath(); g.moveTo(X(a), Y(0));
       var i2, x2, v2, first = true;
@@ -3300,7 +3904,9 @@ var Calc = {
       try { dn = C.deriv(PLOT.node); } catch (e){ dn = null; }
       if (dn){
         g.save();
-        g.strokeStyle = "#f06595"; g.lineWidth = 2; g.lineJoin = "round";
+        g.strokeStyle = isIntegral ? cs.getPropertyValue("--curve-alt").trim() : "#f06595";
+        if (isIntegral) g.setLineDash([6, 5]);
+        g.lineWidth = 2; g.lineJoin = "round";
         g.beginPath();
         var st2 = false, i4, x4, v4, qx, qy, span2 = PLOT.ymax - PLOT.ymin;
         for (i4 = 0; i4 <= 900; i4++){
@@ -3336,19 +3942,29 @@ var Calc = {
       g.restore();
     }
 
+    if (isIntegral) { updateIntegralLegend(); return; }
     el("plotinfo").innerHTML = (PLOT.label || "算完之后，这里会标出极限点 / 切线 / 面积。")
       + (PLOT.showDeriv ? '<br><span style="color:#f06595">粉色曲线是 f′(x)</span>' : "");
   }
 
   /* ---------- 运算选择：先选，再按「计算」 ---------- */
   function selectOp(op){
-    if (S.op !== op && clearResult()) plotDraw();
+    if (S.op !== op) {
+      if (isIntegral) updateFunction(true);
+      else if (clearResult()) plotDraw();
+    }
     S.op = op;
     if (el("pointParams")) el("pointParams").hidden = op === "limPosInf" || op === "limNegInf";
     if (el("orderParams")) el("orderParams").hidden = op !== "taylor";
-    if (el("intervalParams")) el("intervalParams").hidden = op !== "defint";
+    if (isIntegral) {
+      el("intervalParams").hidden = op !== "defint";
+      el("answerTitle").textContent = op === "integ" ? "原函数" : "定积分结果";
+      if (op !== "defint") clearBoundErrors();
+      preview();
+    }
     Array.prototype.forEach.call(document.querySelectorAll("[data-op]"), function(x){
       x.classList.toggle("on", x.getAttribute("data-op") === op);
+      x.setAttribute("aria-pressed", String(x.classList.contains("on")));
     });
     var info = OPDEF[op];
     el("ophint").textContent = info ? info.hint : "";
@@ -3364,8 +3980,7 @@ var Calc = {
     else if (op === "d1") runDeriv(1);
     else if (op === "d2") runDeriv(2);
     else if (op === "taylor") runTaylor();
-    else if (op === "integ") runInteg();
-    else if (op === "defint") runDefint();
+    else if (isIntegral) calculateIntegral(op);
     if (hadOverlay && !PLOT.overlay && !PLOT.label) plotDraw();
   }
   // 事件委托：运算按钮是 renderChrome() 之后才注入的，
@@ -3420,6 +4035,7 @@ var Calc = {
     { src: "ln(x)",           label: "ln x" },
     { src: "x*cot(x)",        label: "x·cot x" }
   ];
+  if (isIntegral) EXAMPLES.unshift({ src: "x*cos(x)", label: "x · cos(x)" }, { src: "sin(x)", label: "sin(x)" });
   EXAMPLES.forEach(function(s){
     var b = document.createElement("button");
     b.className = "chip"; b.innerHTML = s.label;
@@ -3433,7 +4049,9 @@ var Calc = {
 
   el("fx").addEventListener("input", function(){ updateFunction(false); });
   el("opsArea").addEventListener("input", function(e){
-    if (e.target.matches("input") && clearResult()) plotDraw();
+    if (e.target === el("fx") || !e.target.matches("input")) return;
+    if (isIntegral) { resetBoundError(e.target); preview(); }
+    if (clearResult()) plotDraw();
   });
   el("fx").addEventListener("keydown", function(e){ if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); runCalc(); } });
   el("fxClear").addEventListener("click", function(){
@@ -3447,22 +4065,33 @@ var Calc = {
     if (id === "limA" || id === "order" || id === "intA" || id === "intB"){ e.preventDefault(); runCalc(); }
   });
 
-  el("plotFit").addEventListener("click", function(){ PLOT.xmin = -6; PLOT.xmax = 6; autoY(); plotDraw(); });
+  el("plotFit").addEventListener("click", function(){
+    if (isIntegral && PLOT.overlay) { fitIntegralInterval(PLOT.overlay.a, PLOT.overlay.b); return; }
+    PLOT.xmin = -6; PLOT.xmax = 6; autoY(); plotDraw();
+  });
   el("plotDeriv").addEventListener("click", function(){
     PLOT.showDeriv = !PLOT.showDeriv;
-    this.textContent = PLOT.showDeriv ? "导数曲线：开" : "导数曲线";
+    this.setAttribute("aria-pressed", String(PLOT.showDeriv));
+    if (!isIntegral) this.textContent = PLOT.showDeriv ? "导数曲线：开" : "导数曲线";
     this.style.fontWeight = PLOT.showDeriv ? "600" : "";
+    if (isIntegral) autoY();
     plotDraw();
   });
-  el("plotA").addEventListener("click", function(){ var p = readPoint(el("limA"), "a"); plotWindowAround(p.bad || !isFinite(p.num) ? 0 : p.num); plotDraw(); });
+  if (el("plotA")) el("plotA").addEventListener("click", function(){ var p = readPoint(el("limA"), "a"); plotWindowAround(p.bad || !isFinite(p.num) ? 0 : p.num); plotDraw(); });
+  var copyTimer;
   el("copy").addEventListener("click", function(){
     var txt = lastReport || (el("out").textContent || "").trim();
     if (!txt || el("copy").disabled) return;
     if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(function(){ flash("已复制"); }, function(){ flash("复制失败"); });
-    } else flash("不支持复制");
+      navigator.clipboard.writeText(txt).then(function(){ flash("已复制"); }, function(){ flash("请手动复制"); });
+    } else flash("请手动复制");
+    function flash(t){
+      if (el("copy").disabled || txt !== (lastReport || el("out").textContent.trim())) return;
+      clearTimeout(copyTimer);
+      el("copy").textContent = t;
+      copyTimer = setTimeout(function(){ el("copy").textContent = "复制结果"; }, 1200);
+    }
   });
-  function flash(t){ var b = el("copy"); b.textContent = t; setTimeout(function(){ b.textContent = "复制结果"; }, 1200); }
 
   /* ---------- 皮肤 ---------- */
   var THEME = {
@@ -3477,6 +4106,8 @@ var Calc = {
     document.documentElement.setAttribute("data-skin", s);
     Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
       b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
+      b.setAttribute("aria-pressed", String(b.classList.contains("on")));
+      if (isIntegral && b.classList.contains("on")) el("skinName").textContent = b.textContent;
     });
     try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
     var T = THEME[s] || THEME.light;
@@ -3498,6 +4129,7 @@ var Calc = {
     saved = q || localStorage.getItem("la-skin-v3") || "ark";
   } catch (e) {}
   if (SKINS.indexOf(saved) < 0) saved = "ark";
+  if (isIntegral) initIntegralControls();
   applySkin(saved);
 
   selectOp(PAGES[PAGE_ID].groups[0].ops[0]);
