@@ -70,36 +70,6 @@ function ri(n) {
 }
 function rn(n) { return new Rat(n); }
 
-/**
- * 连分数有理重构：浮点数 x 若非常接近分母不大的有理数，就还原它。
- * 用于「数值判定的极限恰好是 1/2 这类精确值」的场景。
- */
-function ratApprox(x, maxDen = 10000n, eps = 1e-9) {
-  if (!Number.isFinite(x)) return null;
-  const neg = x < 0;
-  const v = Math.abs(x);
-  if (v > 1e15) return null;
-  let h0 = 0n, h1 = 1n, k0 = 1n, k1 = 0n;
-  let frac = v;
-  for (let i = 0; i < 40; i++) {
-    const a = Math.floor(frac);
-    if (!Number.isFinite(a) || a < 0) break;
-    const ab = BigInt(a);
-    const h2 = ab * h1 + h0, k2 = ab * k1 + k0;
-    if (k2 > maxDen) break;
-    h0 = h1; h1 = h2; k0 = k1; k1 = k2;
-    const cand = Number(h1) / Number(k1);
-    if (Math.abs(cand - v) <= eps * Math.max(1, Math.abs(v))) {
-      const r = new Rat(h1, k1);
-      return neg ? r.neg() : r;
-    }
-    const next = frac - a;
-    if (next < 1e-15) break;
-    frac = 1 / next;
-  }
-  return null;
-}
-
 /* ============================== 2. 数值格式化 ============================== */
 
 /** 一般数值 → 可读文本（给 limit.value、steps 展示用）。 */
@@ -109,19 +79,11 @@ function formatNumber(x) {
   if (x === Infinity) return "+inf";
   if (x === -Infinity) return "-inf";
   if (Number.isInteger(x)) return String(x);
-  const r = ratApprox(x, 10000n, 1e-12);
-  if (r && !r.isInt) return r.toString();
   return String(Number(x.toPrecision(12)));
 }
 
-/** 定积分数值的展示：只有能精确还原成简单分数时才写成分数，否则写十进制。 */
-function numericText(x) {
-  if (typeof x !== "number" || !Number.isFinite(x)) return formatNumber(x);
-  if (Number.isInteger(x)) return String(x);
-  const r = ratApprox(x, 10000n, 1e-13);
-  if (r && !r.isInt) return r.toString();
-  return String(Number(x.toPrecision(12)));
-}
+/** 数值校验一栏始终给出小数。精确值另由符号代入给出。 */
+const numericText=formatNumber;
 
 /* ============================== 3. AST 工具 ============================== */
 
@@ -188,7 +150,10 @@ const CONSTS = new Set(["pi", "e"]);
 
 function tokenize(src) {
   if (typeof src !== "string") throw new Error("表达式必须是字符串");
-  const s = src.replace(/\u03C0/g, " pi ").replace(/\u221E/g, " inf ").replace(/\*\*/g, "^");
+  const s = src.replace(/[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,t=>"^"+t.normalize("NFKC")).normalize("NFKC")
+    .replace(/[−–—]/g,"-").replace(/[×·⋅]/g,"*").replaceAll("÷","/")
+    .replace(/√\s*(\d+(?:\.\d*)?|\.\d+|pi|[xyeπ])/g,"sqrt($1)").replaceAll("√","sqrt")
+    .replace(/\u03C0/g, " pi ").replace(/\u221E/g, " inf ").replace(/\*\*/g, "^");
   const out = [];
   let i = 0;
   while (i < s.length) {
@@ -640,7 +605,7 @@ function fmt(n, parentPrec, display = false) {
     case "pow": {
       const basePrec = isAtomish(n.a) ? PREC_ATOM : PREC_MUL;
       let base = fmt(n.a, basePrec, display);
-      if (isNum(n.a) && n.a.v.sign < 0) base = "(" + formatRat(n.a.v, display) + ")";
+      if (isNum(n.a) && (n.a.v.sign < 0||!n.a.v.isInt)) base = "(" + formatRat(n.a.v, display) + ")";
       // 负整数指数打印成分式，避免出现 x^2^-1 这种令人困惑的写法
       if (isNum(n.b) && n.b.v.isInt && n.b.v.sign < 0) {
         const m = n.b.v.neg();
@@ -648,7 +613,8 @@ function fmt(n, parentPrec, display = false) {
         s = "1/" + (isAtomish(n.a) ? denom : "(" + denom + ")");
         break;
       }
-      s = base + "^" + fmt(n.b, PREC_POW, display);
+      const exponent=fmt(n.b,PREC_POW,display);
+      s = base + "^" + (isNum(n.b)&&!n.b.v.isInt?"("+exponent+")":exponent);
       break;
     }
     case "mul": s = fmtProduct(n, display); break;
@@ -873,63 +839,72 @@ const smooth = (n) => simplify(n);
  * 展开点支持纯数字，也支持含 pi / e 的表达式（"pi/2"、"2*pi"、"1/3"）。
  * 返回 { terms: [{ coefText, power }], text }，text 形如 "x - x^3/6 + ..."。
  */
+// 展开点、切线和极限统一从原式代入。数值复核只负责排除不一致的结果。
+function pointValue(expr,pt,varName="x",divisor=R1){
+  const bound=substConst(expr,varName,pt.node);
+  const raw=ev(expr,{x:pt.num,varName})/divisor.toNumber();
+  const fallback={value:raw,exact:null};
+  if(!Number.isFinite(raw))return fallback;
+  try{
+    let pole=false;
+    walk(bound,n=>{
+      if(n.t==="pow"&&isNum(n.b)&&n.b.v.sign<0){
+        const base=reduceConst(n.a);
+        if(base&&isNum(base)&&base.v.isZero)pole=true;
+      }
+      if(n.t==="fn"&&n.arg&&["tan","sec","csc","cot"].includes(n.name)){
+        const k=piMultiple(reduceConst(n.arg));
+        if(k&&(n.name==="tan"||n.name==="sec"?k.d===2n:k.d===1n))pole=true;
+      }
+    });
+    if(pole)return {value:NaN,exact:null};
+    const red=reduceConst(bound);
+    const base=red?tidyConst(red):bound;
+    const node=simplify(divisor.isOne?base:{t:"mul",a:num(divisor.inv()),b:base});
+    const value=ev(node,{x:NaN,varName});
+    if(!Number.isFinite(value)||Math.abs(value-raw)>1e-10*Math.max(1,Math.abs(raw)))return fallback;
+    let valid=true;
+    walk(node,n=>{if(n.t==="var"||isNum(n)&&n.v.d>10000n)valid=false;});
+    if(!valid)return fallback;
+    const exact=toString(node);
+    if(exact.length>120)return fallback;
+    return {value,exact,node};
+  }catch(_){return fallback;}
+}
+export function valueAt(expr,a,varName="x"){
+  const r=pointValue(expr,constPoint(a,"计算点"),varName);
+  return {value:r.value,exact:r.exact};
+}
+export function displayExpr(node){return fmt(node,0,true);}
+
 export function taylor(node, a, order, varName = "x") {
   const N = Number(order);
-  if (!Number.isFinite(N) || N < 0) throw new Error("泰勒展开的阶数必须是非负整数");
-  const pt = constPoint(a, "泰勒展开的展开点");
-  const aNum = pt.num;
-  const aPoint = ratApprox(aNum, 1000000n, 1e-12); // a = pi/2 这类点不是有理数，这里会是 null
-  const terms = [];
-  let cur = simplify(clone(node));
-  let fact = R1;
-  for (let k = 0; k <= N; k++) {
-    if (k > 0) {
-      cur = deriv(cur, varName);
-      fact = fact.mul(ri(k));
+  if (!Number.isInteger(N) || N < 0) throw new Error("泰勒展开的阶数必须是非负整数");
+  const pt = constPoint(a, "泰勒展开的展开点"), terms = [];
+  const base = isZeroNode(pt.node) ? variable(varName) :
+    simplify({t:"add",a:variable(varName),b:{t:"neg",a:clone(pt.node)}});
+  const baseText=displayExpr(base),powerBase=base.t==="var"?baseText:"("+baseText+")";
+  let cur=simplify(clone(node)),fact=R1,approximate=baseText.includes("…");
+  for(let k=0;k<=N;k++){
+    if(k>0){cur=deriv(cur,varName);fact=fact.mul(ri(k));}
+    const point=pointValue(cur,pt,varName,fact);
+    if(!Number.isFinite(point.value))throw new Error("第 "+k+" 阶导数在展开点无定义，请更换展开点。");
+    if(point.exact==="0")continue;
+    if(!point.exact)approximate=true;
+    const coefText=point.exact||decimalText(point.value);
+    const negative=point.value<0;
+    let mag;
+    if(point.node&&isNum(point.node))mag=taylorMagText(k,baseText,point.node.v,point.value);
+    else if(!point.node)mag=taylorMagText(k,baseText,null,point.value);
+    else{
+      const positive=negative?negSplit(point.node)||simplify({t:"neg",a:point.node}):point.node;
+      const s=toString(positive),m=positive.t==="add"?"("+s+")":s;
+      mag=k?m+"*"+powerBase+(k>1?"^"+k:""):m;
     }
-    let fk = null;   // 精确有理系数
-    let fnum = null; // 拿不到精确有理数时的数值系数
-    // 先把展开点符号代入再归约：a = pi/2 这类点也能拿到精确的有理系数
-    const red = reduceConst(substConst(cur, varName, pt.node));
-    if (red !== null && isNum(red)) fk = red.v;
-    if (fk === null) fk = evalRat(cur, aPoint, varName);
-    if (fk === null) {
-      fnum = ev(cur, { x: aNum, varName });
-      // 只收「好看」的有理近似（分母 ≤ 1000），否则老实写小数，
-      // 免得 e^(pi/2) 这种无理系数被写成 2328247/483995 这种没法看的东西
-      if (Number.isFinite(fnum)) fk = ratApprox(fnum, 1000n, 1e-12);
-    }
-    if (fk === null && !Number.isFinite(fnum)) break;
-    // 系数：优先精确有理数，只有数值时写成小数
-    let coef = null, cnum = 0;
-    if (fk !== null) { coef = fk.div(fact); cnum = coef.toNumber(); }
-    else { cnum = fnum / fact.toNumber(); coef = ratApprox(cnum, 1000000n, 1e-12); }
-    if (coef ? coef.isZero : cnum === 0) continue;
-    // (x - a)^k
-    const base = isZeroNode(pt.node)
-      ? variable(varName)
-      : simplify({ t: "add", a: variable(varName), b: { t: "neg", a: clone(pt.node) } });
-    terms.push({
-      coefText: coef ? coef.toString() : decimalText(cnum),
-      power: k,
-      coef,
-      sign: (coef ? coef.sign : (cnum < 0 ? -1 : 1)),
-      mag: taylorMagText(k, toString(base), coef, cnum),
-    });
+    terms.push({coefText,power:k,negative,mag,approximate:!point.exact});
   }
-  terms.sort((x, y) => x.power - y.power);
-  let text;
-  if (terms.length === 0) text = "0";
-  else {
-    const parts = terms.map((t) => ({ sign: t.sign < 0 ? "-" : "+", mag: t.mag }));
-    text = (parts[0].sign === "-" ? "-" : "") + parts[0].mag;
-    for (let i = 1; i < parts.length; i++) text += " " + (parts[i].sign === "-" ? "-" : "+") + " " + parts[i].mag;
-    text += " + ...";
-  }
-  return {
-    terms: terms.map((t) => ({ coefText: t.coefText, power: t.power })),
-    text,
-  };
+  const text=terms.length?terms.map(({negative,mag},i)=>(i?(negative?" - ":" + "):(negative?"-":""))+mag).join("")+" + ...":"0";
+  return {terms:terms.map(({coefText,power,approximate})=>({coefText,power,approximate})),text,approximate};
 }
 
 /** 近似系数的小数写法（10 位有效数字）。 */
@@ -944,7 +919,7 @@ function taylorMagText(power, baseText, coef, cnum) {
   if (power === 0) {
     if (coef) return coef.abs().isOne ? "1" : coef.abs().toString();
     const a0 = Math.abs(cnum);
-    return Math.abs(a0 - 1) < 1e-12 ? "1" : decimalText(a0);
+    return decimalText(a0);
   }
   const p = power === 1 ? close : close + "^" + power;
   if (coef) {
@@ -954,7 +929,7 @@ function taylorMagText(power, baseText, coef, cnum) {
     return cAbs.toString() + "*" + p;
   }
   const a = Math.abs(cnum);
-  if (Math.abs(a - 1) < 1e-12) return p;
+  if (a===1) return p;
   return decimalText(a) + "*" + p;
 }
 
@@ -1010,13 +985,11 @@ function probeSide(f, a, sign) {
     return { kind: "none", value: null, samples, exactRat: null, note: "数值外推失败" };
   }
   if (converged || delta < 1e-6 * Math.max(1, Math.abs(value))) {
-    const snap = ratApprox(value, 100000n, 1e-9);
-    return { kind: "finite", value: snap ? snap.toNumber() : value, exactRat: snap, samples, note: "数值外推收敛" };
+    return { kind: "finite", value, exactRat: null, samples, note: "数值外推收敛" };
   }
   const lastTwo = good.slice(-2);
   if (lastTwo.length === 2 && Math.abs(lastTwo[1].y - lastTwo[0].y) < 1e-9 * Math.max(1, Math.abs(lastTwo[1].y))) {
-    const snap = ratApprox(lastTwo[1].y, 100000n, 1e-9);
-    return { kind: "finite", value: lastTwo[1].y, exactRat: snap, samples, note: "相邻取样已稳定" };
+    return { kind: "finite", value: lastTwo[1].y, exactRat: null, samples, note: "相邻取样已稳定" };
   }
   return { kind: "none", value: null, samples, exactRat: null, note: "数值不收敛（疑似振荡或发散）" };
 }
@@ -1094,12 +1067,11 @@ function probeInfinity(f) {
   if (value === null) {
     return { kind: "none", value: null, samples, exactRat: null, note: "数值外推失败" };
   }
-  const snap = ratApprox(value, 100000n, 1e-8);
   const spreadTail = Math.max(...absTail) - Math.min(...absTail);
   if (delta < 1e-8 * Math.max(1, Math.abs(value)) || spreadTail < 1e-7 * Math.max(1, Math.abs(value))) {
     return {
-      kind: "finite", value: snap ? snap.toNumber() : value, samples, exactRat: snap,
-      note: "数值外推收敛到 " + formatNumber(snap ? snap.toNumber() : value),
+      kind: "finite", value, samples, exactRat: null,
+      note: "数值外推收敛到 " + formatNumber(value),
     };
   }
   return { kind: "none", value: null, samples, exactRat: null, note: "在无穷远处没有稳定趋势" };
@@ -1138,25 +1110,41 @@ function polyCoeffs(n, v) {
 function termDegree(b, v) {
   if (b.t === "var") return b.name === v ? 1 : null;
   if (b.t === "pow" && b.a.t === "var" && b.a.name === v && isNum(b.b) && b.b.v.isInt && b.b.v.sign >= 0) {
-    return Number(b.b.v.n);
+    return b.b.v.n<=4096n?Number(b.b.v.n):null;
   }
   if (b.t === "neg") return termDegree(b.a, v);
   return null;
 }
 
 /** 有理分式的无穷极限直接判定：(3x^2+2x)/(x^2-5) → 3；x^2/(x+1) → +∞。 */
-function rationalInfinityLimit(n, v) {
+function rationalInfinityLimit(n, v, direction) {
   const split = splitQuotient(n);
   if (!split) return null;
   const pn = polyCoeffs(simplify(split.num), v), pd = polyCoeffs(simplify(split.den), v);
-  if (!pn || !pd) return null;
+  if (!pn || !pd || !pd.length) return null;
+  if(!pn.length)return {kind:"finite",rat:R0};
   const dn = pn.length - 1, dd = pd.length - 1;
   const leadN = pn[dn], leadD = pd[dd];
   if (leadD.isZero) return null;
   if (dn === dd) return { kind: "finite", rat: leadN.div(leadD) };
   if (dn < dd) return { kind: "finite", rat: R0 };
-  const sgn = leadN.sign * leadD.sign;
+  const sgn = leadN.sign * leadD.sign * ((dn-dd)%2 ? direction : 1);
   return { kind: "infinite", value: sgn >= 0 ? Infinity : -Infinity };
+}
+
+// 每一项均为有限次多项式乘以沿指定方向衰减的指数，极限严格等于零。
+function exponentialDecay(expr, v, direction){
+  return flattenSum(expr).every(term=>{
+    let slope=R0;
+    for(const factor of flattenProd(term)){
+      if(factor.t==="fn"&&factor.name==="exp"){
+        const linear=linRec(factor.arg,v);
+        if(!linear)return false;
+        slope=slope.add(linear.a);
+      }else if(!polyCoeffs(factor,v))return false;
+    }
+    return slope.sign*direction<0;
+  });
 }
 
 /**
@@ -1203,16 +1191,17 @@ export function limit(node, a, opts = {}) {
 
   /* ---- 有限点 ---- */
   if (aKind === "finite") {
-    const direct = f(aNum);
+    const point=constPoint(a,"极限点 a");
+    const result=pointValue(expr,point,varName),direct=result.value;
     steps.push({
       desc: "代入判定：把 " + varName + " = " + targetText + " 直接代入 f(" + varName + ") = " + exprText +
-        "，得到 " + formatNumber(direct) + "。",
+        "，"+(result.exact?"得到 "+result.exact:isFiniteNum(direct)?"数值约为 "+formatNumber(direct):"在该点无定义")+"。",
       expr: exprText,
     });
     if (isFiniteNum(direct)) {
       const one = { value: direct, kind: "finite" };
-      if (side === "both") return finish("finite", direct, ratApprox(direct), one, one, steps, "substitute");
-      return finish("finite", direct, ratApprox(direct), side === "left" ? one : null, side === "right" ? one : null, steps, "substitute");
+      if (side === "both") return finish("finite", direct, result.exact, one, one, steps, "substitute");
+      return finish("finite", direct, result.exact, side === "left" ? one : null, side === "right" ? one : null, steps, "substitute");
     }
     // 代入无效：分别探测两侧
     const lp = probeSide(f, aNum, -1);
@@ -1222,7 +1211,7 @@ export function limit(node, a, opts = {}) {
         sideText(lp) + "，右极限 " + sideText(rp) + "。",
     });
     // 0/0 或 inf/inf → 洛必达（含 |x| 这类不可导点时跳过，避免无意义迭代）
-    const lh = hasAbs(expr) ? null : tryLhopital(expr, aNum, varName, steps, targetText);
+    const lh = hasAbs(expr) ? null : tryLhopital(expr, point, varName, steps, targetText);
     if (lh !== null) {
       const one = { value: lh.value, kind: "finite" };
       if (side === "both") return finish("finite", lh.value, lh.rat, one, one, steps, "lhopital");
@@ -1237,7 +1226,13 @@ export function limit(node, a, opts = {}) {
       "，得不到有限值（" + (aKind === "inf" ? "趋于无穷远" : "沿负方向趋于无穷远") + "）。",
     expr: exprText,
   });
-  const rational = rationalInfinityLimit(expr, varName);
+  const sign=aKind==="inf"?1:-1;
+  if(exponentialDecay(expr,varName,sign)){
+    steps.push({desc:"各项中的指数因子衰减到 0，衰减速度快于任何固定次数的多项式增长，因此极限为 0。"});
+    const one={kind:"finite",value:0};
+    return finish("finite",0,R0,one,one,steps,"exponential");
+  }
+  const rational = rationalInfinityLimit(expr, varName,sign);
   if (rational) {
     steps.push({
       desc: "分式判定：分子分母都是多项式，比较最高次项——" +
@@ -1251,7 +1246,6 @@ export function limit(node, a, opts = {}) {
     const one = { value: rational.value, kind: "infinite" };
     return finish("infinite", rational.value, null, one, one, steps, "numeric");
   }
-  const sign = aKind === "inf" ? 1 : -1;
   const probe = probeInfinity((x) => f(sign * x));
   steps.push({
     desc: "数值判定：在 " + varName + " 取 " + BIG_SCALES.slice(0, 4).map((s) => formatNumber(sign * s)).join("、") +
@@ -1284,28 +1278,28 @@ function sideText(p) {
 
 /** 组装最终返回结构。kind 为 infinite 时 value / left.value / right.value 都带符号。 */
 function finish(kind, value, rat, left, right, steps, method) {
-  const exact = (rat && kind === "finite") ? rat.toString() : null;
+  const exact = rat&&kind==="finite"&&(!(rat instanceof Rat)||rat.d<=10000n)?rat.toString():null;
   return {
     exists: kind === "finite",
     value: (kind === "finite" || kind === "infinite") ? (value === undefined ? null : value) : null,
     exact,
     kind,
-    left: left ? { value: left.value === undefined ? null : left.value, kind: left.kind } : { value: null, kind: "none" },
-    right: right ? { value: right.value === undefined ? null : right.value, kind: right.kind } : { value: null, kind: "none" },
+    left: left ? { value: left.value === undefined ? null : left.value, kind: left.kind, exact: left.kind==="finite"?exact:null } : { value: null, kind: "none" },
+    right: right ? { value: right.value === undefined ? null : right.value, kind: right.kind, exact: right.kind==="finite"?exact:null } : { value: null, kind: "none" },
     steps,
     method,
   };
 }
 
 /** 洛必达：0/0 或 inf/inf 时对分子分母分别求导，最多 6 轮。 */
-function tryLhopital(expr, a, varName, steps, aLabel) {
+function tryLhopital(expr, point, varName, steps, aLabel) {
+  const a=point.num;
   const split = splitQuotient(expr);
   if (!split) return null;
   const aText = aLabel || formatNumber(a);
   let u = split.num, w = split.den;
   for (let i = 1; i <= MAX_LHOPITAL; i++) {
-    const uv = ev(u, { x: a, varName });
-    const wv = ev(w, { x: a, varName });
+    const uv=pointValue(u,point,varName).value, wv=pointValue(w,point,varName).value;
     const form = classifyForm(uv, wv);
     if (!form) break;
     steps.push({
@@ -1315,22 +1309,16 @@ function tryLhopital(expr, a, varName, steps, aLabel) {
     });
     u = deriv(u, varName);
     w = deriv(w, varName);
-    const nv = ev(u, { x: a, varName });
-    const wv2 = ev(w, { x: a, varName });
+    const nv=pointValue(u,point,varName).value,wv2=pointValue(w,point,varName).value;
     if (Number.isFinite(nv) && Number.isFinite(wv2) && wv2 !== 0) {
-      const v = nv / wv2;
-      let rat = null;
-      const ra = ratApprox(a, 1000000n, 1e-12);
-      if (ra) {
-        const ru = evalRat(u, ra, varName), rw = evalRat(w, ra, varName);
-        if (ru !== null && rw !== null && !rw.isZero) rat = ru.div(rw);
-      }
-      if (!rat) rat = ratApprox(v, 100000n, 1e-9);
+      const ratio={t:"mul",a:u,b:{t:"pow",a:w,b:num(ri(-1))}};
+      const r=pointValue(ratio,point,varName);
+      const value=Number.isFinite(r.value)?r.value:nv/wv2;
       steps.push({
-        desc: "洛必达后代入得到 " + formatNumber(v) + (rat ? "（精确值 " + rat.toString() + "）" : "") + "，判定收敛。",
-        expr: toString(u) + " / " + toString(w),
+        desc:"求导后代入"+(r.exact?"得到 "+r.exact:"得到近似值 "+formatNumber(value))+"，判定收敛。",
+        expr: "(" + toString(u) + ") / (" + toString(w) + ")",
       });
-      return { value: rat ? rat.toNumber() : v, rat };
+      return {value,rat:r.exact};
     }
   }
   if (steps.length > 0 && steps[steps.length - 1].desc.startsWith("第")) {
@@ -1406,7 +1394,7 @@ function decideSides(lp, rp, side, steps, method, exprText) {
   // 双侧
   if (lp.kind === "finite" && rp.kind === "finite") {
     if (Math.abs(lp.value - rp.value) <= 1e-9 * Math.max(1, Math.abs(lp.value))) {
-      return finish("finite", lp.value, lp.exactRat || ratApprox(lp.value), L, Rr, steps, method);
+      return finish("finite", lp.value, lp.exactRat, L, Rr, steps, method);
     }
     steps.push({
       desc: "两侧结果不一致：左极限 = " + formatNumber(lp.value) + "，右极限 = " + formatNumber(rp.value) +
@@ -1877,8 +1865,8 @@ const PI_TRIG_EXACT = {
   cos: { even: true, map: { "0": [1, 1, ""], "1/6": [1, 2, "sqrt3"], "1/4": [1, 2, "sqrt2"], "1/3": [1, 2, ""], "1/2": [0, 1, ""], "1": [-1, 1, ""], "3/2": [0, 1, ""], "2": [1, 1, ""] } },
   tan: { odd: true, map: { "0": [0, 1, ""], "1/6": [1, 3, "sqrt3"], "1/4": [1, 1, ""], "1/3": [1, 1, "sqrt3"], "1": [0, 1, ""] } },
   cot: { odd: true, map: { "1/6": [1, 1, "sqrt3"], "1/4": [1, 1, ""], "1/3": [1, 3, "sqrt3"], "1/2": [0, 1, ""] } },
-  sec: { even: true, map: { "0": [1, 1, ""], "1/3": [2, 1, ""], "2/3": [-2, 1, ""], "1": [-1, 1, ""] } },
-  csc: { odd: true, map: { "1/6": [2, 1, ""], "1/2": [1, 1, ""], "5/6": [2, 1, ""], "3/2": [-1, 1, ""] } },
+  sec: { even: true, map: { "0": [1, 1, ""], "1/4": [1,1,"sqrt2"], "1/6":[2,3,"sqrt3"], "1/3": [2, 1, ""], "2/3": [-2, 1, ""], "1": [-1, 1, ""] } },
+  csc: { odd: true, map: { "1/4":[1,1,"sqrt2"], "1/3":[2,3,"sqrt3"], "1/6": [2, 1, ""], "1/2": [1, 1, ""], "5/6": [2, 1, ""], "3/2": [-1, 1, ""] } },
 };
 
 // 反三角在特殊点上的精确值：值 = k·π。
@@ -1947,10 +1935,16 @@ function exactFromSpec(e, neg) {
 function trigAtPi(name, k) {
   const spec = PI_TRIG_EXACT[name];
   if (!spec) return null;
-  const neg = k.sign < 0;
-  const e = spec.map[(neg ? k.neg() : k).toString()];
-  if (!e) return null;
-  return exactFromSpec(e, neg && spec.odd);
+  let t=new Rat(k.n%(2n*k.d),k.d);
+  if(t.sign<0)t=t.add(R2);
+  const bottom=t.cmp(R1)>0;
+  if(bottom)t=R2.sub(t);
+  const left=t.cmp(RHALF)>0;
+  if(left)t=R1.sub(t);
+  const e=spec.map[t.toString()];
+  if(!e)return null;
+  const neg=name==="tan"||name==="cot"?left!==bottom:spec.odd?bottom:left;
+  return exactFromSpec(e,neg);
 }
 
 /** 反三角特殊值：值 = k·π。 */
@@ -2169,8 +2163,8 @@ function substConst(n, v, sub) {
 /** 浮点数端点 → 精确节点：整数原样，短十进制还原成分数，其余按十进制精确展开。 */
 function numberNode(x) {
   if (Number.isInteger(x)) return num(ri(x));
-  const r = ratApprox(x, 1000000n, 1e-12);
-  return num(r || decToRat(String(x)));
+  const r=decToRat(String(Math.abs(x)));
+  return num(x<0?r.neg():r);
 }
 
 /**
@@ -2488,5 +2482,5 @@ export function simplifyText(src) { return simplify(parse(src)); }
 
 export { Rat };
 export default {
-  parse, simplify, toString, evalAt, deriv, taylor, limit, integrate, definiteIntegral, Rat,
+  parse, simplify, toString, displayExpr, evalAt, valueAt, deriv, taylor, limit, integrate, definiteIntegral, Rat,
 };

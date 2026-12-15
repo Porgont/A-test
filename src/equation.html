@@ -1,0 +1,40 @@
+    <div class="study-column">
+      <section class="card">
+        <div class="study-head"><h2>解方程</h2><button id="clearEquations" class="subtle">清空</button></div>
+        <div id="equationRows" aria-label="方程组"></div>
+        <button id="addEquation">＋ 添加方程</button>
+        <details class="math-keyboard" id="keyPanel" data-keys="equation"><summary>数学键盘</summary></details>
+        <p class="hint">每行一个方程，也可一次粘贴多行。长按行号可拖动排序。</p>
+        <div class="control-row"><button class="main-action" id="runEquation">求解<kbd>Enter ↵</kbd></button></div>
+        <p class="status" id="equationInfo" role="alert"></p>
+        <details class="fold"><summary>支持哪些方程</summary>
+          <p class="hint">支持一元和多元多项式方程组，每组最多 12 条方程、8 个未知数，次数最高 32。展开项数和消元规模过大时会提示简化。</p>
+          <p class="hint">未知数写作 x、y、z 或 x1、x2。xy 表示 x × y，x² 也可写成 x^2。系数可用分数、小数、根式、π 或 sin(π/6) 等可精确计算的常数。省略等号时默认右边为 0。</p>
+          <p class="hint">默认求实数解，一元方程还会尝试求非实复根。暂不支持分母含未知数、三角方程或含未知数的根式。</p>
+        </details>
+      </section>
+      <section class="card study-examples">
+        <div class="study-head"><h2>示例方程</h2><span>点击代入</span></div>
+        <div id="equationExamples" class="presets"></div>
+      </section>
+    </div>
+    <div class="study-column">
+      <section class="card" id="equationResults">
+        <div class="study-head"><h2>求解结果</h2><span id="equationType"></span></div>
+        <h3 id="equationMain" class="answer-text" role="status"></h3>
+        <div id="equationPoints"></div>
+        <div id="equationDefinitions" class="exact-definitions math-value"></div>
+        <p class="hint" id="equationNote"></p>
+        <details class="fold" id="otherRoots" hidden><summary id="complexTitle">非实复根</summary><div id="complexList"></div></details>
+        <details class="steps" id="equationSteps" hidden><summary>求解过程</summary><ol class="step-list" id="equationProof"></ol></details>
+      </section>
+      <section class="card" id="equationGraph" hidden>
+        <div class="study-head"><h2 id="plotTitle">方程图像</h2><button id="resetPlot" class="subtle">重置视图</button></div>
+        <div class="graph-box">
+          <canvas id="equationPlot" class="cartesian" tabindex="0" aria-label="方程的坐标图。可用方向键平移，加减键缩放。"></canvas>
+          <div class="graph-zoom"><button id="equationIn" aria-label="放大">＋</button><button id="equationOut" aria-label="缩小">−</button></div>
+        </div>
+        <div class="graph-foot"><div id="plotLegend" class="figure-legend"></div><span id="plotCoordinate"></span></div>
+        <p class="hint" id="graphInfo"></p>
+      </section>
+    </div>

@@ -18,6 +18,7 @@ const SUITES = [
   ["微积分冒烟", "smoke-calculus.mjs"],
   ["极限/微分/积分三页", "check-calculus.mjs"],
   ["函数图像页", "check-graph.mjs"],
+  ["方程数列几何与输入", "check-studies.mjs"],
   ["概率分布列页", "check-stats.mjs"],
   ["数学计算器入口", "check-home.mjs"],
   ["全站外观与动效", "check-surface.mjs"],

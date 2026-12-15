@@ -544,6 +544,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   grid-template-columns:max-content minmax(0,1fr) max-content max-content;
   gap:0 clamp(8px,1.2vw,20px);
 }
+
 /* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
 .site .masthead nav.tabs{z-index:auto}
 .site .masthead #nav{--tabs:9}
@@ -558,18 +559,61 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .masthead .appearance{margin-left:1px;z-index:3}
 .site .masthead .appearance summary{gap:7px;padding-inline:0}
 .site .masthead #nav>.on{font-weight:680}
-.site .math-nav{
-  --tabs:9;
-  grid-column:1/-1;
-  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
-  margin:0;align-items:center;min-height:46px;
+.site .masthead .math-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);min-height:44px;
+  padding:0;margin:0;font-size:14px;
 }
-.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
-.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
-.site .math-nav>.on::after{
-  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+.site .math-trail{display:flex;align-items:center;gap:10px;color:var(--bar-fg);white-space:nowrap}
+.site .math-trail>a,.site .math-tools .math-options>a{color:inherit;text-decoration:none}
+.site .math-trail>strong,.site .math-trail>a:hover{color:var(--bar-active)}
+.site .math-trail>span{opacity:.55}
+.site .masthead details.math-tools{position:static;align-self:center;color:var(--bar-active);margin:0;overflow:visible;min-width:0;border:none;background:transparent;padding:0}
+.site .masthead .math-tools>summary{display:flex;align-items:center;gap:7px;font:inherit;font-size:14px;min-height:42px;padding:0 3px 0 8px;white-space:nowrap;color:inherit}
+.site .masthead .math-tools>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .math-tools .math-count{font:600 12px/1.55 "Segoe UI",sans-serif;background:color-mix(in srgb,currentColor 9%,transparent);padding-inline:5px;min-width:22px;text-align:center}
+.site .masthead .math-tools:not([open])>.math-options,.site .math-tools:not([open]) .collapse-label,.site .math-tools[open] .expand-label{display:none}
+.site .masthead .math-options{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:5;padding:16px;gap:6px;max-height:calc(100vh - 176px);max-height:min(480px,calc(100dvh - 176px));
+  background:var(--menu);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:auto;overscroll-behavior:contain;-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 8px 18px -7px #101a3030,0 28px 52px -21px #0a245b55
 }
-.site .math-nav .short{display:none}
+.site .masthead .math-options>:is(a,.on){
+  display:flex;align-items:center;min-height:55px;padding:9px 15px;font-size:15px;gap:11px;
+  color:var(--fg);font-weight:540;position:relative;border-radius:var(--control-radius);border:1px solid transparent;
+}
+.site .math-options .math-mark{display:grid;place-items:center;order:-1;width:31px;color:var(--ink);font:italic 600 17px/1 Cambria,serif}
+.site .math-mark .tool-icon{width:22px;height:22px}
+.site .math-options .tag{display:none}
+.site .masthead .math-options>.on,.site .masthead .math-options>a:is(:hover,:focus-visible),.site .math-tools>summary:hover{
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)
+}
+.site .masthead .math-options>.on{border-color:var(--edge);font-weight:650}
+.site .masthead .math-options>.on::before{content:"";position:absolute;inset:15% auto 15% 0;width:3px;background:var(--ink)}
+@media(max-width:920px){
+  .site .masthead .math-options{grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(100dvh - 195px)}
+}
+@media(max-width:620px){
+  .site .masthead .math-nav{font-size:13px;gap:4px;min-height:40px}
+  .site .math-trail{gap:6px}
+  .site .masthead .math-tools>summary{font-size:13px;padding-left:5px;min-height:40px;gap:5px}
+  .site .masthead .math-options{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:3px}
+  .site .masthead .math-options>:is(a,.on){padding:7px;min-height:46px;gap:5px;font-size:14px}
+  .site .math-options .math-mark{width:28px;font-size:15px}
+}
+@media(max-width:369px){
+  .site .math-tools .math-count{display:none}
+  .site .masthead .math-nav,.site .masthead .math-tools>summary{font-size:12px}
+}
+@media(max-height:490px){
+  .site .masthead .math-options{max-height:calc(100dvh - 165px);padding:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
+  .site .math-tools>summary::after{transition:transform .24s var(--flow)}
+}
 .site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
 .site .catalog>summary{
@@ -665,7 +709,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
   .site .masthead .appearance .swatch{display:block}
   .site .math-nav{grid-row:3;min-height:42px}
-  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
   .site .site-brand h1{font-size:18px}
   .site .site-brand h1 .brand-root{font-size:16px}
   .site .site-brand .brand-section{display:inline}
@@ -675,6 +718,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .wrap.site:has(#mathNav){--sticky-top:155px}
 }
 @media(max-width:620px){
+
   .site .masthead{gap:0 8px;padding:5px 10px 0}
   .site .masthead .site-brand{gap:8px}
   .site .site-brand h1{font-size:17px}
@@ -682,10 +726,8 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1:has(.brand-root){line-height:1.1}
   .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
   .site .masthead .appearance .swatch{display:none}
-  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
-  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
-  .site .math-nav .short{display:inline}
-  .site .math-nav .long{display:none}
+  .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
   .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
   .site .catalog>summary svg{width:15px;height:15px}
   .site .catalog-panel{padding:12px;gap:12px}
@@ -712,7 +754,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1{font-size:14px}
   .site .masthead .site-brand{gap:5px}
   .site .site-brand .logo{width:25px;height:25px;font-size:18px}
-  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
   .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
   .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
   .site .masthead .appearance #skinName{display:none}
@@ -732,12 +774,66 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
   .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
   .site.capturing-nav .math-nav{view-transition-name:math-bar}
-  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
   ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
   ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
   .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
   .site .catalog[open]>summary svg{transform:rotate(90deg)}
 }
+/* 支持调整顺序的入口保留原有点击和页面滚动。 */
+.site [data-sort]:not([data-sort=rows])>:is(a,button),.site [data-grip]{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
+}
+.site [data-sort]:not([data-sort=rows])>:is(a,button) *{pointer-events:none}
+.site [data-sort=cards]>.pick::before{
+  content:"";position:absolute;top:17px;left:17px;width:10px;height:16px;opacity:.42;
+  background:radial-gradient(circle,currentColor 1.2px,transparent 1.45px) 0 0/5px 5px
+}
+.site .sort-note{margin-top:15px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);line-height:1.6}
+.site .sort-note span{display:inline-flex;align-items:center;gap:8px}
+.site .sort-note span::before{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.35px) center/5px 5px}
+.site .sort-reset,.site .study button.sort-reset{
+  font:inherit;font-size:13px;color:var(--ink);line-height:1.5;border:none;background:transparent;cursor:pointer;
+  padding:4px;margin:0;min-height:28px;text-decoration:underline;text-underline-offset:3px
+}
+.site .sort-reset[hidden]{display:none!important}
+.site #toolDirectory .tool-group .sort-reset{float:right;font-size:12px;margin-top:-5px}
+.site .study-head:has(.sort-reset:not([hidden]))>span{display:none}
+.site .study button.sort-reset:not([hidden]){padding:3px 5px}
+.is-sorting,.is-sorting *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.is-sorting{overscroll-behavior:none;scroll-behavior:auto}
+.site [data-sort].sorting>:is(a,button,.eq-row){animation:none!important;transition:none!important}
+.site [data-sort].sorting>.sort-gap{
+  box-shadow:none!important;transform:none!important;background:color-mix(in srgb,var(--ink) 12%,transparent)!important;
+  outline:2px dashed color-mix(in srgb,var(--focus) 65%,transparent);outline-offset:-3px;color:transparent!important
+}
+.site [data-sort]>.sort-gap>*,.site [data-sort]>.sort-gap::before,.site [data-sort]>.sort-gap::after{opacity:0!important}
+.sort-mirror,.sort-message{position:fixed;top:0;left:0;pointer-events:none;z-index:20000}
+.sort-mirror{transform-origin:0 0;will-change:transform;filter:drop-shadow(0 12px 16px #04296440);isolation:isolate}
+.sort-mirror .site{position:relative;transform-origin:0 0}
+.sort-mirror .site :is(.picks,.main-tools,.more-tools){display:block;width:100%;height:100%}
+.sort-mirror .site .pick,.sort-mirror .sort-chip{
+  margin:0;width:100%;height:100%;animation:none!important;transition:none!important;
+  box-shadow:0 0 0 2px var(--focus),0 15px 42px -9px #1739864f;background-color:var(--paper);
+  backdrop-filter:saturate(1.4) blur(28px);-webkit-backdrop-filter:saturate(1.4) blur(28px)
+}
+.sort-mirror .sort-chip{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:5px;font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--sheet);border-radius:var(--control-radius)}
+.sort-mirror .math-row{justify-content:flex-start;padding-left:14px;font:19px Cambria,serif}
+.sort-message{
+  top:auto;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);padding:8px 16px;max-width:90vw;
+  color:var(--btn-fg);background:var(--btn-bg);box-shadow:0 12px 32px -9px #0e29546b;
+  font-size:14px;opacity:0;border-radius:var(--control-radius);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.sort-message.shown{transform:translate(-50%,0);opacity:1}
+@media(max-width:560px){
+ .site [data-sort=cards]>.pick::before{left:9px;top:10px}
+ .site .sort-note{margin-top:10px;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .site :is(.sort-primed,.pick.sort-primed){scale:.974;transition:scale .18s ease,box-shadow .18s}
+ .sort-message{transition:opacity .18s,transform .32s var(--flow)}
+ .site [data-sort=cards]>.pick:hover::before{opacity:.75}
+}
+@media(prefers-reduced-transparency:reduce){.sort-mirror .site .pick,.sort-mirror .sort-chip{backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* /SITE_STYLE */
 /* 三个微积分页面共享输入、结果与图像布局。 */
 .calc-page{
@@ -1014,7 +1110,7 @@ html:has(#mathNav){scroll-padding-top:134px}
         </label>
         <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
         </div>
-        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html" data-terms="解方程 多元多次 方程组 非线性 多项式 解方程 实根 复数 根式 重根 消元"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>解方程</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html" data-terms="数列计算器 通项 递推 前n项和 前n项积 累积 求和 求积 数列 等差 等比 斐波那契 随机"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>数列计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html" data-terms="平面几何 平面直角坐标系 几何 画图 连线 三角形 多边形 角度 距离 面积 圆 中点 切线 垂直 平行 交点 曲线 函数 方程 解析式 圆锥曲线 椭圆 双曲线 抛物线 焦点"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>平面几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#system" data-terms="二元二次方程组 曲线交点 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>二元二次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#polynomial" data-terms="一元高次方程 四次方程 多项式 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>一元高次方程<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#cubic" data-terms="三元三次方程组 非线性 消元 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>三元三次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#linear" data-terms="线性方程组 三元一次 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>线性方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#explicit" data-terms="通项公式 等差 等比 前 n 项和 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>通项公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#recurrence" data-terms="递推公式 初始项 斐波那契 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>递推公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#curves" data-terms="解析式作图 函数 曲线方程 多曲线 求参数 交点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>解析式作图<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circle" data-terms="圆的方程 半径 圆心 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>圆的方程<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#ellipse" data-terms="椭圆 焦点 焦距 长轴 短轴 离心率 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>椭圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#parabola" data-terms="抛物线 焦点 准线 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>抛物线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#hyperbola" data-terms="双曲线 渐近线 实轴 虚轴 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>双曲线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#triangle" data-terms="三角形与四心 垂心 重心 外心 内心 内切圆 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>三角形与四心<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#polygon" data-terms="多边形 周长 形心 鞋带公式 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>多边形<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circleLine" data-terms="直线与圆 弦长 切点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>直线与圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circles" data-terms="两圆关系 相交 相切 圆心距 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>两圆关系<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#blank" data-terms="空白画布 画图 连线 作图 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>空白画布<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
@@ -1032,15 +1128,18 @@ html:has(#mathNav){scroll-padding-top:134px}
         <button data-skin-set="mono">终端</button>
       </div>
     </details>
-    <nav id="mathNav" class="tabs math-nav" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="short">概览</span></a>
-      <a href="space.html"><span class="long">空间几何</span><span class="short">几何</span></a>
-      <a href="algebra.html"><span class="long">矩阵运算</span><span class="short">矩阵</span></a>
-      <a href="transform.html"><span class="long">线性变换</span><span class="short">变换</span></a>
-      <a href="limits.html"><span class="long">极限</span><span class="short">极限</span></a>
-      <a href="deriv.html"><span class="long">微分</span><span class="short">微分</span></a>
-      <span class="on" aria-current="page"><span class="long">积分</span><span class="short">积分</span><span class="tag">当前</span></span>
-      <a href="graph.html"><span class="long">函数图像</span><span class="short">图像</span></a>
-      <a href="stats.html"><span class="long">概率分布</span><span class="short">概率</span></a></nav>
+    <div class="math-nav"><div class="math-trail"><a href="calculator.html">计算概览</a><span aria-hidden="true">/</span><strong>积分</strong></div><details class="math-tools" id="mathTools"><summary aria-controls="mathNav"><span class="expand-label">展开数学工具</span><span class="collapse-label">收起数学工具</span><span class="math-count">11</span></summary><nav id="mathNav" class="math-options" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/></svg></span></a>
+      <a href="space.html"><span class="long">空间几何</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span></a>
+      <a href="algebra.html"><span class="long">矩阵运算</span><span class="math-mark" aria-hidden="true">Σ</span></a>
+      <a href="transform.html"><span class="long">线性变换</span><span class="math-mark" aria-hidden="true">T</span></a>
+      <a href="limits.html"><span class="long">极限</span><span class="math-mark" aria-hidden="true">lim</span></a>
+      <a href="deriv.html"><span class="long">微分</span><span class="math-mark" aria-hidden="true">d/dx</span></a>
+      <span class="on" aria-current="page"><span class="long">积分</span><span class="math-mark" aria-hidden="true">∫</span><span class="tag">当前</span></span>
+      <a href="graph.html"><span class="long">函数图像</span><span class="math-mark" aria-hidden="true">ƒ</span></a>
+      <a href="stats.html"><span class="long">概率分布</span><span class="math-mark" aria-hidden="true">P</span></a>
+      <a href="equation.html"><span class="long">解方程</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span></a>
+      <a href="sequence.html"><span class="long">数列</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span></a>
+      <a href="plane.html"><span class="long">平面几何</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span></a></nav></details></div>
   </header>
 <!-- /SITE_HEAD -->
   <main class="integral-workspace">
@@ -1199,36 +1298,6 @@ function ri(n) {
 }
 function rn(n) { return new Rat(n); }
 
-/**
- * 连分数有理重构：浮点数 x 若非常接近分母不大的有理数，就还原它。
- * 用于「数值判定的极限恰好是 1/2 这类精确值」的场景。
- */
-function ratApprox(x, maxDen = 10000n, eps = 1e-9) {
-  if (!Number.isFinite(x)) return null;
-  const neg = x < 0;
-  const v = Math.abs(x);
-  if (v > 1e15) return null;
-  let h0 = 0n, h1 = 1n, k0 = 1n, k1 = 0n;
-  let frac = v;
-  for (let i = 0; i < 40; i++) {
-    const a = Math.floor(frac);
-    if (!Number.isFinite(a) || a < 0) break;
-    const ab = BigInt(a);
-    const h2 = ab * h1 + h0, k2 = ab * k1 + k0;
-    if (k2 > maxDen) break;
-    h0 = h1; h1 = h2; k0 = k1; k1 = k2;
-    const cand = Number(h1) / Number(k1);
-    if (Math.abs(cand - v) <= eps * Math.max(1, Math.abs(v))) {
-      const r = new Rat(h1, k1);
-      return neg ? r.neg() : r;
-    }
-    const next = frac - a;
-    if (next < 1e-15) break;
-    frac = 1 / next;
-  }
-  return null;
-}
-
 /* ============================== 2. 数值格式化 ============================== */
 
 /** 一般数值 → 可读文本（给 limit.value、steps 展示用）。 */
@@ -1238,19 +1307,11 @@ function formatNumber(x) {
   if (x === Infinity) return "+inf";
   if (x === -Infinity) return "-inf";
   if (Number.isInteger(x)) return String(x);
-  const r = ratApprox(x, 10000n, 1e-12);
-  if (r && !r.isInt) return r.toString();
   return String(Number(x.toPrecision(12)));
 }
 
-/** 定积分数值的展示：只有能精确还原成简单分数时才写成分数，否则写十进制。 */
-function numericText(x) {
-  if (typeof x !== "number" || !Number.isFinite(x)) return formatNumber(x);
-  if (Number.isInteger(x)) return String(x);
-  const r = ratApprox(x, 10000n, 1e-13);
-  if (r && !r.isInt) return r.toString();
-  return String(Number(x.toPrecision(12)));
-}
+/** 数值校验一栏始终给出小数。精确值另由符号代入给出。 */
+const numericText=formatNumber;
 
 /* ============================== 3. AST 工具 ============================== */
 
@@ -1317,7 +1378,10 @@ const CONSTS = new Set(["pi", "e"]);
 
 function tokenize(src) {
   if (typeof src !== "string") throw new Error("表达式必须是字符串");
-  const s = src.replace(/\u03C0/g, " pi ").replace(/\u221E/g, " inf ").replace(/\*\*/g, "^");
+  const s = src.replace(/[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,t=>"^"+t.normalize("NFKC")).normalize("NFKC")
+    .replace(/[−–—]/g,"-").replace(/[×·⋅]/g,"*").replaceAll("÷","/")
+    .replace(/√\s*(\d+(?:\.\d*)?|\.\d+|pi|[xyeπ])/g,"sqrt($1)").replaceAll("√","sqrt")
+    .replace(/\u03C0/g, " pi ").replace(/\u221E/g, " inf ").replace(/\*\*/g, "^");
   const out = [];
   let i = 0;
   while (i < s.length) {
@@ -1769,7 +1833,7 @@ function fmt(n, parentPrec, display = false) {
     case "pow": {
       const basePrec = isAtomish(n.a) ? PREC_ATOM : PREC_MUL;
       let base = fmt(n.a, basePrec, display);
-      if (isNum(n.a) && n.a.v.sign < 0) base = "(" + formatRat(n.a.v, display) + ")";
+      if (isNum(n.a) && (n.a.v.sign < 0||!n.a.v.isInt)) base = "(" + formatRat(n.a.v, display) + ")";
       // 负整数指数打印成分式，避免出现 x^2^-1 这种令人困惑的写法
       if (isNum(n.b) && n.b.v.isInt && n.b.v.sign < 0) {
         const m = n.b.v.neg();
@@ -1777,7 +1841,8 @@ function fmt(n, parentPrec, display = false) {
         s = "1/" + (isAtomish(n.a) ? denom : "(" + denom + ")");
         break;
       }
-      s = base + "^" + fmt(n.b, PREC_POW, display);
+      const exponent=fmt(n.b,PREC_POW,display);
+      s = base + "^" + (isNum(n.b)&&!n.b.v.isInt?"("+exponent+")":exponent);
       break;
     }
     case "mul": s = fmtProduct(n, display); break;
@@ -2002,63 +2067,72 @@ const smooth = (n) => simplify(n);
  * 展开点支持纯数字，也支持含 pi / e 的表达式（"pi/2"、"2*pi"、"1/3"）。
  * 返回 { terms: [{ coefText, power }], text }，text 形如 "x - x^3/6 + ..."。
  */
+// 展开点、切线和极限统一从原式代入。数值复核只负责排除不一致的结果。
+function pointValue(expr,pt,varName="x",divisor=R1){
+  const bound=substConst(expr,varName,pt.node);
+  const raw=ev(expr,{x:pt.num,varName})/divisor.toNumber();
+  const fallback={value:raw,exact:null};
+  if(!Number.isFinite(raw))return fallback;
+  try{
+    let pole=false;
+    walk(bound,n=>{
+      if(n.t==="pow"&&isNum(n.b)&&n.b.v.sign<0){
+        const base=reduceConst(n.a);
+        if(base&&isNum(base)&&base.v.isZero)pole=true;
+      }
+      if(n.t==="fn"&&n.arg&&["tan","sec","csc","cot"].includes(n.name)){
+        const k=piMultiple(reduceConst(n.arg));
+        if(k&&(n.name==="tan"||n.name==="sec"?k.d===2n:k.d===1n))pole=true;
+      }
+    });
+    if(pole)return {value:NaN,exact:null};
+    const red=reduceConst(bound);
+    const base=red?tidyConst(red):bound;
+    const node=simplify(divisor.isOne?base:{t:"mul",a:num(divisor.inv()),b:base});
+    const value=ev(node,{x:NaN,varName});
+    if(!Number.isFinite(value)||Math.abs(value-raw)>1e-10*Math.max(1,Math.abs(raw)))return fallback;
+    let valid=true;
+    walk(node,n=>{if(n.t==="var"||isNum(n)&&n.v.d>10000n)valid=false;});
+    if(!valid)return fallback;
+    const exact=toString(node);
+    if(exact.length>120)return fallback;
+    return {value,exact,node};
+  }catch(_){return fallback;}
+}
+function valueAt(expr,a,varName="x"){
+  const r=pointValue(expr,constPoint(a,"计算点"),varName);
+  return {value:r.value,exact:r.exact};
+}
+function displayExpr(node){return fmt(node,0,true);}
+
 function taylor(node, a, order, varName = "x") {
   const N = Number(order);
-  if (!Number.isFinite(N) || N < 0) throw new Error("泰勒展开的阶数必须是非负整数");
-  const pt = constPoint(a, "泰勒展开的展开点");
-  const aNum = pt.num;
-  const aPoint = ratApprox(aNum, 1000000n, 1e-12); // a = pi/2 这类点不是有理数，这里会是 null
-  const terms = [];
-  let cur = simplify(clone(node));
-  let fact = R1;
-  for (let k = 0; k <= N; k++) {
-    if (k > 0) {
-      cur = deriv(cur, varName);
-      fact = fact.mul(ri(k));
+  if (!Number.isInteger(N) || N < 0) throw new Error("泰勒展开的阶数必须是非负整数");
+  const pt = constPoint(a, "泰勒展开的展开点"), terms = [];
+  const base = isZeroNode(pt.node) ? variable(varName) :
+    simplify({t:"add",a:variable(varName),b:{t:"neg",a:clone(pt.node)}});
+  const baseText=displayExpr(base),powerBase=base.t==="var"?baseText:"("+baseText+")";
+  let cur=simplify(clone(node)),fact=R1,approximate=baseText.includes("…");
+  for(let k=0;k<=N;k++){
+    if(k>0){cur=deriv(cur,varName);fact=fact.mul(ri(k));}
+    const point=pointValue(cur,pt,varName,fact);
+    if(!Number.isFinite(point.value))throw new Error("第 "+k+" 阶导数在展开点无定义，请更换展开点。");
+    if(point.exact==="0")continue;
+    if(!point.exact)approximate=true;
+    const coefText=point.exact||decimalText(point.value);
+    const negative=point.value<0;
+    let mag;
+    if(point.node&&isNum(point.node))mag=taylorMagText(k,baseText,point.node.v,point.value);
+    else if(!point.node)mag=taylorMagText(k,baseText,null,point.value);
+    else{
+      const positive=negative?negSplit(point.node)||simplify({t:"neg",a:point.node}):point.node;
+      const s=toString(positive),m=positive.t==="add"?"("+s+")":s;
+      mag=k?m+"*"+powerBase+(k>1?"^"+k:""):m;
     }
-    let fk = null;   // 精确有理系数
-    let fnum = null; // 拿不到精确有理数时的数值系数
-    // 先把展开点符号代入再归约：a = pi/2 这类点也能拿到精确的有理系数
-    const red = reduceConst(substConst(cur, varName, pt.node));
-    if (red !== null && isNum(red)) fk = red.v;
-    if (fk === null) fk = evalRat(cur, aPoint, varName);
-    if (fk === null) {
-      fnum = ev(cur, { x: aNum, varName });
-      // 只收「好看」的有理近似（分母 ≤ 1000），否则老实写小数，
-      // 免得 e^(pi/2) 这种无理系数被写成 2328247/483995 这种没法看的东西
-      if (Number.isFinite(fnum)) fk = ratApprox(fnum, 1000n, 1e-12);
-    }
-    if (fk === null && !Number.isFinite(fnum)) break;
-    // 系数：优先精确有理数，只有数值时写成小数
-    let coef = null, cnum = 0;
-    if (fk !== null) { coef = fk.div(fact); cnum = coef.toNumber(); }
-    else { cnum = fnum / fact.toNumber(); coef = ratApprox(cnum, 1000000n, 1e-12); }
-    if (coef ? coef.isZero : cnum === 0) continue;
-    // (x - a)^k
-    const base = isZeroNode(pt.node)
-      ? variable(varName)
-      : simplify({ t: "add", a: variable(varName), b: { t: "neg", a: clone(pt.node) } });
-    terms.push({
-      coefText: coef ? coef.toString() : decimalText(cnum),
-      power: k,
-      coef,
-      sign: (coef ? coef.sign : (cnum < 0 ? -1 : 1)),
-      mag: taylorMagText(k, toString(base), coef, cnum),
-    });
+    terms.push({coefText,power:k,negative,mag,approximate:!point.exact});
   }
-  terms.sort((x, y) => x.power - y.power);
-  let text;
-  if (terms.length === 0) text = "0";
-  else {
-    const parts = terms.map((t) => ({ sign: t.sign < 0 ? "-" : "+", mag: t.mag }));
-    text = (parts[0].sign === "-" ? "-" : "") + parts[0].mag;
-    for (let i = 1; i < parts.length; i++) text += " " + (parts[i].sign === "-" ? "-" : "+") + " " + parts[i].mag;
-    text += " + ...";
-  }
-  return {
-    terms: terms.map((t) => ({ coefText: t.coefText, power: t.power })),
-    text,
-  };
+  const text=terms.length?terms.map(({negative,mag},i)=>(i?(negative?" - ":" + "):(negative?"-":""))+mag).join("")+" + ...":"0";
+  return {terms:terms.map(({coefText,power,approximate})=>({coefText,power,approximate})),text,approximate};
 }
 
 /** 近似系数的小数写法（10 位有效数字）。 */
@@ -2073,7 +2147,7 @@ function taylorMagText(power, baseText, coef, cnum) {
   if (power === 0) {
     if (coef) return coef.abs().isOne ? "1" : coef.abs().toString();
     const a0 = Math.abs(cnum);
-    return Math.abs(a0 - 1) < 1e-12 ? "1" : decimalText(a0);
+    return decimalText(a0);
   }
   const p = power === 1 ? close : close + "^" + power;
   if (coef) {
@@ -2083,7 +2157,7 @@ function taylorMagText(power, baseText, coef, cnum) {
     return cAbs.toString() + "*" + p;
   }
   const a = Math.abs(cnum);
-  if (Math.abs(a - 1) < 1e-12) return p;
+  if (a===1) return p;
   return decimalText(a) + "*" + p;
 }
 
@@ -2139,13 +2213,11 @@ function probeSide(f, a, sign) {
     return { kind: "none", value: null, samples, exactRat: null, note: "数值外推失败" };
   }
   if (converged || delta < 1e-6 * Math.max(1, Math.abs(value))) {
-    const snap = ratApprox(value, 100000n, 1e-9);
-    return { kind: "finite", value: snap ? snap.toNumber() : value, exactRat: snap, samples, note: "数值外推收敛" };
+    return { kind: "finite", value, exactRat: null, samples, note: "数值外推收敛" };
   }
   const lastTwo = good.slice(-2);
   if (lastTwo.length === 2 && Math.abs(lastTwo[1].y - lastTwo[0].y) < 1e-9 * Math.max(1, Math.abs(lastTwo[1].y))) {
-    const snap = ratApprox(lastTwo[1].y, 100000n, 1e-9);
-    return { kind: "finite", value: lastTwo[1].y, exactRat: snap, samples, note: "相邻取样已稳定" };
+    return { kind: "finite", value: lastTwo[1].y, exactRat: null, samples, note: "相邻取样已稳定" };
   }
   return { kind: "none", value: null, samples, exactRat: null, note: "数值不收敛（疑似振荡或发散）" };
 }
@@ -2223,12 +2295,11 @@ function probeInfinity(f) {
   if (value === null) {
     return { kind: "none", value: null, samples, exactRat: null, note: "数值外推失败" };
   }
-  const snap = ratApprox(value, 100000n, 1e-8);
   const spreadTail = Math.max(...absTail) - Math.min(...absTail);
   if (delta < 1e-8 * Math.max(1, Math.abs(value)) || spreadTail < 1e-7 * Math.max(1, Math.abs(value))) {
     return {
-      kind: "finite", value: snap ? snap.toNumber() : value, samples, exactRat: snap,
-      note: "数值外推收敛到 " + formatNumber(snap ? snap.toNumber() : value),
+      kind: "finite", value, samples, exactRat: null,
+      note: "数值外推收敛到 " + formatNumber(value),
     };
   }
   return { kind: "none", value: null, samples, exactRat: null, note: "在无穷远处没有稳定趋势" };
@@ -2267,25 +2338,41 @@ function polyCoeffs(n, v) {
 function termDegree(b, v) {
   if (b.t === "var") return b.name === v ? 1 : null;
   if (b.t === "pow" && b.a.t === "var" && b.a.name === v && isNum(b.b) && b.b.v.isInt && b.b.v.sign >= 0) {
-    return Number(b.b.v.n);
+    return b.b.v.n<=4096n?Number(b.b.v.n):null;
   }
   if (b.t === "neg") return termDegree(b.a, v);
   return null;
 }
 
 /** 有理分式的无穷极限直接判定：(3x^2+2x)/(x^2-5) → 3；x^2/(x+1) → +∞。 */
-function rationalInfinityLimit(n, v) {
+function rationalInfinityLimit(n, v, direction) {
   const split = splitQuotient(n);
   if (!split) return null;
   const pn = polyCoeffs(simplify(split.num), v), pd = polyCoeffs(simplify(split.den), v);
-  if (!pn || !pd) return null;
+  if (!pn || !pd || !pd.length) return null;
+  if(!pn.length)return {kind:"finite",rat:R0};
   const dn = pn.length - 1, dd = pd.length - 1;
   const leadN = pn[dn], leadD = pd[dd];
   if (leadD.isZero) return null;
   if (dn === dd) return { kind: "finite", rat: leadN.div(leadD) };
   if (dn < dd) return { kind: "finite", rat: R0 };
-  const sgn = leadN.sign * leadD.sign;
+  const sgn = leadN.sign * leadD.sign * ((dn-dd)%2 ? direction : 1);
   return { kind: "infinite", value: sgn >= 0 ? Infinity : -Infinity };
+}
+
+// 每一项均为有限次多项式乘以沿指定方向衰减的指数，极限严格等于零。
+function exponentialDecay(expr, v, direction){
+  return flattenSum(expr).every(term=>{
+    let slope=R0;
+    for(const factor of flattenProd(term)){
+      if(factor.t==="fn"&&factor.name==="exp"){
+        const linear=linRec(factor.arg,v);
+        if(!linear)return false;
+        slope=slope.add(linear.a);
+      }else if(!polyCoeffs(factor,v))return false;
+    }
+    return slope.sign*direction<0;
+  });
 }
 
 /**
@@ -2332,16 +2419,17 @@ function limit(node, a, opts = {}) {
 
   /* ---- 有限点 ---- */
   if (aKind === "finite") {
-    const direct = f(aNum);
+    const point=constPoint(a,"极限点 a");
+    const result=pointValue(expr,point,varName),direct=result.value;
     steps.push({
       desc: "代入判定：把 " + varName + " = " + targetText + " 直接代入 f(" + varName + ") = " + exprText +
-        "，得到 " + formatNumber(direct) + "。",
+        "，"+(result.exact?"得到 "+result.exact:isFiniteNum(direct)?"数值约为 "+formatNumber(direct):"在该点无定义")+"。",
       expr: exprText,
     });
     if (isFiniteNum(direct)) {
       const one = { value: direct, kind: "finite" };
-      if (side === "both") return finish("finite", direct, ratApprox(direct), one, one, steps, "substitute");
-      return finish("finite", direct, ratApprox(direct), side === "left" ? one : null, side === "right" ? one : null, steps, "substitute");
+      if (side === "both") return finish("finite", direct, result.exact, one, one, steps, "substitute");
+      return finish("finite", direct, result.exact, side === "left" ? one : null, side === "right" ? one : null, steps, "substitute");
     }
     // 代入无效：分别探测两侧
     const lp = probeSide(f, aNum, -1);
@@ -2351,7 +2439,7 @@ function limit(node, a, opts = {}) {
         sideText(lp) + "，右极限 " + sideText(rp) + "。",
     });
     // 0/0 或 inf/inf → 洛必达（含 |x| 这类不可导点时跳过，避免无意义迭代）
-    const lh = hasAbs(expr) ? null : tryLhopital(expr, aNum, varName, steps, targetText);
+    const lh = hasAbs(expr) ? null : tryLhopital(expr, point, varName, steps, targetText);
     if (lh !== null) {
       const one = { value: lh.value, kind: "finite" };
       if (side === "both") return finish("finite", lh.value, lh.rat, one, one, steps, "lhopital");
@@ -2366,7 +2454,13 @@ function limit(node, a, opts = {}) {
       "，得不到有限值（" + (aKind === "inf" ? "趋于无穷远" : "沿负方向趋于无穷远") + "）。",
     expr: exprText,
   });
-  const rational = rationalInfinityLimit(expr, varName);
+  const sign=aKind==="inf"?1:-1;
+  if(exponentialDecay(expr,varName,sign)){
+    steps.push({desc:"各项中的指数因子衰减到 0，衰减速度快于任何固定次数的多项式增长，因此极限为 0。"});
+    const one={kind:"finite",value:0};
+    return finish("finite",0,R0,one,one,steps,"exponential");
+  }
+  const rational = rationalInfinityLimit(expr, varName,sign);
   if (rational) {
     steps.push({
       desc: "分式判定：分子分母都是多项式，比较最高次项——" +
@@ -2380,7 +2474,6 @@ function limit(node, a, opts = {}) {
     const one = { value: rational.value, kind: "infinite" };
     return finish("infinite", rational.value, null, one, one, steps, "numeric");
   }
-  const sign = aKind === "inf" ? 1 : -1;
   const probe = probeInfinity((x) => f(sign * x));
   steps.push({
     desc: "数值判定：在 " + varName + " 取 " + BIG_SCALES.slice(0, 4).map((s) => formatNumber(sign * s)).join("、") +
@@ -2413,28 +2506,28 @@ function sideText(p) {
 
 /** 组装最终返回结构。kind 为 infinite 时 value / left.value / right.value 都带符号。 */
 function finish(kind, value, rat, left, right, steps, method) {
-  const exact = (rat && kind === "finite") ? rat.toString() : null;
+  const exact = rat&&kind==="finite"&&(!(rat instanceof Rat)||rat.d<=10000n)?rat.toString():null;
   return {
     exists: kind === "finite",
     value: (kind === "finite" || kind === "infinite") ? (value === undefined ? null : value) : null,
     exact,
     kind,
-    left: left ? { value: left.value === undefined ? null : left.value, kind: left.kind } : { value: null, kind: "none" },
-    right: right ? { value: right.value === undefined ? null : right.value, kind: right.kind } : { value: null, kind: "none" },
+    left: left ? { value: left.value === undefined ? null : left.value, kind: left.kind, exact: left.kind==="finite"?exact:null } : { value: null, kind: "none" },
+    right: right ? { value: right.value === undefined ? null : right.value, kind: right.kind, exact: right.kind==="finite"?exact:null } : { value: null, kind: "none" },
     steps,
     method,
   };
 }
 
 /** 洛必达：0/0 或 inf/inf 时对分子分母分别求导，最多 6 轮。 */
-function tryLhopital(expr, a, varName, steps, aLabel) {
+function tryLhopital(expr, point, varName, steps, aLabel) {
+  const a=point.num;
   const split = splitQuotient(expr);
   if (!split) return null;
   const aText = aLabel || formatNumber(a);
   let u = split.num, w = split.den;
   for (let i = 1; i <= MAX_LHOPITAL; i++) {
-    const uv = ev(u, { x: a, varName });
-    const wv = ev(w, { x: a, varName });
+    const uv=pointValue(u,point,varName).value, wv=pointValue(w,point,varName).value;
     const form = classifyForm(uv, wv);
     if (!form) break;
     steps.push({
@@ -2444,22 +2537,16 @@ function tryLhopital(expr, a, varName, steps, aLabel) {
     });
     u = deriv(u, varName);
     w = deriv(w, varName);
-    const nv = ev(u, { x: a, varName });
-    const wv2 = ev(w, { x: a, varName });
+    const nv=pointValue(u,point,varName).value,wv2=pointValue(w,point,varName).value;
     if (Number.isFinite(nv) && Number.isFinite(wv2) && wv2 !== 0) {
-      const v = nv / wv2;
-      let rat = null;
-      const ra = ratApprox(a, 1000000n, 1e-12);
-      if (ra) {
-        const ru = evalRat(u, ra, varName), rw = evalRat(w, ra, varName);
-        if (ru !== null && rw !== null && !rw.isZero) rat = ru.div(rw);
-      }
-      if (!rat) rat = ratApprox(v, 100000n, 1e-9);
+      const ratio={t:"mul",a:u,b:{t:"pow",a:w,b:num(ri(-1))}};
+      const r=pointValue(ratio,point,varName);
+      const value=Number.isFinite(r.value)?r.value:nv/wv2;
       steps.push({
-        desc: "洛必达后代入得到 " + formatNumber(v) + (rat ? "（精确值 " + rat.toString() + "）" : "") + "，判定收敛。",
-        expr: toString(u) + " / " + toString(w),
+        desc:"求导后代入"+(r.exact?"得到 "+r.exact:"得到近似值 "+formatNumber(value))+"，判定收敛。",
+        expr: "(" + toString(u) + ") / (" + toString(w) + ")",
       });
-      return { value: rat ? rat.toNumber() : v, rat };
+      return {value,rat:r.exact};
     }
   }
   if (steps.length > 0 && steps[steps.length - 1].desc.startsWith("第")) {
@@ -2535,7 +2622,7 @@ function decideSides(lp, rp, side, steps, method, exprText) {
   // 双侧
   if (lp.kind === "finite" && rp.kind === "finite") {
     if (Math.abs(lp.value - rp.value) <= 1e-9 * Math.max(1, Math.abs(lp.value))) {
-      return finish("finite", lp.value, lp.exactRat || ratApprox(lp.value), L, Rr, steps, method);
+      return finish("finite", lp.value, lp.exactRat, L, Rr, steps, method);
     }
     steps.push({
       desc: "两侧结果不一致：左极限 = " + formatNumber(lp.value) + "，右极限 = " + formatNumber(rp.value) +
@@ -3006,8 +3093,8 @@ const PI_TRIG_EXACT = {
   cos: { even: true, map: { "0": [1, 1, ""], "1/6": [1, 2, "sqrt3"], "1/4": [1, 2, "sqrt2"], "1/3": [1, 2, ""], "1/2": [0, 1, ""], "1": [-1, 1, ""], "3/2": [0, 1, ""], "2": [1, 1, ""] } },
   tan: { odd: true, map: { "0": [0, 1, ""], "1/6": [1, 3, "sqrt3"], "1/4": [1, 1, ""], "1/3": [1, 1, "sqrt3"], "1": [0, 1, ""] } },
   cot: { odd: true, map: { "1/6": [1, 1, "sqrt3"], "1/4": [1, 1, ""], "1/3": [1, 3, "sqrt3"], "1/2": [0, 1, ""] } },
-  sec: { even: true, map: { "0": [1, 1, ""], "1/3": [2, 1, ""], "2/3": [-2, 1, ""], "1": [-1, 1, ""] } },
-  csc: { odd: true, map: { "1/6": [2, 1, ""], "1/2": [1, 1, ""], "5/6": [2, 1, ""], "3/2": [-1, 1, ""] } },
+  sec: { even: true, map: { "0": [1, 1, ""], "1/4": [1,1,"sqrt2"], "1/6":[2,3,"sqrt3"], "1/3": [2, 1, ""], "2/3": [-2, 1, ""], "1": [-1, 1, ""] } },
+  csc: { odd: true, map: { "1/4":[1,1,"sqrt2"], "1/3":[2,3,"sqrt3"], "1/6": [2, 1, ""], "1/2": [1, 1, ""], "5/6": [2, 1, ""], "3/2": [-1, 1, ""] } },
 };
 
 // 反三角在特殊点上的精确值：值 = k·π。
@@ -3076,10 +3163,16 @@ function exactFromSpec(e, neg) {
 function trigAtPi(name, k) {
   const spec = PI_TRIG_EXACT[name];
   if (!spec) return null;
-  const neg = k.sign < 0;
-  const e = spec.map[(neg ? k.neg() : k).toString()];
-  if (!e) return null;
-  return exactFromSpec(e, neg && spec.odd);
+  let t=new Rat(k.n%(2n*k.d),k.d);
+  if(t.sign<0)t=t.add(R2);
+  const bottom=t.cmp(R1)>0;
+  if(bottom)t=R2.sub(t);
+  const left=t.cmp(RHALF)>0;
+  if(left)t=R1.sub(t);
+  const e=spec.map[t.toString()];
+  if(!e)return null;
+  const neg=name==="tan"||name==="cot"?left!==bottom:spec.odd?bottom:left;
+  return exactFromSpec(e,neg);
 }
 
 /** 反三角特殊值：值 = k·π。 */
@@ -3298,8 +3391,8 @@ function substConst(n, v, sub) {
 /** 浮点数端点 → 精确节点：整数原样，短十进制还原成分数，其余按十进制精确展开。 */
 function numberNode(x) {
   if (Number.isInteger(x)) return num(ri(x));
-  const r = ratApprox(x, 1000000n, 1e-12);
-  return num(r || decToRat(String(x)));
+  const r=decToRat(String(Math.abs(x)));
+  return num(x<0?r.neg():r);
 }
 
 /**
@@ -3617,12 +3710,12 @@ function simplifyText(src) { return simplify(parse(src)); }
 
 
 var __defaultExport = {
-  parse, simplify, toString, evalAt, deriv, taylor, limit, integrate, definiteIntegral, Rat,
+  parse, simplify, toString, displayExpr, evalAt, valueAt, deriv, taylor, limit, integrate, definiteIntegral, Rat,
 };
 
 var Calc = {
   parse: parse, simplify: simplify, str: toString, evalAt: evalAt,
-  deriv: deriv, taylor: taylor, limit: limit,
+  deriv: deriv, taylor: taylor, limit: limit, valueAt: valueAt, displayExpr: displayExpr,
   integrate: integrate, definiteIntegral: definiteIntegral
 };
 
@@ -3808,12 +3901,11 @@ var Calc = {
     if (raw === "") raw = "0";
     if (/^(inf|infinity|\+inf|\+∞|∞)$/i.test(raw)) return { a: "inf", num: Infinity, text: "+∞" };
     if (/^(-inf|-infinity|-∞)$/i.test(raw)) return { a: "-inf", num: -Infinity, text: "−∞" };
-    var v = Number(raw);
-    if (Number.isFinite(v) && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) return { a: v, num: v, text: String(v) };
     try {
-      if (/\bx\b/.test(raw)) throw new Error("含 x");
-      var vv = C.evalAt(C.parse(raw.replace(/π/g, "pi")), NaN);
-      if (typeof vv === "number" && isFinite(vv)) return { a: raw.replace(/π/g, "pi"), num: vv, text: pretty(raw.replace(/π/g, "pi")) };
+      var src = raw.replace(/π/g,"pi");
+      if (/\bx\b/.test(src)||!Number.isFinite(C.evalAt(C.parse(src),NaN)))throw new Error("不是常量");
+      var p=C.valueAt(C.parse("x"),src);
+      if(Number.isFinite(p.value))return {a:src,num:p.value,text:p.exact?pretty(p.exact):fmt(p.value,10),exact:p.exact};
       throw new Error("算不出有限值");
     } catch (e){
       return { bad: (label || "这个值") + "要填数字、inf，或含 pi / e 的表达式（例如 pi/2、2*pi、1/3）" };
@@ -3832,40 +3924,31 @@ var Calc = {
     try { r = C.limit(node, a, { side: side || "both" }); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
 
-    var aText = pt.text;
-    var h = "";
-    if (side === "left" || side === "right"){
-      var one = side === "left" ? r.left : r.right;
-      var lbl = side === "left" ? "左极限" : "右极限";
-      h += '<p class="res"><b>' + lbl + "　lim<sub>x→" + aText + (side === "left" ? "⁻" : "⁺") + "</sub> f(x)</b><br>";
-      if (one && one.kind === "infinite") h += '<span class="bigval">' + (one.value > 0 ? "+∞" : "−∞") + "</span>　（" + lbl + "发散到无穷，" + lbl + "不存在）";
-      else if (one && typeof one.value === "number") h += '<span class="bigval">' + (one.exact ? one.exact : fmt(one.value)) + "</span>" + (one.exact ? "　（精确值）" : "　（数值判定）");
-      else h += '<span class="bigval">不存在</span>';
-      h += "</p>";
-    } else {
-      var ok = r.exists;
-      h += '<p class="res"><span class="tagline ' + (ok ? "ok" : "no") + '">' + (ok ? "极限存在" : "极限" + (r.kind === "infinite" ? "为无穷（不存在）" : "不存在")) + "</span>";
-      h += "lim<sub>x→" + aText + "</sub> f(x) = ";
-      if (ok && r.exact) h += '<span class="bigval">' + r.exact + "</span>　（精确值）";
-      else if (ok && typeof r.value === "number") h += '<span class="bigval">' + fmt(r.value) + "</span>　（数值判定）";
-      else if (r.kind === "infinite") h += '<span class="bigval">' + ((r.left && r.left.value > 0) || (r.right && r.right.value > 0) ? "+∞" : "−∞") + "</span>";
-      else h += '<span class="bigval">不存在</span>';
-      h += "</p>";
-      var lTxt = r.left && r.left.kind === "infinite" ? (r.left.value > 0 ? "+∞" : "−∞") : (r.left && typeof r.left.value === "number" ? (r.left.exact || fmt(r.left.value)) : "不存在");
-      var rTxt = r.right && r.right.kind === "infinite" ? (r.right.value > 0 ? "+∞" : "−∞") : (r.right && typeof r.right.value === "number" ? (r.right.exact || fmt(r.right.value)) : "不存在");
-      if (isFinite(pt.num)) {
-        h += '<p class="res">左极限 = <b>' + lTxt + "</b>　　右极限 = <b>" + rTxt + "</b>";
-        if (!ok && r.kind !== "infinite") h += "　→ 两侧不相等（或振荡）";
-        h += "</p>";
-      }
+    var aText=pt.text, h="";
+    function sideLine(one){
+      if(one.kind==="infinite")return " → "+(one.value>0?"+∞":"−∞");
+      if(one.kind!=="finite")return "不存在";
+      return (one.exact?" = ":" ≈ ")+mathHTML(one.exact||fmt(one.value,10));
     }
+    var single=side==="left"||side==="right";
+    var label=single?(side==="left"?"左极限":"右极限"):(r.exists?"极限存在":"极限不存在");
+    var endpoint=single?(side==="left"?"⁻":"⁺"):"";
+    var inf=r.value>0?"+∞":"−∞";
+    var unequal=r.kind==="infinite"&&r.left.kind==="infinite"&&r.right.kind==="infinite"&&r.left.value!==r.right.value;
+    var value=r.exists?(r.exact||fmt(r.value,10)):r.kind==="infinite"&&!unequal?inf:"不存在";
+    var relation=r.exists&&!r.exact?" ≈ ":value==="不存在"?"　":" = ";
+    h+='<p class="res"><span class="tagline '+(r.exists?"ok":"no")+'">'+label+'</span>'+
+      "lim<sub>x→"+escapeCalcText(aText+endpoint)+"</sub> f(x)"+relation+'<span class="bigval math">'+mathHTML(value)+"</span></p>";
+    if(r.exists)h+='<p class="answer-note">'+(r.exact?"精确值"+(r.exact!==fmt(r.value,10)?"　≈ "+fmt(r.value,10):""):"数值判定")+'</p>';
+    else if(r.kind==="infinite"&&!unequal)h+='<p class="answer-note">趋于无穷，没有有限极限。</p>';
+    if(!single&&isFinite(pt.num))
+      h+='<p class="res">左极限<b>'+sideLine(r.left)+"</b>　　右极限<b>"+sideLine(r.right)+"</b></p>";
     if (r.steps && r.steps.length) h += breakdown("化简与判定过程",stepsHTML(r.steps),r.steps.length);
     show(h);
-    var limitText = r.exists ? (r.exact || fmt(r.value)) : r.kind === "infinite" ? (r.value > 0 ? "+∞" : "−∞") : "不存在";
-    var direction = side === "left" ? "⁻" : side === "right" ? "⁺" : "";
-    lastReport = "lim x→" + aText + direction + " f(x)：" + limitText;
+    var limitText = (r.exists&&!r.exact?"≈ ":"")+pretty(value);
+    lastReport = "lim x→"+aText+endpoint+" f(x)"+relation+value;
     PLOT.overlay = isFinite(pt.num) ? { type: "limit", a: pt.num, L: r.exists ? r.value : null } : null;
-    PLOT.label = "x → " + aText + direction + "，极限" + (r.exists ? "为 " + limitText : "不存在");
+    PLOT.label = "x → " + aText + endpoint + "，极限" + (r.exists ? "为 " + limitText : "不存在");
     if (a === "inf"){ PLOT.xmin = -2; PLOT.xmax = 20; autoY(); }
     else if (a === "-inf"){ PLOT.xmin = -20; PLOT.xmax = 2; autoY(); }
     else plotWindowAround(isFinite(pt.num) ? pt.num : 0);
@@ -3880,26 +3963,31 @@ var Calc = {
   function runDeriv(order){
     var node = preview(); if (!node) return;
     var d1 = C.deriv(node), d2 = order === 2 ? C.deriv(d1) : null;
+    var formula=C.displayExpr(d2||d1),first=C.displayExpr(d1);
     var h = '<div class="answer-line math"><span class="lhs"><i>f</i>' +
-      (order === 2 ? "″" : "′") + '(<i>x</i>) = </span>' + mathHTML(C.str(d2 || d1)) + "</div>";
-    if (order === 2) h += '<p class="answer-note math">f′(x) = ' + mathHTML(C.str(d1)) + "</p>";
-    var ptd = readPoint(el("limA"), "a");
-    var a = ptd.bad ? NaN : ptd.num;
-    if (isFinite(a)){
-      var s1 = safeEval(node, a), s2 = safeEval(d1, a);
-      if (isFinite(s1) && isFinite(s2)) {
-        h += '<p class="res">当 x = ' + fmt(a, 6) + " 时，函数值为 <b>" + fmt(s1) + "</b>，切线斜率为 <b>" + fmt(s2) + "</b>。</p>";
-        var factor = a === 0 ? "x" : "(x " + (a < 0 ? "+ " : "− ") + fmt(Math.abs(a),6) + ")";
-        var line = s2 === 0 ? fmt(s1) : (s2 === 1 ? "" : s2 === -1 ? "−" : fmt(s2)) + factor +
-          (s1 === 0 ? "" : (s1 < 0 ? " − " : " + ") + fmt(Math.abs(s1)));
-        h += '<p class="answer-note">切线方程　<span class="math">y = ' + line + "</span></p>";
-        PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
-        PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
-      } else h += '<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
+      (order===2?"″":"′")+'(<i>x</i>) '+(formula.includes("…")?"≈":"=")+" </span>"+mathHTML(formula)+"</div>";
+    if(order===2)h+='<p class="answer-note math">f′(x) '+(first.includes("…")?"≈":"=")+" "+mathHTML(first)+"</p>";
+    var ptd=readPoint(el("limA"),"a"),a=ptd.bad?NaN:ptd.num,report="";
+    if(isFinite(a)){
+      var f=C.valueAt(node,ptd.a),d=C.valueAt(d1,ptd.a);
+      if(isFinite(f.value)&&isFinite(d.value)){
+        var x=ptd.exact||fmt(a,10),y=f.exact||fmt(f.value,10),k=d.exact||fmt(d.value,10);
+        function wrap(t){return / [+-] /.test(t)?"("+t+")":t;}
+        var factor=x==="0"?"x":"(x "+(x.startsWith("-")?"+ "+wrap(x.slice(1)):"- "+wrap(x))+")";
+        var slope=k==="1"?"":k==="-1"?"-":wrap(k)+"*";
+        var offset=y==="0"?"":y.startsWith("-")?" - "+wrap(y.slice(1)):" + "+wrap(y);
+        var line=k==="0"?y:slope+factor+offset;
+        var relation=f.exact&&d.exact&&ptd.exact?" = ":" ≈ ";
+        var values="x"+(ptd.exact?" = ":" ≈ ")+x+"，f(x)"+(f.exact?" = ":" ≈ ")+y+"，f′(x)"+(d.exact?" = ":" ≈ ")+k;
+        h+='<p class="res math">'+mathHTML(values)+'</p><p class="answer-note">切线方程　<span class="math">y'+relation+mathHTML(line)+'</span></p>';
+        report="\n"+values+"\n切线方程　y"+relation+line;
+        PLOT.overlay={type:"tangent",a:a,k:d.value,y0:f.value};
+        PLOT.label="x = "+ptd.text+" 处的切线，斜率 "+(d.exact?"":"≈ ")+pretty(k);
+      }else h+='<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
       plotWindowAround(a);
     } else h += '<p class="answer-note">计算切线还需要一个有限的计算点，例如 0 或 pi/2。</p>';
     show(h);
-    lastReport = "f′(x) = " + C.str(d1) + (d2 ? "\nf″(x) = " + C.str(d2) : "");
+    lastReport="f′(x)"+(first.includes("…")?" ≈ ":" = ")+first+(d2?"\nf″(x)"+(formula.includes("…")?" ≈ ":" = ")+formula:"")+report;
     plotDraw();
   }
 
@@ -3912,19 +4000,19 @@ var Calc = {
     if (ptt.bad || !Number.isFinite(a)) { show('<p class="msgerr">展开点必须是有限数值，例如 0 或 pi/2。</p>'); return; }
     if (!Number.isInteger(order) || order < 1 || order > 12) { show('<p class="msgerr">请输入 1 到 12 之间的整数阶数。</p>'); return; }
     var t;
-    try { t = C.taylor(node, a, order); }
+    try { t = C.taylor(node, ptt.a, order); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
-    var h = '<p class="answer-note">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶</p>";
-    h += '<div class="answer-line math">' + mathHTML(t.text) + "</div>";
+    var h = '<p class="answer-note">在 x'+(ptt.exact?" = ":" ≈ ")+escapeCalcText(ptt.text)+" 处展开到 "+order+" 阶"+(t.approximate?"，含近似系数":"")+"</p>";
+    h += '<div class="answer-line math">' + (t.approximate?"≈ ":"")+mathHTML(t.text) + "</div>";
     if (t.terms && t.terms.length){
       var terms = '<ul class="steps">';
       t.terms.forEach(function(term){
-        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − " + fmt(a) + ")" : "x") + sup(term.power) + " 项") + "系数 <b>" + escapeCalcText(term.coefText) + "</b></li>";
+        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − (" + escapeCalcText(ptt.text) + "))" : "x") + sup(term.power) + " 项") + "系数 <b>" + (term.approximate?"≈ ":"")+mathHTML(term.coefText) + "</b></li>";
       });
       h += breakdown("逐项系数",terms + "</ul>",t.terms.length);
     }
     show(h);
-    lastReport = "泰勒展开：" + t.text;
+    lastReport = "泰勒展开　" + (t.approximate?"≈ ":"")+t.text;
   }
 
   function breakdown(label, body, count){
@@ -4328,22 +4416,46 @@ var Calc = {
     { t: "arcsin", v: "asin(", fn: true }, { t: "arccos", v: "acos(", fn: true }, { t: "arctan", v: "atan(", fn: true },
     { t: "ln", v: "ln(", fn: true }, { t: "√", v: "sqrt(", fn: true }, { t: "|x|", v: "abs(", fn: true }
   ];
+  // 所有数学输入共用同一插入规则，光标、选区和输入事件留给当前输入框。
+  function insertMathKey(inp, v){
+    if (!inp || inp.disabled || inp.readOnly) return;
+    var a=inp.selectionStart, b=inp.selectionEnd;
+    if (typeof a !== "number") a=b=inp.value.length;
+    var selected=inp.value.slice(a,b);
+    if (v==="⌫"){v="";if(a===b)a=Math.max(0,a-1);}
+    else if(selected&&v.endsWith("("))v+=selected+")";
+    else if(selected&&(v==="^2"||v==="^3"))v="("+selected+")"+v;
+    if(inp.maxLength>0&&inp.value.length-b+a+v.length>inp.maxLength){
+      inp.setCustomValidity("输入太长，请先化简一部分再插入。");
+      inp.reportValidity();
+      inp.setCustomValidity("");
+      return;
+    }
+    inp.focus({preventScroll:true});
+    inp.setRangeText(v,a,b,"end");
+    var caret=a+v.length;
+    inp.setSelectionRange(caret, caret);
+    inp.dispatchEvent(new Event("input",{bubbles:true}));
+    if(inp.tagName==="TEXTAREA"&&caret===inp.value.length)inp.scrollTop=inp.scrollHeight;
+  }
   SYMS.forEach(function(s){
     var b = document.createElement("button");
     b.type = "button";
     b.textContent = s.t;
     if (s.fn) b.className = "fn";
+    b.addEventListener("mousedown", function(e){e.preventDefault();});
     b.addEventListener("click", function(){ insertSym(s.v); });
     el("syms").appendChild(b);
   });
+  var activeMathField = "fx";
+  ["fx","limA","intA","intB"].forEach(function(id){
+    var field=el(id);
+    if(field)field.addEventListener("focus",function(){activeMathField=id;});
+  });
   function insertSym(v){
-    var inp = el("fx"), s = inp.selectionStart, e = inp.selectionEnd, val = inp.value;
-    if (typeof s !== "number"){ inp.value = val + v; s = val.length; }
-    else inp.value = val.slice(0, s) + v + val.slice(e);
-    var caret = s + v.length;
-    inp.focus();
-    try { inp.setSelectionRange(caret, caret); } catch (err) {}
-    updateFunction(false);
+    var inp = el(activeMathField);
+    if(!inp||inp.closest("[hidden]"))inp=el("fx");
+    insertMathKey(inp,v);
   }
 
   /* ---------- 例子（按钮上显示好看的写法，点进去插入可解析的原始写法） ---------- */
@@ -4686,6 +4798,28 @@ var Calc = {
   if(typeof window==="undefined"||!window.document||!document.querySelector)return;
   const catalog=document.getElementById("catalog");
   if(!catalog||!catalog.querySelector)return;
+  const math=document.getElementById("mathTools");
+  if(math){
+    const toggle=math.querySelector("summary"),list=math.querySelector("nav");
+    const shut=e=>{if(math.open&&!math.contains(e.target))math.open=false;};
+    math.addEventListener("toggle",()=>{
+      if(!math.open)return;
+      catalog.open=false;
+      const skin=document.getElementById("appearance");
+      if(skin)skin.open=false;
+      list.scrollTop=0;
+      const current=list.querySelector("[aria-current]");
+      if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
+        list.scrollTop=current.offsetTop-list.clientHeight+current.offsetHeight+8;
+    });
+    math.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&math.open){e.preventDefault();math.open=false;toggle.focus({preventScroll:true});}
+      if(e.key==="ArrowDown"&&e.target===toggle){e.preventDefault();math.open=true;list.querySelector("a")?.focus({preventScroll:true});}
+    });
+    document.addEventListener("click",shut);document.addEventListener("focusin",shut);
+    list.addEventListener("click",e=>{if(e.target.closest("a"))math.open=false;});
+    window.addEventListener("pagehide",()=>{math.open=false;});
+  }
   const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
   const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
   const items=[...directory.querySelectorAll("a")];
@@ -4720,7 +4854,7 @@ var Calc = {
   catalog.addEventListener("keydown",event=>{
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key==="Escape"){event.preventDefault();close(true);return;}
-    const visible=items.filter(link=>!link.hidden);
+    const visible=[...directory.querySelectorAll("a:not([hidden])")];
     if(!visible.length)return;
     const index=visible.indexOf(event.target);
     if(event.target===input&&event.key==="Enter"){
@@ -4745,6 +4879,329 @@ var Calc = {
       window.dispatchEvent(new Event("hashchange"));
     }
   });
+})();
+/* 仅对独立入口、示例和方程行开放排序，导航、输入、画布保留各自手势。 */
+(function(){
+  "use strict";
+  if(typeof window==="undefined"||!window.document||!document.querySelector||!window.matchMedia||!window.PointerEvent)return;
+  const groups=[],moves=new WeakMap();
+  const motion=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $=s=>document.querySelector(s);
+  const create=(tag,cls,text)=>{
+    const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;
+  };
+  const live=create("div","sort-message");
+  live.setAttribute("role","status");live.setAttribute("aria-atomic","true");
+  let timer,gesture=null,ignoreUntil=0;
+  function announce(msg){
+    clearTimeout(timer);live.textContent=msg;live.classList.add("shown");
+    timer=setTimeout(()=>live.classList.remove("shown"),1500);
+  }
+  const storageKey=g=>"conium.order.v1."+g.key;
+  const key=n=>n.dataset.sortId||n.getAttribute("href");
+  const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+  function buzz(){
+    if(motion()&&navigator.vibrate&&navigator.userActivation?.hasBeenActive){
+      try{navigator.vibrate(9);}catch(_){}
+    }
+  }
+  function label(node){
+    return node.querySelector(".ptitle,strong,input")?.value||node.querySelector(".ptitle,strong")?.textContent||node.textContent.trim().slice(0,22);
+  }
+  function place(g,ordered,animate=true){
+    const old=g.items();
+    if(same(old,ordered))return false;
+    const before=new Map();
+    if(animate&&motion()){
+      for(const n of old){
+        before.set(n,n.getBoundingClientRect());moves.get(n)?.cancel();
+      }
+    }
+    let at=0;
+    for(let i=0;i<g.roots.length;i++){
+      const root=g.roots[i],length=g.roots.length===1?ordered.length:g.lengths[i];
+      // 只挪错位的节点，搜索子入口始终排在普通工具之后。
+      const detail=root.querySelector(":scope > [data-detail]");
+      let ref=detail;
+      for(const n of ordered.slice(at,at+length).reverse()){
+        if(n.nextElementSibling!==ref||n.parentElement!==root)root.insertBefore(n,ref);
+        ref=n;
+      }
+      at+=length;
+    }
+    for(const [n,rect] of before){
+      if(n===gesture?.node||!n.animate||!rect.width)continue;
+      const next=n.getBoundingClientRect(),x=rect.left-next.left,y=rect.top-next.top;
+      if(!next.width||Math.abs(x)+Math.abs(y)<1)continue;
+      const fx=n.animate([
+        {transformOrigin:"0 0",transform:"translate("+x+"px,"+y+"px) scale("+rect.width/next.width+","+rect.height/next.height+")"},
+        {transformOrigin:"0 0",transform:"none"}
+      ],{duration:290,easing:"cubic-bezier(.18,.78,.22,1)"});
+      moves.set(n,fx);
+    }
+    return true;
+  }
+  function persist(g){
+    const nodes=g.items(),changed=!same(nodes,g.original);
+    if(g.reset)g.reset.hidden=!changed;
+    if(g.key)try{
+      if(changed)localStorage.setItem(storageKey(g),JSON.stringify(nodes.map(key)));
+      else localStorage.removeItem(storageKey(g));
+    }catch(_){announce("已调整本页顺序，当前浏览器无法保存。");}
+    g.roots[0].dispatchEvent(new CustomEvent("sortchange",{bubbles:true}));
+  }
+  function restore(g){
+    if(!g.key)return;
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(storageKey(g)));}catch(_){return;}
+    if(!Array.isArray(saved))return;
+    const nodes=new Map(g.original.map(n=>[key(n),n]));
+    const arranged=[];
+    for(const id of saved)if(nodes.has(id)){arranged.push(nodes.get(id));nodes.delete(id);}
+    place(g,arranged.concat([...nodes.values()]),false);
+    if(g.reset)g.reset.hidden=same(g.items(),g.original);
+  }
+  function setup(roots,selector,name,kind){
+    if(!roots.length||roots.some(n=>!n))return;
+    const items=()=>roots.flatMap(root=>[...root.children].filter(n=>n.matches(selector)));
+    const original=items(),g={roots,selector,key:name,kind,items,original,lengths:roots.map(r=>r.childElementCount)};
+    groups.push(g);
+    roots.forEach(root=>root.dataset.sort=kind);
+    for(const n of original)if(n.tagName==="A"||n.tagName==="BUTTON"){
+      n.draggable=false;
+      n.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
+    }
+    if(name){
+      const reset=create("button","sort-reset","恢复默认顺序");reset.type="button";reset.hidden=true;
+      reset.addEventListener("click",()=>{
+        if(gesture)stop(false);
+        place(g,g.original);persist(g);announce("已恢复默认顺序");
+      });
+      g.reset=reset;
+      if(kind==="directory"){
+        const heading=roots[0].parentElement.querySelector("h2");
+        reset.textContent="还原";reset.setAttribute("aria-label","还原"+heading.textContent+"的顺序");heading.append(reset);
+      }else if(kind==="examples"){
+        const head=roots[0].parentElement.querySelector(".study-head");
+        reset.textContent="还原顺序";head.append(reset);
+      }else{
+        const hint=create("div","sort-note");
+        hint.append(create("span","",kind==="modules"?"长按可调整选项顺序":"长按卡片调整顺序"),reset);
+        if(kind==="modules")roots[0].closest('main').after(hint);
+        else roots[0].closest("main").after(hint);
+      }
+      restore(g);
+    }
+  }
+  setup([$("main.picks")],".pick","calculator","cards");
+  setup([$(".main-tools"),$(".more-tools")],".portal-item","toolbox","portal");
+  setup([$("#equationRows")],".eq-row","","rows");
+  setup([$("#equationExamples")],"button","equation-examples","examples");
+  setup([$("#seriesExamples")],"button","sequence-examples","examples");
+  const menu=$(".module-menu");
+  if(menu)setup([menu],"a","modules-"+menu.querySelector("a").hash,"modules");
+  document.querySelectorAll("#toolDirectory .group-items").forEach((root,i)=>{
+    setup([root],"a:not([data-detail])","category-"+i,"directory");
+  });
+  if(!groups.length)return;
+  document.body.append(live);
+  function resolve(target){
+    const root=target.closest?.("[data-sort]");
+    if(!root||target.closest(".sort-reset,.searching"))return null;
+    const g=groups.find(x=>x.roots.includes(root));
+    if(!g||g.kind==="rows"&&!target.closest("[data-grip]"))return null;
+    const node=target.closest(g.selector);
+    if(!node||node.parentElement!==root||g.items().length<2)return null;
+    return {g,node};
+  }
+  function mirror(s){
+    const {node,g,rect}=s,outer=create("div","sort-mirror");
+    outer.setAttribute("aria-hidden","true");outer.inert=true;
+    const large=["cards","portal"].includes(g.kind);
+    const ratio=Math.min(large?.83:1,(innerWidth-20)/rect.width,(innerHeight*.44)/rect.height);
+    const w=rect.width*ratio,h=rect.height*ratio;
+    const ox=(s.startX-rect.left)*ratio,oy=(s.startY-rect.top)*ratio;
+    s.width=w;s.height=h;s.ox=ox;s.oy=oy;
+    Object.assign(outer.style,{width:w+"px",height:h+"px"});
+    if(large){
+      const shell=create("div","site "+(g.kind==="cards"?"home-page":"portal portal-page"));
+      shell.style.width=rect.width+"px";shell.style.height=rect.height+"px";shell.style.transform="scale("+ratio+")";
+      const parent=create("div",node.parentElement.className);
+      const copy=node.cloneNode(true);
+      copy.classList.remove("sort-primed");
+      copy.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      for(let i=0;i<Math.min(2,[...node.parentElement.children].indexOf(node));i++){
+        const spacer=create("i","");spacer.hidden=true;parent.append(spacer);
+      }
+      parent.append(copy);shell.append(parent);outer.append(shell);
+    }else{
+      const preview=create("div","sort-chip",label(node));
+      if(g.kind==="rows")preview.classList.add("math-row");
+      outer.append(preview);
+    }
+    document.body.append(outer);return outer;
+  }
+  function translate(s){
+    const x=s.x-s.ox,y=s.y-s.oy;
+    s.ghost.style.transform="translate3d("+x+"px,"+y+"px,0)"+(motion()?" rotate(-1.25deg)":"");
+  }
+  function orderAt(s,target){
+    const items=s.g.items(),oldPos=items.indexOf(s.node);
+    if(oldPos===target||target<0||target>=items.length)return false;
+    items.splice(oldPos,1);items.splice(target,0,s.node);
+    return place(s.g,items);
+  }
+  function updateTarget(s){
+    if(!s.active||!s.moved)return;
+    const {g,node,x,y}=s;
+    // 目标以布局位置为准，回弹动画中间帧不会把卡片挤回原位。
+    const items=g.items(),rects=items.map(n=>{
+      const rect=n.getBoundingClientRect();
+      const fx=moves.get(n);
+      if(!fx||fx.playState!=="running")return rect;
+      const parent=n.offsetParent?.getBoundingClientRect();
+      if(!parent)return rect;
+      const left=n.offsetLeft+parent.left+n.offsetParent.clientLeft-n.offsetParent.scrollLeft;
+      const top=n.offsetTop+parent.top+n.offsetParent.clientTop-n.offsetParent.scrollTop;
+      return {left,top,width:n.offsetWidth,height:n.offsetHeight};
+    });
+    const inside=(r,padX=0,padY=0)=>x>=r.left+padX&&x<=r.left+r.width-padX&&y>=r.top+padY&&y<=r.top+r.height-padY;
+    if(inside(rects[items.indexOf(node)],-4,-4))return;
+    const index=rects.findIndex(r=>inside(r,Math.min(9,r.width*.11),Math.min(6,r.height*.1)));
+    if(index<0)return;
+    if(orderAt(s,index)){
+      const caption=label(node)+"，第 "+(index+1)+" 位";
+      live.textContent=caption;
+    }
+  }
+  function autoscroll(){
+    const s=gesture;if(!s?.active)return;
+    if(s.moved){
+      const panel=s.g.kind==="directory"?$("#catalogPanel"):null;
+      const clip=panel?.getBoundingClientRect();
+      const top=clip?.top??Math.min(innerHeight*.33,Math.max(0,$(".masthead")?.getBoundingClientRect()?.bottom||0));
+      const bottom=clip?.bottom??innerHeight;
+      const margin=Math.min(58,(bottom-top)*.18);
+      const speed=s.y<top+margin?Math.max(-18,Math.floor((s.y-top-margin)*.28)):
+        s.y>bottom-margin?Math.min(18,Math.ceil((s.y-bottom+margin)*.28)):0;
+      if(speed){
+        const scroller=panel||document.scrollingElement,old=scroller.scrollTop;
+        scroller.scrollTop+=speed;
+        if(old!==scroller.scrollTop)s.dirty=true;
+      }
+      if(s.dirty){s.dirty=false;updateTarget(s);}
+    }
+    s.frame=requestAnimationFrame(autoscroll);
+  }
+  function lift(){
+    const s=gesture;
+    if(!s||s.active||!s.node.isConnected)return;
+    s.node.classList.remove("sort-primed");
+    s.active=true;s.before=s.g.items();s.rect=s.node.getBoundingClientRect();
+    s.ghost=mirror(s);translate(s);
+    document.documentElement.classList.add("is-sorting");
+    s.node.classList.add("sort-gap");s.g.roots.forEach(r=>r.classList.add("sorting"));
+    if(motion())s.ghost.firstElementChild.animate?.([{opacity:.55,scale:".94"},{opacity:1,scale:"1.03"},{scale:"1"}],{duration:280,easing:"ease-out"});
+    buzz();live.textContent="正在移动"+label(s.node);
+    autoscroll();
+  }
+  function start(e,p,touch){
+    ignoreUntil=0;
+    if(gesture||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey)return;
+    const hit=resolve(e.target);
+    if(!hit)return;
+    const s=gesture={...hit,touch,id:touch?p.identifier:p.pointerId,startX:p.clientX,startY:p.clientY,x:p.clientX,y:p.clientY};
+    const grip=e.target.closest("[data-grip]");
+    s.prime=setTimeout(()=>s.node.classList.add("sort-primed"),95);
+    s.delay=setTimeout(lift,grip?220:360);
+  }
+  function move(e,p){
+    const s=gesture;if(!s)return;
+    s.x=p.clientX;s.y=p.clientY;
+    const d=Math.hypot(s.x-s.startX,s.y-s.startY);
+    if(!s.active){
+      if(d>(s.touch?9:6))stop(false);
+      return;
+    }
+    if(e.cancelable)e.preventDefault();
+    if(d>4)s.moved=true;
+    translate(s);s.dirty=true;
+  }
+  function stop(commit){
+    const s=gesture;if(!s)return;
+    clearTimeout(s.prime);clearTimeout(s.delay);cancelAnimationFrame(s.frame);s.node.classList.remove("sort-primed");
+    if(!s.active){gesture=null;return;}
+    if(commit)updateTarget(s);
+    else place(s.g,s.before);
+    const changed=!same(s.before,s.g.items());
+    s.node.classList.remove("sort-gap");
+    s.g.roots.forEach(r=>r.classList.remove("sorting"));
+    document.documentElement.classList.remove("is-sorting");
+    gesture=null;ignoreUntil=performance.now()+650;
+    if(changed){
+      persist(s.g);buzz();announce("已移到第 "+(s.g.items().indexOf(s.node)+1)+" 位");
+    }else live.textContent=commit?"顺序未改变":"已取消移动";
+    const rect=s.node.getBoundingClientRect(),ghost=s.ghost;
+    if(!motion()||!ghost.animate){ghost.remove();return;}
+    const target="translate3d("+rect.left+"px,"+rect.top+"px,0) scale("+rect.width/s.width+","+rect.height/s.height+")";
+    const fx=ghost.animate([{transform:ghost.style.transform,opacity:1},{transform:target,opacity:.15}],
+      {duration:195,easing:"cubic-bezier(.18,.8,.26,1)",fill:"both"});
+    fx.onfinish=fx.oncancel=()=>ghost.remove();
+    s.node.animate?.([{scale:".975"},{scale:"1.015",offset:.6},{scale:"1"}],{duration:290,easing:"ease-out"});
+  }
+  function keydown(e){
+    if(gesture&&e.key==="Escape"){
+      e.preventDefault();e.stopImmediatePropagation();stop(false);return;
+    }
+    if(gesture||!e.altKey||e.ctrlKey||e.metaKey||!/^Arrow(Left|Right|Up|Down)$/.test(e.key))return;
+    const s=resolve(e.target);if(!s)return;
+    e.preventDefault();e.stopPropagation();
+    const items=s.g.items(),index=items.indexOf(s.node),dir=/Up|Left/.test(e.key)?-1:1;
+    let to=index+dir;
+    if(/Up|Down/.test(e.key)){
+      const origin=s.node.getBoundingClientRect();
+      let best=Infinity;
+      items.forEach((n,i)=>{
+        const rect=n.getBoundingClientRect(),dy=(rect.top-origin.top)*dir;
+        if(dy<10)return;
+        const d=dy+Math.abs(rect.left+rect.width/2-origin.left-origin.width/2);
+        if(d<best){best=d;to=i;}
+      });
+    }
+    if(orderAt(s,to)){
+      persist(s.g);e.target.focus({preventScroll:true});e.target.scrollIntoView({block:"nearest"});
+      announce("已移到第 "+(to+1)+" 位");
+    }
+  }
+  // 触屏先让浏览器处理普通纵向滚动，只有长按生效后才接管移动。
+  window.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button===0)start(e,e,false);},true);
+  window.addEventListener("pointermove",e=>{if(gesture&&!gesture.touch&&gesture.id===e.pointerId)move(e,e);},{capture:true,passive:false});
+  for(const event of ["pointerup","pointercancel"])window.addEventListener(event,e=>{
+    if(gesture&&!gesture.touch&&gesture.id===e.pointerId)stop(event==="pointerup");
+  },true);
+  window.addEventListener("touchstart",e=>{
+    if(e.touches.length>1){stop(false);return;}
+    start(e,e.changedTouches[0],true);
+  },{capture:true,passive:true});
+  window.addEventListener("touchmove",e=>{
+    if(!gesture?.touch)return;
+    const p=[...e.touches].find(t=>t.identifier===gesture.id);
+    if(p)move(e,p);
+  },{capture:true,passive:false});
+  for(const event of ["touchend","touchcancel"])window.addEventListener(event,e=>{
+    if(!gesture?.touch)return;
+    if(gesture.active&&e.cancelable)e.preventDefault();
+    stop(event==="touchend");
+  },{capture:true,passive:false});
+  for(const event of ["dragstart","contextmenu"])window.addEventListener(event,e=>{
+    if(gesture?.active||gesture?.touch&&resolve(e.target))e.preventDefault();
+  },true);
+  window.addEventListener("click",e=>{
+    if(gesture?.active||performance.now()<ignoreUntil&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  window.addEventListener("keydown",keydown,true);
+  for(const event of ["blur","pagehide","resize"])window.addEventListener(event,()=>stop(false));
+  window.addEventListener("pageshow",e=>{if(e.persisted)groups.forEach(restore);});
 })();
 /* /SITE_MOTION */
 </script>

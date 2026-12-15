@@ -28,7 +28,7 @@ const jordan=(n,eig,hops)=>mat(n,(i,j)=>i===j?eig:j===i+1&&hops.includes(i)?1:0)
 function sameMat(A,B){assert.deepEqual(A.map(r=>r.map(String)),B.map(r=>r.map(String)));}
 const vals=s=>s.roots.map(r=>[r.exact?.toString()||null,r.alg,r.geo]);
 test("注入的是当前引擎和结果视图",()=>{
-  assert(html.includes(read("src/spectrum.js").trimEnd()));assert(html.includes(read("src/spectrum-ui.js").trimEnd()));
+  assert(html.includes(read("src/spectrum.js").trimEnd()));assert(html.includes(read("src/eigen-text.js").trimEnd()));assert(html.includes(read("src/spectrum-ui.js").trimEnd()));
   for(const op of ["eig","evec","diag","sim"])assert(html.includes('data-op="'+op+'"'));
 });
 test("一阶分数",()=>assert.deepEqual(vals(L.spectrum(M([["-3/5"]]))),[["-3/5",1,1]]));
@@ -123,7 +123,7 @@ for(let n=1;n<=6;n++){
     const r=L.similarity(A,B);assert(r.similar&&r.P&&!L.det(r.P).isZero());sameMat(L.matMul(A,r.P),L.matMul(r.P,B));
   });
 }
-const eigenLabel=new Function("L","S","SUBS",read("src/spectrum-ui.js")+"\nreturn exactEigenText;")(L,{dec:false},"₀₁₂₃₄₅₆");
+const eigenLabel=new Function("L","S","SUBS",read("src/eigen-text.js")+"\n"+read("src/spectrum-ui.js")+"\nreturn exactEigenText;")(L,{dec:false},"₀₁₂₃₄₅₆");
 test("三实根的精确角度、相位和近似值一一对应",()=>{
   const s=L.spectrum(M([[0,0,-140],[1,0,11],[0,1,9]]));
   const theta=Math.acos(-159/76*Math.sqrt(3/38))/3;

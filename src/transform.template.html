@@ -249,6 +249,7 @@ __SITE_STYLE__
       </div>
     </div>
     <div class="grid" id="gridA" style="--cols:3"></div>
+    <details class="math-keyboard" data-keys="transformA"><summary>数学键盘</summary></details>
   </section>
 
   <section class="card">
@@ -258,6 +259,7 @@ __SITE_STYLE__
       <div class="tools"><button id="xReset">设为单位向量</button></div>
     </div>
     <div class="grid" id="gridX" style="--cols:1"></div>
+    <details class="math-keyboard" data-keys="transformX"><summary>数学键盘</summary></details>
   </section>
 
   <section class="card">
@@ -371,11 +373,14 @@ __ENGINE__
     return out;
   }
 
+__MATRIX_FIELDS__
+  const SUBS="₀₁₂₃₄₅₆₇₈₉";
+__EIGEN_TEXT__
   function readFracs(box, rows, cols){
     var vals = readValues(box, rows, cols), M = [], r, c;
     for (r = 0; r < rows; r++){
       var row = [];
-      for (c = 0; c < cols; c++) row.push(F(vals[r][c]));
+      for (c = 0; c < cols; c++) row.push(readMatrixValue(vals[r][c]));
       M.push(row);
     }
     return M;
@@ -383,14 +388,10 @@ __ENGINE__
 
   /* ---------- 数字渲染 ---------- */
   function fmtNum(x){
-    if (!isFinite(x)) return String(x);
-    if (Math.abs(x) < 1e-12) x = 0;
-    var s = (Math.abs(x) >= 1e-6 || x === 0) ? x.toFixed(6) : x.toExponential(4);
-    if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
-    if (s === "-0") s = "0";
-    return s;
+    return Number.isFinite(x)?StudyMath.fmt(x,10):"超出数值范围";
   }
   function fracHTML(f){
+    if(f.d>10000n)return matrixDecimal(f);
     if (f.d === 1n) return String(f.n);
     var neg = f.n < 0n, n = neg ? -f.n : f.n;
     return (neg ? "−" : "") + '<span class="frac"><span class="fn">' + n + '</span><span class="fd">' + f.d + "</span></span>";
@@ -436,9 +437,9 @@ __ENGINE__
     rows += '<p class="geoinfo" id="geoText"></p></details>';
     el("out").innerHTML = rows;
 
-    lastText = "A = [" + A.map(function(r){ return r.map(function(v){ return v.toString(); }).join(", "); }).join("; ") + "]\n" +
-      "x = (" + x.map(function(r){ return r[0].toString(); }).join(", ") + ")\n" +
-      "T(x) = (" + Tx.map(function(r){ return r[0].toString(); }).join(", ") + ")";
+    lastText = "A = [" + A.map(function(r){ return r.map(function(v){ return matrixDecimal(v); }).join(", "); }).join("; ") + "]\n" +
+      "x = (" + x.map(function(r){ return matrixDecimal(r[0]); }).join(", ") + ")\n" +
+      "T(x) = (" + Tx.map(function(r){ return matrixDecimal(r[0]); }).join(", ") + ")";
 
     describe(A, x, Tx);
     draw();
@@ -450,75 +451,53 @@ __ENGINE__
     var n = S.dim, out = [];
     var det, rk, eig;
     try { det = L.det(A); rk = L.rank(A); } catch (e){ geoWords = ["矩阵不是方阵，无法作为线性变换。"]; return; }
-    var dn = det.toNumber();
-    var detTxt = S.dec ? fmtNum(dn) : fracHTML(det);
-
-    // 数值矩阵（2 阶嵌进 xy 平面）
-    var M = [[0,0,0],[0,0,0],[0,0,1]], r, c;
-    for (r = 0; r < n; r++) for (c = 0; c < n; c++) M[r][c] = A[r][c].toNumber();
-
-    out.push("<b>T(x) = A x</b>　这是一个从 R" + n + " 到 R" + n + " 的线性变换：原点不动，直线还是直线，网格保持等距。");
-    out.push("<b>det A</b> = " + detTxt + "　<b>|det A|</b> = " + (S.dec ? fmtNum(Math.abs(dn)) : fracHTML(dn < 0 ? det.neg() : det)) + "　<b>rank A</b> = " + rk);
-
-    if (rk === 0) out.push("这是<b>零变换</b>：整个空间被压到原点。");
-    else if (rk < n) out.push("空间被压扁成 " + rk + " 维：体积归零、不可逆，" + (n - rk) + " 个方向被压成零向量。");
-    else out.push("空间<b>没有塌缩</b>：每个点的像唯一，可逆；体积按 " + (S.dec ? fmtNum(Math.abs(dn)) : "|det A|") + " 倍变化。");
-    if (rk === n) out.push(dn > 0 ? "定向保持不变（右手系还是右手系）。" : "定向被<b>翻转</b>了（镜像，左右手互换）。");
-
-    // 识别常见变换
-    var isI = true, isZero = true, isDiag = true, isSym = true, k = [];
-    for (r = 0; r < n; r++){
-      k.push(M[r][r]);
-      for (c = 0; c < n; c++){
-        if (Math.abs(M[r][c] - (r === c ? 1 : 0)) > 1e-9) isI = false;
-        if (Math.abs(M[r][c]) > 1e-9) isZero = false;
-        if (r !== c && Math.abs(M[r][c]) > 1e-9){ isDiag = false; isSym = false; }
-        if (c > r && Math.abs(M[r][c] - M[c][r]) > 1e-9) isSym = false;
-      }
-    }
-    if (isI) out.push("这就是<b>恒等变换</b>：什么都不动。");
-    else if (isZero) out.push("这是<b>零矩阵</b>。");
-    else if (isDiag && n === 3) out.push("这是<b>沿坐标轴分别缩放</b>：x 方向 " + fmtNum(k[0]) + " 倍、y 方向 " + fmtNum(k[1]) + " 倍、z 方向 " + fmtNum(k[2]) + " 倍。");
-    else if (isDiag && n === 2) out.push("这是<b>沿坐标轴分别缩放</b>：x 方向 " + fmtNum(k[0]) + " 倍、y 方向 " + fmtNum(k[1]) + " 倍。");
-    if (isDiag && k.length > 1 && Math.abs(k[1] - k[0]) > 1e-9) out.push("两个方向缩放倍数不同 → 它会<b>把圆拉成椭圆</b>（各方向拉伸不一样）。");
-
-    // 正交性：AᵀA = I ?
-    var Mt = [], M2 = [], i, j, m;
-    for (r = 0; r < n; r++){ var trow = []; for (c = 0; c < n; c++) trow.push(M[c][r]); Mt.push(trow); }
-    for (r = 0; r < n; r++){ var prow = []; for (c = 0; c < n; c++){ var s = 0; for (m = 0; m < n; m++) s += Mt[r][m] * M[m][c]; prow.push(s); } M2.push(prow); }
-    var orth = true;
-    for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (Math.abs(M2[r][c] - (r === c ? 1 : 0)) > 1e-9) orth = false;
-    if (orth){
-      if (isI) out.push("列向量两两垂直且长度为 1 —— 这是<b>正交变换</b>（恒等）。");
-      else if (dn > 0) out.push("列向量两两垂直、长度为 1，且 det > 0 —— 这是<b>旋转</b>：长度和夹角都不变，只有方向在转。");
-      else out.push("列向量两两垂直、长度为 1，且 det < 0 —— 这是<b>镜像反射</b>：长度不变，但左右手互换。");
-    } else {
-      out.push("列向量不是两两垂直 → 它<b>不只是旋转</b>，还带拉伸或剪切（角度会被改变）。");
-    }
-
-    // 特征值：只被拉伸的方向
-    try {
-      eig = L.eigen(A);
-      var real = eig.filter(function(e){ return Math.abs(e.im) < 1e-9; });
-      if (real.length && !isI){
-        var parts = real.map(function(e){ return fmtNum(e.re); });
-        out.push("实的特征值 λ = " + parts.join("、") + " → 沿这些<b>特征方向</b>，向量只被拉长/压短 λ 倍，方向不变。");
-      } else if (!real.length){
-        out.push("没有实特征值 → 每个方向都被转过去了（像旋转那样）。");
-      }
-    } catch (e) {}
+    const sign=det.sign(),absDet=sign<0?det.neg():det;
+    const plain=v=>S.dec?fmtNum(v.toNumber()):matrixDecimal(v);
+    const equals=v=>!S.dec&&v.d>10000n?" ":" = ";
+    out.push("<b>det A</b>"+equals(det)+cellHTML(det)+"　<b>|det A|</b>"+equals(absDet)+cellHTML(absDet)+"　<b>rank A</b> = "+rk);
+    const unit=(v,i,j)=>v.eq(i===j?L.ONE:L.ZERO);
+    const identity=m=>m.every((row,i)=>row.every((v,j)=>unit(v,i,j)));
+    const diagonal=A.every((row,i)=>row.every((v,j)=>i===j||v.isZero()));
+    if(rk===0)out.push("零变换将所有向量映到原点。");
+    else if(rk<n)out.push("像空间的维数为 "+rk+"，核的维数为 "+(n-rk)+"。矩阵不可逆。");
+    else out.push("矩阵可逆，"+(n===2?"面积":"体积")+"的缩放倍数为 "+plain(absDet)+"，"+(sign>0?"保持":"改变")+"定向。");
+    const isI=identity(A);
+    if(isI)out.push("<b>恒等变换</b>保持每个点的位置。");
+    else if(diagonal&&rk)out.push("沿各坐标轴的有向缩放系数为 "+A.map((row,i)=>"xyz"[i]+" 轴 "+plain(row[i])).join("，")+"。");
+    const gram=L.matMul(L.transpose(A),A);
+    if(identity(gram)){
+      const mirror=sign<0&&L.rank(L.matSub(A,L.eyeFrac(n)))===1;
+      const kind=isI?"恒等变换":sign>0?"旋转":mirror?"镜像反射":"旋转反射";
+      out.push("AᵀA = I。这是正交变换（"+kind+"），长度和夹角保持不变。");
+    }else out.push("AᵀA ≠ I，存在长度改变的向量。");
+    try{
+      eig=L.eigen(A);
+      const real=eig.filter(e=>e.im===0);
+      if(real.length&&!isI){
+        const notes=new Set();
+        const parts=real.map(e=>{
+          if(e.exact)return plain(e.exact);
+          const r=exactEigenText(e);
+          if(r?.note)notes.add(r.note);
+          return r?r.value:"≈ "+fmtNum(e.re);
+        });
+        out.push("实特征值为 "+parts.join("，")+"。");
+        for(const note of notes)out.push(note);
+        out.push("沿特征方向，向量变为原向量的 λ 倍。λ 为负时方向反转。");
+      }else if(!real.length)out.push("没有实特征值。");
+    }catch(e){out.push("特征值计算未完成，请在矩阵工具中检查系数。");}
 
     // 核：被压成零的方向
     try {
       var ns = L.nullspaceBasis(A);
       if (ns.dim > 0){
-        var vs = ns.basis.map(function(v){ return "(" + v.map(function(q){ return (S.dec ? fmtNum(q.toNumber()) : q.toString()); }).join(", ") + ")"; });
+        var vs = ns.basis.map(function(v){ return "(" + v.map(function(q){ return (S.dec ? fmtNum(q.toNumber()) : matrixDecimal(q)); }).join(", ") + ")"; });
         out.push("被压成<b>零向量</b>的方向：" + vs.join("、") + "（这些点整个被“压没”了）。");
       }
     } catch (e) {}
 
     // 这条具体的 x
-    out.push("你输入的这个 x 被送到 <b>T(x) = (" + Tx.map(function(row){ return S.dec ? fmtNum(row[0].toNumber()) : row[0].toString(); }).join(", ") + ")</b>。");
+    out.push("你输入的这个 x 被送到 <b>T(x) = (" + Tx.map(function(row){ return S.dec ? fmtNum(row[0].toNumber()) : matrixDecimal(row[0]); }).join(", ") + ")</b>。");
     geoWords = out;
   }
 

@@ -48,7 +48,13 @@ for(const [key,page] of Object.entries(html)){
     for(const id of math.slice(2).concat(utilities))assert(directory.includes('href="'+route(id)+'"'));
     for(const [page,details] of Object.entries(direct))for(const [target] of details){
       assert(directory.includes('href="'+route(page)+'#'+target+'"'));
-      assert(html[page].includes(page==="space"?'value="'+target+'"':page==="algebra"?'data-op="'+target+'"':'id="'+target+'"'));
+      const attr=({space:"value",plane:"value",algebra:"data-op",sequence:"data-mode"})[page]||"id";
+      const source=html[page].split("<!-- /SITE_HEAD -->")[1];
+      if(page==="plane"&&["curves","circle","ellipse","parabola","hyperbola"].includes(target)){
+        assert(source.includes(target==="curves"?'key==="curves"':'data-curve="'+target+'"'));
+        continue;
+      }
+      assert(source.includes(page==="equation"?'["'+target+'",':attr+'="'+target+'"'),page+" #"+target);
     }
   });
   test(key+" 导航完整",()=>{

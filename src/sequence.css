@@ -1,0 +1,60 @@
+.sequence-workspace .formula-input{display:flex;align-items:center}
+.sequence-workspace .formula-input span{padding:0 12px 0 0;font:italic 21px "Cambria Math",serif;white-space:nowrap}
+.sequence-workspace #seriesFormula{flex:1;width:0}
+.sequence-workspace #seriesKeys .prior-term{min-width:64px;font-size:15px}
+.sequence-workspace .series-counter{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:6px}
+.sequence-workspace .series-counter button{font-size:21px;padding:3px 5px}
+.sequence-workspace #termNumber{text-align:center;font:600 18px/1.5 "Segoe UI",system-ui,sans-serif}
+.sequence-workspace input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.sequence-workspace input[type=number]::-webkit-inner-spin-button{appearance:none}
+.sequence-workspace .series-help{font-size:13px;line-height:1.8;color:var(--muted);padding-left:18px;margin-bottom:0}
+.sequence-workspace .series-help li+li{margin-top:6px}
+.sequence-workspace #seriesMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sequence-workspace .metric strong{font-size:clamp(18px,1.65vw,25px)}
+.sequence-workspace .metric strong.small-value{font-size:16px}
+.sequence-workspace #seriesMetrics:has(.series-exact){grid-template-columns:1fr}
+.sequence-workspace #seriesMetrics .metric:has(.series-exact){display:flex;flex-direction:column;align-items:stretch}
+.sequence-workspace .series-exact{min-width:0;color:var(--ink)}
+.sequence-workspace .series-exact summary{cursor:pointer;font-size:15px;font-weight:600;padding-block:4px}
+.sequence-workspace .series-exact .math-value{overflow-wrap:anywhere;margin-bottom:6px;font-size:17px;line-height:1.6;max-height:14em;overflow-y:auto;user-select:all}
+.sequence-workspace .series-exact+strong.small-value{font-size:14px;color:var(--muted)}
+.sequence-workspace #sequencePlot{height:clamp(205px,28vh,320px);touch-action:pan-y pinch-zoom}
+.sequence-workspace #inspectSeries{font-size:18px;font-weight:630;color:var(--ink);flex:1}
+.sequence-workspace #seriesCursor{vertical-align:middle}
+.sequence-workspace #plotNote:empty{display:none}
+.sequence-workspace table{width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.55}
+.sequence-workspace :is(th,td){padding:9px 8px;text-align:right;font-size:15px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sequence-workspace th{font-size:13px;color:var(--muted);font-weight:550}
+.sequence-workspace :is(th,td):first-child{width:11%;text-align:left}
+.sequence-workspace :is(th,td):nth-child(2){width:23%}
+.sequence-workspace :is(th,td):nth-child(3){width:29%}
+.sequence-workspace tbody tr{cursor:pointer}
+.sequence-workspace tr[aria-current=true],.sequence-workspace tbody tr:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.sequence-workspace tr[aria-current=true]{box-shadow:inset 3px 0 var(--ink)}
+.sequence-workspace .series-pages{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:14px}
+.sequence-workspace .series-pages label{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px}
+.sequence-workspace #seriesPage{width:55px;padding:5px 3px;text-align:center;min-height:35px}
+.sequence-workspace button:disabled{opacity:.52}
+@media(max-width:850px){
+ .sequence-workspace #seriesResults{scroll-margin-block-start:12px}
+}
+@media(max-width:580px){
+ .sequence-workspace .metric strong{font-size:18px}
+ .sequence-workspace #seriesMetrics{gap:5px}
+ .sequence-workspace #seriesMetrics .metric{padding:9px}
+ .sequence-workspace #seriesMetrics .metric span{font-size:12px}
+ .sequence-workspace #seriesMetrics .small-value{font-size:15px}
+ .sequence-workspace #seriesMetrics.has-long{grid-template-columns:1fr}
+ .sequence-workspace #seriesMetrics.has-long .metric{display:grid;grid-template-columns:6.5em 1fr;align-items:center}
+ .sequence-workspace #seriesTabs button{font-size:12px;padding:4px 7px}
+ .sequence-workspace :is(th,td){font-size:13px;padding:8px 4px}
+ .sequence-workspace td:first-child{padding-left:6px}
+ .sequence-workspace :is(th,td):first-child{width:14%}
+ .sequence-workspace #inspectSeries{font-size:16px}
+ .sequence-workspace .series-pages button{padding-inline:7px}
+}
+@media(max-width:360px){
+ .sequence-workspace #seriesMetrics{grid-template-columns:1fr}
+ .sequence-workspace #seriesMetrics .metric{display:grid;grid-template-columns:6.25em 1fr;align-items:center}
+ .sequence-workspace #seriesTabs button{padding-inline:4px}
+}

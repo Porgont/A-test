@@ -24,13 +24,20 @@ function makeHeader(page) {
   const parent=inMath?"calculator":page;
   const link=(id,secondary)=>{
     const label=secondary&&id==="calculator"?"概览":registry[id][0];
-    const content=secondary?'<span class="long">'+subTitles[id]+'</span><span class="short">'+label+'</span>':label;
+    const content=secondary?'<span class="long">'+subTitles[id]+'</span><span class="math-mark" aria-hidden="true">'+(icons[id]?icon(id):registry[id][2])+'</span>':label;
     if(id===page)return '<span class="on" aria-current="page">'+content+'<span class="tag">当前</span></span>';
     const current=!secondary&&id===parent?' class="on" aria-current="location"':"";
     return '<a href="'+route(id)+'"'+current+'>'+content+'</a>';
   };
   const nav=top.map(id=>link(id,false)).join("\n      ");
-  const sub=inMath?'<nav id="mathNav" class="tabs math-nav" aria-label="计算器导航">'+math.slice(1).map(id=>link(id,true)).join("\n      ")+'</nav>':"";
+  const trail=page==="calculator"?'<strong>计算概览</strong>':
+    '<a href="calculator.html">计算概览</a><span aria-hidden="true">/</span><strong>'+(subTitles[page]||title)+'</strong>';
+  const sub=inMath?'<div class="math-nav"><div class="math-trail">'+trail+'</div>'+
+    '<details class="math-tools" id="mathTools"><summary aria-controls="mathNav">'+
+    '<span class="expand-label">展开数学工具</span><span class="collapse-label">收起数学工具</span>'+
+    '<span class="math-count">'+(math.length-2)+'</span></summary>'+
+    '<nav id="mathNav" class="math-options" aria-label="计算器导航">'+math.slice(1).map(id=>link(id,true)).join("\n      ")+
+    '</nav></details></div>':"";
   const home='<a class="brand-root" href="index.html">'+brand+'</a>';
   const part=inMath?"计算器":title;
   const section=inMath&&page!=="calculator"?'<a href="calculator.html">'+part+'</a>':part;
@@ -58,20 +65,40 @@ function block(html, token, value, markup = false) {
 export function withSurface(raw, page) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   let html = raw.replace(/\r\n/g,"\n");
+  html=html.replace("__MATH_SYMBOLS__",()=>source("math-symbols.js"));
   html = block(html,"BLUE_THEME",source("blue-theme.css"));
   html = block(html,"SITE_HEAD",makeHeader(page),true);
   if(page==="algebra"){
     html=block(html,"MATRIX_SPECTRUM",source("spectrum.js"));
-    html=block(html,"MATRIX_SPECTRUM_UI",source("spectrum-ui.js"));
+    html=block(html,"MATRIX_SPECTRUM_UI",source("eigen-text.js")+"\n"+source("spectrum-ui.js"));
+    // algebra.html 同时是源页。旧版本第一次运行时补上有独立标记的插槽。
+    if(!html.includes("/* MATRIX_FIELDS */"))html=html.replace("/* MATRIX_SPECTRUM_UI */","__MATRIX_FIELDS__\n/* MATRIX_SPECTRUM_UI */");
+    for(const [key,id] of [["A","padA"],["B","padB"],["Scale","kbox"]]){
+      const token="MATRIX_KEY_"+key.toUpperCase();
+      if(!html.includes("<!-- "+token+" -->")){
+        const anchor=key==="Scale"?'<p class="hint" id="ophint">':'<div class="keypad" id="'+id+'" hidden></div>';
+        html=html.replace(anchor,key==="Scale"?"__"+token+"__\n    "+anchor:anchor+"\n    __"+token+"__");
+      }
+      html=block(html,token,'<details class="math-keyboard" data-keys="matrix'+key+'"><summary>数学键盘</summary></details>',true);
+    }
   }
+  if(["algebra","transform"].includes(page))html=block(html,"MATRIX_FIELDS",source("study-math.js")+"\n"+source("matrix-fields.js"));
+  if(page==="transform")html=block(html,"EIGEN_TEXT",source("eigen-text.js"));
+  if(page==="stats")html=block(html,"STATS_FIELDS",source("study-math.js")+"\n"+source("stats-exact.js"));
+  const keyboard=["space","equation","sequence","plane","algebra","transform","stats"].includes(page);
   const sheet = ["site.css"];
   if (page === "calculator" || page === "calculus") sheet.push("home.css");
   else if (page === "index") sheet.push("portal.css");
   else if (page === "space") sheet.push("geometry.css");
+  else if (["plane","equation","sequence"].includes(page)) sheet.push("study.css",page+".css");
   else if (utilities.includes(page)) sheet.push("utility.css");
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
-  html = block(html, "SITE_STYLE", [...sheet,"navigation.css"].map(source).join("\n"));
-  html = block(html, "SITE_MOTION", source("site.js")+"\n"+source("catalog.js"));
+  if(keyboard)sheet.push("math-keyboard.css");
+  if(page==="plane")sheet.push("plane-curves.css");
+  html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).join("\n"));
+  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js")];
+  if(keyboard)scripts.push(source("math-keyboard.js").replace("__MATH_SYMBOLS__",()=>source("math-symbols.js")));
+  html=block(html,"SITE_MOTION",scripts.join("\n"));
   return html.replace(/\r\n?/g,"\n").replace(/\n/g,eol);
 }
 

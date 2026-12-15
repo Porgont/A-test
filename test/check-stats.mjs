@@ -293,8 +293,8 @@ if (S) {
   els.get("p-n").value = "10";
   els.get("p-p").value = "0.5";
   S.runCalc();
-  check("二项 B(10,0.5)：结果里有期望表达式 5", out.innerHTML.indexOf("np = 10 × 0.5 = <b>5</b>") >= 0);
-  check("二项 B(10,0.5)：结果里有方差 2.5", out.innerHTML.indexOf("np(1−p) = <b>2.5</b>") >= 0);
+  check("二项 B(10,0.5)：结果里有期望表达式 5", out.innerHTML.includes("np = <b>5</b>") && out.innerHTML.includes("p = 1/2"));
+  check("二项 B(10,0.5)：结果里有方差 2.5", out.innerHTML.includes("np(1−p) = <b>5/2</b></td><td>2.5</td>"));
   check("二项 B(10,0.5)：分布列表格列全 k=0…10、累计概率到 1",
     out.innerHTML.indexOf("k 取 0 到 10（累计概率 1）") >= 0 &&
     out.innerHTML.indexOf("<tr><td>10</td>") >= 0 &&
@@ -356,7 +356,7 @@ if (S) {
   try {
     S.runCalc();
     check("几何 Geom(0.3)：k 从 1 开始", S.PLOT.rows[0].k === 1, "第一项 k=" + S.PLOT.rows[0].k);
-    check("几何 Geom(0.3)：期望 1/p ≈ 3.333333", out.innerHTML.indexOf("1 / 0.3 = <b>3.333333</b>") >= 0);
+    check("几何 Geom(0.3)：期望 1/p ≈ 3.333333", out.innerHTML.includes("1/p = <b>10/3</b></td><td>3.333333</td>"));
   } catch (e) {
     check("几何 Geom(0.3)：k 从 1 开始", false, e.message);
     check("几何 Geom(0.3)：期望 1/p ≈ 3.333333", false, e.message);

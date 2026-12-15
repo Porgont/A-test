@@ -11,6 +11,10 @@
 .site .illustration{display:block;width:100%;height:clamp(110px,16.8vh,170px);margin-top:6px;color:var(--ink)}
 .illustration .axis{stroke-width:1.35;opacity:.41}
 .illustration .guide{stroke-width:1.65;stroke-dasharray:4 5;opacity:.6}
+.illustration .contrast{stroke:var(--ink);stroke-width:2.6}
+.illustration .stems{opacity:.54;stroke-width:2.4}
+:root[data-skin=ark] .site .picks .pick:not(:first-child) .contrast{stroke:#c47a19}
+:root[data-skin=ark] .site .picks .pick:first-child .contrast{stroke:#afeaff}
 .illustration .trace{stroke-width:3.25}
 .illustration .point,.illustration .tint{fill:#81ccff}
 .illustration .hollow{fill:#f9fcff;stroke-width:3}
@@ -35,6 +39,7 @@
 .site .picks .pick:nth-child(7){--enter-delay:170ms}
 .home-page .foot{border-top:1px solid var(--line);padding-block:16px 0;font-size:13px}
 .home-page .foot .ver{margin:0;font-size:13px;color:var(--muted)}
+.site .picks .pick:nth-child(n+8){--enter-delay:195ms}
 @media(min-width:901px){
   .home-page .picks{grid-template-columns:repeat(6,minmax(0,1fr))}
   .home-page .picks .pick{grid-column:span 2;gap:12px;padding:18px 22px}
@@ -42,7 +47,7 @@
   .home-page .picks .illustration{height:clamp(84px,12.5vh,136px)}
 }
 @media(max-width:900px){
-  .home-page .picks .pick:nth-child(2){grid-column:span 2}
+  .home-page .picks .pick:nth-child(2),.home-page .picks .pick:last-child:nth-child(odd){grid-column:span 2}
 }
 @media (max-width:1080px){
   .site .illustration{height:125px}

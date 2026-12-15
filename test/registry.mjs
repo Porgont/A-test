@@ -5,12 +5,15 @@ export const registry = {
   calculator:["计算","数学计算器","∑","蒲瓜的计算器"],
   algebra:["矩阵","矩阵计算器","Σ","线性代数计算器"],
   transform:["变换","线性变换","T","线性变换演示"],
-  space:["几何","空间几何","xyz","空间几何计算器"],
+  space:["空间","空间几何","xyz","空间几何计算器"],
   limits:["极限","极限","lim","极限计算器"],
   deriv:["微分","微分","d/dx","微分计算器"],
   integral:["积分","积分","∫","积分计算器"],
   graph:["图像","函数图像","ƒ","函数图像"],
   stats:["概率","概率","P","概率分布列"],
+  equation:["方程","解方程","x","解方程计算器"],
+  sequence:["数列","数列计算器","aₙ","数列计算器"],
+  plane:["平面","平面几何","△","平面几何计算器"],
   calculus:["微积分","微积分","∫","微积分计算器"],
   image:["图片","图片处理","image","图片处理"],
   video:["视频","视频处理","video","视频处理"],
@@ -23,10 +26,11 @@ export const registry = {
 export const utilities = ["image","video","convert","qrcode","uuid","pack","manifest"];
 // 顶栏仅保留这些常用入口。注册新页面时，分类目录会自动收录它。
 export const top = ["index","calculator","image","video","convert","qrcode","uuid","pack","manifest"];
-export const math = ["index","calculator","space","algebra","transform","limits","deriv","integral","graph","stats"];
+export const math = ["index","calculator","space","algebra","transform","limits","deriv","integral","graph","stats","equation","sequence","plane"];
 export const subTitles={
   calculator:"计算概览",space:"空间几何",algebra:"矩阵运算",transform:"线性变换",
-  limits:"极限",deriv:"微分",integral:"积分",graph:"函数图像",stats:"概率分布"
+  limits:"极限",deriv:"微分",integral:"积分",graph:"函数图像",stats:"概率分布",
+  equation:"解方程",sequence:"数列",plane:"平面几何"
 };
 const categories={
   "数学计算":math.slice(2),
@@ -44,6 +48,9 @@ export const keywords={
   stats:"分布列 期望 方差 二项 正态 泊松 超几何",limits:"函数 左极限 右极限 趋向 lim",
   deriv:"求导 导数 导函数 泰勒 切线 二阶 derivative",integral:"积分 面积 反常积分 不定积分 定积分 原函数 integral",
   space:"三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何",
+  equation:"多元多次 方程组 非线性 多项式 解方程 实根 复数 根式 重根 消元",
+  sequence:"通项 递推 前n项和 前n项积 累积 求和 求积 数列 等差 等比 斐波那契 随机",
+  plane:"平面直角坐标系 几何 画图 连线 三角形 多边形 角度 距离 面积 圆 中点 切线 垂直 平行 交点 曲线 函数 方程 解析式 圆锥曲线 椭圆 双曲线 抛物线 焦点",
   algebra:"矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"
 };
 export const direct={
@@ -59,6 +66,17 @@ export const direct={
     ["pair","两点距离与分点","中点 方向向量"],["plane","法向量与平面方程","三角形面积 法线"],
     ["pl","点到直线","距离 投影 垂足 对称点"],["pf","点到平面","距离 投影 垂足 对称点"],
     ["tetra","三棱锥体积","四点共面 四面体 外接球"],["sphere","球与平面","球面 截面 半径"]
+  ],
+  equation:[
+    ["system","二元二次方程组","曲线交点"],["polynomial","一元高次方程","四次方程 多项式"],
+    ["cubic","三元三次方程组","非线性 消元"],["linear","线性方程组","三元一次"]
+  ],
+  sequence:[["explicit","通项公式","等差 等比 前 n 项和"],["recurrence","递推公式","初始项 斐波那契"]],
+  plane:[
+    ["curves","解析式作图","函数 曲线方程 多曲线 求参数 交点"],["circle","圆的方程","半径 圆心"],
+    ["ellipse","椭圆","焦点 焦距 长轴 短轴 离心率"],["parabola","抛物线","焦点 准线"],
+    ["hyperbola","双曲线","渐近线 实轴 虚轴"],["triangle","三角形与四心","垂心 重心 外心 内心 内切圆"],["polygon","多边形","周长 形心 鞋带公式"],
+    ["circleLine","直线与圆","弦长 切点"],["circles","两圆关系","相交 相切 圆心距"],["blank","空白画布","画图 连线 作图"]
   ],
   algebra:[
     ["eig","特征值","特征多项式 重根 eigenvalue"],["evec","特征向量","特征空间 eigenvector"],
@@ -78,6 +96,9 @@ export const icons = {
   pack:'<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/>',
   manifest:'<path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/>',
   space:'<path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/>',
+  equation:'<path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/>',
+  sequence:'<path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/>',
+  plane:'<path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/>',
   upload:'<path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/>',
   arrow:'<path d="M6 18 18 6M7 6h11v11"/>'
 };

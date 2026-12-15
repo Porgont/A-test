@@ -410,7 +410,7 @@
       return info;
     }
     function eigen(A){
-      return eigenRoots(invariants(A)).flatMap(x=>list(x.alg,()=>({re:x.re,im:x.im,exact:x.exact})));
+      return eigenRoots(invariants(A)).flatMap(x=>list(x.alg,()=>({re:x.re,im:x.im,exact:x.exact,symbolic:x.symbolic})));
     }
     function witness(A,B){
       const n=A.length;

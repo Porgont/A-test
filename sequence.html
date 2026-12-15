@@ -1,0 +1,2666 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="ark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf2ff">
+<title>数列计算器 · Conium Acid 的工具箱</title>
+<style>
+@font-face{font-family:"Pugua Sans";src:url("assets/pugua-sans.woff2") format("woff2");font-display:swap}
+
+:root{ --radius:18px; --card-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); }
+:root[data-skin="glass"]{
+  --bg:#080c18;
+  --bg-image:radial-gradient(880px 520px at 10% -10%, rgba(94,234,212,.20), transparent 62%), radial-gradient(820px 520px at 102% 2%, rgba(129,140,248,.26), transparent 64%), radial-gradient(700px 460px at 50% 112%, rgba(236,72,153,.14), transparent 62%);
+  --fg:#e9efff; --fg-dim:rgba(233,239,255,.52);
+  --card:rgba(255,255,255,.055); --card-border:rgba(255,255,255,.13);
+  --blur:blur(18px); --shadow:0 12px 34px rgba(0,0,0,.34);
+  --chip:rgba(255,255,255,.06); --chip-border:rgba(255,255,255,.12);
+  --chip-on-bg:linear-gradient(135deg,#5eead4,#818cf8); --chip-on-fg:#08101f;
+  --mark:linear-gradient(135deg,#5eead4,#818cf8); --mark-fg:#08101f; --logo-shadow:0 6px 18px rgba(129,140,248,.35);
+}
+:root[data-skin="light"]{
+  --bg:#f2f2f7; --bg-image:none; --fg:#101014; --fg-dim:#8a8a92;
+  --card:#ffffff; --card-border:rgba(0,0,0,.06); --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
+  --track:#e6e6ec; --chip:#ececf1; --chip-border:transparent;
+  --chip-on-bg:#0a84ff; --chip-on-fg:#ffffff;
+  --mark:linear-gradient(135deg,#0a84ff,#5e5ce6); --mark-fg:#ffffff; --logo-shadow:0 6px 16px rgba(10,132,255,.30);
+}
+:root[data-skin="brutal"]{
+  --bg:#fdf1dd; --bg-image:none; --fg:#141414; --fg-dim:#6f6656;
+  --card:#fffdf8; --card-border:#141414; --card-bw:2px; --radius:14px; --skin-bw:2px;
+  --shadow:6px 6px 0 #141414; --track:#fffdf8;
+  --chip:#ffffff; --chip-border:#141414;
+  --chip-on-bg:#ffd23f; --chip-on-fg:#141414;
+  --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none;
+}
+/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
+/* 冰蓝默认主题，保留历史皮肤键 ark */
+/* BLUE_THEME */
+:root[data-skin="ark"]{
+  --bg:#eaf2ff;--bg-image:none;--fg:#102448;--fg-dim:#445b80;
+  --card:#fbfdff;--card-border:#c3d6f3;--card-bw:1px;--radius:0px;--skin-bw:1px;
+  --shadow:0 10px 28px -14px #1a4d9d29;--track:#dce9ff;
+  --chip:#f4f8ff;--chip-border:#c4d7f5;
+  --chip-on-bg:#1859df;--chip-on-fg:#fff;--chip-on-shadow:0 2px 6px #164bcb25;
+  --mark:#1859df;--mark-fg:#fff;--logo-shadow:none;
+  --input-bg:#f9fbff;--input-border:#b3c9ef;--input-bw:1px;
+  --btn-bg:#1859df;--btn-fg:#fff;--btn-shadow:0 6px 15px -5px #155ce753;
+  --focus-ring:#1860ff40;--accent-line:#1859df;--danger:#b32335;--blur:none;
+}
+/* /BLUE_THEME */
+/* 霓虹：深紫黑底 + 青/品红辉光 */
+:root[data-skin="neon"]{
+  --bg:#07060f;
+  --bg-image:radial-gradient(1100px 560px at 18% -8%, rgba(0,229,255,.12), transparent 62%), radial-gradient(900px 500px at 100% 0%, rgba(255,62,165,.10), transparent 58%);
+  --fg:#eaf7ff; --fg-dim:#8ea6c8;
+  --card:rgba(18,13,34,.86); --card-border:#312a63; --card-bw:1px; --radius:16px; --skin-bw:1px;
+  --shadow:0 0 26px rgba(0,229,255,.10); --track:#0d0a1c;
+  --chip:rgba(24,18,44,.85); --chip-border:#3a3170;
+  --chip-on-bg:#00e5ff; --chip-on-fg:#04060f;
+  --mark:#00e5ff; --mark-fg:#04060f; --logo-shadow:0 0 18px rgba(0,229,255,.45);
+}
+/* 终端：纯黑 + 绿字 + 等宽 + 扫描线 */
+:root[data-skin="mono"]{
+  --bg:#000000; --bg-image:repeating-linear-gradient(0deg, rgba(57,255,138,.05) 0 1px, transparent 1px 3px);
+  --fg:#39ff8a; --fg-dim:#1f8a4c;
+  --card:#050805; --card-border:#1f6b3d; --card-bw:1px; --radius:0px; --skin-bw:1px;
+  --shadow:none; --track:#020402;
+  --chip:#040a06; --chip-border:#1f6b3d;
+  --chip-on-bg:#39ff8a; --chip-on-fg:#000000;
+  --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
+}
+
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.6 "Pugua Sans","Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:var(--bg-image)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{border:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:var(--ink)}
+.wrap.site{position:relative;z-index:1}
+:root[data-skin=mono] body{font-family:Consolas,"Microsoft YaHei",monospace}
+/* SITE_STYLE */
+/* 共用页头与磨砂层。先定义不透明背景，支持背景模糊的浏览器再启用半透明材质。 */
+:root{
+  --flow:cubic-bezier(.2,.8,.2,1);
+  --gutter:clamp(14px,1.45vw,22px);
+  --inset:clamp(18px,1.75vw,26px);
+  --control-radius:min(8px,var(--radius,0px));
+  --ink:var(--fg);
+  --danger:#ac2436;
+  --muted:color-mix(in srgb,var(--fg) 73%,var(--bg));
+  --line:var(--card-border);
+  --sheet:var(--card);
+  --bar:var(--card);
+  --bar-fg:var(--fg);
+  --bar-active:var(--fg);
+  --btn-bg:var(--chip-on-bg);
+  --btn-fg:var(--chip-on-fg);
+  --btn-shadow:none;
+  --menu:var(--bg);
+  --panel-shadow:var(--shadow);
+  --surface-blur:none;
+  --bar-blur:none;
+  --paper:var(--input-bg,var(--chip));
+  --edge:var(--input-border,var(--card-border));
+  --focus:var(--fg);
+}
+:root[data-skin=ark] {
+  --ink:#1152ce;--muted:#405878;--fg-dim:#405878;
+  --line:#90afe04d;--bar:#f6fbff;--bar-fg:#152d56;--bar-active:#144fd3;
+  --sheet:#f8fbff;--menu:#f6faff;--paper:#f9fbff;--edge:#a7c1e6;--focus:#1259dc;
+  --panel-shadow:inset 0 1px #fff,0 1px 3px #1a4c9607,0 14px 42px -23px #154d9f42;
+  --bg-image:
+    radial-gradient(ellipse 46% 72% at 90% 5%,#98cffff0,transparent 78%),
+    radial-gradient(ellipse 60% 80% at -12% 15%,#a1bcffda,transparent 77%),
+    radial-gradient(ellipse 50% 65% at 63% 114%,#afbcffab,transparent 80%),
+    linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
+}
+:root[data-skin=ark] body{background:#eaf2ff;color:#102448}
+:root[data-skin=ark] body::before{background-image:var(--bg-image)}
+:root[data-skin=ark] body::after{
+  content:"";position:fixed;inset:-6%;pointer-events:none;filter:blur(37px);opacity:.76;
+  background:radial-gradient(ellipse 26% 42% at 27% 53%,#639aff87,transparent 84%),
+    radial-gradient(ellipse 24% 45% at 101% 58%,#6fe5ff8c,transparent 84%),
+    linear-gradient(128deg,transparent 46%,#fff9 47%,#ffffff2b 53%,transparent 56%);
+}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]){--danger:#ff9caf}
+:root[data-skin=glass] {
+  --fg-dim:#c3cfe7;--sheet:#182139;--bar:#101b32;--menu:#172035;
+  --paper:#ffffff0c;--line:#d0e4ff35;--edge:#cfddff50;--ink:#a0d8ff;
+  --panel-shadow:inset 0 1px 0 #ffffff20,0 14px 30px -16px #01061775;
+}
+:root[data-skin=light] {--fg-dim:#545864;--ink:#045dc0;--focus:#005fc5;--sheet:#fff;--bar:#fff;--edge:#c5c9d1}
+:root[data-skin=brutal]{--ink:#191919;--fg-dim:#50483b}
+:root[data-skin=neon]{--ink:#12e7fb;--fg-dim:#c8bce2;--focus:#32f8ff;--menu:#130f22}
+:root[data-skin=mono]{--ink:var(--fg);--fg-dim:#57d98d;--menu:#061009}
+:root:is([data-skin=neon],[data-skin=mono]){
+  --accent-line:var(--chip-on-bg);--focus-ring:color-mix(in srgb,var(--ink) 32%,transparent);
+  --input-bg:var(--chip);--input-border:var(--chip-border);--chip-on-shadow:none;
+}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light]){
+    --surface-blur:blur(26px) saturate(148%);
+    --bar-blur:blur(32px) saturate(165%);
+  }
+  :root[data-skin=ark] {
+    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
+    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
+    --menu:#f9fcffbc;
+  }
+  :root[data-skin=glass]{--bar:#141e36aa;--sheet:linear-gradient(133deg,#ffffff16,#ffffff09);--menu:#142039e3}
+  :root[data-skin=light]{--sheet:#ffffffce;--bar:#ffffffe0;--menu:#ffffffe6}
+  :root[data-skin=neon]{--bar:#100d20db;--bar-blur:blur(20px) saturate(140%)}
+}
+html{scroll-padding-top:102px}
+body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
+.wrap.site:not(.hitcounter){
+  max-width:1296px;width:100%;display:flex;flex-direction:column;align-items:stretch;
+  margin:0 auto;gap:var(--gutter);isolation:isolate;
+}
+.site :where(button,summary,a,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.site :where(button,summary){cursor:pointer;touch-action:manipulation}
+.site :where(button:disabled){cursor:default;opacity:.52}
+.site :where(.card,.pick){min-width:0}
+.site .card,.site .pick{
+  background:var(--sheet);border:var(--card-bw,1px) solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--panel-shadow);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+}
+:root[data-skin=ark] .site .card::before{display:none}
+:root[data-skin=ark] .site :is(button,input,select,.logo,.mtag,.ptag,.tagline,.calcbox,.rcell,.formula,.legend,.msgbox,.keypad,.fxin,.geo,.tools button,.sym,.run,.runbtn,.kbox,.stepbox,.dim,.grid,.res,.chips){border-radius:0}
+.site .workspace .card,.site .card{padding:var(--inset);min-width:0}
+.site .workspace,.site .workspace-column{display:grid;gap:var(--gutter);align-items:start;min-width:0}
+.site .workspace{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.site .workspace-column{grid-template-columns:minmax(0,1fr)}
+.site :where(.rtitle,h2){font-size:17px;line-height:1.4;margin:0;font-weight:650}
+.site .foot{
+  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:5px 16px;
+  color:var(--muted);text-align:left;margin:0;font-size:12px;line-height:1.65;letter-spacing:0;
+}
+.site .foot>span:last-child{text-align:right}
+.site .foot .credit{white-space:nowrap}
+.hitcounter{opacity:.76}
+.site .masthead{
+  position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;
+  display:grid;grid-template-columns:minmax(max-content,1fr) minmax(480px,3.4fr) minmax(max-content,1fr);
+  gap:16px;align-items:center;padding:0 clamp(16px,1.75vw,26px);
+  color:var(--bar-fg);border-radius:var(--radius);
+}
+.site .masthead::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;border-radius:inherit;
+  background:var(--bar);border:1px solid var(--line);box-shadow:0 6px 20px -10px #1e56a62c,inset 0 1px #ffffff32;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+}
+:root[data-skin=ark] .site .masthead::before{border-color:#ffffffbd}
+.site-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.site:is(.portal-page,.utility-page){--tabs:9}
+.site .tool-icon{display:block;width:24px;height:24px;flex:none}
+.site .logo .tool-icon{width:66%;height:66%}
+.site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-skin=ark] .site :is(.card,.pick){border-color:#ffffffa8}
+:root[data-skin=ark] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
+:root[data-skin=ark] .site .masthead #nav>.on::after{background:#2260eb}
+:root[data-skin=ark] .site .site-brand .logo{background:linear-gradient(132deg,#367df5,#1443c2);box-shadow:inset 0 1px #fff5,0 4px 10px -4px #1058e894;color:white}
+.site-brand h1{font-size:clamp(18px,1.6vw,22px);margin:0;line-height:1.3;color:inherit;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.site .site-brand .logo{
+  display:grid;place-items:center;flex:none;width:36px;height:36px;
+  margin:0;background:var(--chip-on-bg);color:var(--chip-on-fg);box-shadow:none;border:0;
+  border-radius:var(--control-radius);font:italic 26px/1 "Cambria Math",Cambria,Georgia,serif;
+}
+.site:is(.limits-page,.deriv-page) .logo{font-size:17px}
+.site nav.tabs{
+  display:grid;position:static;grid-template-columns:repeat(var(--tabs,10),minmax(0,1fr));gap:0;
+  border:0;border-radius:0;max-width:none;width:100%;padding:0;margin:0;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.site nav.tabs::after,.site nav.tabs .tag{display:none}
+.site nav.tabs>:is(a,.on){
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0;white-space:nowrap;
+  border-radius:0;border:0;background:none;color:var(--muted);box-shadow:none;text-shadow:none;
+  font-size:14px;line-height:1.4;font-weight:500;position:relative;text-decoration:none;
+}
+.site nav.tabs>.on{font-weight:700;color:var(--fg)}
+.site .masthead #nav>:is(a,.on){min-height:66px;color:inherit}
+.site .masthead #nav>.on{color:var(--bar-active)}
+.site .masthead #nav>.on::after{
+  content:"";position:absolute;bottom:0;inset-inline:20%;height:3px;background:currentColor;transform-origin:center;
+}
+.site .masthead :is(a,summary):focus-visible{outline-color:var(--bar-active);outline-offset:-4px}
+.site>nav.tabs{border-top:1px solid var(--line);padding-top:6px}
+.site>nav.tabs>:is(a,.on){font-size:13px}
+.site summary{display:flex;align-items:center;gap:10px;list-style:none;font-weight:600;line-height:1.45}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{
+  content:"";width:7px;height:7px;flex:none;margin:0 4px 3px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
+.appearance{position:relative;justify-self:end}
+.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
+.swatch{width:16px;height:16px;border-radius:50%;border:1.5px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.site .appearance .skins{
+  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
+  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
+  border-radius:var(--control-radius);border:1px solid var(--line);
+  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
+  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
+}
+.site .appearance .skins button{
+  display:flex;gap:11px;align-items:center;justify-content:start;
+  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
+  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
+}
+.site .skins [data-skin-set=glass]{--sample:linear-gradient(125deg,#45426c 50%,#72ebdc 50%)}
+.site .skins [data-skin-set=light]{--sample:linear-gradient(125deg,#f6f6fa 50%,#0973ec 50%)}
+.site .skins [data-skin-set=brutal]{--sample:linear-gradient(125deg,#ff634b 50%,#ffd23f 50%)}
+.site .skins [data-skin-set=ark]{--sample:linear-gradient(125deg,#1256ef 50%,#badcff 50%)}
+.site .skins [data-skin-set=neon]{--sample:linear-gradient(125deg,#261447 50%,#14e8f5 50%)}
+.site .skins [data-skin-set=mono]{--sample:linear-gradient(125deg,#050a05 50%,#25e287 50%)}
+.site .appearance .skins button::before{content:"";width:18px;height:18px;background:var(--sample);border:1px solid #6f877b66}
+.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
+.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
+.site .appearance .skins button:focus-visible{outline-offset:-3px}
+.site :is(.run,.runbtn){
+  font-size:16px;letter-spacing:.06em;min-height:50px;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+}
+:root[data-skin=ark] .site :is(.run,.runbtn){background:linear-gradient(108deg,#185cde,#204fd2);color:#fff;border:1px solid #1a51d5;box-shadow:inset 0 1px #ffffff30,0 7px 16px -6px #1b5adc59}
+:root[data-skin=ark] .site :is(.run,.runbtn):hover{background:#1046bc}
+.site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
+@media(hover:hover){
+  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  :root[data-skin=ark] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
+  .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
+}
+@media(max-width:1080px){
+  :root{--inset:18px}
+  .site .masthead{grid-template-columns:max-content 1fr max-content;gap:16px;padding-inline:16px}
+  .site .workspace{grid-template-columns:minmax(0,46fr) minmax(0,54fr)}
+}
+@media(max-width:850px){
+  html{scroll-padding-top:124px}
+  .wrap.site:not(.home-page):not(.hitcounter){max-width:700px}
+  .site .workspace{grid-template-columns:minmax(0,1fr)}
+  .site .masthead{grid-template-columns:1fr auto;gap:0 14px;padding:6px 15px 0}
+  .site-brand{gap:10px}
+  .site-brand h1{font-size:20px}
+  .site .site-brand .logo{width:32px;height:32px;font-size:24px}
+  .site:is(.limits-page,.deriv-page) .site-brand .logo{font-size:15px}
+  .site .masthead #nav{grid-column:1/-1;grid-row:2;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:44px;font-size:14px}
+  .site .foot{flex-direction:column}
+  .site .foot>span:last-child{text-align:left}
+}
+@media(max-width:560px){
+  :root{--gutter:11px;--inset:15px}
+  body{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left))}
+  .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
+  .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .appearance summary{padding:0 1px;gap:8px}
+  .site .foot{font-size:12px}
+}
+@media(max-width:355px){
+  .site-brand h1{font-size:17px}
+  .site .masthead #nav>:is(a,.on),.site>nav.tabs>:is(a,.on){font-size:12px}
+}
+@media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  :root:is([data-skin=ark],[data-skin=glass],[data-skin=light],[data-skin=neon]){
+    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
+    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+  }
+  body::before,body::after{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
+  @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
+  @keyframes settle{from{opacity:0;transform:translateY(11px)}}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
+  @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
+  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
+  .switching-skin .site *{transition:none!important}
+  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
+  .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
+  .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
+  ::view-transition-old(root){animation:page-leave 155ms ease both}
+  ::view-transition-new(root){animation:page-open 280ms var(--flow) both}
+  ::view-transition-group(site-head),::view-transition-group(site-marker){animation-duration:340ms;animation-timing-function:var(--flow)}
+  /* 常驻的过渡名称会隔开背景与磨砂层，只有在导航截图期间才单独捕获页头。 */
+  .site.capturing-nav .masthead{view-transition-name:site-head}
+  .site.capturing-nav .masthead #nav>.on::after{view-transition-name:site-marker}
+  .site :is(button,summary,a,input,select),.site .pick .parrow,.site summary::after{
+    transition:background-color 180ms ease,color 160ms ease,border-color 190ms ease,box-shadow 230ms var(--flow),transform 210ms var(--flow),filter 170ms ease;
+  }
+  .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
+  .site :is(.st,.sym,.kk):active{transform:scale(.92)}
+  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
+  .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
+  .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
+  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
+  .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
+  .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(2){--enter-delay:95ms}
+  .site :is(.workspace-column,.entry-column,.output-column)>.card:nth-child(3){--enter-delay:135ms}
+  .site .output-column>.card:nth-child(2){--enter-delay:140ms}
+  .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
+  @supports (interpolate-size:allow-keywords){
+    .site details:not(.appearance,.catalog)::details-content{
+      interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
+      transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
+    }
+    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}
+}
+/* 表单、结果、推导和坐标画布共用同一套键盘与触摸尺寸。 */
+.wrap.site.study-page:not(.hitcounter){max-width:1440px}
+.site.study-page .study{display:grid;gap:var(--gutter);align-items:start;grid-template-columns:minmax(355px,.84fr) minmax(0,1.16fr)}
+.study [hidden]{display:none!important}
+.study,.study *{min-width:0}
+.study :is(h2,h3,p,ol,figure){margin:0}
+.study :is(h2,h3){letter-spacing:0;font-weight:670;line-height:1.42}
+.study h2{font-size:18px}
+.study h3{font-size:15px}
+.study .study-column{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gutter);align-content:start}
+.study .card{padding:clamp(16px,1.6vw,25px);overflow-wrap:anywhere}
+.study .study-head,.study .inline-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.study .study-head{justify-content:space-between;min-height:36px;margin-bottom:14px}
+.study .study-head>span,.study .hint,.study .status,.study .subdued{font-size:13px;line-height:1.65;color:var(--muted)}
+.study .hint{margin:9px 0 0}
+.study .status:not(:empty){margin-top:10px}
+.study .is-error,.study .status.is-error{color:var(--danger)}
+.study .tip-line{display:block;font-size:13px;margin:14px 0 6px;color:var(--muted)}
+.study :is(input:where(:not([type=range],[type=checkbox])),button,select,textarea){
+  background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
+  min-height:40px;padding:7px 10px;font:inherit;font-size:14px;line-height:1.45;max-width:100%
+}
+.study :is(input:not([type=range]),select,textarea){width:100%;font-variant-numeric:tabular-nums}
+.study input[type=range]{accent-color:var(--ink);cursor:pointer;width:100%;margin:0;min-height:34px}
+.study input[type=checkbox]{accent-color:var(--ink);width:16px;height:16px;margin:0}
+.study select{padding-right:4px}
+.study select option{background:var(--sheet);color:var(--fg)}
+:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]) .study select option{background:#142542;color:#fff}
+.study input[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.study :is(input,textarea,select):focus{outline:0;box-shadow:0 0 0 3px var(--focus-ring,#4089ff30);border-color:var(--focus)}
+.study input::placeholder,.study textarea::placeholder{color:var(--muted);opacity:.68}
+.study button{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);font-weight:530;touch-action:manipulation}
+.study button[aria-pressed=true],.study button.main-action{
+  background:var(--btn-bg);color:var(--btn-fg);border-color:transparent;box-shadow:var(--btn-shadow);font-weight:650
+}
+.study .main-action{min-height:48px;font-size:16px;flex:1;padding:10px 15px}
+:root[data-skin=ark] .study .main-action{background:linear-gradient(110deg,#205fe4,#174bca)}
+.study .main-action kbd{font:12px system-ui;opacity:.84;margin-left:12px}
+.study .subtle{background:transparent;color:var(--muted);border-color:var(--line);padding:5px 10px;min-height:34px;font-size:13px}
+.study .segment{display:flex;gap:4px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:4px;border-radius:var(--control-radius)}
+.study .segment button{flex:1;padding-inline:6px;white-space:nowrap}
+.study .segment button:not([aria-pressed=true]){border-color:transparent;background:none;color:var(--fg)}
+.study .mini button{font-size:13px;min-height:32px;padding:4px 10px;line-height:1.4}
+.study .control-row{display:flex;align-items:stretch;gap:10px;margin-top:18px}
+.study .presets{display:flex;gap:7px;flex-wrap:wrap}
+.study-examples .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.study .presets button{font-size:13px;min-height:36px;line-height:1.4;padding:8px 11px;flex:1 1 auto}
+.study .math-value,.study .metric strong,.study .math-input,.study table td,.study .answer-text{font-family:"Cambria Math",Cambria,"Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.study input.math-input{font-size:20px;min-height:48px}
+.study .metrics{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr))}
+.study .metric{
+  border:1px solid var(--line);background:color-mix(in srgb,var(--paper) 69%,transparent);
+  padding:12px 14px;border-radius:var(--control-radius);display:flex;flex-direction:column;gap:6px
+}
+.study .metric span{font-size:13px;color:var(--muted)}
+.study .metric strong{font-size:clamp(18px,1.5vw,23px);font-weight:620;line-height:1.35;overflow-wrap:anywhere}
+.study .metric .small-value{font-size:16px}
+.study .metric:first-child{background:color-mix(in srgb,var(--ink) 9%,var(--paper));color:var(--ink);border-color:color-mix(in srgb,var(--ink) 38%,transparent)}
+.study .answer-text{color:var(--ink);font-weight:660;line-height:1.35;font-size:clamp(20px,1.6vw,26px)}
+.study .steps,.study .fold{border-top:1px solid var(--line);margin-top:16px}
+.study summary{display:flex;align-items:center;justify-content:space-between;min-height:42px;list-style:none;font-weight:620;font-size:15px;padding-top:8px}
+.study summary::-webkit-details-marker{display:none}
+.study summary::after{content:"";border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);width:7px;height:7px;margin:0 5px 4px 10px;flex:none}
+.study details[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+.study .decimal{display:block;flex-basis:100%;margin-top:2px;line-height:1.6;color:var(--muted);font:400 14px/1.6 "Cambria Math",Cambria,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.study .exact-definitions:not(:empty){margin:14px 0 5px;padding:12px 14px;font-size:16px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--ink);background:color-mix(in srgb,var(--ink) 5%,var(--paper));color:var(--fg);user-select:text}
+.study .step-list{padding:0;counter-reset:proof;list-style:none;margin:0}
+.study .step-list li{position:relative;counter-increment:proof;font-size:14px;padding:12px 0 12px 33px}
+.study .step-list li:last-child{padding-bottom:0}
+.study .step-list li+li{border-top:1px solid var(--line)}
+.study .step-list li::before{content:counter(proof);position:absolute;left:0;top:14px;width:21px;line-height:21px;text-align:center;font-size:13px;background:color-mix(in srgb,var(--ink) 11%,transparent);color:var(--ink);font-weight:650}
+.study .step-list b{font-weight:620}
+.study .step-list li>div{color:var(--muted);font-size:13px;line-height:1.85;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.study .graph-box{position:relative;background:color-mix(in srgb,var(--paper) 70%,transparent);border:1px solid var(--line);isolation:isolate;overflow:hidden}
+.study canvas{display:block;width:100%;outline-offset:-3px;cursor:crosshair}
+.study .cartesian{height:clamp(270px,37vh,410px);touch-action:none;user-select:none;-webkit-user-select:none}
+.study .cartesian.is-panning{cursor:grabbing}
+.study .graph-zoom{position:absolute;bottom:10px;right:10px;display:grid;gap:4px}
+.study .graph-zoom button{padding:2px;min-height:35px;width:35px;background:var(--sheet);font-size:19px}
+.study .graph-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);gap:8px;margin-top:10px}
+.study .figure-legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.study .figure-legend span{display:flex;align-items:center;gap:6px}
+.study .figure-legend i{height:3px;width:15px;background:currentColor;display:inline-block}
+@media(hover:hover){
+ .study button:not([disabled],[aria-pressed=true],.main-action):hover{background:color-mix(in srgb,var(--ink) 9%,var(--paper));color:var(--ink);border-color:var(--ink)}
+ .study .main-action:hover{filter:brightness(1.07)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .study-page:not(.is-navigation) .study .card{animation:settle .35s var(--flow) backwards}
+  .study .study-column+.study-column .card:first-child{animation-delay:.05s}
+  .study .study-column .card:nth-child(n+2){animation-delay:.1s}
+  .study button,.study summary::after{transition:background-color .18s,color .18s,transform .3s var(--flow),border-color .2s,box-shadow .23s}
+  .study button:not(:disabled):active{transform:scale(.963);transition-duration:.07s}
+}
+@media(max-width:1000px){
+ .site.study-page .study{grid-template-columns:minmax(320px,.94fr) minmax(0,1.06fr)}
+ .study .card{padding:16px}
+ .study .metric{padding:10px 11px}
+}
+@media(max-width:850px){
+ .wrap.site.study-page:not(.hitcounter){max-width:730px}
+ .site.study-page .study{display:flex;flex-direction:column;align-items:stretch}
+ .study .study-column{display:contents}
+ .study .study-examples{order:4}
+ .study .card{padding:15px}
+ .study input:not([type=range]),.study select{font-size:16px}
+ .study input.math-input{font-size:18px}
+ .study .main-action kbd{display:none}
+ .study .cartesian{height:clamp(248px,75vw,380px)}
+ .study .graph-zoom button{width:39px;min-height:39px}
+ .study .segment button{min-height:39px}
+}
+@media(max-width:490px){
+ .study .presets button{padding-inline:4px}
+ .study .study-head{margin-bottom:11px}
+ .study .card{padding:13px}
+ .study .hint,.study .subdued,.study .status,.study .tip-line{font-size:12px}
+ .study .study-head h2{font-size:16px}
+ .study .step-list li{padding-left:28px}
+ .study .step-list li::before{width:19px;line-height:19px}
+ .study .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .study .presets button{min-height:40px}
+}
+@media(prefers-reduced-transparency:reduce){
+  .study .graph-box,.study .metric{background:var(--paper)}
+}
+.sequence-workspace .formula-input{display:flex;align-items:center}
+.sequence-workspace .formula-input span{padding:0 12px 0 0;font:italic 21px "Cambria Math",serif;white-space:nowrap}
+.sequence-workspace #seriesFormula{flex:1;width:0}
+.sequence-workspace #seriesKeys .prior-term{min-width:64px;font-size:15px}
+.sequence-workspace .series-counter{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:6px}
+.sequence-workspace .series-counter button{font-size:21px;padding:3px 5px}
+.sequence-workspace #termNumber{text-align:center;font:600 18px/1.5 "Segoe UI",system-ui,sans-serif}
+.sequence-workspace input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.sequence-workspace input[type=number]::-webkit-inner-spin-button{appearance:none}
+.sequence-workspace .series-help{font-size:13px;line-height:1.8;color:var(--muted);padding-left:18px;margin-bottom:0}
+.sequence-workspace .series-help li+li{margin-top:6px}
+.sequence-workspace #seriesMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sequence-workspace .metric strong{font-size:clamp(18px,1.65vw,25px)}
+.sequence-workspace .metric strong.small-value{font-size:16px}
+.sequence-workspace #seriesMetrics:has(.series-exact){grid-template-columns:1fr}
+.sequence-workspace #seriesMetrics .metric:has(.series-exact){display:flex;flex-direction:column;align-items:stretch}
+.sequence-workspace .series-exact{min-width:0;color:var(--ink)}
+.sequence-workspace .series-exact summary{cursor:pointer;font-size:15px;font-weight:600;padding-block:4px}
+.sequence-workspace .series-exact .math-value{overflow-wrap:anywhere;margin-bottom:6px;font-size:17px;line-height:1.6;max-height:14em;overflow-y:auto;user-select:all}
+.sequence-workspace .series-exact+strong.small-value{font-size:14px;color:var(--muted)}
+.sequence-workspace #sequencePlot{height:clamp(205px,28vh,320px);touch-action:pan-y pinch-zoom}
+.sequence-workspace #inspectSeries{font-size:18px;font-weight:630;color:var(--ink);flex:1}
+.sequence-workspace #seriesCursor{vertical-align:middle}
+.sequence-workspace #plotNote:empty{display:none}
+.sequence-workspace table{width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.55}
+.sequence-workspace :is(th,td){padding:9px 8px;text-align:right;font-size:15px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sequence-workspace th{font-size:13px;color:var(--muted);font-weight:550}
+.sequence-workspace :is(th,td):first-child{width:11%;text-align:left}
+.sequence-workspace :is(th,td):nth-child(2){width:23%}
+.sequence-workspace :is(th,td):nth-child(3){width:29%}
+.sequence-workspace tbody tr{cursor:pointer}
+.sequence-workspace tr[aria-current=true],.sequence-workspace tbody tr:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.sequence-workspace tr[aria-current=true]{box-shadow:inset 3px 0 var(--ink)}
+.sequence-workspace .series-pages{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:14px}
+.sequence-workspace .series-pages label{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px}
+.sequence-workspace #seriesPage{width:55px;padding:5px 3px;text-align:center;min-height:35px}
+.sequence-workspace button:disabled{opacity:.52}
+@media(max-width:850px){
+ .sequence-workspace #seriesResults{scroll-margin-block-start:12px}
+}
+@media(max-width:580px){
+ .sequence-workspace .metric strong{font-size:18px}
+ .sequence-workspace #seriesMetrics{gap:5px}
+ .sequence-workspace #seriesMetrics .metric{padding:9px}
+ .sequence-workspace #seriesMetrics .metric span{font-size:12px}
+ .sequence-workspace #seriesMetrics .small-value{font-size:15px}
+ .sequence-workspace #seriesMetrics.has-long{grid-template-columns:1fr}
+ .sequence-workspace #seriesMetrics.has-long .metric{display:grid;grid-template-columns:6.5em 1fr;align-items:center}
+ .sequence-workspace #seriesTabs button{font-size:12px;padding:4px 7px}
+ .sequence-workspace :is(th,td){font-size:13px;padding:8px 4px}
+ .sequence-workspace td:first-child{padding-left:6px}
+ .sequence-workspace :is(th,td):first-child{width:14%}
+ .sequence-workspace #inspectSeries{font-size:16px}
+ .sequence-workspace .series-pages button{padding-inline:7px}
+}
+@media(max-width:360px){
+ .sequence-workspace #seriesMetrics{grid-template-columns:1fr}
+ .sequence-workspace #seriesMetrics .metric{display:grid;grid-template-columns:6.25em 1fr;align-items:center}
+ .sequence-workspace #seriesTabs button{padding-inline:4px}
+}
+/* 与积分的 .input-aids 键盘保持相同的六列桌面和四列手机布局。 */
+.site #kbox[hidden]+.math-keyboard,.site #scaleRow[hidden]+#scalarKeys,.site .solve-fields:has(#targetLabel[hidden])+#spaceGoalKeys,.site .goal-form:has(#targetLabel[hidden])+#targetKeys{display:none}
+.site details.math-keyboard{position:relative;border:0;border-top:1px solid var(--card-border);padding:0;margin:12px 0 3px;min-width:0}
+.site .math-keyboard>summary{display:flex;align-items:center;justify-content:space-between;min-height:47px;padding:7px 0;font-size:15px;font-weight:610}
+.site .math-keyboard[open]>summary{color:var(--ink)}
+.site .math-keyboard .syms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0;padding:0 0 8px;width:100%;min-width:0}
+.site .math-keyboard .syms button{
+  display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:42px;width:100%;margin:0;
+  font:18px "Cambria Math",Cambria,"Segoe UI",serif;color:var(--fg);line-height:1.3;background:var(--key,var(--paper));
+  border:1px solid var(--card-border);border-radius:var(--control-radius);padding:4px 0;cursor:pointer;letter-spacing:0;
+  touch-action:manipulation;overflow-wrap:normal;-webkit-user-select:none;user-select:none
+}
+.site:has([data-op=pow][aria-pressed=true]) .math-keyboard .symbol-key,
+.site #initialBox[hidden]~.math-keyboard .syms .recurrence-key{display:none}
+.site .math-keyboard .syms button.fn{font:15px "Segoe UI",system-ui,sans-serif}
+.site .math-keyboard[data-keys=known] .syms button:nth-last-child(-n+2){grid-column:span 3}
+@media(max-width:560px),(min-width:851px) and (max-width:1130px){
+ .site .math-keyboard .syms:has(>button:nth-child(4n+2):last-child)>button:nth-last-child(-n+2){grid-column:span 2}
+ .site #initialBox[hidden]~.math-keyboard[data-keys=series] .syms>button:nth-last-child(-n+2){grid-column:auto}
+ .site #initialBox[hidden]~.math-keyboard[data-keys=series] .syms>button:last-child{grid-column:span 2}
+}
+@media(hover:hover){.site .math-keyboard .syms button:hover{border-color:var(--ink);color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,var(--paper))}}
+@media(max-width:1130px) and (min-width:851px){
+ .site .math-keyboard .syms{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ .site .math-keyboard .syms{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .site .math-keyboard .syms button{min-height:44px}
+ .site .math-keyboard .syms button.fn{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .site .math-keyboard .syms button{transition:transform .18s var(--flow),border-color .2s,background-color .2s}
+ .site .math-keyboard .syms button:active{transform:scale(.94);transition-duration:.06s}
+}
+/* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
+.site .masthead{
+  grid-template-columns:max-content minmax(0,1fr) max-content max-content;
+  gap:0 clamp(8px,1.2vw,20px);
+}
+
+/* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
+.site .masthead nav.tabs{z-index:auto}
+.site .masthead #nav{--tabs:9}
+.site .masthead #nav>:is(a,.on){min-height:62px}
+.site .masthead .site-brand{gap:10px}
+.site .masthead .site-brand a{color:inherit;text-decoration:none}
+.site .masthead .brand-link{display:block;flex:none}
+.site .site-brand h1{font-size:clamp(17px,1.38vw,21px);letter-spacing:-.018em;line-height:1.35;margin:0}
+.site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
+.site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
+.site .site-brand .brand-section{font-weight:680}
+.site .masthead .appearance{margin-left:1px;z-index:3}
+.site .masthead .appearance summary{gap:7px;padding-inline:0}
+.site .masthead #nav>.on{font-weight:680}
+.site .masthead .math-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);min-height:44px;
+  padding:0;margin:0;font-size:14px;
+}
+.site .math-trail{display:flex;align-items:center;gap:10px;color:var(--bar-fg);white-space:nowrap}
+.site .math-trail>a,.site .math-tools .math-options>a{color:inherit;text-decoration:none}
+.site .math-trail>strong,.site .math-trail>a:hover{color:var(--bar-active)}
+.site .math-trail>span{opacity:.55}
+.site .masthead details.math-tools{position:static;align-self:center;color:var(--bar-active);margin:0;overflow:visible;min-width:0;border:none;background:transparent;padding:0}
+.site .masthead .math-tools>summary{display:flex;align-items:center;gap:7px;font:inherit;font-size:14px;min-height:42px;padding:0 3px 0 8px;white-space:nowrap;color:inherit}
+.site .masthead .math-tools>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .math-tools .math-count{font:600 12px/1.55 "Segoe UI",sans-serif;background:color-mix(in srgb,currentColor 9%,transparent);padding-inline:5px;min-width:22px;text-align:center}
+.site .masthead .math-tools:not([open])>.math-options,.site .math-tools:not([open]) .collapse-label,.site .math-tools[open] .expand-label{display:none}
+.site .masthead .math-options{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:5;padding:16px;gap:6px;max-height:calc(100vh - 176px);max-height:min(480px,calc(100dvh - 176px));
+  background:var(--menu);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:auto;overscroll-behavior:contain;-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 8px 18px -7px #101a3030,0 28px 52px -21px #0a245b55
+}
+.site .masthead .math-options>:is(a,.on){
+  display:flex;align-items:center;min-height:55px;padding:9px 15px;font-size:15px;gap:11px;
+  color:var(--fg);font-weight:540;position:relative;border-radius:var(--control-radius);border:1px solid transparent;
+}
+.site .math-options .math-mark{display:grid;place-items:center;order:-1;width:31px;color:var(--ink);font:italic 600 17px/1 Cambria,serif}
+.site .math-mark .tool-icon{width:22px;height:22px}
+.site .math-options .tag{display:none}
+.site .masthead .math-options>.on,.site .masthead .math-options>a:is(:hover,:focus-visible),.site .math-tools>summary:hover{
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)
+}
+.site .masthead .math-options>.on{border-color:var(--edge);font-weight:650}
+.site .masthead .math-options>.on::before{content:"";position:absolute;inset:15% auto 15% 0;width:3px;background:var(--ink)}
+@media(max-width:920px){
+  .site .masthead .math-options{grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(100dvh - 195px)}
+}
+@media(max-width:620px){
+  .site .masthead .math-nav{font-size:13px;gap:4px;min-height:40px}
+  .site .math-trail{gap:6px}
+  .site .masthead .math-tools>summary{font-size:13px;padding-left:5px;min-height:40px;gap:5px}
+  .site .masthead .math-options{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:3px}
+  .site .masthead .math-options>:is(a,.on){padding:7px;min-height:46px;gap:5px;font-size:14px}
+  .site .math-options .math-mark{width:28px;font-size:15px}
+}
+@media(max-width:369px){
+  .site .math-tools .math-count{display:none}
+  .site .masthead .math-nav,.site .masthead .math-tools>summary{font-size:12px}
+}
+@media(max-height:490px){
+  .site .masthead .math-options{max-height:calc(100dvh - 165px);padding:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
+  .site .math-tools>summary::after{transition:transform .24s var(--flow)}
+}
+.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
+.site .catalog>summary{
+  padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--bar-fg) 18%,transparent);border-radius:var(--control-radius);
+  font-size:14px;color:inherit;font-weight:560;
+}
+.site .catalog>summary svg{width:17px;height:17px;flex:none}
+.site .catalog>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .catalog[open]>summary{background:color-mix(in srgb,var(--bar-active) 10%,transparent);border-color:var(--bar-active);color:var(--bar-active)}
+.site .catalog-panel{
+  color:var(--fg);background:var(--menu);position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:4;display:grid;gap:16px;
+  border:1px solid var(--line);border-radius:var(--radius);
+  max-height:calc(100vh - 180px);max-height:min(670px,calc(100dvh - 180px));
+  padding:var(--inset);overflow:auto;overscroll-behavior:contain;
+  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 6px 18px -8px #101a3030,0 32px 62px -22px #0a245b55;
+  text-align:left;
+}
+.site .catalog-actions{display:flex;align-items:stretch;gap:10px}
+.site .catalog-actions .tool-search{flex:1;min-width:0}
+.site .catalog-actions #catalogClose{border:1px solid var(--edge);background:var(--paper);color:var(--fg);font-size:23px;line-height:1;border-radius:var(--control-radius);padding:0;width:44px;min-width:44px;cursor:pointer}
+.site .catalog-actions #catalogClose:hover{color:var(--ink);border-color:var(--ink)}
+.site .catalog-panel [hidden]{display:none!important}
+.site .catalog-panel .tool-search{
+  display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0 14px;
+  border:1px solid var(--edge);border-radius:var(--control-radius);background:var(--paper);color:var(--muted);
+}
+.site .catalog-panel .tool-search:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--focus-ring,#2478ff20)}
+.site .tool-search svg{flex:none}
+.site .catalog-panel .tool-search input[type=search]{
+  color:var(--fg);appearance:none;outline:0;border:0;box-shadow:none;
+  min-height:44px;width:100%;padding:0;min-width:0;font:inherit;font-size:16px;background:none;border-radius:0;
+}
+.site .catalog-panel .tool-search input::placeholder{color:var(--muted);opacity:.86;font-size:14px}
+.site #toolDirectory{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:16px 26px}
+.site #toolDirectory .tool-group{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.site #toolDirectory .tool-group:first-child{grid-row:span 2}
+.site #toolDirectory .tool-group:nth-child(2){grid-row:span 2}
+.site #toolDirectory .tool-group:first-child .group-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+.site #toolDirectory .tool-group h2{font-size:13px;line-height:1.5;font-weight:610;color:var(--muted);margin:0 0 8px;letter-spacing:.035em}
+.site #toolDirectory .group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 10px}
+.site #toolDirectory .group-items a{
+  display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.35;color:var(--fg);
+  font-size:15px;font-weight:520;min-height:50px;padding:8px;border-radius:var(--control-radius);
+  letter-spacing:0;overflow-wrap:anywhere;
+}
+.site #toolDirectory .group-items a small{display:block;margin-top:3px;font-weight:400;font-size:12px;color:var(--muted)}
+.site #toolDirectory .tool-symbol{
+  flex:none;display:grid;place-items:center;width:36px;height:36px;
+  background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink);
+  border-radius:var(--control-radius);font:italic 15px/1 Cambria,serif;white-space:nowrap;letter-spacing:-.04em;
+}
+.site #toolDirectory .tool-symbol .tool-icon{width:21px;height:21px}
+.site #toolDirectory a>.tool-icon{width:15px;height:15px;opacity:0;margin-left:auto}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover),.site .catalog>summary:hover{
+  color:var(--bar-active);background:color-mix(in srgb,currentColor 8%,transparent)
+}
+.site #toolDirectory .group-items a:is(:focus-visible,:hover)>.tool-icon{opacity:1}
+.site #toolDirectory.searching{grid-template-columns:1fr;gap:16px}
+.site #toolDirectory.searching .tool-group .group-items{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.site #toolDirectory.searching .tool-group{grid-row:auto}
+.site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
+.site #toolDirectory:empty{display:none}
+:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+html:has(#mathNav){scroll-padding-top:134px}
+.wrap.site:has(#mathNav){--sticky-top:134px}
+.site .masthead #catalog::details-content{overflow:visible}
+@media (max-width:1270px){
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:15px}
+  .site .masthead{column-gap:10px;padding-inline:15px}
+  .site .catalog>summary{font-size:13px;padding-inline:8px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .masthead .appearance summary{font-size:13px}
+}
+@media(max-width:1100px){
+  .site .masthead{column-gap:9px}
+  .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
+  .site .site-brand .path-divider{font-size:12px}
+  .site .site-brand .brand-section{display:block;font-size:16px}
+  .site .masthead .appearance .swatch{display:none}
+  .site #toolDirectory{gap:12px}
+  .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
+  .site #toolDirectory a>.tool-icon{display:none}
+}
+@media(max-width:920px){
+  .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
+  .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
+  .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
+  .site .masthead .appearance .swatch{display:block}
+  .site .math-nav{grid-row:3;min-height:42px}
+  .site .site-brand h1{font-size:18px}
+  .site .site-brand h1 .brand-root{font-size:16px}
+  .site .site-brand .brand-section{display:inline}
+  .site #toolDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .site #toolDirectory .tool-group:first-child{grid-column:1/-1;grid-row:auto}
+  html:has(#mathNav){scroll-padding-top:160px}
+  .wrap.site:has(#mathNav){--sticky-top:155px}
+}
+@media(max-width:620px){
+
+  .site .masthead{gap:0 8px;padding:5px 10px 0}
+  .site .masthead .site-brand{gap:8px}
+  .site .site-brand h1{font-size:17px}
+  .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
+  .site .site-brand h1:has(.brand-root){line-height:1.1}
+  .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
+  .site .masthead .appearance .swatch{display:none}
+  .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
+  .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
+  .site .catalog>summary svg{width:15px;height:15px}
+  .site .catalog-panel{padding:12px;gap:12px}
+  .site #toolDirectory{gap:14px 6px}
+  .site #toolDirectory .tool-group:first-child .group-items{gap:4px}
+  .site #toolDirectory .group-items a{font-size:13px;padding:4px 2px;min-height:43px;gap:6px}
+  .site #toolDirectory .tool-symbol{width:29px;height:29px;font-size:13px}
+  .site #toolDirectory .tool-symbol .tool-icon{width:18px;height:18px}
+  .site .catalog-panel .tool-search{padding-inline:8px;gap:6px}
+  .site .catalog-panel .tool-search input::placeholder{font-size:12px}
+  .site #toolDirectory .tool-group h2{margin-left:4px}
+  .site .catalog-panel{max-height:calc(100dvh - 174px)}
+}
+@media(max-width:415px){
+  .site .catalog>summary svg{display:none}
+  .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
+  .site .site-brand h1 .brand-section{font-size:14px}
+  .site .masthead .appearance summary{gap:4px}
+  .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
+  .site .site-brand .logo{width:29px;height:29px}
+}
+@media(max-width:370px){
+  .site .masthead{padding-inline:8px;column-gap:6px}
+  .site .site-brand h1{font-size:14px}
+  .site .masthead .site-brand{gap:5px}
+  .site .site-brand .logo{width:25px;height:25px;font-size:18px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
+  .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
+  .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
+  .site .masthead .appearance #skinName{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:2px;min-width:34px}
+}
+@media(max-height:490px){
+  .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes catalogue-open{from{opacity:0;filter:blur(6px);transform:translateY(-8px)}to{opacity:1;filter:none;transform:none}}
+  @keyframes subnav-appear{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+  .site:not(.is-navigation) .math-nav{animation:subnav-appear .3s var(--flow) backwards}
+  .site details.catalog[open]>.catalog-panel{animation:catalogue-open .26s var(--flow) both}
+  .site details.catalog[open] .tool-group{animation:form-in .29s var(--flow) backwards}
+  .site .catalog[open] .tool-group:nth-child(2){animation-delay:36ms}
+  .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
+  .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
+  .site.capturing-nav .math-nav{view-transition-name:math-bar}
+  ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
+  ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
+  .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
+  .site .catalog[open]>summary svg{transform:rotate(90deg)}
+}
+/* 支持调整顺序的入口保留原有点击和页面滚动。 */
+.site [data-sort]:not([data-sort=rows])>:is(a,button),.site [data-grip]{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
+}
+.site [data-sort]:not([data-sort=rows])>:is(a,button) *{pointer-events:none}
+.site [data-sort=cards]>.pick::before{
+  content:"";position:absolute;top:17px;left:17px;width:10px;height:16px;opacity:.42;
+  background:radial-gradient(circle,currentColor 1.2px,transparent 1.45px) 0 0/5px 5px
+}
+.site .sort-note{margin-top:15px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);line-height:1.6}
+.site .sort-note span{display:inline-flex;align-items:center;gap:8px}
+.site .sort-note span::before{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.35px) center/5px 5px}
+.site .sort-reset,.site .study button.sort-reset{
+  font:inherit;font-size:13px;color:var(--ink);line-height:1.5;border:none;background:transparent;cursor:pointer;
+  padding:4px;margin:0;min-height:28px;text-decoration:underline;text-underline-offset:3px
+}
+.site .sort-reset[hidden]{display:none!important}
+.site #toolDirectory .tool-group .sort-reset{float:right;font-size:12px;margin-top:-5px}
+.site .study-head:has(.sort-reset:not([hidden]))>span{display:none}
+.site .study button.sort-reset:not([hidden]){padding:3px 5px}
+.is-sorting,.is-sorting *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.is-sorting{overscroll-behavior:none;scroll-behavior:auto}
+.site [data-sort].sorting>:is(a,button,.eq-row){animation:none!important;transition:none!important}
+.site [data-sort].sorting>.sort-gap{
+  box-shadow:none!important;transform:none!important;background:color-mix(in srgb,var(--ink) 12%,transparent)!important;
+  outline:2px dashed color-mix(in srgb,var(--focus) 65%,transparent);outline-offset:-3px;color:transparent!important
+}
+.site [data-sort]>.sort-gap>*,.site [data-sort]>.sort-gap::before,.site [data-sort]>.sort-gap::after{opacity:0!important}
+.sort-mirror,.sort-message{position:fixed;top:0;left:0;pointer-events:none;z-index:20000}
+.sort-mirror{transform-origin:0 0;will-change:transform;filter:drop-shadow(0 12px 16px #04296440);isolation:isolate}
+.sort-mirror .site{position:relative;transform-origin:0 0}
+.sort-mirror .site :is(.picks,.main-tools,.more-tools){display:block;width:100%;height:100%}
+.sort-mirror .site .pick,.sort-mirror .sort-chip{
+  margin:0;width:100%;height:100%;animation:none!important;transition:none!important;
+  box-shadow:0 0 0 2px var(--focus),0 15px 42px -9px #1739864f;background-color:var(--paper);
+  backdrop-filter:saturate(1.4) blur(28px);-webkit-backdrop-filter:saturate(1.4) blur(28px)
+}
+.sort-mirror .sort-chip{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:5px;font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--sheet);border-radius:var(--control-radius)}
+.sort-mirror .math-row{justify-content:flex-start;padding-left:14px;font:19px Cambria,serif}
+.sort-message{
+  top:auto;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);padding:8px 16px;max-width:90vw;
+  color:var(--btn-fg);background:var(--btn-bg);box-shadow:0 12px 32px -9px #0e29546b;
+  font-size:14px;opacity:0;border-radius:var(--control-radius);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.sort-message.shown{transform:translate(-50%,0);opacity:1}
+@media(max-width:560px){
+ .site [data-sort=cards]>.pick::before{left:9px;top:10px}
+ .site .sort-note{margin-top:10px;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .site :is(.sort-primed,.pick.sort-primed){scale:.974;transition:scale .18s ease,box-shadow .18s}
+ .sort-message{transition:opacity .18s,transform .32s var(--flow)}
+ .site [data-sort=cards]>.pick:hover::before{opacity:.75}
+}
+@media(prefers-reduced-transparency:reduce){.sort-mirror .site .pick,.sort-mirror .sort-chip{backdrop-filter:none;-webkit-backdrop-filter:none}}
+/* /SITE_STYLE */
+</style>
+</head>
+<body>
+<div class="wrap site study-page sequence-page">
+  <!-- SITE_HEAD -->
+<header class="masthead">
+    <div class="site-brand">
+      <a href="index.html" aria-label="工具箱首页" class="brand-link"><span class="logo"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span></a>
+      <h1><a class="brand-root" href="index.html">Conium Acid 的工具箱</a> <span class="path-divider" aria-hidden="true">/</span> <span class="brand-section"><a href="calculator.html">计算器</a></span></h1>
+    </div>
+    <nav class="tabs" id="nav" aria-label="工具箱主导航"><a href="index.html">首页</a>
+      <a href="calculator.html" class="on" aria-current="location">计算</a>
+      <a href="tools-image.html">图片</a>
+      <a href="tools-video.html">视频</a>
+      <a href="tools-convert.html">转换</a>
+      <a href="tools-qrcode.html">二维码</a>
+      <a href="tools-uuid.html">UUID</a>
+      <a href="tools-pack.html">资源包</a>
+      <a href="tools-manifest.html">清单</a></nav>
+    <details id="catalog" class="catalog">
+      <summary aria-label="展开全部工具" aria-controls="catalogPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+        <span>全部工具</span>
+      </summary>
+      <div id="catalogPanel" class="catalog-panel">
+        <div class="catalog-actions">
+        <label class="tool-search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>
+          <input type="search" id="toolQuery" aria-label="搜索全部工具" placeholder="搜索工具或功能，如法向量、PDF、UUID" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
+        </div>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html" data-terms="解方程 多元多次 方程组 非线性 多项式 解方程 实根 复数 根式 重根 消元"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>解方程</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html" data-terms="数列计算器 通项 递推 前n项和 前n项积 累积 求和 求积 数列 等差 等比 斐波那契 随机"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>数列计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html" data-terms="平面几何 平面直角坐标系 几何 画图 连线 三角形 多边形 角度 距离 面积 圆 中点 切线 垂直 平行 交点 曲线 函数 方程 解析式 圆锥曲线 椭圆 双曲线 抛物线 焦点"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>平面几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#system" data-terms="二元二次方程组 曲线交点 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>二元二次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#polynomial" data-terms="一元高次方程 四次方程 多项式 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>一元高次方程<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#cubic" data-terms="三元三次方程组 非线性 消元 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>三元三次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#linear" data-terms="线性方程组 三元一次 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>线性方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#explicit" data-terms="通项公式 等差 等比 前 n 项和 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>通项公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#recurrence" data-terms="递推公式 初始项 斐波那契 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>递推公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#curves" data-terms="解析式作图 函数 曲线方程 多曲线 求参数 交点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>解析式作图<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circle" data-terms="圆的方程 半径 圆心 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>圆的方程<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#ellipse" data-terms="椭圆 焦点 焦距 长轴 短轴 离心率 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>椭圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#parabola" data-terms="抛物线 焦点 准线 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>抛物线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#hyperbola" data-terms="双曲线 渐近线 实轴 虚轴 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>双曲线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#triangle" data-terms="三角形与四心 垂心 重心 外心 内心 内切圆 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>三角形与四心<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#polygon" data-terms="多边形 周长 形心 鞋带公式 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>多边形<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circleLine" data-terms="直线与圆 弦长 切点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>直线与圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circles" data-terms="两圆关系 相交 相切 圆心距 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>两圆关系<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#blank" data-terms="空白画布 画图 连线 作图 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>空白画布<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+<section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
+        <p id="noToolMatch" role="status" hidden>没有找到匹配的工具，请换个关键词。</p>
+      </div>
+    </details>
+    <details class="appearance" id="appearance">
+      <summary aria-label="选择外观"><span class="swatch" aria-hidden="true"></span><span id="skinName">冰蓝</span></summary>
+      <div class="skins" id="skins" role="group" aria-label="外观">
+        <button data-skin-set="glass">玻璃</button>
+        <button data-skin-set="light">极简</button>
+        <button data-skin-set="brutal">粗野</button>
+        <button data-skin-set="ark" class="on">冰蓝</button>
+        <button data-skin-set="neon">霓虹</button>
+        <button data-skin-set="mono">终端</button>
+      </div>
+    </details>
+    <div class="math-nav"><div class="math-trail"><a href="calculator.html">计算概览</a><span aria-hidden="true">/</span><strong>数列</strong></div><details class="math-tools" id="mathTools"><summary aria-controls="mathNav"><span class="expand-label">展开数学工具</span><span class="collapse-label">收起数学工具</span><span class="math-count">11</span></summary><nav id="mathNav" class="math-options" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/></svg></span></a>
+      <a href="space.html"><span class="long">空间几何</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span></a>
+      <a href="algebra.html"><span class="long">矩阵运算</span><span class="math-mark" aria-hidden="true">Σ</span></a>
+      <a href="transform.html"><span class="long">线性变换</span><span class="math-mark" aria-hidden="true">T</span></a>
+      <a href="limits.html"><span class="long">极限</span><span class="math-mark" aria-hidden="true">lim</span></a>
+      <a href="deriv.html"><span class="long">微分</span><span class="math-mark" aria-hidden="true">d/dx</span></a>
+      <a href="integral.html"><span class="long">积分</span><span class="math-mark" aria-hidden="true">∫</span></a>
+      <a href="graph.html"><span class="long">函数图像</span><span class="math-mark" aria-hidden="true">ƒ</span></a>
+      <a href="stats.html"><span class="long">概率分布</span><span class="math-mark" aria-hidden="true">P</span></a>
+      <a href="equation.html"><span class="long">解方程</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span></a>
+      <span class="on" aria-current="page"><span class="long">数列</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span class="tag">当前</span></span>
+      <a href="plane.html"><span class="long">平面几何</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span></a></nav></details></div>
+  </header>
+<!-- /SITE_HEAD -->
+  <main class="study sequence-workspace">
+    <div class="study-column">
+      <section class="card">
+        <div class="study-head"><h2>数列</h2><button id="randomSeries" class="subtle"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 5h2c5 0 6 10 11 10h3m-3-3 3 3-3 3M2 15h2c2 0 3-1.2 4-2.5m4-5C13 6 14 5 15 5h3m-3-3 3 3-3 3"/></svg>随机生成</button></div>
+        <div class="segment" id="formulaModes" role="group" aria-label="数列类型">
+          <button data-mode="explicit" aria-pressed="true">通项公式</button>
+          <button data-mode="recurrence" aria-pressed="false">递推公式</button>
+        </div>
+        <div id="initialBox" hidden>
+          <label class="tip-line" for="initialTerms">初始项　从 a₁ 起，用逗号分隔</label>
+          <input id="initialTerms" class="math-input" value="1, 1" autocomplete="off" maxlength="600" spellcheck="false">
+        </div>
+        <label for="seriesFormula" class="tip-line" id="formulaLabel">通项公式</label>
+        <div class="formula-input"><span aria-hidden="true" id="seriesPrefix">aₙ =</span><input id="seriesFormula" class="math-input" value="3n - 1" autocomplete="off" autocapitalize="off" maxlength="320" spellcheck="false"></div>
+        <details class="math-keyboard" id="keyPanel" data-keys="series"><summary>数学键盘</summary></details>
+        <p class="hint" id="syntax"></p>
+        <label for="termNumber" class="tip-line">项号 n　范围 1 – 10 000</label>
+        <div class="series-counter">
+          <button id="lessTerm" aria-label="上一项">−</button>
+          <input id="termNumber" type="number" min="1" max="10000" step="1" inputmode="numeric" value="10">
+          <button id="moreTerm" aria-label="下一项">＋</button>
+        </div>
+        <div class="control-row"><button class="main-action" id="runSeries">计算<kbd>Enter ↵</kbd></button></div>
+        <p class="status" id="seriesInfo" role="alert"></p>
+        <details class="fold"><summary>公式怎么写</summary>
+          <ul class="series-help">
+            <li>首项编号为 1。乘法可写 3n 或 3*n，幂可写 n² 或 n^2，阶乘写 n!。</li>
+            <li>支持分数、π、e、√(n)、abs、ln、log（常用对数）、sin 和 cos 等，角度用弧度。</li>
+            <li>递推式可写 a(n-1) + a(n-2)，先填初始项 1, 1。也可以写完整等式，例如 a(n+1) = 2a(n) + n。</li>
+            <li>初始项最多 8 个。递推只能引用已经算出的项。数值过大时可缩小 n。</li>
+          </ul>
+        </details>
+      </section>
+      <section class="card study-examples">
+        <div class="study-head"><h2>常用数列</h2><span>点击代入</span></div>
+        <div id="seriesExamples" class="presets"></div>
+      </section>
+    </div>
+    <div class="study-column" id="seriesOutput">
+      <section class="card" id="seriesResults">
+        <div class="study-head"><h2>计算结果</h2><span id="seriesCount"></span></div>
+        <p class="status" id="seriesWait" role="status"></p>
+        <div id="seriesMetrics" class="metrics" aria-live="polite"></div>
+        <details class="steps" id="seriesSteps"><summary>计算过程</summary><ol class="step-list" id="seriesProof"></ol></details>
+      </section>
+      <section class="card" id="seriesChart">
+        <div class="study-head"><h2>数列图</h2>
+          <div class="segment mini" id="seriesTabs" role="group" aria-label="图中显示的数据">
+            <button data-plot="0" aria-pressed="true">各项</button>
+            <button data-plot="1" aria-pressed="false">前项和</button>
+            <button data-plot="2" aria-pressed="false">前项积</button>
+          </div>
+        </div>
+        <div class="graph-box"><canvas id="sequencePlot" tabindex="0" aria-label="数列图。拖动或按左右方向键可逐项查看。"></canvas></div>
+        <div class="graph-foot">
+          <output id="inspectSeries" class="math-value"></output>
+          <button class="subtle" id="useTerm">用这一项计算</button>
+        </div>
+        <input id="seriesCursor" aria-label="查看第几项" type="range" min="1" max="10" value="10" step="1">
+        <p id="plotNote" class="hint"></p>
+      </section>
+      <section class="card" id="seriesTable">
+        <div class="study-head"><h2>逐项明细</h2><span id="seriesRange"></span></div>
+        <table aria-label="数列计算明细"><thead><tr><th>k</th><th>aₖ</th><th>前 k 项和</th><th>前 k 项积</th></tr></thead><tbody id="seriesRows"></tbody></table>
+        <div class="series-pages" id="seriesPages">
+          <button id="prevTerms" class="subtle">上一页</button>
+          <label>第 <input id="seriesPage" aria-label="页码" type="number" inputmode="numeric" min="1" value="1"> <span id="pageTotal"></span></label>
+          <button id="nextTerms" class="subtle">下一页</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="foot box-foot">
+    <span>计算在本机完成，不上传计算内容。</span>
+    <span class="ver">V3.1　更新于 2026-12-16 03:26</span>
+  </footer>
+</div>
+<!-- OFFLINE_INSERT -->
+<script id="seriesEngine">
+/* 三个工作区共用有理数和白名单表达式树。输入只作为数学记号处理。 */
+const StudyMath=(()=>{
+  "use strict";
+  const abs=x=>x<0n?-x:x;
+  function gcd(x,y){x=abs(x);y=abs(y);while(y){const t=x%y;x=y;y=t;}return x;}
+  // 长递推常见大整数和二进分数。分母含奇因子时限制更紧，避免级数通分膨胀。
+  const max=1n<<4096n,maxDyadic=1n<<16384n;
+  const dyadic=d=>(d&(d-1n))===0n;
+  class Capacity extends Error{}
+  class Q{
+    constructor(n,d=1n){
+      n=BigInt(n);d=BigInt(d);
+      if(!d)throw Error("分母不能为零。");
+      if(d<0n){n=-n;d=-d;}
+      const g=d===1n?1n:gcd(n,d);
+      this.n=n/g;this.d=d/g;
+      if((abs(this.n)>=max||this.d>=max)&&(!dyadic(this.d)||abs(this.n)>=maxDyadic||this.d>=maxDyadic))throw new Capacity("中间数值过大，请减小系数或次数。");
+    }
+    static read(token){
+      const [m,e="0"]=String(token).toLowerCase().split("e");
+      const [a,b=""]=m.split(".");
+      const shift=Number(e)-b.length;
+      if(!Number.isInteger(shift)||Math.abs(shift)>1000||m.length>320)throw new Capacity("这个数过长，请缩小数值范围。");
+      const n=BigInt((a||"0")+b);
+      return shift>=0?new Q(n*10n**BigInt(shift)):new Q(n,10n**BigInt(-shift));
+    }
+    add(x){return new Q(this.n*x.d+x.n*this.d,this.d*x.d);}
+    sub(x){return new Q(this.n*x.d-x.n*this.d,this.d*x.d);}
+    mul(x){return new Q(this.n*x.n,this.d*x.d);}
+    div(x){return new Q(this.n*x.d,this.d*x.n);}
+    neg(){return new Q(-this.n,this.d);}
+    abs(){return this.n<0n?this.neg():this;}
+    eq(x){return this.n===x.n&&this.d===x.d;}
+    get zero(){return this.n===0n;}
+    get sign(){return this.n<0n?-1:this.n>0n?1:0;}
+    pow(k){
+      if(!Number.isSafeInteger(k))throw Error("这里的指数需要是整数。");
+      if(!k)return ONE;
+      if(k<0)return new Q(this.d,this.n).pow(-k);
+      if(this.n===0n||this.eq(ONE))return this;
+      if(this.n===-1n&&this.d===1n)return k%2?this:ONE;
+      const bits=dyadic(this.d)?16384:4096;
+      if(k>bits||Math.max(abs(this.n).toString(2).length-1,this.d.toString(2).length-1)*k>bits)
+        throw new Capacity("幂的数值过大。");
+      return new Q(this.n**BigInt(k),this.d**BigInt(k));
+    }
+    number(){
+      const n=Number(this.n),d=Number(this.d);
+      if(Number.isFinite(n)&&Number.isFinite(d))return n/d;
+      const a=abs(this.n).toString(),b=this.d.toString();
+      const head=t=>Number(t.slice(0,16))/10**(Math.min(16,t.length)-1);
+      const e=a.length-b.length;
+      return this.sign*head(a)/head(b)*10**(e>308?e-1:e)*(e>308?10:1);
+    }
+    toString(){return String(this.n)+(this.d===1n?"":"/"+this.d);}
+  }
+  const ZERO=new Q(0),ONE=new Q(1);
+  function isqrt(n){
+    if(n<0n)throw Error("负数没有实平方根。");
+    if(n<2n)return n;
+    let x=1n<<BigInt(Math.ceil(n.toString(2).length/2));
+    for(;;){const y=(x+n/x)>>1n;if(y>=x)return x;x=y;}
+  }
+  function sqrtQ(q){
+    if(q.sign<0)return null;
+    const a=isqrt(q.n),b=isqrt(q.d);
+    return a*a===q.n&&b*b===q.d?new Q(a,b):null;
+  }
+  // 有限和 Σ q√r πᵖ eᵏ。只有从原始常数和恒等式确切得到的项才能进入这里。
+  // 遇到项数过多、无法化简的函数或原本就是浮点数时，沿用数值运算并标注近似。
+  const symbolTerms=16;
+  const signedExponent=n=>n===1?"":String(n).replace(/[-\d]/g,s=>s==="-"?"⁻":"⁰¹²³⁴⁵⁶⁷⁸⁹"[s]);
+  class Exact{
+    constructor(terms){this.terms=terms;}
+    number(){
+      let x=0;
+      for(const {q,r,p,k} of this.terms)x+=q.number()*Math.sqrt(Number(r))*Math.PI**p*Math.E**k;
+      return x;
+    }
+    // compact 会把相消后的零还原为 Q。
+    get zero(){return false;}
+    get sign(){return Math.sign(this.number());}
+    abs(){return this.sign<0?this.neg():this;}
+    neg(){return new Exact(this.terms.map(t=>({...t,q:t.q.neg()})));}
+    label(limit){
+      let text="";
+      for(const {q,r,p,k} of this.terms){
+        if(q.d>10000n)return null;
+        const base=(r===1n?"":"√"+r)+(p?"π"+signedExponent(p):"")+(k?"e"+signedExponent(k):"");
+        const coeff=base&&abs(q.n)===1n?"":String(abs(q.n));
+        const sign=q.sign<0?text?" − ":"−":text?" + ":"";
+        text+=sign+coeff+base+(q.d===1n?"":"/"+q.d);
+        if(text.length>limit)return null;
+      }
+      return text;
+    }
+  }
+  function asInput(x){
+    if(x instanceof Q)return x.toString();
+    if(!(x instanceof Exact))return "";
+    const s=x.terms.map(({q,r,p,k})=>{
+      const parts=[];
+      if(r!==1n)parts.push("sqrt("+r+")");
+      if(p)parts.push(p===1?"pi":"pi^"+p);
+      if(k)parts.push("exp("+k+")");
+      if(!parts.length||!q.abs().eq(ONE))parts.unshift(q.toString());
+      return (parts.length&&q.eq(ONE.neg())&&(r!==1n||p||k)?"-":"")+parts.join("*");
+    }).join("+").replaceAll("+-","-");
+    return s.length>320?"":s;
+  }
+  const terms=x=>x instanceof Q?[{q:x,r:1n,p:0,k:0}]:x.terms;
+  const PI=new Exact([{q:ONE,r:1n,p:1,k:0}]),E=new Exact([{q:ONE,r:1n,p:0,k:1}]);
+  function compact(rows){
+    const out=new Map();
+    for(const t of rows){
+      if(t.q.zero)continue;
+      if(abs(t.q.n)>(1n<<500n)||t.q.d>(1n<<500n)||t.r>(1n<<400n)||Math.abs(t.p)>120||Math.abs(t.k)>120)return null;
+      const key=t.r+"|"+t.p+"|"+t.k;
+      const q=out.has(key)?out.get(key).q.add(t.q):t.q;
+      if(q.zero)out.delete(key);else out.set(key,{...t,q});
+      if(out.size>symbolTerms)return null;
+    }
+    if(!out.size)return ZERO;
+    const items=[...out.values()];
+    if(items.length===1&&items[0].r===1n&&!items[0].p&&!items[0].k)return items[0].q;
+    return new Exact(items.sort((a,b)=>a.p-b.p||a.k-b.k||(a.r<b.r?-1:1)));
+  }
+  function simplifyRoot(q){
+    if(!(q instanceof Q)||q.sign<0)return null;
+    const perfect=sqrtQ(q);
+    if(perfect)return perfect;
+    let r=q.n*q.d,f=1n;
+    if(r>(1n<<240n))return null;
+    for(let k=2n;k*k<=r&&k<=1000n;k++)while(r%(k*k)===0n){r/=k*k;f*=k;}
+    const tail=isqrt(r);
+    if(tail*tail===r)return new Q(f*tail,q.d);
+    return compact([{q:new Q(f,q.d),r,p:0,k:0}]);
+  }
+  function product(a,b){
+    if(a==null||b==null)return null;
+    if(a instanceof Q&&b instanceof Q)return a.mul(b);
+    const rows=[];
+    for(const x of terms(a))for(const y of terms(b)){
+      const g=gcd(x.r,y.r);
+      rows.push({q:x.q.mul(y.q).mul(new Q(g)),r:x.r/g*(y.r/g),p:x.p+y.p,k:x.k+y.k});
+      if(rows.length>64)return null;
+    }
+    return compact(rows);
+  }
+  function reciprocal(x,depth=0){
+    if(x instanceof Q)return ONE.div(x);
+    const [a,...rest]=x.terms;
+    if(!rest.length)return compact([{r:a.r,q:ONE.div(a.q.mul(new Q(a.r))),p:-a.p,k:-a.k}]);
+    if(depth>=3||rest.length>2||rest.some(b=>a.p!==b.p||a.k!==b.k))return null;
+    const conj=compact([a,...rest.map(t=>({...t,q:t.q.neg()}))]);
+    const norm=product(x,conj);
+    if(!norm||norm.zero)return null;
+    return product(conj,reciprocal(norm,depth+1));
+  }
+  function exactOp(op,a,b){
+    if(a==null||b==null||typeof a==="number"||typeof b==="number")return null;
+    if(op==="+"||op==="-")return compact([...terms(a),...terms(op==="+"?b:b.neg())]);
+    if(op==="*")return product(a,b);
+    if(op==="/")return product(a,reciprocal(b));
+    if(op==="^"&&b instanceof Q){
+      if(b.d===2n&&a instanceof Q&&abs(b.n)<=64n){
+        const v=simplifyRoot(a);
+        return v==null?null:exactOp("^",v,new Q(b.n));
+      }
+      if(b.d!==1n||abs(b.n)>4096n)return null;
+      let result=ONE,x=b.sign<0?reciprocal(a):a,n=Number(abs(b.n));
+      while(n&&x&&result){if(n%2)result=product(result,x);n>>=1;if(n)x=product(x,x);}
+      return n?null:result;
+    }
+    return null;
+  }
+  function exactFn(name,x){
+    if(typeof x==="number")return null;
+    if(name==="abs")return x instanceof Q?x.abs():x.terms.length===1?(x.terms[0].q.sign<0?x.neg():x):null;
+    if(name==="sqrt"){
+      if(x instanceof Q)return simplifyRoot(x);
+      if(x.terms.length===2){
+        // √(a + b√r) = √((a + c)/2) ± √((a − c)/2)，c² = a² − b²r。
+        const [u,v]=x.terms;
+        if(u.r===1n&&!u.p&&!u.k&&!v.p&&!v.k&&u.q.sign>0){
+          const z=sqrtQ(u.q.mul(u.q).sub(v.q.mul(v.q).mul(new Q(v.r))));
+          if(z){
+            const l=simplifyRoot(u.q.add(z).div(new Q(2))),r=simplifyRoot(u.q.sub(z).div(new Q(2)));
+            if(l&&r)return exactOp(v.q.sign<0?"-":"+",l,r);
+          }
+        }
+      }
+      if(x.terms.length!==1)return null;
+      const {q,r,p,k}=x.terms[0];
+      if(r!==1n||p%2||k%2)return null;
+      return product(simplifyRoot(q),compact([{q:ONE,r:1n,p:p/2,k:k/2}]));
+    }
+    if(x instanceof Q){
+      if(name==="exp"&&x.d===1n)return exactOp("^",E,x);
+      if((name==="ln"||name==="log")&&x.eq(ONE))return ZERO;
+      if(["floor","ceil","round"].includes(name)){
+        const y=name==="round"?x.add(new Q(1,2)):x;
+        const whole=y.n/y.d;
+        return new Q(whole+(y.n%y.d?(name==="ceil"?y.sign>0?1n:0n:y.sign<0?-1n:0n):0n));
+      }
+      if(name==="asin"||name==="acos"||name==="atan"){
+        const h=new Q(1,2);
+        const ratio=x.zero?ZERO:x.abs().eq(ONE)?new Q(x.sign,name==="atan"?4:2):
+          name!=="atan"&&x.abs().eq(h)?new Q(x.sign,6):null;
+        return ratio?product(PI,name==="acos"?h.sub(ratio):ratio):null;
+      }
+    }
+    if(x instanceof Exact&&x.terms.length===1&&name==="ln"){
+      const {q,r,p,k}=x.terms[0];
+      if(r===1n&&!p&&q.eq(ONE))return new Q(k);
+    }
+    if(!["sin","cos","tan","csc","sec","cot"].includes(name))return null;
+    const t=x instanceof Exact&&x.terms.length===1?x.terms[0]:null;
+    const f=x instanceof Q&&x.zero?ZERO:t&&t.p===1&&t.r===1n&&!t.k?t.q:null;
+    if(!f||12n%f.d)return null;
+    const i=Number((f.n*(12n/f.d)%24n+24n)%24n);
+    function sine(index){
+      const j=index%12,k=j>6?12-j:j;
+      const factor=new Q(index%24>=12?-1:1);
+      if(k===0)return ZERO;
+      if(k===6)return factor;
+      if(k===2)return factor.div(new Q(2));
+      if(k===3||k===4)return product(factor.div(new Q(2)),simplifyRoot(new Q(k-1)));
+      const x=exactOp(k===1?"-":"+",simplifyRoot(new Q(6)),simplifyRoot(new Q(2)));
+      return product(factor.div(new Q(4)),x);
+    }
+    const s=sine(i),c=sine(i+6);
+    if(name==="sin"||name==="cos")return name==="sin"?s:c;
+    const den=name==="tan"||name==="sec"?c:s;
+    if(den instanceof Q&&den.zero)throw Error(name+" 在该角度无定义，请检查角度和分母。");
+    return exactOp("/",name==="tan"?s:name==="cot"?c:ONE,den);
+  }
+  const val=x=>x instanceof Q||x instanceof Exact?x.number():x;
+  function fmt(x,digits=11){
+    if(!Number.isFinite(x))throw Error("这个值超出了可表示的范围。");
+    const y=Number(x.toPrecision(digits));
+    return (Number.isFinite(y)?String(y):x.toExponential(digits-1)).replace(/^-/, "−");
+  }
+  function display(q,limit=85){
+    if(q instanceof Exact){const t=q.label(limit);if(t)return t;}
+    if(q instanceof Q&&q.d<=10000n&&q.toString().length<=limit)return q.toString().replace(/^-/,"−");
+    const x=val(q);
+    if(q instanceof Q&&(!Number.isFinite(x)||(x===0&&!q.zero))){
+      const a=abs(q.n).toString(),b=q.d.toString();
+      const m=t=>Number(t.slice(0,15))/10**(Math.min(15,t.length)-1);
+      let ratio=m(a)/m(b),e=a.length-b.length;
+      if(ratio<1){ratio*=10;e--;}
+      return "≈ "+fmt(q.sign*ratio)+" × 10^"+e;
+    }
+    return "≈ "+fmt(x);
+  }
+  const supers="⁰¹²³⁴⁵⁶⁷⁸⁹";
+  function normalize(text){
+    return String(text).trim().replace(/[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,t=>"^"+t.normalize("NFKC"))
+      .replace(/[₀-₉]+/g,t=>t.normalize("NFKC")).normalize("NFKC")
+      .replace(/[−–—]/g,"-").replace(/[×·⋅]/g,"*").replaceAll("÷","/")
+      .replace(/√\s*(\d+(?:\.\d*)?|\.\d+|pi|[a-zA-Zπ](?![a-zA-Z]))/g,"sqrt($1)")
+      .replaceAll("π","pi").replaceAll("√","sqrt").replaceAll("**","^");
+  }
+  const mathFn={sin:Math.sin,cos:Math.cos,tan:Math.tan,csc:x=>1/Math.sin(x),sec:x=>1/Math.cos(x),cot:x=>1/Math.tan(x),asin:Math.asin,acos:Math.acos,atan:Math.atan,
+    ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,sqrt:Math.sqrt,floor:Math.floor,ceil:Math.ceil,round:Math.round};
+  function parse(src,{sequence=false,constants=false}={}){
+    const text=normalize(src);
+    if(!text)throw Error("请填写表达式。");
+    if(text.length>320)throw Error("表达式太长，每个表达式最多 320 个字符。");
+    const letters=new Set(),toks=[];
+    const reg=/\s*(\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|sqrt|floor|ceil|round|asin|acos|atan|sin|cos|tan|csc|sec|cot|abs|ln|log|exp|pi|[a-zA-Z](?:_?\d+)?|[-+*/^!()])/y;
+    for(let i=0;i<text.length;){
+      reg.lastIndex=i;
+      const m=reg.exec(text);
+      if(!m)throw Error("无法识别“"+text[i]+"”，请检查括号和运算符。");
+      if(/^[\d.]/.test(m[1])&&/^[\d.]/.test(toks.at(-1)||""))throw Error("两个数之间需要运算符，请检查小数点。");
+      toks.push(m[1]);i=reg.lastIndex;
+    }
+    let i=0;
+    const eat=t=>toks[i]===t&&!!(++i);
+    function atom(){
+      const t=toks[i++];
+      if(t==="("){
+        const x=sum();if(!eat(")"))throw Error("缺少右括号。");return x;
+      }
+      if(!t||/^[-+*/^!)]$/.test(t))throw Error("缺少数字或字母，请检查运算符和括号。");
+      if(/^[\d.]/.test(t))return {op:"num",v:Q.read(t)};
+      if(Object.hasOwn(mathFn,t)||sequence&&t==="a"&&toks[i]==="("){
+        if(!eat("("))throw Error(t+" 后请加括号，例如 "+t+"(2)。");
+        const a=sum();if(!eat(")"))throw Error("请补全 "+t+" 的右括号。");
+        return {op:t==="a"?"at":"fn",name:t,a};
+      }
+      if(sequence&&/^a_?\d+$/.test(t))return {op:"at",a:{op:"num",v:Q.read(t.replace(/^a_?/,""))}};
+      if(t==="pi"||t==="e"&&constants)return {op:"const",v:t==="pi"?PI:E};
+      const name=t.replace("_","");
+      letters.add(name);return {op:"var",name};
+    }
+    function unary(){
+      if(eat("-"))return {op:"neg",a:unary()};
+      if(eat("+"))return unary();
+      let a=atom();
+      if(eat("!"))a={op:"!",a};
+      return eat("^")?{op:"^",a,b:unary()}:a;
+    }
+    function product(){
+      let a=unary();
+      while(i<toks.length&&!["+","-",")"].includes(toks[i])){
+        const op=eat("/")?"/":"*";if(op==="*")eat("*");
+        a={op,a,b:unary()};
+      }
+      return a;
+    }
+    function sum(){
+      let a=product();
+      while(toks[i]==="+"||toks[i]==="-"){const op=toks[i++];a={op,a,b:product()};}
+      return a;
+    }
+    const tree=sum();
+    if(i!==toks.length)throw Error("括号不匹配。");
+    return {tree,names:[...letters],text};
+  }
+  function checked(x){
+    if(typeof x==="number"&&!Number.isFinite(x))throw Error("结果超出实数范围，请检查分母、根号、对数或幂。");
+    return x;
+  }
+  function binary(op,a,b){
+    if(a instanceof Q&&b instanceof Q){
+      try{
+        if(op==="+")return a.add(b);
+        if(op==="-")return a.sub(b);
+        if(op==="*")return a.mul(b);
+        if(op==="/")return a.div(b);
+        if(op==="^"&&b.d===1n&&abs(b.n)<=9007199254740991n)return a.pow(Number(b.n));
+      }catch(e){if(!(e instanceof Capacity))throw e;}
+    }
+    if(a instanceof Exact||b instanceof Exact||op==="^"&&b instanceof Q&&b.d===2n){
+      try{const r=exactOp(op,a,b);if(r!=null)return r;}
+      catch(e){if(!(e instanceof Capacity))throw e;}
+    }
+    const x=val(a),y=val(b);
+    if(op==="/"&&y===0)throw Error("分母不能为零。");
+    const out=checked(op==="+"?x+y:op==="-"?x-y:op==="*"?x*y:op==="/"?x/y:x**y);
+    if(out===0&&x!==0&&(op==="^"||op==="/"||op==="*"&&y!==0))throw Error("结果过小，已超出数值精度。");
+    return out;
+  }
+  function evaluate(t,env={},getTerm=null){
+    if(t.op==="num"||t.op==="const")return t.v;
+    if(t.op==="var"){
+      if(!Object.hasOwn(env,t.name))throw Error("未知字母 "+t.name+"，请检查公式。");
+      return env[t.name];
+    }
+    const a=evaluate(t.a,env,getTerm);
+    if(t.op==="neg")return typeof a==="number"?-a:a.neg();
+    if(t.op==="at"){
+      if(!getTerm)throw Error("通项公式不能引用其他项，请切换到递推公式。");
+      return getTerm(val(a));
+    }
+    if(t.op==="fn"){
+      const x=exactFn(t.name,a);
+      if(x!=null)return x;
+      return checked(mathFn[t.name](val(a)));
+    }
+    if(t.op==="!"){
+      const v=val(a);
+      if(!Number.isInteger(v)||v<0||v>500)throw Error("阶乘只支持 0 到 500 的整数。");
+      let p=1n;for(let j=2n;j<=v;j++)p*=j;
+      return new Q(p);
+    }
+    return binary(t.op,a,evaluate(t.b,env,getTerm));
+  }
+  return {Q,ZERO,ONE,Exact,PI,asInput,exactFn,simplifyRoot,Capacity,gcd,abs,isqrt,sqrtQ,val,fmt,display,normalize,parse,evaluate,binary};
+})();
+/* 先编译公式，再顺次生成各项。上标、下标和 a(n+1) 写法先归一到同一套下标规则。 */
+const SeriesMath=(()=>{
+  "use strict";
+  const {Q,Exact,ZERO,ONE,parse,normalize,evaluate,binary,display,fmt,val}=StudyMath;
+  const maxN=10000;
+  function clean(raw){
+    if(/\d\s+\d/.test(String(raw)))throw Error("两个数之间需要运算符。初始项请用逗号分隔。");
+    return normalize(String(raw).replace(/aₙ([₊₋][₀-₉]+)/gi,"a(n$1)")).replace(/\s/g,"")
+      .replace(/a_\{([^{}]+)\}|a\[([^\[\]]+)\]|a_\(([^()]+)\)/gi,(_,a,b,c)=>"a("+(a||b||c)+")")
+      .replace(/a_?n\b/gi,"a(n)").replaceAll("A(","a(").replace(/N/g,"n");
+  }
+  function compile(raw,recurrence){
+    const parts=clean(raw).split("=");
+    let shift=0;
+    if(parts.length>2)throw Error("每次只输入一条数列公式。");
+    if(parts.length===2){
+      const lhs=parts[0].replace(/^a\(n\)([+-]\d+)$/,"a(n$1)");
+      const m=/^a\(n(?:\+(\d+))?\)$/.exec(lhs);
+      if(!m||Number(m[1]||0)>8)throw Error("等号左边可写 a(n) 或 a(n+1)，也可以只填右边的式子。");
+      shift=Number(m[1]||0);
+      if(!recurrence&&shift)throw Error("通项公式请以 a(n) 为左边，或只填右边。");
+    }
+    const expr=parse(parts.at(-1),{sequence:true,constants:true});
+    if(expr.names.some(x=>x!=="n"))throw Error("公式中的项号用 n 表示，引用已有项请写 a(n-1) 或 a(n-2)。");
+    let lag=shift;
+    function inspect(t,inSubscript=false){
+      if(t.op==="at"){
+        if(!recurrence)throw Error("通项公式不能引用其他项，请切换到递推公式。");
+        if(inSubscript)throw Error("下标内不能再嵌套数列项。");
+        if(t.a.op==="var")lag=Math.max(lag,shift);
+        else if(t.a.a?.op==="var"&&t.a.b?.op==="num"&&["-","+"].includes(t.a.op))
+          lag=Math.max(lag,shift+val(t.a.b.v)*(t.a.op==="-"?1:-1));
+      }
+      if(t.a)inspect(t.a,inSubscript||t.op==="at");
+      if(t.b)inspect(t.b,inSubscript);
+    }
+    inspect(expr.tree);
+    return {expr,shift,lag,rhs:parts.at(-1)};
+  }
+  function seeds(raw){
+    const tokens=normalize(raw).replace(/[;、\n]/g,",").split(",");
+    if(!tokens[0]||tokens.length>8)throw Error("请按顺序给出 1 至 8 个初始项，用逗号分隔。");
+    return tokens.map((s,i)=>{
+      try{
+        const text=clean(s);
+        const values=text.split("=");
+        if(values.length>1&&(!["a"+(i+1),"a("+(i+1)+")","a_"+(i+1)].includes(values[0])||values.length!==2))
+          throw Error("初始项请从 a(1) 开始按顺序填写。");
+        const e=parse(values.at(-1),{constants:true});
+        if(e.names.length)throw Error("初始项需要是常数。");
+        return evaluate(e.tree);
+      }catch(err){throw Error("第 "+(i+1)+" 个初始项有误。"+err.message);}
+    });
+  }
+  function toSci(x){
+    if(x instanceof Q){
+      const a=StudyMath.abs(x.n).toString(),b=x.d.toString();
+      const h=s=>Number(s.slice(0,15))/10**(Math.min(s.length,15)-1);
+      return {m:x.sign*h(a)/h(b),e:a.length-b.length};
+    }
+    if(x instanceof Exact)x=val(x);
+    if(!Number.isFinite(x))throw Error("数值超出可表示的范围。");
+    const [m,e]=x.toExponential(15).split("e");
+    return {m:Number(m),e:Number(e)};
+  }
+  function timesProduct(p,x){
+    const typed=p instanceof Q||p instanceof Exact;
+    if((typed?p.zero:p.m===0)||(x instanceof Q?x.zero:x===0))return ZERO;
+    if(p instanceof Q&&x instanceof Q){
+      try{return p.mul(x);}catch(e){if(!(e instanceof StudyMath.Capacity))throw e;}
+    }
+    if(typed&&typeof x!=="number"&&(p instanceof Exact||x instanceof Exact)){
+      try{const v=binary("*",p,x);if(typeof v!=="number")return v;}catch(e){if(!(e instanceof StudyMath.Capacity)&&!e.message.includes("范围"))throw e;}
+    }
+    const a=typed?toSci(p):p,b=toSci(x);
+    if(!a.m||!b.m)return {m:0,e:0};
+    let m=a.m*b.m,e=a.e+b.e;
+    while(Math.abs(m)>=10){m/=10;e++;}
+    while(Math.abs(m)<1){m*=10;e--;}
+    return {m,e};
+  }
+  function prodText(x){
+    if(x instanceof Exact||x instanceof Q&&x.toString().length<=55)return display(x,55);
+    let {m,e}=x instanceof Q?toSci(x):x;
+    if(Math.abs(m)<1){m*=10;e--;}
+    if(Math.abs(Number(m.toPrecision(10)))>=10){m/=10;e++;}
+    if(e>=-5&&e<=10)return "≈ "+fmt(m*10**e,10);
+    return "≈ "+fmt(m,10)+" × 10^"+e;
+  }
+  function chartValue(x){
+    if(x instanceof Q||x instanceof Exact||typeof x==="number")return val(x);
+    return x.m*10**x.e;
+  }
+  function scaleData(series){
+    const data=series.map(x=>x==null?null:x instanceof Q||x instanceof Exact||typeof x==="number"?toSci(x):x);
+    let max=-Infinity;
+    for(const x of data)if(x&&x.m)max=Math.max(max,x.e+Math.floor(Math.log10(Math.abs(x.m))));
+    const exp=!Number.isFinite(max)||Math.abs(max)<6?0:max;
+    return {exp,values:data.map(x=>x?x.m===0?0:x.m*10**(x.e-exp):null)};
+  }
+  function revive(r){
+    function restore(q){if(q&&typeof q.n==="bigint"&&!(q instanceof Q))Object.setPrototypeOf(q,Q.prototype);}
+    for(const field of ["seed","terms","sums","products"])for(const x of r[field]){
+      if(x?.terms){Object.setPrototypeOf(x,Exact.prototype);x.terms.forEach(t=>restore(t.q));}
+      else restore(x);
+    }
+    return r;
+  }
+  function compute({mode,formula,initial="",n}){
+    const recur=mode==="recurrence";
+    n=Number(n);
+    if(!Number.isInteger(n)||n<1||n>maxN)throw Error("项号 n 需要是 1 到 "+maxN+" 的整数。");
+    const {expr,shift,rhs,lag}=compile(formula,recur);
+    const seed=recur?seeds(initial):[];
+    if(recur&&seed.length<lag)throw Error("递推式需要先给出至少 "+lag+" 项，请补全初始项。");
+    const terms=[],sums=[],products=[];
+    let sum=ZERO,product=ONE,carry=0;
+    for(let k=1;k<=n;k++){
+      try{
+        const x=k<=seed.length?seed[k-1]:evaluate(expr.tree,{n:new Q(k-shift)},index=>{
+          if(!Number.isInteger(index)||index<1)throw Error("下标 "+index+" 不是正整数，请补充初始项或检查下标。");
+          if(index>=k)throw Error("a("+k+") 只能引用已经得到的项，不能引用 a("+index+")。");
+          return terms[index-1];
+        });
+        if(typeof x==="number"&&!Number.isFinite(x))throw Error("该项不在可计算范围内。");
+        terms.push(x);
+        if(sum!==null){
+          try{
+            if(typeof sum!=="number"&&typeof x!=="number")sum=binary("+",sum,x);
+            else{
+              const y=val(x)-carry,prior=val(sum);
+              sum=prior+y;carry=(sum-prior)-y;
+              if(!Number.isFinite(sum))sum=null;
+            }
+          }catch(_){sum=null;}
+        }
+        sums.push(sum);
+        product=timesProduct(product,x);
+        products.push(product);
+      }catch(err){throw Error("第 "+k+" 项计算失败。"+err.message);}
+    }
+    return {mode,n,seed,shift,rhs,terms,sums,products};
+  }
+  function record(r,k){
+    const i=k-1;
+    let product=prodText(r.products[i]);
+    if(product.startsWith("≈")&&r.mode!=="recurrence"&&/^n(?:\^[1-9]\d?)?$/.test(r.rhs)){
+      const power=r.rhs.slice(2);
+      product=(!power||power==="1"?k+"!":"("+k+"!)^"+power)+" "+product;
+    }
+    return [display(r.terms[i],55),r.sums[i]===null?"超出数值范围":display(r.sums[i],55),product];
+  }
+  const examples=[
+    {name:"等差数列",mode:"explicit",formula:"3n - 1",n:10},
+    {name:"等比数列",mode:"explicit",formula:"2 * (1/2)^(n-1)",n:8},
+    {name:"平方和",mode:"explicit",formula:"n²",n:10},
+    {name:"交错数列",mode:"explicit",formula:"(-1)^(n-1) / n",n:12},
+    {name:"斐波那契",mode:"recurrence",formula:"a(n-1) + a(n-2)",initial:"1, 1",n:12},
+    {name:"一阶递推",mode:"recurrence",formula:"2a(n-1) + 1",initial:"1",n:8}
+  ];
+  function random(mode,rng=Math.random){
+    const int=(a,b)=>a+Math.floor(rng()*(b-a+1));
+    const a=int(1,8),d=int(2,6),n=int(6,14);
+    const formulas=mode==="recurrence"?
+      [["a(n-1) + "+d,String(a)],["2a(n-1) - 1",String(a+1)],["a(n-1) + a(n-2)",a+", "+d],["a(n-1) + "+d+"n",String(a)],["(a(n-1) + "+(a+d)+") / 2",String(a)]]:
+      [[a+" + "+d+"(n-1)"],[a+" * "+int(2,4)+"^(n-1)"],[d+"n² + "+a],["(-1)^n * "+a+" / (n+"+d+")"],["("+a+"n+1) / (n+"+d+")"]];
+    const [formula,initial]=formulas[int(0,formulas.length-1)];
+    return {mode,formula,initial:initial||"",n};
+  }
+  return {compute,revive,scaleData,record,examples,random,chartValue,prodText,maxN};
+})();
+</script>
+<script>
+
+(function(){
+  "use strict";
+  var THEME = {
+    glass: { color: "#080c18", bar: "black-translucent" },
+    light: { color: "#f2f2f7", bar: "default" },
+    brutal: { color: "#fdf1dd", bar: "default" },
+    ark: { color: "#eaf2ff", bar: "default" },
+    neon: { color: "#07060f", bar: "black-translucent" },
+    mono: { color: "#000000", bar: "black-translucent" }
+  };
+  function applySkin(s){
+    document.documentElement.setAttribute("data-skin", s);
+    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+      b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
+    });
+    try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
+    var T = THEME[s] || THEME.light;
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute("content", T.color);
+    var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (sb) sb.setAttribute("content", T.bar);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
+    b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
+  });
+  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
+  try {
+    var q = new URLSearchParams(location.search).get("skin");
+    saved = q || localStorage.getItem("la-skin-v3") || "ark";
+  } catch (e) {}
+  if (SKINS.indexOf(saved) < 0) saved = "ark";
+  applySkin(saved);
+})();
+
+
+const StudyUI=(()=>{
+  "use strict";
+  const $=id=>document.getElementById(id);
+  function el(tag,cls="",s){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(s!=null)node.textContent=s;
+    return node;
+  }
+  function button(label,fn,cls=""){
+    const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);
+    return b;
+  }
+  function options(select,pairs,current){
+    select.replaceChildren(...pairs.map(([v,s])=>{const o=el("option","",s);o.value=v;return o;}));
+    if(pairs.some(([v])=>v===current))select.value=current;
+  }
+  function list(node,steps){
+    node.replaceChildren(...steps.map(([title,content])=>{
+      const item=el("li");item.append(el("b","",title),el("div","",content));return item;
+    }));
+  }
+  function stats(node,pairs){
+    node.replaceChildren(...pairs.map(([label,content])=>{
+      const box=el("div","metric"),text=el("strong","",content);
+      if(content.length>16)text.className="small-value";
+      box.append(el("span","",label),text);return box;
+    }));
+  }
+  function active(root,attribute,value){
+    root.querySelectorAll("["+attribute+"]").forEach(b=>b.setAttribute("aria-pressed",String(b.getAttribute(attribute)===String(value))));
+  }
+  const reduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function flash(target){
+    if(!target.animate||reduce())return;
+    target.animate([{opacity:.5,transform:"translateY(5px) scale(.994)"},{opacity:1,transform:"none"}],
+      {duration:290,easing:"cubic-bezier(.16,.85,.25,1)"});
+  }
+  function status(node,msg,error=false){node.textContent=msg;node.classList.toggle("is-error",error);}
+  function reveal(node){
+    if(innerWidth>850)return;
+    requestAnimationFrame(()=>{
+      const box=node.getBoundingClientRect();
+      if(box.top<0||box.top+Math.min(210,box.height)>innerHeight)
+        node.scrollIntoView({block:"start",behavior:reduce()?"instant":"smooth"});
+    });
+  }
+  function palette(){
+    const theme=document.documentElement.dataset.skin,dark=["glass","neon","mono"].includes(theme);
+    return dark?{ink:"#e9f5ff",muted:"#b0c7e7",grid:"#7297c2",paper:"#10284c",blue:"#6bd0ff",sky:"#76baff",gold:"#ffba5b",violet:"#d3a2ff",red:"#ff99a6"}:
+      {ink:"#142c55",muted:"#48648d",grid:"#719edd",paper:"#f9fcff",blue:"#1659da",sky:"#36a5f5",gold:"#cb5314",violet:"#844ad4",red:"#c93451"};
+  }
+  function redrawOnChange(node,fn){
+    new ResizeObserver(fn).observe(node);
+    new MutationObserver(fn).observe(document.documentElement,{attributes:true,attributeFilter:["data-skin"]});
+  }
+  function nice(step){
+    const power=10**Math.floor(Math.log10(step)),n=step/power;
+    return (n<=1?1:n<=2?2:n<=5?5:10)*power;
+  }
+  // 大规模计算放在独立线程中，公式只作为数据通过消息传入。
+  function task(scriptId,entry,local,timeout=6500){
+    let worker=null,timer=0,url="",token=0;
+    function cancel(){
+      token++;clearTimeout(timer);if(worker)worker.terminate();worker=null;
+      if(url)URL.revokeObjectURL(url);url="";
+    }
+    function run(data,done,light=false){
+      cancel();
+      const current=token;
+      function finish(value,error){
+        if(current!==token)return;
+        cancel();done(value,error);
+      }
+      function fallback(){
+        if(current!==token)return;
+        let value;
+        try{value=local(data);}catch(e){finish(null,e.message);return;}
+        finish(value);
+      }
+      if(light||typeof Worker==="undefined"){fallback();return;}
+      try{
+        const src=$(scriptId).textContent+"\nself.onmessage=e=>{try{postMessage({value:"+entry+"(e.data)})}catch(error){postMessage({error:error.message})}};";
+        url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
+        worker=new Worker(url);
+        worker.onmessage=e=>finish(e.data.value,e.data.error);
+        worker.onerror=e=>{e.preventDefault();fallback();};
+        worker.postMessage(data);
+        timer=setTimeout(()=>finish(null,"本次计算用时过长。请降低次数、缩小项号或简化公式。"),timeout);
+      }catch(_){fallback();}
+    }
+    return {run,cancel};
+  }
+  return {task,$,el,button,options,list,stats,active,reduce,flash,status,reveal,palette,redrawOnChange,nice};
+})();
+(function(){
+  "use strict";
+  const {$,el,button,active,list,stats,status,flash,redrawOnChange,palette,nice,reveal,task}=StudyUI;
+  const S=SeriesMath,formula=$("seriesFormula"),initial=$("initialTerms"),n=$("termNumber"),canvas=$("sequencePlot");
+  const job=task("seriesEngine","SeriesMath.compute",S.compute);
+  const drafts={explicit:{formula:"3n - 1",n:10},recurrence:{formula:"a(n-1) + a(n-2)",initial:"1, 1",n:12}};
+  const fields=["terms","sums","products"],names=["第 k 项","前 k 项和","前 k 项积"],pageSize=10;
+  let mode="explicit",result=null,tab=0,cursor=1,currentPage=1,dataset={},frame=0;
+  function read(){return {mode,formula:formula.value,initial:initial.value,n:n.value};}
+  function updatePrefix(){$("seriesPrefix").hidden=/[=＝]/.test(formula.value);}
+  function configure(row){
+    const recur=row.mode==="recurrence";
+    mode=row.mode;
+    formula.value=row.formula;n.value=row.n;
+    if(recur)initial.value=row.initial;
+    active($("formulaModes"),"data-mode",mode);
+    $("initialBox").hidden=!recur;
+    $("formulaLabel").textContent=recur?"递推公式":"通项公式";
+    $("syntax").textContent=recur?"a(n-1) 是上一项，a(n-2) 是上上项。可直接填右式。":"n 从 1 开始。可写 2n + 1、n² 或 (1/2)^(n-1)。";
+    updatePrefix();run(false);
+  }
+  function markWait(text){
+    result=null;$("seriesCount").textContent="";
+    for(const id of ["seriesSteps","seriesMetrics","seriesChart","seriesTable"])$(id).hidden=true;
+    status($("seriesWait"),text);
+  }
+  function invalidate(){
+    job.cancel();updatePrefix();status($("seriesInfo"),"");
+    markWait("输入已更改，按 Enter 或点击「计算」更新结果。");
+  }
+  function run(scroll=true){
+    const row=read();drafts[mode]=row;
+    status($("seriesInfo"),"");
+    const light=Number(row.n)<=150;
+    if(!light)markWait("正在逐项计算…");
+    job.run(row,(value,error)=>{
+      if(error){markWait("请检查公式与项号。");status($("seriesInfo"),error,true);return;}
+      result=S.revive(value);cursor=result.n;
+      render();flash($("seriesMetrics"));
+      if(scroll)reveal($("seriesResults"));
+    },light);
+  }
+  function render(){
+    const r=result,k=r.n,values=S.record(r,k);
+    $("seriesCount").textContent="n = "+k;
+    for(const id of ["seriesSteps","seriesMetrics","seriesChart","seriesTable"])$(id).hidden=false;
+    status($("seriesWait"),"");
+    stats($("seriesMetrics"),[["第 "+k+" 项",values[0]],["前 "+k+" 项和",values[1]],["前 "+k+" 项积",values[2]]]);
+    const metrics=$("seriesMetrics");
+    metrics.classList.toggle("has-long",values.some(x=>x.length>9));
+    fields.forEach((name,i)=>{
+      const q=r[name][k-1];
+      if(!values[i].includes("≈")||!(q instanceof StudyMath.Q||q instanceof StudyMath.Exact))return;
+      const full=StudyMath.display(q,5500);
+      if(full.startsWith("≈"))return;
+      const box=metrics.children[i],details=el("details","series-exact");
+      const count=q instanceof StudyMath.Q&&q.d===1n?" · "+StudyMath.abs(q.n).toString().length+" 位":"";
+      details.append(el("summary","","精确值"+count),el("div","math-value",full));
+      box.insertBefore(details,box.lastChild);
+    });
+    const steps=[],term=i=>S.record(r,i)[0];
+    const shown=Math.min(k,5),first=Array.from({length:shown},(_,i)=>term(i+1));
+    if(mode==="recurrence"){
+      steps.push(["从初始项出发",r.seed.map((x,i)=>"a("+(i+1)+") "+equals(StudyMath.display(x,55))).join("，")+"。"]);
+      if(k>r.seed.length){
+        const firstComputed=r.seed.length+1,at=firstComputed-r.shift;
+        steps.push(["按项号递推","取 n = "+at+"，a("+firstComputed+") 使用 "+r.rhs+"，算得 "+term(firstComputed)+"。每一步只使用已知项。"]);
+      }
+    }else steps.push(["将项号代入通项","在 "+r.rhs+" 中取 n = "+k+"，得 a("+k+") "+equals(values[0])+"。"]);
+    steps.push(["列出"+(k>shown?"开头几项":"各项"),first.join("，")+(k>shown?"，…，"+values[0]:"")+"。"]);
+    if(k===1)steps.push(["首项","只有一项时，和与积都等于首项。"]);
+    else{
+      const prev=S.record(r,k-1);
+      steps.push(["累加求和","Sₙ = Sₙ₋₁ + aₙ。前 "+(k-1)+" 项和为 "+prev[1]+"，再加第 "+k+" 项，得到 "+values[1]+"。"]);
+      steps.push(["累乘求积","Pₙ = Pₙ₋₁ × aₙ。前 "+(k-1)+" 项积为 "+prev[2]+"，再乘第 "+k+" 项，得到 "+values[2]+"。"]);
+    }
+    list($("seriesProof"),steps);
+    $("seriesCursor").max=k;$("seriesCursor").value=cursor;
+    renderTable(1);changeTab(tab);inspect(cursor);
+  }
+  const equals=s=>s.startsWith("≈")?s:"= "+s;
+  function renderTable(page){
+    if(!result)return;
+    const maxPages=Math.ceil(result.n/pageSize);
+    currentPage=Math.max(1,Math.min(maxPages,Math.round(Number(page))||1));
+    const first=(currentPage-1)*pageSize+1,last=Math.min(result.n,first+pageSize-1);
+    const body=$("seriesRows");body.replaceChildren();
+    for(let i=first;i<=last;i++){
+      const tr=el("tr");tr.dataset.k=i;
+      tr.setAttribute("aria-current",String(i===cursor));
+      for(const s of [String(i),...S.record(result,i)])tr.append(el("td","",s));
+      tr.onclick=()=>inspect(i);body.append(tr);
+    }
+    $("seriesRange").textContent="第 "+first+" – "+last+" 项";
+    $("seriesPage").value=currentPage;$("seriesPage").max=maxPages;
+    $("pageTotal").textContent="/ "+maxPages+" 页";
+    $("seriesPages").hidden=maxPages<2;
+    $("prevTerms").disabled=currentPage===1;$("nextTerms").disabled=currentPage===maxPages;
+  }
+  function inspect(k){
+    if(!result)return;
+    cursor=Math.max(1,Math.min(result.n,Math.round(k)));
+    $("seriesCursor").value=cursor;
+    const caption=names[tab].replace("k",cursor)+"　"+S.record(result,cursor)[tab];
+    $("inspectSeries").textContent=caption;$("seriesCursor").setAttribute("aria-valuetext",caption);
+    $("useTerm").disabled=cursor===result.n;
+    for(const row of $("seriesRows").children)row.setAttribute("aria-current",String(+row.dataset.k===cursor));
+    redraw();
+  }
+  function changeTab(next){
+    tab=next;active($("seriesTabs"),"data-plot",tab);
+    if(!result)return;
+    dataset=S.scaleData(result[fields[tab]]);
+    const info=[];
+    if(dataset.exp)info.push("纵轴读数需乘以 10^"+dataset.exp+"。");
+    if(dataset.values.includes(null))info.push("超出范围的值已跳过。");
+    if(result.n>500)info.push("密集区间保留高低值，拖动可查看每项的数值。");
+    $("plotNote").textContent=info.join("");inspect(cursor);
+  }
+  const left=54,right=22;
+  function redraw(){if(!frame)frame=requestAnimationFrame(paint);}
+  function paint(){
+    frame=0;if(!result||!canvas.clientWidth)return;
+    const c=palette(),ctx=canvas.getContext("2d"),w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2.5);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const {values}=dataset,top=21,bottom=h-30,N=values.length,width=w-left-right;
+    const xs=i=>N===1?left+width/2:left+i*width/(N-1);
+    let lo=0,hi=0;
+    for(const v of values)if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+    if(lo===hi)hi=1;
+    const pad=(hi-lo)*.05,ys=y=>bottom-(bottom-top)*(y-lo+pad)/(hi-lo+2*pad);
+    const step=nice((hi-lo)/Math.max(3,(bottom-top)/44));
+    const color=[c.blue,c.violet,c.gold][tab];
+    function line(x,y,x2,y2,col,size=1,a=1,dash=[]){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.strokeStyle=col;
+      ctx.lineWidth=size;ctx.setLineDash(dash);ctx.globalAlpha=a;ctx.stroke();ctx.globalAlpha=1;
+    }
+    ctx.font='12px "Segoe UI",system-ui';ctx.fillStyle=c.muted;ctx.textAlign="right";ctx.textBaseline="middle";
+    for(let i=Math.ceil(lo/step);i<=hi/step+1e-12;i++){
+      const y=ys(i*step);
+      line(left-6,y,w-right+6,y,c.grid,1,i===0?.65:.27);
+      ctx.fillText(StudyMath.fmt(i*step,5),left-12,y,39);
+    }
+    ctx.textAlign="center";
+    const dx=nice(Math.max(1,(N-1)*40/width));
+    for(let i=0;i<N;i+=dx)if(N-1-i>=dx*.7||i===0)ctx.fillText(String(i+1),xs(i),h-13);
+    if(N>1)ctx.fillText(String(N),xs(N-1),h-13);
+    const base=ys(0),thin=N>width/3,indices=[];
+    if(thin){
+      // 每个像素列保留最小值和最大值，交错数列不会因等间隔抽样消失。
+      for(let i=0,j=0;i<N;i=j){
+        let min=i,max=i;
+        for(j=i+1;j<N&&Math.floor(xs(j))===Math.floor(xs(i));j++){
+          if(values[j]<values[min])min=j;
+          if(values[j]>values[max])max=j;
+        }
+        indices.push(Math.min(min,max));if(min!==max)indices.push(Math.max(min,max));
+      }
+    }else for(let i=0;i<N;i++)indices.push(i);
+    let prev=null;
+    for(const i of indices){
+      const v=values[i];if(v==null){prev=null;continue;}
+      const x=xs(i),y=ys(v);
+      if(!thin)line(x,base,x,y,color,N>40?1:2,.28);
+      if(prev)line(...prev,x,y,color,thin?1.25:2,thin?.8:.94);
+      if(N<=width/8){
+        ctx.beginPath();ctx.arc(x,y,N<25?4.2:2.6,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+        ctx.strokeStyle=c.paper;ctx.lineWidth=1.5;ctx.stroke();
+      }
+      prev=[x,y];
+    }
+    const x=xs(cursor-1),v=values[cursor-1];
+    line(x,top-8,x,bottom+3,color,1.3,.72,[4,4]);ctx.setLineDash([]);
+    if(v!=null){
+      const y=ys(v);
+      ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle=color;ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+      ctx.beginPath();ctx.arc(x,y,5.6,0,Math.PI*2);ctx.fillStyle=c.paper;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=2.7;ctx.stroke();
+    }
+  }
+  function inspectAt(e){
+    if(!result)return;
+    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.clientWidth/r.width;
+    inspect(1+(x-left)/(canvas.clientWidth-left-right)*(result.n-1));
+  }
+  canvas.onpointerdown=e=>{if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);inspectAt(e);};
+  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)||e.pointerType==="mouse")inspectAt(e);};
+  canvas.onkeydown=e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+      inspect(cursor+(e.key==="ArrowRight"?1:-1));e.preventDefault();
+    }
+  };
+  $("seriesCursor").oninput=e=>inspect(e.target.valueAsNumber);
+  $("useTerm").onclick=()=>{n.value=cursor;run(true);};
+  $("seriesPage").onchange=e=>renderTable(e.target.value);
+  $("seriesPage").onkeydown=e=>{if(e.key==="Enter")renderTable(e.target.value);};
+  $("prevTerms").onclick=()=>renderTable(currentPage-1);$("nextTerms").onclick=()=>renderTable(currentPage+1);
+  function shift(d){
+    n.value=Math.max(1,Math.min(S.maxN,(n.valueAsNumber||1)+d));run(false);
+  }
+  $("lessTerm").onclick=()=>shift(-1);$("moreTerm").onclick=()=>shift(1);
+  $("runSeries").onclick=()=>run(true);
+  $("randomSeries").onclick=()=>{
+    let row=S.random(mode);
+    for(let i=0;i<5&&row.formula===formula.value;i++)row=S.random(mode);
+    configure(row);flash(formula);
+  };
+  for(const input of [formula,initial,n]){
+    input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();run(true);}});
+    input.addEventListener("input",invalidate);
+  }
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    drafts[mode]=read();const target=b.dataset.mode;
+    if(target!==mode)configure({...drafts[target],mode:target});
+  });
+  document.querySelectorAll("[data-plot]").forEach(b=>b.onclick=()=>changeTab(+b.dataset.plot));
+  S.examples.forEach((row,i)=>{
+    const b=button(row.name,()=>{configure(row);reveal($("seriesResults"));});
+    b.dataset.sortId="seq-"+i;$("seriesExamples").append(b);
+  });
+  redrawOnChange(canvas,redraw);
+  function route(){
+    const key=location.hash==="#recurrence"?"recurrence":"explicit";
+    configure({...drafts[key],mode:key});
+  }
+  window.addEventListener("hashchange",route);route();
+})();
+/* SITE_MOTION */
+/* 只处理展示和输入反馈。计算引擎、绘图和主题持久化仍由各页管理。 */
+(function(){
+  "use strict";
+  if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
+  var shell = document.querySelector(".site");
+  if (!shell) return;
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var ease = "cubic-bezier(.2,.8,.2,1)";
+  var active = new Map();
+  function play(target, frames, duration, extra){
+    if (!target || !target.animate) return;
+    var previous = active.get(target);
+    if (previous) previous.cancel();
+    if (reduced.matches) return;
+    var animation = target.animate(frames, Object.assign({duration:duration,easing:ease},extra));
+    active.set(target,animation);
+    function done(){if (active.get(target) === animation) active.delete(target);}
+    animation.oncancel = animation.onfinish = done;
+    return animation;
+  }
+  function stop(){
+    active.forEach(function(a){a.cancel();});
+    active.clear();
+    if (change) change.skipTransition();
+  }
+  if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
+  window.addEventListener("pagehide",stop);
+
+  // 站内链接永远由浏览器原生跳转。离线文件没有跨文档过渡时保留页标滑动。
+  var nav = document.getElementById("nav");
+  var selected = nav && nav.querySelector(".on");
+  document.querySelectorAll(".tabs .on").forEach(function(a){if(!a.hasAttribute("aria-current"))a.setAttribute("aria-current","page");});
+  shell.querySelectorAll("[data-fill]").forEach(function(b){
+    var parts = b.dataset.fill.split(":");
+    var kind = parts.pop(), key = parts[0] || "A";
+    var labels = {eye:"填入单位矩阵",zero:"填入零矩阵",rand:"随机填充",clear:"清空"};
+    b.setAttribute("aria-label","矩阵 "+key+"，"+labels[kind]);
+  });
+  shell.querySelectorAll(".st[data-axis]").forEach(function(b){
+    b.setAttribute("aria-label","矩阵 "+b.dataset.k+"，"+(b.dataset.d === "1" ? "增加" : "减少")+"一"+(b.dataset.axis === "r" ? "行" : "列"));
+  });
+  var canMoveMarker = window.KeyframeEffect && "pseudoElement" in window.KeyframeEffect.prototype;
+  var markerKey = "pugua.navigation";
+  if (selected && canMoveMarker) {
+    try {
+      var recorded = JSON.parse(sessionStorage.getItem(markerKey));
+      sessionStorage.removeItem(markerKey);
+      if (recorded && recorded.href === location.href && Date.now()-recorded.time < 5000) {
+        var to = selected.getBoundingClientRect();
+        var shift = recorded.center - to.left - to.width/2;
+        if (Math.abs(shift)>1) play(selected,[{transform:"translateX("+shift+"px)"},{transform:"none"}],360,{pseudoElement:"::after"});
+      }
+    } catch(_) {}
+    document.addEventListener("click",function(event){
+      var link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || link.target || reduced.matches) return;
+      var from = selected.getBoundingClientRect();
+      try {sessionStorage.setItem(markerKey,JSON.stringify({href:link.href,center:from.left+from.width/2,time:Date.now()}));} catch(_) {}
+    });
+  }
+  function captureNav(event){
+    if (!event.viewTransition) return;
+    if (reduced.matches){event.viewTransition.skipTransition();return;}
+    if (event.type === "pagereveal") shell.classList.add("is-navigation");
+    shell.classList.add("capturing-nav");
+    function restore(){shell.classList.remove("capturing-nav");}
+    event.viewTransition.finished.then(restore,restore);
+    if (active.has(selected)) active.get(selected).cancel();
+  }
+  window.addEventListener("pageswap",captureNav);
+  window.addEventListener("pagereveal",captureNav);
+
+  var appearance = document.getElementById("appearance");
+  var change;
+  if (appearance) {
+    var trigger = appearance.querySelector("summary");
+    var menu = document.getElementById("skins");
+    var skinName = document.getElementById("skinName");
+    function syncSkin(){
+      var current = root.dataset.skin;
+      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
+        var on = b.dataset.skinSet === current;
+        b.setAttribute("aria-pressed",String(on));
+        if (on) skinName.textContent = b.textContent;
+      });
+      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
+    }
+    function closeMenu(focus){
+      appearance.open = false;
+      if (focus) trigger.focus({preventScroll:true});
+    }
+    syncSkin();
+    document.addEventListener("keydown",function(e){
+      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
+    });
+    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
+    document.addEventListener("click",dismiss);
+    document.addEventListener("focusin",dismiss);
+    window.addEventListener("pagehide",function(){closeMenu(false);});
+    menu.addEventListener("click",function(e){
+      if (!e.target.closest("button")) return;
+      syncSkin();
+      closeMenu(true);
+    });
+    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
+    var redispatch = false;
+    menu.addEventListener("click",function(e){
+      var button = e.target.closest("[data-skin-set]");
+      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
+      e.stopPropagation();
+      if (change) change.skipTransition();
+      var r = trigger.getBoundingClientRect();
+      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
+      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
+      root.classList.add("switching-skin");
+      closeMenu(true);
+      var transition = document.startViewTransition(function(){
+        redispatch = true;
+        try{ button.click(); }finally{ redispatch=false; }
+      });
+      change=transition;
+      transition.finished.finally(function(){
+        if(change!==transition) return;
+        root.classList.remove("switching-skin");
+        root.style.removeProperty("--wipe-x");
+        root.style.removeProperty("--wipe-y");
+        change=null;
+      });
+    },true);
+  }
+
+  // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
+  var changing = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (reduced.matches || !shell.animate || !e.target.closest("[data-op],[data-dist],#calcBtn,#run")) return;
+    var items = [];
+    var form = shell.querySelector("#opsArea,#paramArea");
+    if (form && e.target.closest("[data-op],[data-dist]")) items.push(form);
+    if (result && matchMedia("(min-width:851px)").matches) items.push(result.closest(".card"));
+    changing.set(e,items.filter(Boolean).map(function(el){return [el,el.offsetHeight];}));
+  },true);
+  shell.addEventListener("click",function(e){
+    var items = changing.get(e);
+    if (!items) return;
+    items.forEach(function(pair){
+      var el = pair[0], before = pair[1];
+      var previous = active.get(el);
+      if (previous) previous.cancel();
+      var after = el.offsetHeight;
+      if (Math.abs(after-before) < 2 || Math.max(after,before) > innerHeight) return;
+      play(el,[{height:before+"px",overflow:"clip"},{height:after+"px",overflow:"clip"}],280);
+    });
+  });
+
+  // 同组按钮的底色滑向新选项，不移动文字和焦点。
+  var startRect = new WeakMap();
+  shell.addEventListener("click",function(e){
+    if (!canMoveMarker || reduced.matches) return;
+    var next = e.target.closest("button.chip");
+    if (!next || next.matches(".on,.is-active")) return;
+    var current = next.parentElement.querySelector("button.chip:is(.on,.is-active)");
+    if (!current) return;
+    startRect.set(e,current.getBoundingClientRect());
+  },true);
+  shell.addEventListener("click",function(e){
+    var from = startRect.get(e);
+    if (!from) return;
+    var next = e.target.closest("button.chip");
+    if (!next || !next.isConnected || !next.matches(".on,.is-active")) return;
+    var to = next.getBoundingClientRect();
+    if (!to.width || Math.abs(to.top-from.top)>to.height/2) return;
+    next.classList.add("sliding");
+    var motion = play(next,[
+      {transform:"translateX("+(from.left-to.left)+"px) scaleX("+from.width/to.width+")",opacity:.58},
+      {transform:"none",opacity:1}
+    ],270,{pseudoElement:"::after"});
+    function finish(){
+      if (!active.has(next) || active.get(next) === motion) next.classList.remove("sliding");
+    }
+    if (motion) motion.finished.then(finish,finish); else finish();
+  });
+
+  var result = document.getElementById("out");
+  function showOnSmallScreen(){
+    if (!matchMedia("(max-width:850px)").matches || shell.classList.contains("transform-page") ||
+        result.querySelector(".empty") || shell.querySelector("input[aria-invalid=true]:focus")) return;
+    var panel = result.closest(".card");
+    if (!panel) return;
+    var box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight && box.top > 135) {
+      panel.scrollIntoView({block:box.height > innerHeight-135 ? "start" : "nearest",behavior:reduced.matches ? "instant" : "smooth"});
+    }
+  }
+  function reveal(element){
+    play(element,[{opacity:.3,transform:"translateY(7px)"},{opacity:1,transform:"none"}],290);
+  }
+  if (window.MutationObserver) {
+    var parameters = document.getElementById("paramArea");
+    if (parameters) new MutationObserver(function(){reveal(parameters.querySelector(".chips"));}).observe(parameters,{childList:true});
+    if (result) {
+      var last = 0;
+      new MutationObserver(function(){
+        var previous = active.get(result);
+        if (!result.childElementCount){if (previous) previous.cancel();return;}
+        showOnSmallScreen();
+        var now = performance.now();
+        if (now - last > 160 || !shell.classList.contains("transform-page")) reveal(result);
+        last = now;
+      }).observe(result,{childList:true});
+    }
+  }
+  shell.addEventListener("click",function(e){
+    var b = e.target.closest("#calcBtn,#run,#dim2,#dim3,#geoMode");
+    if (!b || (result && result.querySelector(".msgerr"))) return;
+    var canvas = shell.querySelector(b.id === "geoMode" ? "#geo3d" : "canvas");
+    if (canvas) play(canvas,[{opacity:.6},{opacity:1}],360);
+  });
+})();
+(function(){
+  if(typeof window==="undefined"||!window.document||!document.querySelector)return;
+  const catalog=document.getElementById("catalog");
+  if(!catalog||!catalog.querySelector)return;
+  const math=document.getElementById("mathTools");
+  if(math){
+    const toggle=math.querySelector("summary"),list=math.querySelector("nav");
+    const shut=e=>{if(math.open&&!math.contains(e.target))math.open=false;};
+    math.addEventListener("toggle",()=>{
+      if(!math.open)return;
+      catalog.open=false;
+      const skin=document.getElementById("appearance");
+      if(skin)skin.open=false;
+      list.scrollTop=0;
+      const current=list.querySelector("[aria-current]");
+      if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
+        list.scrollTop=current.offsetTop-list.clientHeight+current.offsetHeight+8;
+    });
+    math.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&math.open){e.preventDefault();math.open=false;toggle.focus({preventScroll:true});}
+      if(e.key==="ArrowDown"&&e.target===toggle){e.preventDefault();math.open=true;list.querySelector("a")?.focus({preventScroll:true});}
+    });
+    document.addEventListener("click",shut);document.addEventListener("focusin",shut);
+    list.addEventListener("click",e=>{if(e.target.closest("a"))math.open=false;});
+    window.addEventListener("pagehide",()=>{math.open=false;});
+  }
+  const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
+  const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
+  const items=[...directory.querySelectorAll("a")];
+  const normalize=text=>text.trim().normalize("NFKC").toLowerCase().replace(/[\s·./_-]+/g,"");
+  function filter(){
+    const key=normalize(input.value);
+    directory.classList.toggle("searching",!!key);
+    let visible=0;
+    for(const link of items){
+      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      if(!link.hidden)visible++;
+    }
+    for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
+    directory.hidden=visible===0;empty.hidden=visible>0;
+    document.getElementById("catalogPanel").scrollTop=0;
+  }
+  function close(focus){
+    catalog.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  catalog.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(catalog.open));
+    trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
+    if(!catalog.open)return;
+    const appearance=document.getElementById("appearance");
+    if(appearance)appearance.open=false;
+    input.value="";filter();
+    if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
+  });
+  input.addEventListener("input",filter);
+  document.getElementById("catalogClose").addEventListener("click",()=>close(true));
+  catalog.addEventListener("keydown",event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==="Escape"){event.preventDefault();close(true);return;}
+    const visible=[...directory.querySelectorAll("a:not([hidden])")];
+    if(!visible.length)return;
+    const index=visible.indexOf(event.target);
+    if(event.target===input&&event.key==="Enter"){
+      event.preventDefault();
+      visible[0].click();
+    }else if(["ArrowDown","ArrowUp"].includes(event.key)){
+      event.preventDefault();
+      const down=event.key==="ArrowDown";
+      const next=index<0?(down?0:visible.length-1):index+(down?1:-1);
+      (visible[next]||input).focus();
+    }
+  });
+  function outside(e){if(catalog.open&&!catalog.contains(e.target))close(false);}
+  document.addEventListener("click",outside);
+  document.addEventListener("focusin",outside);
+  window.addEventListener("pagehide",()=>close(false));
+  directory.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(!a||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||e.button)return;
+    close(false);
+    if(a.hash&&a.pathname===location.pathname&&a.hash===location.hash){
+      window.dispatchEvent(new Event("hashchange"));
+    }
+  });
+})();
+/* 仅对独立入口、示例和方程行开放排序，导航、输入、画布保留各自手势。 */
+(function(){
+  "use strict";
+  if(typeof window==="undefined"||!window.document||!document.querySelector||!window.matchMedia||!window.PointerEvent)return;
+  const groups=[],moves=new WeakMap();
+  const motion=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $=s=>document.querySelector(s);
+  const create=(tag,cls,text)=>{
+    const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;
+  };
+  const live=create("div","sort-message");
+  live.setAttribute("role","status");live.setAttribute("aria-atomic","true");
+  let timer,gesture=null,ignoreUntil=0;
+  function announce(msg){
+    clearTimeout(timer);live.textContent=msg;live.classList.add("shown");
+    timer=setTimeout(()=>live.classList.remove("shown"),1500);
+  }
+  const storageKey=g=>"conium.order.v1."+g.key;
+  const key=n=>n.dataset.sortId||n.getAttribute("href");
+  const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+  function buzz(){
+    if(motion()&&navigator.vibrate&&navigator.userActivation?.hasBeenActive){
+      try{navigator.vibrate(9);}catch(_){}
+    }
+  }
+  function label(node){
+    return node.querySelector(".ptitle,strong,input")?.value||node.querySelector(".ptitle,strong")?.textContent||node.textContent.trim().slice(0,22);
+  }
+  function place(g,ordered,animate=true){
+    const old=g.items();
+    if(same(old,ordered))return false;
+    const before=new Map();
+    if(animate&&motion()){
+      for(const n of old){
+        before.set(n,n.getBoundingClientRect());moves.get(n)?.cancel();
+      }
+    }
+    let at=0;
+    for(let i=0;i<g.roots.length;i++){
+      const root=g.roots[i],length=g.roots.length===1?ordered.length:g.lengths[i];
+      // 只挪错位的节点，搜索子入口始终排在普通工具之后。
+      const detail=root.querySelector(":scope > [data-detail]");
+      let ref=detail;
+      for(const n of ordered.slice(at,at+length).reverse()){
+        if(n.nextElementSibling!==ref||n.parentElement!==root)root.insertBefore(n,ref);
+        ref=n;
+      }
+      at+=length;
+    }
+    for(const [n,rect] of before){
+      if(n===gesture?.node||!n.animate||!rect.width)continue;
+      const next=n.getBoundingClientRect(),x=rect.left-next.left,y=rect.top-next.top;
+      if(!next.width||Math.abs(x)+Math.abs(y)<1)continue;
+      const fx=n.animate([
+        {transformOrigin:"0 0",transform:"translate("+x+"px,"+y+"px) scale("+rect.width/next.width+","+rect.height/next.height+")"},
+        {transformOrigin:"0 0",transform:"none"}
+      ],{duration:290,easing:"cubic-bezier(.18,.78,.22,1)"});
+      moves.set(n,fx);
+    }
+    return true;
+  }
+  function persist(g){
+    const nodes=g.items(),changed=!same(nodes,g.original);
+    if(g.reset)g.reset.hidden=!changed;
+    if(g.key)try{
+      if(changed)localStorage.setItem(storageKey(g),JSON.stringify(nodes.map(key)));
+      else localStorage.removeItem(storageKey(g));
+    }catch(_){announce("已调整本页顺序，当前浏览器无法保存。");}
+    g.roots[0].dispatchEvent(new CustomEvent("sortchange",{bubbles:true}));
+  }
+  function restore(g){
+    if(!g.key)return;
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(storageKey(g)));}catch(_){return;}
+    if(!Array.isArray(saved))return;
+    const nodes=new Map(g.original.map(n=>[key(n),n]));
+    const arranged=[];
+    for(const id of saved)if(nodes.has(id)){arranged.push(nodes.get(id));nodes.delete(id);}
+    place(g,arranged.concat([...nodes.values()]),false);
+    if(g.reset)g.reset.hidden=same(g.items(),g.original);
+  }
+  function setup(roots,selector,name,kind){
+    if(!roots.length||roots.some(n=>!n))return;
+    const items=()=>roots.flatMap(root=>[...root.children].filter(n=>n.matches(selector)));
+    const original=items(),g={roots,selector,key:name,kind,items,original,lengths:roots.map(r=>r.childElementCount)};
+    groups.push(g);
+    roots.forEach(root=>root.dataset.sort=kind);
+    for(const n of original)if(n.tagName==="A"||n.tagName==="BUTTON"){
+      n.draggable=false;
+      n.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
+    }
+    if(name){
+      const reset=create("button","sort-reset","恢复默认顺序");reset.type="button";reset.hidden=true;
+      reset.addEventListener("click",()=>{
+        if(gesture)stop(false);
+        place(g,g.original);persist(g);announce("已恢复默认顺序");
+      });
+      g.reset=reset;
+      if(kind==="directory"){
+        const heading=roots[0].parentElement.querySelector("h2");
+        reset.textContent="还原";reset.setAttribute("aria-label","还原"+heading.textContent+"的顺序");heading.append(reset);
+      }else if(kind==="examples"){
+        const head=roots[0].parentElement.querySelector(".study-head");
+        reset.textContent="还原顺序";head.append(reset);
+      }else{
+        const hint=create("div","sort-note");
+        hint.append(create("span","",kind==="modules"?"长按可调整选项顺序":"长按卡片调整顺序"),reset);
+        if(kind==="modules")roots[0].closest('main').after(hint);
+        else roots[0].closest("main").after(hint);
+      }
+      restore(g);
+    }
+  }
+  setup([$("main.picks")],".pick","calculator","cards");
+  setup([$(".main-tools"),$(".more-tools")],".portal-item","toolbox","portal");
+  setup([$("#equationRows")],".eq-row","","rows");
+  setup([$("#equationExamples")],"button","equation-examples","examples");
+  setup([$("#seriesExamples")],"button","sequence-examples","examples");
+  const menu=$(".module-menu");
+  if(menu)setup([menu],"a","modules-"+menu.querySelector("a").hash,"modules");
+  document.querySelectorAll("#toolDirectory .group-items").forEach((root,i)=>{
+    setup([root],"a:not([data-detail])","category-"+i,"directory");
+  });
+  if(!groups.length)return;
+  document.body.append(live);
+  function resolve(target){
+    const root=target.closest?.("[data-sort]");
+    if(!root||target.closest(".sort-reset,.searching"))return null;
+    const g=groups.find(x=>x.roots.includes(root));
+    if(!g||g.kind==="rows"&&!target.closest("[data-grip]"))return null;
+    const node=target.closest(g.selector);
+    if(!node||node.parentElement!==root||g.items().length<2)return null;
+    return {g,node};
+  }
+  function mirror(s){
+    const {node,g,rect}=s,outer=create("div","sort-mirror");
+    outer.setAttribute("aria-hidden","true");outer.inert=true;
+    const large=["cards","portal"].includes(g.kind);
+    const ratio=Math.min(large?.83:1,(innerWidth-20)/rect.width,(innerHeight*.44)/rect.height);
+    const w=rect.width*ratio,h=rect.height*ratio;
+    const ox=(s.startX-rect.left)*ratio,oy=(s.startY-rect.top)*ratio;
+    s.width=w;s.height=h;s.ox=ox;s.oy=oy;
+    Object.assign(outer.style,{width:w+"px",height:h+"px"});
+    if(large){
+      const shell=create("div","site "+(g.kind==="cards"?"home-page":"portal portal-page"));
+      shell.style.width=rect.width+"px";shell.style.height=rect.height+"px";shell.style.transform="scale("+ratio+")";
+      const parent=create("div",node.parentElement.className);
+      const copy=node.cloneNode(true);
+      copy.classList.remove("sort-primed");
+      copy.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      for(let i=0;i<Math.min(2,[...node.parentElement.children].indexOf(node));i++){
+        const spacer=create("i","");spacer.hidden=true;parent.append(spacer);
+      }
+      parent.append(copy);shell.append(parent);outer.append(shell);
+    }else{
+      const preview=create("div","sort-chip",label(node));
+      if(g.kind==="rows")preview.classList.add("math-row");
+      outer.append(preview);
+    }
+    document.body.append(outer);return outer;
+  }
+  function translate(s){
+    const x=s.x-s.ox,y=s.y-s.oy;
+    s.ghost.style.transform="translate3d("+x+"px,"+y+"px,0)"+(motion()?" rotate(-1.25deg)":"");
+  }
+  function orderAt(s,target){
+    const items=s.g.items(),oldPos=items.indexOf(s.node);
+    if(oldPos===target||target<0||target>=items.length)return false;
+    items.splice(oldPos,1);items.splice(target,0,s.node);
+    return place(s.g,items);
+  }
+  function updateTarget(s){
+    if(!s.active||!s.moved)return;
+    const {g,node,x,y}=s;
+    // 目标以布局位置为准，回弹动画中间帧不会把卡片挤回原位。
+    const items=g.items(),rects=items.map(n=>{
+      const rect=n.getBoundingClientRect();
+      const fx=moves.get(n);
+      if(!fx||fx.playState!=="running")return rect;
+      const parent=n.offsetParent?.getBoundingClientRect();
+      if(!parent)return rect;
+      const left=n.offsetLeft+parent.left+n.offsetParent.clientLeft-n.offsetParent.scrollLeft;
+      const top=n.offsetTop+parent.top+n.offsetParent.clientTop-n.offsetParent.scrollTop;
+      return {left,top,width:n.offsetWidth,height:n.offsetHeight};
+    });
+    const inside=(r,padX=0,padY=0)=>x>=r.left+padX&&x<=r.left+r.width-padX&&y>=r.top+padY&&y<=r.top+r.height-padY;
+    if(inside(rects[items.indexOf(node)],-4,-4))return;
+    const index=rects.findIndex(r=>inside(r,Math.min(9,r.width*.11),Math.min(6,r.height*.1)));
+    if(index<0)return;
+    if(orderAt(s,index)){
+      const caption=label(node)+"，第 "+(index+1)+" 位";
+      live.textContent=caption;
+    }
+  }
+  function autoscroll(){
+    const s=gesture;if(!s?.active)return;
+    if(s.moved){
+      const panel=s.g.kind==="directory"?$("#catalogPanel"):null;
+      const clip=panel?.getBoundingClientRect();
+      const top=clip?.top??Math.min(innerHeight*.33,Math.max(0,$(".masthead")?.getBoundingClientRect()?.bottom||0));
+      const bottom=clip?.bottom??innerHeight;
+      const margin=Math.min(58,(bottom-top)*.18);
+      const speed=s.y<top+margin?Math.max(-18,Math.floor((s.y-top-margin)*.28)):
+        s.y>bottom-margin?Math.min(18,Math.ceil((s.y-bottom+margin)*.28)):0;
+      if(speed){
+        const scroller=panel||document.scrollingElement,old=scroller.scrollTop;
+        scroller.scrollTop+=speed;
+        if(old!==scroller.scrollTop)s.dirty=true;
+      }
+      if(s.dirty){s.dirty=false;updateTarget(s);}
+    }
+    s.frame=requestAnimationFrame(autoscroll);
+  }
+  function lift(){
+    const s=gesture;
+    if(!s||s.active||!s.node.isConnected)return;
+    s.node.classList.remove("sort-primed");
+    s.active=true;s.before=s.g.items();s.rect=s.node.getBoundingClientRect();
+    s.ghost=mirror(s);translate(s);
+    document.documentElement.classList.add("is-sorting");
+    s.node.classList.add("sort-gap");s.g.roots.forEach(r=>r.classList.add("sorting"));
+    if(motion())s.ghost.firstElementChild.animate?.([{opacity:.55,scale:".94"},{opacity:1,scale:"1.03"},{scale:"1"}],{duration:280,easing:"ease-out"});
+    buzz();live.textContent="正在移动"+label(s.node);
+    autoscroll();
+  }
+  function start(e,p,touch){
+    ignoreUntil=0;
+    if(gesture||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey)return;
+    const hit=resolve(e.target);
+    if(!hit)return;
+    const s=gesture={...hit,touch,id:touch?p.identifier:p.pointerId,startX:p.clientX,startY:p.clientY,x:p.clientX,y:p.clientY};
+    const grip=e.target.closest("[data-grip]");
+    s.prime=setTimeout(()=>s.node.classList.add("sort-primed"),95);
+    s.delay=setTimeout(lift,grip?220:360);
+  }
+  function move(e,p){
+    const s=gesture;if(!s)return;
+    s.x=p.clientX;s.y=p.clientY;
+    const d=Math.hypot(s.x-s.startX,s.y-s.startY);
+    if(!s.active){
+      if(d>(s.touch?9:6))stop(false);
+      return;
+    }
+    if(e.cancelable)e.preventDefault();
+    if(d>4)s.moved=true;
+    translate(s);s.dirty=true;
+  }
+  function stop(commit){
+    const s=gesture;if(!s)return;
+    clearTimeout(s.prime);clearTimeout(s.delay);cancelAnimationFrame(s.frame);s.node.classList.remove("sort-primed");
+    if(!s.active){gesture=null;return;}
+    if(commit)updateTarget(s);
+    else place(s.g,s.before);
+    const changed=!same(s.before,s.g.items());
+    s.node.classList.remove("sort-gap");
+    s.g.roots.forEach(r=>r.classList.remove("sorting"));
+    document.documentElement.classList.remove("is-sorting");
+    gesture=null;ignoreUntil=performance.now()+650;
+    if(changed){
+      persist(s.g);buzz();announce("已移到第 "+(s.g.items().indexOf(s.node)+1)+" 位");
+    }else live.textContent=commit?"顺序未改变":"已取消移动";
+    const rect=s.node.getBoundingClientRect(),ghost=s.ghost;
+    if(!motion()||!ghost.animate){ghost.remove();return;}
+    const target="translate3d("+rect.left+"px,"+rect.top+"px,0) scale("+rect.width/s.width+","+rect.height/s.height+")";
+    const fx=ghost.animate([{transform:ghost.style.transform,opacity:1},{transform:target,opacity:.15}],
+      {duration:195,easing:"cubic-bezier(.18,.8,.26,1)",fill:"both"});
+    fx.onfinish=fx.oncancel=()=>ghost.remove();
+    s.node.animate?.([{scale:".975"},{scale:"1.015",offset:.6},{scale:"1"}],{duration:290,easing:"ease-out"});
+  }
+  function keydown(e){
+    if(gesture&&e.key==="Escape"){
+      e.preventDefault();e.stopImmediatePropagation();stop(false);return;
+    }
+    if(gesture||!e.altKey||e.ctrlKey||e.metaKey||!/^Arrow(Left|Right|Up|Down)$/.test(e.key))return;
+    const s=resolve(e.target);if(!s)return;
+    e.preventDefault();e.stopPropagation();
+    const items=s.g.items(),index=items.indexOf(s.node),dir=/Up|Left/.test(e.key)?-1:1;
+    let to=index+dir;
+    if(/Up|Down/.test(e.key)){
+      const origin=s.node.getBoundingClientRect();
+      let best=Infinity;
+      items.forEach((n,i)=>{
+        const rect=n.getBoundingClientRect(),dy=(rect.top-origin.top)*dir;
+        if(dy<10)return;
+        const d=dy+Math.abs(rect.left+rect.width/2-origin.left-origin.width/2);
+        if(d<best){best=d;to=i;}
+      });
+    }
+    if(orderAt(s,to)){
+      persist(s.g);e.target.focus({preventScroll:true});e.target.scrollIntoView({block:"nearest"});
+      announce("已移到第 "+(to+1)+" 位");
+    }
+  }
+  // 触屏先让浏览器处理普通纵向滚动，只有长按生效后才接管移动。
+  window.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button===0)start(e,e,false);},true);
+  window.addEventListener("pointermove",e=>{if(gesture&&!gesture.touch&&gesture.id===e.pointerId)move(e,e);},{capture:true,passive:false});
+  for(const event of ["pointerup","pointercancel"])window.addEventListener(event,e=>{
+    if(gesture&&!gesture.touch&&gesture.id===e.pointerId)stop(event==="pointerup");
+  },true);
+  window.addEventListener("touchstart",e=>{
+    if(e.touches.length>1){stop(false);return;}
+    start(e,e.changedTouches[0],true);
+  },{capture:true,passive:true});
+  window.addEventListener("touchmove",e=>{
+    if(!gesture?.touch)return;
+    const p=[...e.touches].find(t=>t.identifier===gesture.id);
+    if(p)move(e,p);
+  },{capture:true,passive:false});
+  for(const event of ["touchend","touchcancel"])window.addEventListener(event,e=>{
+    if(!gesture?.touch)return;
+    if(gesture.active&&e.cancelable)e.preventDefault();
+    stop(event==="touchend");
+  },{capture:true,passive:false});
+  for(const event of ["dragstart","contextmenu"])window.addEventListener(event,e=>{
+    if(gesture?.active||gesture?.touch&&resolve(e.target))e.preventDefault();
+  },true);
+  window.addEventListener("click",e=>{
+    if(gesture?.active||performance.now()<ignoreUntil&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  window.addEventListener("keydown",keydown,true);
+  for(const event of ["blur","pagehide","resize"])window.addEventListener(event,()=>stop(false));
+  window.addEventListener("pageshow",e=>{if(e.persisted)groups.forEach(restore);});
+})();
+/* 与微积分共用按键表。公式、初始项、点坐标均保持自己的光标。 */
+(function(){
+  "use strict";
+  var SYMS = [
+    { t: "x", v: "x" }, { t: "+", v: "+" }, { t: "−", v: "-" }, { t: "×", v: "*" }, { t: "÷", v: "/" },
+    { t: "^", v: "^" }, { t: "(", v: "(" }, { t: ")", v: ")" }, { t: "x²", v: "^2" },
+    { t: "π", v: "pi" }, { t: "e", v: "e" }, { t: "e^x", v: "e^" },
+    { t: "sin", v: "sin(", fn: true }, { t: "cos", v: "cos(", fn: true }, { t: "tan", v: "tan(", fn: true },
+    { t: "csc", v: "csc(", fn: true }, { t: "sec", v: "sec(", fn: true }, { t: "cot", v: "cot(", fn: true },
+    { t: "arcsin", v: "asin(", fn: true }, { t: "arccos", v: "acos(", fn: true }, { t: "arctan", v: "atan(", fn: true },
+    { t: "ln", v: "ln(", fn: true }, { t: "√", v: "sqrt(", fn: true }, { t: "|x|", v: "abs(", fn: true }
+  ];
+  // 所有数学输入共用同一插入规则，光标、选区和输入事件留给当前输入框。
+  function insertMathKey(inp, v){
+    if (!inp || inp.disabled || inp.readOnly) return;
+    var a=inp.selectionStart, b=inp.selectionEnd;
+    if (typeof a !== "number") a=b=inp.value.length;
+    var selected=inp.value.slice(a,b);
+    if (v==="⌫"){v="";if(a===b)a=Math.max(0,a-1);}
+    else if(selected&&v.endsWith("("))v+=selected+")";
+    else if(selected&&(v==="^2"||v==="^3"))v="("+selected+")"+v;
+    if(inp.maxLength>0&&inp.value.length-b+a+v.length>inp.maxLength){
+      inp.setCustomValidity("输入太长，请先化简一部分再插入。");
+      inp.reportValidity();
+      inp.setCustomValidity("");
+      return;
+    }
+    inp.focus({preventScroll:true});
+    inp.setRangeText(v,a,b,"end");
+    var caret=a+v.length;
+    inp.setSelectionRange(caret, caret);
+    inp.dispatchEvent(new Event("input",{bubbles:true}));
+    if(inp.tagName==="TEXTAREA"&&caret===inp.value.length)inp.scrollTop=inp.scrollHeight;
+  }
+  const targets={
+    curve:"#expressions",conic:"#curveFields input",known:"#knownXY",plane:"#pointRows input,#draftX,#draftY",
+    desired:"#desired",space:"#pointRows .coord",scalar:"#scalar",goal:"#solveValue",
+    equation:"#equationRows input",series:"#seriesFormula,#initialTerms",stats:"#paramArea input",
+    matrixA:"#gridA input",matrixB:"#gridB input",matrixScale:"#kval",transformA:"#gridA input",transformX:"#gridX input"
+  };
+  const key=(t,v=t)=>({t,v});
+  function keys(mode){
+    if(mode.startsWith("matrix")||mode.startsWith("transform")){
+      const arithmetic=[...SYMS.slice(1,9),key("x³","^3")];
+      if(mode.startsWith("matrix"))return [...["a","b","c","x","y","z"].map(s=>key(s)),...arithmetic,key("√","sqrt("),key("."),key("⌫")];
+      return [...arithmetic,key("√","sqrt("),key("."),key("⌫")];
+    }
+    if(mode==="equation")return [
+      ...["x","y","z","a","b","="].map(t=>key(t)),
+      ...SYMS.slice(1,6),SYMS[8],SYMS[6],SYMS[7],SYMS[9],key("e","exp(1)"),key("x³","^3"),key("⌫"),
+      ...SYMS.slice(12)
+    ];
+    const main=SYMS.slice();
+    let extra;
+    if(mode==="series"){
+      main[0]=key("n");extra=[key("aₙ₋₁","a(n-1)"),key("aₙ₋₂","a(n-2)"),key("="),key(","),key("!"),key("⌫")];
+    }else if(mode==="curve"){
+      extra=[key("y"),key("a"),key("b"),key("t"),key("="),key("⌫")];
+    }else{
+      const numeric=["known","desired","goal","stats"].includes(mode);
+      main[0]=key(numeric?"⌫":"t");
+      extra=numeric?[]:[key("a"),key("b"),key("c"),key("k"),key("m"),key("⌫")];
+      if(mode==="known"){
+        main[0]=key(",");extra=[key("换行","\n"),key("⌫")];
+      }
+      if(["plane","space","scalar","desired","goal"].includes(mode)){
+        main[10]=key("e","exp(1)");main[11]=key("e^x","exp(");
+      }
+    }
+    // 三角、反三角和对数保留积分页的分组和次序。
+    if(extra.length===6)return [
+      main[0],...extra.slice(0,5),...main.slice(1,6),main[8],main[6],main[7],
+      ...main.slice(9,12),extra[5],...main.slice(12)
+    ];
+    return [...main,...extra];
+  }
+  document.querySelectorAll("details[data-keys]").forEach(panel=>{
+    const mode=panel.dataset.keys,selector=targets[mode];
+    const pad=document.createElement("div");
+    pad.className="syms";pad.setAttribute("role","group");pad.setAttribute("aria-label","插入数学符号");
+    if(panel.id==="keyPanel")pad.id="syms";
+    panel.append(pad);
+    let current=null;
+    document.addEventListener("focusin",e=>{if(e.target.matches?.(selector))current=e.target;});
+    function write(item){
+      const inputs=[...document.querySelectorAll(selector)].filter(input=>!input.closest("[hidden]"));
+      const field=inputs.includes(current)?current:mode==="series"?document.getElementById("seriesFormula"):inputs[0];
+      insertMathKey(field,item.v);
+    }
+    for(const item of keys(mode)){
+      const b=document.createElement("button");b.type="button";b.textContent=item.t;
+      if(item.fn)b.className="fn";
+      if(mode==="series"&&["a(n-1)","a(n-2)",","].includes(item.v))b.classList.add("recurrence-key");
+      if(mode==="matrixScale"&&/^[abcxyz]$/.test(item.v))b.classList.add("symbol-key");
+      if(item.t==="⌫")b.setAttribute("aria-label","退格");
+      b.addEventListener("mousedown",e=>e.preventDefault());
+      b.addEventListener("click",()=>write(item));
+      pad.append(b);
+    }
+    if(["series","curve"].includes(mode)&&matchMedia("(min-width:1051px)").matches)panel.open=true;
+  });
+})();
+/* /SITE_MOTION */
+</script>
+</body>
+</html>

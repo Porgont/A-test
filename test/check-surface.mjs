@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { withSurface } from "./inject-surface.mjs";
 
-import { registry,route,brand } from "./registry.mjs";
+import { registry,route,brand,math } from "./registry.mjs";
 const pages=Object.keys(registry);
 const skins = ["ark","brutal","glass","light","mono","neon"];
 const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
@@ -13,7 +13,7 @@ function check(label, ok, note = "") {
 }
 for (const page of pages) {
   const html = readFileSync(new URL("../" + route(page), import.meta.url), "utf8");
-  const section=page==="calculus"||["calculator","algebra","transform","space","limits","deriv","integral","stats","graph"].includes(page)?"计算器":registry[page][1];
+  const section=page==="calculus"||math.slice(1).includes(page)?"计算器":registry[page][1];
   check(page+" 品牌和标题",html.includes(brand) && html.includes("<h1>") && (page==="index"?html.includes("<h1>"+brand+"</h1>"):html.includes('class="brand-section">')&&html.split('class="brand-section">')[1].split("</span>")[0].includes(section)));
   check(page+" 默认冰蓝配色仅一次",html.split("/* BLUE_THEME */").length===2 && html.includes("--chip-on-bg:#1859df") && html.includes("--bg:#eaf2ff"));
   check(page+" 注入幂等",withSurface(html,page) === html);

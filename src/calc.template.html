@@ -436,12 +436,11 @@ __CALC_ENGINE__
     if (raw === "") raw = "0";
     if (/^(inf|infinity|\+inf|\+∞|∞)$/i.test(raw)) return { a: "inf", num: Infinity, text: "+∞" };
     if (/^(-inf|-infinity|-∞)$/i.test(raw)) return { a: "-inf", num: -Infinity, text: "−∞" };
-    var v = Number(raw);
-    if (Number.isFinite(v) && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) return { a: v, num: v, text: String(v) };
     try {
-      if (/\bx\b/.test(raw)) throw new Error("含 x");
-      var vv = C.evalAt(C.parse(raw.replace(/π/g, "pi")), NaN);
-      if (typeof vv === "number" && isFinite(vv)) return { a: raw.replace(/π/g, "pi"), num: vv, text: pretty(raw.replace(/π/g, "pi")) };
+      var src = raw.replace(/π/g,"pi");
+      if (/\bx\b/.test(src)||!Number.isFinite(C.evalAt(C.parse(src),NaN)))throw new Error("不是常量");
+      var p=C.valueAt(C.parse("x"),src);
+      if(Number.isFinite(p.value))return {a:src,num:p.value,text:p.exact?pretty(p.exact):fmt(p.value,10),exact:p.exact};
       throw new Error("算不出有限值");
     } catch (e){
       return { bad: (label || "这个值") + "要填数字、inf，或含 pi / e 的表达式（例如 pi/2、2*pi、1/3）" };
@@ -460,40 +459,31 @@ __CALC_ENGINE__
     try { r = C.limit(node, a, { side: side || "both" }); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
 
-    var aText = pt.text;
-    var h = "";
-    if (side === "left" || side === "right"){
-      var one = side === "left" ? r.left : r.right;
-      var lbl = side === "left" ? "左极限" : "右极限";
-      h += '<p class="res"><b>' + lbl + "　lim<sub>x→" + aText + (side === "left" ? "⁻" : "⁺") + "</sub> f(x)</b><br>";
-      if (one && one.kind === "infinite") h += '<span class="bigval">' + (one.value > 0 ? "+∞" : "−∞") + "</span>　（" + lbl + "发散到无穷，" + lbl + "不存在）";
-      else if (one && typeof one.value === "number") h += '<span class="bigval">' + (one.exact ? one.exact : fmt(one.value)) + "</span>" + (one.exact ? "　（精确值）" : "　（数值判定）");
-      else h += '<span class="bigval">不存在</span>';
-      h += "</p>";
-    } else {
-      var ok = r.exists;
-      h += '<p class="res"><span class="tagline ' + (ok ? "ok" : "no") + '">' + (ok ? "极限存在" : "极限" + (r.kind === "infinite" ? "为无穷（不存在）" : "不存在")) + "</span>";
-      h += "lim<sub>x→" + aText + "</sub> f(x) = ";
-      if (ok && r.exact) h += '<span class="bigval">' + r.exact + "</span>　（精确值）";
-      else if (ok && typeof r.value === "number") h += '<span class="bigval">' + fmt(r.value) + "</span>　（数值判定）";
-      else if (r.kind === "infinite") h += '<span class="bigval">' + ((r.left && r.left.value > 0) || (r.right && r.right.value > 0) ? "+∞" : "−∞") + "</span>";
-      else h += '<span class="bigval">不存在</span>';
-      h += "</p>";
-      var lTxt = r.left && r.left.kind === "infinite" ? (r.left.value > 0 ? "+∞" : "−∞") : (r.left && typeof r.left.value === "number" ? (r.left.exact || fmt(r.left.value)) : "不存在");
-      var rTxt = r.right && r.right.kind === "infinite" ? (r.right.value > 0 ? "+∞" : "−∞") : (r.right && typeof r.right.value === "number" ? (r.right.exact || fmt(r.right.value)) : "不存在");
-      if (isFinite(pt.num)) {
-        h += '<p class="res">左极限 = <b>' + lTxt + "</b>　　右极限 = <b>" + rTxt + "</b>";
-        if (!ok && r.kind !== "infinite") h += "　→ 两侧不相等（或振荡）";
-        h += "</p>";
-      }
+    var aText=pt.text, h="";
+    function sideLine(one){
+      if(one.kind==="infinite")return " → "+(one.value>0?"+∞":"−∞");
+      if(one.kind!=="finite")return "不存在";
+      return (one.exact?" = ":" ≈ ")+mathHTML(one.exact||fmt(one.value,10));
     }
+    var single=side==="left"||side==="right";
+    var label=single?(side==="left"?"左极限":"右极限"):(r.exists?"极限存在":"极限不存在");
+    var endpoint=single?(side==="left"?"⁻":"⁺"):"";
+    var inf=r.value>0?"+∞":"−∞";
+    var unequal=r.kind==="infinite"&&r.left.kind==="infinite"&&r.right.kind==="infinite"&&r.left.value!==r.right.value;
+    var value=r.exists?(r.exact||fmt(r.value,10)):r.kind==="infinite"&&!unequal?inf:"不存在";
+    var relation=r.exists&&!r.exact?" ≈ ":value==="不存在"?"　":" = ";
+    h+='<p class="res"><span class="tagline '+(r.exists?"ok":"no")+'">'+label+'</span>'+
+      "lim<sub>x→"+escapeCalcText(aText+endpoint)+"</sub> f(x)"+relation+'<span class="bigval math">'+mathHTML(value)+"</span></p>";
+    if(r.exists)h+='<p class="answer-note">'+(r.exact?"精确值"+(r.exact!==fmt(r.value,10)?"　≈ "+fmt(r.value,10):""):"数值判定")+'</p>';
+    else if(r.kind==="infinite"&&!unequal)h+='<p class="answer-note">趋于无穷，没有有限极限。</p>';
+    if(!single&&isFinite(pt.num))
+      h+='<p class="res">左极限<b>'+sideLine(r.left)+"</b>　　右极限<b>"+sideLine(r.right)+"</b></p>";
     if (r.steps && r.steps.length) h += breakdown("化简与判定过程",stepsHTML(r.steps),r.steps.length);
     show(h);
-    var limitText = r.exists ? (r.exact || fmt(r.value)) : r.kind === "infinite" ? (r.value > 0 ? "+∞" : "−∞") : "不存在";
-    var direction = side === "left" ? "⁻" : side === "right" ? "⁺" : "";
-    lastReport = "lim x→" + aText + direction + " f(x)：" + limitText;
+    var limitText = (r.exists&&!r.exact?"≈ ":"")+pretty(value);
+    lastReport = "lim x→"+aText+endpoint+" f(x)"+relation+value;
     PLOT.overlay = isFinite(pt.num) ? { type: "limit", a: pt.num, L: r.exists ? r.value : null } : null;
-    PLOT.label = "x → " + aText + direction + "，极限" + (r.exists ? "为 " + limitText : "不存在");
+    PLOT.label = "x → " + aText + endpoint + "，极限" + (r.exists ? "为 " + limitText : "不存在");
     if (a === "inf"){ PLOT.xmin = -2; PLOT.xmax = 20; autoY(); }
     else if (a === "-inf"){ PLOT.xmin = -20; PLOT.xmax = 2; autoY(); }
     else plotWindowAround(isFinite(pt.num) ? pt.num : 0);
@@ -508,26 +498,31 @@ __CALC_ENGINE__
   function runDeriv(order){
     var node = preview(); if (!node) return;
     var d1 = C.deriv(node), d2 = order === 2 ? C.deriv(d1) : null;
+    var formula=C.displayExpr(d2||d1),first=C.displayExpr(d1);
     var h = '<div class="answer-line math"><span class="lhs"><i>f</i>' +
-      (order === 2 ? "″" : "′") + '(<i>x</i>) = </span>' + mathHTML(C.str(d2 || d1)) + "</div>";
-    if (order === 2) h += '<p class="answer-note math">f′(x) = ' + mathHTML(C.str(d1)) + "</p>";
-    var ptd = readPoint(el("limA"), "a");
-    var a = ptd.bad ? NaN : ptd.num;
-    if (isFinite(a)){
-      var s1 = safeEval(node, a), s2 = safeEval(d1, a);
-      if (isFinite(s1) && isFinite(s2)) {
-        h += '<p class="res">当 x = ' + fmt(a, 6) + " 时，函数值为 <b>" + fmt(s1) + "</b>，切线斜率为 <b>" + fmt(s2) + "</b>。</p>";
-        var factor = a === 0 ? "x" : "(x " + (a < 0 ? "+ " : "− ") + fmt(Math.abs(a),6) + ")";
-        var line = s2 === 0 ? fmt(s1) : (s2 === 1 ? "" : s2 === -1 ? "−" : fmt(s2)) + factor +
-          (s1 === 0 ? "" : (s1 < 0 ? " − " : " + ") + fmt(Math.abs(s1)));
-        h += '<p class="answer-note">切线方程　<span class="math">y = ' + line + "</span></p>";
-        PLOT.overlay = { type: "tangent", a: a, k: s2, y0: s1 };
-        PLOT.label = "x = " + fmt(a, 4) + " 处的切线，斜率 " + fmt(s2);
-      } else h += '<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
+      (order===2?"″":"′")+'(<i>x</i>) '+(formula.includes("…")?"≈":"=")+" </span>"+mathHTML(formula)+"</div>";
+    if(order===2)h+='<p class="answer-note math">f′(x) '+(first.includes("…")?"≈":"=")+" "+mathHTML(first)+"</p>";
+    var ptd=readPoint(el("limA"),"a"),a=ptd.bad?NaN:ptd.num,report="";
+    if(isFinite(a)){
+      var f=C.valueAt(node,ptd.a),d=C.valueAt(d1,ptd.a);
+      if(isFinite(f.value)&&isFinite(d.value)){
+        var x=ptd.exact||fmt(a,10),y=f.exact||fmt(f.value,10),k=d.exact||fmt(d.value,10);
+        function wrap(t){return / [+-] /.test(t)?"("+t+")":t;}
+        var factor=x==="0"?"x":"(x "+(x.startsWith("-")?"+ "+wrap(x.slice(1)):"- "+wrap(x))+")";
+        var slope=k==="1"?"":k==="-1"?"-":wrap(k)+"*";
+        var offset=y==="0"?"":y.startsWith("-")?" - "+wrap(y.slice(1)):" + "+wrap(y);
+        var line=k==="0"?y:slope+factor+offset;
+        var relation=f.exact&&d.exact&&ptd.exact?" = ":" ≈ ";
+        var values="x"+(ptd.exact?" = ":" ≈ ")+x+"，f(x)"+(f.exact?" = ":" ≈ ")+y+"，f′(x)"+(d.exact?" = ":" ≈ ")+k;
+        h+='<p class="res math">'+mathHTML(values)+'</p><p class="answer-note">切线方程　<span class="math">y'+relation+mathHTML(line)+'</span></p>';
+        report="\n"+values+"\n切线方程　y"+relation+line;
+        PLOT.overlay={type:"tangent",a:a,k:d.value,y0:f.value};
+        PLOT.label="x = "+ptd.text+" 处的切线，斜率 "+(d.exact?"":"≈ ")+pretty(k);
+      }else h+='<p class="answer-note">该点的函数值或导数没有有限值，无法绘制斜率有限的切线。</p>';
       plotWindowAround(a);
     } else h += '<p class="answer-note">计算切线还需要一个有限的计算点，例如 0 或 pi/2。</p>';
     show(h);
-    lastReport = "f′(x) = " + C.str(d1) + (d2 ? "\nf″(x) = " + C.str(d2) : "");
+    lastReport="f′(x)"+(first.includes("…")?" ≈ ":" = ")+first+(d2?"\nf″(x)"+(formula.includes("…")?" ≈ ":" = ")+formula:"")+report;
     plotDraw();
   }
 
@@ -540,19 +535,19 @@ __CALC_ENGINE__
     if (ptt.bad || !Number.isFinite(a)) { show('<p class="msgerr">展开点必须是有限数值，例如 0 或 pi/2。</p>'); return; }
     if (!Number.isInteger(order) || order < 1 || order > 12) { show('<p class="msgerr">请输入 1 到 12 之间的整数阶数。</p>'); return; }
     var t;
-    try { t = C.taylor(node, a, order); }
+    try { t = C.taylor(node, ptt.a, order); }
     catch (e){ show('<p class="msgerr">' + (e.message || e) + "</p>"); return; }
-    var h = '<p class="answer-note">在 x = ' + fmt(a, 6) + " 处展开到 " + order + " 阶</p>";
-    h += '<div class="answer-line math">' + mathHTML(t.text) + "</div>";
+    var h = '<p class="answer-note">在 x'+(ptt.exact?" = ":" ≈ ")+escapeCalcText(ptt.text)+" 处展开到 "+order+" 阶"+(t.approximate?"，含近似系数":"")+"</p>";
+    h += '<div class="answer-line math">' + (t.approximate?"≈ ":"")+mathHTML(t.text) + "</div>";
     if (t.terms && t.terms.length){
       var terms = '<ul class="steps">';
       t.terms.forEach(function(term){
-        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − " + fmt(a) + ")" : "x") + sup(term.power) + " 项") + "系数 <b>" + escapeCalcText(term.coefText) + "</b></li>";
+        terms += "<li>" + (term.power === 0 ? "常数项" : (a ? "(x − (" + escapeCalcText(ptt.text) + "))" : "x") + sup(term.power) + " 项") + "系数 <b>" + (term.approximate?"≈ ":"")+mathHTML(term.coefText) + "</b></li>";
       });
       h += breakdown("逐项系数",terms + "</ul>",t.terms.length);
     }
     show(h);
-    lastReport = "泰勒展开：" + t.text;
+    lastReport = "泰勒展开　" + (t.approximate?"≈ ":"")+t.text;
   }
 
   function breakdown(label, body, count){
@@ -824,31 +819,25 @@ __INTEGRAL_UI__
   el("calcBtn").addEventListener("click", runCalc);
 
   /* ---------- 输入框下面的符号面板 ---------- */
-  var SYMS = [
-    { t: "x", v: "x" }, { t: "+", v: "+" }, { t: "−", v: "-" }, { t: "×", v: "*" }, { t: "÷", v: "/" },
-    { t: "^", v: "^" }, { t: "(", v: "(" }, { t: ")", v: ")" }, { t: "x²", v: "^2" },
-    { t: "π", v: "pi" }, { t: "e", v: "e" }, { t: "e^x", v: "e^" },
-    { t: "sin", v: "sin(", fn: true }, { t: "cos", v: "cos(", fn: true }, { t: "tan", v: "tan(", fn: true },
-    { t: "csc", v: "csc(", fn: true }, { t: "sec", v: "sec(", fn: true }, { t: "cot", v: "cot(", fn: true },
-    { t: "arcsin", v: "asin(", fn: true }, { t: "arccos", v: "acos(", fn: true }, { t: "arctan", v: "atan(", fn: true },
-    { t: "ln", v: "ln(", fn: true }, { t: "√", v: "sqrt(", fn: true }, { t: "|x|", v: "abs(", fn: true }
-  ];
+__MATH_SYMBOLS__
   SYMS.forEach(function(s){
     var b = document.createElement("button");
     b.type = "button";
     b.textContent = s.t;
     if (s.fn) b.className = "fn";
+    b.addEventListener("mousedown", function(e){e.preventDefault();});
     b.addEventListener("click", function(){ insertSym(s.v); });
     el("syms").appendChild(b);
   });
+  var activeMathField = "fx";
+  ["fx","limA","intA","intB"].forEach(function(id){
+    var field=el(id);
+    if(field)field.addEventListener("focus",function(){activeMathField=id;});
+  });
   function insertSym(v){
-    var inp = el("fx"), s = inp.selectionStart, e = inp.selectionEnd, val = inp.value;
-    if (typeof s !== "number"){ inp.value = val + v; s = val.length; }
-    else inp.value = val.slice(0, s) + v + val.slice(e);
-    var caret = s + v.length;
-    inp.focus();
-    try { inp.setSelectionRange(caret, caret); } catch (err) {}
-    updateFunction(false);
+    var inp = el(activeMathField);
+    if(!inp||inp.closest("[hidden]"))inp=el("fx");
+    insertMathKey(inp,v);
   }
 
   /* ---------- 例子（按钮上显示好看的写法，点进去插入可解析的原始写法） ---------- */

@@ -1,0 +1,198 @@
+    <div class="study-column plane-board">
+      <section class="card plane-desk" id="drawing" aria-labelledby="planeTitle">
+        <div class="study-head plane-title">
+          <h2 id="planeTitle">平面几何</h2>
+          <div class="segment mini" id="planeModes" role="group" aria-label="作图方式">
+            <button data-workspace="classic" aria-pressed="true">点线作图</button>
+            <button data-workspace="analytic" aria-pressed="false">解析式作图</button>
+          </div>
+          <div id="classicSetup" class="inline-actions">
+            <select id="model" aria-label="选择示例图形">
+              <option value="triangle">三角形</option><option value="rectangle">矩形与对角线</option>
+              <option value="polygon">凹多边形</option><option value="circleLine">直线与圆</option>
+              <option value="circles">两圆相交</option><option value="blank">空白画布</option>
+            </select>
+            <button class="subtle" id="newPlane">新建</button>
+          </div>
+        </div>
+        <div class="plane-tools">
+          <div class="inline-actions" id="analyticTools" hidden>
+            <label><input type="checkbox" id="drawClassic">叠加点线</label>
+            <label><input type="checkbox" id="curveAux" checked>焦点与辅助线</label>
+          </div>
+          <div class="segment mini" id="drawModes" role="group" aria-label="绘图工具">
+            <button data-draw="move" title="拖动顶点或画布"><svg viewBox="0 0 20 20"><path d="M4 2 17 11l-6 1-3 6Z"/></svg>移动</button>
+            <button data-draw="point" title="点击坐标纸添加点"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.5"/><path d="M2 10h3m10 0h3M10 2v3m0 10v3"/></svg>打点</button>
+            <button data-draw="line" title="依次点选或新建顶点"><svg viewBox="0 0 20 20"><path d="M5.6 14.4 14.4 5.6"/><circle cx="4" cy="16" r="2.3"/><circle cx="16" cy="4" r="2.3"/></svg>连线</button>
+            <button data-draw="circle" title="点选圆心和圆上一点"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6"/><path d="M10 10l5-5"/><circle cx="10" cy="10" r="1"/></svg>画圆</button>
+          </div>
+          <div class="inline-actions">
+            <button id="undoPlane" class="subtle" title="撤销 Ctrl + Z" aria-label="撤销"><svg viewBox="0 0 20 20"><path d="m7 4-5 5 5 5M3 9h9q6 0 5 7"/></svg></button>
+            <button id="redoPlane" class="subtle" title="重做 Ctrl + Shift + Z" aria-label="重做"><svg viewBox="0 0 20 20"><path d="m13 4 5 5-5 5M17 9H8q-6 0-5 7"/></svg></button>
+            <button id="fitPlane" class="subtle" title="让图形居中">适应</button>
+          </div>
+        </div>
+        <div class="graph-box">
+          <canvas id="paper" class="cartesian" tabindex="0" aria-label="平面直角坐标系。可以拖动顶点、平移画布或双指缩放，也可在下方输入坐标。"></canvas>
+          <output id="pointerXY" class="math-value"></output>
+          <div class="graph-zoom"><button id="zoomIn" aria-label="放大">＋</button><button id="zoomOut" aria-label="缩小">−</button></div>
+        </div>
+        <div class="graph-foot">
+          <div class="inline-actions">
+            <label><input id="showAxes" type="checkbox" checked>坐标轴</label>
+            <label><input id="showTags" type="checkbox" checked>点名</label>
+            <label id="snapLabel">吸附<select id="snap" aria-label="吸附步长"><option value="1">整数</option><option value=".5" selected>0.5</option><option value=".1">0.1</option><option value="0">自由</option></select></label>
+          </div>
+          <label id="curveToggle" hidden><input id="showCurves" type="checkbox" checked>显示曲线</label>
+          <div class="inline-actions" id="chainActions" hidden>
+            <button id="closeChain" class="subtle">闭合</button>
+            <button id="stopChain" class="subtle">结束</button>
+          </div>
+        </div>
+        <p id="drawHelp" class="hint" role="status"></p>
+        <div id="planeVars" hidden></div>
+        <div id="analyticJumps" class="inline-actions plane-jumps" hidden><button data-jump="curveEditor">添加曲线 ↓</button><button data-jump="curveListPanel">管理曲线 ↓</button></div>
+        <div id="classicJumps" class="inline-actions plane-jumps"><button data-jump="coordinates">输入坐标 ↓</button><button data-jump="planeResults">查看计算 ↓</button></div>
+      </section>
+      <section class="card" id="curveListPanel" hidden>
+        <div class="study-head"><h2>已添加的曲线</h2><span id="curveTotal"></span></div>
+        <div id="curves"></div>
+        <p class="hint" id="curveEmpty">输入函数或选择预设添加图形。每条曲线都可单独编辑或隐藏。</p>
+        <p class="status" id="curveWarnings" role="status"></p>
+        <div id="curveFeatures" hidden>
+          <h3 id="curveEquation" class="math-value"></h3>
+          <div id="curveStats" class="metrics"></div>
+        </div>
+        <div class="inline-actions plane-jumps"><button data-jump="drawing">回到画布 ↑</button><button data-jump="curveEditor">添加曲线</button></div>
+      </section>
+      <section class="card" id="coordinates">
+        <div class="study-head"><h2>点与坐标</h2><span id="objectCount"></span></div>
+        <div class="point-grid table-labels"><span>点</span><span>x</span><span>y</span><span></span></div>
+        <div id="pointRows"></div>
+        <div class="point-grid draft">
+          <span id="draftName"></span><input id="draftX" placeholder="横坐标" aria-label="新点横坐标" maxlength="80" autocomplete="off" spellcheck="false">
+          <input id="draftY" placeholder="纵坐标" aria-label="新点纵坐标" maxlength="80" autocomplete="off" spellcheck="false">
+          <button id="appendPoint" aria-label="添加点" title="添加点">＋</button>
+        </div>
+        <details class="math-keyboard" data-keys="plane"><summary>数学键盘</summary></details>
+        <p class="hint">支持分数、根式和参数，例如 3/2、√(2)、2t + 1。输入字母后，图下会出现滑条。</p>
+        <p class="status" id="pointInfo" role="status"></p>
+        <div class="object-editor">
+          <h3>连接与圆</h3>
+          <div class="edge-form">
+            <select id="objectKind" aria-label="几何对象"><option value="line">线段</option><option value="circle">圆</option></select>
+            <select id="edgeStart" aria-label="起点或圆心"></select>
+            <span id="edgeRelation">至</span>
+            <select id="edgeEnd" aria-label="终点或圆上一点"></select>
+            <button id="appendEdge">添加</button>
+          </div>
+          <div id="objectList"></div>
+          <p class="status" id="edgeInfo" role="status"></p>
+        </div>
+        <div class="inline-actions plane-jumps"><button data-jump="drawing">回到画布 ↑</button><button data-jump="planeResults">查看计算</button></div>
+      </section>
+    </div>
+    <div class="study-column plane-analysis">
+      <section class="card" id="curveEditor" hidden>
+        <div class="study-head"><h2 id="curveEditTitle">添加曲线</h2><button class="subtle" id="forgetEdit" hidden>取消编辑</button></div>
+        <div class="curve-presets" id="curveKinds" role="group" aria-label="解析式与圆锥曲线预设">
+          <button data-curve="formula" aria-pressed="true"><svg viewBox="0 0 48 32"><path d="M3 25C14 25 14 7 24 7S34 25 45 25"/></svg>解析式</button>
+          <button data-curve="circle"><svg viewBox="0 0 48 32"><circle cx="24" cy="16" r="13"/><path class="guide" d="M24 16 33 7"/></svg>圆</button>
+          <button data-curve="ellipse"><svg viewBox="0 0 48 32"><ellipse cx="24" cy="16" rx="19" ry="11"/><path class="guide" d="M5 16H43"/></svg>椭圆</button>
+          <button data-curve="parabola"><svg viewBox="0 0 48 32"><path d="M6 3Q24 55 42 3"/><path class="guide" d="M24 2V30"/></svg>抛物线</button>
+          <button data-curve="hyperbola"><svg viewBox="0 0 48 32"><path d="M7 3Q28 16 7 29M41 3Q20 16 41 29"/><path class="guide" d="M4 3 44 29M4 29 44 3"/></svg>双曲线</button>
+        </div>
+        <div id="expressionForm">
+          <label for="expressions" class="tip-line">函数或曲线方程　每行一条</label>
+          <textarea class="math-input" id="expressions" rows="3" placeholder="y = ax² - 2&#10;x² + y² = 9" spellcheck="false" maxlength="4800" autocomplete="off" autocapitalize="off"></textarea>
+          <details class="math-keyboard" id="keyPanel" data-keys="curve"><summary>数学键盘</summary></details>
+          <p class="hint">可以直接写 x²、sin(x)、x = y² 或 x² + xy + y² = 4。用 a、b、t 等字母表示参数。</p>
+          <div class="presets" id="curveSamples">
+            <button data-formula="y = ax² + bx + c">二次函数</button>
+            <button data-formula="y = a sin(x)">正弦函数</button>
+            <button data-formula="x² + y² = 25&#10;x - y = 1">直线与圆</button>
+          </div>
+        </div>
+        <div id="conicForm" hidden>
+          <label id="axisPrompt"><span id="axisText" class="tip-line">焦点所在轴</span>
+            <select id="curveAxis"></select>
+          </label>
+          <div id="curveFields"></div>
+          <details class="math-keyboard" data-keys="conic"><summary>数学键盘</summary></details>
+          <p class="hint" id="curveTip"></p>
+          <p class="curve-preview math-value" id="curvePreview" aria-live="polite"></p>
+        </div>
+        <div class="control-row"><button id="commitCurve" class="main-action">添加到画布</button></div>
+        <p class="status" id="curveNotice" role="status"></p>
+        <div class="inline-actions plane-jumps"><button data-jump="drawing">回到画布 ↑</button><button data-jump="curveListPanel">管理曲线 ↓</button></div>
+      </section>
+      <section class="card" id="curveOperations" hidden>
+        <div class="study-head"><h2>曲线计算</h2><span>结果会代回原式检验</span></div>
+        <div class="segment mini" id="curveQueries">
+          <button data-query="parameter" aria-pressed="true">已知点求参数</button><button data-query="intersection" aria-pressed="false">两曲线交点</button>
+        </div>
+        <div class="query-inputs">
+          <label>选择曲线<select id="firstCurve"></select></label>
+          <label id="variablePick">求解参数<select id="curveParameter"></select></label>
+          <label id="secondPick" hidden>另一条曲线<select id="secondCurve"></select></label>
+        </div>
+        <div id="parameterData">
+          <label for="knownXY" class="tip-line">已知点坐标　每行一个 x, y</label>
+          <textarea id="knownXY" rows="2" placeholder="1, 3&#10;2, 5" spellcheck="false" autocomplete="off" maxlength="1300"></textarea>
+          <details class="math-keyboard" data-keys="known"><summary>数学键盘</summary></details>
+          <div class="known-point" id="knownFromPlot"><select id="useClassicPoint" aria-label="读取点线作图中的点"></select><button id="addKnown">填入坐标</button></div>
+        </div>
+        <p id="queryHelp" class="hint"></p>
+        <details class="fold" id="curveInterval"><summary>非多项式的数值搜索范围</summary>
+          <div class="query-inputs"><label>下限<input id="searchLo" type="number" value="-10" step="any"></label><label>上限<input id="searchHi" type="number" value="10" step="any"></label></div>
+          <p class="hint">多项式直接消元。其他情况尝试在区间内查找单个参数或函数交点，可能漏解。</p>
+        </details>
+        <div class="control-row"><button class="main-action" id="queryCurve">求参数</button></div>
+        <p id="queryResult" class="status" role="status"></p>
+        <div id="curveAnswers"></div>
+        <div id="curveDefinitions" class="exact-definitions math-value"></div>
+        <details class="steps" id="querySteps" hidden><summary>计算过程</summary><ol class="step-list" id="curveProof"></ol></details>
+      </section>
+      <section class="card" id="planeResults">
+        <div class="study-head"><h2>几何计算</h2><button id="pickPoints" class="subtle" aria-pressed="false">在图上选点</button></div>
+        <select id="planeKind" aria-label="计算内容">
+          <option value="pair">两点距离、中点与直线方程</option>
+          <option value="angle">角与三角函数</option>
+          <option value="lines">两直线关系、夹角与交点</option>
+          <option value="distance">点到直线、垂足与对称点</option>
+          <option value="triangle" selected>三角形与四心</option>
+          <option value="polygon">多边形面积、周长与形心</option>
+          <option value="circle">圆的方程、周长与切线</option>
+          <option value="circum">三点确定圆</option>
+          <option value="circleLine">直线与圆</option>
+          <option value="circles">两圆关系与交点</option>
+        </select>
+        <div id="planeArguments"></div>
+        <p class="status" id="planeError" role="status"></p>
+        <div id="planeAnswer">
+          <div class="plane-summary" aria-live="polite" aria-atomic="true"><h3 class="answer-text" id="planeMain"></h3><p id="planeDetail"></p></div>
+          <div class="segment mini" id="aids" role="group" aria-label="三角形辅助线">
+            <button data-aid="none">无</button><button data-aid="centroid">重心</button><button data-aid="orthocenter">垂心</button><button data-aid="incenter">内心</button><button data-aid="circumcenter">外心</button>
+          </div>
+          <div class="metrics" id="planeStats"></div>
+          <details class="steps" id="planeSteps"><summary>计算过程</summary><ol class="step-list" id="planeProof"></ol></details>
+        </div>
+        <div class="inline-actions plane-jumps"><button data-jump="drawing">回到画布 ↑</button></div>
+      </section>
+      <section class="card" id="constraint" hidden>
+        <div class="study-head"><h2>按条件求参数</h2><span>其他参数保持不变</span></div>
+        <div class="goal-form">
+          <label>求<select id="unknown"></select></label>
+          <label>已知条件<select id="goal"></select></label>
+          <label id="targetLabel">目标值<input id="desired" value="12" maxlength="50"></label>
+        </div>
+        <div id="targetKeys"><details class="math-keyboard" data-keys="desired"><summary>数学键盘</summary></details></div>
+        <div class="goal-form interval">
+          <label>下限<input id="lower" type="number" value="-10" step="any"></label>
+          <label>上限<input id="upper" type="number" value="10" step="any"></label>
+          <button id="findParameter" class="main-action">求解</button>
+        </div>
+        <p id="conditionInfo" class="status" role="status"></p>
+        <div id="conditionRoots" class="inline-actions"></div>
+      </section>
+    </div>

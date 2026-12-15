@@ -1,0 +1,55 @@
+/* 支持调整顺序的入口保留原有点击和页面滚动。 */
+.site [data-sort]:not([data-sort=rows])>:is(a,button),.site [data-grip]{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
+}
+.site [data-sort]:not([data-sort=rows])>:is(a,button) *{pointer-events:none}
+.site [data-sort=cards]>.pick::before{
+  content:"";position:absolute;top:17px;left:17px;width:10px;height:16px;opacity:.42;
+  background:radial-gradient(circle,currentColor 1.2px,transparent 1.45px) 0 0/5px 5px
+}
+.site .sort-note{margin-top:15px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);line-height:1.6}
+.site .sort-note span{display:inline-flex;align-items:center;gap:8px}
+.site .sort-note span::before{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.35px) center/5px 5px}
+.site .sort-reset,.site .study button.sort-reset{
+  font:inherit;font-size:13px;color:var(--ink);line-height:1.5;border:none;background:transparent;cursor:pointer;
+  padding:4px;margin:0;min-height:28px;text-decoration:underline;text-underline-offset:3px
+}
+.site .sort-reset[hidden]{display:none!important}
+.site #toolDirectory .tool-group .sort-reset{float:right;font-size:12px;margin-top:-5px}
+.site .study-head:has(.sort-reset:not([hidden]))>span{display:none}
+.site .study button.sort-reset:not([hidden]){padding:3px 5px}
+.is-sorting,.is-sorting *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.is-sorting{overscroll-behavior:none;scroll-behavior:auto}
+.site [data-sort].sorting>:is(a,button,.eq-row){animation:none!important;transition:none!important}
+.site [data-sort].sorting>.sort-gap{
+  box-shadow:none!important;transform:none!important;background:color-mix(in srgb,var(--ink) 12%,transparent)!important;
+  outline:2px dashed color-mix(in srgb,var(--focus) 65%,transparent);outline-offset:-3px;color:transparent!important
+}
+.site [data-sort]>.sort-gap>*,.site [data-sort]>.sort-gap::before,.site [data-sort]>.sort-gap::after{opacity:0!important}
+.sort-mirror,.sort-message{position:fixed;top:0;left:0;pointer-events:none;z-index:20000}
+.sort-mirror{transform-origin:0 0;will-change:transform;filter:drop-shadow(0 12px 16px #04296440);isolation:isolate}
+.sort-mirror .site{position:relative;transform-origin:0 0}
+.sort-mirror .site :is(.picks,.main-tools,.more-tools){display:block;width:100%;height:100%}
+.sort-mirror .site .pick,.sort-mirror .sort-chip{
+  margin:0;width:100%;height:100%;animation:none!important;transition:none!important;
+  box-shadow:0 0 0 2px var(--focus),0 15px 42px -9px #1739864f;background-color:var(--paper);
+  backdrop-filter:saturate(1.4) blur(28px);-webkit-backdrop-filter:saturate(1.4) blur(28px)
+}
+.sort-mirror .sort-chip{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:5px;font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--sheet);border-radius:var(--control-radius)}
+.sort-mirror .math-row{justify-content:flex-start;padding-left:14px;font:19px Cambria,serif}
+.sort-message{
+  top:auto;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);padding:8px 16px;max-width:90vw;
+  color:var(--btn-fg);background:var(--btn-bg);box-shadow:0 12px 32px -9px #0e29546b;
+  font-size:14px;opacity:0;border-radius:var(--control-radius);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.sort-message.shown{transform:translate(-50%,0);opacity:1}
+@media(max-width:560px){
+ .site [data-sort=cards]>.pick::before{left:9px;top:10px}
+ .site .sort-note{margin-top:10px;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .site :is(.sort-primed,.pick.sort-primed){scale:.974;transition:scale .18s ease,box-shadow .18s}
+ .sort-message{transition:opacity .18s,transform .32s var(--flow)}
+ .site [data-sort=cards]>.pick:hover::before{opacity:.75}
+}
+@media(prefers-reduced-transparency:reduce){.sort-mirror .site .pick,.sort-mirror .sort-chip{backdrop-filter:none;-webkit-backdrop-filter:none}}

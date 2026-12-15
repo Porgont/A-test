@@ -1,0 +1,84 @@
+/* 解析式编辑和点线编辑分开，画布、历史与参数面板共用。 */
+.plane-workspace #planeModes{margin-right:auto}
+.plane-workspace .plane-title{gap:8px 16px}
+.plane-workspace .plane-title h2{white-space:nowrap}
+.plane-workspace #analyticTools,.plane-workspace #analyticTools label,.plane-workspace .known-point{
+  display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer
+}
+.plane-workspace #analyticTools{gap:14px;min-height:40px}
+.plane-workspace #curveKinds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.plane-workspace #curveKinds button{display:flex;flex-direction:column;justify-content:center;padding:9px 3px 7px;font-size:13px;gap:5px;white-space:nowrap}
+.plane-workspace #curveKinds svg{width:43px;height:31px;max-width:100%;stroke-width:2.4}
+.plane-workspace #curveKinds .guide{stroke-width:1.6;stroke-dasharray:3 4;opacity:.65}
+.plane-workspace :is(#expressions,#knownXY){font:19px/1.55 "Cambria Math",Cambria,serif;display:block;resize:vertical;min-height:76px;padding:10px 12px}
+.plane-workspace #curveSamples{margin-top:12px}
+.plane-workspace #curveSamples button{padding:6px 5px}
+.plane-workspace #curveFields,.plane-workspace .query-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.plane-workspace :is(#curveFields,.query-inputs) label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+.plane-workspace #curveFields input{font:18px/1.35 "Cambria Math",Cambria,serif}
+.plane-workspace #curveFields label:last-child:nth-child(odd){grid-column:1/-1}
+.plane-workspace .curve-preview:not(:empty){margin-top:14px;font-size:18px;line-height:1.42;padding:12px 14px;background:color-mix(in srgb,var(--ink) 7%,var(--paper));border-left:3px solid var(--ink);color:var(--ink)}
+.plane-workspace .curve-preview.is-error{color:var(--danger);border-color:var(--danger);font-size:14px;font-family:inherit}
+.plane-workspace #curves{display:grid;gap:8px}
+.plane-workspace .curve-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;border:1px solid var(--line);padding:7px 9px;background:color-mix(in srgb,var(--paper) 60%,transparent)}
+.plane-workspace .curve-entry.selected{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,var(--paper))}
+.plane-workspace .curve-entry button{font-size:13px;min-height:36px;padding:5px 9px}
+.plane-workspace .curve-entry .curve-name,.plane-workspace #curveAnswers button{
+  display:flex;justify-content:flex-start;text-align:left;gap:8px;background:transparent;border-color:transparent;
+  padding:4px;font:17px/1.4 "Cambria Math",Cambria,serif;color:var(--fg);overflow-wrap:anywhere
+}
+.plane-workspace .curve-entry .curve-name i{min-width:24px;text-align:center;line-height:28px;border-bottom:3px solid currentColor;font:600 15px/1.65 "Segoe UI",sans-serif}
+.plane-workspace .curve-entry.muted .curve-name{opacity:.52}
+.plane-workspace #curveFeatures{border-top:1px solid var(--line);margin-top:14px;padding-top:13px}
+.plane-workspace #curveEquation{font-size:19px;font-weight:550;color:var(--ink);margin:0 0 12px}
+.plane-workspace #curveStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plane-workspace #curveStats .metric strong{font-size:17px}
+.plane-workspace #curveOperations .known-point{margin-top:8px}
+.plane-workspace #curveOperations .known-point select{flex:1}
+.plane-workspace #curveAnswers{display:grid;gap:6px;max-height:320px;overflow:auto}
+.plane-workspace #curveAnswers button{border-color:var(--line);background:var(--paper);justify-content:space-between;padding:8px 10px}
+.plane-workspace #curveAnswers button>span:first-child{text-wrap:pretty}
+.plane-workspace #curveAnswers .coordinate{display:inline-block;max-width:100%;overflow-wrap:anywhere;font:inherit;color:inherit}
+.plane-workspace #curveAnswers button>span:last-child{font-family:inherit;font-size:13px;flex:none;color:var(--ink)}
+.plane-workspace #curveAnswers button:hover{border-color:var(--ink)}
+.plane-workspace #curveAnswers:not(:empty){margin-top:11px}
+@media(min-width:851px) and (min-height:570px){
+ .plane-workspace .plane-board{position:sticky;top:min(var(--sticky-top,134px),calc(100dvh - var(--board-height,100dvh) - 12px));align-self:start}
+ .plane-workspace .plane-board:has(#curveListPanel:not([hidden]) .curve-entry:nth-child(2)) #paper{height:clamp(308px,100dvh - 598px,570px)}
+ .plane-workspace #curves{max-height:clamp(168px,28vh,360px);overflow-y:auto;scrollbar-width:thin}
+}
+@media(max-width:1200px){
+ .plane-workspace .plane-title{gap:9px}
+ .plane-workspace #planeModes button{padding-inline:7px}
+ .plane-workspace #curveKinds{gap:4px}
+ .plane-workspace #curveKinds button{padding-inline:0}
+}
+@media(max-width:850px){
+ .plane-workspace #curveEditor{order:1}
+ .plane-workspace #curveListPanel{order:2}
+ .plane-workspace #curveOperations{order:3}
+}
+@media(max-width:560px){
+ .plane-workspace #classicSetup{justify-content:space-between;flex:1 1 100%}
+ .plane-workspace #classicSetup select{flex:1;max-width:none}
+ .plane-workspace #planeModes{margin-right:0}
+ .plane-workspace #analyticTools{gap:10px}
+ .plane-workspace #analyticTools label{font-size:12px;gap:3px}
+ .plane-workspace #analyticTools input{width:14px;height:14px}
+ .plane-workspace #curveKinds svg{width:36px}
+ .plane-workspace .curve-entry{padding:7px;gap:4px}
+ .plane-workspace .curve-entry button{padding:4px 6px;font-size:12px}
+ .plane-workspace .curve-entry .curve-name{font-size:15px}
+ .plane-workspace .curve-entry .curve-name i{min-width:18px}
+ .plane-workspace .curve-entry .curve-name{gap:5px}
+}
+@media(max-width:430px){
+ .plane-workspace .curve-entry{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .plane-workspace .curve-entry .curve-name{grid-column:1/-1;font-size:17px}
+ .plane-workspace #planeModes{max-width:70%}
+ .plane-workspace #planeModes button{font-size:13px;padding-inline:7px}
+}
+@media(max-width:360px){
+ .plane-workspace #planeModes button{font-size:12px;padding-inline:5px}
+ .plane-workspace #curveKinds button{font-size:12px}
+}

@@ -17,7 +17,8 @@ function finish(){
   process.exitCode=failed?1:0;
 }
 
-const code=read("src/geometry-core.js"),page=read("space.html");
+const modules=["study-math","equation-roots","geo-values","geometry-core"];
+const code=modules.map(n=>read("src/"+n+".js")).join("\n"),page=read("space.html");
 const M=new Function(code+"\nreturn SpaceMath;")();
 const {analyze:calc,parse,solve}=M;
 const O=[0,0,0],X=[1,0,0],Y=[0,1,0],Z=[0,0,1],XY=[1,1,0],XZ=[1,0,1],YZ=[0,1,1],Q=[1,1,1];
@@ -26,7 +27,7 @@ function parameter(mode,rows,goal,x,lo=-10,hi=10){
   return solve(mode,rows.map(p=>p.map(parse)),{t:3,k:2},"t",goal,x,lo,hi);
 }
 test("页面内联计算、图形和交互代码",()=>{
-  for(const file of ["geometry-core","geometry-view","geometry"])assert(page.includes(read("src/"+file+".js").trimEnd()));
+  for(const file of [...modules,"geometry-view","geometry"])assert(page.includes(read("src/"+file+".js").trimEnd()));
   for(const tag of ["spacePlot","pointRows","buildKind","spaceSteps","paramSliders","solveButton"])assert(page.includes('id="'+tag+'"'));
   new Function(page.split("<script>")[1].split("</script>")[0]);
 });

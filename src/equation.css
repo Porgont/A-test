@@ -1,0 +1,34 @@
+.equation-workspace #equationExamples{grid-template-columns:repeat(4,minmax(0,1fr))}
+.equation-workspace #equationExamples button{padding-inline:4px}
+.equation-workspace #equationExamples button:last-child{grid-column:span 2}
+@media(max-width:430px){
+ .equation-workspace #equationExamples{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .equation-workspace #equationExamples button:last-child{grid-column:span 3}
+}
+.equation-workspace .eq-row{display:grid;grid-template-columns:39px minmax(0,1fr) 36px;align-items:stretch;gap:7px;position:relative}
+.equation-workspace .eq-row+.eq-row{margin-top:9px}
+.equation-workspace .eq-row button{padding:3px 4px}
+.equation-workspace .eq-remove{font-size:21px;color:var(--muted);background:transparent;border-color:transparent}
+.equation-workspace button.eq-number{font:580 14px/1 "Segoe UI",sans-serif;gap:4px;background:transparent;border-color:transparent;color:var(--muted);cursor:grab;touch-action:none}
+.equation-workspace button.eq-number::before{content:"";height:16px;width:7px;flex:none;background:radial-gradient(circle,currentColor 1.15px,transparent 1.4px) 0 0/4px 5px;opacity:.72}
+.equation-workspace #addEquation{width:100%;margin-top:11px;border-style:dashed;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.equation-workspace #addEquation:disabled{opacity:.54}
+.equation-workspace #equationMain{font-size:21px}
+.equation-workspace .eq-root{display:flex;gap:6px 15px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:10px;border-left:3px solid var(--ink);padding:12px 14px;background:color-mix(in srgb,var(--ink) 7%,var(--paper))}
+.equation-workspace .eq-root .math-value{font-size:21px;flex:1 1 auto;line-height:1.4;white-space:pre-wrap;color:var(--fg);font-weight:610;overflow-wrap:anywhere}
+.equation-workspace .eq-root .subdued{font-size:12px;white-space:nowrap}
+.equation-workspace .eq-root.rounded{border-left-color:var(--muted)}
+.equation-workspace #equationPoints{max-height:440px;overflow:auto}
+.equation-workspace #equationNote:empty{margin:0}
+.equation-workspace #plotCoordinate{font-family:"Cambria Math","Segoe UI",sans-serif}
+.equation-workspace #plotLegend{font-size:12px}
+.equation-workspace .eq-row .math-input{font-size:19px}
+@media(max-width:850px){
+ .equation-workspace #equationResults{scroll-margin-top:12px}
+ .equation-workspace .eq-row{grid-template-columns:35px minmax(0,1fr) 30px;gap:4px}
+ .equation-workspace .eq-row .math-input{font-size:17px;padding-inline:8px}
+ .equation-workspace .eq-root .math-value{font-size:19px}
+}
+@media(max-width:390px){
+ .equation-workspace #equationKeys{display:grid;grid-template-columns:repeat(4,1fr)}
+}

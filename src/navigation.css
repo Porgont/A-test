@@ -3,6 +3,7 @@
   grid-template-columns:max-content minmax(0,1fr) max-content max-content;
   gap:0 clamp(8px,1.2vw,20px);
 }
+
 /* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
 .site .masthead nav.tabs{z-index:auto}
 .site .masthead #nav{--tabs:9}
@@ -17,18 +18,61 @@
 .site .masthead .appearance{margin-left:1px;z-index:3}
 .site .masthead .appearance summary{gap:7px;padding-inline:0}
 .site .masthead #nav>.on{font-weight:680}
-.site .math-nav{
-  --tabs:9;
-  grid-column:1/-1;
-  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
-  margin:0;align-items:center;min-height:46px;
+.site .masthead .math-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);min-height:44px;
+  padding:0;margin:0;font-size:14px;
 }
-.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
-.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
-.site .math-nav>.on::after{
-  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+.site .math-trail{display:flex;align-items:center;gap:10px;color:var(--bar-fg);white-space:nowrap}
+.site .math-trail>a,.site .math-tools .math-options>a{color:inherit;text-decoration:none}
+.site .math-trail>strong,.site .math-trail>a:hover{color:var(--bar-active)}
+.site .math-trail>span{opacity:.55}
+.site .masthead details.math-tools{position:static;align-self:center;color:var(--bar-active);margin:0;overflow:visible;min-width:0;border:none;background:transparent;padding:0}
+.site .masthead .math-tools>summary{display:flex;align-items:center;gap:7px;font:inherit;font-size:14px;min-height:42px;padding:0 3px 0 8px;white-space:nowrap;color:inherit}
+.site .masthead .math-tools>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .math-tools .math-count{font:600 12px/1.55 "Segoe UI",sans-serif;background:color-mix(in srgb,currentColor 9%,transparent);padding-inline:5px;min-width:22px;text-align:center}
+.site .masthead .math-tools:not([open])>.math-options,.site .math-tools:not([open]) .collapse-label,.site .math-tools[open] .expand-label{display:none}
+.site .masthead .math-options{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:5;padding:16px;gap:6px;max-height:calc(100vh - 176px);max-height:min(480px,calc(100dvh - 176px));
+  background:var(--menu);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:auto;overscroll-behavior:contain;-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 8px 18px -7px #101a3030,0 28px 52px -21px #0a245b55
 }
-.site .math-nav .short{display:none}
+.site .masthead .math-options>:is(a,.on){
+  display:flex;align-items:center;min-height:55px;padding:9px 15px;font-size:15px;gap:11px;
+  color:var(--fg);font-weight:540;position:relative;border-radius:var(--control-radius);border:1px solid transparent;
+}
+.site .math-options .math-mark{display:grid;place-items:center;order:-1;width:31px;color:var(--ink);font:italic 600 17px/1 Cambria,serif}
+.site .math-mark .tool-icon{width:22px;height:22px}
+.site .math-options .tag{display:none}
+.site .masthead .math-options>.on,.site .masthead .math-options>a:is(:hover,:focus-visible),.site .math-tools>summary:hover{
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)
+}
+.site .masthead .math-options>.on{border-color:var(--edge);font-weight:650}
+.site .masthead .math-options>.on::before{content:"";position:absolute;inset:15% auto 15% 0;width:3px;background:var(--ink)}
+@media(max-width:920px){
+  .site .masthead .math-options{grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(100dvh - 195px)}
+}
+@media(max-width:620px){
+  .site .masthead .math-nav{font-size:13px;gap:4px;min-height:40px}
+  .site .math-trail{gap:6px}
+  .site .masthead .math-tools>summary{font-size:13px;padding-left:5px;min-height:40px;gap:5px}
+  .site .masthead .math-options{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:3px}
+  .site .masthead .math-options>:is(a,.on){padding:7px;min-height:46px;gap:5px;font-size:14px}
+  .site .math-options .math-mark{width:28px;font-size:15px}
+}
+@media(max-width:369px){
+  .site .math-tools .math-count{display:none}
+  .site .masthead .math-nav,.site .masthead .math-tools>summary{font-size:12px}
+}
+@media(max-height:490px){
+  .site .masthead .math-options{max-height:calc(100dvh - 165px);padding:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
+  .site .math-tools>summary::after{transition:transform .24s var(--flow)}
+}
 .site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
 .site .catalog>summary{
@@ -124,7 +168,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
   .site .masthead .appearance .swatch{display:block}
   .site .math-nav{grid-row:3;min-height:42px}
-  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
   .site .site-brand h1{font-size:18px}
   .site .site-brand h1 .brand-root{font-size:16px}
   .site .site-brand .brand-section{display:inline}
@@ -134,6 +177,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .wrap.site:has(#mathNav){--sticky-top:155px}
 }
 @media(max-width:620px){
+
   .site .masthead{gap:0 8px;padding:5px 10px 0}
   .site .masthead .site-brand{gap:8px}
   .site .site-brand h1{font-size:17px}
@@ -141,10 +185,8 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1:has(.brand-root){line-height:1.1}
   .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
   .site .masthead .appearance .swatch{display:none}
-  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
-  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
-  .site .math-nav .short{display:inline}
-  .site .math-nav .long{display:none}
+  .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
   .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
   .site .catalog>summary svg{width:15px;height:15px}
   .site .catalog-panel{padding:12px;gap:12px}
@@ -171,7 +213,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1{font-size:14px}
   .site .masthead .site-brand{gap:5px}
   .site .site-brand .logo{width:25px;height:25px;font-size:18px}
-  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
   .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
   .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
   .site .masthead .appearance #skinName{display:none}
@@ -191,7 +233,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
   .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
   .site.capturing-nav .math-nav{view-transition-name:math-bar}
-  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
   ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
   ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
   .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}

@@ -1,4 +1,4 @@
-// 首页、空间几何与七个日常工具的静态页面构建器。不会访问原站目录。
+// 首页、几何、方程、数列与七个日常工具的静态页面构建器。不会访问原站目录。
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {join} from "node:path";
@@ -45,7 +45,7 @@ function surface(){
 }
 function portal(){
   const descriptions={
-    calculator:"矩阵、空间几何、微积分、图像与概率",
+    calculator:"方程、数列、几何、矩阵与微积分等 11 项",
     image:"批量缩放、压缩、透明背景转白底",
     video:"查看参数、裁切画面、调整码率与转码",
     convert:"音频提取、PDF 转 Word 等 8 项转换",
@@ -72,22 +72,33 @@ function localWrappers(){
     writeFileSync(join(dir,path.split("/").pop()+".js"),'ToolAssets.register("'+key+'","'+content+'");\n');
   }
 }
+const studies={
+  equation:{engine:["study-math","equation-roots","equation-core"],scripts:["study-ui","study-plot","equation"]},
+  sequence:{engine:["study-math","sequence-core"],scripts:["study-ui","sequence"]},
+  plane:{engine:["study-math","equation-roots","equation-core","geo-values","plane-curves"],scripts:[
+    "geometry-core","plane-core","study-ui","study-plot","plane-curve-view","plane-curve-panel","plane"]}
+};
+function code(list){
+  const text=list.map(name=>read(name+".js")).join("\n");
+  if(/<\/script\b/i.test(text))throw Error("脚本边界冲突 "+list);
+  return text;
+}
 export function buildTools(ver){
   const home=read("home.html");
   const themes=home.split("<style>")[1].split(".skins{flex-wrap:")[0];
   const controls=home.split("<script>")[1].split("__SITE_MOTION__")[0];
   if(!themes.includes("__BLUE_THEME__")||!controls.includes("applySkin"))throw Error("主题模板不完整");
-  for(const id of ["index",...utilities,"space"]){
-    const portalPage=id==="index",space=id==="space";
+  for(const id of ["index",...utilities,"space",...Object.keys(studies)]){
+    const portalPage=id==="index",space=id==="space",study=studies[id];
     const values={
       DOC_TITLE:portalPage?brand:registry[id][1]+" · "+brand,
-      PAGE_CLASSES:portalPage?"portal-page":space?"space-page":"utility-page "+id+"-page",
-      MAIN_CLASS:portalPage?"portal":space?"space-workspace":menu[id]?"utility tabbed":"utility",
+      PAGE_CLASSES:study?"study-page "+id+"-page":portalPage?"portal-page":space?"space-page":"utility-page "+id+"-page",
+      MAIN_CLASS:study?"study "+id+"-workspace":portalPage?"portal":space?"space-workspace":menu[id]?"utility tabbed":"utility",
       BASE_THEMES:themes,THEME:controls,VERSION:ver.version,UPDATED:ver.updated,
-      CONTENT:portalPage?portal():space?read("geometry.html"):utilityContent(id),
-      FOOTNOTE:portalPage?"计算和文件处理均在本机完成。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。",
-      LIBRARIES:(libraries[id]||[]).map(f=>'<script src="assets/vendor/'+f+'"></script>').join("\n"),
-      FUNCTIONS:portalPage?"":space?["geometry-core.js","geometry-view.js","geometry.js"].map(read).join("\n"):
+      CONTENT:study?read(id+".html"):portalPage?portal():space?read("geometry.html"):utilityContent(id),
+      FOOTNOTE:study?"计算在本机完成，不上传计算内容。":portalPage?"计算和文件处理均在本机完成。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。",
+      LIBRARIES:study?.engine?'<script id="'+(id==="sequence"?"series":id==="plane"?"curve":"equation")+'Engine">\n'+code(study.engine)+'\n</script>':(libraries[id]||[]).map(f=>'<script src="assets/vendor/'+f+'"></script>').join("\n"),
+      FUNCTIONS:study?code(study.scripts):portalPage?"":space?code(["study-math","equation-roots","geo-values","geometry-core","geometry-view","geometry"]):
         [...bundles[id].map(f=>read("utility/"+f+".js")),read("utility/controls.js")].join("\n")
     };
     if(/<\/script\b/i.test(values.FUNCTIONS))throw Error("脚本边界冲突 "+id);
@@ -97,5 +108,5 @@ export function buildTools(ver){
     writeFileSync(join(root,route(id)),html);
   }
   localWrappers();
-  console.log("wrote toolbox, space and "+utilities.length+" utilities");
+  console.log("wrote toolbox, calculators and "+utilities.length+" utilities");
 }

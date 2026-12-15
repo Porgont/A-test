@@ -14,18 +14,18 @@
 .tile-icon{display:grid;place-items:center;color:var(--ink);position:relative;isolation:isolate}
 .tile-icon>.tool-icon{width:36px;height:36px;stroke-width:1.6}
 .tile-icon::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 41%,transparent),transparent);filter:blur(16px)}
-.site .tile-calculator{grid-row:span 2;min-height:100%;gap:12px}
-.tile-calculator .tile-copy strong{font-size:clamp(27px,2.2vw,36px)}
-.tile-calculator .tile-icon{z-index:1}
-.tile-calculator .mesh{width:100%;height:clamp(146px,24vh,245px);display:block;overflow:visible;filter:drop-shadow(0 15px 22px #082a8040)}
-:root[data-skin=ark] .portal .tile-calculator{
+.site .main-tools>.portal-item:first-child{grid-row:span 2;min-height:100%;gap:12px}
+.main-tools>.portal-item:first-child .tile-copy strong{font-size:clamp(27px,2.2vw,36px)}
+.main-tools>.portal-item:first-child .tile-icon{z-index:1}
+.main-tools>.portal-item:first-child .mesh{width:100%;height:clamp(146px,24vh,245px);display:block;overflow:visible;filter:drop-shadow(0 15px 22px #082a8040)}
+:root[data-skin=ark] .portal .main-tools>.portal-item:first-child{
   color:white;--muted:#e1efff;--ink:white;
   background:radial-gradient(ellipse 58% 95% at 96% 20%,#88e0ff8c,transparent),
     radial-gradient(ellipse 92% 84% at 0 104%,#1633a9d6,transparent),
     linear-gradient(127deg,#193bbbea,#2a77efed 67%,#4478efde);
   border-color:#91c4ff;box-shadow:inset 0 1px #d3faff73,0 15px 38px -18px #1649c675;
 }
-:root[data-skin=ark] .tile-calculator::before{
+:root[data-skin=ark] .main-tools>.portal-item:first-child::before{
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,#ffffff12 1px,transparent 1px),linear-gradient(0deg,#ffffff12 1px,transparent 1px);
   background-size:32px 32px;mask-image:linear-gradient(to bottom,transparent,#000 32%,#000 52%,transparent)
@@ -44,25 +44,25 @@
 @media(max-width:850px){
   .portal :is(.main-tools,.more-tools){grid-template-columns:repeat(2,minmax(0,1fr))}
   .site .portal-item{gap:16px;min-height:152px}
-  .site .tile-calculator{display:grid;grid-column:1/-1;grid-template-columns:1fr 1.1fr;grid-row:auto;align-items:center;gap:8px;min-height:175px}
-  .tile-calculator .mesh{height:155px;grid-area:1/2/3/3}
-  .tile-calculator .tile-icon{justify-self:start}
-  .tile-calculator .tile-copy{grid-area:2/1}
-  .site .tile-manifest{grid-column:1/-1;flex-direction:row;justify-content:flex-start;min-height:0;align-items:center}
+  .site .main-tools>.portal-item:first-child{display:grid;grid-column:1/-1;grid-template-columns:1fr 1.1fr;grid-row:auto;align-items:center;gap:8px;min-height:175px}
+  .main-tools>.portal-item:first-child .mesh{height:155px;grid-area:1/2/3/3}
+  .main-tools>.portal-item:first-child .tile-icon{justify-self:start}
+  .main-tools>.portal-item:first-child .tile-copy{grid-area:2/1}
+  .site .more-tools>.portal-item:last-child{grid-column:1/-1;flex-direction:row;justify-content:flex-start;min-height:0;align-items:center}
 }
 @media(max-width:560px){
   .site.portal-page .site-brand h1{font-size:17px}
   .site .portal-item{padding:16px 13px;min-height:145px}
-  .site .tile-calculator{min-height:172px;padding:18px}
-  .tile-calculator .mesh{height:134px;min-width:0;width:106%;margin-left:-3%}
+  .site .main-tools>.portal-item:first-child{min-height:172px;padding:18px}
+  .main-tools>.portal-item:first-child .mesh{height:134px;min-width:0;width:106%;margin-left:-3%}
   .portal-item .jump{top:12px;right:12px}
   .portal-item .jump .tool-icon{width:16px;height:16px}
   .tile-icon>.tool-icon{width:28px;height:28px}
   .tile-copy{gap:6px}
   .tile-copy strong{font-size:17px}
-  .tile-calculator .tile-copy strong{font-size:20px}
+  .main-tools>.portal-item:first-child .tile-copy strong{font-size:20px}
   .tile-copy span{font-size:12px}
-  .site .tile-manifest{min-height:95px}
+  .site .more-tools>.portal-item:last-child{min-height:95px}
 }
 @media(max-width:374px){
   .site.portal-page .site-brand h1{font-size:15px}
@@ -70,7 +70,7 @@
   .portal-item .jump{right:8px;top:8px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .site .portal-item,.portal-item .jump,.tile-icon,.tile-calculator .mesh{transition:transform .38s var(--flow),background-color .22s,border-color .22s,box-shadow .36s var(--flow)}
+  .site .portal-item,.portal-item .jump,.tile-icon,.main-tools>.portal-item:first-child .mesh{transition:transform .38s var(--flow),background-color .22s,border-color .22s,box-shadow .36s var(--flow)}
   @keyframes draw-wave{from{transform:translateY(18px) scale(.93);opacity:0}}
   .portal-page:not(.is-navigation) .mesh{animation:draw-wave .65s .14s var(--flow) backwards}
 }
@@ -78,9 +78,19 @@
   .portal .portal-item:is(:hover,:focus-visible){transform:translateY(-4px);box-shadow:inset 0 1px #ffffff5c,0 20px 42px -20px #244aaa61;border-color:var(--edge)}
   .portal-item:is(:hover,:focus-visible) .tile-icon{transform:translateY(-1px) scale(1.1)}
   .portal-item:is(:hover,:focus-visible) .jump{transform:translate(3px,-3px)}
-  .tile-calculator:is(:hover,:focus-visible) .mesh{transform:scale(1.055) translateY(-4px)}
+  .main-tools>.portal-item:first-child:is(:hover,:focus-visible) .mesh{transform:scale(1.055) translateY(-4px)}
   .portal .portal-item:active{transform:scale(.987)}
 }
 @media(prefers-reduced-transparency:reduce){
-  :root[data-skin=ark] .portal .tile-calculator{background:#1b49c2}
+  :root[data-skin=ark] .portal .main-tools>.portal-item:first-child{background:#1b49c2}
+}
+
+/* 主位跟随顺序。原图留在计算器卡片上，缩小到普通位时收起。 */
+.portal-item .mesh{display:none}
+.portal .main-tools>.portal-item:first-child:not(.tile-calculator) .tile-icon{flex:1;display:grid;place-items:center;align-self:center}
+.portal .main-tools>.portal-item:first-child:not(.tile-calculator) .tile-icon svg{width:clamp(68px,9vw,134px);height:auto;stroke-width:1.15}
+.portal .main-tools>.portal-item:first-child:not(.tile-calculator)::after{content:"";position:absolute;width:75%;aspect-ratio:1;top:-22%;right:-12%;background:radial-gradient(ellipse,#8ddfff5c,transparent 69%);filter:blur(22px);pointer-events:none}
+@media(max-width:850px){
+ .portal .main-tools>.portal-item:first-child:not(.tile-calculator) .tile-copy{grid-area:1/1/3/2}
+ .portal .main-tools>.portal-item:first-child:not(.tile-calculator) .tile-icon{grid-area:1/2/3/3;justify-self:center}
 }

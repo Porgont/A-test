@@ -551,6 +551,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   grid-template-columns:max-content minmax(0,1fr) max-content max-content;
   gap:0 clamp(8px,1.2vw,20px);
 }
+
 /* 旧版吸顶标签带有 z-index，放入页头网格后需让出两个浮层。 */
 .site .masthead nav.tabs{z-index:auto}
 .site .masthead #nav{--tabs:9}
@@ -565,18 +566,61 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .masthead .appearance{margin-left:1px;z-index:3}
 .site .masthead .appearance summary{gap:7px;padding-inline:0}
 .site .masthead #nav>.on{font-weight:680}
-.site .math-nav{
-  --tabs:9;
-  grid-column:1/-1;
-  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);
-  margin:0;align-items:center;min-height:46px;
+.site .masthead .math-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
+  border-top:1px solid color-mix(in srgb,var(--bar-fg) 14%,transparent);min-height:44px;
+  padding:0;margin:0;font-size:14px;
 }
-.site .math-nav>:is(a,.on){color:var(--bar-fg);min-height:45px;font-size:14px;letter-spacing:0}
-.site .math-nav>.on{font-weight:660;color:var(--bar-active)}
-.site .math-nav>.on::after{
-  content:"";position:absolute;inset:auto 23% 0;height:2px;background:currentColor;
+.site .math-trail{display:flex;align-items:center;gap:10px;color:var(--bar-fg);white-space:nowrap}
+.site .math-trail>a,.site .math-tools .math-options>a{color:inherit;text-decoration:none}
+.site .math-trail>strong,.site .math-trail>a:hover{color:var(--bar-active)}
+.site .math-trail>span{opacity:.55}
+.site .masthead details.math-tools{position:static;align-self:center;color:var(--bar-active);margin:0;overflow:visible;min-width:0;border:none;background:transparent;padding:0}
+.site .masthead .math-tools>summary{display:flex;align-items:center;gap:7px;font:inherit;font-size:14px;min-height:42px;padding:0 3px 0 8px;white-space:nowrap;color:inherit}
+.site .masthead .math-tools>summary::after{margin:0 2px 3px;width:6px;height:6px}
+.site .math-tools .math-count{font:600 12px/1.55 "Segoe UI",sans-serif;background:color-mix(in srgb,currentColor 9%,transparent);padding-inline:5px;min-width:22px;text-align:center}
+.site .masthead .math-tools:not([open])>.math-options,.site .math-tools:not([open]) .collapse-label,.site .math-tools[open] .expand-label{display:none}
+.site .masthead .math-options{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:absolute;top:calc(100% + 8px);
+  inset-inline:0;z-index:5;padding:16px;gap:6px;max-height:calc(100vh - 176px);max-height:min(480px,calc(100dvh - 176px));
+  background:var(--menu);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:auto;overscroll-behavior:contain;-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  box-shadow:0 8px 18px -7px #101a3030,0 28px 52px -21px #0a245b55
 }
-.site .math-nav .short{display:none}
+.site .masthead .math-options>:is(a,.on){
+  display:flex;align-items:center;min-height:55px;padding:9px 15px;font-size:15px;gap:11px;
+  color:var(--fg);font-weight:540;position:relative;border-radius:var(--control-radius);border:1px solid transparent;
+}
+.site .math-options .math-mark{display:grid;place-items:center;order:-1;width:31px;color:var(--ink);font:italic 600 17px/1 Cambria,serif}
+.site .math-mark .tool-icon{width:22px;height:22px}
+.site .math-options .tag{display:none}
+.site .masthead .math-options>.on,.site .masthead .math-options>a:is(:hover,:focus-visible),.site .math-tools>summary:hover{
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)
+}
+.site .masthead .math-options>.on{border-color:var(--edge);font-weight:650}
+.site .masthead .math-options>.on::before{content:"";position:absolute;inset:15% auto 15% 0;width:3px;background:var(--ink)}
+@media(max-width:920px){
+  .site .masthead .math-options{grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(100dvh - 195px)}
+}
+@media(max-width:620px){
+  .site .masthead .math-nav{font-size:13px;gap:4px;min-height:40px}
+  .site .math-trail{gap:6px}
+  .site .masthead .math-tools>summary{font-size:13px;padding-left:5px;min-height:40px;gap:5px}
+  .site .masthead .math-options{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px;gap:3px}
+  .site .masthead .math-options>:is(a,.on){padding:7px;min-height:46px;gap:5px;font-size:14px}
+  .site .math-options .math-mark{width:28px;font-size:15px}
+}
+@media(max-width:369px){
+  .site .math-tools .math-count{display:none}
+  .site .masthead .math-nav,.site .masthead .math-tools>summary{font-size:12px}
+}
+@media(max-height:490px){
+  .site .masthead .math-options{max-height:calc(100dvh - 165px);padding:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
+  .site .math-tools>summary::after{transition:transform .24s var(--flow)}
+}
 .site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
 .site .catalog>summary{
@@ -672,7 +716,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
   .site .masthead .appearance .swatch{display:block}
   .site .math-nav{grid-row:3;min-height:42px}
-  .site .math-nav>:is(a,.on){min-height:41px;font-size:13px}
   .site .site-brand h1{font-size:18px}
   .site .site-brand h1 .brand-root{font-size:16px}
   .site .site-brand .brand-section{display:inline}
@@ -682,6 +725,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .wrap.site:has(#mathNav){--sticky-top:155px}
 }
 @media(max-width:620px){
+
   .site .masthead{gap:0 8px;padding:5px 10px 0}
   .site .masthead .site-brand{gap:8px}
   .site .site-brand h1{font-size:17px}
@@ -689,10 +733,8 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1:has(.brand-root){line-height:1.1}
   .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
   .site .masthead .appearance .swatch{display:none}
-  .site .masthead #nav,.site .masthead #mathNav{width:calc(100% + 10px);margin-inline:-5px}
-  .site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:13px}
-  .site .math-nav .short{display:inline}
-  .site .math-nav .long{display:none}
+  .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
+  .site .masthead #nav>:is(a,.on){font-size:13px}
   .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
   .site .catalog>summary svg{width:15px;height:15px}
   .site .catalog-panel{padding:12px;gap:12px}
@@ -719,7 +761,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1{font-size:14px}
   .site .masthead .site-brand{gap:5px}
   .site .site-brand .logo{width:25px;height:25px;font-size:18px}
-  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on),.site .math-nav>:is(a,.on){font-size:12px}
+  .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
   .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
   .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
   .site .masthead .appearance #skinName{display:none}
@@ -739,12 +781,66 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .catalog[open] .tool-group:nth-child(3){animation-delay:72ms}
   .site .catalog[open] .tool-group:nth-child(4){animation-delay:98ms}
   .site.capturing-nav .math-nav{view-transition-name:math-bar}
-  .site.capturing-nav .math-nav .on::after{view-transition-name:math-marker}
   ::view-transition-group(math-marker),::view-transition-group(math-bar){animation-duration:.3s;animation-timing-function:var(--flow)}
   ::view-transition-new(math-bar):only-child{animation:subnav-appear .32s var(--flow) both}
   .site .catalog>summary svg,.site #toolDirectory a>.tool-icon{transition:transform .26s var(--flow),opacity .2s ease}
   .site .catalog[open]>summary svg{transform:rotate(90deg)}
 }
+/* 支持调整顺序的入口保留原有点击和页面滚动。 */
+.site [data-sort]:not([data-sort=rows])>:is(a,button),.site [data-grip]{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
+}
+.site [data-sort]:not([data-sort=rows])>:is(a,button) *{pointer-events:none}
+.site [data-sort=cards]>.pick::before{
+  content:"";position:absolute;top:17px;left:17px;width:10px;height:16px;opacity:.42;
+  background:radial-gradient(circle,currentColor 1.2px,transparent 1.45px) 0 0/5px 5px
+}
+.site .sort-note{margin-top:15px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);line-height:1.6}
+.site .sort-note span{display:inline-flex;align-items:center;gap:8px}
+.site .sort-note span::before{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.35px) center/5px 5px}
+.site .sort-reset,.site .study button.sort-reset{
+  font:inherit;font-size:13px;color:var(--ink);line-height:1.5;border:none;background:transparent;cursor:pointer;
+  padding:4px;margin:0;min-height:28px;text-decoration:underline;text-underline-offset:3px
+}
+.site .sort-reset[hidden]{display:none!important}
+.site #toolDirectory .tool-group .sort-reset{float:right;font-size:12px;margin-top:-5px}
+.site .study-head:has(.sort-reset:not([hidden]))>span{display:none}
+.site .study button.sort-reset:not([hidden]){padding:3px 5px}
+.is-sorting,.is-sorting *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.is-sorting{overscroll-behavior:none;scroll-behavior:auto}
+.site [data-sort].sorting>:is(a,button,.eq-row){animation:none!important;transition:none!important}
+.site [data-sort].sorting>.sort-gap{
+  box-shadow:none!important;transform:none!important;background:color-mix(in srgb,var(--ink) 12%,transparent)!important;
+  outline:2px dashed color-mix(in srgb,var(--focus) 65%,transparent);outline-offset:-3px;color:transparent!important
+}
+.site [data-sort]>.sort-gap>*,.site [data-sort]>.sort-gap::before,.site [data-sort]>.sort-gap::after{opacity:0!important}
+.sort-mirror,.sort-message{position:fixed;top:0;left:0;pointer-events:none;z-index:20000}
+.sort-mirror{transform-origin:0 0;will-change:transform;filter:drop-shadow(0 12px 16px #04296440);isolation:isolate}
+.sort-mirror .site{position:relative;transform-origin:0 0}
+.sort-mirror .site :is(.picks,.main-tools,.more-tools){display:block;width:100%;height:100%}
+.sort-mirror .site .pick,.sort-mirror .sort-chip{
+  margin:0;width:100%;height:100%;animation:none!important;transition:none!important;
+  box-shadow:0 0 0 2px var(--focus),0 15px 42px -9px #1739864f;background-color:var(--paper);
+  backdrop-filter:saturate(1.4) blur(28px);-webkit-backdrop-filter:saturate(1.4) blur(28px)
+}
+.sort-mirror .sort-chip{display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:5px;font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--sheet);border-radius:var(--control-radius)}
+.sort-mirror .math-row{justify-content:flex-start;padding-left:14px;font:19px Cambria,serif}
+.sort-message{
+  top:auto;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,8px);padding:8px 16px;max-width:90vw;
+  color:var(--btn-fg);background:var(--btn-bg);box-shadow:0 12px 32px -9px #0e29546b;
+  font-size:14px;opacity:0;border-radius:var(--control-radius);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.sort-message.shown{transform:translate(-50%,0);opacity:1}
+@media(max-width:560px){
+ .site [data-sort=cards]>.pick::before{left:9px;top:10px}
+ .site .sort-note{margin-top:10px;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .site :is(.sort-primed,.pick.sort-primed){scale:.974;transition:scale .18s ease,box-shadow .18s}
+ .sort-message{transition:opacity .18s,transform .32s var(--flow)}
+ .site [data-sort=cards]>.pick:hover::before{opacity:.75}
+}
+@media(prefers-reduced-transparency:reduce){.sort-mirror .site .pick,.sort-mirror .sort-chip{backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* /SITE_STYLE */
 </style>
 </head>
@@ -778,7 +874,7 @@ html:has(#mathNav){scroll-padding-top:134px}
         </label>
         <button type="button" id="catalogClose" aria-label="收起全部工具">×</button>
         </div>
-        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
+        <div id="toolDirectory"><section class="tool-group"><h2>数学计算</h2><div class="group-items"><a href="space.html" data-terms="空间几何 三维 空间直角坐标系 点线面 建模 滑条 参数 正方体 四面体 立体几何"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>空间几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html" data-terms="矩阵计算器 矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="transform.html" data-terms="线性变换 "><span class="tool-symbol" aria-hidden="true">T</span><span>线性变换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="limits.html" data-terms="极限 函数 左极限 右极限 趋向 lim"><span class="tool-symbol" aria-hidden="true">lim</span><span>极限</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="deriv.html" data-terms="微分 求导 导数 导函数 泰勒 切线 二阶 derivative"><span class="tool-symbol" aria-hidden="true">d/dx</span><span>微分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="integral.html" data-terms="积分 积分 面积 反常积分 不定积分 定积分 原函数 integral"><span class="tool-symbol" aria-hidden="true">∫</span><span>积分</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="graph.html" data-terms="函数图像 画图 绘图 曲面 方程 二维 三维"><span class="tool-symbol" aria-hidden="true">ƒ</span><span>函数图像</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="stats.html" data-terms="概率 分布列 期望 方差 二项 正态 泊松 超几何"><span class="tool-symbol" aria-hidden="true">P</span><span>概率</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html" data-terms="解方程 多元多次 方程组 非线性 多项式 解方程 实根 复数 根式 重根 消元"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>解方程</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html" data-terms="数列计算器 通项 递推 前n项和 前n项积 累积 求和 求积 数列 等差 等比 斐波那契 随机"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>数列计算器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html" data-terms="平面几何 平面直角坐标系 几何 画图 连线 三角形 多边形 角度 距离 面积 圆 中点 切线 垂直 平行 交点 曲线 函数 方程 解析式 圆锥曲线 椭圆 双曲线 抛物线 焦点"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>平面几何</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#lp" data-terms="直线与平面 线面角 线面垂直 相交 平行 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>直线与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pp" data-terms="两个平面 面面角 面面垂直 平行 交线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两个平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#ll" data-terms="两条直线 线线角 异面 垂直 平行 交点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两条直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#dihedral" data-terms="指定二面角 二面角 半平面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>指定二面角<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#vectors" data-terms="向量运算 叉乘 叉积 点积 数量积 单位向量 投影 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>向量运算<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#basis" data-terms="基底与向量分解 共面 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>基底与向量分解<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pair" data-terms="两点距离与分点 中点 方向向量 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>两点距离与分点<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#plane" data-terms="法向量与平面方程 三角形面积 法线 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>法向量与平面方程<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pl" data-terms="点到直线 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到直线<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#pf" data-terms="点到平面 距离 投影 垂足 对称点 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>点到平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#tetra" data-terms="三棱锥体积 四点共面 四面体 外接球 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>三棱锥体积<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="space.html#sphere" data-terms="球与平面 球面 截面 半径 空间几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span><span>球与平面<small>空间几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#eig" data-terms="特征值 特征多项式 重根 eigenvalue 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征值<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#evec" data-terms="特征向量 特征空间 eigenvector 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>特征向量<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#diag" data-terms="矩阵对角化 相似对角化 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>矩阵对角化<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="algebra.html#sim" data-terms="相似判断 不变因子 相似矩阵 矩阵计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true">Σ</span><span>相似判断<small>矩阵计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#system" data-terms="二元二次方程组 曲线交点 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>二元二次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#polynomial" data-terms="一元高次方程 四次方程 多项式 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>一元高次方程<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#cubic" data-terms="三元三次方程组 非线性 消元 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>三元三次方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="equation.html#linear" data-terms="线性方程组 三元一次 解方程" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h3l5 14h3m-12 0h2L13 5h2m0 5h6m-6 4h6"/></svg></span><span>线性方程组<small>解方程</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#explicit" data-terms="通项公式 等差 等比 前 n 项和 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>通项公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="sequence.html#recurrence" data-terms="递推公式 初始项 斐波那契 数列计算器" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 17v-2m5 2v-5m5 5V9m5 8V6"/><path d="m4 12 5-3 5-3 5-3"/></svg></span><span>递推公式<small>数列计算器</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#curves" data-terms="解析式作图 函数 曲线方程 多曲线 求参数 交点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>解析式作图<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circle" data-terms="圆的方程 半径 圆心 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>圆的方程<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#ellipse" data-terms="椭圆 焦点 焦距 长轴 短轴 离心率 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>椭圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#parabola" data-terms="抛物线 焦点 准线 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>抛物线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#hyperbola" data-terms="双曲线 渐近线 实轴 虚轴 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>双曲线<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#triangle" data-terms="三角形与四心 垂心 重心 外心 内心 内切圆 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>三角形与四心<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#polygon" data-terms="多边形 周长 形心 鞋带公式 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>多边形<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circleLine" data-terms="直线与圆 弦长 切点 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>直线与圆<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#circles" data-terms="两圆关系 相交 相切 圆心距 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>两圆关系<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="plane.html#blank" data-terms="空白画布 画图 连线 作图 平面几何" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-16 12 16H3Zm6-16v16m0-3h3v3"/><circle cx="9" cy="4" r="1.5"/></svg></span><span>空白画布<small>平面几何</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>文件处理</h2><div class="group-items"><a href="tools-image.html" data-terms="图片处理 缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/></svg></span><span>图片处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-video.html" data-terms="视频处理 视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/></svg></span><span>视频处理</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html" data-terms="格式转换 转换 换算 文件"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>格式转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#audio" data-terms="音频提取 音轨 mp3 wav 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>音频提取<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#pdf" data-terms="PDF 转 Word docx 文档 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>PDF 转 Word<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#data" data-terms="JSON 与 CSV 表格 数据 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>JSON 与 CSV<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#b64" data-terms="Base64 编解码 编码 解码 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Base64 编解码<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#md" data-terms="Markdown 与 HTML 网页 md 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>Markdown 与 HTML<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#imgconv" data-terms="图片格式转换 jpg bmp png webp 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>图片格式转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#sub" data-terms="字幕转换 SRT VTT 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>字幕转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-convert.html#radix" data-terms="进制转换 二进制 十六进制 十进制 格式转换" data-detail hidden><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17l-5-5m6 15H4l5 5"/></svg></span><span>进制转换<small>格式转换</small></span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>日常生成</h2><div class="group-items"><a href="tools-qrcode.html" data-terms="二维码生成器 二维码 扫码 qr code 链接"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15v3h3v3M21 15v1M13 21h.2M21 21h.2"/></svg></span><span>二维码生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-uuid.html" data-terms="UUID 生成器 随机 唯一 标识符 生成器 guid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/></svg></span><span>UUID 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section>
 <section class="tool-group"><h2>资源包</h2><div class="group-items"><a href="tools-pack.html" data-terms="资源包检测与转换 压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v4"/></svg></span><span>资源包检测与转换</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="tools-manifest.html" data-terms="manifest.json 生成器 资源包 行为包 清单 uuid"><span class="tool-symbol" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H6c-2 0-2 2-2 4v2c0 2-1 3-3 3 2 0 3 1 3 3v2c0 2 0 4 2 4h1m10 0h1c2 0 2-2 2-4v-2c0-2 1-3 3-3-2 0-3-1-3-3V7c0-2 0-4-2-4h-1M9 12h.1m3 0h.1m3 0h.1"/></svg></span><span>manifest.json 生成器</span><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></section></div>
@@ -836,7 +932,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   </main>
   <footer class="foot box-foot">
     <span>仅在本机处理，不上传文件或输入内容。</span>
-    <span class="ver">V3.0　更新于 2026-12-14 23:29</span>
+    <span class="ver">V3.1　更新于 2026-12-16 03:26</span>
   </footer>
 </div>
 <!-- OFFLINE_INSERT -->
@@ -1234,6 +1330,28 @@ html:has(#mathNav){scroll-padding-top:134px}
   if(typeof window==="undefined"||!window.document||!document.querySelector)return;
   const catalog=document.getElementById("catalog");
   if(!catalog||!catalog.querySelector)return;
+  const math=document.getElementById("mathTools");
+  if(math){
+    const toggle=math.querySelector("summary"),list=math.querySelector("nav");
+    const shut=e=>{if(math.open&&!math.contains(e.target))math.open=false;};
+    math.addEventListener("toggle",()=>{
+      if(!math.open)return;
+      catalog.open=false;
+      const skin=document.getElementById("appearance");
+      if(skin)skin.open=false;
+      list.scrollTop=0;
+      const current=list.querySelector("[aria-current]");
+      if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
+        list.scrollTop=current.offsetTop-list.clientHeight+current.offsetHeight+8;
+    });
+    math.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&math.open){e.preventDefault();math.open=false;toggle.focus({preventScroll:true});}
+      if(e.key==="ArrowDown"&&e.target===toggle){e.preventDefault();math.open=true;list.querySelector("a")?.focus({preventScroll:true});}
+    });
+    document.addEventListener("click",shut);document.addEventListener("focusin",shut);
+    list.addEventListener("click",e=>{if(e.target.closest("a"))math.open=false;});
+    window.addEventListener("pagehide",()=>{math.open=false;});
+  }
   const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
   const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
   const items=[...directory.querySelectorAll("a")];
@@ -1268,7 +1386,7 @@ html:has(#mathNav){scroll-padding-top:134px}
   catalog.addEventListener("keydown",event=>{
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key==="Escape"){event.preventDefault();close(true);return;}
-    const visible=items.filter(link=>!link.hidden);
+    const visible=[...directory.querySelectorAll("a:not([hidden])")];
     if(!visible.length)return;
     const index=visible.indexOf(event.target);
     if(event.target===input&&event.key==="Enter"){
@@ -1293,6 +1411,329 @@ html:has(#mathNav){scroll-padding-top:134px}
       window.dispatchEvent(new Event("hashchange"));
     }
   });
+})();
+/* 仅对独立入口、示例和方程行开放排序，导航、输入、画布保留各自手势。 */
+(function(){
+  "use strict";
+  if(typeof window==="undefined"||!window.document||!document.querySelector||!window.matchMedia||!window.PointerEvent)return;
+  const groups=[],moves=new WeakMap();
+  const motion=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $=s=>document.querySelector(s);
+  const create=(tag,cls,text)=>{
+    const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;
+  };
+  const live=create("div","sort-message");
+  live.setAttribute("role","status");live.setAttribute("aria-atomic","true");
+  let timer,gesture=null,ignoreUntil=0;
+  function announce(msg){
+    clearTimeout(timer);live.textContent=msg;live.classList.add("shown");
+    timer=setTimeout(()=>live.classList.remove("shown"),1500);
+  }
+  const storageKey=g=>"conium.order.v1."+g.key;
+  const key=n=>n.dataset.sortId||n.getAttribute("href");
+  const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+  function buzz(){
+    if(motion()&&navigator.vibrate&&navigator.userActivation?.hasBeenActive){
+      try{navigator.vibrate(9);}catch(_){}
+    }
+  }
+  function label(node){
+    return node.querySelector(".ptitle,strong,input")?.value||node.querySelector(".ptitle,strong")?.textContent||node.textContent.trim().slice(0,22);
+  }
+  function place(g,ordered,animate=true){
+    const old=g.items();
+    if(same(old,ordered))return false;
+    const before=new Map();
+    if(animate&&motion()){
+      for(const n of old){
+        before.set(n,n.getBoundingClientRect());moves.get(n)?.cancel();
+      }
+    }
+    let at=0;
+    for(let i=0;i<g.roots.length;i++){
+      const root=g.roots[i],length=g.roots.length===1?ordered.length:g.lengths[i];
+      // 只挪错位的节点，搜索子入口始终排在普通工具之后。
+      const detail=root.querySelector(":scope > [data-detail]");
+      let ref=detail;
+      for(const n of ordered.slice(at,at+length).reverse()){
+        if(n.nextElementSibling!==ref||n.parentElement!==root)root.insertBefore(n,ref);
+        ref=n;
+      }
+      at+=length;
+    }
+    for(const [n,rect] of before){
+      if(n===gesture?.node||!n.animate||!rect.width)continue;
+      const next=n.getBoundingClientRect(),x=rect.left-next.left,y=rect.top-next.top;
+      if(!next.width||Math.abs(x)+Math.abs(y)<1)continue;
+      const fx=n.animate([
+        {transformOrigin:"0 0",transform:"translate("+x+"px,"+y+"px) scale("+rect.width/next.width+","+rect.height/next.height+")"},
+        {transformOrigin:"0 0",transform:"none"}
+      ],{duration:290,easing:"cubic-bezier(.18,.78,.22,1)"});
+      moves.set(n,fx);
+    }
+    return true;
+  }
+  function persist(g){
+    const nodes=g.items(),changed=!same(nodes,g.original);
+    if(g.reset)g.reset.hidden=!changed;
+    if(g.key)try{
+      if(changed)localStorage.setItem(storageKey(g),JSON.stringify(nodes.map(key)));
+      else localStorage.removeItem(storageKey(g));
+    }catch(_){announce("已调整本页顺序，当前浏览器无法保存。");}
+    g.roots[0].dispatchEvent(new CustomEvent("sortchange",{bubbles:true}));
+  }
+  function restore(g){
+    if(!g.key)return;
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(storageKey(g)));}catch(_){return;}
+    if(!Array.isArray(saved))return;
+    const nodes=new Map(g.original.map(n=>[key(n),n]));
+    const arranged=[];
+    for(const id of saved)if(nodes.has(id)){arranged.push(nodes.get(id));nodes.delete(id);}
+    place(g,arranged.concat([...nodes.values()]),false);
+    if(g.reset)g.reset.hidden=same(g.items(),g.original);
+  }
+  function setup(roots,selector,name,kind){
+    if(!roots.length||roots.some(n=>!n))return;
+    const items=()=>roots.flatMap(root=>[...root.children].filter(n=>n.matches(selector)));
+    const original=items(),g={roots,selector,key:name,kind,items,original,lengths:roots.map(r=>r.childElementCount)};
+    groups.push(g);
+    roots.forEach(root=>root.dataset.sort=kind);
+    for(const n of original)if(n.tagName==="A"||n.tagName==="BUTTON"){
+      n.draggable=false;
+      n.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
+    }
+    if(name){
+      const reset=create("button","sort-reset","恢复默认顺序");reset.type="button";reset.hidden=true;
+      reset.addEventListener("click",()=>{
+        if(gesture)stop(false);
+        place(g,g.original);persist(g);announce("已恢复默认顺序");
+      });
+      g.reset=reset;
+      if(kind==="directory"){
+        const heading=roots[0].parentElement.querySelector("h2");
+        reset.textContent="还原";reset.setAttribute("aria-label","还原"+heading.textContent+"的顺序");heading.append(reset);
+      }else if(kind==="examples"){
+        const head=roots[0].parentElement.querySelector(".study-head");
+        reset.textContent="还原顺序";head.append(reset);
+      }else{
+        const hint=create("div","sort-note");
+        hint.append(create("span","",kind==="modules"?"长按可调整选项顺序":"长按卡片调整顺序"),reset);
+        if(kind==="modules")roots[0].closest('main').after(hint);
+        else roots[0].closest("main").after(hint);
+      }
+      restore(g);
+    }
+  }
+  setup([$("main.picks")],".pick","calculator","cards");
+  setup([$(".main-tools"),$(".more-tools")],".portal-item","toolbox","portal");
+  setup([$("#equationRows")],".eq-row","","rows");
+  setup([$("#equationExamples")],"button","equation-examples","examples");
+  setup([$("#seriesExamples")],"button","sequence-examples","examples");
+  const menu=$(".module-menu");
+  if(menu)setup([menu],"a","modules-"+menu.querySelector("a").hash,"modules");
+  document.querySelectorAll("#toolDirectory .group-items").forEach((root,i)=>{
+    setup([root],"a:not([data-detail])","category-"+i,"directory");
+  });
+  if(!groups.length)return;
+  document.body.append(live);
+  function resolve(target){
+    const root=target.closest?.("[data-sort]");
+    if(!root||target.closest(".sort-reset,.searching"))return null;
+    const g=groups.find(x=>x.roots.includes(root));
+    if(!g||g.kind==="rows"&&!target.closest("[data-grip]"))return null;
+    const node=target.closest(g.selector);
+    if(!node||node.parentElement!==root||g.items().length<2)return null;
+    return {g,node};
+  }
+  function mirror(s){
+    const {node,g,rect}=s,outer=create("div","sort-mirror");
+    outer.setAttribute("aria-hidden","true");outer.inert=true;
+    const large=["cards","portal"].includes(g.kind);
+    const ratio=Math.min(large?.83:1,(innerWidth-20)/rect.width,(innerHeight*.44)/rect.height);
+    const w=rect.width*ratio,h=rect.height*ratio;
+    const ox=(s.startX-rect.left)*ratio,oy=(s.startY-rect.top)*ratio;
+    s.width=w;s.height=h;s.ox=ox;s.oy=oy;
+    Object.assign(outer.style,{width:w+"px",height:h+"px"});
+    if(large){
+      const shell=create("div","site "+(g.kind==="cards"?"home-page":"portal portal-page"));
+      shell.style.width=rect.width+"px";shell.style.height=rect.height+"px";shell.style.transform="scale("+ratio+")";
+      const parent=create("div",node.parentElement.className);
+      const copy=node.cloneNode(true);
+      copy.classList.remove("sort-primed");
+      copy.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+      for(let i=0;i<Math.min(2,[...node.parentElement.children].indexOf(node));i++){
+        const spacer=create("i","");spacer.hidden=true;parent.append(spacer);
+      }
+      parent.append(copy);shell.append(parent);outer.append(shell);
+    }else{
+      const preview=create("div","sort-chip",label(node));
+      if(g.kind==="rows")preview.classList.add("math-row");
+      outer.append(preview);
+    }
+    document.body.append(outer);return outer;
+  }
+  function translate(s){
+    const x=s.x-s.ox,y=s.y-s.oy;
+    s.ghost.style.transform="translate3d("+x+"px,"+y+"px,0)"+(motion()?" rotate(-1.25deg)":"");
+  }
+  function orderAt(s,target){
+    const items=s.g.items(),oldPos=items.indexOf(s.node);
+    if(oldPos===target||target<0||target>=items.length)return false;
+    items.splice(oldPos,1);items.splice(target,0,s.node);
+    return place(s.g,items);
+  }
+  function updateTarget(s){
+    if(!s.active||!s.moved)return;
+    const {g,node,x,y}=s;
+    // 目标以布局位置为准，回弹动画中间帧不会把卡片挤回原位。
+    const items=g.items(),rects=items.map(n=>{
+      const rect=n.getBoundingClientRect();
+      const fx=moves.get(n);
+      if(!fx||fx.playState!=="running")return rect;
+      const parent=n.offsetParent?.getBoundingClientRect();
+      if(!parent)return rect;
+      const left=n.offsetLeft+parent.left+n.offsetParent.clientLeft-n.offsetParent.scrollLeft;
+      const top=n.offsetTop+parent.top+n.offsetParent.clientTop-n.offsetParent.scrollTop;
+      return {left,top,width:n.offsetWidth,height:n.offsetHeight};
+    });
+    const inside=(r,padX=0,padY=0)=>x>=r.left+padX&&x<=r.left+r.width-padX&&y>=r.top+padY&&y<=r.top+r.height-padY;
+    if(inside(rects[items.indexOf(node)],-4,-4))return;
+    const index=rects.findIndex(r=>inside(r,Math.min(9,r.width*.11),Math.min(6,r.height*.1)));
+    if(index<0)return;
+    if(orderAt(s,index)){
+      const caption=label(node)+"，第 "+(index+1)+" 位";
+      live.textContent=caption;
+    }
+  }
+  function autoscroll(){
+    const s=gesture;if(!s?.active)return;
+    if(s.moved){
+      const panel=s.g.kind==="directory"?$("#catalogPanel"):null;
+      const clip=panel?.getBoundingClientRect();
+      const top=clip?.top??Math.min(innerHeight*.33,Math.max(0,$(".masthead")?.getBoundingClientRect()?.bottom||0));
+      const bottom=clip?.bottom??innerHeight;
+      const margin=Math.min(58,(bottom-top)*.18);
+      const speed=s.y<top+margin?Math.max(-18,Math.floor((s.y-top-margin)*.28)):
+        s.y>bottom-margin?Math.min(18,Math.ceil((s.y-bottom+margin)*.28)):0;
+      if(speed){
+        const scroller=panel||document.scrollingElement,old=scroller.scrollTop;
+        scroller.scrollTop+=speed;
+        if(old!==scroller.scrollTop)s.dirty=true;
+      }
+      if(s.dirty){s.dirty=false;updateTarget(s);}
+    }
+    s.frame=requestAnimationFrame(autoscroll);
+  }
+  function lift(){
+    const s=gesture;
+    if(!s||s.active||!s.node.isConnected)return;
+    s.node.classList.remove("sort-primed");
+    s.active=true;s.before=s.g.items();s.rect=s.node.getBoundingClientRect();
+    s.ghost=mirror(s);translate(s);
+    document.documentElement.classList.add("is-sorting");
+    s.node.classList.add("sort-gap");s.g.roots.forEach(r=>r.classList.add("sorting"));
+    if(motion())s.ghost.firstElementChild.animate?.([{opacity:.55,scale:".94"},{opacity:1,scale:"1.03"},{scale:"1"}],{duration:280,easing:"ease-out"});
+    buzz();live.textContent="正在移动"+label(s.node);
+    autoscroll();
+  }
+  function start(e,p,touch){
+    ignoreUntil=0;
+    if(gesture||e.ctrlKey||e.altKey||e.shiftKey||e.metaKey)return;
+    const hit=resolve(e.target);
+    if(!hit)return;
+    const s=gesture={...hit,touch,id:touch?p.identifier:p.pointerId,startX:p.clientX,startY:p.clientY,x:p.clientX,y:p.clientY};
+    const grip=e.target.closest("[data-grip]");
+    s.prime=setTimeout(()=>s.node.classList.add("sort-primed"),95);
+    s.delay=setTimeout(lift,grip?220:360);
+  }
+  function move(e,p){
+    const s=gesture;if(!s)return;
+    s.x=p.clientX;s.y=p.clientY;
+    const d=Math.hypot(s.x-s.startX,s.y-s.startY);
+    if(!s.active){
+      if(d>(s.touch?9:6))stop(false);
+      return;
+    }
+    if(e.cancelable)e.preventDefault();
+    if(d>4)s.moved=true;
+    translate(s);s.dirty=true;
+  }
+  function stop(commit){
+    const s=gesture;if(!s)return;
+    clearTimeout(s.prime);clearTimeout(s.delay);cancelAnimationFrame(s.frame);s.node.classList.remove("sort-primed");
+    if(!s.active){gesture=null;return;}
+    if(commit)updateTarget(s);
+    else place(s.g,s.before);
+    const changed=!same(s.before,s.g.items());
+    s.node.classList.remove("sort-gap");
+    s.g.roots.forEach(r=>r.classList.remove("sorting"));
+    document.documentElement.classList.remove("is-sorting");
+    gesture=null;ignoreUntil=performance.now()+650;
+    if(changed){
+      persist(s.g);buzz();announce("已移到第 "+(s.g.items().indexOf(s.node)+1)+" 位");
+    }else live.textContent=commit?"顺序未改变":"已取消移动";
+    const rect=s.node.getBoundingClientRect(),ghost=s.ghost;
+    if(!motion()||!ghost.animate){ghost.remove();return;}
+    const target="translate3d("+rect.left+"px,"+rect.top+"px,0) scale("+rect.width/s.width+","+rect.height/s.height+")";
+    const fx=ghost.animate([{transform:ghost.style.transform,opacity:1},{transform:target,opacity:.15}],
+      {duration:195,easing:"cubic-bezier(.18,.8,.26,1)",fill:"both"});
+    fx.onfinish=fx.oncancel=()=>ghost.remove();
+    s.node.animate?.([{scale:".975"},{scale:"1.015",offset:.6},{scale:"1"}],{duration:290,easing:"ease-out"});
+  }
+  function keydown(e){
+    if(gesture&&e.key==="Escape"){
+      e.preventDefault();e.stopImmediatePropagation();stop(false);return;
+    }
+    if(gesture||!e.altKey||e.ctrlKey||e.metaKey||!/^Arrow(Left|Right|Up|Down)$/.test(e.key))return;
+    const s=resolve(e.target);if(!s)return;
+    e.preventDefault();e.stopPropagation();
+    const items=s.g.items(),index=items.indexOf(s.node),dir=/Up|Left/.test(e.key)?-1:1;
+    let to=index+dir;
+    if(/Up|Down/.test(e.key)){
+      const origin=s.node.getBoundingClientRect();
+      let best=Infinity;
+      items.forEach((n,i)=>{
+        const rect=n.getBoundingClientRect(),dy=(rect.top-origin.top)*dir;
+        if(dy<10)return;
+        const d=dy+Math.abs(rect.left+rect.width/2-origin.left-origin.width/2);
+        if(d<best){best=d;to=i;}
+      });
+    }
+    if(orderAt(s,to)){
+      persist(s.g);e.target.focus({preventScroll:true});e.target.scrollIntoView({block:"nearest"});
+      announce("已移到第 "+(to+1)+" 位");
+    }
+  }
+  // 触屏先让浏览器处理普通纵向滚动，只有长按生效后才接管移动。
+  window.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button===0)start(e,e,false);},true);
+  window.addEventListener("pointermove",e=>{if(gesture&&!gesture.touch&&gesture.id===e.pointerId)move(e,e);},{capture:true,passive:false});
+  for(const event of ["pointerup","pointercancel"])window.addEventListener(event,e=>{
+    if(gesture&&!gesture.touch&&gesture.id===e.pointerId)stop(event==="pointerup");
+  },true);
+  window.addEventListener("touchstart",e=>{
+    if(e.touches.length>1){stop(false);return;}
+    start(e,e.changedTouches[0],true);
+  },{capture:true,passive:true});
+  window.addEventListener("touchmove",e=>{
+    if(!gesture?.touch)return;
+    const p=[...e.touches].find(t=>t.identifier===gesture.id);
+    if(p)move(e,p);
+  },{capture:true,passive:false});
+  for(const event of ["touchend","touchcancel"])window.addEventListener(event,e=>{
+    if(!gesture?.touch)return;
+    if(gesture.active&&e.cancelable)e.preventDefault();
+    stop(event==="touchend");
+  },{capture:true,passive:false});
+  for(const event of ["dragstart","contextmenu"])window.addEventListener(event,e=>{
+    if(gesture?.active||gesture?.touch&&resolve(e.target))e.preventDefault();
+  },true);
+  window.addEventListener("click",e=>{
+    if(gesture?.active||performance.now()<ignoreUntil&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+  window.addEventListener("keydown",keydown,true);
+  for(const event of ["blur","pagehide","resize"])window.addEventListener(event,()=>stop(false));
+  window.addEventListener("pageshow",e=>{if(e.persisted)groups.forEach(restore);});
 })();
 /* /SITE_MOTION */
 </script>

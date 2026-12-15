@@ -12,6 +12,7 @@
         <div class="coord-row coord-head"><span id="rowName">点</span><span>x</span><span>y</span><span>z</span></div>
         <div id="pointRows"></div>
       </div>
+      <details class="math-keyboard" id="keyPanel" data-keys="space"><summary>数学键盘</summary></details>
       <button id="pointAdd" type="button" class="sub-action">＋ 添加坐标点</button>
       <div id="connectBox">
         <div class="geo-head"><h3>连接顶点</h3>
@@ -57,6 +58,7 @@
             <label>已知条件<select id="solveGoal"></select></label>
             <label id="targetLabel">目标值<input id="solveValue" value="45" spellcheck="false" autocomplete="off"></label>
           </div>
+          <div id="spaceGoalKeys"><details class="math-keyboard" data-keys="goal"><summary>数学键盘</summary></details></div>
           <div class="solve-range"><label>从<input id="solveMin" type="number" value="-10" step="any"></label><label>到<input id="solveMax" type="number" value="10" step="any"></label><button type="button" id="solveButton">求解</button></div>
           <div class="geo-tip">在给定区间内求一个参数的实数解，其余参数保持当前值。支持不超过 32 次的多项式条件。</div>
           <div id="solveReport" aria-live="polite"></div>
@@ -80,10 +82,11 @@
       </select>
       <div id="selectors"></div>
       <label id="scaleRow" hidden><span id="scaleLabel"></span><input type="text" id="scalar" value="2" aria-label="系数 k"></label>
+      <div id="scalarKeys"><details class="math-keyboard" data-keys="scalar"><summary>数学键盘</summary></details></div>
       <div class="geo-tip" id="relationHint"></div>
       <div id="spaceAnswer" aria-live="polite"></div>
       <details id="spaceSteps" open>
         <summary>推导过程</summary><ol id="stepList"></ol>
       </details>
-      <p id="precisionNote" class="geo-tip">数值随坐标更新，近似值保留至多 9 位有效数字。极接近退化的图形请结合原式复核。</p>
+      <p id="precisionNote" class="geo-tip">优先显示精确值。≈ 表示近似值，图形按数值绘制。</p>
     </section>

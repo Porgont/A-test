@@ -305,10 +305,16 @@ __SITE_STYLE__
       <label class="kbox">密度 <input id="dens" value="40" autocomplete="off"></label>
     </div>
 
-    <details class="surface-examples">
-      <summary>曲面示例</summary>
-      <div class="chips" style="margin-top:10px" id="examples3d"></div>
-    </details>
+    <div class="graph-aids surface-aids">
+      <details name="surface-tools">
+        <summary>数学键盘</summary>
+        <div class="syms" id="surfaceSyms"></div>
+      </details>
+      <details name="surface-tools">
+        <summary>曲面示例</summary>
+        <div class="chips" style="margin-top:10px" id="examples3d"></div>
+      </details>
+    </div>
   </section>
 
   <section class="card">
@@ -882,18 +888,18 @@ __CALC_ENGINE__
 
     /* 读数那一行（只写一次，别覆盖报错信息） */
     if (P2.readout){
-      var rx = P2.readout.x, ry = P2.readout.y, parts = ["x = " + unary(sig6(rx))];
-      if (isFinite(ry)) parts.push("y = " + unary(sig6(ry)));
+      var rx = P2.readout.x, ry = P2.readout.y, parts = ["x ≈ " + unary(sig6(rx))];
+      if (isFinite(ry)) parts.push("y ≈ " + unary(sig6(ry)));
       P2.curves.forEach(function(rec){
         var v = safeEval(rec.node, rx, "x");
-        parts.push((rec.idx === 1 ? "g" : "f") + "(x) = " + (isFinite(v) ? unary(sig6(v)) : "不存在"));
+        parts.push((rec.idx === 1 ? "g" : "f") + "(x)" + (isFinite(v) ? " ≈ "+unary(sig6(v)) : "不存在"));
       });
       P2.eqs.forEach(function(rec){
         var fv = evalXY(rec.node, rx, ry);
         var ch = rec.idx === 1 ? "g" : "f";
         if (!isFinite(fv)) parts.push(ch + "：F(x,y) 不存在");
-        else if (rec.raw) parts.push(ch + "：" + prettyExpr(rec.raw) + " 的 F(x,y) = " + unary(sig6(fv)));
-        else parts.push(ch + "：F(x,y) = " + unary(sig6(fv)));
+        else if (rec.raw) parts.push(ch + "：" + prettyExpr(rec.raw) + " 的 F(x,y) ≈ " + unary(sig6(fv)));
+        else parts.push(ch + "：F(x,y) ≈ " + unary(sig6(fv)));
       });
       el("plotinfo").innerHTML = '<b>' + parts.join("　·　") + "</b>";
     }
@@ -966,14 +972,8 @@ __CALC_ENGINE__
   }
 
   /* ---------- 符号面板（两个输入框共用，插到光标处） ---------- */
-  var SYMS = [
-    { t: "x", v: "x" }, { t: "y", v: "y" }, { t: "+", v: "+" }, { t: "−", v: "-" }, { t: "×", v: "*" },
-    { t: "÷", v: "/" }, { t: "^", v: "^" }, { t: "(", v: "(" }, { t: ")", v: ")" }, { t: "x²", v: "^2" },
-    { t: "π", v: "pi" }, { t: "e", v: "e" }, { t: "e^x", v: "e^" },
-    { t: "sin", v: "sin(", fn: true }, { t: "cos", v: "cos(", fn: true }, { t: "tan", v: "tan(", fn: true },
-    { t: "csc", v: "csc(", fn: true }, { t: "sec", v: "sec(", fn: true }, { t: "cot", v: "cot(", fn: true },
-    { t: "ln", v: "ln(", fn: true }, { t: "√", v: "sqrt(", fn: true }, { t: "|x|", v: "abs(", fn: true }
-  ];
+__MATH_SYMBOLS__
+  SYMS.push({ t: "y", v: "y" });
   var activeInput = "fx";
   function markActive(id){
     activeInput = id;
@@ -990,21 +990,23 @@ __CALC_ENGINE__
       autoY(); plotDraw();
     });
   });
-  function insertSym(v){
-    var inp = el(activeInput), s = inp.selectionStart, e = inp.selectionEnd, val = inp.value;
-    if (typeof s !== "number"){ inp.value = val + v; s = val.length; }
-    else inp.value = val.slice(0, s) + v + val.slice(e);
-    var caret = s + v.length;
-    inp.focus();
-    try { inp.setSelectionRange(caret, caret); } catch (err) {}
-    refresh2D(false);
+  function insertSym(v){ insertMathKey(el(activeInput),v); }
+  function keyButton(s,write){
+    var b=document.createElement("button");
+    b.type="button";
+    b.textContent=s.t;
+    if(s.fn)b.className="fn";
+    if(s.t==="⌫")b.setAttribute("aria-label","退格");
+    b.addEventListener("mousedown",function(e){e.preventDefault();});
+    b.addEventListener("click",function(){write(s.v);});
+    return b;
   }
+  SYMS.concat({t:"⌫",v:"⌫"}).forEach(function(s){
+    el("surfaceSyms").appendChild(keyButton(s,function(v){insertMathKey(el("fxy"),v);}));
+  });
+  SYMS.push({ t: "=", v: "=" });
   SYMS.forEach(function(s){
-    var b = document.createElement("button");
-    b.type = "button";
-    b.textContent = s.t;
-    if (s.fn) b.className = "fn";
-    b.addEventListener("click", function(){ insertSym(s.v); });
+    var b=keyButton(s,insertSym);
     el("syms").appendChild(b);
   });
 

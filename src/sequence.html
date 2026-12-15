@@ -1,0 +1,70 @@
+    <div class="study-column">
+      <section class="card">
+        <div class="study-head"><h2>数列</h2><button id="randomSeries" class="subtle"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M2 5h2c5 0 6 10 11 10h3m-3-3 3 3-3 3M2 15h2c2 0 3-1.2 4-2.5m4-5C13 6 14 5 15 5h3m-3-3 3 3-3 3"/></svg>随机生成</button></div>
+        <div class="segment" id="formulaModes" role="group" aria-label="数列类型">
+          <button data-mode="explicit" aria-pressed="true">通项公式</button>
+          <button data-mode="recurrence" aria-pressed="false">递推公式</button>
+        </div>
+        <div id="initialBox" hidden>
+          <label class="tip-line" for="initialTerms">初始项　从 a₁ 起，用逗号分隔</label>
+          <input id="initialTerms" class="math-input" value="1, 1" autocomplete="off" maxlength="600" spellcheck="false">
+        </div>
+        <label for="seriesFormula" class="tip-line" id="formulaLabel">通项公式</label>
+        <div class="formula-input"><span aria-hidden="true" id="seriesPrefix">aₙ =</span><input id="seriesFormula" class="math-input" value="3n - 1" autocomplete="off" autocapitalize="off" maxlength="320" spellcheck="false"></div>
+        <details class="math-keyboard" id="keyPanel" data-keys="series"><summary>数学键盘</summary></details>
+        <p class="hint" id="syntax"></p>
+        <label for="termNumber" class="tip-line">项号 n　范围 1 – 10 000</label>
+        <div class="series-counter">
+          <button id="lessTerm" aria-label="上一项">−</button>
+          <input id="termNumber" type="number" min="1" max="10000" step="1" inputmode="numeric" value="10">
+          <button id="moreTerm" aria-label="下一项">＋</button>
+        </div>
+        <div class="control-row"><button class="main-action" id="runSeries">计算<kbd>Enter ↵</kbd></button></div>
+        <p class="status" id="seriesInfo" role="alert"></p>
+        <details class="fold"><summary>公式怎么写</summary>
+          <ul class="series-help">
+            <li>首项编号为 1。乘法可写 3n 或 3*n，幂可写 n² 或 n^2，阶乘写 n!。</li>
+            <li>支持分数、π、e、√(n)、abs、ln、log（常用对数）、sin 和 cos 等，角度用弧度。</li>
+            <li>递推式可写 a(n-1) + a(n-2)，先填初始项 1, 1。也可以写完整等式，例如 a(n+1) = 2a(n) + n。</li>
+            <li>初始项最多 8 个。递推只能引用已经算出的项。数值过大时可缩小 n。</li>
+          </ul>
+        </details>
+      </section>
+      <section class="card study-examples">
+        <div class="study-head"><h2>常用数列</h2><span>点击代入</span></div>
+        <div id="seriesExamples" class="presets"></div>
+      </section>
+    </div>
+    <div class="study-column" id="seriesOutput">
+      <section class="card" id="seriesResults">
+        <div class="study-head"><h2>计算结果</h2><span id="seriesCount"></span></div>
+        <p class="status" id="seriesWait" role="status"></p>
+        <div id="seriesMetrics" class="metrics" aria-live="polite"></div>
+        <details class="steps" id="seriesSteps"><summary>计算过程</summary><ol class="step-list" id="seriesProof"></ol></details>
+      </section>
+      <section class="card" id="seriesChart">
+        <div class="study-head"><h2>数列图</h2>
+          <div class="segment mini" id="seriesTabs" role="group" aria-label="图中显示的数据">
+            <button data-plot="0" aria-pressed="true">各项</button>
+            <button data-plot="1" aria-pressed="false">前项和</button>
+            <button data-plot="2" aria-pressed="false">前项积</button>
+          </div>
+        </div>
+        <div class="graph-box"><canvas id="sequencePlot" tabindex="0" aria-label="数列图。拖动或按左右方向键可逐项查看。"></canvas></div>
+        <div class="graph-foot">
+          <output id="inspectSeries" class="math-value"></output>
+          <button class="subtle" id="useTerm">用这一项计算</button>
+        </div>
+        <input id="seriesCursor" aria-label="查看第几项" type="range" min="1" max="10" value="10" step="1">
+        <p id="plotNote" class="hint"></p>
+      </section>
+      <section class="card" id="seriesTable">
+        <div class="study-head"><h2>逐项明细</h2><span id="seriesRange"></span></div>
+        <table aria-label="数列计算明细"><thead><tr><th>k</th><th>aₖ</th><th>前 k 项和</th><th>前 k 项积</th></tr></thead><tbody id="seriesRows"></tbody></table>
+        <div class="series-pages" id="seriesPages">
+          <button id="prevTerms" class="subtle">上一页</button>
+          <label>第 <input id="seriesPage" aria-label="页码" type="number" inputmode="numeric" min="1" value="1"> <span id="pageTotal"></span></label>
+          <button id="nextTerms" class="subtle">下一页</button>
+        </div>
+      </section>
+    </div>

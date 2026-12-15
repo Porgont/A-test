@@ -35,8 +35,9 @@ check("站内链接使用原生过渡，无点击延时", page.includes("@view-t
 check("终端皮肤：等宽字体",
   page.indexOf(':root[data-skin="mono"] body{font-family:ui-monospace') >= 0);
 
-check("八张入口卡片", (page.match(/class="pick"/g) || []).length === 8, "找到 " + (page.match(/class="pick"/g) || []).length + " 张");
+check("十一张入口卡片", (page.match(/class="pick"/g) || []).length === 11, "找到 " + (page.match(/class="pick"/g) || []).length + " 张");
 check("入口指向矩阵计算器", page.indexOf('href="algebra.html"') >= 0);
+check("计算概览在概率后继续扩展",["stats","equation","sequence","plane"].every((id,i,all)=>page.indexOf('class="pick" href="'+id+'.html"')>(i?page.indexOf('class="pick" href="'+all[i-1]+'.html"'):0)));
 check("入口指向空间几何", page.includes('class="pick" href="space.html"') && page.includes('>空间几何<'));
 check("入口指向线性变换", page.indexOf('href="transform.html"') >= 0);
 check("入口指向极限页", page.indexOf('href="limits.html"') >= 0);
@@ -50,7 +51,7 @@ check("卡片标题齐全",
   page.indexOf(">函数图像<") >= 0 && page.indexOf(">概率 · 分布列<") >= 0);
 const sub = page.split('id="mathNav"')[1].split('</nav>')[0];
 check("计算器主、副栏标明当前位置",page.includes('aria-current="page">计算<span')&&sub.includes('aria-current="page"><span class="long">计算概览'));
-check("副栏 8 个数学工具入口",["algebra","limits","deriv","integral","space","graph","stats","transform"].every(id=>sub.includes('href="'+id+'.html"')));
+check("副栏 11 个数学工具入口",["algebra","limits","deriv","integral","space","graph","stats","transform","equation","sequence","plane"].every(id=>sub.includes('href="'+id+'.html"')));
 const ver = JSON.parse(readFileSync(join(root, "src", "version.json"), "utf8"));
 check("显示版本号与更新时间",
   page.indexOf("V" + ver.version) >= 0 && page.indexOf(ver.updated) >= 0 && page.indexOf("__VERSION__") < 0);

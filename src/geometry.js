@@ -181,9 +181,9 @@
         '<input type="number" aria-label="参数 '+k+' 的值" step="any" min="-100000000" max="100000000" value="'+n+'"></div>';
     }).join("");
   }
-  function setParam(k,value,source=null,retain=false){
+  function setParam(k,value,source=null,retain=false,exact){
     if(!Number.isFinite(value)||Math.abs(value)>1e8)return;
-    state.values[k]=value;
+    GeoValues.assign(state.values,k,value,exact);
     const row=$("paramSliders").querySelector('[data-param="'+k+'"]');
     const [slider,input]=row.querySelectorAll("input");
     const bound=Math.max(10,Number(slider.max),Math.ceil(Math.abs(value)));
@@ -282,6 +282,11 @@
       });
     }
     showParams([...vars].sort());
+    const typed=GeoValues.envValues(state.values);
+    for(const row of $("paramSliders").children){
+      const k=row.dataset.param;
+      row.firstElementChild.textContent=GeoValues.paramLabel(k,typed[k]);
+    }
     for(const name of names()){
       const coords=pool[name].map((expr,i)=>{
         try{return expr?.number(state.values);}
@@ -300,7 +305,7 @@
         if(scalar.names.some(n=>!vars.has(n)))throw Error("系数可填数字、分数或已出现的参数。");
         k=scalar.number(state.values);
       }
-      result=analyze(mode,currentNames.map(n=>pointData[n]),currentNames,k);
+      result=analyze(mode,currentNames.map(n=>pointData[n]),currentNames,k,problemRows(),state.values,scales[mode]);
     }catch(err){problem=err.message;}
     show(result,problem);draw(result);
   }
@@ -313,7 +318,7 @@
       const expr=parse(noTarget.includes(goal)?"0":$("solveValue").value);
       if(expr.names.length)throw Error("请用常数表示目标值，例如 1/2 或 √(2)/2。");
       const target=expr.number();
-      const r=solve(mode,problemRows(),state.values,k,goal,target,lo,hi);
+      const r=solve(mode,problemRows(),state.values,k,goal,target,lo,hi,expr.text);
       const intro='<p>代入条件 '+esc(r.formula)+'。'+(r.poly?'<br>'+(r.multiple?"取非零分量方程":"整理得")+" "+esc(r.poly)+"。":"")+'</p>';
       report.innerHTML=intro;
       if(r.identity){
@@ -321,13 +326,14 @@
         return;
       }
       if(!r.values.length){report.append("区间内未找到符合原条件的实数解。已回代检查候选值。");return;}
-      report.append("已回代检查。点击近似解查看对应图形。");
+      for(const definition of r.definitions){const p=document.createElement("p");p.textContent=definition;p.style.whiteSpace="pre-wrap";report.append(p);}
+      report.append("已代回原条件检验。点击结果查看对应图形。");
       const buttons=document.createElement("div");
-      for(const x of r.values){
+      for(const {value:x,label,source} of r.entries){
         const b=document.createElement("button");
-        b.type="button";b.textContent=k+" ≈ "+fmt(x);
+        b.type="button";b.textContent=label;
         b.addEventListener("click",()=>{
-          setParam(k,x,null,true);
+          setParam(k,x,null,true,source);
           for(const button of buttons.children)button.setAttribute("aria-pressed",String(button===b));
         });
         buttons.append(b);

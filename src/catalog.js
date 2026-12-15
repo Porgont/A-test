@@ -2,6 +2,28 @@
   if(typeof window==="undefined"||!window.document||!document.querySelector)return;
   const catalog=document.getElementById("catalog");
   if(!catalog||!catalog.querySelector)return;
+  const math=document.getElementById("mathTools");
+  if(math){
+    const toggle=math.querySelector("summary"),list=math.querySelector("nav");
+    const shut=e=>{if(math.open&&!math.contains(e.target))math.open=false;};
+    math.addEventListener("toggle",()=>{
+      if(!math.open)return;
+      catalog.open=false;
+      const skin=document.getElementById("appearance");
+      if(skin)skin.open=false;
+      list.scrollTop=0;
+      const current=list.querySelector("[aria-current]");
+      if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
+        list.scrollTop=current.offsetTop-list.clientHeight+current.offsetHeight+8;
+    });
+    math.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&math.open){e.preventDefault();math.open=false;toggle.focus({preventScroll:true});}
+      if(e.key==="ArrowDown"&&e.target===toggle){e.preventDefault();math.open=true;list.querySelector("a")?.focus({preventScroll:true});}
+    });
+    document.addEventListener("click",shut);document.addEventListener("focusin",shut);
+    list.addEventListener("click",e=>{if(e.target.closest("a"))math.open=false;});
+    window.addEventListener("pagehide",()=>{math.open=false;});
+  }
   const trigger=catalog.querySelector("summary"),input=document.getElementById("toolQuery");
   const directory=document.getElementById("toolDirectory"),empty=document.getElementById("noToolMatch");
   const items=[...directory.querySelectorAll("a")];
@@ -36,7 +58,7 @@
   catalog.addEventListener("keydown",event=>{
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key==="Escape"){event.preventDefault();close(true);return;}
-    const visible=items.filter(link=>!link.hidden);
+    const visible=[...directory.querySelectorAll("a:not([hidden])")];
     if(!visible.length)return;
     const index=visible.indexOf(event.target);
     if(event.target===input&&event.key==="Enter"){

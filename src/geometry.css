@@ -71,7 +71,7 @@
 .space-legend i{display:inline-block;width:15px;height:3px}
 .space-legend .surface i{height:10px;opacity:.78}
 .parameter-row{gap:12px;margin:6px 0}
-.parameter-row>span{color:var(--ink);font:italic 21px Cambria,serif;min-width:16px}
+.parameter-row>span{max-width:min(36%,190px);overflow-wrap:anywhere;color:var(--ink);font:italic 21px Cambria,serif;min-width:16px}
 .space-page .parameter-row input[type=range]{flex:1;min-width:40px;accent-color:var(--ink);min-height:35px}
 .space-page .parameter-row input[type=number]{width:82px}
 .space-page .parameter-card .geo-head{margin:0 0 4px;min-height:27px}

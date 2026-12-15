@@ -28,7 +28,7 @@ if (/^export\s/m.test(engine)) {
 const SHIM = `
 var Calc = {
   parse: parse, simplify: simplify, str: toString, evalAt: evalAt,
-  deriv: deriv, taylor: taylor, limit: limit,
+  deriv: deriv, taylor: taylor, limit: limit, valueAt: valueAt, displayExpr: displayExpr,
   integrate: integrate, definiteIntegral: definiteIntegral
 };
 `;

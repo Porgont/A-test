@@ -56,7 +56,12 @@ check("页面脚本非空", ui.length > 3000, ui.length + " 字符");
 const kb = Math.round(Buffer.byteLength(page) / 1024);
 const directory=page.split('<!-- SITE_HEAD -->')[1].split('<!-- /SITE_HEAD -->')[0];
 const navBytes=Buffer.byteLength(directory)+Buffer.byteLength(readFileSync(join(here,"..","src","navigation.css")));
-check("页面和引擎体积，工具目录单独计量",kb>=100 && kb-navBytes/1024<=175 && kb<=205,kb+" KB");
+const shared=ext=>readFileSync(join(root,"src","reorder."+ext),"utf8").replace(/\r\n?/g,"\n").trimEnd();
+const orderJS=shared("js"),orderCSS=shared("css"),orderBytes=Buffer.byteLength(orderJS+orderCSS);
+check("拖动排序样式和脚本各一份，体积不超过 24 KB",
+  [orderJS,orderCSS].every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&orderBytes<=24*1024);
+const graphKB=kb-orderBytes/1024;
+check("页面和引擎体积，工具目录、共享拖动分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
@@ -163,8 +168,8 @@ check("刻度数字（好看的步长 + 画数字）",
 check("曲线断开处不连线", ui.indexOf("if (!isFinite(v)){ started = false;") >= 0);
 check("光标坐标读数",
   ui.indexOf("P2.readout = { x: rx, y: ry }") >= 0 &&
-  ui.indexOf('parts.push("y = " + unary(sig6(ry)))') >= 0 &&
-  ui.indexOf('parts.push((rec.idx === 1 ? "g" : "f") + "(x) = "') >= 0);
+  ui.indexOf('parts.push("y ≈ " + unary(sig6(ry)))') >= 0 &&
+  ui.indexOf('parts.push((rec.idx === 1 ? "g" : "f") + "(x)" + (isFinite(v) ? " ≈ "') >= 0);
 
 /* ---------- 方程（隐式）支持 ---------- */
 check("方程解析入口 parseEquation/parseEq",
@@ -180,7 +185,7 @@ check("marching squares 实现存在",
   ui.indexOf("function msCell(path, vals, bads, i, j, mx, dims, bd, node)") >= 0 &&
   ui.indexOf("function msCount(w, h)") >= 0 && ui.indexOf("var MS_STEP = ") >= 0);
 check("只画零水平集（F = 0）",
-  ui.indexOf('ch + "：F(x,y) = "') >= 0 &&
+  ui.indexOf('ch + "：F(x,y) ≈ "') >= 0 &&
   ui.indexOf("if (!node || !(w > 0) || !(h > 0)) return 0;") >= 0);
 check("NaN / 无穷大不当普通值连（bads 标记）",
   ui.indexOf("function msSample(row, x, bads)") >= 0 &&
@@ -209,7 +214,7 @@ check("图例区分函数 / 方程",
   ui.indexOf("function legendLabel(ch, parsed)") >= 0 &&
   ui.indexOf("（方程）") >= 0 && ui.indexOf("（函数）") >= 0);
 check("方程模式下读数显示 F(x,y)",
-  ui.indexOf('parts.push(ch + "：" + prettyExpr(rec.raw) + " 的 F(x,y) = "') >= 0 &&
+  ui.indexOf('parts.push(ch + "：" + prettyExpr(rec.raw) + " 的 F(x,y) ≈ "') >= 0 &&
   ui.indexOf("方程模式下画的是 F(x,y) = 0 这条线") >= 0);
 check("方程例子 >= 3 个",
   (function () {
@@ -272,7 +277,7 @@ check("实体面有明暗（法向 + 光向）",
   ui.indexOf("VIEWPOS") >= 0 && ui.indexOf("shadeOf(br, bg, bb, shade)") >= 0);
 check("自动旋转按钮", page.indexOf('id="geoSpin"') >= 0 && ui.indexOf('el("geoSpin").textContent = G3.spin ? "停止旋转" : "自动旋转"') >= 0);
 check("requestAnimationFrame 只给自动旋转用",
-  count(ui, "requestAnimationFrame") === 2 && ui.indexOf("function spinLoop()") >= 0);
+  count(ui.replace(/\r\n?/g,"\n").replace(orderJS,""), "requestAnimationFrame") === 2 && ui.indexOf("function spinLoop()") >= 0);
 check("隐藏标签页时停掉动画", ui.indexOf("document.hidden") >= 0 && ui.indexOf("visibilitychange") >= 0);
 check("网格只在需要时重建（旋转不重建）",
   ui.indexOf("function buildGrid()") >= 0 && ui.indexOf("if (need || !G3.built) buildGrid();") >= 0 &&
