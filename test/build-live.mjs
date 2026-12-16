@@ -11,29 +11,10 @@ const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
 const scripts=['core','icons','resample','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
-// The signed upstream MSI is stored once in Git, verbatim as the first ZIP entry.
-// Rebuilds reuse that pinned resource or a verified local copy. No install/network step.
-export const installer='node-v24.24.0-x64.msi';
-export const installerSHA='50f26ad6f4edf20c2e85800d344addc9c8173b174c2920cb926d4514282622c6';
-function installerBytes(){
-  const cache=join(root,'assets/offline',installer);
-  let bytes;
-  if(existsSync(cache))bytes=readFileSync(cache);
-  else if(existsSync(join(out,'PuguaLive.zip'))){
-    const pkg=readFileSync(join(out,'PuguaLive.zip'));
-    if(pkg.length>=30&&pkg.readUInt32LE(0)===0x04034b50&&pkg.readUInt16LE(8)===0){
-      const len=pkg.readUInt16LE(26),start=30+len+pkg.readUInt16LE(28);
-      if(pkg.toString('utf8',30,30+len)==='PuguaLive/'+installer)bytes=pkg.subarray(start,start+pkg.readUInt32LE(18));
-    }
-  }
-  if(!bytes||createHash('sha256').update(bytes).digest('hex')!==installerSHA){
-    throw Error('找不到校验通过的 Node.js 24 安装包，请根据 src/live/docs/NODE.md 恢复本地构建缓存。');
-  }
-  return bytes;
-}
+import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
-export const deliveryFiles=[
-  installer,'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
+export const appFiles=[
+  'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
   ...['bili','music','device','connector'].map(f=>'lib/'+f+'.mjs'),
   ...['popup.html','manifest.json','popup.js','worker.js','watch.js'].map(f=>'browser-bridge/'+f),
@@ -41,17 +22,25 @@ export const deliveryFiles=[
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
   ...['bili','core','music','service','device','layers'].map(f=>'test/'+f+'.test.mjs')
 ];
+export const deliveryFiles=[
+  ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...appFiles.map(f=>'app/'+f)
+];
 export function liveZip(){
-  return Buffer.concat(zipParts(deliveryFiles.map(path=>{
-    if(path===installer)return {path:'PuguaLive/'+path,bytes:installerBytes()};
-    let bytes=readFileSync(join(source,path));
-    if(!path.endsWith('.png')){
+  const files=desktopFiles();
+  const instructions=read('desktop/Readme.txt').replace(/\n/g,'\r\n');
+  files.push({path:'使用说明.txt',bytes:Buffer.from('\uFEFF'+instructions)},
+    {path:'app/version.json',bytes:Buffer.from(read('../version.json'))});
+  for(const name of appFiles){
+    let bytes=readFileSync(join(source,name));
+    if(!name.endsWith('.png')){
       const text=bytes.toString('utf8').replace(/\r\n/g,'\n');
-      bytes=Buffer.from(path.endsWith('.cmd')?text.replace(/\n/g,'\r\n'):text);
+      bytes=Buffer.from(name.endsWith('.cmd')?text.replace(/\n/g,'\r\n'):text);
     }
-    const compressed=path.endsWith('.png')?undefined:deflateRawSync(bytes);
-    return {path:'PuguaLive/'+path,bytes,compressed};
-  })));
+    files.push({path:'app/'+name,bytes});
+  }
+  const packed=files.map(({path,bytes})=>({path:'PuguaLive/'+path,bytes,
+    compressed:path.endsWith('.png')?undefined:deflateRawSync(bytes)}));
+  return Buffer.concat(zipParts(packed));
 }
 // Compile the project's simple, static ES module graph into lexical scopes. No runtime eval,
 // no file:// cross-origin module loads, and no dependency on a CDN or a bundler installation.
@@ -116,6 +105,7 @@ export function buildLive(ver){
   for(const name of art)copyFileSync(join(source,'public/art',name),join(out,'art',name));
   copyFileSync(join(source,'public/resample.mjs'),join(out,'resample.mjs'));
   writeFileSync(join(out,'PuguaLive.zip'),liveZip());
+  writeFileSync(join(out,'version.json'),read('../version.json'));
   const cache=join(root,'assets/offline');
   mkdirSync(cache,{recursive:true});
   writeFileSync(join(cache,'pugua-live.js'),'Object.assign(globalThis.__puguaResources,'+literal(bundledResources())+');\n');

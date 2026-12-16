@@ -1,0 +1,13 @@
+{
+  "sources": "1907d861a478b4a8c5833fd0769d7606e5fd678304ca36ec973e26ff49a6ca41",
+  "files": {
+    "Launcher.exe": "52f7d57aa1c013144e3a737a1227225a650f69d7cf116c5b7423c90755d86f25",
+    "WebView2-LICENSE.txt": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+    "Microsoft.Web.WebView2.Core.dll": "e6c517412c245c0f0d65fc494d4f7bf883eba3cfd7023c3f66cc1fe774ec0a22",
+    "WebView2Loader.dll": "2f965e10aed3b356a408978a0e6d74eb86e3e722dd008fa9ad39f68884479e85",
+    "Microsoft.Web.WebView2.WinForms.dll": "362ede7adc427ff631cd313418d6d331c01eb1f7874a5ca54911130739792145",
+    "WebView2-NOTICE.txt": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+    "node.exe": "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
+    "Node-LICENSE.txt": "64baf6633cdbe45fcb8c0cabcb9c278b325b1ff1f828b51481d4e4e2b4c8c7c6"
+  }
+}

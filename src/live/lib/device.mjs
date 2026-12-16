@@ -89,7 +89,7 @@ export class DeviceHub {
     if(!this.online)return;
     this.online=false;
     if(this.music.mode!=='manual'){
-      this.music.serial++;
+      this.music.cancelMatch();
       const t=this.music.track;
       if(t){t.position=progress(t,this.now());t.playing=false;t.stamp=this.now()}
       this.music.update('直播电脑已离线，正在等待重连');
@@ -120,7 +120,7 @@ export class DeviceHub {
       if(!d.music||body.generation!==d.generation)throw fail('识别状态已切换',409);
       const m=this.music;
       if(body.row===null){
-        m.track=null;m.serial++;m.update('等待网易云音乐或 QQ 音乐播放');
+        m.track=null;m.cancelMatch();m.update('等待网易云音乐或 QQ 音乐播放');
       }else{
         const row=song(body.row);
         if(d.music!=='both'&&d.music!==row.source)throw fail('播放器与指定来源不一致');

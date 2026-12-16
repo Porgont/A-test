@@ -13,6 +13,7 @@ import {Bili,messageForScreen} from './lib/bili.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
 const port=Number(process.env.PORT||17860);
+const portable=process.env.PUGUA_DESKTOP==='1'&&!process.env.HOSHI_ORIGIN;
 const published=process.env.HOSHI_ORIGIN?new URL(process.env.HOSHI_ORIGIN):null;
 if(published&&(published.username||published.password||published.hash||published.search))throw Error('站点地址不能含凭据、片段或查询参数');
 const external=published?.origin||'';
@@ -253,7 +254,7 @@ async function route(req,res){
   if(!post&&p==='/api/connections'){
     const lan=external||(!local?base:(listen==='127.0.0.1'?'':localAddresses().map(ip=>'http://'+ip+':'+port)[0]||''));
     const target=local?localUrl:lan+prefix;
-    return json(res,{local,publicMode:!!external,portrait,device:hub?.summary()??(local?connector.summary():null),
+    return json(res,{local,portable:portable&&local,publicMode:!!external,portrait,device:hub?.summary()??(local?connector.summary():null),
       lan:external||!lan?'':lan+prefix,pin:local?pin:'',relay:local?keys.relay:'',port,hasCredentials:!!(process.env.BILI_APP_ID&&process.env.BILI_ACCESS_SECRET&&process.env.BILI_ACCESS_KEY),
       url:target+'/overlay?key='+keys.reader,
       lanUrl:lan?lan+prefix+'/overlay?key='+keys.reader:'',viewers:[...peers].filter(c=>!c.admin).length});
@@ -314,8 +315,14 @@ const server=http.createServer({requestTimeout:30000,headersTimeout:12000},(req,
     json(res,{error:msg},e.status||400);
   });
 });
-server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'端口已被使用，请检查 '+localUrl:e.message);process.exitCode=1});
+server.on('error',e=>{
+  if(portable&&e.code==='EADDRINUSE')console.error('PUGUA_PORT_IN_USE');
+  console.error(e.code==='EADDRINUSE'?'端口已被使用，请检查 '+localUrl:e.message);
+  if(portable)process.exit(1);
+  process.exitCode=1;
+});
 server.listen(port,listen,()=>{
+  if(portable)console.log('PUGUA_READY');
   console.log('蒲瓜弹幕姬  '+(external?external+prefix:localUrl)+'/');
   if(!external&&listen!=='127.0.0.1')for(const ip of localAddresses())console.log('局域网  http://'+ip+':'+port+prefix+'/');
 });
@@ -328,6 +335,13 @@ async function shutdown(){
   for(const {res} of connected)if(!res.destroyed&&!res.writableEnded)res.end();
   music.stop();await bili.stop();
   process.exit(0);
+}
+// Only the desktop launcher owns this pipe. Closing the GUI or a browser tab
+// does not stop the overlay. Quitting the tray, including a crash, closes stdin.
+if(portable){
+  process.stdin.once('end',shutdown);
+  process.stdin.once('error',shutdown);
+  process.stdin.resume();
 }
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
 process.on('message',m=>{if(m==='shutdown')shutdown()});

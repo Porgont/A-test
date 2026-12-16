@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.3" data-zip-bytes="40010880" data-zip-hash="450f71b40fddd4d3a2c8953ea96c9c1293ca4771b3d403483eee7fbb79997b2a">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.4" data-zip-bytes="43127284" data-zip-hash="43b37f908ef2e82090d36a183ae3209f6b1c01544c58daad02b5ee5959f1b5aa">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -959,6 +959,17 @@ body.preview-only{background:transparent}
  .bar .tool-heading{gap:10px}.bar nav{gap:8px}
 }
 @container live-bar (max-width:1110px){.bar nav button .ico{display:none}.bar nav button{padding-inline:4px}}
+.guide-extra .quick-open{display:inline-flex;color:var(--blue);font-weight:600;text-decoration:none}
+.guide-extra .quick-open:hover{text-decoration:underline}
+.start-guide .checkline[hidden]{display:none}
+.start-guide .live-callout{margin-bottom:0}
+.browser-fallback{display:flex;gap:14px;align-items:center;width:min(var(--limit),100% - 2 * var(--rim));margin:14px auto;padding:14px 18px;font-size:13px}
+.browser-fallback>svg{color:var(--blue);flex:none}
+.browser-fallback div{flex:1}
+.browser-fallback p{line-height:1.6;margin:3px 0 0;color:var(--sub)}
+.browser-fallback .quick-open{color:var(--blue);font-weight:600;text-decoration:none}
+.browser-fallback .quick-open:hover{text-decoration:underline}
+@media(max-width:760px){.browser-fallback{display:grid;grid-template-columns:1fr auto}.browser-fallback>svg{display:none}.browser-fallback div{grid-column:1/-1}}
 </style>
 
 <script type="module">
@@ -2779,7 +2790,7 @@ function musicPane(c,sub,platform,m,conn){
     source=`<div class="field">${label('桌面播放器')}${segments('platform',[['both','自动'],...platforms],platform,true)}</div>
       <label class="checkline"><input type="checkbox" id="lookup" ${m.lookup?'checked':''}>在对应平台匹配封面和歌词</label>
       ${!conn.local&&!conn.publicMode?tip('请在播放音乐的 Windows 本地控制台开启自动识别，或使用手动计时。'):`<div class="pair actions">${btn('autoMusic','mixer','开启识别','primary')}${btn('clearMusic','','停止','secondary')}</div>`}
-      ${tip('仅读取网易云和 QQ 音乐的系统媒体信息。匹配时会将歌名和歌手发送给对应平台。若进度缺失，切歌时会自动重新计时。')}
+      ${tip('开启一次即可跟随切歌。匹配时会将歌名和歌手发送给对应平台，暂时查不到会自动重试。未提供进度时从切歌开始计时。')}
       ${conn.publicMode?btn('devices','link','管理直播电脑','linklike'):''}
       <div class="inline-form">${input('calibrate','','例如 01:23','text','aria-label="计时器校准时间"')}${btn('calibrate','','校准计时','secondary')}</div>`;
   }else if(sub==='search'){
@@ -3057,7 +3068,8 @@ function zipParts(files,base=null){
     parts.push(base.subarray(0,offset));dir.push(base.subarray(offset,end));
   }
   for(const {path,bytes,compressed} of files){
-    if(!/^[a-z0-9._/-]+$/i.test(path)||path.startsWith('/')||path.includes('..'))throw Error('压缩包路径无效');
+    const nativeName=path==='PuguaLive/蒲瓜弹幕姬.exe'||path==='PuguaLive/使用说明.txt';
+    if(!nativeName&&(!/^[a-z0-9._/-]+$/i.test(path)||path.startsWith('/')||path.includes('..')))throw Error('压缩包路径无效');
     const name=encoder.encode(path),payload=compressed||bytes;
     const common=[[4,20],[6,2048],[8,compressed?8:0],[12,33],[14,crc(bytes),4],[18,payload.length,4],[22,bytes.length,4],[26,name.length]];
     parts.push(header(30,[0,0x04034b50,4],...common),name,payload);
@@ -3696,6 +3708,12 @@ function showTrack(){
   put('#trackName',t?.title||'暂无播放');
   put('#trackArtist',t?[t.artist,providers[t.source]].filter(Boolean).join(' · '):'等待载入歌曲');
   put('#musicState',music.status);
+  const auto=$('[data-act=autoMusic]');
+  if(auto){
+    const label=music.mode==='manual'?'开启识别':'重新识别';
+    auto.querySelector('span').textContent=label;
+    auto.title=label;auto.setAttribute('aria-label',label);
+  }
   const disc=$('.disc');
   const cover=t?.cover&&!c.pinCover?t.cover:'';
   const key=JSON.stringify([cover,c.imageSlots.cover,c.imageCrops.cover]);
@@ -3809,7 +3827,16 @@ async function boot(){
     setInterval(renderProgress,300);
     function routeToTab(){
       const target=location.hash.slice(1);
-      if(target==='obs')guide().catch(report);
+      if(target==='webview2'&&conn.portable){
+        if(!$('#browserFallback')){
+          $('.mast').insertAdjacentHTML('afterend',`<aside id="browserFallback" role="status" class="browser-fallback glass">
+            ${icon('monitor',20)}<div><b>已用浏览器打开本地版</b>
+            <p>独立窗口暂时不可用。你可以在这里管理弹幕、音乐和直播画面。需要独立窗口时，可安装 WebView2 后从托盘重新打开。</p></div>
+            ${webViewHelp}${btn('dismissFallback','','知道了','secondary')}</aside>`);
+        }
+        history.replaceState(null,'',location.pathname);
+      }else if(target==='update'&&draft)browserGuide(true);
+      else if(target==='obs')guide().catch(report);
       else if(['design','music','danmu','media'].includes(target))navigate(target);
     }
     routeToTab();window.addEventListener('hashchange',routeToTab);
@@ -3864,24 +3891,38 @@ function showBundleProgress(){
   button.setAttribute('aria-label',label);
   button.setAttribute('aria-busy',String(!!bundleJob));
 }
-function browserGuide(){
+const webViewHelp='<a class="quick-open" href="https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/#download" target="_blank" rel="noopener noreferrer">微软官方下载 WebView2 ↗</a>';
+const nativeGui=()=>!!(conn?.portable&&window.chrome?.webview);
+function consoleOptions(){
+  if(!conn?.portable)return '';
+  return `<details class="guide-extra"><summary>独立窗口和浏览器怎么切换？</summary>
+      <p>右击 Windows 任务栏右下角的蒲瓜图标，选「用浏览器打开」或「打开独立窗口」。在「默认打开方式」里可以记住选择。两种方式共用同一份场景。</p>
+      ${nativeGui()?btn('systemBrowser','pop','用浏览器打开','secondary full'):''}
+      <p>独立窗口需要 WebView2。没有它也能直接用浏览器。</p>${webViewHelp}
+      <p>开机启动、检查更新和局域网配对也在托盘菜单中。允许局域网配对后请重启弹幕姬。</p></details>`;
+}
+function browserGuide(upgrade=false){
   const g=geometry(c);
-  dialog('从网页编辑到开播',`
+  dialog(upgrade?'更新本地版':'从网页编辑到开播',`
+    ${upgrade?'<div class="live-callout"><strong>保留原有场景</strong><p>请先退出旧版。下载后解压到新文件夹，复制旧版的整个 data 文件夹到新 exe 旁边，再双击启动。原文件夹可以保留作备份。</p></div>':''}
     <div class="edition-compare">
       <div>${icon('layout',20)}<b>网页版 · 当前</b><p>排版、换图、试发弹幕。草稿存在这个浏览器，不能直接连接直播间或桌面播放器。</p></div>
       <div>${icon('monitor',20)}<b>本地版 · 开播用</b><p>在直播电脑上运行，接收真实弹幕、同步歌词，给 OBS/B站直播姬提供实时画面。</p></div>
     </div>
-    ${guideStep(1,'把画面带到直播电脑',`
-      <label class="checkline"><input type="checkbox" id="carryDraft" checked>带上当前布局和原图，下载后请自己保管</label>
+    ${guideStep(1,upgrade?'下载更新包':'把画面带到直播电脑',`
+      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上当前布局和原图，下载后请自己保管</label>
       ${btn('bundle','download','下载本地版','primary full')}
-      <p class="note">约 38 MB，另加你的图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
-    ${guideStep(2,'解压，双击 start.cmd',`
-      <p>先完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。Windows 64 位（x64）首次使用可先运行随附的 <code>node-v24.24.0-x64.msi</code>。已有 Node.js 24 或更高版本就跳过安装。</p>
-      <p>双击 <code>start.cmd</code> 后，本地控制台会自动打开。直播时请保留启动窗口。</p>
-      <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，打开本地控制台 ↗</a>`)}
+      <p class="note">Windows x64 免安装，约 41 MB，另加所选图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
+    ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
+      <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
+      <p>优先打开独立窗口。没有 WebView2 时自动用浏览器打开。右击任务栏右下角的蒲瓜图标，可更改默认打开方式。</p>
+      <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
     ${guideStep(3,'在本地版复制链接，粘贴到直播软件',`
       <p>点本地版右上角「复制链接」。请使用复制出的画面链接，别复制本页地址。</p>
       ${softwareHelp(g)}`)}
+    <details class="guide-extra"><summary>看不到独立窗口，或者想直接用浏览器？</summary>
+      <p>浏览器和独立窗口功能相同。关闭控制台后弹幕姬会留在系统托盘，直播结束后右击图标退出。</p>
+      <p>需要独立窗口时，可安装微软的常青版运行时，再从托盘选择「打开独立窗口」。</p>${webViewHelp}</details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
       <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原图，请妥善保管。</p>
       ${btn('export','download','导出配置与图片','linklike')}</details>
@@ -3897,7 +3938,7 @@ async function guide(){
   dialog('接入 OBS/B站直播姬',`
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
-      <p>链接只显示画面。请勿公开，直播时保持${conn.publicMode?'直播服务':'启动窗口'}运行。</p>`)}
+      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台不会中断直播，直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
@@ -3906,6 +3947,7 @@ async function guide(){
       <p>${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
       <p>${c.scene!=='game'?'当前场景遮住了游戏，切回「游戏直播」即可显示。':'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'}</p>
       <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
+    ${consoleOptions()}
     ${conn.local||conn.publicMode?`<details class="guide-extra"><summary>${conn.publicMode?'直播电脑':'连接自建服务（可选）'}</summary><p class="device-state" data-device></p>${btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full')}</details>`:''}
     ${conn.lan?`<details class="guide-extra lan"><summary>在同一局域网的其他设备上使用</summary>
       <div class="lan-url"><code>${esc(conn.lan)}/</code>${tool('copyLan','copy','复制控制台地址')}</div>
@@ -3917,6 +3959,7 @@ async function guide(){
 }
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
+    ${nativeGui()?btn('systemBrowser','pop','用浏览器打开控制台','secondary full')+btn('desktopMenu','layout','打开托盘设置','secondary full'):''}
     ${btn('export','download','导出配置与自定义素材','secondary full')}
     ${btn('import','upload','从 JSON 恢复配置','secondary full')}
     ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
@@ -3931,7 +3974,7 @@ function confirmAction(title,detail,label,fn){
 function relayDialog(){
   if(!conn.relay) return toast('请在本地控制台查看扩展配置',true);
   dialog('网页转发',`<ol class="steps">
-    <li>在 Edge 或 Chrome 的扩展页打开开发人员模式，选择「加载解压缩的扩展」，选中项目里的 <code>browser-bridge</code> 文件夹。</li>
+    <li>在 Edge 或 Chrome 的扩展页打开开发人员模式，选择「加载解压缩的扩展」，选中 <code>${conn.portable?'app/':''}browser-bridge</code> 文件夹。</li>
     <li>选择「接收转发」，用浏览器打开 B 站直播间。首次安装后请刷新一次房间网页。</li>
     <li>点扩展图标，粘贴下方转发码，选择「转发此房间」。请保持该标签页打开。</li></ol>
     <div class="inline-form"><input readonly type="password" aria-label="转发码" value="${conn.port}:${conn.relay}">${btn('relayCopy','copy','复制转发码','primary')}</div>
@@ -4064,6 +4107,10 @@ async function buttonAction(b){
         {timerStart:now,clock:true});
     }
     case 'zeroTimer':return setConfig({timerHeld:0,timerStart:0});
+    case 'dismissFallback':$('#browserFallback')?.remove();return;
+    case 'systemBrowser':case 'desktopMenu':
+      if(nativeGui())window.chrome.webview.postMessage(act==='systemBrowser'?'open-browser':'desktop-menu');
+      modal.close();return;
     case 'reload':return location.reload();
     case 'nav':
       searchId++;

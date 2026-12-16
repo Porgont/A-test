@@ -52,3 +52,96 @@ test('both providers parse metadata and timed lyrics without needing network acc
   }
   await assert.rejects(()=>enrich({id:'../../',source:'qq'}));
 });
+
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(predicate){
+  const stop=Date.now()+2000;
+  while(!predicate()){
+    if(Date.now()>stop)assert.fail('music state did not settle');
+    await wait(5);
+  }
+}
+const sample={source:'qq',title:'第一首',artist:'甲',kind:'smtc',rate:1,playing:true,updated:5000,duration:254,position:182};
+const second={...sample,title:'难却 (浅影版)',artist:'浅影阿/汐音社',position:0,updated:6000};
+const hit={lyrics:'[00:02]第二首',cover:'https://y.gtimg.cn/demo.jpg',duration:196};
+test('switch: new caption with old duration retries as soon as Windows reports the actual length',async()=>{
+  const seen=[],svc=new Music(()=>{},{delays:[0,60000],resolve:async q=>{
+    seen.push([q.title,q.duration]);
+    return q.duration===196?hit:null;
+  }});
+  svc.mode='qq';svc.accept(sample,5000);svc.accept(second,6000);
+  await until(()=>svc.status.includes('重试'));
+  svc.accept({...second,duration:196,position:2,updated:8000},8000);
+  await until(()=>svc.track.lyrics===hit.lyrics);
+  assert.equal(svc.track.cover,hit.cover);assert.equal(svc.track.position,2);
+  assert.deepEqual(seen,[[second.title,254],[second.title,196]]);
+  for(let i=1;i<6;i++)svc.accept({...second,duration:196,position:i+2,updated:8000+i*1000},8000+i*1000);
+  await wait(15);assert.equal(seen.length,2);svc.clear();
+});
+test('replace an initially complete but incompatible version when the player corrects its length',async()=>{
+  const queries=[];
+  const svc=new Music(()=>{},{delays:[0],resolve:async (q,opts)=>{
+    queries.push([q.duration,opts.fresh]);
+    return q.duration===196?hit:{lyrics:'[00:01]其他版本',cover:'https://y.gtimg.cn/wrong.jpg',duration:254};
+  }});
+  svc.mode='both';svc.accept(second,6000);
+  await until(()=>svc.track.lyrics.includes('其他版本'));
+  svc.accept({...second,position:1,updated:7000,duration:196},7000);
+  assert.equal(svc.track.lyrics,'');assert.equal(svc.track.cover,'');
+  await until(()=>svc.track.lyrics===hit.lyrics);
+  assert.equal(svc.track.cover,hit.cover);assert.deepEqual(queries,[[254,false],[196,true]]);
+  svc.accept({...second,position:2,updated:8000,duration:198},8000);
+  await wait(20);assert.equal(queries.length,2);
+  svc.clear();
+});
+test('switch: ignore stale SMTC positions and late callbacks during rapid skips',async()=>{
+  const pending=[];
+  const svc=new Music(()=>{},{delays:[0],resolve:(track,opts,show)=>new Promise(done=>pending.push({done,opts,show}))});
+  svc.mode='both';svc.accept(sample,5000);await until(()=>pending.length===1);
+  svc.accept({...sample,title:'第二首'},6100);
+  assert.equal(svc.track.position,0);assert.equal(svc.track.duration,0);
+  await until(()=>pending.length===2);svc.accept({...second,title:'第三首',duration:196},7000);
+  await until(()=>pending.length===3);
+  pending[2].done(hit);await until(()=>svc.track.cover===hit.cover);
+  for(const p of pending.slice(0,2)){
+    assert(p.opts.signal.aborted);p.show('https://y.gtimg.cn/old.jpg');p.done({cover:'https://y.gtimg.cn/old.jpg',lyrics:'旧歌'});
+  }
+  await wait(10);assert.equal(svc.track.cover,hit.cover);assert.equal(svc.track.lyrics,hit.lyrics);
+  svc.clear();
+});
+test('retry an empty search without caching the miss; do not discard QQ cover while lyrics are unavailable',async t=>{
+  let searches=0,queries=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('client_search')){
+      searches++;
+      return Response.json({code:0,data:{song:{list:searches<3?[]:[{songmid:'newb18',songname:second.title,albummid:'img18',
+        singer:[{name:'浅影阿'},{name:'汐音社'}],interval:196}]}}});
+    }
+    queries++;
+    if(queries===1)throw Error('temporary failure');
+    return Response.json({code:0,retcode:0,lyric:hit.lyrics});
+  });
+  const frames=[],svc=new Music(e=>frames.push(e),{delays:[0,3,4]});
+  svc.mode='both';svc.accept({...second,duration:196},6000);
+  await until(()=>svc.track.lyrics===hit.lyrics);
+  assert(frames.some(row=>row.track?.cover&&!row.track.lyrics));
+  assert(svc.track.cover.includes('img18'));assert.equal(queries,2);svc.clear();
+});
+test('manual lyrics, disabled online matching, and stop all prevent automatic replacement',async()=>{
+  let calls=0;
+  const svc=new Music(()=>{},{delays:[0,12,15],resolve:async()=>{calls++;return null}});
+  svc.mode='netease';svc.accept({...sample,source:'netease'},5000);
+  await until(()=>calls===1);svc.control('lyrics','[00:01]保留');
+  svc.accept({...sample,source:'netease',duration:240},6000);
+  await wait(35);assert.equal(calls,1);assert.equal(svc.track.lyrics,'[00:01]保留');
+  svc.lookup=false;svc.accept(second,6000);await wait(10);assert.equal(calls,1);
+  svc.lookup=true;svc.accept(sample,6300);await until(()=>calls===2);svc.clear();
+  await wait(35);assert.equal(calls,2);assert.equal(svc.track,null);
+});
+test('do not poll a lyric service forever for an instrumental',async()=>{
+  let requests=0;
+  const svc=new Music(()=>{},{delays:[0,3,5],resolve:async()=>{requests++;return {...hit,lyrics:''}}});
+  svc.accept({...second,duration:196},6000);
+  await until(()=>svc.status.includes('未匹配到歌词'));
+  await wait(15);assert.equal(requests,3);assert.equal(svc.track.cover,hit.cover);svc.clear();
+});

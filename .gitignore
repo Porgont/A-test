@@ -8,6 +8,7 @@ ios/Info.plist
 *.ipa
 Payload/
 test/_web/
+test/_desktop/
 test/shots/
 test/_preview-*.html
 assets/offline/

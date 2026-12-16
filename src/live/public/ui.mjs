@@ -160,7 +160,7 @@ export function musicPane(c,sub,platform,m,conn){
     source=`<div class="field">${label('桌面播放器')}${segments('platform',[['both','自动'],...platforms],platform,true)}</div>
       <label class="checkline"><input type="checkbox" id="lookup" ${m.lookup?'checked':''}>在对应平台匹配封面和歌词</label>
       ${!conn.local&&!conn.publicMode?tip('请在播放音乐的 Windows 本地控制台开启自动识别，或使用手动计时。'):`<div class="pair actions">${btn('autoMusic','mixer','开启识别','primary')}${btn('clearMusic','','停止','secondary')}</div>`}
-      ${tip('仅读取网易云和 QQ 音乐的系统媒体信息。匹配时会将歌名和歌手发送给对应平台。若进度缺失，切歌时会自动重新计时。')}
+      ${tip('开启一次即可跟随切歌。匹配时会将歌名和歌手发送给对应平台，暂时查不到会自动重试。未提供进度时从切歌开始计时。')}
       ${conn.publicMode?btn('devices','link','管理直播电脑','linklike'):''}
       <div class="inline-form">${input('calibrate','','例如 01:23','text','aria-label="计时器校准时间"')}${btn('calibrate','','校准计时','secondary')}</div>`;
   }else if(sub==='search'){

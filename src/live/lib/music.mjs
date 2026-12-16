@@ -14,12 +14,14 @@ function decode(s) {
     return n>=0 && n<=1114111?String.fromCodePoint(n):'';
   }).replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&apos;',"'").replaceAll('&amp;','&');
 }
-async function json(endpoint, params, provider) {
+async function json(endpoint, params, provider, options={}) {
   const url = endpoint+'?'+new URLSearchParams(params);
   const cached=CACHE.get(url);
-  if(cached&&cached.until>Date.now())return cached.data;
+  if(!options.fresh&&cached&&cached.until>Date.now())return cached.data;
+  const timeout=AbortSignal.timeout(7500);
+  const signal=options.signal?AbortSignal.any([options.signal,timeout]):timeout;
   const response=await fetch(url,{headers:{'User-Agent':'HoshiLive/1.0 (local overlay)',Referer:provider==='qq'?'https://y.qq.com/':'https://music.163.com/'},
-    redirect:'error',signal:AbortSignal.timeout(7500)});
+    redirect:'error',signal});
   if(!response.ok)throw new Error('音乐服务不可用 ('+response.status+')');
   const body=await response.text();
   if(body.length>1500000)throw new Error('音乐接口数据过大');
@@ -31,35 +33,35 @@ async function json(endpoint, params, provider) {
   return data;
 }
 
-export async function search(source, query) {
+export async function search(source, query, options) {
   const q=safeText(query,96).trim();
   if(!q||!['netease','qq'].includes(source))throw new Error('请选择音乐平台并输入歌名');
   if(source==='qq'){
-    const res=await json('https://c.y.qq.com/soso/fcgi-bin/client_search_cp',{format:'json',p:1,n:8,w:q},source);
+    const res=await json('https://c.y.qq.com/soso/fcgi-bin/client_search_cp',{format:'json',p:1,n:8,w:q},source,options);
     return (res.data?.song?.list||[]).slice(0,8).map(row=>({
       id:row.songmid,source,title:limit(decode(row.songname)),artist:limit(row.singer.map(a=>decode(a.name)).join(' / ')),
       duration:Number(row.interval)||0,album:limit(decode(row.albumname)),
       cover:row.albummid?'https://y.gtimg.cn/music/photo_new/T002R300x300M000'+row.albummid+'.jpg':''
     })).filter(t=>isId(source,t.id));
   }
-  const res=await json('https://music.163.com/api/search/get/web',{type:1,offset:0,limit:8,s:q},source);
+  const res=await json('https://music.163.com/api/search/get/web',{type:1,offset:0,limit:8,s:q},source,options);
   return (res.result?.songs||[]).slice(0,8).map(row=>({
     id:String(row.id),source,title:limit(row.name),artist:limit(row.artists.map(a=>a.name).join(' / ')),
     duration:Math.round(row.duration/1000),album:limit(row.album?.name),cover:''
   })).filter(t=>isId(source,t.id));
 }
 
-export async function enrich(song){
+export async function enrich(song, options){
   const {source,id}=song;
   if(!isId(source,id))throw new Error('歌曲编号不正确');
   let lyrics='',cover=song.cover||'';
   if(source==='qq'){
-    const res=await json('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg',{format:'json',nobase64:1,songmid:id},source);
+    const res=await json('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg',{format:'json',nobase64:1,songmid:id},source,options);
     if(res.retcode===0)lyrics=decode(res.lyric);
   }else{
     const [lrc,detail]=await Promise.allSettled([
-      json('https://music.163.com/api/song/lyric',{id,lv:1,kv:1,tv:-1},source),
-      json('https://music.163.com/api/song/detail/',{id,ids:'['+id+']'},source)
+      json('https://music.163.com/api/song/lyric',{id,lv:1,kv:1,tv:-1},source,options),
+      json('https://music.163.com/api/song/detail/',{id,ids:'['+id+']'},source,options)
     ]);
     lyrics=lrc.value?.lrc?.lyric||'';
     const pic=detail.value?.songs?.[0]?.album?.picUrl?.replace(/^http:/,'https:');
@@ -67,17 +69,23 @@ export async function enrich(song){
   }
   return {lyrics:safeText(lyrics,60000),cover:validCover(cover)?cover:''};
 }
+const compatibleLength=(a,b)=>!a||!b||Math.abs(a-b)<12;
 export function matchTrack(list,t){
   const title=clean(t.title),firstArtist=clean(t.artist.split(/[,，、/&;；]/)[0]);
   return list.filter(s=>clean(s.title)===title&&(!firstArtist||clean(s.artist).includes(firstArtist))&&
-    (!t.duration||!s.duration||Math.abs(t.duration-s.duration)<12)).sort((a,b)=>t.duration?
+    compatibleLength(t.duration,s.duration)).sort((a,b)=>t.duration?
       Math.abs(t.duration-a.duration)-Math.abs(t.duration-b.duration):0)[0];
 }
-async function autoLookup(t) {
-  const items=await search(t.source,[t.title,t.artist].filter(Boolean).join(' '));
-  const best=matchTrack(items,t)|| (t.artist&&matchTrack(await search(t.source,t.title),t));
-  if(!best)return null;
-  return {...(await enrich(best)),duration:best.duration};
+async function autoLookup(t,options,coverReady) {
+  const firstArtist=t.artist.split(/[,，、/&;；]/)[0].trim();
+  const queries=new Set([[t.title,firstArtist].filter(Boolean).join(' '),t.title]);
+  for(const q of queries){
+    const best=matchTrack(await search(t.source,q,options),t);
+    if(!best)continue;
+    if(validCover(best.cover))coverReady(best.cover,best.duration);
+    return {...await enrich(best,options),duration:best.duration};
+  }
+  return null;
 }
 
 // Windows can expose only a title, a complete timestamp or an unchanging zero.
@@ -114,9 +122,62 @@ export function desktopSample(row){
 }
 
 export class Music extends Playback {
-  constructor(emit){super(emit);this.proc=null}
-  stop(){
+  constructor(emit,{resolve=autoLookup,delays=[220,1400,3200,6500]}={}){
+    super(emit);this.proc=null;
+    this.resolve=resolve;this.delays=delays;
+  }
+  cancelMatch(){
     this.serial++;
+    clearTimeout(this.retryTimer);
+    this.request?.abort();this.request=null;
+  }
+  control(action,value){
+    if(action==='lyrics'&&this.track){
+      this.customLyrics=true;
+      this.cancelMatch();
+    }
+    super.control(action,value);
+  }
+  // A track's title, artist and SMTC timeline can arrive on separate polls.
+  // Never bind a pending request to mutable playback state or to the next track.
+  startMatch(t,corrected=false){
+    this.cancelMatch();
+    if(!this.lookup||this.customLyrics)return;
+    const epoch=this.serial,controller=this.request=new AbortController();
+    const current=()=>this.serial===epoch&&this.track===t&&this.lookup&&!controller.signal.aborted;
+    const publishCover=(cover,duration)=>{
+      if(!current()||!validCover(cover))return;
+      this.matchedDuration=duration||0;
+      if(t.cover!==cover){t.cover=cover;this.update()}
+    };
+    const run=async attempt=>{
+      if(!current())return;
+      const query={source:t.source,title:t.title,artist:t.artist,duration:t.duration};
+      let result,failed=false;
+      try{
+        result=await this.resolve(query,{fresh:corrected||attempt>0,signal:controller.signal},publishCover);
+      }catch{failed=true}
+      if(!current())return;
+      if(result){
+        if(result.lyrics||result.cover)this.matchedDuration=result.duration||0;
+        if(result.cover)t.cover=result.cover;
+        if(result.lyrics)t.lyrics=result.lyrics;
+        if(!t.duration&&result.duration)t.duration=result.duration;
+      }
+      if(t.lyrics&&t.cover){this.update('已匹配歌词和封面');return}
+      if(attempt+1<this.delays.length){
+        this.update(t.lyrics?'已匹配歌词，正在补充封面…':t.cover?'已匹配封面，正在补充歌词…':'正在自动重试匹配…');
+        this.retryTimer=setTimeout(()=>run(attempt+1),this.delays[attempt+1]);
+        this.retryTimer.unref();
+      }else{
+        this.update(t.lyrics?'已匹配歌词，暂无封面':failed?'在线匹配暂不可用，可导入 LRC':'未匹配到歌词，可导入 LRC');
+      }
+    };
+    this.retryTimer=setTimeout(()=>run(0),this.delays[0]);
+    this.retryTimer.unref();
+  }
+  stop(){
+    this.cancelMatch();
     const proc=this.proc;this.proc=null;
     clearInterval(this.monitor);
     if(proc)proc.kill();
@@ -151,7 +212,7 @@ export class Music extends Playback {
         }
         if(this.track&&++misses<4)return;
         const msg=data.status==='ok'?'等待'+(mode==='both'?'网易云音乐或 QQ 音乐':providers[mode])+'播放，需开启系统媒体控制':'系统未提供媒体信息，可切换手动计时';
-        if(this.track||this.status!==msg){this.track=null;this.serial++;this.update(msg)}
+        if(this.track||this.status!==msg){this.cancelMatch();this.track=null;this.update(msg)}
         return;
       }
       misses=0;lastSource=row.source;
@@ -160,25 +221,40 @@ export class Music extends Playback {
     });
   }
   accept(row,now=Date.now()){
-    const prev=this.track, title=limit(row.title), artist=limit(row.artist);
+    const prev=this.track,title=limit(row.title).trim().slice(0,100),artist=limit(row.artist).trim().slice(0,100);
     const changed=!prev||prev.title!==title||prev.artist!==artist||prev.source!==row.source;
+    // Do not carry the last song's elapsed time across a metadata-only update.
+    if(changed)this.staleStamp=prev&&prev.source===row.source&&prev.sampleTime===row.updated&&
+      row.position===prev.samplePos&&row.position>0?row.updated:0;
+    if(this.staleStamp&&this.staleStamp===row.updated&&row.position>0)
+      row={...row,position:0,duration:0,updated:0};
+    else this.staleStamp=0;
     const sample=clockSample(row,changed?null:prev,now);
     if(changed){
-      const serial=++this.serial;
       const t=this.track={...cleanTrack({title,artist,source:row.source}),...sample};
-      this.update(this.lookup?'正在匹配歌词…':'已连接客户端');
-      if(this.lookup)autoLookup(t).then(result=>{
-        if(this.serial!==serial||this.track!==t)return;
-        if(result){
-          t.cover=result.cover;t.lyrics=result.lyrics;if(!t.duration)t.duration=result.duration;
-        }
-        this.update(t.lyrics?'已匹配歌词':'未匹配到歌词，可导入 LRC');
-      }).catch(()=>{if(this.serial===serial)this.update('在线匹配暂不可用，可导入 LRC')});
+      this.customLyrics=false;this.corrections=0;this.matchedDuration=0;
+      this.update(this.lookup?'正在匹配封面和歌词…':'已连接客户端');
+      this.startMatch(t);
     }else{
+      const corrected=sample.duration>0&&(!prev.duration||Math.abs(prev.duration-sample.duration)>=2);
       const needsSync=sample.playing!==prev.playing||sample.duration!==prev.duration||sample.timing!==prev.timing||
         sample.rate!==prev.rate||Math.abs(progress(prev,now)-sample.position)>.65;
       Object.assign(prev,sample);
-      if(needsSync)this.update();
+      // A title can have multiple releases. A successful early result can still
+      // belong to the wrong one if Windows initially sent the previous clock.
+      const rematch=this.lookup&&!this.customLyrics;
+      const incompatible=!compatibleLength(this.matchedDuration,sample.duration);
+      if(rematch&&incompatible){
+        prev.cover='';prev.lyrics='';this.matchedDuration=0;
+        if(this.corrections>=3){
+          this.cancelMatch();this.update('播放器时长不稳定，可手动搜歌或导入 LRC');return;
+        }
+      }
+      if((corrected||incompatible)&&rematch&&(!prev.cover||!prev.lyrics)&&this.corrections<3){
+        this.corrections++;
+        this.update('正在按新时长匹配…');
+        this.startMatch(prev,true);
+      }else if(needsSync)this.update();
     }
   }
 }
