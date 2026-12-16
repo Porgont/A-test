@@ -8,6 +8,7 @@ export function layerName(c,id){
 }
 export function layerInfo(c,id){
   const v=c.layers[id];
+  if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
   if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
   if(v.kind==='text')return v.text.trim().replace(/\s+/g,' ')||'空白文字';
   if(v.kind==='countdown')return fmt(v.duration);
@@ -15,7 +16,7 @@ export function layerInfo(c,id){
   return v.lock?'等比缩放':'自由缩放';
 }
 export function layerRows(c){
-  const active=layerStack(c),items=[...Object.keys(layerTypes),...Object.keys(widgetTypes).filter(id=>!widgetOn(c,id))];
+  const active=layerStack(c),items=[...Object.keys(layerTypes),...Object.keys(widgetTypes).filter(id=>!widgetOn(c,id)&&(id!=='game'||c.scene==='game'))];
   const list=active.map(id=>{
     const name=layerName(c,id),v=c.layers[id];
     const preview=v?.kind==='image'?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:icon(widgetInfo(c,id).icon,19);
@@ -52,6 +53,7 @@ function check(prop,label,v){
   return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''}>${label}</label>`;
 }
 function detail(v,id,now){
+  if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
   if(!v)return '';
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     ${slider('opacity','不透明度',v,0,100,'%')}<p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;

@@ -45,9 +45,9 @@ function layoutThumb(name){
 }
 function layoutSection(c){
   const g=geometry(c);
-  return `<div class="field">${label('画面布局')}
+  return `<div class="field">${label('预设')}
    <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
-   </div>
+   <p class="note">点选预设可恢复内置组件的默认布局，保留素材和自定义图层。可撤销。</p></div>
    ${row(select('canvas','外框比例',canvases,c.canvas),select('gameRatio','游戏画面比例',ratios,c.gameRatio))}
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
    ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}

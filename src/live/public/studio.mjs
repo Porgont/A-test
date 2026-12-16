@@ -1,6 +1,6 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
-import {setPortrait,defaults,scenes,normalize,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex} from './core.mjs';
+import {setPortrait,defaults,scenes,normalize,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -206,8 +206,8 @@ function paint(render=false){
     all('.scene-art').forEach((tile,i)=>tile.innerHTML=slotArt(c,['thumbGame','thumbChat','thumbAway','thumbEnd'][i]));
   }
   put('#viewSize',g.w+' × '+g.h);
-  html('#gameMeasures',c.scene==='game'?`${icon('scan',17)}<span>游戏窗口</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`:
-    `${icon('layers',16)}<span>${scenes[c.scene].name}</span><i></i><span>背景覆盖游戏源</span>`);
+  html('#gameMeasures',c.scene==='game'&&c.showGame?`${icon('scan',17)}<span>游戏画面</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`:
+    `${icon('layers',16)}<span>${scenes[c.scene].name}</span><i></i><span>${c.scene==='game'?'游戏画面已移除':'背景覆盖游戏源'}</span>`);
   for(const e of all('.scene'))e.setAttribute('aria-pressed',String(e.dataset.val===c.scene));
   for(const e of all('nav button'))e.setAttribute('aria-current',e.dataset.tab===tab?'page':'false');
   $('[data-act="undo"]').disabled=!undo.length;
@@ -482,10 +482,10 @@ async function guide(){
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
-      <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}${params('游戏画面',g.game)}
+      <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}${c.showGame?params('游戏画面',g.game):''}
       ${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?params('外部形象',a):''}</div>
       <p>${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
-      <p>${c.scene!=='game'?'当前场景遮住了游戏，切回「游戏直播」即可显示。':'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'}</p>
+      <p>${!c.showGame?'请在游戏直播场景的「组件」中添加游戏画面。':c.scene!=='game'?'当前场景遮住了游戏，切回「游戏直播」即可显示。':'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'}</p>
       <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
     ${consoleOptions()}
     ${conn.local||conn.publicMode?`<details class="guide-extra"><summary>${conn.publicMode?'直播电脑':'连接自建服务（可选）'}</summary><p class="device-state" data-device></p>${btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full')}</details>`:''}
@@ -626,6 +626,10 @@ async function buttonAction(b){
   if(key){
     if(key==='scene')return scenePick(option);
     const chosen=typeof defaults[key]==='number'?Number(option):option;
+    if(key==='layout'){
+      designer.finish();setConfig(layoutPreset(c,chosen));
+      toast('已应用'+({right:'右侧栏',left:'左侧栏',solo:'纯画面'})[chosen]+'预设');return;
+    }
     if(key==='skin')return setConfig({skin:chosen,accent:''});
     if(key==='avatar')return setConfig({avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
     return setConfig({[key]:chosen});

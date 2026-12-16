@@ -106,7 +106,7 @@ function footer(c,g){
   </footer>`;
 }
 function sceneContent(c,g,example) {
-  if(c.scene==='game')return example?`<div class="sample-video" style="${box(g.game)}">${slotArt(c,'preview')}</div>`:'';
+  if(c.scene==='game')return example&&c.showGame!==false?`<div class="sample-video" style="${box(g.game)}">${slotArt(c,'preview')}</div>`:'';
   const s=scenes[c.scene];
   return `<div class="wait-scene wait-${c.scene}" style="${box(g.space)};--wu:${Math.min(g.space.w/1400,g.space.h/800)}px">
     ${slotArt(c,c.scene)}
@@ -147,14 +147,14 @@ function styleLayer(el,v,g,r){
     textShadow:v.shadow?'0 '+(v.shadow*scale*.3)+'px '+(v.shadow*scale)+'px '+v.shadowColor:'none'});
 }
 function stageMarkup(c,g,example) {
-  const transparent=c.scene==='game';
+  const transparent=c.scene==='game'&&c.showGame!==false;
   const aperture=transparent?g.game:g.space;
   const holes=transparent?path(aperture):'';
   const cut=path({x:0,y:0,w:g.w,h:g.h})+holes;
   const hasFrame=c.frameMode!=='default'&&c.imageSlots?.frame;
   return `<div class="stage-back" style="clip-path:path(evenodd,'${cut}')">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
     ${sceneContent(c,g,example)}
-    <div class="view-port" style="${box(aperture)}">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>
+    ${c.scene!=='game'||transparent?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`:''}
     ${header(c,g)}${chat(c,g)}${footer(c,g)}${avatar(c,g,example)}
     ${Object.entries(c.layers||{}).map(([id,v])=>layerMarkup(id,v)).join('')}`;
 }
@@ -178,6 +178,13 @@ export function positionWidget(el,id,r,g,c,z=10){
   const {x,y,w,h}=r;
   const s=el.style;
   Object.assign(s,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:String(z)});
+  if(id==='game'){
+    const cut=path({x:0,y:0,w:g.w,h:g.h})+path(r);
+    root.querySelector('.stage-back').style.clipPath=`path(evenodd,'${cut}')`;
+    const preview=root.querySelector('.sample-video');
+    if(preview)preview.style.cssText=box(r);
+    return;
+  }
   if(c.layers?.[id]){styleLayer(el,c.layers[id],g,r);return}
   const size={
     music:Math.min(h/144,w/(c.album?465:330)),title:Math.min(h/48,w/164),

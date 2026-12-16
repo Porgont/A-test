@@ -1,4 +1,4 @@
-import {clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,defaults,layerDepth,layerStack,reorderPatch,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt} from './core.mjs';
+import {clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,gameAspect,defaults,layerDepth,layerStack,reorderPatch,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt} from './core.mjs';
 import {layerInspector,layerInfo,installLayerSorting} from './layers.mjs';
 import {positionWidget} from './stage.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -79,11 +79,19 @@ export function createLayoutEditor(stage,get,commit,openParts){
       if(!line.hidden){const s=surface();line.style[dir==='x'?'left':'top']=(s[dir]+s.k*value)+'px'}
     }
   }
+  function gameMeasures(r){
+    const out=$('#gameMeasures strong'),coords=document.querySelectorAll('#gameMeasures .coord b');
+    if(out)out.textContent=r.w+' × '+r.h;
+    if(coords.length===2){coords[0].textContent=r.x;coords[1].textContent=r.y}
+  }
   function cancel(){
     if(hold)clearTimeout(hold.timer);
     hold=null;
     const d=drag;drag=null;
-    if(d?.last&&d.el.isConnected){stage.key='';stage.set(get(),stage.example)}
+    if(d?.last&&d.el.isConnected){
+      stage.key='';stage.set(get(),stage.example);
+      if(d.id==='game')gameMeasures(stage.g.game);
+    }
     host.classList.remove('dragging-part');guides();
   }
   function finish(){
@@ -96,7 +104,9 @@ export function createLayoutEditor(stage,get,commit,openParts){
   }
   function save(id,r,z){
     const c=get(),g=stage.g,newZ=z??layerDepth(c,id);
-    commit({widgets:{...c.widgets,[id]:widgetValue(fitWidget(id,r,g,'',c),g,newZ)}});
+    const patch={widgets:{...c.widgets,[id]:widgetValue(fitWidget(id,r,g,'',c),g,newZ)}};
+    if(id==='game'&&!c.layerOrder.length)patch.layerOrder=layerStack(c,true);
+    commit(patch);
     refresh();
   }
   function reorder(id,to,keyboard=false){
@@ -208,7 +218,7 @@ export function createLayoutEditor(stage,get,commit,openParts){
     const el=current(id);if(!el)return;
     const g=stage.g,base=read(el),s=surface(),xs=[0,g.w/2,g.w],ys=[0,g.h/2,g.h];
     const add=r=>{xs.push(r.x,r.x+r.w,r.x+r.w/2);ys.push(r.y,r.y+r.h,r.y+r.h/2)};
-    add(get().scene==='game'?g.game:g.space);
+    if(id!=='game')add(get().scene==='game'&&get().showGame?g.game:g.space);
     for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el)add(read(other));
     drag={id,el,edge,base,px:e.clientX,py:e.clientY,pointer:e.pointerId,k:s.k,xs,ys};
     host.classList.add('dragging-part');
@@ -259,6 +269,7 @@ export function createLayoutEditor(stage,get,commit,openParts){
     d.last=next;
     positionWidget(d.el,d.id,next,stage.g,get(),10001);
     if(!move)for(const img of d.el.querySelectorAll('img[data-artwork]'))refineArtwork(img,85);
+    if(d.id==='game')gameMeasures(next);
     outline(next);guides(gx,gy);
   });
   function release(e){
@@ -307,8 +318,9 @@ export function createLayoutEditor(stage,get,commit,openParts){
     if(!dim||!el)return;
     if(e.target.value!==''){
       const c=get(),v=c.layers[selected],r={...read(el),[dim]:+e.target.value};
-      if(v?.kind==='image'&&v.lock&&['w','h'].includes(dim)){
-        if(dim==='w')r.h=r.w/v.aspect;else r.w=r.h*v.aspect;
+      const aspect=selected==='game'?gameAspect(c):v?.kind==='image'&&v.lock?v.aspect:0;
+      if(aspect&&['w','h'].includes(dim)){
+        if(dim==='w')r.h=r.w/aspect;else r.w=r.h*aspect;
       }
       save(selected,r);
     }

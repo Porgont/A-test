@@ -23,7 +23,7 @@ export const defaults = {
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerOrder:[],frameMode:'auto',widgets:{},showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layers:{},layerOrder:[],frameMode:'auto',widgets:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -37,7 +37,8 @@ export const widgetTypes={
   title:  {label:'直播标题',icon:'text',selector:'.show-title',flag:'showTitle',limits:[115,28,1.8,48]},
   nameTag:{label:'主播名牌',icon:'spark',selector:'.header-name',limits:[105,28,1.65,25]},
   clock:  {label:'时钟与计时器',icon:'clock',selector:'.show-clock',limits:[110,25,2.1,12]},
-  liveBadge:{label:'直播状态',icon:'signal',selector:'.live-flag',limits:[65,24,1.8,7]}
+  liveBadge:{label:'直播状态',icon:'signal',selector:'.live-flag',limits:[65,24,1.8,7]},
+  game:{label:'游戏画面',icon:'game',selector:'.view-port.game-window',flag:'showGame'}
 };
 // The order is independent from the automatic layout. The first row paints on top.
 // Older scenes with only widgets[id].z are read in that same visual order.
@@ -140,7 +141,22 @@ export function fitImage(r,g,aspect,edge=''){
   const w=clamp(Math.round(size),1,g.w),h=clamp(Math.round(size/aspect),1,g.h);
   return rect(clamp(west?right-w:r.x,0,g.w-w),clamp(north?bottom-h:r.y,0,g.h-h),w,h);
 }
+export function gameAspect(c){
+  const [w,h]=c.gameRatio==='custom'?[c.gameW,c.gameH]:(c.gameRatio||'16:9').split(':').map(Number);
+  return clamp(w/h,.125,8);
+}
+// Presets reflow the built-in regions. Preserve user-created layers and their artwork.
+export function layoutPreset(c,layout){
+  const widgets=Object.fromEntries(Object.entries(c.widgets).filter(([id])=>c.layers[id]));
+  const extras=layerStack(c,true).filter(id=>c.layers[id]);
+  const avatar=c.avatar==='none'?c.avatarLast:c.avatar;
+  return {layout,widgets,layerOrder:extras.length?[...extras,...Object.keys(widgetTypes)]:[],
+    sideSize:defaults.sideSize,padding:defaults.padding,showGame:true,chat:true,
+    avatar:avatar==='none'?defaults.avatar:avatar,music:true,gallery:true,
+    showTitle:true,nameTag:true,clock:true,liveBadge:true};
+}
 export function widgetOn(c,id){
+  if(id==='game')return c.scene==='game'&&c.showGame!==false;
   if(!Object.hasOwn(widgetTypes,id))return !!c.layers&&Object.hasOwn(c.layers,id);
   if(id==='avatar'||id==='chat'){
     if(c.layout==='solo'&&!c.widgets?.[id])return false;
@@ -151,6 +167,7 @@ export function widgetOn(c,id){
   return !!c[widgetTypes[id].flag||id];
 }
 export function fitWidget(id,r,g,edge='',c={}){
+  if(id==='game')return fitImage(r,g,gameAspect(c),edge);
   const extra=c.layers?.[id];
   if(extra?.kind==='image'&&extra.lock)return fitImage(r,g,extra.aspect,edge);
   const [minW,minH,low,high]=widgetInfo(c,id).limits;
@@ -303,8 +320,8 @@ export function geometry(c) {
   space=rect(top.x,header,top.w,foot.y-header-(footer?gap:0));
   const pair=c.gameRatio==='custom'?[c.gameW,c.gameH]:c.gameRatio.split(':').map(Number);
   const r=pair[0]/pair[1];
-  const game=fitBox(space,clamp(r,.125,8),r>=.125&&r<=8?pair:null);
   const canvas={w,h,u};
+  const game=widgetRect(c,'game',canvas)||fitBox(space,gameAspect(c),r>=.125&&r<=8?pair:null);
   chat=widgetRect(c,'chat',canvas)||chat;
   avatar=widgetRect(c,'avatar',canvas)||avatar;
   return {w,h,u,portrait,hasSide,game,chat,top,foot,avatar,space,gap,p};
