@@ -358,7 +358,7 @@ async function boot(){
     else if(!conn.publicMode&&(!conn.local||!init.desktop))musicSub='search';
     $('#boot').hidden=true;$('#studio').hidden=false;
     html('#studio',shell(conn));drawDevice(conn);
-    $('.toolbox-back').addEventListener('click',returnHome);
+    $('.toolbox-back')?.addEventListener('click',returnHome);
     html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
     stage=new Stage($('#stage'));
     designer=createLayoutEditor(stage,()=>c,setConfig,()=>{

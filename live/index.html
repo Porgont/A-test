@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.5" data-zip-bytes="42875338" data-zip-hash="7806581d7c56a7a7ddd3d52851d49be775986705cf12c16f910197cf0b958254">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.6" data-zip-bytes="42875349" data-zip-hash="8e70a4eb29b277dce3d74024358b61eba071de7ded11c71b60e79dafe204b9a3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2870,7 +2870,7 @@ function mediaPane(c,sub,g,portrait){
 function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
-     <a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>
+     ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
      <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜弹幕姬</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
    </div>
    <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
@@ -3797,7 +3797,7 @@ async function boot(){
     else if(!conn.publicMode&&(!conn.local||!init.desktop))musicSub='search';
     $('#boot').hidden=true;$('#studio').hidden=false;
     html('#studio',shell(conn));drawDevice(conn);
-    $('.toolbox-back').addEventListener('click',returnHome);
+    $('.toolbox-back')?.addEventListener('click',returnHome);
     html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
     stage=new Stage($('#stage'));
     designer=createLayoutEditor(stage,()=>c,setConfig,()=>{
