@@ -12,9 +12,15 @@
 
 计算结果优先显示分数、根式和符号表达式。复杂的实代数数可用定义多项式和隔离区间唯一确定。分母超过 10000 的数值按小数显示，近似计算会标明。图上读数受显示精度限制。
 
+## 蒲瓜弹幕姬
+
+在首页或「全部工具」搜索「弹幕」进入[蒲瓜弹幕姬](live/index.html)。网页版用于排版、试发弹幕和预览。「场景编辑 → 组件」可长按图层排序，添加倒计时、文本、透明图片或毛玻璃矩形。「样式」里可以更换直播底图。网页和本地版各自保存。点「下载本地版」可带上当前布局和原图，之后通过带图 JSON 传递修改。定制包和 JSON 只供自己使用。
+
+直播电脑需运行 Node.js 24+，Windows x64 的官方[安装程序](src/live/docs/NODE.md)已随包附带。完整解压后双击 `start.cmd`，把本地控制台复制的链接粘贴到 OBS 浏览器源或 B站直播姬网页素材。公开版不含私人立绘。使用方法见[本地版说明](src/live/README.md)，可选 HTTPS 部署、Windows 设备配对与回滚见[运行手册](src/live/docs/DEPLOY.md)。
+
 ## 构建和检查
 
-使用现有 Node.js 依次执行下列命令。构建无需安装 npm 包。测试通过后再同步离线文件。
+使用 Node.js 24 或更高版本依次执行下列命令。构建无需安装 npm 包。测试通过后再同步离线文件。
 
 ```sh
 node test/build-home.mjs
@@ -28,6 +34,7 @@ node test/check-all.mjs
 - `node test/sync-root.mjs` 在项目上一级生成中文名 HTML。将这些文件放在同一目录，打开 `Conium Acid的工具箱.html`。
 - `node test/sync-root.mjs --ios` 向 `ios/Resources` 输出使用原相对路径的独立页面，供已有的 iOS 打包流程使用。
 - 直接双击仓库中的英文名页面前，先运行构建命令生成 `assets/offline`。在线部署从 `assets/vendor` 按需读取运行库。
+- `test/build-home.mjs` 同时调用 `test/build-live.mjs`，依据文件清单生成 `live/` 下的网页和干净包。直播时请将数据保存在仓库外，勿发布 `data/`、本机素材或凭据。
 - 版本和日期来自 `src/version.json`。运行 `node test/bump-version.mjs minor` 后重新构建、测试并同步。
 
 ## 维护

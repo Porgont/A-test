@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { withSurface } from "./inject-surface.mjs";
 
-import { registry,route,brand,math } from "./registry.mjs";
-const pages=Object.keys(registry);
+import { registry,route,brand,math,sharedPages,standalone } from "./registry.mjs";
+const pages=sharedPages;
 const skins = ["ark","brutal","glass","light","mono","neon"];
 const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
 let pass = 0, fail = 0;
@@ -11,9 +11,18 @@ function check(label, ok, note = "") {
   if (ok) pass++;
   else { fail++; console.error("FAIL", label, note); }
 }
+for (const page of standalone) {
+  const html = readFileSync(new URL("../"+route(page),import.meta.url),"utf8");
+  check(page+" 页脚署名",html.split("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra").length===2);
+  check(page+" 工具箱独立工作区",html.includes(brand)&&html.includes('class="toolbox-back"'));
+  check(page+" 深浅色切换",html.includes(':root[data-theme=dark]')&&html.includes("hoshi-theme"));
+  check(page+" 动效偏好",html.includes("prefers-reduced-motion:reduce"));
+  check(page+" 独立出画",!html.includes('class="masthead"')&&!html.includes("count.getloli.com"));
+}
 for (const page of pages) {
   const html = readFileSync(new URL("../" + route(page), import.meta.url), "utf8");
   const section=page==="calculus"||math.slice(1).includes(page)?"计算器":registry[page][1];
+  check(page+" 页脚署名",html.split("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra").length===2);
   check(page+" 品牌和标题",html.includes(brand) && html.includes("<h1>") && (page==="index"?html.includes("<h1>"+brand+"</h1>"):html.includes('class="brand-section">')&&html.split('class="brand-section">')[1].split("</span>")[0].includes(section)));
   check(page+" 默认冰蓝配色仅一次",html.split("/* BLUE_THEME */").length===2 && html.includes("--chip-on-bg:#1859df") && html.includes("--bg:#eaf2ff"));
   check(page+" 注入幂等",withSurface(html,page) === html);

@@ -98,6 +98,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 }
 .site .foot>span:last-child{text-align:right}
 .site .foot .credit{white-space:nowrap}
+.site .site-credit{font-size:12px;line-height:1.6;letter-spacing:.02em;color:var(--muted);font-weight:400;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
 .hitcounter{opacity:.76}
 .site .masthead{
   position:sticky;top:max(8px,env(safe-area-inset-top));z-index:45;

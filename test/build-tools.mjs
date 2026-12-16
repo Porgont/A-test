@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {join} from "node:path";
 import {registry,route,utilities,brand,icon} from "./registry.mjs";
+import {buildLive} from "./build-live.mjs";
 import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(join(root,"src",file),"utf8").trimEnd();
@@ -46,13 +47,14 @@ function surface(){
 function portal(){
   const descriptions={
     calculator:"方程、数列、几何、矩阵与微积分等 11 项",
+    live:"直播边框、实时弹幕与同步歌词",
     image:"批量缩放、压缩、透明背景转白底",
     video:"查看参数、裁切画面、调整码率与转码",
     convert:"音频提取、PDF 转 Word 等 8 项转换",
     qrcode:"文字或链接生成二维码，可下载 PNG",
     uuid:"批量生成 UUID v4，支持一键复制",
-    pack:"检查目录和文件名，批量改名并重新打包",
-    manifest:"生成资源包或行为包清单，自动分配 UUID"
+    pack:"检查目录和文件名，批量改名打包",
+    manifest:"生成资源包或行为包清单"
   };
   function tile(id){
     const math=id==="calculator";
@@ -60,8 +62,8 @@ function portal(){
       '<span class="tile-icon">'+icon(id)+'</span><span class="jump">'+icon("arrow")+'</span>'+
       (math ? surface() : "")+'<span class="tile-copy"><strong>'+registry[id][1]+'</strong><span>'+descriptions[id]+'</span></span></a>';
   }
-  return '<div class="main-tools">'+["calculator","image","video","convert","qrcode"].map(tile).join("\n")+
-    '</div><div class="more-tools">'+["uuid","pack","manifest"].map(tile).join("\n")+'</div>';
+  return '<div class="main-tools">'+["calculator","image","video","live","convert"].map(tile).join("\n")+
+    '</div><div class="more-tools">'+["qrcode","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
 }
 function localWrappers(){
   const dir=join(root,"assets","offline");
@@ -108,5 +110,6 @@ export function buildTools(ver){
     writeFileSync(join(root,route(id)),html);
   }
   localWrappers();
+  buildLive(ver);
   console.log("wrote toolbox, calculators and "+utilities.length+" utilities");
 }

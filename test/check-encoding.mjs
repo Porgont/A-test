@@ -55,4 +55,4 @@ for (const f of files) {
 
 console.log("");
 console.log("检查 " + checked + " 个文件，" + (bad ? bad + " 个有问题" : "全部编码正常"));
-process.exit(bad ? 1 : 0);
+process.exitCode = bad ? 1 : 0;

@@ -15,6 +15,7 @@ export const registry = {
   sequence:["数列","数列计算器","aₙ","数列计算器"],
   plane:["平面","平面几何","△","平面几何计算器"],
   calculus:["微积分","微积分","∫","微积分计算器"],
+  live:["直播","蒲瓜弹幕姬","live","蒲瓜弹幕姬"],
   image:["图片","图片处理","image","图片处理"],
   video:["视频","视频处理","video","视频处理"],
   convert:["转换","格式转换","convert","格式转换"],
@@ -23,6 +24,9 @@ export const registry = {
   pack:["资源包","资源包检测与转换","pack","资源包检测与转换"],
   manifest:["清单","manifest.json 生成器","manifest","manifest.json 生成器"]
 };
+// Full-screen editors keep their own controls instead of wrapping the output in the page header.
+export const standalone = ["live"];
+export const sharedPages = Object.keys(registry).filter(k=>!standalone.includes(k));
 export const utilities = ["image","video","convert","qrcode","uuid","pack","manifest"];
 // 顶栏仅保留这些常用入口。注册新页面时，分类目录会自动收录它。
 export const top = ["index","calculator","image","video","convert","qrcode","uuid","pack","manifest"];
@@ -34,13 +38,14 @@ export const subTitles={
 };
 const categories={
   "数学计算":math.slice(2),
-  "文件处理":["image","video","convert"],
+  "媒体与文件":["image","video","live","convert"],
   "日常生成":["qrcode","uuid"],
   "资源包":["pack","manifest"]
 };
 const uncategorized=Object.keys(registry).filter(id=>!["index","calculator","calculus",...Object.values(categories).flat()].includes(id));
 export const catalog=uncategorized.length?{...categories,"其他工具":uncategorized}:categories;
 export const keywords={
+  live:"直播 直播间 直播边框 OBS B站直播姬 文字图层 倒计时 毛玻璃 弹幕姬 B站 哔哩哔哩 bilibili 音乐 同步歌词 LRC 滚动图集 立绘 Pugua Live",
   image:"缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp",
   video:"视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码",convert:"转换 换算 文件",
   uuid:"随机 唯一 标识符 生成器 guid",qrcode:"二维码 扫码 qr code 链接",manifest:"资源包 行为包 清单 uuid",
@@ -54,6 +59,7 @@ export const keywords={
   algebra:"矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"
 };
 export const direct={
+  live:[["danmu","弹幕连接","B站 网页转发 测试弹幕"],["music","音乐同步","歌词 LRC 网易云 QQ 音乐"],["media","形象与图集","立绘 滚动图集"],["obs","OBS/B站直播姬 接入","本地版 本地直播 浏览器源 导出场景"]],
   convert:[
     ["audio","音频提取","音轨 mp3 wav"],["pdf","PDF 转 Word","docx 文档"],["data","JSON 与 CSV","表格 数据"],
     ["b64","Base64 编解码","编码 解码"],["md","Markdown 与 HTML","网页 md"],["imgconv","图片格式转换","jpg bmp png webp"],
@@ -83,7 +89,7 @@ export const direct={
     ["diag","矩阵对角化","相似对角化"],["sim","相似判断","不变因子 相似矩阵"]
   ]
 };
-export const route = key=>(utilities.includes(key) ? "tools-" : "")+key+".html";
+export const route = key=>key==="live"?"live/index.html":(utilities.includes(key) ? "tools-" : "")+key+".html";
 export const chinese = key=>registry[key][3]+".html";
 export const icons = {
   index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
@@ -103,5 +109,6 @@ export const icons = {
   arrow:'<path d="M6 18 18 6M7 6h11v11"/>'
 };
 export function icon(key){
+  if(key==="live")return '<img class="live-icon" src="live/art/pugua.png" width="44" height="44" alt="" loading="lazy" decoding="async" draggable="false">';
   return '<svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';
 }

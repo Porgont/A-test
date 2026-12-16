@@ -1,0 +1,25 @@
+[Unit]
+Description=Pugua Live single-owner service
+After=network-online.target
+
+[Service]
+Type=simple
+User=pugua-live
+Group=pugua-live
+WorkingDirectory=/opt/pugua-live
+EnvironmentFile=/etc/pugua-live.env
+ExecStart=/usr/bin/node /opt/pugua-live/server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+UMask=0077
+StateDirectory=pugua-live
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pugua-live
+
+[Install]
+WantedBy=multi-user.target

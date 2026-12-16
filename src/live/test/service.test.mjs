@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import http from 'node:http';
+import net from 'node:net';
+import {once} from 'node:events';
+import {mkdtempSync,readdirSync,unlinkSync,rmdirSync,existsSync} from 'node:fs';
+import {join,resolve,dirname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {setTimeout as delay} from 'node:timers/promises';
+
+async function getPort(){
+  const testSocket=net.createServer();testSocket.listen(0,'127.0.0.1');await once(testSocket,'listening');
+  const port=testSocket.address().port;
+  testSocket.close();await once(testSocket,'close');return port;
+}
+async function harness(t,external=false,prefix=''){
+  const port=await getPort();
+  const parent=resolve(process.env.HOSHI_TEST_TMP||tmpdir());
+  const data=mkdtempSync(join(parent,'hoshi-tests-'));
+  let proc;
+  const start=async()=>{
+    proc=fork(new URL('../server.mjs',import.meta.url),[],{silent:true,windowsHide:true,env:{
+      ...process.env,HOSHI_DATA:data,PUBLIC_BASE_PATH:prefix,PORT:String(port),HOSHI_HOST:'127.0.0.1',
+      HOSHI_PASSWORD:external?'testing-only-password-23':'',HOSHI_ORIGIN:external?'https://test.invalid':''
+    }});
+    proc.stderr.on('data',s=>console.error(s.toString()));
+    await Promise.race([once(proc.stdout,'data'),once(proc,'exit').then(()=>{throw Error('Test server failed to start')})]);
+  };
+  const stop=async()=>{
+    if(!proc?.connected)return;
+    const done=once(proc,'exit');proc.send('shutdown');const [code]=await done;
+    assert.equal(code,0,'shutdown must not write to already closed SSE streams');
+  };
+  const base='http://127.0.0.1:'+port;
+  const request=(path,body,headers={})=>new Promise((yes,no)=>{
+    const req=http.request(base+path,{method:body===undefined?'GET':'POST',
+      headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(external?{Host:'test.invalid'}:{}),...headers}},
+      res=>{let buf='';res.setEncoding('utf8');res.on('data',s=>buf+=s);res.on('end',()=>{
+        const value=res.headers['content-type']?.includes('json')?JSON.parse(buf):buf;
+        yes({code:res.statusCode,cookie:res.headers['set-cookie']?.[0],headers:res.headers,value});
+      })});
+    req.on('error',no);req.end(body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body));
+  });
+  t.after(async()=>{
+    await stop();
+    if(dirname(data)!==parent||!data.startsWith(join(parent,'hoshi-tests-')))throw Error('Unexpected test path');
+    // Remove only known outputs created by this test process.
+    const media=join(data,'media');
+    if(existsSync(media)){
+      for(const f of readdirSync(media))if(/^[0-9a-f]{32}\.(?:png|jpg|webp|gif)$/.test(f))unlinkSync(join(media,f));
+      rmdirSync(media);
+    }
+    for(const f of ['private.json','config.json'])if(existsSync(join(data,f)))unlinkSync(join(data,f));
+    rmdirSync(data);
+  });
+  await start();
+  return {base,request,start,stop};
+}
+test('local state, SSE updates, files, filtering, separation of viewer state and persistent config',async t=>{
+  const {base,request,start,stop}=await harness(t);
+  assert.equal((await request('/')).code,200);
+  assert.equal((await request('/overlay')).code,200);
+  assert.equal((await request('/data/private.json')).code,404);
+  assert.equal((await request('/server.mjs')).code,404);
+  assert.equal((await request('/api/state',undefined,{Host:'example.org'})).code,403);
+  assert.equal((await request('/api/config',{patch:{title:'blocked'}},{Origin:'https://other.invalid'})).code,403);
+  const response=await fetch(base+'/api/events?role=viewer',{signal:AbortSignal.timeout(5000)});
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const snapshot=(await reader.read()).value;
+  assert.match(snapshot,/event: snapshot/);assert.doesNotMatch(snapshot,/blocked|relay|private\.json/);
+  const patch={height:2160,title:'测试标题',blocked:'保密词'};
+  await request('/api/config',{patch});
+  const update=(await reader.read()).value;
+  assert.match(update,/event: config/);assert.match(update,/测试标题/);assert.doesNotMatch(update,/保密词/);
+  await reader.cancel();
+  const state=(await request('/api/state?role=editor')).value;
+  assert.equal(state.config.height,2160);assert.equal(state.config.blocked,'保密词');
+  assert.equal((await request('/api/chat/send',{text:'包含保密词'})).code,400);
+  assert.equal((await request('/api/chat/send',{text:'欢迎'})).code,200);
+  assert.equal((await request('/api/state')).value.messages[0].text,'欢迎');
+  assert.equal((await request('/api/upload',Buffer.from('<html>invalid</html>'))).code,400);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI12P4z8DwHwAFgAI/ScLztAAAAABJRU5ErkJggg==','base64');
+  const r=await request('/api/upload',png,{'Content-Type':'image/png'});
+  assert.equal(r.code,200);assert.match(r.value.id,/^[a-f0-9]{32}\.png$/);
+  assert.equal((await request('/media/'+r.value.id)).headers['content-type'],'image/png');
+  const {relay}= (await request('/api/connections')).value;
+  assert.equal((await request('/api/relay',{room:'1144',messages:[]})).code,403);
+  await request('/api/bili',{mode:'relay',room:'1144'});
+  assert.equal((await request('/api/relay',{room:'222',messages:[]},{'X-Hoshi-Bridge':relay})).code,400);
+  assert.equal((await request('/api/relay',{room:'1144',messages:[{user:'新朋友',text:'你好'}]},{'X-Hoshi-Bridge':relay})).code,200);
+  await delay(180);
+  assert.equal((await request('/api/state')).value.messages[0].text,'你好');
+  await request('/api/music/manual',{title:'离线歌曲',position:30,duration:40,playing:false});
+  assert.equal((await request('/api/state')).value.music.track.position,30);
+  const controlStream=await fetch(base+'/api/events?role=editor',{signal:AbortSignal.timeout(5000)});
+  const viewStream=await fetch(base+'/api/events?role=viewer',{signal:AbortSignal.timeout(5000)});
+  await stop();
+  await Promise.allSettled([controlStream.text(),viewStream.text()]);
+  await start();
+  const refreshed=(await request('/api/state?role=editor')).value;
+  assert.equal(refreshed.config.title,'测试标题');assert.equal(refreshed.messages.length,0);
+  assert.equal(refreshed.music.track,null);assert.equal(refreshed.bili.mode,'idle');
+  assert.equal((await request('/media/'+r.value.id)).code,200);
+});
+test('HTTPS deployment requires pairing, reader link cannot edit, no remote desktop access',async t=>{
+  const {request}=await harness(t,true);
+  assert.equal((await request('/api/state')).code,401);
+  assert.equal((await request('/art/hoshi.png')).code,401);
+  assert.equal((await request('/art/HOSHI.PNG')).code,401);
+  assert.equal((await request('/api/pair',{pin:'bad'})).code,401);
+  const ok=await request('/api/pair',{pin:'testing-only-password-23'},{Origin:'https://test.invalid'});
+  assert.equal(ok.code,200);assert.match(ok.cookie,/HttpOnly.*Secure/);
+  const admin={Cookie:ok.cookie.split(';')[0]};
+  const info=(await request('/api/connections',undefined,admin)).value;
+  assert.equal(info.pin,'');assert.equal(info.relay,'');
+  const key=new URL(info.url).searchParams.get('key');
+  const view=await request('/overlay?key='+key);
+  assert.equal(view.code,303);assert.equal(view.headers.location,'/overlay');
+  const watcher={Cookie:view.cookie.split(';')[0]};
+  assert.equal((await request('/api/state',undefined,watcher)).code,200);
+  assert.equal((await request('/api/state?role=editor',undefined,watcher)).code,401);
+  assert.equal((await request('/api/config',{patch:{title:'x'}},watcher)).code,401);
+  assert.equal((await request('/api/config',{patch:{title:'x'}},admin)).code,200);
+  assert.equal((await request('/api/music/auto',{mode:'both'},admin)).code,403);
+  assert.equal((await request('/api/connections',undefined,watcher)).code,403);
+  assert.equal((await request('/api/shutdown',{},admin)).code,404);
+});
+
+
+test('prefix, stripped proxy routes, cookies, viewer isolation and source files',async t=>{
+  const {request}=await harness(t,true,'/live');
+  assert.equal((await request('/live')).headers.location,'/live/');
+  for(const url of ['/','/live/','/live/studio.mjs','/live/resample.mjs','/resample.mjs','/live/stage.css','/live/art/pugua.png']){
+    const r=await request(url);assert.equal(r.code,200,url);
+    if(url.endsWith('mjs'))assert.match(r.headers['content-type'],/javascript/);
+  }
+  const control=await request('/live/api/pair',{pin:'testing-only-password-23'});
+  assert.match(control.cookie,/Path=\/live\/; HttpOnly; SameSite=Strict; Secure/);
+  const editor={Cookie:control.cookie.split(';')[0]},conn=(await request('/api/connections',undefined,editor)).value;
+  assert.match(conn.url,/^https:\/\/test.invalid\/live\/overlay\?key=/);
+  const signed=await request(conn.url.slice('https://test.invalid'.length));
+  assert.equal(signed.code,303);assert.equal(signed.headers.location,'/live/overlay');
+  assert.match(signed.cookie,/Path=\/live\//);
+  const view={Cookie:signed.cookie.split(';')[0]};
+  assert.equal((await request('/live/api/state?role=viewer',undefined,view)).code,200);
+  for(const url of ['/live/api/events?role=editor','/live/api/state?role=editor','/live/api/connections']){
+    assert([401,403].includes((await request(url,undefined,view)).code));
+  }
+  assert.equal((await request('/live/api/config',{patch:{title:'禁止'}},view)).code,401);
+  assert.equal((await request('/live/api/device/invite',{music:true},view)).code,401);
+  assert.equal((await request('/live/api/relay',{room:'1',messages:[]},editor)).code,404);
+  assert.equal((await request('/live/data/private.json')).code,404);
+  assert.equal((await request('/live/api/config',{patch:{title:'已更新'}},editor)).code,200);
+  assert.equal((await request('/api/state',undefined,view)).value.config.title,'已更新');
+});
+test('device API persists pairing but never grants a login or a write token',async t=>{
+  const {request,start,stop}=await harness(t,true,'/live');
+  const login=async()=>({Cookie:(await request('/api/pair',{pin:'testing-only-password-23'})).cookie.split(';')[0]});
+  const admin=await login();
+  const code=(await request('/api/device/invite',{music:true},admin)).value.code;
+  const link=await request('/live/api/device/claim',{music:true,relay:true,code});
+  assert.equal(link.code,200);assert.deepEqual(link.value.permissions,{music:true,relay:false});
+  const auth={Authorization:'Bearer '+link.value.token};
+  assert.equal((await request('/api/device/hello',{},auth)).code,200);
+  assert.equal((await request('/api/device/relay',{room:'52',messages:[]},auth)).code,403);
+  assert.equal((await request('/api/state?role=editor',undefined,auth)).code,401);
+  assert.equal((await request('/api/config',{patch:{}},auth)).code,401);
+  assert.equal((await request('/api/music/auto',{mode:'both',lookup:false},admin)).code,200);
+  const generation=(await request('/api/device/hello',{},auth)).value.generation;
+  assert.equal((await request('/api/device/music',{generation,row:{source:'qq',title:'测试音乐',kind:'title',playing:true},sentAt:Date.now()},auth)).code,200);
+  assert.equal((await request('/api/state?role=editor',undefined,admin)).value.music.track.title,'测试音乐');
+  await stop();await start();
+  assert.equal((await request('/api/device/hello',{},auth)).code,200);
+  await request('/api/device/revoke',{},await login());
+  assert.equal((await request('/api/device/hello',{},auth)).code,401);
+});
+test('viewer cookie prevents local OBS from taking over the control panel',async t=>{
+  const {request}=await harness(t);
+  const {url}=(await request('/api/connections')).value;
+  const u=new URL(url),signed=await request(u.pathname+u.search);
+  const viewer={Cookie:signed.cookie.split(';')[0]};
+  assert.equal((await request('/api/state?role=viewer',undefined,viewer)).code,200);
+  assert.equal((await request('/api/state?role=editor',undefined,viewer)).code,401);
+  assert.equal((await request('/api/config',{patch:{}},viewer)).code,401);
+  assert.equal((await request('/api/link/start',{},viewer)).code,401);
+  assert.equal((await request('/api/connections',undefined,viewer)).code,403);
+});
+
+test('local editor can preview its OBS URL and still return to the editor after a service restart',async t=>{
+  const {request,stop,start}=await harness(t);
+  const owner={Cookie:(await request('/')).cookie.split(';')[0]};
+  const u=new URL((await request('/api/connections',undefined,owner)).value.url);
+  const preview=await request(u.pathname+u.search,undefined,owner);
+  assert.equal(preview.code,303);
+  assert.equal(preview.cookie,undefined);
+  assert.equal((await request('/api/state?role=viewer',undefined,owner)).code,200);
+  await stop();await start();
+  assert.equal((await request('/api/state?role=editor',undefined,owner)).code,200);
+});

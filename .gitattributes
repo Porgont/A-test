@@ -7,3 +7,7 @@
 *.md text eol=lf
 # Keep imported libraries and license files byte-identical, including upstream line endings and spaces.
 assets/vendor/** -text whitespace=cr-at-eol,-blank-at-eol
+
+*.cmd text eol=crlf
+*.ps1 text eol=lf
+*.zip -text

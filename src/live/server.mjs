@@ -1,0 +1,333 @@
+// Pugua Live • single owner HTTP/SSE server. Node.js 24+, no npm dependencies.
+import http from 'node:http';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {randomBytes,randomInt,createHash,timingSafeEqual} from 'node:crypto';
+import {Connector} from './lib/connector.mjs';
+import {DeviceHub} from './lib/device.mjs';
+import {normalize,setPortrait,mediaId,safeText} from './public/core.mjs';
+import {Music,search,enrich} from './lib/music.mjs';
+import {Bili,messageForScreen} from './lib/bili.mjs';
+
+const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
+const port=Number(process.env.PORT||17860);
+const published=process.env.HOSHI_ORIGIN?new URL(process.env.HOSHI_ORIGIN):null;
+if(published&&(published.username||published.password||published.hash||published.search))throw Error('站点地址不能含凭据、片段或查询参数');
+const external=published?.origin||'';
+const prefix=(process.env.PUBLIC_BASE_PATH??published?.pathname??'').replace(/\/$/,'');
+if(!/^(?:\/[A-Za-z0-9_-]+)*$/.test(prefix))throw Error('对外路径应为空或 /live 这样的子路径');
+const portrait=!external&&fs.existsSync(path.join(web,'art','hoshi.png'));
+setPortrait(portrait);
+const listen=process.env.HOSHI_HOST||(external?'127.0.0.1':'0.0.0.0');
+if(external&&(!external.startsWith('https://')||String(process.env.HOSHI_PASSWORD||'').length<16))
+  throw new Error('外网模式需要 HTTPS 的 HOSHI_ORIGIN 和至少 16 位 HOSHI_PASSWORD');
+const data=path.resolve(process.env.HOSHI_DATA||path.join(root,'data'));
+if(data===web||data.startsWith(web+path.sep))throw Error('数据目录必须放在网页目录以外');
+const assets=path.join(data,'media'),file=path.join(data,'config.json');
+fs.mkdirSync(assets,{recursive:true});
+const random=()=>randomBytes(24).toString('hex');
+const localUrl='http://127.0.0.1:'+port+prefix;
+function load(name,initial){
+  try{return JSON.parse(fs.readFileSync(name,'utf8'))}catch(e){
+    if(e.code!=='ENOENT')throw new Error('无法读取 '+path.basename(name)+'，请先备份再检查 JSON 格式');
+    return initial;
+  }
+}
+function store(name,value) {
+  const tmp=name+'.tmp';
+  fs.writeFileSync(tmp,JSON.stringify(value,null,2),{mode:0o600});
+  fs.renameSync(tmp,name);
+}
+const serverKeys=path.join(data,'private.json');
+const keys=load(serverKeys,{reader:random(),relay:random()});
+if(!keys.stop){keys.stop=random();store(serverKeys,keys)}
+const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
+const session=random(), peers=new Set();
+let config=normalize(load(file,{})),version=0, messages=[];
+const sanitize=cfg=>{
+  const {blocked,...rest}=cfg;
+  return rest;
+};
+const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean)
+  .some(word=>(m.user+' '+m.text).toLowerCase().includes(word));
+function cleanMessages(){
+  return messages.filter(m=>!blocked(m)&&(config.showGift||m.type!=='gift')&&(!config.expire||m.ts>=Date.now()-1000*config.expire));
+}
+function updateChat(rows) {
+  messages=(rows.length?messages.concat(rows.filter(m=>!blocked(m))):[]).slice(-32);
+  send('messages',cleanMessages());
+}
+function dispatch(res,event,value){
+  if(res.destroyed||res.writableEnded)return;
+  if(res.writableLength>1024*1024){res.destroy();return}
+  res.write('event: '+event+'\ndata: '+JSON.stringify(value)+'\n\n');
+}
+function send(event,value,onlyAdmin=false) {
+  for(const peer of peers)if(!onlyAdmin||peer.admin)dispatch(peer.res,event,value);
+}
+const music=new Music(m=>send('music',m));
+const bili=new Bili(info=>send('bili',info,true),updateChat,()=>updateChat([]));
+const shared={keys,save:()=>store(serverKeys,keys),notify:info=>send('device',info,true)};
+const hub=external?new DeviceHub({...shared,music,bili}):null;
+const connector=external?null:new Connector(shared);
+const monitor=setInterval(()=>hub?.expire(),4000);
+monitor.unref();
+function snapshot(admin) {
+  return {config:admin?config:sanitize(config),version,messages:cleanMessages(),music:music.view(),now:Date.now(),
+    ...(admin?{bili:bili.info,desktop:process.platform==='win32'&&!external,publicMode:!!external}:{})};
+}
+function changeConfig(patch) {
+  const changed=normalize({...config,...patch});
+  if(JSON.stringify(config)===JSON.stringify(changed))return;
+  store(file,changed);
+  config=changed;version++;
+  for(const {res,admin} of peers)dispatch(res,'config',{version,config:admin?config:sanitize(config)});
+  messages=messages.filter(m=>!blocked(m));send('messages',cleanMessages());
+}
+const heartbeat=setInterval(()=>send('clock',Date.now()),15000);
+heartbeat.unref();
+const maxUpload=12*1024*1024;
+const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8',
+  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.woff2':'font/woff2'};
+const fail=(message,status=400)=>Object.assign(new Error(message),{status});
+async function read(req,limit=320000){
+  if(+req.headers['content-length']>limit)throw fail('文件过大',413);
+  let size=0;const chunks=[];
+  for await(const chunk of req){
+    size+=chunk.length;if(size>limit)throw fail('数据超过限制',413);chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+async function readJSON(req) {
+  if(!/^application\/json\b/i.test(req.headers['content-type']||''))throw fail('仅接受 JSON 请求',415);
+  let obj;const raw=await read(req);
+  try{obj=JSON.parse(raw)}catch{throw fail('数据格式不正确')}
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw fail('请输入有效的数据');
+  return obj;
+}
+function json(res,obj,status=200){
+  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  res.end(JSON.stringify(obj));
+}
+function download(req,res,filename,cache=false){
+  const ext=path.extname(filename).toLowerCase(),stat=fs.statSync(filename,{throwIfNoEntry:false});
+  if(!mime[ext]||!stat?.isFile())throw fail('文件不存在',404);
+  const tag='"'+stat.size+'-'+Math.floor(stat.mtimeMs)+'"';
+  const headers={'Content-Type':mime[ext],'Content-Length':stat.size,'Cache-Control':cache?'private, max-age=86400':'no-cache',ETag:tag};
+  if(req.headers['if-none-match']===tag){res.writeHead(304,{ETag:tag});res.end();return}
+  res.writeHead(200,headers);
+  if(req.method==='HEAD')return res.end();
+  fs.createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
+}
+function attach(buf){
+  const prefix=buf.subarray(0,12).toString('hex');
+  const ext=prefix.startsWith('89504e470d0a1a0a')?'png':prefix.startsWith('ffd8ff')?'jpg':
+    /^47494638(?:37|39)61/.test(prefix)?'gif':/^52494646.{8}57454250/.test(prefix)?'webp':'';
+  if(!ext||buf.length<30)throw fail('仅支持 PNG、JPEG、WebP 和 GIF 图片');
+  const id=createHash('sha256').update(buf).digest('hex').slice(0,32)+'.'+ext;
+  if(!fs.existsSync(path.join(assets,id))){
+    const files=fs.readdirSync(assets).filter(x=>mediaId.test(x));
+    if(files.length>=512||files.reduce((n,f)=>n+fs.statSync(path.join(assets,f)).size,0)+buf.length>768*1024*1024)
+      throw fail('素材目录已达上限，请备份后清理未用图片',413);
+    fs.writeFileSync(path.join(assets,id),buf,{flag:'wx'});
+  }
+  return id;
+}
+const equal=(a,b)=>{
+  const x=Buffer.from(String(a??'')),y=Buffer.from(String(b??''));return x.length===y.length&&timingSafeEqual(x,y);
+};
+const isPrivate=ip=>/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(ip);
+const ipN=ip=>ip.split('.').reduce((a,v)=>(a<<8)+Number(v),0);
+const nets=()=>Object.values(os.networkInterfaces()).flat().filter(n=>n.family==='IPv4'&&!n.internal&&isPrivate(n.address));
+const localAddresses=()=>nets().map(n=>n.address);
+const onSubnet=ip=>isPrivate(ip)&&nets().some(n=>(ipN(ip)&ipN(n.netmask))===(ipN(n.address)&ipN(n.netmask)));
+const paired=new Map();
+function throttle(id,n=10){
+  const now=Date.now(),hits=(paired.get(id)||[]).filter(time=>time>now-60000);
+  if(hits.length>=n)throw fail('请求过于频繁，请稍后重试',429);
+  hits.push(now);paired.set(id,hits);
+}
+function cookie(req,name){
+  return req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
+}
+function setCookie(res,name,value){
+  res.setHeader('Set-Cookie',name+'='+value+'; Path='+prefix+'/; HttpOnly; SameSite=Strict'+(external?'; Secure':''));
+}
+function credentials(obj) {
+  const env=process.env;
+  return {appId:String(env.BILI_APP_ID||obj.appId||'').trim(),key:String(env.BILI_ACCESS_KEY||obj.key||'').trim(),
+    secret:String(env.BILI_ACCESS_SECRET||obj.secret||'').trim(),code:String(obj.code||env.BILI_CODE||'').trim()};
+}
+async function route(req,res){
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  const ip=req.socket.remoteAddress?.replace(/^::ffff:/,'')||'',local=!external&&(ip==='127.0.0.1'||ip===req.socket.localAddress);
+  const host=req.headers.host,origin=req.headers.origin;
+  const allowed=['localhost','127.0.0.1',...localAddresses()].map(v=>v+(port===80?'':':'+port));
+  if(external?host!==new URL(external).host:!allowed.includes(host)||(!local&&!onSubnet(ip)))throw fail('仅限本机或同一局域网',403);
+  const base=external||'http://'+host;
+  const url=new URL(req.url,base),post=req.method==='POST';
+  // A reverse proxy may strip the prefix. The same server is also testable directly.
+  if(url.origin!==base)throw fail('请求地址无效',400);
+  if(prefix&&url.pathname===prefix&&!post){
+    res.writeHead(308,{Location:prefix+'/'+url.search,'Cache-Control':'no-store'});return res.end();
+  }
+  const p=prefix&&url.pathname.startsWith(prefix+'/')?url.pathname.slice(prefix.length):url.pathname;
+  if(p==='/api/shutdown'&&local&&post&&!origin&&equal(req.headers['x-hoshi-stop'],keys.stop)){
+    json(res,{ok:true});setImmediate(shutdown);return;
+  }
+  if(p==='/api/relay'&&local&&post){
+    if(origin&&!/^chrome-extension:\/\/[a-p]{32}$/.test(origin))throw fail('仅限本机扩展',403);
+    if(!equal(req.headers['x-hoshi-bridge'],keys.relay))throw fail('转发密钥不匹配',403);
+    throttle('relay',300);
+    const batch=await readJSON(req);
+    if(connector.active&&keys.connector?.permissions.relay)await connector.forward(batch);
+    else bili.relay(batch);
+    return json(res,{ok:true});
+  }
+  if(origin&&origin!==base)throw fail('请求来源无效',403);
+  if(post&&req.headers['sec-fetch-site']==='cross-site')throw fail('请从控制台操作',403);
+  if(!post&&!['GET','HEAD'].includes(req.method))throw fail('请求方法无效',405);
+  const viewCookie=equal(cookie(req,'hoshiView'),keys.reader);
+  const owner=equal(cookie(req,'hoshiControl'),session);
+  const admin=owner||(local&&!viewCookie);
+  const reader=admin||viewCookie;
+  if(hub&&post&&p.startsWith('/api/device/')){
+    const action=p.slice('/api/device/'.length);
+    if(action==='claim'){
+      throttle('device-invite',12);
+      return json(res,hub.claim(await readJSON(req)));
+    }
+    if(['hello','music','relay','stop'].includes(action)){
+      const auth=req.headers.authorization;
+      hub.authorize(auth);throttle('device-stream',500);
+      return json(res,hub.receive(action,await readJSON(req),auth));
+    }
+  }
+  if(post&&p==='/api/pair'){
+    throttle('pin-'+ip);
+    if(!equal((await readJSON(req)).pin,pin))throw fail('配对码错误或已失效',401);
+    setCookie(res,'hoshiControl',session);
+    return json(res,{ok:true});
+  }
+  if(!post&&p==='/health')return json(res,{app:'HoshiLive',ready:true});
+  if(!post&&(p==='/overlay'||p==='/overlay.html')&&url.searchParams.has('key')){
+    if(!equal(url.searchParams.get('key'),keys.reader))throw fail('OBS 链接已失效',403);
+    // A local editor opening a preview already has access. Adding a viewer cookie
+    // there would lock it out on restart, when its previous editor session expires.
+    if(!local||!owner)setCookie(res,'hoshiView',keys.reader);
+    res.writeHead(303,{Location:prefix+'/overlay','Cache-Control':'no-store'});return res.end();
+  }
+  if(!post&&!p.startsWith('/api/')){
+    const rel=p==='/'?'index.html':p==='/overlay'?'overlay.html':p.substring(1);
+    if(/^media\//.test(rel)){
+      if(!reader||!mediaId.test(rel.slice(6)))throw fail('无权读取素材',403);
+      return download(req,res,path.join(assets,rel.slice(6)),true);
+    }
+    if(!/^(?:art\/)?[a-z0-9_-]+\.[a-z0-9]+$/i.test(rel))throw fail('页面不存在',404);
+    if(rel.toLowerCase()==='art/hoshi.png'){
+      if(!reader)throw fail('请先配对',401);
+      if(!portrait)throw fail('已关闭内置立绘',404);
+    }
+    if(rel==='index.html'&&admin&&local)setCookie(res,'hoshiControl',session);
+    return download(req,res,path.join(web,rel),rel.startsWith('art/'));
+  }
+  const isEditor=url.searchParams.get('role')==='editor';
+  if(!reader||(!admin&&(isEditor||post)))throw fail('请先在本机控制台完成配对',401);
+  if(!post&&p==='/api/state')return json(res,snapshot(isEditor));
+  if(!post&&p==='/api/events'){
+    if(peers.size>50)throw fail('连接过多',429);
+    const peer={res,admin:isEditor};
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform',
+      Connection:'keep-alive','X-Accel-Buffering':'no'});
+    res.write('retry: 1800\n\n');
+    res.on('close',()=>peers.delete(peer));
+    res.on('error',()=>{peers.delete(peer);res.destroy()});
+    peers.add(peer);dispatch(res,'snapshot',snapshot(isEditor));return;
+  }
+  if(!admin)throw fail('此链接仅可预览',403);
+  if(!post&&p==='/api/connections'){
+    const lan=external||(!local?base:(listen==='127.0.0.1'?'':localAddresses().map(ip=>'http://'+ip+':'+port)[0]||''));
+    const target=local?localUrl:lan+prefix;
+    return json(res,{local,publicMode:!!external,portrait,device:hub?.summary()??(local?connector.summary():null),
+      lan:external||!lan?'':lan+prefix,pin:local?pin:'',relay:local?keys.relay:'',port,hasCredentials:!!(process.env.BILI_APP_ID&&process.env.BILI_ACCESS_SECRET&&process.env.BILI_ACCESS_KEY),
+      url:target+'/overlay?key='+keys.reader,
+      lanUrl:lan?lan+prefix+'/overlay?key='+keys.reader:'',viewers:[...peers].filter(c=>!c.admin).length});
+  }
+  if(!post)throw fail('没有这个接口',404);
+  if(p==='/api/upload')return json(res,{id:attach(await read(req,maxUpload))});
+  const body=await readJSON(req);
+  if(hub&&p==='/api/device/invite')return json(res,hub.issue(body));
+  if(hub&&p==='/api/device/revoke'){hub.clear();return json(res,hub.summary())}
+  if(connector&&local&&p.startsWith('/api/link/')){
+    const op=p.slice('/api/link/'.length);
+    if(op==='pair')await connector.pair(body);
+    else if(op==='start')connector.start();
+    else if(op==='stop'||op==='forget')connector.stop(op==='forget');
+    else throw fail('操作无效',404);
+    return json(res,connector.summary());
+  }
+  switch(p){
+    case '/api/config':
+      changeConfig(body.patch||{});
+      return json(res,{config,version});
+    case '/api/bili':
+      if(body.mode==='open'&&!local&&!external)throw fail('请在本机控制台输入身份码',403);
+      if(body.mode==='relay'&&external)hub.require('relay');
+      if(body.mode==='relay'&&connector?.active&&keys.connector?.permissions.relay)
+        throw fail('已选择将网页弹幕转发至远程服务，请先停止远程连接。');
+      await bili.switchTo(body,credentials(body));
+      break;
+    case '/api/chat/clear':bili.clear();break;
+    case '/api/chat/send':{
+      const row=messageForScreen({type:'test',user:body.user||'主播',text:body.text});
+      if(!row)throw fail('请输入测试弹幕');
+      if(blocked(row))throw fail('该消息已被关键词过滤');
+      updateChat([row]);break;
+    }
+    case '/api/music/search':
+      throttle('lookup',35);
+      return json(res,{list:await search(body.source,body.query)});
+    case '/api/music/lyrics':
+      throttle('lyrics',35);
+      return json(res,await enrich(body));
+    case '/api/music/auto':
+      if(hub){hub.follow(body.mode,body.lookup);break}
+      if(!local)throw fail('自动识别只能在播放音乐的本机控制台开启',403);
+      music.desktop(body.mode,body.lookup);break;
+    case '/api/music/manual':music.manual(body);break;
+    case '/api/music/control':music.control(body.action,body.value);break;
+    case '/api/music/clear':music.clear();break;
+    default:throw fail('没有这个接口',404);
+  }
+  return json(res,{ok:true});
+}
+
+const server=http.createServer({requestTimeout:30000,headersTimeout:12000},(req,res)=>{
+  route(req,res).catch(e=>{
+    if(res.headersSent||res.destroyed)return res.destroy();
+    const msg=e.code||e instanceof TypeError||e.name==='TimeoutError'?'请求失败，请检查网络、磁盘或外部服务':safeText(e.message,200);
+    json(res,{error:msg},e.status||400);
+  });
+});
+server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'端口已被使用，请检查 '+localUrl:e.message);process.exitCode=1});
+server.listen(port,listen,()=>{
+  console.log('蒲瓜弹幕姬  '+(external?external+prefix:localUrl)+'/');
+  if(!external&&listen!=='127.0.0.1')for(const ip of localAddresses())console.log('局域网  http://'+ip+':'+port+prefix+'/');
+});
+let closing=false;
+async function shutdown(){
+  if(closing)return;
+  closing=true;
+  const connected=[...peers];peers.clear();
+  clearInterval(heartbeat);clearInterval(monitor);connector?.stop();server.close();
+  for(const {res} of connected)if(!res.destroyed&&!res.writableEnded)res.end();
+  music.stop();await bili.stop();
+  process.exit(0);
+}
+process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
+process.on('message',m=>{if(m==='shutdown')shutdown()});

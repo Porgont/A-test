@@ -15,3 +15,10 @@ assets/offline/
 # system
 Thumbs.db
 desktop.ini
+
+# Never publish broadcaster data or the private workstation portrait.
+**/live/data/
+**/live/private-art/
+**/live/**/hoshi.png
+**/live/**/private.json
+**/live/**/.env*

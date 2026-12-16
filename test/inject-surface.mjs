@@ -7,7 +7,7 @@ function directory(){
   function entry(id,detail){
     const [,title,symbol]=registry[id], [anchor,label,hint]=detail||["",title,keywords[id]||""];
     const href=route(id)+(anchor?"#"+anchor:"");
-    const glyph=icons[id]?icon(id):symbol;
+    const glyph=id==="live"||icons[id]?icon(id):symbol;
     return '<a href="'+href+'" data-terms="'+label+' '+hint+(detail?" "+title:"")+'"'+
       (detail?' data-detail hidden':'')+'><span class="tool-symbol" aria-hidden="true">'+glyph+
       '</span><span>'+label+(detail?'<small>'+title+'</small>':'')+'</span>'+icon("arrow")+'</a>';
@@ -68,6 +68,13 @@ export function withSurface(raw, page) {
   html=html.replace("__MATH_SYMBOLS__",()=>source("math-symbols.js"));
   html = block(html,"BLUE_THEME",source("blue-theme.css"));
   html = block(html,"SITE_HEAD",makeHeader(page),true);
+  const footer=/<(footer|p) class="foot(?: box-foot)?">/.exec(html);
+  if(!footer)throw Error("找不到页脚 "+page);
+  const end="</"+footer[1]+">",index=html.indexOf(end,footer.index);
+  if(index<0)throw Error("页脚未闭合 "+page);
+  const pos=index+end.length;
+  const credit='<div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>';
+  html=html.slice(0,pos)+credit+html.slice(pos).replace(/^<div class="site-credit">[^<]*<\/div>/,"");
   if(page==="algebra"){
     html=block(html,"MATRIX_SPECTRUM",source("spectrum.js"));
     html=block(html,"MATRIX_SPECTRUM_UI",source("eigen-text.js")+"\n"+source("spectrum-ui.js"));

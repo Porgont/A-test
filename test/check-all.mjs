@@ -13,6 +13,7 @@ const SUITES = [
   ["矩阵特征与相似", "check-spectrum.mjs"],
   ["空间几何与求参", "check-space.mjs"],
   ["工具箱与日常工具", "check-tools.mjs"],
+  ["弹幕姬网页与服务", "check-live.mjs"],
   ["变换页", "check-transform.mjs"],
   ["微积分引擎", "calculus.test.mjs"],
   ["微积分冒烟", "smoke-calculus.mjs"],
@@ -34,7 +35,7 @@ for (const [name, file] of SUITES) {
   ran++;
   let out = "", ok = true;
   try {
-    out = execFileSync(process.execPath, [p], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    out = execFileSync(process.execPath, [p], { timeout: 120000, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     ok = false;
     out = String(e.stdout || "") + String(e.stderr || "");
@@ -45,11 +46,9 @@ for (const [name, file] of SUITES) {
     rows.push([name, m[1] + " / " + m[2], ok ? "通过" : "有失败"]);
   } else {
     const last = out.trim().split("\n").filter(Boolean).pop() || "(无输出)";
-    if (!ok) badSuites++;
     rows.push([name, "—", last.slice(0, 60)]);
   }
-  if (!ok && !m) badSuites++;
-  else if (m && Number(m[2]) > 0) badSuites++;
+  if (!ok || (m && Number(m[2]) > 0)) badSuites++;
 }
 
 const w = Math.max(...rows.map((r) => r[0].length)) + 2;

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eaf3ff">
+<title>蒲瓜弹幕姬 · 直播控制台</title>
+<link rel="icon" href="./art/pugua.png">
+<link rel="stylesheet" href="./stage.css">
+<link rel="stylesheet" href="./studio.css">
+<script defer src="./launch.js"></script>
+<script type="module" src="./studio.mjs"></script>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div id="boot" class="gate glass"><img src="./art/pugua.png" alt="" width="52"><h1>蒲瓜弹幕姬</h1><p id="bootStatus">正在连接直播控制台…</p><a class="gate-home" href="https://cal.pugua.net/">← 返回首页</a></div>
+<div id="studio" hidden></div>
+<footer class="studio-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</footer>
+<dialog id="modal" class="glass" aria-labelledby="dialogTitle"></dialog>
+<div class="toast" role="status" aria-live="polite" hidden></div>
+<input hidden type="file" id="selectAvatar" accept="image/png,image/jpeg,image/webp,image/gif">
+<input hidden type="file" id="selectLayer" accept="image/png,image/jpeg,image/webp,image/gif">
+<input hidden type="file" id="selectImages" multiple accept="image/png,image/jpeg,image/webp,image/gif">
+<input hidden type="file" id="selectSlot" accept="image/png,image/jpeg,image/webp,image/gif">
+<dialog id="cropbox" class="glass" aria-labelledby="cropTitle"></dialog>
+<input hidden type="file" id="selectScene" accept="image/png,image/jpeg,image/webp,image/gif">
+<input hidden type="file" id="selectLrc" accept=".lrc,.txt,text/plain">
+<input hidden type="file" id="selectConfig" accept="application/json,.json">
+</body></html>

@@ -1,0 +1,290 @@
+import {icon} from './icons.mjs';
+import {art,slotArt,mediaURL} from './stage.mjs';
+import {imageLabels,slideSize} from './core.mjs';
+import {layerRows} from './layers.mjs';
+import {scenes,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers} from './core.mjs';
+export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
+export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
+export const tool=(act,ic,title,attrs='')=>btn(act,ic,'','tool',title,attrs);
+const chevron=()=>icon('v',16);
+const value=(key,v)=>`data-key="${key}" data-val="${esc(v)}"`;
+const label=(s,aside='')=>`<div class="field-label"><span>${s}</span>${aside}</div>`;
+export const tip=(s,iconName='info')=>`<p class="tip">${icon(iconName,16)}<span>${s}</span></p>`;
+const line='<hr>';
+const input=(key,v,placeholder='',type='text',extra='')=>`<input id="${key}" type="${type}" value="${esc(v)}" placeholder="${esc(placeholder)}" autocomplete="off" ${extra}>`;
+const field=(key,labelText,v,placeholder='',type='text',extra='')=>`<label class="field">${label(labelText)}${input(key,v,placeholder,type,extra)}</label>`;
+export function textInput(key,l,c,n=80){
+  return `<label class="field">${label(l)}<div class="text-wrap">${input(key,c[key],l,'text',`data-setting="${key}" maxlength="${n}"`)}${icon(key==='streamer'?'person':'pen',16)}</div></label>`;
+}
+const number=(key,txt,c,min,max)=>`<label class="field">${label(txt)}${input(key,c[key],'','number',`data-setting="${key}" min="${min}" max="${max}" step="1"`)}</label>`;
+const select=(key,txt,options,cur,extra='')=>`<label class="field">${label(txt,extra)}<div class="select-box"><select id="${key}" data-setting="${key}">${options.map(k=>{
+  const [id,name]=Array.isArray(k)?k:[k,k==='custom'?'自定义':k];
+  return `<option value="${esc(id)}" ${String(id)===String(cur)?'selected':''}>${esc(name)}</option>`;
+}).join('')}</select>${chevron()}</div></label>`;
+const toggle=(key,txt,c)=>`<label class="toggle-line"><span>${txt}</span><span class="switch"><input type="checkbox" role="switch" data-setting="${key}" ${c[key]?'checked':''}><i></i></span></label>`;
+const range=(key,txt,c,min,max,unit='',step=1)=>`<label class="range field">
+   ${label(txt,`<output id="${key}-val">${c[key]}${unit}</output>`)}
+   <input type="range" data-unit="${unit}" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${c[key]}" style="--fill:${(c[key]-min)*100/(max-min)}%">
+ </label>`;
+const row=(...cols)=>`<div class="pair">${cols.join('')}</div>`;
+function segments(key,items,cur,action=false,cls=''){
+  return `<div class="segments ${cls}">${items.map(([val,name,ic])=>`<button type="button" ${action?`data-act="${key}" data-tab="${val}"`:value(key,val)} aria-pressed="${cur===val}">${ic?icon(ic,17):''}<span>${name}</span></button>`).join('')}</div>`;
+}
+function group(title,content,extra=''){
+  return `<section class="group"><div class="group-title"><h3>${title}</h3>${extra}</div>${content}</section>`;
+}
+function layoutThumb(name){
+  const left=name==='left',w=name==='solo'?65:47;
+  return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true">
+    <rect x="1" y="1" width="74" height="43" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+    <rect opacity=".8" x="${left?23:5}" y="5" width="${w}" height="3" rx="1" fill="currentColor"/>
+    <rect opacity=".32" x="${left?23:5}" y="11" width="${w}" height="22" rx="1" fill="currentColor"/>
+    <rect opacity=".72" x="${left?23:5}" y="36" width="${w}" height="4" rx="1" fill="currentColor"/>
+    ${name==='solo'?'':`<rect x="${left?5:55}" y="5" width="15" height="20" fill="currentColor" rx="1"/><rect opacity=".62" x="${left?5:55}" y="28" width="15" height="12" fill="currentColor" rx="1"/>`}
+  </svg>`;
+}
+function layoutSection(c){
+  const g=geometry(c);
+  return `<div class="field">${label('画面布局')}
+   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
+   </div>
+   ${row(select('canvas','外框比例',canvases,c.canvas),select('gameRatio','游戏画面比例',ratios,c.gameRatio))}
+   ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
+   ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}
+   ${c.gameRatio==='custom'?row(number('gameW','画面宽比',c,1,10000),number('gameH','画面高比',c,1,10000)):''}
+   ${line}
+   ${textInput(scenes[c.scene].field,c.scene==='game'?'直播标题':'场景文案',c)}
+   ${textInput('streamer','主播昵称',c,32)}
+   ${c.scene==='away'?`<div class="field">${label('离开倒计时') }
+   ${segments('breakMinutes',[[0,'关闭'],[3,'3 分钟'],[5,'5 分钟'],[10,'10 分钟']],c.breakMinutes)}
+   ${c.breakMinutes?btn('count','undo','重新开始计时','linklike'):''}</div>`:''}
+   ${line}${range('padding','边框间距',c,8,40,' px')}
+   ${g.hasSide&&!g.portrait?range('sideSize','侧栏宽度',c,17,32,'%'):''}
+   ${g.portrait?tip('竖向或方形画布会将弹幕和形象移到画面下方。'):''}`;
+}
+function backgroundSection(c){
+  const file=c.imageSlots.frame,active=file&&c.frameMode!=='default';
+  return `<div class="field">${label('直播底图','<small class="dim">所有场景共用</small>')}
+    <div class="bg-choice">
+      <button type="button" ${value('frameMode','default')} aria-pressed="${!active}"><span class="background-tile bg-original" style="--bg-tone:${skins[c.skin].bg}"></span>默认背景</button>
+      <button type="button" ${file?value('frameMode','auto'):'data-act="uploadSlot" data-slot="frame"'} aria-pressed="${!!active}">
+        <span class="background-tile">${file?slotArt(c,'frame'):icon('upload',22)}</span>${file?'我的背景':'上传背景'}</button>
+    </div>
+    ${file?`<div class="bg-ops">${btn('uploadSlot','upload','换图','linklike','更换背景','data-slot="frame"')}${btn('cropSlot','scan','裁剪','linklike','裁剪背景','data-slot="frame"')}${btn('resetSlot','trash','移除','linklike','移除背景','data-slot="frame"')}</div>`:''}
+    <p class="note">底图铺在所有组件下方。游戏场景会留出透明窗口，供直播软件显示游戏。</p>
+  </div>`;
+}
+function skinSection(c){
+  return `<div class="field">${label('边框主题')}<div class="skins">${Object.entries(skins).map(([id,s])=>
+    `<button ${value('skin',id)} aria-label="${s.name}" title="${s.name}" aria-pressed="${id===c.skin}">
+      <i style="--sw:${s.accent};--sh:${s.bg}">${id===c.skin?icon('check'):''}</i><span>${s.name}</span></button>`).join('')}</div></div>
+    ${backgroundSection(c)}
+    <div class="toggle-line"><span>自定义强调色</span><div class="flex">
+      <label class="color-pick"><input aria-label="强调色" type="color" data-setting="accent" value="${c.accent||skins[c.skin].accent}"><code>${(c.accent||skins[c.skin].accent).toUpperCase()}</code></label>
+      ${tool('resetColor','undo','恢复主题色')}</div></div>
+    ${line}${range('glass','卡片不透明度',c,20,100,'%') }
+    ${range('blur','高斯模糊',c,0,45,' px')}
+    ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
+    ${toggle('effects','图集过渡与动态音波',c)}
+    ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里单独添加的游戏画面会保持清晰。')}
+  `;
+}
+function partsSection(c) {
+  return `${layerRows(c)}
+    ${line}
+    ${group('计时方式',segments('clockMode',[['wall','本地时钟'],['elapsed','正计时']],c.clockMode)+
+      (c.clockMode==='elapsed'?`<div class="pair">${btn('toggleTimer',c.timerStart?'pause':'play',c.timerStart?'暂停计时':'开始计时','secondary')}${btn('zeroTimer','undo','归零','secondary')}</div>`:''))}
+    ${toggle('album','专辑封面',c)}${toggle('lyric','同步歌词',c)}
+    ${line}${select('avatar','虚拟形象',[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']],c.avatar)}
+    ${btn('gotoMedia','images','管理形象与图集','secondary full')}
+    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}
+    `;
+}
+export function designPane(c,sub){
+  return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
+   `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):partsSection(c)}</div>`;
+}
+
+export function connectPane(c,area,mode,bili,conn){
+  let body='';
+  if(area==='style'){
+    body=range('chatSize','弹幕字号',c,18,44,' px')+range('maxLines','最多显示',c,1,16,' 条')+
+      select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
+      line+toggle('showUser','显示昵称',c)+toggle('showIcons','彩色动物头像',c)+toggle('showGift','显示礼物与上舰消息',c)+line+
+      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('彩色头像由昵称生成。礼物与上舰需要开放平台连接。');
+  }else if(conn.draft){
+    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整字号、停留时间和过滤词。</p>`,btn('clearChat','trash','清屏','linklike'))}
+      ${toggle('chat','显示直播弹幕',c)}${line}
+      <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
+      ${btn('obs','signal','下载本地版','secondary full')}</div>`;
+  }else{
+    const open=mode==='open',relay=mode==='relay';
+    body=`<div class="status-box"><div class="status-line" id="connectionState"></div><p id="connectionNote"></p></div>
+      ${segments('biliMode',[['public','房间号'],['relay','网页转发'],['open','开放平台']],mode,true)}
+      ${open?`${conn.hasCredentials?'':`${field('appId','项目 ID','','App ID') }
+        ${field('bkey','开发密钥 ID','','Access Key ID','password')}
+        ${field('secret','开发密钥','','Access Key Secret','password')}`}
+        <label class="field">${label('主播身份码','<a href="https://play-live.bilibili.com/" rel="noreferrer" target="_blank">去获取 ↗</a>') }
+        ${input('code','','在直播互动应用中心获取','password')}</label>
+        ${tip('使用直播开放平台的项目和开发密钥。只在本机或 HTTPS 站点输入，网页不会把密钥写入配置文件。')}`:
+        `${field('room',relay?'房间号（可留空）':'B 站直播间',bili.room||'',relay?'自动跟随首个转发房间':'房间号或 live.bilibili.com 链接')}
+         ${relay?`${tip('仅转发浏览器里可见的新聊天消息。需要在本机启用附带的扩展。')}
+          ${conn.publicMode?btn('devices','link','管理直播电脑','secondary full'):btn('showRelay','link','查看扩展配置和转发码','secondary full')}`:
+           `<label class="checkline"><input type="checkbox" id="history" checked>连接时显示最近的弹幕</label>
+            ${tip('每 5 秒读取近期公开弹幕。高峰期可能漏消息，若列表为空可改用网页转发或开放平台。')}`}`}
+      <div class="pair actions">${btn('connect','signal',relay?'接收转发':'连接直播间','primary') }${btn('disconnect','','断开','secondary')}</div>
+      ${line}
+      ${group('弹幕测试',`<div class="inline-form">${input('testText','','发一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"') }${btn('sendTest','','发送','secondary')}</div><p class="note">${conn.draft?'只在当前浏览器预览，不会发送到 B 站。':'会显示在 OBS/B站直播姬 画面里，不会发送到 B 站。'}</p>`,btn('clearChat','trash','清屏','linklike'))}
+      ${toggle('chat','显示直播弹幕',c)}
+      ${c.layout==='solo'?tip('纯画面模式已收起侧栏，可在场景编辑中选择左右侧栏。'):''}`;
+  }
+  return segments('chatSub',[['connect','数据来源'],['style','显示设置']],area,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
+}
+
+function playerHeader(){
+  return `<section class="playbox"><div class="transport"><div class="disc">${icon('note',23)}</div>
+   <div class="playing-copy"><b id="trackName">暂无播放</b><p id="trackArtist"></p></div>
+   ${tool('play','play','开始计时')}</div>
+   <input type="range" min="0" max="100" value="0" step=".1" id="progress" aria-label="计时进度">
+   <div class="time-labels"><span id="pos">00:00</span><span id="musicKind"></span><span id="duration">00:00</span></div></section>
+   <p class="note" id="musicState" role="status"></p>`;
+}
+export function musicPane(c,sub,platform,m,conn){
+  const t=m.track||{};
+  const platforms=[['netease','网易云音乐'],['qq','QQ 音乐']];
+  let source='';
+  if(conn.draft&&sub!=='manual'){
+    source=`<div class="live-callout"><strong>${sub==='auto'?'跟随桌面播放器':'按曲名查找歌词'}</strong><p>${sub==='auto'?'在本地版开启识别后，歌词和封面会跟随网易云音乐或 QQ 音乐更新。':'在本地版选择网易云音乐或 QQ 音乐，搜索曲名后载入歌词和封面。'}网页可直接导入 LRC 或手动计时。</p>
+      ${btn('obs','monitor','下载本地版','secondary full')}</div>`;
+  }else if(sub==='auto'){
+    source=`<div class="field">${label('桌面播放器')}${segments('platform',[['both','自动'],...platforms],platform,true)}</div>
+      <label class="checkline"><input type="checkbox" id="lookup" ${m.lookup?'checked':''}>在对应平台匹配封面和歌词</label>
+      ${!conn.local&&!conn.publicMode?tip('请在播放音乐的 Windows 本地控制台开启自动识别，或使用手动计时。'):`<div class="pair actions">${btn('autoMusic','mixer','开启识别','primary')}${btn('clearMusic','','停止','secondary')}</div>`}
+      ${tip('仅读取网易云和 QQ 音乐的系统媒体信息。匹配时会将歌名和歌手发送给对应平台。若进度缺失，切歌时会自动重新计时。')}
+      ${conn.publicMode?btn('devices','link','管理直播电脑','linklike'):''}
+      <div class="inline-form">${input('calibrate','','例如 01:23','text','aria-label="计时器校准时间"')}${btn('calibrate','','校准计时','secondary')}</div>`;
+  }else if(sub==='search'){
+    source=`${segments('platform',platforms,platform==='both'?'netease':platform,true)}
+      <div class="inline-form">${input('query','','歌名或歌手','search','maxlength="96" aria-label="搜索歌曲"') }${btn('search','search','搜索','primary')}</div>
+      <div id="results"></div>
+      <p class="note">点击结果载入歌词和封面，再按播放键开始计时。这里不会播放音频或操作播放器。</p>`;
+  }else{
+    source=`${field('manualTitle','歌名',t.title||'','输入歌名')}${field('manualArtist','歌手',t.artist||'','可选')}
+      ${row(field('manualDuration','歌曲时长',t.duration?fmt(t.duration):'','分:秒'),field('manualPos','起始位置','','00:00'))}
+      <div class="pair actions">${btn('manualMusic','play','开始计时','primary')}${btn('clearMusic','','清空','secondary')}</div>`;
+  }
+  return `<div class="panel-body music-pane">${playerHeader()}
+    ${segments('musicSub',[['auto','自动识别'],['search','搜歌配词'],['manual','手动计时']],sub,true,'inner-tabs')}
+    ${source}
+    ${line}
+    ${group('歌词与校时',`<div class="btns two">${btn('importLrc','upload','导入 LRC','secondary')}${btn('editLrc','pen','编辑歌词','secondary')}</div>
+      <div class="sync-row"><span>歌词偏移</span><div class="flex">${tool('decrease','minus','延后 0.5 秒')}<button type="button" data-act="zero" title="重置偏移" id="offsetValue">${Number(c.offset).toFixed(1)} s</button>${tool('increase','plus','提前 0.5 秒')}</div></div>
+      <p class="note">正数提前，负数延后。点击数值回到 0 秒。</p>`)}
+    ${toggle('music','显示音乐栏',c)}${toggle('lyric','显示同步歌词',c)}
+    ${textInput('idleText','没有播放音乐时的文案',c,42)}
+    ${btn('coverPanel','picture','更换默认专辑封面','secondary full')}
+    ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
+  </div>`;
+}
+export function mediaPane(c,sub,g,portrait){
+  let body='';
+  if(sub==='avatar'){
+    const normal=c.avatar==='default'||c.avatar==='file';
+    body=`<div class="avatar-chooser${portrait?'':' personal'}">
+      ${portrait?`<button class="avatar-choice" ${value('avatar','default')} aria-pressed="${c.avatar==='default'}"><span class="avatar-preview"></span><span>角色立绘</span></button>`:''}
+      <button class="avatar-choice" ${value('avatar','obs')} aria-pressed="${c.avatar==='obs'}"><span class="obs-sample">${icon('person',46)}</span><span>外部形象占位</span></button>
+      <button class="avatar-choice" data-act="uploadAvatar" aria-pressed="${c.avatar==='file'}"><span>${c.avatarFile?art(c.avatarFile,'contain'):icon('upload',24)}</span><span>上传立绘</span></button>
+    </div>
+    ${c.avatarFile&&c.avatar!=='file'?btn('useFile','picture','使用上次上传的立绘','secondary full'):''}
+    ${c.layout==='solo'?tip('当前为纯画面布局，启用侧栏后才能显示形象。'):''}
+    ${c.avatar==='obs'&&(g.hasSide||c.widgets.avatar)?`<p class="slot-dim">X ${g.avatar.x}　Y ${g.avatar.y}　 ${g.avatar.w} × ${g.avatar.h}</p>${tip('此处保留边框底色。把 VTube Studio 或摄像机源放在浏览器源上方即可。')}`:''}
+    ${normal?`<p class="note">在预览里拖动立绘可调整位置，双击恢复居中。</p>${range('zoom','形象缩放',c,30,220,'%') }${range('dx','水平位置',c,-90,90,'%') }${range('dy','垂直位置',c,-90,90,'%')}
+    ${toggle('mirrored','水平翻转',c)}`:''}
+    ${toggle('nameTag','显示标题名牌',c)}${textInput('streamer','名牌文字',c,32)}
+    <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${btn('hideAvatar','eye',c.avatar==='none'?'显示形象':'隐藏形象','secondary')}</div>
+    <p class="note">支持 PNG、JPEG、WebP 和 GIF，每张最多 12 MB。透明立绘效果最佳。</p>`;
+  }else if(sub==='gallery'){
+    body=`${toggle('gallery','显示滚动图集',c)}
+     <div class="inline-form">${btn('uploadImages','plus','添加图片','primary') }${btn('resetGallery','undo','内置图集','secondary')}</div>
+     <p class="note">当前图集窗口　${slideSize(c).w} × ${slideSize(c).h} px</p>
+     <div class="media-list">${c.galleryItems.map((m,i)=>`<div class="media-row" draggable="true" data-index="${i}"><button type="button" data-act="showImage" data-i="${i}" class="media-thumb" title="立即展示这张图片" aria-label="展示第 ${i+1} 张">${art(m,'cover',c)}</button>
+      <span>${String(i+1).padStart(2,'0')}</span>
+      ${tool('cropGallery','scan','调整裁剪',`data-i="${i}"`)}
+      ${tool('replaceGallery','upload','替换图片',`data-i="${i}"`)}
+      ${tool('previousImage','left','向前移动',`data-i="${i}" ${i===0?'disabled':''}`)}
+      ${tool('nextImage','right','向后移动',`data-i="${i}" ${i===c.galleryItems.length-1?'disabled':''}`)}
+      ${tool('removeImage','trash','从图集中移除',`data-i="${i}"`)}</div>`).join('')}</div>
+      <p class="note">点击缩略图立即展示，拖动行可排序。最多 24 张，每张不超过 12 MB。</p>
+      ${toggle('galleryPause','暂停轮播，保留当前图片',c)}
+      ${range('seconds','切换间隔',c,2,120,' 秒')}
+      ${segments('fit',[['cover','填充裁切'],['contain','完整显示']],c.fit)}`;
+  }else if(sub==='images'){
+    body=`${toggle('useArt','显示内置 AI 插画',c)}
+      ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
+      <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若播放时也想显示自己的图片，请开启固定封面。</p>
+      <div class="media-list">${Object.entries(imageLabels).map(([id,name])=>`<div class="media-row slot-row">
+        <button class="media-thumb" data-act="uploadSlot" data-slot="${id}" title="更换${name}">${slotArt(c,id)||(id==='logo'?`<img src="${mediaURL('/art/pugua.png')}" alt="">`:icon('picture'))}</button>
+        <span>${name}</span>
+        ${c.imageSlots?.[id]?tool('cropSlot','scan','调整裁剪',`data-slot="${id}"`):''}
+        ${tool('uploadSlot','upload','更换'+name,`data-slot="${id}"`)}
+        ${tool('resetSlot','undo','重置'+name,`data-slot="${id}" ${c.imageSlots?.[id]?'':'disabled'}`)}</div>`).join('')}</div>`;
+  }else{
+    body=`${backgroundSection(c)}${line}
+      <div class="field">${label('控制台壁纸','<small class="dim">仅自己可见</small>')}
+      <div class="bg-ops">${btn('uploadSlot','upload','上传壁纸','linklike','上传控制台壁纸','data-slot="wallpaper"')}
+      ${c.imageSlots.wallpaper?btn('resetSlot','trash','恢复默认','linklike','移除控制台壁纸','data-slot="wallpaper"'):''}</div></div>
+      ${line}${label('场景主画面')}
+      <div class="background-tile">${slotArt(c,c.scene==='game'?'chat':c.scene)}</div>
+      ${btn('uploadScene','upload','上传场景背景','primary full')}
+      ${btn('coverPanel','images','分别替换各场景、封面与底图','secondary full')}
+      ${btn('resetBg','undo','恢复内置背景','secondary full')}
+      ${tip('背景适用于杂谈、离开和结束场景。游戏窗口始终保持透明。')}
+      ${textInput('chatTitle','自由杂谈',c)}${textInput('awayTitle','暂时离开',c)}${textInput('endTitle','直播结束',c)}`;
+  }
+  return segments('mediaSub',[['avatar','形象'],['gallery','图集'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
+}
+
+export function shell(conn) {
+ return `<header class="mast"><div class="bar">
+   <div class="tool-heading">
+     <a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>
+     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜弹幕姬</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
+   </div>
+   <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
+   <div class="mast-actions">
+    ${conn.device?'<button class="device-state" type="button" id="deviceIndicator" hidden data-act="devices"></button>':''}
+    <div class="saved" id="saved" role="status">${icon(conn.draft?'check':'cloud',18)}<span>同步中</span></div>
+    <span class="bar-sep"></span>${tool('theme','moon','切换深浅外观') }${tool('help','help','OBS/B站直播姬 接入指南')}
+    ${conn.draft?`<div class="copy-group">${btn('obs','monitor','下载本地版','primary')}<button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
+    `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span>链接</span></button><button type="button" data-act="obs" class="drop" title="OBS/B站直播姬 接入指南和局域网地址" aria-label="OBS/B站直播姬 接入指南和局域网地址">${chevron()}</button></div>`}
+   </div></div></header>
+  <main class="desk">
+   <section class="workspace">
+     <section id="preview" class="preview glass">
+      <div class="panel-title preview-title">
+        <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
+        <div class="preview-actions">
+          ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接长按组件','aria-pressed="false"')}
+          <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
+          <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
+        </div>
+      </div>
+      <div class="view-wrap"><div id="stage" class="stage-host"></div></div>
+      <div class="measure"><div class="measure-info" id="gameMeasures"></div>${conn.draft?btn('standalone','download','导出 HTML','linklike','导出当前场景为独立 HTML'):btn('help','help','接入指南','linklike','OBS/B站直播姬 接入指南')}</div>
+     </section>
+     <section class="quick glass">
+       <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><div class="hotkeys">${icon('key',17)}<span>快捷键</span><kbd>1</kbd><span>–</span><kbd>4</kbd></div></div>
+       <div class="scene-options">${Object.entries(scenes).map(([id,s],i)=>`<button class="scene" data-key="scene" data-val="${id}" title="快捷键 ${i+1}" >
+         <div class="scene-art">${art('art:'+s.art)}</div><span class="scene-copy">${icon(s.icon,21)}${s.name}</span>
+         <i>${icon('check',14)}</i></button>`).join('')}</div>
+     </section>
+     ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div><b>网页版</b><span>在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。</span></div>${btn('obs','','接入 OBS/B站直播姬','linklike')}</section>`:''}
+   </section>
+   <aside class="inspector glass">
+    <div class="panel-title"><h2 id="panelTitle"></h2><div class="tools">
+      ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
+    </div>
+    <div id="controls"></div>
+   </aside>
+  </main>`;
+}

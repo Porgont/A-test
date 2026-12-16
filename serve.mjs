@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { extname, join, normalize, dirname } from "node:path";
+import { extname, join, normalize, dirname, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -19,6 +19,7 @@ const TYPES = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".zip": "application/zip",
   ".json": "application/json; charset=utf-8"
 };
 
@@ -41,9 +42,16 @@ createServer(async (req, res) => {
     res.writeHead(400).end("bad request");
     return;
   }
-  if (urlPath === "/") urlPath = "/index.html";
+  if (urlPath === "/live") {
+    res.writeHead(308, {location:"/live/"}).end();
+    return;
+  }
+  if (urlPath === "/" || urlPath === "/live/") urlPath += "index.html";
   const file = normalize(join(root, urlPath));
-  if (!file.startsWith(root)) {
+  const rel=relative(root,file);
+  const parts=rel.toLowerCase().split(/[\\/]/);
+  if (isAbsolute(rel)||parts.some(p=>p.startsWith(".")||p.includes(":")||/^(?:data|private-art|private\.json|hoshi\.png)\s*\.*$/.test(p))||
+      (parts[0]==="src"&&parts[1]==="live")) {
     res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
     res.end("403");
     return;

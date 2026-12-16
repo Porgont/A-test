@@ -11,17 +11,23 @@ if (ios) mkdirSync(out,{recursive:true});
 // 内联本地字体、脚本和引擎，不依赖路径、网络或服务器。
 const font = readFileSync(join(root, "assets", "pugua-sans.woff2")).toString("base64");
 
+import {browserPage} from "./build-live.mjs";
 import {registry,route,chinese} from "./registry.mjs";
 import {lazyAssets} from "./build-tools.mjs";
 const pages=Object.keys(registry);
 const encode=f=>readFileSync(join(root,f)).toString("base64");
+const liveLogo=encode("live/art/pugua.png");
+const outputName=key=>ios?(key==="live"?"live.html":route(key)):chinese(key);
 function offline(id){
+  if(id==="live")return browserPage({offline:true,home:outputName("index"),version:JSON.parse(readFileSync(join(root,"src/version.json"),"utf8")).version});
   let html=readFileSync(join(root,route(id)),"utf8");
-  if(!ios)for(const key of pages){
-    html=html.replaceAll('href="'+route(key)+'"','href="'+chinese(key)+'"')
-      .replaceAll('href="'+route(key)+'#','href="'+chinese(key)+'#')
-      .replaceAll('href: "'+route(key)+'"','href: "'+chinese(key)+'"');
+  for(const key of pages){
+    if(ios&&key!=='live')continue;
+    html=html.replaceAll('href="'+route(key)+'"','href="'+outputName(key)+'"')
+      .replaceAll('href="'+route(key)+'#','href="'+outputName(key)+'#')
+      .replaceAll('href: "'+route(key)+'"','href: "'+outputName(key)+'"');
   }
+  html=html.replaceAll('src="live/art/pugua.png"','src="data:image/png;base64,'+liveLogo+'"');
   html=html.replaceAll('url("assets/pugua-sans.woff2")','url("data:font/woff2;base64,'+font+'")');
   html=html.replace(/<script src="(assets\/vendor\/[\w/.-]+)"><\/script>/g,
     (_,file)=>'<script src="data:text/javascript;base64,'+encode(file)+'"></script>');
@@ -35,7 +41,7 @@ function offline(id){
   return html;
 }
 for(const page of pages){
-  const text=offline(page),filename=ios?route(page):chinese(page);
+  const text=offline(page),filename=outputName(page);
   writeFileSync(join(out,filename),text,"utf8");
   console.log("wrote "+filename+"  "+Math.round(Buffer.byteLength(text)/1024)+" KB");
 }

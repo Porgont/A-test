@@ -16,12 +16,12 @@ function finish(){
   console.log(passed+" passed, "+failed+" failed");
   process.exitCode=failed?1:0;
 }
-import {registry,route,brand,math,top,utilities,chinese,direct} from "./registry.mjs";
+import {registry,route,brand,math,top,utilities,chinese,direct,standalone} from "./registry.mjs";
 import {libraries,lazyAssets} from "./build-tools.mjs";
 import {statSync} from "node:fs";
 const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key))]));
 const tiles={
-  index:top.slice(1),calculator:math.slice(2)
+  index:[...top.slice(1),...standalone],calculator:math.slice(2)
 };
 for(const key of Object.keys(tiles)){
   test(key+" 工具入口",()=>{
@@ -36,6 +36,14 @@ for(const [key,page] of Object.entries(html)){
   test(key+" 页面链接",()=>{
     for(const m of page.matchAll(/href(?:=|: )"([a-z-]+\.html)"/g))assert(Object.keys(html).some(k=>route(k)===m[1]),m[1]);
   });
+  if(standalone.includes(key)){
+    test(key+" 独立编辑器与工具箱返回入口",()=>{
+      assert(page.includes('data-edition="browser"'));assert(page.includes('data-home="../index.html"'));
+      assert(page.includes(brand));assert(page.includes('class="toolbox-back"'));
+      assert(!head);
+    });
+    continue;
+  }
   const primary=head.split('id="nav"')[1].split("</nav>")[0],mathPage=(math.includes(key)&&key!=="index")||key==="calculus";
   test(key+" 主栏保持 9 项顺序",()=>{
     const links=primary.replace(/<span class="tag">当前<\/span>/g,"");
@@ -45,9 +53,10 @@ for(const [key,page] of Object.entries(html)){
   });
   test(key+" 展开菜单完整",()=>{
     const directory=head.split('id="toolDirectory"')[1].split('id="noToolMatch"')[0];
-    for(const id of math.slice(2).concat(utilities))assert(directory.includes('href="'+route(id)+'"'));
+    for(const id of math.slice(2).concat(utilities,standalone))assert(directory.includes('href="'+route(id)+'"'));
     for(const [page,details] of Object.entries(direct))for(const [target] of details){
       assert(directory.includes('href="'+route(page)+'#'+target+'"'));
+      if(page==="live"){assert(html.live.includes("'"+target+"'"));continue}
       const attr=({space:"value",plane:"value",algebra:"data-op",sequence:"data-mode"})[page]||"id";
       const source=html[page].split("<!-- /SITE_HEAD -->")[1];
       if(page==="plane"&&["curves","circle","ellipse","parabola","hyperbola"].includes(target)){

@@ -1,0 +1,11 @@
+/data/
+node_modules/
+.env
+*.log
+*.tmp
+*.zip
+
+
+/public/art/hoshi.png
+/private-art/
+.env.*

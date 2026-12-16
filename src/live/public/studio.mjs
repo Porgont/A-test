@@ -1,0 +1,862 @@
+import {createDraft,downloadStudio} from './draft.mjs';
+import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
+import {setPortrait,defaults,scenes,normalize,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex} from './core.mjs';
+import {icon} from './icons.mjs';
+import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
+import {imageLabels} from './core.mjs';
+import {cropImage} from './crop.mjs';
+import {createLayoutEditor} from './layout.mjs';
+import {btn,tool,tip,shell,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
+import {backup,restore,upload,decodeFile,standalone} from './files.mjs';
+
+const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
+const val=id=>document.getElementById(id)?.value?.trim()??'';
+const html=(sel,value)=>{const el=$(sel);if(el)el.innerHTML=value};
+const put=(sel,value)=>{const el=$(sel);if(el&&el.textContent!==value)el.textContent=value};
+const modal=$('#modal');
+const browserMode=document.documentElement.dataset.edition==='browser';
+let draft,output;
+function popDraft(){
+  const existing=output?.container.ownerDocument.defaultView;
+  if(existing&&!existing.closed){existing.focus();return}
+  const win=window.open('','_blank');
+  if(!win)throw Error('请允许弹窗，或使用全屏预览。');
+  win.opener=null;
+  const doc=win.document;
+  doc.title='蒲瓜弹幕姬 · 无示例预览';
+  doc.documentElement.lang='zh-CN';
+  const css=document.getElementById('stageStyle');
+  doc.head.append(css.cloneNode(true));
+  for(const prop of ['--scene-coast','--scene-seasons']){
+    const url=document.documentElement.style.getPropertyValue(prop);
+    if(url)doc.documentElement.style.setProperty(prop,url);
+  }
+  doc.body.className='obs';
+  const host=doc.createElement('main');host.className='stage-host';doc.body.replaceChildren(host);
+  const view=output=new Stage(host);
+  view.set(c,false);view.receive('snapshot',{...stage.state,config:c,now:Date.now()});
+  win.addEventListener('pagehide',()=>{view.destroy();if(output===view)output=null},{once:true});
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const moving=new Set();
+reduced.addEventListener('change',()=>{
+  if(reduced.matches){for(const animation of moving)animation.cancel();moving.clear()}
+});
+const motion=(node,frames,duration=220,options={})=>{
+  if(!node||reduced.matches||!node.animate)return;
+  for(const animation of moving){
+    const target=animation.effect.target;
+    if(!target?.isConnected||target===node||(options.pseudoElement&&animation.effect.pseudoElement===options.pseudoElement)){
+      animation.cancel();moving.delete(animation);
+    }
+  }
+  const a=node.animate(frames,{duration,easing:'cubic-bezier(.2,.8,.24,1)',...options});
+  moving.add(a);
+  a.onfinish=a.oncancel=()=>moving.delete(a);
+};
+function marker(node,pseudo){
+  if(!node||reduced.matches)return;
+  const {left,width}=node.getBoundingClientRect();
+  const shift=new DOMMatrixReadOnly(getComputedStyle(node,pseudo).transform.replace('none',''));
+  return {left:left+shift.e+(1-shift.a)*width/2,width:width*shift.a};
+}
+// Animate the selected background independently of the label, even across a panel redraw.
+function glide(old,active,pseudoElement){
+  if(!old||!active||reduced.matches)return;
+  const next=active.getBoundingClientRect();
+  if(!next.width)return;
+  const dx=old.left+old.width/2-next.left-next.width/2;
+  if(Math.abs(dx)<1)return;
+  motion(active,[{transform:`translateX(${dx}px) scaleX(${old.width/next.width})`},{transform:'none'}],260,{pseudoElement});
+}
+let toastTimer;
+function toast(text,error=false){
+  const e=$('.toast');e.classList.toggle('error',error);e.hidden=false;
+  e.innerHTML=icon(error?'info':'check',18)+`<span>${esc(text)}</span>`;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,error?4400:2600);
+}
+const report=e=>{
+  const msg=e.message||'操作未完成，请重试';
+  if(modal.open&&$('#dialogError')){put('#dialogError',msg);$('#dialogError').classList.remove('ok');$('#dialogError').hidden=false}
+  else toast(msg,true);
+};
+function dialog(title,body,cls=''){
+  modal.className='glass '+cls;
+  modal.innerHTML=`<div class="dialog-title"><h2 id="dialogTitle">${title}</h2>${tool('close','close','关闭')}</div>
+    <div class="dialog-body">${body}<div class="error-text" id="dialogError" role="alert" hidden></div></div>`;
+  if(!modal.open)modal.showModal();
+}
+modal.addEventListener('click',e=>{if(e.target===modal){const box=modal.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)modal.close()}});
+async function api(path,body,raw=false){
+  if(draft)return draft.api(path,body);
+  const options=body===undefined?{}:raw?{method:'POST',body}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:path==='config'};
+  const res=await fetch('./api/'+path,options);
+  let data;
+  try{data=await res.json()}catch{throw Error('服务未响应，请检查本机服务是否正在运行')}
+  if(!res.ok)throw Object.assign(Error(data.error||'请求失败'),{status:res.status});
+  return data;
+}
+const localGet=(k,fallback)=>{try{return localStorage.getItem(k)??fallback}catch{return fallback}};
+const localSet=(k,value)=>{try{localStorage.setItem(k,value)}catch{}};
+const isDark=()=>document.documentElement.dataset.theme==='dark';
+document.documentElement.dataset.theme=localGet('hoshi-theme',['mono','neon'].includes(localGet('la-skin-v3',''))?'dark':'light');
+let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',connected=false;
+let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='avatar';
+let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
+let designer;
+let pendingSlot='',replaceLayer='',replacement=-1,decorKey='';
+let undo=[],redo=[],lastStep={},songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='';
+const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
+const changed=(a,b)=>Object.keys(b).filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b[k]));
+const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
+function status(){
+  const busy=sending||Object.keys(pending).length;
+  const state=draft?(!conn?.canSave?'临时草稿':busy?'正在保存':'草稿已保存'):tries?'同步失败，重试中':!connected?'重新连接中':busy?'正在同步':'已同步';
+  if(!$('#saved'))return;
+  const el=$('#saved');el.classList.toggle('warn',!connected||!!tries||!!draft&&!conn?.canSave);el.classList.toggle('busy',!!busy);
+  put('#saved span',state);
+  el.title=draft?(conn?.canSave?'草稿已保存在此浏览器':'当前浏览器无法完整保存草稿，离开前请导出 JSON。'):state==='已同步'?'配置已保存，已连接的浏览器源会自动更新':state;
+}
+function sync(){
+  if(sending)return saveJob;
+  clearTimeout(syncTimer);
+  if(Object.keys(pending).length)saveJob=savePending();
+  return saveJob;
+}
+async function savePending(){
+  sending=pending;pending={};status();
+  try{
+    const previouslySaved=conn?.canSave;
+    const res=await api('config',{patch:sending});
+    if(draft&&previouslySaved&&!conn.canSave)toast('草稿未完整保存，离开前请先导出 JSON。',true);
+    if(res.version>=version){serverConfig=res.config;version=res.version}
+    sending=null;tries=0;reconcile();
+    if(Object.keys(pending).length)syncTimer=setTimeout(sync,40);
+  }catch(e){
+    pending={...sending,...pending};sending=null;tries++;
+    if(e.status===401){connected=false;pair();return}
+    if(tries===1)toast('配置暂未同步，正在重试。',true);
+    syncTimer=setTimeout(sync,Math.min(12000,1000*tries));
+  }finally{status()}
+}
+function reconcile(){
+  const n=normalize({...serverConfig,...sending,...pending});
+  if(changed(c,n).length){c=n;paint(true)}
+}
+function setConfig(patch,{render=true,merge='',history=true}={}){
+  if(!('galleryEpoch' in patch)&&('galleryItems' in patch||'galleryPause' in patch||'seconds' in patch)){
+    const idx=slideIndex(c,stage.now());
+    const kept=patch.galleryItems?.indexOf(c.galleryItems[idx]);
+    patch.galleryIndex=patch.galleryIndex??(kept>=0?kept:idx);
+    patch.galleryEpoch=stage.now();
+  }
+  if('scene'in patch||'breakMinutes'in patch){
+    const minutes=patch.breakMinutes??c.breakMinutes;
+    patch.breakUntil=(patch.scene??c.scene)==='away'&&minutes?stage.now()+minutes*60000:0;
+  }
+  const next=normalize({...c,...patch}),keys=changed(c,next);
+  if(!keys.length)return;
+  if(history){
+    const now=Date.now();
+    if(!merge||lastStep.key!==merge||now-lastStep.time>850){
+      undo.push(c);if(undo.length>60)undo.shift();
+    }
+    redo=[];lastStep={key:merge,time:now};
+  }
+  c=next;Object.assign(pending,pick(c,keys));
+  paint(render);status();clearTimeout(syncTimer);syncTimer=setTimeout(sync,merge?140:15);
+}
+function step(back){
+  const stack=back?undo:redo;
+  if(!stack.length)return;
+  (back?redo:undo).push(c);lastStep={};
+  const next=stack.pop();setConfig({...next},{history:false});
+}
+function scenePick(s){if(s!==c.scene)setConfig({scene:s})}
+function paint(render=false){
+  const g=geometry(c),r=g.game;
+  const changeScene=stage.c&&stage.c.scene!==c.scene;
+  $('#stage').style.aspectRatio=g.w+'/'+g.h;
+  $('#stage').style.setProperty('--ratio',String(g.w/g.h));
+  $('#stage').classList.toggle('checker',!demo);
+  $('#preview').classList.toggle('vertical-output',g.w/g.h<1.28);
+  $('#demo').checked=demo;
+  $('#demo').title=demo?'仅在控制台叠加示例画面与空闲时的示例数据，关闭可看正式输出':'正在查看与 OBS/B站直播姬 一致的画面，棋盘格表示透明';
+  stage.set(c,demo);output?.set(c,false);
+  // The upload shortcut belongs only to the editor's example view.
+  if(draft&&demo&&g.hasSide&&c.avatar==='obs'&&!Object.keys(c.layers).length&&!Object.keys(c.widgets).length&&!stage.get('.avatar-hint')){
+    const a=g.avatar;
+    const hint=document.createElement('button');
+    hint.type='button';hint.className='avatar-hint';hint.dataset.act='uploadAvatar';
+    hint.innerHTML=icon('person',34)+'上传立绘';
+    hint.style.left=(a.x+a.w/2)+'px';hint.style.top=(a.y+a.h/2)+'px';
+    hint.style.fontSize=Math.min(30*g.u,a.w/7,a.h/6)+'px';
+    stage.el.append(hint);
+  }
+  if(changeScene){
+    motion($('#stage .wait-scene, #stage .sample-video'),[{opacity:.58,scale:'1.012'},{opacity:1,scale:'1'}],255);
+    motion($('#stage .wait-copy'),[{opacity:0,translate:'0 7%'},{opacity:1,translate:'0 0'}],310);
+  }
+  const key=JSON.stringify([c.imageSlots,c.imageCrops,c.useArt,c.customBg]);
+  if(key!==decorKey){
+    decorKey=key;
+    html('.ambient',slotArt(c,'wallpaper'));
+    $('link[rel="icon"]').href=mediaURL(c.imageSlots.logo?'/media/'+c.imageSlots.logo:'/art/pugua.png');
+    $('.brand').firstElementChild.outerHTML=c.imageSlots.logo?`<span class="brand-custom">${slotArt(c,'logo')}</span>`:`<img src="${mediaURL('/art/pugua.png')}" alt="">`;
+    all('.scene-art').forEach((tile,i)=>tile.innerHTML=slotArt(c,['thumbGame','thumbChat','thumbAway','thumbEnd'][i]));
+  }
+  put('#viewSize',g.w+' × '+g.h);
+  html('#gameMeasures',c.scene==='game'?`${icon('scan',17)}<span>游戏窗口</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`:
+    `${icon('layers',16)}<span>${scenes[c.scene].name}</span><i></i><span>背景覆盖游戏源</span>`);
+  for(const e of all('.scene'))e.setAttribute('aria-pressed',String(e.dataset.val===c.scene));
+  for(const e of all('nav button'))e.setAttribute('aria-current',e.dataset.tab===tab?'page':'false');
+  $('[data-act="undo"]').disabled=!undo.length;
+  $('[data-act="redo"]').disabled=!redo.length;
+  if(render)drawControls();else designer?.refresh();
+}
+function drawControls(reset=false){
+  const el=$('#controls'),top=el.scrollTop,entry=titleFor[tab];
+  const selected='.inner-tabs button[aria-pressed="true"]';
+  const old=reset&&marker(el.querySelector(selected),'::before');
+  const changedTab=el.dataset.page!==tab;
+  el.dataset.page=tab;
+  $('#stage').classList.toggle('place-avatar',tab==='media'&&mediaSub==='avatar'&&['default','file'].includes(c.avatar));
+  html('#panelTitle',icon(entry[0],21)+entry[1]);
+  if(tab==='design')el.innerHTML=designPane(c,designSub);
+  if(tab==='danmu')el.innerHTML=connectPane(c,chatSub,biliMode,bili,conn);
+  if(tab==='music')el.innerHTML=musicPane(c,musicSub,platform,music,conn);
+  if(tab==='media')el.innerHTML=mediaPane(c,mediaSub,geometry(c),conn.portrait);
+  el.scrollTop=reset?0:top;
+  if(tab==='music')showTrack();
+  if(tab==='danmu')showConnection();
+  designer?.refresh();
+  if(reset){
+    const active=el.querySelector(selected);
+    if(!changedTab)glide(old,active,'::before');
+    const sign=old&&active&&old.left>active.getBoundingClientRect().left?-1:1;
+    if(changedTab)motion($('#panelTitle'),[{opacity:.4,translate:'0 4px'},{opacity:1,translate:'0 0'}]);
+    const body=el.querySelector('.panel-body');
+    // The music tabs live inside the panel, so keep their hit areas stationary.
+    const targets=tab==='music'?[...el.querySelectorAll('.inner-tabs ~ *')].slice(0,6):[body];
+    for(const target of targets)motion(target,[{opacity:.28,translate:changedTab?'0 8px':sign*10+'px 0'},{opacity:1,translate:'0 0'}],200);
+  }
+}
+function navigate(name){
+  if(name!==tab)designer?.finish();
+  const sel='nav [aria-current="page"]',old=marker($(sel),'::after');
+  tab=name;paint();drawControls(true);
+  glide(old,$(sel),'::after');
+  if(matchMedia('(max-width: 930px)').matches) $('.inspector').scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
+}
+function showConnection(){
+  const el=$('#connectionState');if(!el)return;
+  const names={online:'已连接',idle:'未连接',waiting:'等待消息',pending:'连接中',error:'连接失败',retry:'正在重试'};
+  el.dataset.state=bili.state;
+  el.innerHTML=`<i></i>${names[bili.state]||'等待连接'} ${bili.room?'<span>房间 '+esc(bili.room)+'</span>':''}`;
+  put('#connectionNote',bili.note);
+  $('[data-act="disconnect"]').disabled=bili.mode==='idle';
+}
+function showTrack(){
+  if(!$('#trackName'))return;
+  const t=music.track;
+  put('#trackName',t?.title||'暂无播放');
+  put('#trackArtist',t?[t.artist,providers[t.source]].filter(Boolean).join(' · '):'等待载入歌曲');
+  put('#musicState',music.status);
+  const disc=$('.disc');
+  const cover=t?.cover&&!c.pinCover?t.cover:'';
+  const key=JSON.stringify([cover,c.imageSlots.cover,c.imageCrops.cover]);
+  if(disc.dataset.key!==key){
+    disc.innerHTML=cover?'':slotArt(c,'cover');
+    disc.style.backgroundImage=cover?'url("'+cover+'")':'';
+    disc.dataset.key=key;
+  }
+  const start=$('[data-act="play"]');
+  const smtc=music.mode!=='manual'&&t?.timing==='smtc';
+  start.disabled=!t||smtc;
+  $('#progress').disabled=!t||smtc;
+  start.title=smtc?'进度由桌面播放器控制':music.mode!=='manual'?'切换到手动计时并播放或暂停':'开始或暂停计时';
+  start.setAttribute('aria-label',start.title);
+  if(music.mode!=='manual'&&t?.timing==='timer')put('#musicState',music.status+' · 无系统进度，按切歌时间估算');
+  put('#musicKind',smtc?'系统进度':t?'计时器':'');
+  put('#duration',fmt(t?.duration||0));
+  $('#progress').max=t?.duration||Math.max(360,progress(t,stage.now())+60);
+  renderProgress();
+}
+function renderProgress(){
+  designer?.updateCountdownButton();
+  if(tab!=='music'||!$('#progress'))return;
+  const t=music.track, pos=progress(t,stage.now()), range=$('#progress');
+  if(range.matches(':active'))return;
+  range.value=String(pos);rangeFill(range);
+  put('#pos',fmt(pos));
+  const isPlaying=t?.playing&&(!t.duration||pos<t.duration),btn=$('[data-act="play"]');
+  if(btn.dataset.playing!==String(!!isPlaying)){btn.dataset.playing=String(!!isPlaying);btn.innerHTML=icon(isPlaying?'pause':'play',18)}
+}
+function onEvent(k,v){
+  if(k==='device'){
+    conn.device=v;drawDevice(conn);return;
+  }
+  if(k==='snapshot'||k==='config'){
+    if(k==='snapshot'){
+      if(conn.device)api('connections').then(latest=>{Object.assign(conn,latest);drawDevice(conn)}).catch(()=>{});
+      bili=v.bili;music=v.music;showConnection();showTrack();
+    }
+    if(k==='snapshot'||v.version>=version){
+      serverConfig=v.config;version=v.version;reconcile();
+    }
+  }
+  stage.receive(k,v);output?.receive(k,v);
+  if(k==='bili'){bili=v;showConnection()}
+  if(k==='music'){music=v;showTrack()}
+}
+async function pair(){
+  onlineStream?.close();$('#studio').hidden=true;$('#boot').hidden=false;
+  html('#boot',`<img src="./art/pugua.png" width="55" alt=""><h1>连接蒲瓜弹幕姬</h1>
+    <p>在主机上打开「OBS/B站直播姬 接入指南」查看局域网配对码。自建站点请使用管理密码。</p>
+    <form id="pairForm"><input aria-label="配对码或管理密码" name="pin" type="password" placeholder="配对码或管理密码" required autocomplete="current-password"><button class="btn primary full" type="submit">进入控制台</button></form><a class="gate-home" href="https://cal.pugua.net/">← 返回首页</a>`);
+  $('#pairForm').onsubmit=async e=>{
+    e.preventDefault();
+    try{await api('pair',{pin:e.target.elements.pin.value});location.reload()}catch(err){report(err)}
+  };
+}
+// Finish debounced edits before an ordinary same-tab return. Keep native new-tab shortcuts.
+async function returnHome(e){
+  if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||e.button!==0)return;
+  if(!sending&&!Object.keys(pending).length&&(!draft||conn.canSave))return;
+  e.preventDefault();
+  const home=e.currentTarget.href;
+  const go=()=>location.assign(home);
+  const done=async()=>{
+    await sync();
+    if(!tries&&Object.keys(pending).length)await sync();
+  };
+  let timer;
+  await Promise.race([done(),new Promise(resolve=>{timer=setTimeout(resolve,2500)})]);
+  clearTimeout(timer);
+  if(sending||Object.keys(pending).length||draft&&!conn.canSave){
+    return confirmAction('仍有未保存的更改','离开后可能丢失刚才的设置或图片。可以取消返回，在「…」中导出 JSON 备份。','仍然返回',go);
+  }
+  go();
+}
+async function boot(){
+  try{
+    if(browserMode)draft=await createDraft();
+    const init=await api('state?role=editor');
+    conn=await api('connections');
+    setPortrait(conn.portrait);
+    document.documentElement.classList.toggle('has-portrait',!!conn.portrait);
+    c=serverConfig=normalize(init.config);version=init.version;music=init.music;bili=init.bili;
+    if(bili.mode!=='idle')biliMode=bili.mode;
+    if(music.mode!=='manual')platform=music.mode;
+    if(conn.draft)musicSub='manual';
+    else if(!conn.publicMode&&(!conn.local||!init.desktop))musicSub='search';
+    $('#boot').hidden=true;$('#studio').hidden=false;
+    html('#studio',shell(conn));drawDevice(conn);
+    $('.toolbox-back').addEventListener('click',returnHome);
+    html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
+    stage=new Stage($('#stage'));
+    designer=createLayoutEditor(stage,()=>c,setConfig,()=>{
+      tab='design';designSub='parts';paint();drawControls(true);
+    });
+    enablePlacement();
+    stage.receive('snapshot',init);
+    paint(true);
+    const onConnection=on=>{
+      const rejoining=on&&!connected;
+      connected=on;status();if(rejoining&&Object.keys(pending).length)sync();
+      if(!on)setTimeout(async()=>{
+        if(connected||onlineStream.readyState===2&&$('#studio').hidden)return;
+        try{conn=await api('connections');if(onlineStream.readyState===2)location.reload()}catch(e){if(e.status===401)pair()}
+      },2500);
+    };
+    onlineStream=draft?draft.listen(onEvent,onConnection):listen('editor',onEvent,onConnection);
+    if(conn.missing)toast('有 '+conn.missing+' 张图片已被浏览器清除，请重新上传或导入备份。',true);
+    else if(draft&&!conn.canSave)toast('当前浏览器无法保存草稿，离开前请先导出 JSON。',true);
+    setInterval(renderProgress,300);
+    function routeToTab(){
+      const target=location.hash.slice(1);
+      if(target==='obs')guide().catch(report);
+      else if(['design','music','danmu','media'].includes(target))navigate(target);
+    }
+    routeToTab();window.addEventListener('hashchange',routeToTab);
+  }catch(e){
+    if(e.status===401||e.status===403){pair();return}
+    html('#bootStatus',(browserMode?'编辑器启动失败，请重新加载页面。':'无法连接服务，请检查是否已启动。')+btn('reload','undo','重试','secondary full'));
+    console.error(e);
+  }
+}
+
+
+
+async function copy(text,success='已复制'){
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch{}
+  if(!ok){
+    const el=document.createElement('textarea');
+    el.className='copy-fallback';el.value=text;
+    (modal.open?modal:document.body).append(el);el.focus();el.select();
+    try{ok=document.execCommand('copy')}catch{}
+    el.remove();
+  }
+  if(ok){
+    if(modal.open){put('#dialogError',success);$('#dialogError').classList.add('ok');$('#dialogError').hidden=false}
+    else toast(success);
+  }else{
+    dialog('复制内容',`<textarea id="manualCopy" readonly>${esc(text)}</textarea><p>浏览器未授权自动复制，请选择文字后复制。</p>`);
+    $('#manualCopy').select();
+  }
+}
+function params(label,r){
+ return `<div class="reading"><span>${label}</span><b>${r.w} × ${r.h}</b><span> X ${r.x}　 Y ${r.y}</span></div>`;
+}
+function softwareHelp(g){
+  return `<div class="source-options">
+      <p><b>OBS</b><span>「来源」点 ＋，选「浏览器」。取消勾选「本地文件」，把链接粘贴到 URL。</span></p>
+      <p><b>B站直播姬</b><span>在直播场景添加「网页」或「浏览器」素材，把链接粘贴到网址栏。</span></p>
+    </div>
+    <p>两种软件都把网页宽度填 <b>${g.w}</b>、高度填 <b>${g.h}</b>。把网页放在游戏画面上面。</p>`;
+}
+function guideStep(index,title,content){
+  return `<section class="guide-step"><div class="step-number">${index}</div><div><h3>${title}</h3>${content}</div></section>`;
+}
+function browserGuide(){
+  const g=geometry(c);
+  dialog('从网页编辑到开播',`
+    <div class="edition-compare">
+      <div>${icon('layout',20)}<b>网页版 · 当前</b><p>排版、换图、试发弹幕。草稿存在这个浏览器，不能直接连接直播间或桌面播放器。</p></div>
+      <div>${icon('monitor',20)}<b>本地版 · 开播用</b><p>在直播电脑上运行，接收真实弹幕、同步歌词，给 OBS/B站直播姬提供实时画面。</p></div>
+    </div>
+    ${guideStep(1,'把画面带到直播电脑',`
+      <label class="checkline"><input type="checkbox" id="carryDraft" checked>带上当前布局和原图，下载后请自己保管</label>
+      ${btn('bundle','download','下载本地版','primary full')}
+      <p class="note">约 38 MB，另加你的图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
+    ${guideStep(2,'解压，双击 start.cmd',`
+      <p>先完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。Windows 64 位（x64）首次使用可先运行随附的 <code>node-v24.24.0-x64.msi</code>。已有 Node.js 24 或更高版本就跳过安装。</p>
+      <p>双击 <code>start.cmd</code> 后，本地控制台会自动打开。直播时请保留启动窗口。</p>
+      <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，打开本地控制台 ↗</a>`)}
+    ${guideStep(3,'在本地版复制链接，粘贴到直播软件',`
+      <p>点本地版右上角「复制链接」。请使用复制出的画面链接，别复制本页地址。</p>
+      ${softwareHelp(g)}`)}
+    <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
+      <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原图，请妥善保管。</p>
+      ${btn('export','download','导出配置与图片','linklike')}</details>
+    <details class="guide-extra"><summary>只想使用固定画面，不需要实时弹幕？</summary>
+      <p>导出 HTML 后，在 OBS 添加「浏览器」，勾选「本地文件」并选择它。图层、时钟和图集会保留，新弹幕、歌曲和之后的修改不会同步。</p>
+      ${btn('standalone','download','导出独立 HTML','linklike')}</details>`,'wide start-guide');
+}
+async function guide(){
+  if(draft)return browserGuide();
+  conn=await api('connections');
+  const g=geometry(c),a=g.avatar;
+  dialog('接入 OBS/B站直播姬',`
+    ${guideStep(1,'复制实时画面链接',`
+      <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
+      <p>链接只显示画面。请勿公开，直播时保持${conn.publicMode?'直播服务':'启动窗口'}运行。</p>`)}
+    ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
+    ${guideStep(3,'对齐画面，检查预览',`
+      <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
+      <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}${params('游戏画面',g.game)}
+      ${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?params('外部形象',a):''}</div>
+      <p>${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
+      <p>${c.scene!=='game'?'当前场景遮住了游戏，切回「游戏直播」即可显示。':'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'}</p>
+      <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
+    ${conn.local||conn.publicMode?`<details class="guide-extra"><summary>${conn.publicMode?'直播电脑':'连接自建服务（可选）'}</summary><p class="device-state" data-device></p>${btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full')}</details>`:''}
+    ${conn.lan?`<details class="guide-extra lan"><summary>在同一局域网的其他设备上使用</summary>
+      <div class="lan-url"><code>${esc(conn.lan)}/</code>${tool('copyLan','copy','复制控制台地址')}</div>
+      ${conn.pin?`<p>其他设备首次访问的配对码　<b class="mono">${esc(conn.pin)}</b></p>`:''}
+      <p>仅在可信局域网使用，重启后需重新配对。请检查网络隔离和防火墙设置。</p>
+      ${btn('copyRemote','link','复制另一台电脑的直播链接','linklike')}<p>跨设备链接含只读密钥，请勿公开。</p>
+    </details>`:''}`,'wide start-guide');
+  drawDevice(conn);
+}
+function configDialog(){
+  dialog('配置管理',`<div class="dialog-menu">
+    ${btn('export','download','导出配置与自定义素材','secondary full')}
+    ${btn('import','upload','从 JSON 恢复配置','secondary full')}
+    ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
+    ${conn.local||conn.publicMode?btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full'):''}
+    ${btn('reset','undo','恢复默认布局和组件','secondary full')}
+  </div>${tip('JSON 备份可重新导入。独立 HTML 可用作 OBS 本地文件，保留当前场景、时钟和轮播图，不接收实时弹幕、播放器和控制台更新。两种文件都不保存密钥或聊天记录。')}`);
+}
+function confirmAction(title,detail,label,fn){
+  finishDialog=fn;
+  dialog(title,`<p>${esc(detail)}</p><div class="dialog-actions end">${btn('close','','取消','secondary') }${btn('accept','check',label,'primary')}</div>`);
+}
+function relayDialog(){
+  if(!conn.relay) return toast('请在本地控制台查看扩展配置',true);
+  dialog('网页转发',`<ol class="steps">
+    <li>在 Edge 或 Chrome 的扩展页打开开发人员模式，选择「加载解压缩的扩展」，选中项目里的 <code>browser-bridge</code> 文件夹。</li>
+    <li>选择「接收转发」，用浏览器打开 B 站直播间。首次安装后请刷新一次房间网页。</li>
+    <li>点扩展图标，粘贴下方转发码，选择「转发此房间」。请保持该标签页打开。</li></ol>
+    <div class="inline-form"><input readonly type="password" aria-label="转发码" value="${conn.port}:${conn.relay}">${btn('relayCopy','copy','复制转发码','primary')}</div>
+    ${tip('只读取直播间页面上已经显示的弹幕。这个转发码仅能提交弹幕，请勿分享。')}`);
+}
+async function searchSongs(){
+  const id=++searchId, q=val('query');
+  if(!q)throw Error('请输入歌名或歌手');
+  html('#results','<p class="note">正在搜索…</p>');
+  try{
+    const list=(await api('music/search',{source:platform==='qq'?'qq':'netease',query:q})).list;
+    if(id!==searchId||!$('#results'))return;
+    songs=list;
+    html('#results',list.length?list.map((t,i)=>`<button class="song-choice" data-act="loadSong" data-i="${i}">
+        <div><b>${esc(t.title)}</b><span>${esc(t.artist)} · ${esc(t.album)}</span></div><small>${fmt(t.duration)}</small>${icon('plus',16)}
+      </button>`).join(''):'<p class="note">没有匹配的歌曲，请换一个关键词。</p>');
+  }catch(e){html('#results','');throw e}
+}
+async function loadSong(idx){
+  const t=songs[idx];if(!t)return;
+  const serial=++searchId;
+  html('#results','<p class="note">正在读取封面和歌词…</p>');
+  let details={};
+  try{details=await api('music/lyrics',t)}catch{}
+  if(serial!==searchId||!$('#results'))return;
+  await api('music/manual',{...t,...details,position:0,playing:false});
+  importedLyrics='';html('#results','');
+  toast(details.lyrics?'歌词已载入，点击播放键开始计时':'已载入歌曲，暂无歌词，可导入 LRC');
+}
+function editLyrics(value){
+  dialog('同步歌词',`<p class="note">使用 LRC 时间标签，如 [00:12.35] 海风吹过车窗。支持多个时间标签和毫秒偏移。</p>
+    <textarea id="lyricsEditor" rows="12" maxlength="60000" aria-label="LRC 歌词" spellcheck="false">${esc(value)}</textarea>
+    <div class="dialog-actions"><small id="lyricCount">识别到 ${parseLrc(value).length} 行</small>${btn('saveLyrics','check','保存歌词','primary')}</div>`);
+}
+async function applyLyrics(value){
+  if(value&&!parseLrc(value).length)throw Error('未找到时间标签，请检查 LRC 格式');
+  if(music.track)await api('music/control',{action:'lyrics',value});
+  else importedLyrics=value;
+  modal.close();toast(music.track?'歌词已更新':'歌词已暂存，手动计时时生效');
+}
+async function uploadFiles(id,files){
+  if(!files.length)return;
+  if(id==='selectLrc')editLyrics(await decodeFile(files[0]));
+  else if(id==='selectConfig')return restore(files[0],api,confirmAction,setConfig);
+  else if(id==='selectAvatar'){
+    const avatarFile=await upload(files[0],api);
+    setConfig({avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
+  }else if(id==='selectLayer'){
+    const existing=replaceLayer;replaceLayer='';
+    let aspect=1;
+    const file=await upload(files[0],api,(w,h)=>{aspect=w/h});
+    if(existing)designer.update(existing,{file,aspect});
+    else designer.add('image',{file,aspect});
+  }else if(id==='selectScene'){
+    setConfig({customBg:await upload(files[0],api)});
+  }else if(id==='selectSlot'){
+    const slot=pendingSlot;
+    if(!Object.hasOwn(imageLabels,slot))return;
+    const clip=await cropImage(c,files[0],slot,'调整'+imageLabels[slot]);
+    if(!clip)return;
+    const file=await upload(files[0],api);
+    setConfig({...(slot==='frame'?{frameMode:'auto'}:{}),imageSlots:{...c.imageSlots,[slot]:file},imageCrops:{...c.imageCrops,[slot]:clip}});
+  }else if(id==='selectImages'){
+    const at=replacement;
+    if(at<0&&files.length+c.galleryItems.length>24)throw Error('图集最多 24 张，请先移除部分图片');
+    const clips=[];
+    for(const [i,file] of files.entries()){
+      const clip=await cropImage(c,file,'gallery','裁剪图集图片'+(files.length>1?` · ${i+1} / ${files.length}`:''));
+      if(!clip)return;
+      clips.push(clip);
+    }
+    const ids=[];
+    for(const file of files)ids.push(await upload(file,api));
+    const next=[...c.galleryItems],crops={...c.imageCrops};
+    for(const [i,media] of ids.entries()){
+      crops[media]=clips[i];
+      if(at>=0)next[at]=media;
+      else if(!next.includes(media))next.push(media);
+    }
+    setConfig({galleryItems:next,imageCrops:crops,gallery:true,fit:'cover',galleryIndex:next.indexOf(ids[0])});
+  }
+}
+function moveImage(a,b){
+  const list=[...c.galleryItems];
+  if(a===b||a<0||b<0||a>=list.length||b>=list.length)return;
+  list.splice(b,0,list.splice(a,1)[0]);setConfig({galleryItems:list});
+}
+function rangeFill(el){el.style.setProperty('--fill',((el.value-el.min)/(el.max-el.min))*100+'%')}
+function readSetting(el){
+  const k=el.dataset.setting;
+  if(el.type==='checkbox')return el.checked;
+  if(typeof defaults[k]==='number')return Number(el.value);
+  return el.value;
+}
+function expand(){
+  const p=$('#preview'),active=!p.classList.contains('expanded');
+  p.classList.toggle('expanded',active);document.body.classList.toggle('zoomed',active);
+  const b=$('[data-act="expand"]');b.innerHTML=icon(active?'shrink':'expand');b.title=active?'退出全屏预览 (Esc)':'全屏预览';
+  b.setAttribute('aria-label',b.title);
+  if(active)p.requestFullscreen?.().catch(()=>{});
+  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('#preview')?.classList.contains('expanded'))expand()});
+
+
+const timing=(action,value)=>api('music/control',{action,value});
+const selectFile=id=>{const file=$('#'+id);file.value='';file.click()};
+async function buttonAction(b){
+  const {act,tab:next,key,val:option}=b.dataset,i=Number(b.dataset.i);
+  if(key){
+    if(key==='scene')return scenePick(option);
+    const chosen=typeof defaults[key]==='number'?Number(option):option;
+    if(key==='skin')return setConfig({skin:chosen,accent:''});
+    if(key==='avatar')return setConfig({avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
+    return setConfig({[key]:chosen});
+  }
+  switch(act){
+    case 'addLayer':
+      if(b.dataset.item!=='image')return designer.add(b.dataset.item);
+      replaceLayer='';return selectFile('selectLayer');
+    case 'replaceLayer':replaceLayer=b.dataset.item;return selectFile('selectLayer');
+    case 'alignLayer':return designer.action(act,b.dataset.align);
+    case 'resetCountdown':case 'runCountdown':case 'upWidget':case 'downWidget':
+    case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
+    case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':
+      return designer.action(act,b.dataset.item);
+    case 'toggleTimer':{
+      const now=stage.now();
+      return setConfig(c.timerStart?{timerHeld:c.timerHeld+Math.max(0,now-c.timerStart)/1000,timerStart:0}:
+        {timerStart:now,clock:true});
+    }
+    case 'zeroTimer':return setConfig({timerHeld:0,timerStart:0});
+    case 'reload':return location.reload();
+    case 'nav':
+      searchId++;
+      try{history.replaceState(null,'','#'+next)}catch{}
+      return navigate(next);
+    case 'devices':return devicesPanel({api,conn,dialog,copy});
+    case 'device':return deviceAction(b);
+    case 'bundle':{
+      b.disabled=true;
+      const caption=b.querySelector('span');caption.textContent='正在打包…';
+      const include=$('#carryDraft').checked;
+      try{
+        await downloadStudio(c,include);
+        toast(include?'本地版压缩包已包含当前场景，请解压到新文件夹。':'已生成本地版压缩包。');
+      }finally{b.disabled=false;caption.textContent='下载本地版'}
+      return;
+    }
+    case 'designSub':if(next!=='parts')designer.finish();designSub=next;break;
+    case 'chatSub':chatSub=next;break;
+    case 'biliMode':biliMode=next;break;
+    case 'mediaSub':mediaSub=next;break;
+    case 'musicSub':musicSub=next;searchId++;break;
+    case 'platform':{
+      const q=val('query');platform=next;searchId++;drawControls();if($('#query'))$('#query').value=q;return;
+    }
+    case 'gotoMedia':return navigate('media');
+    case 'toPreview':return $('#preview').scrollIntoView({behavior:'smooth',block:'start'});
+    case 'undo':return step(true);
+    case 'redo':return step(false);
+    case 'resetColor':return setConfig({accent:''});
+    case 'count':return setConfig({breakUntil:stage.now()+60000*c.breakMinutes});
+    case 'more':return configDialog();
+    case 'import':return selectFile('selectConfig');
+    case 'export':await backup(c);modal.close();toast('已导出场景配置');return;
+    case 'standalone':
+      b.disabled=true;
+      try{await standalone(c);modal.close();toast('已保存独立 HTML，可用作 OBS 本地文件')}finally{b.disabled=false}
+      return;
+    case 'reset':return confirmAction('恢复默认配置','当前画面会恢复初始状态。你仍然可以撤销这次更改。','恢复默认',()=>setConfig(structuredClone(defaults)));
+    case 'accept':if(finishDialog){await finishDialog();finishDialog=null}modal.close();return;
+    case 'close':modal.close();return;
+    case 'theme':{
+      document.documentElement.dataset.theme=isDark()?'light':'dark';
+      localSet('hoshi-theme',document.documentElement.dataset.theme);
+      b.innerHTML=icon(isDark()?'sun':'moon',19);
+      motion(b.firstElementChild,[{rotate:'-65deg',scale:'.6'},{rotate:'0deg',scale:'1'}],300);return;
+    }
+    case 'copy':case 'copyRemote':{
+      const {w,h}=geometry(c);
+      return copy(act==='copy'?conn.url:conn.lanUrl,`已复制 OBS/B站直播姬 链接　${w} × ${h}`);
+    }
+    case 'copyLan':return copy(conn.lan+'/','已复制局域网地址');
+    case 'copyRect':{
+      const {x,y,w,h}=geometry(c).game;
+      return copy(`X ${x}   Y ${y}   ${w} × ${h}`,'已复制游戏源位置和尺寸');
+    }
+    case 'obs':case 'help':return guide();
+    case 'pop':if(draft)return popDraft();window.open(conn.url,'_blank','noopener,noreferrer');return;
+    case 'expand':return expand();
+    case 'showRelay':return relayDialog();
+    case 'relayCopy':return copy(conn.port+':'+conn.relay,'转发码已复制');
+    case 'connect':{
+      if(biliMode==='public'&&!val('room'))throw Error('请填写 B 站房间号');
+      const body={mode:biliMode,room:val('room'),history:$('#history')?.checked,appId:val('appId'),key:val('bkey'),secret:val('secret'),code:val('code')};
+      b.disabled=true;
+      try{
+        await api('bili',body);
+        for(const el of all('#controls input[type="password"]'))el.value='';
+        if(!c.chat)setConfig({chat:true});
+      }finally{b.disabled=false}
+      return;
+    }
+    case 'disconnect':return api('bili',{mode:'idle'});
+    case 'sendTest':await api('chat/send',{text:val('testText'),user:c.streamer||'主播'});$('#testText').value='';toast(draft?'已发送到预览':'已发送到出画页');return;
+    case 'clearChat':await api('chat/clear',{});toast(demo&&bili.mode==='idle'?'已清屏。控制台示例可用预览开关关闭':'已清空弹幕');return;
+    case 'autoMusic':await api('music/auto',{mode:platform,lookup:$('#lookup').checked});return;
+    case 'clearMusic':searchId++;importedLyrics='';await api('music/clear',{});return;
+    case 'manualMusic':{
+      const duration=parseTime(val('manualDuration')||'0'),position=parseTime(val('manualPos')||'0'),title=val('manualTitle');
+      if(!Number.isFinite(duration+position)||duration>86400||position>86400||duration&&position>duration)throw Error('请使用 03:45 或秒数，起始位置不能大于时长');
+      const same=music.track?.title===title;
+      await api('music/manual',{duration,position,title,artist:val('manualArtist'),lyrics:importedLyrics||(same?music.track.lyrics:''),playing:true,
+        cover:same?music.track.cover:''});
+      importedLyrics='';return;
+    }
+    case 'play':return timing(b.dataset.playing==='true'?'pause':'play');
+    case 'calibrate':{
+      const pos=parseTime(val('calibrate'));
+      if(!Number.isFinite(pos))throw Error('请输入播放器当前时间，例如 01:23');
+      await timing('seek',pos);toast('计时器已校准');return;
+    }
+    case 'search':return searchSongs();
+    case 'loadSong':return loadSong(i);
+    case 'importLrc':return selectFile('selectLrc');
+    case 'editLrc':return editLyrics(music.track?.lyrics||importedLyrics);
+    case 'saveLyrics':return applyLyrics(val('lyricsEditor'));
+    case 'increase':case 'decrease':case 'zero':{
+      const offset=act==='zero'?0:c.offset+(act==='increase'?.5:-.5);
+      setConfig({offset},{render:false,merge:'offset'});
+      put('#offsetValue',c.offset.toFixed(1)+' s');return;
+    }
+    case 'uploadAvatar':return selectFile('selectAvatar');
+    case 'useFile':return setConfig({avatar:'file',dx:0,dy:0,zoom:100});
+    case 'centerAvatar':return setConfig({zoom:100,dx:0,dy:0,mirrored:false});
+    case 'hideAvatar':return setConfig({avatar:c.avatar==='none'?(c.avatarFile?'file':'default'):'none'});
+    case 'uploadImages':replacement=-1;$('#selectImages').multiple=true;return selectFile('selectImages');
+    case 'replaceGallery':replacement=i;$('#selectImages').multiple=false;return selectFile('selectImages');
+    case 'cropGallery':{
+      const item=c.galleryItems[i];
+      const clip=await cropImage(c,item,'gallery','调整图集裁剪',c.imageCrops[item]);
+      if(clip)setConfig({imageCrops:{...c.imageCrops,[item]:clip},galleryIndex:i,galleryEpoch:stage.now(),fit:'cover',gallery:true});
+      return;
+    }
+    case 'coverPanel':mediaSub='images';return navigate('media');
+    case 'uploadSlot':pendingSlot=b.dataset.slot;return selectFile('selectSlot');
+    case 'cropSlot':{
+      const slot=b.dataset.slot;
+      const clip=await cropImage(c,c.imageSlots[slot],slot,'调整'+imageLabels[slot],c.imageCrops[slot]);
+      if(clip)setConfig({imageCrops:{...c.imageCrops,[slot]:clip}});
+      return;
+    }
+    case 'resetSlot':{
+      const slot=b.dataset.slot,imageSlots={...c.imageSlots},imageCrops={...c.imageCrops};
+      delete imageSlots[slot];delete imageCrops[slot];
+      return setConfig({imageSlots,imageCrops});
+    }
+    case 'showImage':return setConfig({galleryIndex:i,galleryEpoch:stage.now(),gallery:true});
+    case 'uploadScene':return selectFile('selectScene');
+    case 'resetBg':return setConfig({customBg:''});
+    case 'previousImage':return moveImage(i,i-1);
+    case 'nextImage':return moveImage(i,i+1);
+    case 'removeImage':return setConfig({galleryItems:c.galleryItems.filter((_,j)=>i!==j)});
+    case 'resetGallery':return setConfig({galleryItems:defaults.galleryItems,galleryIndex:0,galleryPause:false,gallery:true});
+    default:return;
+  }
+  drawControls(true);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act],[data-key]');
+  if(!b||b.disabled)return;
+  buttonAction(b).catch(report);
+});
+document.addEventListener('input',e=>{
+  const el=e.target, k=el.dataset.setting;
+  if(el.id==='lyricsEditor')return put('#lyricCount','识别到 '+parseLrc(el.value).length+' 行');
+  if(el.id==='progress'){rangeFill(el);put('#pos',fmt(+el.value));return}
+  if(!k||el.matches('select,[type="checkbox"],[type="number"]')||e.isComposing)return;
+  if(el.type==='range'){
+    rangeFill(el);put('#'+k+'-val',el.value+el.dataset.unit);
+  }
+  if(el.type==='color')put('.color-pick code',el.value.toUpperCase());
+  setConfig({[k]:readSetting(el)},{render:false,merge:k});
+});
+document.addEventListener('compositionend',e=>{
+  if(e.target.dataset.setting)e.target.dispatchEvent(new Event('input',{bubbles:true}));
+});
+document.addEventListener('change',e=>{
+  const el=e.target,k=el.dataset.setting;
+  if(el.type==='file')return uploadFiles(el.id,[...el.files]).catch(report);
+  if(el.id==='demo'){
+    demo=el.checked;localSet('hoshi-demo',demo?'yes':'no');paint();return;
+  }
+  if(el.id==='progress')return timing('seek',Number(el.value)).catch(report);
+  if(k){
+    if(el.type==='number'&&!el.value){el.value=c[k];return}
+    const rebuild=el.matches('select,[type="number"]');
+    setConfig({[k]:readSetting(el)},{render:rebuild,merge:rebuild?'':k});
+    if(el.type==='number')el.value=c[k];
+    if(k==='avatar'||k==='gameRatio'||k==='canvas'||k==='useArt')drawControls();
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||modal.open||$('#cropbox').open||!c)return;
+  if(designer?.key(e)){e.preventDefault();return}
+  if(e.key==='Escape'&&$('#preview').classList.contains('expanded')){expand();return}
+  if(e.target.matches('input,textarea,select,[contenteditable]')){
+    const act={query:'search',testText:'sendTest',room:'connect',calibrate:'calibrate'}[e.target.id];
+    if(e.key==='Enter'&&act){e.preventDefault();$('[data-act="'+act+'"]')?.click()}
+    return;
+  }
+  if(e.metaKey||e.ctrlKey){
+    const key=e.key.toLowerCase();
+    if(key==='z'||key==='y'){e.preventDefault();step(key==='z'&&!e.shiftKey)}
+  }else if(!e.altKey&&!e.shiftKey&&/^[1-4]$/.test(e.key))scenePick(Object.keys(scenes)[Number(e.key)-1]);
+});
+document.addEventListener('dragstart',e=>{
+  const row=e.target.closest('.media-row');
+  if(row){dragged=+row.dataset.index;e.dataTransfer.setData('text/plain',String(dragged));e.dataTransfer.effectAllowed='move'}
+});
+document.addEventListener('dragover',e=>{if(dragged>=0&&e.target.closest('.media-row'))e.preventDefault()});
+document.addEventListener('drop',e=>{
+  const row=e.target.closest('.media-row');
+  if(row&&dragged>=0){e.preventDefault();moveImage(dragged,+row.dataset.index)}
+  dragged=-1;
+});
+document.addEventListener('dragend',()=>{dragged=-1});
+window.addEventListener('pagehide',()=>{if(Object.keys(pending).length)sync()});
+boot();
+
+
+// Move the portrait without rerendering the entire OBS layout during a pointer gesture.
+function enablePlacement(){
+  const host=$('#stage');
+  let drag;
+  const percentage=(d,size,initial)=>clamp(Math.round(initial+100*d/size),-90,90);
+  host.addEventListener('pointerdown',e=>{
+    if(designer?.editing||!host.classList.contains('place-avatar')||e.button!==0||!e.isPrimary)return;
+    const actor=e.target.closest('.actor:not(.obs-hint)');
+    if(!actor)return;
+    const photo=actor.querySelector('.avatar-photo');
+    if(!photo)return;
+    const {width,height}=actor.getBoundingClientRect();
+    const g=geometry(c);
+    drag={photo,x:e.clientX,y:e.clientY,w:width,h:height,aw:g.avatar.w,ah:g.avatar.h,ix:c.dx,iy:c.dy,dx:c.dx,dy:c.dy};
+    host.setPointerCapture(e.pointerId);
+    host.classList.add('moving');
+  });
+  host.addEventListener('pointermove',e=>{
+    if(!drag||!e.isPrimary)return;
+    const d=drag;
+    d.dx=percentage(e.clientX-d.x,d.w,d.ix);
+    d.dy=percentage(e.clientY-d.y,d.h,d.iy);
+    d.photo.style.translate=((d.dx-d.ix)*d.aw/100)+'px '+((d.dy-d.iy)*d.ah/100)+'px';
+    for(const k of ['dx','dy']){
+      const input=$('[data-setting="'+k+'"]');if(!input)continue;
+      input.value=d[k];rangeFill(input);put('#'+k+'-val',d[k]+'%');
+    }
+  });
+  const release=e=>{
+    if(!drag)return;
+    const previous=drag;drag=null;
+    if(host.hasPointerCapture(e.pointerId))host.releasePointerCapture(e.pointerId);
+    host.classList.remove('moving');
+    previous.photo.style.translate='';
+    if(e.type==='pointerup'&&previous.photo.isConnected)setConfig({dx:previous.dx,dy:previous.dy});
+    else drawControls();
+  };
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(type,release);
+  host.addEventListener('dblclick',e=>{
+    if(!designer?.editing&&host.classList.contains('place-avatar')&&(e.target.closest('.actor')||e.target===host))setConfig({dx:0,dy:0});
+  });
+}
