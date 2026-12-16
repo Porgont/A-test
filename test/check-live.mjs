@@ -112,20 +112,17 @@ await check('静态目录与白名单完全一致',()=>{
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
   assert(read('live/resample.mjs')===read('src/live/public/resample.mjs'));
 });
-await check('桌面窗口与浏览器共用一个本地服务',()=>{
-  const host=read('src/live/desktop/TrayHost.cs'),window=read('src/live/desktop/Embedded.cs');
-  assert(host.includes('用浏览器打开')&&host.includes('独立窗口优先')&&host.includes('退出弹幕姬并停止服务'));
-  assert(window.includes('CoreWebView2Environment')&&window.includes('NavigationStarting'));
-  assert(page.includes('双击「蒲瓜弹幕姬.exe」')&&!page.includes('node-v24.24.0-x64.msi'));
-  assert(page.includes('微软官方下载 WebView2')&&page.includes('open-browser'));
+await check('托盘启动系统默认浏览器控制台',()=>{
+  const host=read('src/live/desktop/TrayHost.cs');
+  assert(host.includes('Program.Shell(service.Address)')&&host.includes('退出弹幕姬并停止服务'));
+  assert(page.includes('双击「蒲瓜弹幕姬.exe」')&&page.includes('系统默认浏览器')&&!page.includes('WebView2'));
   assert.equal(read('live/version.json'),read('src/version.json'));
 });
 await check('从已发布压缩包独立恢复 x64 启动器和固定版本的运行库',()=>{
   const binaries=desktopFiles({preferArchive:true});
   const files=new Map(binaries.map(f=>[f.path,f.bytes]));
-  assert.equal(files.size,8);
-  for(const path of [launcherName,'app/runtime/node.exe','app/runtime/WebView2Loader.dll',
-    'app/runtime/Microsoft.Web.WebView2.Core.dll','app/runtime/Microsoft.Web.WebView2.WinForms.dll'])
+  assert.equal(files.size,3);
+  for(const path of [launcherName,'app/runtime/node.exe'])
       assert.equal(files.get(path).toString('ascii',0,2),'MZ');
   const exe=files.get(launcherName),pe=exe.readUInt32LE(60);
   assert.equal(exe.readUInt16LE(pe+4),0x8664);

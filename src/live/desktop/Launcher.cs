@@ -1,5 +1,5 @@
 // Native Windows 10/11 launcher. The Node child is private to this application.
-// Only a local GUI, the user's browser and the tray share the live service.
+// The tray hosts the service. The default browser displays the controls.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -28,7 +28,6 @@ namespace PuguaLive {
     internal static class Program {
         internal const string Name = "蒲瓜弹幕姬";
         internal const string Download = "https://cal.pugua.net/live/#update";
-        internal const string WebViewDownload = "https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/#download";
         internal const string Home = "https://cal.pugua.net/";
         internal static readonly string Root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
         internal static readonly string AppDir = Path.Combine(Root, "app");
@@ -42,14 +41,6 @@ namespace PuguaLive {
                     return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(input)), 0, 12).Replace("-", "");
                 }
             }
-        }
-        internal static void ResolveSdk() {
-            AppDomain.CurrentDomain.AssemblyResolve += (sender, args) => {
-                var name = new AssemblyName(args.Name).Name;
-                if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.WinForms") return null;
-                var file = Path.Combine(Runtime, name + ".dll");
-                return File.Exists(file) ? Assembly.LoadFrom(file) : null;
-            };
         }
         internal static void Warn(string message) {
             MessageBox.Show(message, Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -72,11 +63,10 @@ namespace PuguaLive {
             try {
                 using (var mutex = new Mutex(true, channel, out first))
                 using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, channel + "-Show"))
-                using (var browser = new EventWaitHandle(false, EventResetMode.AutoReset, channel + "-Browser"))
                 using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, channel + "-Exit")) {
                     if (!first) {
                         if (stop) quit.Set();
-                        else if (!silent) (args.Contains("--browser") ? browser : show).Set();
+                        else if (!silent) show.Set();
                         return 0;
                     }
                     if (stop) return 0;
@@ -86,10 +76,9 @@ namespace PuguaLive {
                             return 2;
                         }
                         Directory.CreateDirectory(Data);
-                        ResolveSdk();
                         Application.EnableVisualStyles();
                         Application.SetCompatibleTextRenderingDefault(false);
-                        using (var host = new TrayHost(Port, silent, args.Contains("--browser"), show, browser, quit)) {
+                        using (var host = new TrayHost(Port, silent, show, quit)) {
                             Application.Run(host);
                             return host.Result;
                         }
@@ -104,7 +93,6 @@ namespace PuguaLive {
 
     [DataContract]
     internal sealed class Preferences {
-        [DataMember] public bool browser;
         [DataMember] public bool lan;
         [DataMember] public bool skipUpdateCheck;
         [DataMember] public long checkedUtc;

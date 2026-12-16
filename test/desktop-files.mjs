@@ -10,7 +10,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const get=path=>readFileSync(join(root,path));
 export function sourceStamp(){
   const list=['test/compile-live.ps1','src/live/public/art/pugua.png',
-    ...['Launcher.cs','Embedded.cs','TrayHost.cs','app.manifest'].map(f=>'src/live/desktop/'+f)];
+    ...['Launcher.cs','TrayHost.cs','app.manifest'].map(f=>'src/live/desktop/'+f)];
   return digest(list.map(name=>{
     const bytes=get(name);
     return digest(name.endsWith('.png')?bytes:bytes.toString('utf8').replace(/\r\n/g,'\n'));

@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {join} from "node:path";
-import {registry,route,utilities,brand,icon} from "./registry.mjs";
+import {registry,externalTools,route,utilities,brand,icon} from "./registry.mjs";
 import {buildLive} from "./build-live.mjs";
 import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
@@ -54,16 +54,17 @@ function portal(){
     qrcode:"文字或链接生成二维码，可下载 PNG",
     uuid:"批量生成 UUID v4，支持一键复制",
     pack:"检查目录和文件名，批量改名打包",
-    manifest:"生成资源包或行为包清单"
+    manifest:"生成资源包或行为包清单",
+    ysm:"前往 Asu 的 YSM 模型工具"
   };
   function tile(id){
     const math=id==="calculator";
     return '<a class="pick portal-item tile-'+id+'" href="'+route(id)+'">'+
       '<span class="tile-icon">'+icon(id)+'</span><span class="jump">'+icon("arrow")+'</span>'+
-      (math ? surface() : "")+'<span class="tile-copy"><strong>'+registry[id][1]+'</strong><span>'+descriptions[id]+'</span></span></a>';
+      (math ? surface() : "")+'<span class="tile-copy"><strong>'+(externalTools[id]?.title??registry[id][1])+'</strong><span>'+descriptions[id]+'</span></span></a>';
   }
   return '<div class="main-tools">'+["calculator","image","video","live","convert"].map(tile).join("\n")+
-    '</div><div class="more-tools">'+["qrcode","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
+    '</div><div class="more-tools">'+["qrcode","uuid","pack","manifest","ysm"].map(tile).join("\n")+'</div>';
 }
 function localWrappers(){
   const dir=join(root,"assets","offline");

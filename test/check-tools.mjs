@@ -21,7 +21,7 @@ import {libraries,lazyAssets} from "./build-tools.mjs";
 import {statSync} from "node:fs";
 const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key))]));
 const tiles={
-  index:[...top.slice(1),...standalone],calculator:math.slice(2)
+  index:[...top.slice(1),...standalone,"ysm"],calculator:math.slice(2)
 };
 for(const key of Object.keys(tiles)){
   test(key+" 工具入口",()=>{
@@ -53,7 +53,7 @@ for(const [key,page] of Object.entries(html)){
   });
   test(key+" 展开菜单完整",()=>{
     const directory=head.split('id="toolDirectory"')[1].split('id="noToolMatch"')[0];
-    for(const id of math.slice(2).concat(utilities,standalone))assert(directory.includes('href="'+route(id)+'"'));
+    for(const id of math.slice(2).concat(utilities,standalone,"ysm"))assert(directory.includes('href="'+route(id)+'"'));
     for(const [page,details] of Object.entries(direct))for(const [target] of details){
       assert(directory.includes('href="'+route(page)+'#'+target+'"'));
       if(page==="live"){assert(html.live.includes("'"+target+"'"));continue}

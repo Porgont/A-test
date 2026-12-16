@@ -1,11 +1,11 @@
 // 用同一套页头、材质和交互动效构建独立 HTML。矩阵页同时是源文件，可重复注入。
 import { readFileSync, writeFileSync } from "node:fs";
 const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").trimEnd();
-import {registry,top,math,subTitles,route,utilities,icons,icon,catalog,direct,keywords,brand} from "./registry.mjs";
+import {registry,externalTools,top,math,subTitles,route,utilities,icons,icon,catalog,direct,keywords,brand} from "./registry.mjs";
 
 function directory(){
   function entry(id,detail){
-    const [,title,symbol]=registry[id], [anchor,label,hint]=detail||["",title,keywords[id]||""];
+    const [,title,symbol]=registry[id]??[null,externalTools[id].title,id], [anchor,label,hint]=detail||["",title,keywords[id]||""];
     const href=route(id)+(anchor?"#"+anchor:"");
     const glyph=id==="live"||icons[id]?icon(id):symbol;
     return '<a href="'+href+'" data-terms="'+label+' '+hint+(detail?" "+title:"")+'"'+

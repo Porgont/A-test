@@ -15,8 +15,6 @@ Write-Host "Testing isolated Windows build in $pkg"
 $before=$env:Path
 try{
     $env:Path="$env:WINDIR\System32;$env:WINDIR"
-    foreach ($option in '', '--unavailable', '--missing-sdk') {
-        & (Join-Path $pkg 'DesktopSmoke.exe') $option
-        if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-    }
+    & (Join-Path $pkg 'DesktopSmoke.exe')
+    if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 }finally{$env:Path=$before}

@@ -381,15 +381,7 @@ async function boot(){
     setInterval(renderProgress,300);
     function routeToTab(){
       const target=location.hash.slice(1);
-      if(target==='webview2'&&conn.portable){
-        if(!$('#browserFallback')){
-          $('.mast').insertAdjacentHTML('afterend',`<aside id="browserFallback" role="status" class="browser-fallback glass">
-            ${icon('monitor',20)}<div><b>已用浏览器打开本地版</b>
-            <p>独立窗口暂时不可用。你可以在这里管理弹幕、音乐和直播画面。需要独立窗口时，可安装 WebView2 后从托盘重新打开。</p></div>
-            ${webViewHelp}${btn('dismissFallback','','知道了','secondary')}</aside>`);
-        }
-        history.replaceState(null,'',location.pathname);
-      }else if(target==='update'&&draft)browserGuide(true);
+      if(target==='update'&&draft)browserGuide(true);
       else if(target==='obs')guide().catch(report);
       else if(['design','music','danmu','media'].includes(target))navigate(target);
     }
@@ -445,15 +437,10 @@ function showBundleProgress(){
   button.setAttribute('aria-label',label);
   button.setAttribute('aria-busy',String(!!bundleJob));
 }
-const webViewHelp='<a class="quick-open" href="https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/#download" target="_blank" rel="noopener noreferrer">微软官方下载 WebView2 ↗</a>';
-const nativeGui=()=>!!(conn?.portable&&window.chrome?.webview);
 function consoleOptions(){
   if(!conn?.portable)return '';
-  return `<details class="guide-extra"><summary>独立窗口和浏览器怎么切换？</summary>
-      <p>右击 Windows 任务栏右下角的蒲瓜图标，选「用浏览器打开」或「打开独立窗口」。在「默认打开方式」里可以记住选择。两种方式共用同一份场景。</p>
-      ${nativeGui()?btn('systemBrowser','pop','用浏览器打开','secondary full'):''}
-      <p>独立窗口需要 WebView2。没有它也能直接用浏览器。</p>${webViewHelp}
-      <p>开机启动、检查更新和局域网配对也在托盘菜单中。允许局域网配对后请重启弹幕姬。</p></details>`;
+  return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
+      <p>关闭浏览器不会停止直播。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 function browserGuide(upgrade=false){
   const g=geometry(c);
@@ -469,14 +456,13 @@ function browserGuide(upgrade=false){
       <p class="note">Windows x64 免安装，约 41 MB，另加所选图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
     ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
       <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
-      <p>优先打开独立窗口。没有 WebView2 时自动用浏览器打开。右击任务栏右下角的蒲瓜图标，可更改默认打开方式。</p>
+      <p>启动后会自动用系统默认浏览器打开本地控制台。关闭标签页不会影响直播。</p>
       <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
     ${guideStep(3,'在本地版复制链接，粘贴到直播软件',`
       <p>点本地版右上角「复制链接」。请使用复制出的画面链接，别复制本页地址。</p>
       ${softwareHelp(g)}`)}
-    <details class="guide-extra"><summary>看不到独立窗口，或者想直接用浏览器？</summary>
-      <p>浏览器和独立窗口功能相同。关闭控制台后弹幕姬会留在系统托盘，直播结束后右击图标退出。</p>
-      <p>需要独立窗口时，可安装微软的常青版运行时，再从托盘选择「打开独立窗口」。</p>${webViewHelp}</details>
+    <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
+      <p>服务会留在系统托盘。双击右下角蒲瓜图标即可重新打开。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
       <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原图，请妥善保管。</p>
       ${btn('export','download','导出配置与图片','linklike')}</details>
@@ -513,7 +499,6 @@ async function guide(){
 }
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
-    ${nativeGui()?btn('systemBrowser','pop','用浏览器打开控制台','secondary full')+btn('desktopMenu','layout','打开托盘设置','secondary full'):''}
     ${btn('export','download','导出配置与自定义素材','secondary full')}
     ${btn('import','upload','从 JSON 恢复配置','secondary full')}
     ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
@@ -661,10 +646,6 @@ async function buttonAction(b){
         {timerStart:now,clock:true});
     }
     case 'zeroTimer':return setConfig({timerHeld:0,timerStart:0});
-    case 'dismissFallback':$('#browserFallback')?.remove();return;
-    case 'systemBrowser':case 'desktopMenu':
-      if(nativeGui())window.chrome.webview.postMessage(act==='systemBrowser'?'open-browser':'desktop-menu');
-      modal.close();return;
     case 'reload':return location.reload();
     case 'nav':
       searchId++;

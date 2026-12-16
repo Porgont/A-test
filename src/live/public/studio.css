@@ -726,10 +726,3 @@ body.preview-only{background:transparent}
 .guide-extra .quick-open:hover{text-decoration:underline}
 .start-guide .checkline[hidden]{display:none}
 .start-guide .live-callout{margin-bottom:0}
-.browser-fallback{display:flex;gap:14px;align-items:center;width:min(var(--limit),100% - 2 * var(--rim));margin:14px auto;padding:14px 18px;font-size:13px}
-.browser-fallback>svg{color:var(--blue);flex:none}
-.browser-fallback div{flex:1}
-.browser-fallback p{line-height:1.6;margin:3px 0 0;color:var(--sub)}
-.browser-fallback .quick-open{color:var(--blue);font-weight:600;text-decoration:none}
-.browser-fallback .quick-open:hover{text-decoration:underline}
-@media(max-width:760px){.browser-fallback{display:grid;grid-template-columns:1fr auto}.browser-fallback>svg{display:none}.browser-fallback div{grid-column:1/-1}}

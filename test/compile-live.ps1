@@ -58,10 +58,7 @@ $options += "/out:$exe"
 foreach ($ref in 'mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Net.Http','System.Runtime.Serialization','System.Xml','Microsoft.CSharp') {
     $options += "/reference:$framework\$ref.dll"
 }
-foreach ($ref in 'Microsoft.Web.WebView2.Core','Microsoft.Web.WebView2.WinForms') {
-    $options += "/reference:$cache\$ref.dll"
-}
-$options += @("$source\Launcher.cs","$source\TrayHost.cs","$source\Embedded.cs")
+$options += @("$source\Launcher.cs","$source\TrayHost.cs")
 & $dotnet $compiler @options
 if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
 Write-Host (Split-Path $exe -Leaf) ((Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant())

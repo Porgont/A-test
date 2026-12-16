@@ -1,5 +1,6 @@
 // 页面路径只在这里确定，离线中文版复用同一份清单。
 export const brand = "Conium Acid 的工具箱";
+export const externalTools={ysm:{title:"YSM 工具箱",url:"https://asu.pugua.net/Asu/YSM-Tools/"}};
 export const registry = {
   index:["首页",brand,"CA","Conium Acid的工具箱"],
   calculator:["计算","数学计算器","∑","蒲瓜的计算器"],
@@ -40,11 +41,12 @@ const categories={
   "数学计算":math.slice(2),
   "媒体与文件":["image","video","live","convert"],
   "日常生成":["qrcode","uuid"],
-  "资源包":["pack","manifest"]
+  "资源包":["pack","manifest","ysm"]
 };
 const uncategorized=Object.keys(registry).filter(id=>!["index","calculator","calculus",...Object.values(categories).flat()].includes(id));
 export const catalog=uncategorized.length?{...categories,"其他工具":uncategorized}:categories;
 export const keywords={
+  ysm:"YSM 模型 Minecraft Yes Steve Model Asu",
   live:"直播 直播间 直播边框 OBS B站直播姬 文字图层 倒计时 毛玻璃 弹幕姬 B站 哔哩哔哩 bilibili 音乐 同步歌词 LRC 滚动图集 立绘 Pugua Live",
   image:"缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp",
   video:"视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码",convert:"转换 换算 文件",
@@ -89,9 +91,10 @@ export const direct={
     ["diag","矩阵对角化","相似对角化"],["sim","相似判断","不变因子 相似矩阵"]
   ]
 };
-export const route = key=>key==="live"?"live/index.html":(utilities.includes(key) ? "tools-" : "")+key+".html";
+export const route = key=>externalTools[key]?.url ?? (key==="live"?"live/index.html":(utilities.includes(key) ? "tools-" : "")+key+".html");
 export const chinese = key=>registry[key][3]+".html";
 export const icons = {
+  ysm:'<path d="M5 4 12 1.8 19 4v8l-7 3-7-3zM5 4l7 3 7-3M12 7v8M7 13 3 16v5h18v-5l-4-3M8 17v4m8-4v4"/>',
   index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
   calculator:'<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/>',
   image:'<rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/>',
