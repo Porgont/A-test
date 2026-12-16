@@ -419,6 +419,17 @@ function softwareHelp(g){
 function guideStep(index,title,content){
   return `<section class="guide-step"><div class="step-number">${index}</div><div><h3>${title}</h3>${content}</div></section>`;
 }
+let bundleJob=null;
+function showBundleProgress(){
+  const button=$('#modal [data-act=bundle]'),box=$('#carryDraft');
+  if(!button||!box)return;
+  button.disabled=box.disabled=!!bundleJob;
+  if(bundleJob)box.checked=bundleJob.include;
+  const label=bundleJob?.label||'下载本地版';
+  button.querySelector('span').textContent=label;
+  button.setAttribute('aria-label',label);
+  button.setAttribute('aria-busy',String(!!bundleJob));
+}
 function browserGuide(){
   const g=geometry(c);
   dialog('从网页编辑到开播',`
@@ -443,6 +454,7 @@ function browserGuide(){
     <details class="guide-extra"><summary>只想使用固定画面，不需要实时弹幕？</summary>
       <p>导出 HTML 后，在 OBS 添加「浏览器」，勾选「本地文件」并选择它。图层、时钟和图集会保留，新弹幕、歌曲和之后的修改不会同步。</p>
       ${btn('standalone','download','导出独立 HTML','linklike')}</details>`,'wide start-guide');
+  showBundleProgress();
 }
 async function guide(){
   if(draft)return browserGuide();
@@ -626,13 +638,16 @@ async function buttonAction(b){
     case 'devices':return devicesPanel({api,conn,dialog,copy});
     case 'device':return deviceAction(b);
     case 'bundle':{
-      b.disabled=true;
-      const caption=b.querySelector('span');caption.textContent='正在打包…';
+      if(bundleJob)return;
       const include=$('#carryDraft').checked;
+      bundleJob={include,label:'正在打包…'};showBundleProgress();
       try{
-        await downloadStudio(c,include);
+        await downloadStudio(c,include,percent=>{
+          bundleJob.label=percent===100?'正在检查文件…':'正在下载 · '+percent+'%';
+          showBundleProgress();
+        });
         toast(include?'本地版压缩包已包含当前场景，请解压到新文件夹。':'已生成本地版压缩包。');
-      }finally{b.disabled=false;caption.textContent='下载本地版'}
+      }finally{bundleJob=null;showBundleProgress()}
       return;
     }
     case 'designSub':if(next!=='parts')designer.finish();designSub=next;break;

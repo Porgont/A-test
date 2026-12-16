@@ -3,7 +3,7 @@ import {setPortrait,normalize,safeText} from './core.mjs';
 import {Playback} from './playback.mjs';
 import {mediaRefs} from './files.mjs';
 import {mediaURL} from './stage.mjs';
-import {zipParts} from './archive.mjs';
+import {zipParts,fetchStudioZip} from './archive.mjs';
 const key='pugua.live.scene.v1';
 function openImages(){
   return new Promise((resolve,reject)=>{
@@ -92,7 +92,7 @@ export async function createDraft(){
   }
   return {api,listen};
 }
-export async function downloadStudio(c,include){
+export async function downloadStudio(c,include,progress){
   const seed=[];
   if(include){
     const config=normalize(c);
@@ -108,20 +108,17 @@ export async function downloadStudio(c,include){
   }
   const src=mediaURL('/PuguaLive.zip');
   let base;
-  try{
-    if(src.startsWith('data:application/zip;base64,')){
-      const str=src.slice(src.indexOf(',')+1);
-      base=new Uint8Array(str.length/4*3-(str.endsWith('==')?2:str.endsWith('=')?1:0));
-      for(let i=0,j=0;i<str.length;i+=262144){
-        const part=atob(str.slice(i,i+262144));
-        for(let k=0;k<part.length;k++)base[j++]=part.charCodeAt(k);
-      }
-    }else{
-      const response=await fetch(src,{credentials:'omit',redirect:'error'});
-      if(!response.ok)throw Error();
-      base=new Uint8Array(await response.arrayBuffer());
+  if(src.startsWith('data:application/zip;base64,')){
+    const str=src.slice(src.indexOf(',')+1);
+    base=new Uint8Array(str.length/4*3-(str.endsWith('==')?2:str.endsWith('=')?1:0));
+    for(let i=0,j=0;i<str.length;i+=262144){
+      const part=atob(str.slice(i,i+262144));
+      for(let k=0;k<part.length;k++)base[j++]=part.charCodeAt(k);
     }
-  }catch{throw Error('无法读取本地版，请打开在线编辑页下载，或直接使用原版压缩包。')}
+  }else{
+    if(location.protocol==='file:')throw Error('缺少本地版资源，请从在线编辑页下载。');
+    base=await fetchStudioZip(src,document.documentElement.dataset,progress);
+  }
   const file=new Blob(zipParts(seed,base),{type:'application/zip'});
   const link=document.createElement('a');link.href=URL.createObjectURL(file);
   link.download=include?'PuguaLive-我的场景.zip':'PuguaLive.zip';

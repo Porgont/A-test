@@ -68,6 +68,11 @@ export function withSurface(raw, page) {
   html=html.replace("__MATH_SYMBOLS__",()=>source("math-symbols.js"));
   html = block(html,"BLUE_THEME",source("blue-theme.css"));
   html = block(html,"SITE_HEAD",makeHeader(page),true);
+  // Reuse the toolbox mark offline too. Browsers otherwise request a missing /favicon.ico.
+  const badgeSVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">'+
+    '<path fill="#1858dc" d="M0 0h28v28H0z"/><g transform="translate(2 2)" stroke="white" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+icons.index+'</g></svg>';
+  const favicon='<link id="toolbox-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,'+encodeURIComponent(badgeSVG)+'">';
+  html=html.replace(/<link id="toolbox-icon" [^>]*>\n?/,'').replace('</head>',favicon+'\n</head>');
   const footer=/<(footer|p) class="foot(?: box-foot)?">/.exec(html);
   if(!footer)throw Error("找不到页脚 "+page);
   const end="</"+footer[1]+">",index=html.indexOf(end,footer.index);

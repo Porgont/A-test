@@ -90,6 +90,8 @@ function bundledResources(){
 export function browserPage({offline=false,home='../index.html',version=''}={}){
   const sources=Object.fromEntries(['core.mjs','icons.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
   const resources=offline?bundledResources():{};
+  const zip=offline?null:readFileSync(join(out,'PuguaLive.zip'));
+  const integrity=zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'';
   const script='const modules=Object.create(null);\nglobalThis.__puguaSources='+literal(sources)+';\n'+
     'globalThis.__puguaResources='+literal(resources)+';\n'+(offline?'':fileSetup)+inlineGraph().replace(/<\/script/gi,'<\\/script');
   let stage=pub('stage.css');
@@ -98,7 +100,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     for(const name of ['coast','seasons'])stage=stage.replaceAll('url(./art/'+name+'.png)','var(--scene-'+name+')');
   }
   const setup=offline?`for(const n of ['coast','seasons'])document.documentElement.style.setProperty('--scene-'+n,'url("'+globalThis.__puguaResources['/art/'+n+'.png']+'")');\n`:'';
-  const src=pub('index.html').replace('<html lang="zh-CN">','<html lang="zh-CN" data-edition="browser" data-home="'+home+'" data-release="'+version+'">')
+  const src=pub('index.html').replace('<html lang="zh-CN">','<html lang="zh-CN" data-edition="browser" data-home="'+home+'" data-release="'+version+'"'+integrity+'>')
     .replace('class="gate-home" href="https://cal.pugua.net/"','class="gate-home" href="'+home+'"')
     .replace('直播控制台</title>','Conium Acid 的工具箱</title>')
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')

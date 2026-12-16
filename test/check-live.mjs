@@ -1,5 +1,7 @@
 // node test/check-live.mjs — no account, desktop session, live room or public endpoint required.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {fetchStudioZip} from '../src/live/public/archive.mjs';
 import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
@@ -19,7 +21,7 @@ let pass=0,fail=0;
 async function check(label,test){
   try{await test();pass++}catch(e){fail++;console.error(label,String(e.stdout||e.stderr||e.message).slice(-1400))}
 }
-await check('本机版与设备测试',()=>{
+await check('本地版与设备测试',()=>{
   const names=deliveryFiles.filter(f=>f.startsWith('test/')&&f.endsWith('.test.mjs'));
   const result=execFileSync(process.execPath,['--test','--test-reporter=tap',...names],
     {cwd:service,encoding:'utf8',timeout:90000,stdio:['ignore','pipe','pipe']});
@@ -33,6 +35,35 @@ await check('入口路径与浏览器版本',()=>{
   assert(page.includes('data-release="'+version+'"')&&page.includes('data-edition="browser"'));
   assert(page.includes('data-home="../index.html"')&&page.includes('aria-label="返回首页"'));
   assert(!page.includes('src="./studio.mjs"'));
+});
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+await check('打包前核对发布文件与安装包摘要',()=>{
+  assert(page.includes('data-zip-bytes="'+zip.length+'" data-zip-hash="'+sha(zip)+'"'));
+});
+await check('下载进度、断流重试和乱序分段重组',async()=>{
+  const block=1024*1024,sample=zip.subarray(0,block*5+157);
+  const meta={zipHash:sha(sample),zipBytes:sample.length};
+  const seen=[],history=[];
+  const load=async(src,options)=>{
+    assert.equal(src,'./PuguaLive.zip');assert.equal(options.credentials,'omit');
+    const [,from,to]=/^bytes=(\d+)-(\d+)$/.exec(options.headers.Range).map(Number);
+    const attempt=seen.includes(from);
+    seen.push(from);
+    if(from===block*2&&!attempt)throw Error('临时掉线');
+    const stop=from===block&&!attempt?to-321:to+1;
+    return new Response(sample.subarray(from,stop),{status:206,headers:{'Content-Range':'bytes '+from+'-'+to+'/'+sample.length}});
+  };
+  const result=await fetchStudioZip('./PuguaLive.zip',meta,n=>history.push(n),load);
+  assert(Buffer.from(result).equals(sample));
+  assert.equal(seen.length,8);assert.equal(history[0],0);assert.equal(history.at(-1),100);
+  assert(history.length>4&&history.every((n,i)=>i===0||n>history[i-1]));
+});
+await check('普通静态服务整包下载和错误文件拦截',async()=>{
+  const sample=zip.subarray(0,62000);
+  const meta={zipHash:sha(sample),zipBytes:sample.length};
+  const good=await fetchStudioZip('local',meta,undefined,async()=>new Response(sample));
+  assert(Buffer.from(good).equals(sample));
+  await assert.rejects(fetchStudioZip('local',meta,undefined,async()=>new Response(new Uint8Array(sample.length))),/校验失败/);
 });
 await check('内联模块语法',()=>{
   const open='<script type="module">',start=page.indexOf(open),end=page.indexOf('</script>',start);
@@ -87,7 +118,7 @@ await check('下载包仅含指定源码、公共素材、部署样例和测试'
     assert(!/(^|\/)(?:\.|data\/|private|hoshi\.png|node_modules\/)|\.tmp$|\.log$/i.test(name),name);
     if(name!==installer&&!name.endsWith('.png'))assert(!/[A-Za-z]:[\\/]Users[\\/]|Image_\d{10}|-----BEGIN .*PRIVATE KEY-----/.test(read('src/live/'+name)),name);
   }
-  assert(zip.equals(liveZip()),'本机压缩包与允许发布的文件清单不同步');
+  assert(zip.equals(liveZip()),'本地压缩包与允许发布的文件清单不同步');
   assert.equal(zip.readUInt16LE(zip.length-12),deliveryFiles.length);
 });
 console.log(pass+' passed, '+fail+' failed');
