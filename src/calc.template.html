@@ -1,82 +1,16 @@
 <!doctype html>
-<html lang="zh-CN" data-skin="ark">
+<html lang="zh-CN" data-skin="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#eaf2ff">
 <title>__PAGE_TITLE__ · Conium Acid 的工具箱</title>
 <style>
 :root{ --radius:18px; --card-bw:1px; --input-bw:1px; --blur:none; --shadow:none; --skin-bw:0; --track:rgba(130,130,140,.16); --danger:#ff6b6b; }
-:root[data-skin="glass"]{
-  --bg:#080c18;
-  --bg-image:radial-gradient(880px 520px at 10% -10%, rgba(94,234,212,.20), transparent 62%), radial-gradient(820px 520px at 102% 2%, rgba(129,140,248,.26), transparent 64%), radial-gradient(700px 460px at 50% 112%, rgba(236,72,153,.14), transparent 62%);
-  --fg:#e9efff; --fg-dim:rgba(233,239,255,.52);
-  --card:rgba(255,255,255,.055); --card-border:rgba(255,255,255,.13);
-  --blur:blur(18px); --shadow:0 12px 34px rgba(0,0,0,.34);
-  --input-bg:rgba(255,255,255,.06); --input-border:rgba(255,255,255,.12);
-  --chip:rgba(255,255,255,.06); --chip-border:rgba(255,255,255,.12);
-  --chip-on-bg:linear-gradient(135deg,#5eead4,#818cf8); --chip-on-fg:#08101f; --chip-on-shadow:0 6px 18px rgba(129,140,248,.35);
-  --accent-line:rgba(129,140,248,.85); --focus-ring:rgba(129,140,248,.22);
-  --btn-bg:linear-gradient(135deg,#5eead4,#818cf8); --btn-fg:#07101d; --btn-shadow:0 10px 26px rgba(129,140,248,.32);
-  --mark:linear-gradient(135deg,#5eead4,#818cf8); --mark-fg:#08101f; --logo-shadow:0 6px 18px rgba(129,140,248,.35);
-  --ok:#5eead4;
-}
-:root[data-skin="light"]{
-  --bg:#f2f2f7; --bg-image:none; --fg:#101014; --fg-dim:#8a8a92;
-  --card:#ffffff; --card-border:rgba(0,0,0,.06); --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
-  --track:#e6e6ec; --input-bg:#f5f5f8; --input-border:rgba(0,0,0,.07);
-  --chip:#ececf1; --chip-border:transparent; --chip-on-bg:#0a84ff; --chip-on-fg:#ffffff; --chip-on-shadow:0 6px 16px rgba(10,132,255,.30);
-  --accent-line:#0a84ff; --focus-ring:rgba(10,132,255,.16);
-  --btn-bg:linear-gradient(135deg,#0a84ff,#0060df); --btn-fg:#ffffff; --btn-shadow:0 10px 24px rgba(10,132,255,.28);
-  --mark:linear-gradient(135deg,#0a84ff,#5e5ce6); --mark-fg:#ffffff; --logo-shadow:0 6px 16px rgba(10,132,255,.30); --danger:#e5484d;
-  --ok:#0a84ff;
-}
-:root[data-skin="brutal"]{
-  --bg:#fdf1dd; --bg-image:none; --fg:#141414; --fg-dim:#6f6656;
-  --card:#fffdf8; --card-border:#141414; --card-bw:2px; --input-bw:2px; --radius:14px; --skin-bw:2px;
-  --shadow:6px 6px 0 #141414; --track:#fffdf8; --input-bg:#ffffff; --input-border:#141414;
-  --chip:#ffffff; --chip-border:#141414; --chip-on-bg:#ffd23f; --chip-on-fg:#141414; --chip-on-shadow:3px 3px 0 #141414;
-  --accent-line:#141414; --focus-ring:rgba(255,210,63,.55);
-  --btn-bg:#ff5c4d; --btn-fg:#141414; --btn-shadow:4px 4px 0 #141414;
-  --mark:#ffd23f; --mark-fg:#141414; --logo-shadow:none; --danger:#c22f22; --ok:#141414;
-}
-/* ==================== 新增皮肤：冰蓝 / 霓虹 / 终端 ==================== */
-/* 冰蓝默认主题，保留历史皮肤键 ark */
 __BLUE_THEME__
-/* 霓虹：深紫黑底 + 青/品红辉光 */
-:root[data-skin="neon"]{
-  --bg:#07060f;
-  --bg-image:radial-gradient(1100px 560px at 18% -8%, rgba(0,229,255,.12), transparent 62%), radial-gradient(900px 500px at 100% 0%, rgba(255,62,165,.10), transparent 58%);
-  --fg:#eaf7ff; --fg-dim:#8ea6c8;
-  --card:rgba(18,13,34,.86); --card-border:#312a63; --card-bw:1px; --radius:16px; --skin-bw:1px;
-  --shadow:0 0 26px rgba(0,229,255,.10); --track:#0d0a1c;
-  --chip:rgba(24,18,44,.85); --chip-border:#3a3170;
-  --chip-on-bg:#00e5ff; --chip-on-fg:#04060f;
-  --mark:#00e5ff; --mark-fg:#04060f; --logo-shadow:0 0 18px rgba(0,229,255,.45);
-}
-/* 终端：纯黑 + 绿字 + 等宽 + 扫描线 */
-:root[data-skin="mono"]{
-  --bg:#000000; --bg-image:repeating-linear-gradient(0deg, rgba(57,255,138,.05) 0 1px, transparent 1px 3px);
-  --fg:#39ff8a; --fg-dim:#1f8a4c;
-  --card:#050805; --card-border:#1f6b3d; --card-bw:1px; --radius:0px; --skin-bw:1px;
-  --shadow:none; --track:#020402;
-  --chip:#040a06; --chip-border:#1f6b3d;
-  --chip-on-bg:#39ff8a; --chip-on-fg:#000000;
-  --mark:#39ff8a; --mark-fg:#000000; --logo-shadow:none;
-}
 .skins{flex-wrap:wrap;justify-content:flex-end}
-/* 冰蓝直角卡片 */
-:root[data-skin="ark"] .card{position:relative;overflow:hidden}
-:root[data-skin="ark"] .card::before{content:"";position:absolute;left:0;top:9px;width:3px;height:22px;background:var(--fg)}
-:root[data-skin="ark"] .chip.on,:root[data-skin="ark"] .tabs .on{box-shadow:none;font-weight:700;letter-spacing:.02em;border-color:#111213}
-:root[data-skin="ark"] .tabs .tag{color:#111213;background:transparent;border-radius:0;padding:0;opacity:.6;font-weight:400}
-/* 霓虹的发光选中态 */
-:root[data-skin="neon"] .chip.on,:root[data-skin="neon"] .tabs .on{box-shadow:0 0 16px rgba(0,229,255,.45)}
-/* 终端用等宽字体 */
-:root[data-skin="mono"] body{font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace}
-:root[data-skin="mono"] .tabs .on{box-shadow:0 0 12px rgba(57,255,138,.35)}
 
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -913,40 +847,11 @@ __MATH_SYMBOLS__
   });
 
   /* ---------- 皮肤 ---------- */
-  var THEME = {
-    glass: { color: "#080c18", bar: "black-translucent" },
-    light: { color: "#f2f2f7", bar: "default" },
-    brutal: { color: "#fdf1dd", bar: "default" },
-    ark: { color: "#eaf2ff", bar: "default" },
-    neon: { color: "#07060f", bar: "black-translucent" },
-    mono: { color: "#000000", bar: "black-translucent" }
-  };
-  function applySkin(s){
-    document.documentElement.setAttribute("data-skin", s);
-    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-      b.classList.toggle("on", b.getAttribute("data-skin-set") === s);
-      b.setAttribute("aria-pressed", String(b.classList.contains("on")));
-    });
-    try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
-    var T = THEME[s] || THEME.light;
-    var mc = document.querySelector('meta[name="theme-color"]');
-    if (mc) mc.setAttribute("content", T.color);
-    var sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-    if (sb) sb.setAttribute("content", T.bar);
-    plotDraw();
-  }
-  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-    b.addEventListener("click", function(){ applySkin(b.getAttribute("data-skin-set")); });
-  });
+  function repaintForMode(){plotDraw();}
+__COLOR_MODE__
   window.addEventListener("resize", plotDraw);
 
   /* ---------- 启动 ---------- */
-  var SKINS = ["glass", "light", "brutal", "ark", "neon", "mono"], saved = "ark";
-  try {
-    var q = new URLSearchParams(location.search).get("skin");
-    saved = q || localStorage.getItem("la-skin-v3") || "ark";
-  } catch (e) {}
-  if (SKINS.indexOf(saved) < 0) saved = "ark";
   initCalcControls();
   applySkin(saved);
 

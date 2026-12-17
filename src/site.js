@@ -76,21 +76,10 @@
   if (appearance) {
     var trigger = appearance.querySelector("summary");
     var menu = document.getElementById("skins");
-    var skinName = document.getElementById("skinName");
-    function syncSkin(){
-      var current = root.dataset.skin;
-      menu.querySelectorAll("[data-skin-set]").forEach(function(b){
-        var on = b.dataset.skinSet === current;
-        b.setAttribute("aria-pressed",String(on));
-        if (on) skinName.textContent = b.textContent;
-      });
-      trigger.setAttribute("aria-label","选择外观，当前为"+skinName.textContent);
-    }
     function closeMenu(focus){
       appearance.open = false;
       if (focus) trigger.focus({preventScroll:true});
     }
-    syncSkin();
     document.addEventListener("keydown",function(e){
       if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
     });
@@ -100,7 +89,6 @@
     window.addEventListener("pagehide",function(){closeMenu(false);});
     menu.addEventListener("click",function(e){
       if (!e.target.closest("button")) return;
-      syncSkin();
       closeMenu(true);
     });
     // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。

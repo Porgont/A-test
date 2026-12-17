@@ -19,21 +19,17 @@ try { new Function(ui); check("首页脚本语法", true); }
 catch (e) { check("首页脚本语法", false, e.message); }
 
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
-check("默认皮肤是冰蓝", page.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
-check("三套皮肤齐全",
-  page.indexOf(':root[data-skin="glass"]') >= 0 && page.indexOf(':root[data-skin="light"]') >= 0 && page.indexOf(':root[data-skin="brutal"]') >= 0);
-check("共六套皮肤（含冰蓝/霓虹/终端）",
-  ["glass", "light", "brutal", "ark", "neon", "mono"].every((s) =>
-    page.indexOf(':root[data-skin="' + s + '"]') >= 0 && page.indexOf('data-skin-set="' + s + '"') >= 0) &&
-  ui.indexOf('"ark", "neon", "mono"') >= 0);
-check("冰蓝皮肤使用浅底、直角及蓝色选中态",
-  /:root\[data-skin="ark"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--radius:0px/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#1859df/.test(page) &&
+check("默认皮肤是冰蓝", page.indexOf('data-skin="light"') >= 0 && ui.indexOf('|| "light"') >= 0);
+check("深浅配色变量",["light","dark"].every(s=>page.includes(':root[data-skin="'+s+'"]')));
+check("只有两个选项，冰蓝浅色默认选中",
+  (page.match(/<button data-skin-set=/g)||[]).length===2&&page.includes('data-skin-set="light" class="on"'));
+check("冰蓝皮肤使用浅底、圆角及蓝色选中态",
+  /:root\[data-skin="light"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
+  /:root\[data-skin="light"\]\{[^}]*--radius:16px/.test(page) &&
+  /:root\[data-skin="light"\]\{[^}]*--chip-on-bg:#1859df/.test(page) &&
   page.indexOf('class="masthead"') >= 0);
 check("站内链接使用原生过渡，无点击延时", page.includes("@view-transition{navigation:auto}") && !ui.includes("dsh-leaving"));
-check("终端皮肤：等宽字体",
-  page.indexOf(':root[data-skin="mono"] body{font-family:ui-monospace') >= 0);
+check("可切换为直角",page.includes("data-corners=square")&&page.includes("conium.corners.v1"));
 
 check("十一张入口卡片", (page.match(/class="pick"/g) || []).length === 11, "找到 " + (page.match(/class="pick"/g) || []).length + " 张");
 check("入口指向矩阵计算器", page.indexOf('href="algebra.html"') >= 0);

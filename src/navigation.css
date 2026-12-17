@@ -138,9 +138,9 @@
 .site #toolDirectory.searching .tool-group{grid-row:auto}
 .site .catalog .catalog-panel p{font-size:15px;line-height:1.7;color:var(--muted);margin:8px auto 16px}
 .site #toolDirectory:empty{display:none}
-:root[data-skin=ark] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
-:root[data-skin=ark] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
-:root[data-skin=ark] .site .catalog-panel{border-color:#ffffffbd}
+:root[data-skin=light] .site .catalog>summary{color:var(--bar-active);border-color:#517fcb59}
+:root[data-skin=light] .site .masthead #mathNav>.on{color:#134fc8;background:linear-gradient(0deg,#4086ff1a,transparent)}
+:root[data-skin=light] .site .catalog-panel{border-color:#ffffffbd}
 html:has(#mathNav){scroll-padding-top:134px}
 .wrap.site:has(#mathNav){--sticky-top:134px}
 .site .masthead #catalog::details-content{overflow:visible}

@@ -5,6 +5,8 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { displayStart, displayScript, displayStyle } from "./display.mjs";
+import { legalMarkup, legalStyle, legalScript } from "./legal.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -60,21 +62,26 @@ const shared=ext=>readFileSync(join(root,"src","reorder."+ext),"utf8").replace(/
 const orderJS=shared("js"),orderCSS=shared("css"),orderBytes=Buffer.byteLength(orderJS+orderCSS);
 check("拖动排序样式和脚本各一份，体积不超过 24 KB",
   [orderJS,orderCSS].every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&orderBytes<=24*1024);
-const graphKB=kb-orderBytes/1024;
-check("页面和引擎体积，工具目录、共享拖动分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
+// 单独计量新增共享组件。图像工具和原有目录的预算不变。
+const legal=[legalMarkup(),legalStyle,legalScript],legalBytes=Buffer.byteLength(legal.join(""));
+check("许可正文、样式和脚本各一份，总计不超过 28 KB",
+  legal.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&legalBytes<=28*1024,legalBytes+" B");
+const display=[displayStart,displayScript,displayStyle],displayBytes=Buffer.byteLength(display.join(""));
+check("共享背景与边角设置只有一份，总计不超过 26 KB",
+  display.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&displayBytes<=26*1024,displayBytes+" B");
+const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes)/1024)-orderBytes/1024;
+check("页面和引擎体积，工具目录、拖动、许可和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
 check("lang 与默认冰蓝皮肤",
-  page.indexOf('<html lang="zh-CN" data-skin="ark">') >= 0 && ui.indexOf('|| "ark"') >= 0);
-check("三套皮肤变量齐全",
-  page.indexOf(':root[data-skin="glass"]') >= 0 &&
-  page.indexOf(':root[data-skin="light"]') >= 0 &&
-  page.indexOf(':root[data-skin="brutal"]') >= 0);
-check("皮肤切换按钮六枚（不重复计入 CSS 属性选择器）", (page.match(/<button\b[^>]*\bdata-skin-set=/g) || []).length === 6);
+  page.indexOf('<html lang="zh-CN" data-skin="light">') >= 0 && ui.indexOf('|| "light"') >= 0);
+check("深浅配色变量",["light","dark"].every(s=>page.includes(':root[data-skin="'+s+'"]')));
+check("只有两个选项，冰蓝浅色默认选中",
+  (page.match(/<button data-skin-set=/g)||[]).length===2&&page.includes('data-skin-set="light" class="on"'));
 check("冰蓝皮肤使用浅底及蓝色选中态",
-  /:root\[data-skin="ark"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
-  /:root\[data-skin="ark"\]\{[^}]*--chip-on-bg:#1859df/.test(page));
+  /:root\[data-skin="light"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
+  /:root\[data-skin="light"\]\{[^}]*--chip-on-bg:#1859df/.test(page));
 check("皮肤写进 localStorage 的 la-skin-v3",
   ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 && ui.indexOf('localStorage.getItem("la-skin-v3")') >= 0);
 check("同步 theme-color 与 iOS 状态栏",

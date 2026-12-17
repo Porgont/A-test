@@ -2,7 +2,7 @@
   --text-mute:var(--muted);--text-dim:var(--muted);--accent:var(--ink);
   --warning:#ab5911;--success:#10735a;--danger:#ba223a;min-width:0;
 }
-:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]) .utility{--warning:#ffd798;--success:#84efd1;--danger:#ff95aa}
+:root[data-skin=dark] .utility{--warning:#ffd798;--success:#84efd1;--danger:#ff95aa}
 .site .utility [hidden]{display:none!important}
 .utility :is(.tool-section,.unit,.tool,.panel,.field,.module-deck,.tool-col){min-width:0;overflow-wrap:anywhere}
 .utility :is(p,ul,dl,h2,h3,pre){margin:0}
@@ -13,7 +13,7 @@
   padding:var(--inset);border-radius:var(--radius);background:var(--sheet);border:var(--card-bw) solid var(--line);
   box-shadow:var(--panel-shadow);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
 }
-:root[data-skin=ark] .utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){border-color:#ffffffc4}
+:root[data-skin=light] .utility :is(.panel,.module-menu,.pack-hist,.pack-faq,.pack-link,.pack-rules,.pack-type-rules){border-color:#ffffffc4}
 .utility .tool,.utility.tabbed,:is(.uuid-page,.qrcode-page,.manifest-page) .utility .unit{
   display:grid;gap:var(--gutter);grid-template-columns:minmax(0,6fr) minmax(0,7fr);align-items:start
 }

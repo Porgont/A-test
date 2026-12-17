@@ -11,6 +11,7 @@ if (ios) mkdirSync(out,{recursive:true});
 // 内联本地字体、脚本和引擎，不依赖路径、网络或服务器。
 const font = readFileSync(join(root, "assets", "pugua-sans.woff2")).toString("base64");
 
+import {offlineLicenseLink} from "./legal.mjs";
 import {browserPage} from "./build-live.mjs";
 import {registry,route,chinese} from "./registry.mjs";
 import {lazyAssets} from "./build-tools.mjs";
@@ -38,7 +39,7 @@ function offline(id){
     const assets=Object.fromEntries(lazyAssets[id].map(f=>["assets/vendor/"+f,encode("assets/vendor/"+f)]));
     html=html.replace("<!-- OFFLINE_INSERT -->",()=>'<script id="offline-data" type="application/json">'+JSON.stringify(assets)+'</script>');
   }
-  return html;
+  return offlineLicenseLink(html);
 }
 for(const page of pages){
   const text=offline(page),filename=outputName(page);

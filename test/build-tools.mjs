@@ -63,8 +63,8 @@ function portal(){
       '<span class="tile-icon">'+icon(id)+'</span><span class="jump">'+icon("arrow")+'</span>'+
       (math ? surface() : "")+'<span class="tile-copy"><strong>'+(externalTools[id]?.title??registry[id][1])+'</strong><span>'+descriptions[id]+'</span></span></a>';
   }
-  return '<div class="main-tools">'+["calculator","image","video","live","convert"].map(tile).join("\n")+
-    '</div><div class="more-tools">'+["qrcode","uuid","pack","manifest","ysm"].map(tile).join("\n")+'</div>';
+  return '<div class="main-tools">'+["calculator","live","ysm","image","video"].map(tile).join("\n")+
+    '</div><div class="more-tools">'+["qrcode","convert","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
 }
 function localWrappers(){
   const dir=join(root,"assets","offline");
@@ -90,7 +90,7 @@ export function buildTools(ver){
   const home=read("home.html");
   const themes=home.split("<style>")[1].split(".skins{flex-wrap:")[0];
   const controls=home.split("<script>")[1].split("__SITE_MOTION__")[0];
-  if(!themes.includes("__BLUE_THEME__")||!controls.includes("applySkin"))throw Error("主题模板不完整");
+  if(!themes.includes("__BLUE_THEME__")||!controls.includes("__COLOR_MODE__"))throw Error("主题模板不完整");
   for(const id of ["index",...utilities,"space",...Object.keys(studies)]){
     const portalPage=id==="index",space=id==="space",study=studies[id];
     const values={

@@ -46,7 +46,7 @@ const StudyUI=(()=>{
     });
   }
   function palette(){
-    const theme=document.documentElement.dataset.skin,dark=["glass","neon","mono"].includes(theme);
+    const theme=document.documentElement.dataset.skin,dark=theme==="dark";
     return dark?{ink:"#e9f5ff",muted:"#b0c7e7",grid:"#7297c2",paper:"#10284c",blue:"#6bd0ff",sky:"#76baff",gold:"#ffba5b",violet:"#d3a2ff",red:"#ff99a6"}:
       {ink:"#142c55",muted:"#48648d",grid:"#719edd",paper:"#f9fcff",blue:"#1659da",sky:"#36a5f5",gold:"#cb5314",violet:"#844ad4",red:"#c93451"};
   }

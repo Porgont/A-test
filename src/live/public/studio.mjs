@@ -99,7 +99,21 @@ async function api(path,body,raw=false){
 const localGet=(k,fallback)=>{try{return localStorage.getItem(k)??fallback}catch{return fallback}};
 const localSet=(k,value)=>{try{localStorage.setItem(k,value)}catch{}};
 const isDark=()=>document.documentElement.dataset.theme==='dark';
-document.documentElement.dataset.theme=localGet('hoshi-theme',['mono','neon'].includes(localGet('la-skin-v3',''))?'dark':'light');
+function editorMode(){
+  const fallback=localGet('hoshi-theme','light');
+  return (browserMode?localGet('la-skin-v3',fallback):fallback)==='dark'?'dark':'light';
+}
+function showEditorMode(mode){
+  document.documentElement.dataset.theme=mode;
+  const btn=document.querySelector('[data-act="theme"]');
+  if(btn)btn.innerHTML=icon(isDark()?'sun':'moon',19);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',isDark()?'#07152c':'#eaf2ff');
+}
+showEditorMode(editorMode());
+if(browserMode){
+  window.addEventListener('storage',event=>{if(event.key==='la-skin-v3')showEditorMode(editorMode())});
+  window.addEventListener('pageshow',event=>{if(event.persisted)showEditorMode(editorMode())});
+}
 let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',connected=false;
 let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='avatar';
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
@@ -695,9 +709,8 @@ async function buttonAction(b){
     case 'accept':if(finishDialog){await finishDialog();finishDialog=null}modal.close();return;
     case 'close':modal.close();return;
     case 'theme':{
-      document.documentElement.dataset.theme=isDark()?'light':'dark';
-      localSet('hoshi-theme',document.documentElement.dataset.theme);
-      b.innerHTML=icon(isDark()?'sun':'moon',19);
+      showEditorMode(isDark()?'light':'dark');
+      localSet(browserMode?'la-skin-v3':'hoshi-theme',document.documentElement.dataset.theme);
       motion(b.firstElementChild,[{rotate:'-65deg',scale:'.6'},{rotate:'0deg',scale:'1'}],300);return;
     }
     case 'copy':case 'copyRemote':{

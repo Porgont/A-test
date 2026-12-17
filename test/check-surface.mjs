@@ -4,7 +4,15 @@ import { withSurface } from "./inject-surface.mjs";
 
 import { registry,route,brand,math,sharedPages,standalone } from "./registry.mjs";
 const pages=sharedPages;
-const skins = ["ark","brutal","glass","light","mono","neon"];
+function checkBackground(page,html){
+  check(page+" 独立的网站背景选项",html.split('dialog.id="ice-background"').length===2&&
+    html.includes('data-bg="ice"')&&html.includes('>ICE</span>')&&html.includes('id="ice-upload"')&&
+    html.includes('aria-label="关闭背景设置"')&&html.includes('anchor.after(button,wallpaper)'));
+  check(page+" 图片偏好和 ICE 分离",html.includes('conium.wallpaper.v1')&&
+    html.includes('indexedDB.open("conium-toolbox-background"')&&html.includes('data-wallpaper=custom')&&
+    html.includes('URL.revokeObjectURL')&&html.includes('store("delete")'));
+}
+const skins = ["dark","light"];
 const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
 let pass = 0, fail = 0;
 function check(label, ok, note = "") {
@@ -14,6 +22,7 @@ function check(label, ok, note = "") {
 for (const page of standalone) {
   const html = readFileSync(new URL("../"+route(page),import.meta.url),"utf8");
   check(page+" 页脚署名",html.split("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra").length===2);
+  checkBackground(page,html);
   check(page+" 蒲瓜图标",html.split('<link rel="icon" href="./art/pugua.png">').length===2);
   check(page+" 工具箱独立工作区",html.includes(brand)&&html.includes('class="toolbox-back"'));
   check(page+" 深浅色切换",html.includes(':root[data-theme=dark]')&&html.includes("hoshi-theme"));
@@ -37,6 +46,10 @@ for (const page of pages) {
   const base = Array.from(css.matchAll(/:root\[data-skin="(\w+)"\]\s*\{([^{}]*)\}/g))
     .filter(m=>m[2].includes("--bg:")).map(m=>m[1]).sort();
   check(page+" 主题基础变量各一份",base.join() === skins.join(),base.join());
+  check(page+" 不残留旧模式",!/data-skin(?:-set)?=["']?(?:glass|neon|brutal|mono|ark)\b/.test(html));
+  checkBackground(page,html);
+  check(page+" 圆角直角偏好",html.includes("--radius:16px")&&html.includes("data-corners=square")&&html.includes("conium.corners.v1"));
+  check(page+" ICE 动态蓝色底层",html.includes("@keyframes ice-cloud")&&html.includes("@keyframes ice-glow")&&html.includes("prefers-reduced-motion:no-preference"));
   check(page+" 减少动态效果和透明度",css.includes("prefers-reduced-motion:reduce") && css.includes("prefers-reduced-transparency:reduce"));
   // 同时检查通用变量、主题补充变量，以及带 :is() 的多主题声明。内联赋值的变量由运行时管理。
   for (const skin of skins) {

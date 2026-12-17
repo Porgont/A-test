@@ -13,7 +13,7 @@ function createSpaceView(canvas,pick){
     }
     g.setTransform(dpr,0,0,dpr,0,0);
     g.clearRect(0,0,w,h);hit=[];
-    const dark=["glass","mono","neon"].includes(document.documentElement.dataset.skin);
+    const dark=document.documentElement.dataset.skin==="dark";
     const ink=dark?"#e8f2ff":"#10294f",blue=dark?"#70ceff":"#135be6",orange=dark?"#ffb460":"#c85314",purple=dark?"#e69cff":"#7c3add";
     const muted=dark?"#b0c7ea":"#536e94",ground=dark?"#6681b4":"#6f99d0";
     if(!scene||!scene.nodes.length){

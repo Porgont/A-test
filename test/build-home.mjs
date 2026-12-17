@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { withSurface } from "./inject-surface.mjs";
+import { buildLicenseTexts } from "./legal.mjs";
 import { buildTools } from "./build-tools.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -24,5 +25,6 @@ if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ver.updated)) { console.error("FAIL:
 const out = withSurface(html.replace("__VERSION__", ver.version).replace("__UPDATED__", ver.updated), "calculator");
 if (out.indexOf("__VERSION__") >= 0 || out.indexOf("__UPDATED__") >= 0) { console.error("FAIL: 占位符没替换干净"); process.exit(2); }
 writeFileSync(join(root, "calculator.html"), out);
+buildLicenseTexts();
 buildTools(ver);
 console.log("wrote calculator.html  版本 V" + ver.version + " · " + ver.updated);

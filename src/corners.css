@@ -1,0 +1,36 @@
+/* 边角偏好只影响界面，不改变绘图内容、用户图片和直播场景。 */
+:root[data-edition=browser]{--radius:16px;--control-radius:8px;--corner:8px}
+:root[data-corners=square]{--radius:0px;--control-radius:0px;--corner:0px}
+.site .view-options{display:flex;align-items:center;gap:4px}
+.site .masthead :is(.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
+  display:grid;place-items:center;width:36px;min-width:36px;height:38px;margin:0;padding:0;
+  color:inherit;background:none;border:0;box-shadow:none;cursor:pointer;
+  border-radius:var(--control-radius);touch-action:manipulation;
+}
+.site .masthead :is(.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.mast-actions :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px;color:var(--sub,#436390)}
+:root[data-edition=browser] .glass{border-radius:var(--radius)}
+:root[data-edition=browser] :is(.scene,.inner-tabs,.inner-tabs button,.status-box,.playbox,.background-tile,.edition-note,.layer-row,.tool,.preset,.edition-name){border-radius:var(--control-radius)}
+:root[data-edition=browser] :is(.copy-group,.btn,.inline-form) {--corner:var(--control-radius)}
+:root[data-edition=browser] .copy-group .btn{border-radius:0}
+@media(prefers-reduced-motion:no-preference){
+  :is(.corner-toggle,.wallpaper-toggle) rect{transition:rx .25s ease}
+  :is(.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
+  :is(.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
+  .site :is(.masthead,.card,.panel,.pick,.logo),.mast-actions :is(.corner-toggle,.wallpaper-toggle){transition-property:background-color,border-color,box-shadow,border-radius,transform;transition-duration:.25s}
+}
+@media(max-width:1260px){
+  .site .masthead{column-gap:9px}
+  .site .view-options{gap:3px}
+  .site .masthead :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
+}
+@media(max-width:485px){
+  .site .masthead .appearance #skinName,.site .masthead .appearance summary::after{display:none}
+  .site .masthead .appearance .swatch{display:block}
+  .site .masthead .appearance summary{gap:0;min-width:32px;justify-content:center}
+  .site .masthead .view-options{gap:1px}
+  .site .masthead :is(.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
+}
+@media(max-width:500px){
+  .mast-actions :is(.corner-toggle,.wallpaper-toggle){min-width:30px;width:30px}
+}

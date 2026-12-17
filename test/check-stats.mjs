@@ -36,21 +36,18 @@ try { new Function(ui); check("页面脚本 new Function 可编译", true); }
 catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 
 /* ---------- 外观 ---------- */
-check("声明 zh-CN 与默认冰蓝皮肤", page.indexOf('<html lang="zh-CN" data-skin="ark">') >= 0);
-check("三套皮肤变量齐全",
-  page.indexOf(':root[data-skin="glass"]') >= 0 && page.indexOf(':root[data-skin="light"]') >= 0 &&
-  page.indexOf(':root[data-skin="brutal"]') >= 0);
-check("皮肤切换六颗按钮（冰蓝为默认选中）",
-  ["glass", "light", "brutal", "ark", "neon", "mono"].every((s) => page.indexOf('data-skin-set="' + s + '"') >= 0) &&
-  page.indexOf('data-skin-set="ark" class="on"') >= 0);
+check("声明 zh-CN 与默认冰蓝皮肤", page.indexOf('<html lang="zh-CN" data-skin="light">') >= 0);
+check("深浅配色变量",["light","dark"].every(s=>page.includes(':root[data-skin="'+s+'"]')));
+check("只有两个选项，冰蓝浅色默认选中",
+  (page.match(/<button data-skin-set=/g)||[]).length===2&&page.includes('data-skin-set="light" class="on"'));
 check("皮肤存 localStorage 键 la-skin-v3", ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 &&
   ui.indexOf('localStorage.getItem("la-skin-v3")') >= 0);
-check("Q 参数可指定皮肤并回落到 light", ui.indexOf('new URLSearchParams(location.search).get("skin")') >= 0 && ui.indexOf('|| "ark"') >= 0);
+check("Q 参数可指定皮肤并回落到 light", ui.indexOf('new URLSearchParams(location.search).get("skin")') >= 0 && ui.indexOf('|| "light"') >= 0);
 check("同步 theme-color", page.indexOf('<meta name="theme-color"') >= 0 &&
-  ui.indexOf('querySelector(\'meta[name="theme-color"]\')') >= 0 && ui.indexOf("mc.setAttribute(\"content\", T.color)") >= 0);
+  ui.includes('meta[name="theme-color"]')&&ui.includes('mc.setAttribute("content", s==="dark"?"#07152c":"#eaf2ff")'));
 check("同步 iOS 状态栏样式",
   page.indexOf('<meta name="apple-mobile-web-app-status-bar-style" content="default">') >= 0 &&
-  ui.indexOf("apple-mobile-web-app-status-bar-style") >= 0 && ui.indexOf("sb.setAttribute(\"content\", T.bar)") >= 0);
+  ui.includes('apple-mobile-web-app-status-bar-style')&&ui.includes('sb.setAttribute("content", s==="dark"?"black-translucent":"default")'));
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
 check("品牌 logo 用 P，工具标题为概率",
   page.indexOf('<span class="logo" id="logo">P</span>') >= 0 && page.indexOf('aria-current="page"><span class="long">概率分布</span>') >= 0);

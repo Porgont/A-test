@@ -18,6 +18,12 @@
 
 Windows 10/11 x64 用户完整解压后，双击 `蒲瓜弹幕姬.exe`。本地版[自带运行环境](src/live/docs/NODE.md)，自动使用系统默认浏览器打开控制台。右击托盘图标可重新打开控制台、设置开机启动或退出服务。把本地控制台复制的链接粘贴到 OBS 浏览器源或 B站直播姬网页素材。公开版不含私人立绘。详见[本地版说明](src/live/README.md)和[更新、配对与远程部署手册](src/live/docs/DEPLOY.md)。
 
+## 使用许可与第三方声明
+
+[使用许可](LICENSE)仅适用于 Conium Acid 有权许可的原创部分。第三方软件、字体和素材分别遵循各自的许可，见[第三方声明](THIRD_PARTY_NOTICES.md)与[随附的许可原文](THIRD_PARTY_LICENSES.txt)。
+
+页脚由 `test/legal.mjs` 读取文档生成，样式和交互在 `src/legal.css`、`src/legal.js`。许可原文汇编由 `test/build-home.mjs` 从 `assets/vendor` 生成。弹幕姬的许可入口仅在网页编辑器中显示。
+
 ## 构建和检查
 
 使用 Node.js 24 或更高版本依次执行下列命令。构建无需安装 npm 包。测试通过后再同步离线文件。

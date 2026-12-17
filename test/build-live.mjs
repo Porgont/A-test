@@ -1,4 +1,6 @@
 // The browser editor and the authenticated Node service use the same studio and renderer.
+import {displayStart,displayStyle,displayScript} from './display.mjs';
+import {legalMarkup,legalStyle,legalScript} from './legal.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
@@ -93,11 +95,12 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('class="gate-home" href="https://cal.pugua.net/"','class="gate-home" href="'+home+'"')
     .replace('直播控制台</title>','Conium Acid 的工具箱</title>')
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')
-    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'</style>')
+    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'</style>')
     .replace('<script defer src="./launch.js"></script>','')
+    .replace('</footer>',()=>'</footer>\n'+legalMarkup({live:true,offline}))
     .replaceAll('./art/pugua.png',resources['/art/pugua.png']||'./art/pugua.png')
     .replace('正在连接直播控制台…','正在打开本机草稿…')
-    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+script+setup+'\n</script>');
+    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+script+setup+'\n</script>');
   return src;
 }
 export function buildLive(ver){

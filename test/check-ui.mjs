@@ -64,13 +64,15 @@ for (const op of chipOps) {
 check("未知运算兜底", ui.indexOf("未知运算") >= 0);
 
 const skins = [...html.matchAll(/data-skin-set="([a-z]+)"/g)].map((m) => m[1]);
-check("皮肤数量 6（含冰蓝/霓虹/终端）", skins.length === 6, skins.join(","));
-for (const s of ["glass", "light", "brutal"]) {
+check("浅色与深色", skins.join(",")==="light,dark", skins.join(","));
+check("矩阵页外观重绘",ui.includes("repaintForMode(){geoDraw();}"));
+check("矩阵页边角设置",ui.includes("conium.corners.v1"));
+for (const s of ["light","dark"]) {
   check("皮肤定义：" + s, html.indexOf(':root[data-skin="' + s + '"]') >= 0);
   check("皮肤可选：" + s, skins.indexOf(s) >= 0);
 }
 check("皮肤参数校验", ui.indexOf("SKINS.indexOf(saved)") >= 0);
-check("默认皮肤是冰蓝", html.indexOf('data-skin="ark"') >= 0 && ui.indexOf('|| "ark"') >= 0);
+check("默认皮肤是冰蓝", html.indexOf('data-skin="light"') >= 0 && ui.indexOf('|| "light"') >= 0);
 check("工具箱品牌与页标题", html.indexOf("Conium Acid 的工具箱") >= 0 && html.indexOf("<h1>") >= 0);
 check("切换皮肤会同步主题色", ui.indexOf("theme-color") >= 0);
 check("计算器副栏和页底导航都能到达其他数学工具",

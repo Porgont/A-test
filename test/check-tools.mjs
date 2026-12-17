@@ -23,6 +23,11 @@ const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key
 const tiles={
   index:[...top.slice(1),...standalone,"ysm"],calculator:math.slice(2)
 };
+test("首页主卡和底排默认顺序",()=>{
+  const ids=[...html.index.matchAll(/class="pick portal-item tile-([a-z]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(ids,["calculator","live","ysm","image","video","qrcode","convert","uuid","pack","manifest"]);
+  assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,5);
+});
 for(const key of Object.keys(tiles)){
   test(key+" 工具入口",()=>{
     const cards=[...html[key].matchAll(/<a class="pick[^"]*" href="([^"]+)"/g)].map(m=>m[1]);

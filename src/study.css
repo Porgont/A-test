@@ -25,7 +25,7 @@
 .study input[type=checkbox]{accent-color:var(--ink);width:16px;height:16px;margin:0}
 .study select{padding-right:4px}
 .study select option{background:var(--sheet);color:var(--fg)}
-:root:is([data-skin=glass],[data-skin=neon],[data-skin=mono]) .study select option{background:#142542;color:#fff}
+:root[data-skin=dark] .study select option{background:#142542;color:#fff}
 .study input[aria-invalid=true]{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
 .study :is(input,textarea,select):focus{outline:0;box-shadow:0 0 0 3px var(--focus-ring,#4089ff30);border-color:var(--focus)}
 .study input::placeholder,.study textarea::placeholder{color:var(--muted);opacity:.68}
@@ -34,7 +34,7 @@
   background:var(--btn-bg);color:var(--btn-fg);border-color:transparent;box-shadow:var(--btn-shadow);font-weight:650
 }
 .study .main-action{min-height:48px;font-size:16px;flex:1;padding:10px 15px}
-:root[data-skin=ark] .study .main-action{background:linear-gradient(110deg,#205fe4,#174bca)}
+:root[data-skin=light] .study .main-action{background:linear-gradient(110deg,#205fe4,#174bca)}
 .study .main-action kbd{font:12px system-ui;opacity:.84;margin-left:12px}
 .study .subtle{background:transparent;color:var(--muted);border-color:var(--line);padding:5px 10px;min-height:34px;font-size:13px}
 .study .segment{display:flex;gap:4px;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:4px;border-radius:var(--control-radius)}

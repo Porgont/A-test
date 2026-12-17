@@ -3,7 +3,7 @@
   --plot-ink:var(--ink);--key:var(--paper);--curve-alt:#bd3364;
   --math-font:"Cambria Math",Cambria,"Times New Roman",serif;
 }
-:root:is([data-skin=glass],[data-skin=mono],[data-skin=neon]) .calc-page{--curve-alt:#ff91bc}
+:root[data-skin=dark] .calc-page{--curve-alt:#ff91bc}
 .calc-page summary {justify-content:space-between;font-size:15px}
 .calc-page .input-aids,.calc-page .answer-card {position:relative}
 .calc-page .bound[hidden]{display:none}

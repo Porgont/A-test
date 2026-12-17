@@ -1,0 +1,43 @@
+/* 固定在工具背后的两层蓝色柔光。只移动合成层，避免每帧重绘渐变或计算画布。 */
+:root[data-skin],:root[data-edition=browser]{
+  --sky-base:linear-gradient(126deg,#e6f3ff 8%,#f6fbff 47%,#dbedff);
+  --sky-north:#7ec8ffe8;--sky-west:#95b4fff2;--sky-low:#a8c4ffbb;
+  --sky-pool:#79b1ff8a;--sky-east:#94e6ff91;--sky-glint:#ffffff98;
+}
+:root[data-skin=dark],:root[data-edition=browser][data-theme=dark]{
+  --sky-base:linear-gradient(135deg,#07152c 9%,#081226 52%,#0b1b37);
+  --sky-north:#1c578acc;--sky-west:#1d3b86f0;--sky-low:#142e71b5;
+  --sky-pool:#1453a083;--sky-east:#147d9c70;--sky-glint:#5889eb18;
+}
+:root[data-edition=browser] .ambient{background:var(--sky-base)}
+:root[data-skin] body::before,:root[data-skin] body::after,
+:root[data-edition=browser] .ambient::before,:root[data-edition=browser] .ambient::after{
+  content:"";position:fixed;inset:-12%;pointer-events:none;z-index:0;opacity:1;filter:none;
+}
+:root[data-skin] body::before,:root[data-edition=browser] .ambient::before{
+  background:radial-gradient(ellipse 38% 58% at 84% 13%,var(--sky-north),transparent 79%),
+    radial-gradient(ellipse 43% 54% at -1% 27%,var(--sky-west),transparent 81%),
+    radial-gradient(ellipse 48% 46% at 63% 107%,var(--sky-low),transparent 80%),var(--sky-base);
+}
+:root[data-skin] body::after,:root[data-edition=browser] .ambient::after{
+  background:radial-gradient(ellipse 24% 38% at 28% 58%,var(--sky-pool),transparent 82%),
+    radial-gradient(ellipse 22% 36% at 93% 62%,var(--sky-east),transparent 86%),
+    linear-gradient(128deg,transparent 39%,var(--sky-glint) 47%,transparent 57%);
+}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-skin] body::before,:root[data-edition=browser] .ambient::before{animation:ice-cloud 23s ease-in-out -4s infinite alternate}
+  :root[data-skin] body::after,:root[data-edition=browser] .ambient::after{animation:ice-glow 17s ease-in-out -3s infinite alternate}
+  @keyframes ice-cloud{
+    0%{transform:translate3d(4%,-4%,0) scale(1.01)}
+    48%{transform:translate3d(-6%,5%,0) scale(1.06)}
+    100%{transform:translate3d(2%,6%,0) scale(1.025)}
+  }
+  @keyframes ice-glow{
+    0%{transform:translate3d(-6%,5%,0) scale(1.04);opacity:.63}
+    52%{transform:translate3d(6%,-6%,0) scale(1.085);opacity:.94}
+    100%{transform:translate3d(4%,6%,0) scale(1);opacity:.68}
+  }
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active),print {
+  :root[data-skin] body::before,:root[data-skin] body::after,:root[data-edition=browser] .ambient{display:none}
+}

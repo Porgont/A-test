@@ -1,6 +1,8 @@
 // 用同一套页头、材质和交互动效构建独立 HTML。矩阵页同时是源文件，可重复注入。
 import { readFileSync, writeFileSync } from "node:fs";
 const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").trimEnd();
+import {displayStart,displayStyle,displayScript} from "./display.mjs";
+import {legalMarkup,legalStyle,legalScript} from "./legal.mjs";
 import {registry,externalTools,top,math,subTitles,route,utilities,icons,icon,catalog,direct,keywords,brand} from "./registry.mjs";
 
 function directory(){
@@ -67,6 +69,11 @@ export function withSurface(raw, page) {
   let html = raw.replace(/\r\n/g,"\n");
   html=html.replace("__MATH_SYMBOLS__",()=>source("math-symbols.js"));
   html = block(html,"BLUE_THEME",source("blue-theme.css"));
+  html = block(html,"COLOR_MODE",source("color-mode.js"));
+  if(!html.includes("/* DISPLAY_START */")){
+    html=html.replace("<title>",'<script id="display-start">__DISPLAY_START__</script>\n<title>');
+  }
+  html=block(html,"DISPLAY_START",displayStart);
   html = block(html,"SITE_HEAD",makeHeader(page),true);
   // Reuse the toolbox mark offline too. Browsers otherwise request a missing /favicon.ico.
   const badgeSVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">'+
@@ -80,6 +87,13 @@ export function withSurface(raw, page) {
   const pos=index+end.length;
   const credit='<div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>';
   html=html.slice(0,pos)+credit+html.slice(pos).replace(/^<div class="site-credit">[^<]*<\/div>/,"");
+  if(!html.includes("<!-- SITE_LEGAL -->"))html=html.replace(credit,credit+"\n__SITE_LEGAL__");
+  html=block(html,"SITE_LEGAL",legalMarkup(),true);
+  // 照片背景上使用一块连续的半透明衬底，ICE 下保留原有页脚布局。
+  if(!html.includes('<div class="site-footer">')){
+    html=html.replace(footer[0],'<div class="site-footer">'+footer[0])
+      .replace('<!-- /SITE_LEGAL -->','<!-- /SITE_LEGAL --></div>');
+  }
   if(page==="algebra"){
     html=block(html,"MATRIX_SPECTRUM",source("spectrum.js"));
     html=block(html,"MATRIX_SPECTRUM_UI",source("eigen-text.js")+"\n"+source("spectrum-ui.js"));
@@ -107,8 +121,8 @@ export function withSurface(raw, page) {
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
   if(keyboard)sheet.push("math-keyboard.css");
   if(page==="plane")sheet.push("plane-curves.css");
-  html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).join("\n"));
-  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js")];
+  html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).concat(displayStyle,legalStyle).join("\n"));
+  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js"),displayScript,legalScript];
   if(keyboard)scripts.push(source("math-keyboard.js").replace("__MATH_SYMBOLS__",()=>source("math-symbols.js")));
   html=block(html,"SITE_MOTION",scripts.join("\n"));
   return html.replace(/\r\n?/g,"\n").replace(/\n/g,eol);
