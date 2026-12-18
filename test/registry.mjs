@@ -94,7 +94,7 @@ export const direct={
 export const route = key=>externalTools[key]?.url ?? (key==="live"?"live/index.html":(utilities.includes(key) ? "tools-" : "")+key+".html");
 export const chinese = key=>registry[key][3]+".html";
 export const icons = {
-  ysm:'<path d="M5 4 12 1.8 19 4v8l-7 3-7-3zM5 4l7 3 7-3M12 7v8M7 13 3 16v5h18v-5l-4-3M8 17v4m8-4v4"/>',
+  ysm:'<g stroke="none"><path fill="#65b3ff" d="M12 .9 21.8 6.3 12 11.7 2.2 6.3Z"/><path fill="#2886ea" d="M2.2 6.3 12 11.7V23L2.2 17.6Z"/><path fill="#1260c8" d="M21.8 6.3 12 11.7V23l9.8-5.4Z"/></g><path stroke="#fff" stroke-width="1.2" stroke-linecap="butt" d="M2.2 6.3 12 11.7l9.8-5.4M12 11.7V23"/>',
   index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
   calculator:'<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/>',
   image:'<rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/>',

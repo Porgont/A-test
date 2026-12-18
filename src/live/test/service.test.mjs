@@ -87,6 +87,14 @@ test('local state, SSE updates, files, filtering, separation of viewer state and
   const {relay}= (await request('/api/connections')).value;
   assert.equal((await request('/api/relay',{room:'1144',messages:[]})).code,403);
   await request('/api/bili',{mode:'relay',room:'1144'});
+  const origin='chrome-extension://'+'a'.repeat(32);
+  const opt=await fetch(base+'/api/relay',{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST'}});
+  assert.equal(opt.status,204);assert.equal(opt.headers.get('Access-Control-Allow-Origin'),origin);
+  const sendExtension=(room,from=origin)=>request('/api/relay',{room,messages:[],bridgeVersion:2,chatReady:false},{'X-Hoshi-Bridge':relay,Origin:from});
+  assert.equal((await sendExtension('1144','https://untrusted.invalid')).code,403);
+  const heartbeat=await sendExtension('1144');
+  assert.equal(heartbeat.code,200);assert.equal(heartbeat.value.accepted,0);assert.match(heartbeat.value.note,/聊天区/);
+  assert.equal((await request('/api/state?role=editor')).value.bili.state,'waiting');
   assert.equal((await request('/api/relay',{room:'222',messages:[]},{'X-Hoshi-Bridge':relay})).code,400);
   assert.equal((await request('/api/relay',{room:'1144',messages:[{user:'新朋友',text:'你好'}]},{'X-Hoshi-Bridge':relay})).code,200);
   await delay(180);

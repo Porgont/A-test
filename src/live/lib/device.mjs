@@ -35,7 +35,7 @@ export function chatBatch(body){
     const text=safeText(item?.text,220).trim(),user=safeText(item?.user,32).trim();
     if(!text)throw fail('消息内容为空');
     const key=safeText(item.key,100)||digest(JSON.stringify([user,text,Math.floor(Date.now()/3000)]));
-    return {user,text,key};
+    return {user,text,key,...(item.initial===true?{initial:true}:{})};
   });
   return {room,messages};
 }

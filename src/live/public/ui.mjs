@@ -119,7 +119,7 @@ export function connectPane(c,area,mode,bili,conn){
       ${btn('obs','signal','下载本地版','secondary full')}</div>`;
   }else{
     const open=mode==='open',relay=mode==='relay';
-    body=`<div class="status-box"><div class="status-line" id="connectionState"></div><p id="connectionNote"></p></div>
+    body=`<div class="status-box"><div class="status-line" id="connectionState"></div><p id="connectionNote" role="status"></p><p id="reception" hidden></p></div>
       ${segments('biliMode',[['public','房间号'],['relay','网页转发'],['open','开放平台']],mode,true)}
       ${open?`${conn.hasCredentials?'':`${field('appId','项目 ID','','App ID') }
         ${field('bkey','开发密钥 ID','','Access Key ID','password')}
@@ -127,12 +127,15 @@ export function connectPane(c,area,mode,bili,conn){
         <label class="field">${label('主播身份码','<a href="https://play-live.bilibili.com/" rel="noreferrer" target="_blank">去获取 ↗</a>') }
         ${input('code','','在直播互动应用中心获取','password')}</label>
         ${tip('使用直播开放平台的项目和开发密钥。只在本机或 HTTPS 站点输入，网页不会把密钥写入配置文件。')}`:
-        `${field('room',relay?'房间号（可留空）':'B 站直播间',bili.room||'',relay?'自动跟随首个转发房间':'房间号或 live.bilibili.com 链接')}
-         ${relay?`${tip('仅转发浏览器里可见的新聊天消息。需要在本机启用附带的扩展。')}
-          ${conn.publicMode?btn('devices','link','管理直播电脑','secondary full'):btn('showRelay','link','查看扩展配置和转发码','secondary full')}`:
+        `${field('room',relay?'限定房间号（可留空）':'B 站直播间',bili.mode===mode?bili.room||'':'',relay?'留空时跟随你选择的第一个房间':'房间号或 live.bilibili.com 链接')}
+         ${relay?`${tip('在直播间网页启用随包扩展。只转发聊天列表中的弹幕，刷新后请重新启用。')}
+          ${conn.publicMode?btn('devices','link','管理直播电脑','secondary full'):conn.relay?btn('showRelay','link','安装步骤和转发码','secondary full'):tip('请在直播电脑上打开本地控制台获取转发码。')}`:
            `<label class="checkline"><input type="checkbox" id="history" checked>连接时显示最近的弹幕</label>
-            ${tip('每 5 秒读取近期公开弹幕。高峰期可能漏消息，若列表为空可改用网页转发或开放平台。')}`}`}
-      <div class="pair actions">${btn('connect','signal',relay?'接收转发':'连接直播间','primary') }${btn('disconnect','','断开','secondary')}</div>
+            ${conn.roomBrowser?`<label class="checkline"><input type="checkbox" id="roomPage" checked>实时连接不可用时启用独立浏览器</label>
+              ${tip('自动用临时、静音的 Edge 或 Chrome 读取该房间的公开聊天。无需扩展，不使用你的登录信息，断开后关闭。')}`:
+              tip('优先连接实时弹幕。若平台未提供实时连接，每 5 秒检查一次近期记录，部分房间可能返回空列表。')}`}`}
+      <div class="pair actions">${btn('connect','signal',relay?(conn.relay?'接收并复制转发码':'接收转发'):'连接直播间','primary') }${btn('disconnect','','断开','secondary')}</div>
+      ${mode==='public'?btn('useRelay','link','改用网页转发','secondary full','改用网页转发','hidden'):''}
       ${line}
       ${group('弹幕测试',`<div class="inline-form">${input('testText','','发一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"') }${btn('sendTest','','发送','secondary')}</div><p class="note">${conn.draft?'只在当前浏览器预览，不会发送到 B 站。':'会显示在 OBS/B站直播姬 画面里，不会发送到 B 站。'}</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${toggle('chat','显示直播弹幕',c)}

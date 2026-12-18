@@ -2,8 +2,14 @@
 <style>
 *{box-sizing:border-box}body{margin:0;width:320px;padding:18px;color:#152c54;background:linear-gradient(135deg,#fff,#e6f2ff);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
 h1{font-size:17px;margin:0}p{color:#51688b;font-size:13px}input,button{font:inherit;border:1px solid #b7cdeb;background:white;color:#2157ae;padding:8px 10px;border-radius:4px}input{display:block;width:100%;margin:8px 0 12px}button{cursor:pointer}#go{background:#1f5ce1;color:white;border-color:#1f5ce1;flex:1}div{display:flex;gap:9px}output{display:block;color:#1f5cb7;font-size:13px;margin-top:11px;overflow-wrap:anywhere}
+input[type=checkbox]{display:inline-block;width:auto;margin:0 5px 0 0;vertical-align:middle;accent-color:#1659dc}
+.replay{display:block;margin:10px 0 14px}button:disabled{opacity:.65}
+.targets{margin-top:10px;gap:6px}select{min-width:0;flex:1;border-radius:5px;border:1px solid #b7cdeb;background:white;color:#172f51;padding:7px;font:inherit}
+#choose{font-size:13px}#result{display:block}#choose:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #195cdf;outline-offset:2px}
 </style></head>
-<body><h1>蒲瓜 · 弹幕转发</h1><p>先在控制台选择「网页转发 → 接收转发」，再在直播间标签页启用。刷新房间后需要重新启用。</p>
+<body><h1>蒲瓜 · 弹幕转发</h1><p>先在本地版复制转发码。可以在 B 站直播间直接转发，也可以从其他标签页选择已打开的直播间。</p>
+<div class="targets"><select id="roomTab" aria-label="选择要转发的房间"><option value="">当前标签页</option></select><button id="choose">选择直播间</button></div>
 <label>本机转发码<input type="password" id="key" autocomplete="off" maxlength="80" placeholder="从控制台复制"></label>
+<label class="replay"><input type="checkbox" id="history">同时转发当前列表里最近的 10 条弹幕</label>
 <div><button id="go">转发此房间</button><button id="stop">停止转发</button></div>
-<output id="result" aria-live="polite"></output><script src="popup.js"></script></body></html>
+<output id="result" aria-live="polite"></output><script src="rooms.js"></script><script src="popup.js"></script></body></html>

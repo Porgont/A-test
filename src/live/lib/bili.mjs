@@ -5,34 +5,59 @@ import {safeText} from '../public/core.mjs';
 const publicHost='https://api.live.bilibili.com/';
 const openHost='https://live-open.biliapi.com/v2/app/';
 const apiTimeout=9000;
-const jsonGet=async url=>{
-  const req=await fetch(publicHost+url,{headers:{'User-Agent':'HoshiLive/1.0 (local overlay)',Referer:'https://live.bilibili.com/'},
-    signal:AbortSignal.timeout(apiTimeout),redirect:'error'});
-  if(!req.ok)throw new Error('B 站接口暂不可用 ('+req.status+')');
+const jsonGet=async (url,signal)=>{
+  const timeout=AbortSignal.timeout(apiTimeout);
+  const req=await fetch(publicHost+url,{headers:{'User-Agent':'PuguaLive/1.0 (local overlay)',Referer:'https://live.bilibili.com/'},
+    signal:signal?AbortSignal.any([timeout,signal]):timeout,redirect:'error'});
+  if(!req.ok)throw Object.assign(new Error('B 站接口暂不可用 (HTTP '+req.status+')'),{status:req.status});
   const obj=await req.json();
-  if(obj.code!==0)throw new Error('B 站未返回数据 ('+obj.code+')，请核对房间号或改用网页转发');
+  if(obj.code!==0)throw Object.assign(new Error('B 站未提供公开数据 ('+obj.code+')'),{apiCode:obj.code});
   return obj.data;
 };
 
 export function roomNumber(input=''){
-  const m=String(input).trim().match(/^(?:https?:\/\/live\.bilibili\.com\/(?:blanc\/)?)?([1-9]\d{0,15})(?:[/?#].*)?$/i);
-  if(!m)throw new Error('请输入数字房间号或直播间链接');
+  const m=String(input).trim().match(/^(?:(?:https?:\/\/)?live\.bilibili\.com\/(?:(?:blanc|h5|room)\/)?)?([1-9]\d{0,15})(?:[/?#].*)?$/i);
+  if(!m)throw new Error('请输入数字房间号或 live.bilibili.com 的直播间链接');
   return m[1];
 }
-export async function getRoom(input){
+export async function getRoom(input,signal){
   const id=roomNumber(input);
-  const data=await jsonGet('room/v1/Room/room_init?id='+id);
+  const data=await jsonGet('room/v1/Room/room_init?id='+id,signal);
   if(!data?.room_id)throw new Error('房间号不存在');
-  return {id:String(data.room_id),live:data.live_status===1};
+  return {id:roomNumber(data.room_id),live:Number(data.live_status)===1};
 }
-export async function getRecent(room){
-  const data=await jsonGet('xlive/web-room/v1/dM/gethistory?roomid='+roomNumber(room));
-  if(!Array.isArray(data?.room))throw new Error('B 站近期弹幕格式已变化，可改用网页转发');
-  return data.room;
+export async function getRecent(room,signal){
+  const data=await jsonGet('xlive/web-room/v1/dM/gethistory?roomid='+roomNumber(room),signal);
+  if(!Array.isArray(data?.room)&&!Array.isArray(data?.admin))throw new Error('B 站近期弹幕格式已变化');
+  const rows=[...(Array.isArray(data.admin)?data.admin:[]),...(Array.isArray(data.room)?data.room:[])];
+  return rows.filter(r=>r&&typeof r==='object').sort((a,b)=>String(a.timeline||'').localeCompare(String(b.timeline||'')));
 }
 export function historyMessage(row){
-  const user=row.nickname||row.uname||'观众',text=row.text||row.msg;
-  return {user,text,key:[row.uid,row.timeline,row.ts,row.rnd,user,text].join('|')};
+  const user=row.nickname||row.uname||'观众',text=row.text||row.msg||row.emoticon?.emoji;
+  const id=row.id_str||row.msg_id;
+  return {user,text,key:'recent:'+(id&&id!=='0'?id:[row.uid,row.timeline,row.ts,row.rnd,user,text].join('|'))};
+}
+
+// Only use the guest connection parameters supplied for this room. No credentials from the browser.
+export async function guestConnection(room,signal){
+  const id=roomNumber(room);
+  const data=await jsonGet('xlive/web-room/v1/index/getDanmuInfo?id='+id+'&type=0',signal);
+  const host=data?.host_list?.find?.(h=>typeof h?.host==='string'&&
+    /^(?:[a-z0-9-]+\.)+(?:bilibili\.com|biliapi\.com)$/i.test(h.host)&&
+    Number.isInteger(h.wss_port)&&h.wss_port>=1&&h.wss_port<=65535);
+  if(!host||typeof data.token!=='string'||!data.token)throw new Error('直播间没有提供公开实时连接');
+  const auth=JSON.stringify({uid:0,roomid:JSON.rawJSON(id),protover:3,platform:'web',type:2,key:data.token});
+  return {url:'wss://'+host.host+':'+host.wss_port+'/sub',auth};
+}
+export function publicMessage(event){
+  if(event?.cmd?.split?.(':')[0]!=='DANMU_MSG')return;
+  const meta=event.info?.[0],person=event.info?.[2],data=event.data;
+  const user=person?.[1]||data?.uname||data?.user_info?.uname||'观众';
+  const text=event.info?.[1]||data?.msg||data?.text;
+  if(typeof text!=='string'||!text.trim())return;
+  const id=meta?.[15]?.id_str||data?.msg_id||data?.id_str;
+  const key=id&&id!=='0'?id:((meta?.[4]||meta?.[5])?[person?.[0],user,meta[4],meta[5],text].join('|'):'');
+  return {user,text,key:key?'live:'+key:''};
 }
 
 export function sign(body,auth,nonce=randomUUID(),time=Math.floor(Date.now()/1000)) {
@@ -95,12 +120,14 @@ export function messageForScreen(row){
   const user=safeText(row.user,32).trim()||'观众',text=safeText(row.text,220).trim();
   return text?{user,text,type:['gift','sc','test'].includes(row.type)?row.type:'chat',id:randomUUID(),ts:Date.now()}:null;
 }
-const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:''});
+const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,source:''});
 export class Bili {
-  constructor(emit,onMessage,onClear){
+  constructor(emit,onMessage,onClear,openRoomPage=null){
     this.emit=emit;this.onMessage=onMessage;this.onClear=onClear;
+    this.openRoomPage=openRoomPage;
     this.info=empty();this.seq=0;this.seen=new Set();
     this.jobs=new Set();this.pending=Promise.resolve();this.socket=null;this.session=null;
+    this.received=0;this.historyCount=0;
     this.queue=[];this.flush=null;
   }
   change(data){
@@ -108,18 +135,22 @@ export class Bili {
     if(JSON.stringify(next)===JSON.stringify(this.info))return;
     this.info=next;this.emit(this.info);
   }
-  enqueue(row){
-    if(!row?.text)return;
-    if(row.key){
-      if(this.seen.has(row.key))return;
-      this.seen.add(row.key);
-      if(this.seen.size>800)this.seen.delete(this.seen.values().next().value);
-    }
+  enqueue(row,history=false){
+    if(!row?.text||row.key&&this.seen.has(row.key))return false;
     const item=messageForScreen(row);
-    if(item){
-      this.queue.push(item);if(this.queue.length>32)this.queue.shift();
-      this.flush??=setTimeout(()=>{this.flush=null;this.onMessage(this.queue.splice(0))},120);
-    }
+    if(!item)return false;
+    if(row.key)this.remember(row.key);
+    this.queue.push(item);if(this.queue.length>32)this.queue.shift();
+    this.flush??=setTimeout(()=>{
+      this.flush=null;this.onMessage(this.queue.splice(0));
+      this.change({received:this.received,historyCount:this.historyCount});
+    },120);
+    if(history)this.historyCount++;else this.received++;
+    return true;
+  }
+  remember(key){
+    this.seen.add(key);
+    if(this.seen.size>800)this.seen.delete(this.seen.values().next().value);
   }
   clear(){this.queue=[];clearTimeout(this.flush);this.flush=null;this.onClear()}
   later(fn,delay,seq=this.seq){
@@ -128,31 +159,41 @@ export class Bili {
   }
   async stop(){
     this.seq++;
+    this.pendingRead?.abort();this.pendingRead=null;
+    const stopPage=this.stopPage;this.stopPage=null;
+    this.received=0;this.historyCount=0;this.relayAlias=null;this.watching=false;
     for(const job of this.jobs)clearTimeout(job);
     this.jobs.clear();this.seen.clear();this.clear();
     const old=this.socket;this.socket=null;
     if(old){old.onclose=null;old.onerror=null;old.close()}
     const sess=this.session;this.session=null;
     this.change(empty());
+    if(stopPage)await stopPage();
     if(sess){
       await signed('end',sess.auth,{app_id:JSON.rawJSON(sess.auth.appId),game_id:sess.id})
         .catch(()=>this.change({state:'error',note:'本地已断开，平台结束请求未确认'}));
     }
   }
   switchTo(params,auth){
+    // Don't make Disconnect wait for a slow initial room lookup.
+    this.pendingRead?.abort();
     const run=async()=>{
       await this.stop();
       const {mode,room}=params;
       if(mode==='idle')return;
       try{
         if(mode==='relay'){
-          this.change({mode,room:room?roomNumber(room):'',state:'pending',note:'等待浏览器扩展连接…'});
+          this.change({mode,room:room?roomNumber(room):'',state:'pending',source:'relay',note:'接收已开启。请在直播间点击扩展，粘贴转发码并开始转发。'});
           return;
         }
-        if(mode==='public')return await this.poll(room,!!params.history,this.seq);
+        if(mode==='public'){
+          this.pendingRead=new AbortController();
+          return await this.poll(room,!!params.history,this.seq,this.pendingRead.signal,params.useRoomPage===true);
+        }
         if(mode==='open')return await this.open(auth,this.seq);
         throw new Error('请选择一种弹幕来源');
       }catch(err){
+        if(this.pendingRead?.signal.aborted)return;
         const msg=describe(err);
         await this.stop();
         this.change({state:'error',note:msg});
@@ -163,49 +204,202 @@ export class Bili {
     this.pending=job.catch(()=>{});
     return job;
   }
-  async poll(room,replay,seq){
+  async poll(room,replay,seq,signal,usePage=false,tries=0){
     const id=roomNumber(room);
+    const current=()=>this.seq===seq&&!signal.aborted;
     this.change({mode:'public',room:id,state:'pending',note:'正在解析房间号…'});
-    const info=await getRoom(id);
-    if(seq!==this.seq)return;
-    let first=true,errors=0;
+    let info;
+    try{info=await getRoom(id,signal)}
+    catch(error){
+      if(!current())return;
+      const unavailable=error instanceof TypeError||error.name==='TimeoutError'||error.status>=500;
+      const pageOnly=usePage&&this.openRoomPage&&(error.apiCode===-352||[403,412].includes(error.status));
+      if(!unavailable&&!pageOnly)throw error;
+      if(usePage&&this.openRoomPage)info={id,live:true};
+      else{
+        this.change({state:'retry',note:describe(error)+'，稍后自动重试。'});
+        this.later(()=>this.poll(id,replay,seq,signal,usePage,tries+1).catch(err=>{
+          if(current())this.change({state:'error',note:describe(err)});
+        }),Math.min(60000,5000*2**Math.min(tries,4)),seq);
+        return;
+      }
+    }
+    if(!current())return;
+    this.change({room:info.id,note:'正在连接直播间…'});
+    let first=true,errors=0,realtime=false,attempt=0,reason='',reading=false,scheduled;
+    let pageActive=false,pageStarted=false,pageReady=false;
+    const recentKeys=new Map();
+    const accept=(msg,origin,history=false)=>{
+      if(!msg?.text)return;
+      // Only match duplicates between different feeds during the handover.
+      const now=Date.now(),key=JSON.stringify([msg.user,msg.text]);
+      const last=recentKeys.get(key);
+      if(last&&last.origin!==origin&&now-last.ts<15000){
+        if(msg.key)this.remember(msg.key);
+        return;
+      }
+      if(this.enqueue(msg,history)){
+        recentKeys.set(key,{origin,ts:now});
+        if(recentKeys.size>250)recentKeys.delete(recentKeys.keys().next().value);
+      }
+    };
     const read=async()=>{
+      if(!current()||reading||pageActive||realtime&&!first)return;
+      reading=true;
       try{
-        const rows=await getRecent(info.id);
-        if(seq!==this.seq)return;
+        const rows=await getRecent(info.id,signal);
+        if(!current()||pageActive)return;
+        let available=0;
         for(const row of rows){
           const msg=historyMessage(row);
-          if(first&&!replay)this.seen.add(msg.key);
-          else this.enqueue(msg);
+          if(typeof msg.text!=='string'||!msg.text.trim())continue;
+          available++;
+          if(first&&!replay)this.remember(msg.key);
+          else accept(msg,'recent',first);
         }
         first=false;errors=0;
-        const note=rows.length?'正在轮询近期弹幕 · 每 5 秒':(info.live?'暂无公开弹幕，若持续为空请用网页转发':'房间暂无公开弹幕，正在轮询');
-        this.change({room:info.id,state:rows.length?'online':'waiting',note});
+        if(!realtime&&!this.stopPage){
+          const note=available?'每 5 秒检查一次近期弹幕，消息可能延迟。':
+            (info.live?'近期列表为空，仍在检查。直播间有新消息时可改用网页转发。':'房间暂未开播，正在等待公开消息。');
+          this.change({source:'history',state:available?'online':'waiting',note:reason+note});
+        }
       }catch(e){
-        if(seq!==this.seq)return;
+        if(!current())return;
         errors++;
-        this.change({state:'retry',note:describe(e)+'，稍后重试'});
+        if(!realtime&&!this.stopPage)this.change({source:'history',state:'retry',note:reason+describe(e)+'，稍后重试。'});
+      }finally{
+        reading=false;
+        if(current()&&!realtime&&!pageActive){
+          scheduled=setTimeout(()=>{this.jobs.delete(scheduled);void read()},Math.min(60000,5000*2**Math.min(errors,4)));
+          this.jobs.add(scheduled);
+        }
       }
-      this.later(read,Math.min(60000,5000*2**Math.min(errors,4)),seq);
     };
+    const startPage=()=>{
+      if(!usePage||pageStarted||!this.openRoomPage)return false;
+      pageStarted=true;
+      const onFailure=note=>{
+        if(!current())return;
+        const resume=pageActive;pageActive=false;
+        this.stopPage=null;
+        reason=note+'。';
+        this.change({source:'history',state:'waiting',note:reason+'正在检查近期弹幕，也可以改用网页转发。'});
+        if(resume)void read();
+      };
+      const onBatch=({rows,chatReady})=>{
+        if(!current())return;
+        if(rows.some(row=>!row.initial)){
+          pageActive=true;
+          clearTimeout(scheduled);this.jobs.delete(scheduled);
+        }
+        for(const row of rows)accept(row,'page',!!row.initial);
+        pageReady=chatReady||rows.length>0;
+        if(pageActive&&!pageReady){pageActive=false;void read()}
+        this.change({source:'page',state:pageActive?'online':'waiting',note:pageActive?'正在同步公开聊天列表。':
+          pageReady?'已找到聊天区，等待新弹幕。若仍收不到消息，可改用已登录的网页转发。':'正在用独立浏览器打开直播间，载入聊天区可能需要几十秒。'});
+      };
+      try{
+        this.change({source:'page',state:'pending',note:'实时接口暂不可用，正在启动独立浏览器。'});
+        this.stopPage=this.openRoomPage(info.id,{signal,history:replay,onBatch,onFailure});
+        return !!this.stopPage;
+      }catch{onFailure('独立浏览器无法启动');return false}
+    };
+    const fallback=(note,retry=true)=>{
+      if(!current())return;
+      const wasLive=realtime;
+      realtime=false;reason=note+' ';
+      if(startPage()){
+        if(wasLive)void read();
+        return;
+      }
+      if(wasLive||!reading){
+        this.change({source:'history',state:wasLive?'retry':this.info.state,note:reason+(wasLive?'已切回近期记录。':this.info.note.replace(/^实时连接[^。]*。\s*/,''))});
+      }
+      if(wasLive)void read();
+      if(retry)this.later(connect,Math.min(120000,10000*2**Math.min(attempt++,4)),seq);
+    };
+    const connect=async()=>{
+      let guest,ws;
+      try{
+        guest=await guestConnection(info.id,signal);
+        if(!current())return;
+        ws=this.socket=new WebSocket(guest.url);
+      }catch(e){
+        const denied=e.apiCode!==undefined;
+        fallback(denied?'实时连接不可用（'+e.apiCode+'）。':'实时连接暂不可用。',!denied);
+        return;
+      }
+      ws.binaryType='arraybuffer';
+      const valid=()=>current()&&this.socket===ws;
+      const end=(note,retry=true)=>{
+        if(!valid())return;
+        this.socket=null;ws.onclose=ws.onerror=null;ws.close();fallback(note,retry);
+      };
+      let last=Date.now();
+      const ping=()=>{
+        if(!valid())return;
+        if(Date.now()-last>50000||ws.readyState!==WebSocket.OPEN)return end('实时连接已中断。');
+        ws.send(pack(2));this.later(ping,20000,seq);
+      };
+      ws.onopen=()=>{if(valid())ws.send(pack(7,guest.auth))};
+      ws.onmessage=e=>{
+        if(!valid()||!(e.data instanceof ArrayBuffer))return;
+        for(const frame of unpack(Buffer.from(e.data))){
+          if(frame.op===8&&!realtime){
+            if(frame.body?.code!==0)return end('实时连接未获授权。',false);
+            realtime=true;attempt=0;reason='';last=Date.now();
+            clearTimeout(scheduled);this.jobs.delete(scheduled);
+            this.change({state:'online',source:'socket',note:'已接入实时弹幕，正在等待新消息。'});
+            ping();
+          }else if(realtime&&frame.op===3)last=Date.now();
+          else if(realtime&&frame.op===5){
+            const msg=publicMessage(frame.body);
+            if(msg){last=Date.now();accept(msg,'live');this.change({note:'正在接收直播间的实时弹幕。'})}
+          }
+        }
+      };
+      ws.onclose=ws.onerror=()=>end('实时连接已中断。');
+      this.later(()=>{if(!realtime)end('实时连接超时。')},12000,seq);
+    };
+    void connect();
     await read();
   }
-  relay({room,messages}){
-    if(this.info.mode!=='relay')throw new Error('请先在控制台选择网页转发');
+  async matchRelay(batch){
+    const expected=this.info.room,actual=roomNumber(batch.room);
+    if(!expected||expected===actual||this.info.mode!=='relay')return batch;
+    const seq=this.seq;
+    if(this.relayAlias!==actual){
+      const short=BigInt(actual)<BigInt(expected)?actual:expected,other=short===actual?expected:actual;
+      const info=await getRoom(short).catch(()=>null);
+      if(seq!==this.seq||this.info.room!==expected||info?.id!==other)throw new Error('房间号与控制台不一致。请核对房间号，或清空房间号后重新接收。');
+      this.relayAlias=actual;
+    }
+    return {...batch,room:expected};
+  }
+  relay({room,messages,chatReady}){
+    if(this.info.mode!=='relay')throw new Error('请先在本地控制台选择「网页转发」，点「接收并复制转发码」。');
     const id=roomNumber(room);
     if(this.info.room&&id!==this.info.room)throw new Error('房间号与控制台不一致');
     this.lastRelay=Date.now();
-    if(this.info.state!=='online'){
-      this.change({state:'online',room:id,note:'已连接直播间网页'});
+    if(!this.watching){
+      this.watching=true;
       const watch=()=>{
-        if(Date.now()-this.lastRelay>45000)this.change({state:'waiting',note:'网页转发已暂停，请检查直播间标签页'});
-        else this.later(watch,15000);
+        if(Date.now()-this.lastRelay>45000){
+          this.watching=false;
+          this.change({state:'waiting',note:'网页转发已暂停，请检查直播间标签页或重新启用扩展'});
+        }else this.later(watch,15000);
       };
       this.later(watch,15000);
     }
+    let accepted=0;
     if(Array.isArray(messages))for(const item of messages.slice(-32)){
-      if(item)this.enqueue({user:item.user,text:item.text,key:safeText(item.key,100)});
+      if(item&&this.enqueue({user:item.user,text:item.text,key:safeText(item.key,100)},item.initial===true))accepted++;
     }
+    const missing=chatReady===false&&!accepted;
+    const note=missing?'扩展已连接，尚未识别聊天区。请展开聊天列表，确认网页上能看到弹幕。':
+      this.received?'正在接收直播间网页上的弹幕。':this.historyCount?'已导入近期弹幕，等待新消息。':'已连接直播间网页，等待新弹幕。';
+    this.change({state:missing?'waiting':'online',room:id,note});
+    return accepted;
   }
   async open(auth,seq){
     if(!auth?.key||!auth?.secret||!auth?.code||!/^[1-9]\d{0,18}$/.test(auth.appId))throw new Error('需要直播开放平台的项目 ID、开发密钥和主播身份码');
@@ -273,6 +467,7 @@ export class Bili {
 }
 function describe(err) {
   if(err.name==='TimeoutError')return '连接 B 站超时';
+  if(['ENOTFOUND','EAI_AGAIN'].includes(err.cause?.code))return '无法解析 B 站地址，请检查本机网络和 DNS';
   if(err instanceof TypeError)return '连接 B 站失败，请检查网络';
   return safeText(err.message,150)||'直播连接失败';
 }

@@ -6,10 +6,11 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,randomInt,createHash,timingSafeEqual} from 'node:crypto';
 import {Connector} from './lib/connector.mjs';
-import {DeviceHub} from './lib/device.mjs';
+import {DeviceHub,chatBatch} from './lib/device.mjs';
 import {normalize,setPortrait,mediaId,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen} from './lib/bili.mjs';
+import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
 const port=Number(process.env.PORT||17860);
@@ -69,7 +70,8 @@ function send(event,value,onlyAdmin=false) {
   for(const peer of peers)if(!onlyAdmin||peer.admin)dispatch(peer.res,event,value);
 }
 const music=new Music(m=>send('music',m));
-const bili=new Bili(info=>send('bili',info,true),updateChat,()=>updateChat([]));
+const allowRoomBrowser=!external&&hasRoomBrowser();
+const bili=new Bili(info=>send('bili',info,true),updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null);
 const shared={keys,save:()=>store(serverKeys,keys),notify:info=>send('device',info,true)};
 const hub=external?new DeviceHub({...shared,music,bili}):null;
 const connector=external?null:new Connector(shared);
@@ -181,14 +183,27 @@ async function route(req,res){
   if(p==='/api/shutdown'&&local&&post&&!origin&&equal(req.headers['x-hoshi-stop'],keys.stop)){
     json(res,{ok:true});setImmediate(shutdown);return;
   }
-  if(p==='/api/relay'&&local&&post){
+  if(p==='/api/relay'&&local&&(post||req.method==='OPTIONS')){
     if(origin&&!/^chrome-extension:\/\/[a-p]{32}$/.test(origin))throw fail('仅限本机扩展',403);
+    if(origin){
+      res.setHeader('Access-Control-Allow-Origin',origin);
+      res.setHeader('Vary','Origin');
+    }
+    if(!post){
+      if(!origin||req.headers['access-control-request-method']!=='POST')throw fail('仅限本机扩展',403);
+      res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type, X-Hoshi-Bridge'});
+      return res.end();
+    }
     if(!equal(req.headers['x-hoshi-bridge'],keys.relay))throw fail('转发密钥不匹配',403);
     throttle('relay',300);
-    const batch=await readJSON(req);
-    if(connector.active&&keys.connector?.permissions.relay)await connector.forward(batch);
-    else bili.relay(batch);
-    return json(res,{ok:true});
+    const body=await readJSON(req),batch=chatBatch(body);
+    if(connector.active&&keys.connector?.permissions.relay){
+      await connector.forward(batch);
+      return json(res,{ok:true});
+    }
+    const checked=body.bridgeVersion===2?await bili.matchRelay(batch):batch;
+    const accepted=bili.relay({...checked,chatReady:body.chatReady});
+    return json(res,{ok:true,accepted,note:bili.info.note});
   }
   if(origin&&origin!==base)throw fail('请求来源无效',403);
   if(post&&req.headers['sec-fetch-site']==='cross-site')throw fail('请从控制台操作',403);
@@ -255,7 +270,7 @@ async function route(req,res){
     const lan=external||(!local?base:(listen==='127.0.0.1'?'':localAddresses().map(ip=>'http://'+ip+':'+port)[0]||''));
     const target=local?localUrl:lan+prefix;
     return json(res,{local,portable:portable&&local,publicMode:!!external,portrait,device:hub?.summary()??(local?connector.summary():null),
-      lan:external||!lan?'':lan+prefix,pin:local?pin:'',relay:local?keys.relay:'',port,hasCredentials:!!(process.env.BILI_APP_ID&&process.env.BILI_ACCESS_SECRET&&process.env.BILI_ACCESS_KEY),
+      lan:external||!lan?'':lan+prefix,pin:local?pin:'',relay:local?keys.relay:'',port,hasCredentials:!!(process.env.BILI_APP_ID&&process.env.BILI_ACCESS_SECRET&&process.env.BILI_ACCESS_KEY),roomBrowser:local&&allowRoomBrowser,
       url:target+'/overlay?key='+keys.reader,
       lanUrl:lan?lan+prefix+'/overlay?key='+keys.reader:'',viewers:[...peers].filter(c=>!c.admin).length});
   }
@@ -281,7 +296,7 @@ async function route(req,res){
       if(body.mode==='relay'&&external)hub.require('relay');
       if(body.mode==='relay'&&connector?.active&&keys.connector?.permissions.relay)
         throw fail('已选择将网页弹幕转发至远程服务，请先停止远程连接。');
-      await bili.switchTo(body,credentials(body));
+      await bili.switchTo({...body,useRoomPage:local&&allowRoomBrowser&&body.useRoomPage===true},credentials(body));
       break;
     case '/api/chat/clear':bili.clear();break;
     case '/api/chat/send':{

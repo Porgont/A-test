@@ -18,8 +18,8 @@ import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 export const appFiles=[
   'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
-  ...['bili','music','device','connector'].map(f=>'lib/'+f+'.mjs'),
-  ...['popup.html','manifest.json','popup.js','worker.js','watch.js'].map(f=>'browser-bridge/'+f),
+  ...['bili','room-page','music','device','connector'].map(f=>'lib/'+f+'.mjs'),
+  ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
   ...['bili','core','music','service','device','layers'].map(f=>'test/'+f+'.test.mjs')

@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,createHmac} from 'node:crypto';
 import {deflateSync,brotliCompressSync} from 'node:zlib';
-import {Bili,fromEvent,roomNumber,sign,pack,unpack,historyMessage} from '../lib/bili.mjs';
+import {Bili,fromEvent,roomNumber,sign,pack,unpack,historyMessage,publicMessage,guestConnection,getRecent} from '../lib/bili.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 
 test('only numeric room ids or Bilibili live URLs are accepted',()=>{
   assert.equal(roomNumber('1234'),'1234');assert.equal(roomNumber('https://live.bilibili.com/456?share=foo'),'456');
   assert.equal(roomNumber('https://live.bilibili.com/blanc/9876'),'9876');
+  assert.equal(roomNumber('live.bilibili.com/9876?spm_id_from=test'),'9876');
+  assert.equal(roomNumber('https://live.bilibili.com/h5/1234/'),'1234');
+  assert.equal(roomNumber('https://live.bilibili.com/room/1234/'),'1234');
+  assert.throws(()=>roomNumber('https://live.bilibili.com.invalid/456'));
   for(const input of ['','-3','https://example.com/333','abc','0'])assert.throws(()=>roomNumber(input));
 });
 test('signature matches canonical headers, content digest and SHA256',()=>{
@@ -66,4 +70,154 @@ test('open-platform start, WSS auth, chat, session cleanup and int64 app_id seri
   assert.equal(received[0].text,'收到');await service.stop();
   assert.equal(socket.closed,true);assert.deepEqual(requests.map(r=>r[0]),['start','end']);
   assert.equal(service.jobs.size,0);
+
+test('public live chat authenticates before showing messages and keeps the two counts separate',async t=>{
+  const delivered=[],server=new Bili(()=>{},rows=>delivered.push(...rows),()=>{});
+  let ws;
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(new URL(url).origin,'https://api.live.bilibili.com');
+    return Response.json({code:0,data:url.includes('room_init')?{room_id:4321,live_status:1}:
+      url.includes('getDanmuInfo')?{host_list:[{host:'example.org',wss_port:443},{host:'example.chat.bilibili.com',wss_port:443}],token:'guest'}:
+      {admin:[{nickname:'admin',text:'history',timeline:'2024-01-10'}],room:[{nickname:'admin',text:'history',timeline:'2024-01-10'}]}});
+  });
+  const old=globalThis.WebSocket;
+  globalThis.WebSocket=class {
+    static OPEN=1;
+    constructor(url){ws=this;this.url=url;this.readyState=1;this.frames=[]}
+    send(b){this.frames.push(b)}
+    close(){this.closed=true}
+    sendToClient(op,body){
+      const bytes=pack(op,JSON.stringify(body));
+      this.onmessage({data:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)});
+    }
+  };
+  t.after(async()=>{await server.stop();globalThis.WebSocket=old});
+  await server.switchTo({mode:'public',room:'123',history:true});
+  await delay(0);
+  assert.equal(ws.url,'wss://example.chat.bilibili.com:443/sub');
+  ws.onopen();assert.equal(ws.frames[0].readUInt32BE(8),7);
+  const auth=JSON.parse(ws.frames[0].subarray(16));assert.equal(auth.roomid,4321);assert.equal(auth.uid,0);
+  const event={cmd:'DANMU_MSG:4:0:2:2:2:0',info:[[0,0,0,0,10,170],'new',[31,'person']]};
+  ws.sendToClient(5,event);assert.equal(server.received,0);
+  ws.sendToClient(8,{code:0});
+  assert.equal(server.info.source,'socket');assert.equal(ws.frames[1].readUInt32BE(8),2);
+  ws.sendToClient(5,event);ws.sendToClient(5,event);ws.sendToClient(5,{cmd:'WELCOME'});
+  await delay(180);
+  assert.deepEqual(delivered.map(r=>r.text),['history','new']);
+  assert.equal(server.info.historyCount,1);assert.equal(server.info.received,1);
+  assert.ok(!JSON.stringify(server.info).includes('guest'));
+  ws.onclose();await delay(10);assert.equal(server.info.source,'history');
+  await server.stop();assert.ok(ws.closed);assert.equal(server.jobs.size,0);
+  ws.sendToClient(5,event);assert.equal(server.queue.length,0);
+});
+
+test('guest connection requires a platform-supplied token and a trusted live host',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({code:0,data:{host_list:[{host:'server.bilibili.com.invalid',wss_port:443}],token:'guest'}}));
+  await assert.rejects(guestConnection('12'),/没有提供/);
+  assert.equal(publicMessage({cmd:'DANMU_MSG',data:{msg:'hello'}}).user,'观众');
+  assert.equal(publicMessage({cmd:'OTHER',data:{msg:'hello'}}),undefined);
+});
+
+test('placeholder IDs cannot suppress later messages',()=>{
+  const row={nickname:'A',id_str:'0'};
+  assert.notEqual(historyMessage({...row,text:'one'}).key,historyMessage({...row,text:'two'}).key);
+  assert.equal(publicMessage({cmd:'DANMU_MSG',data:{msg:'a',msg_id:'0'}}).key,'');
+});
+
+test('an empty public feed stays waiting, then recovers without treating old chat as new',async t=>{
+  const server=new Bili(()=>{},()=>{},()=>{});let rows=[];
+  t.after(()=>server.stop());
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('getDanmuInfo')?{code:-352}:
+    {code:0,data:url.includes('room_init')?{room_id:10,live_status:1}:{room:[],admin:rows}}));
+  t.mock.timers.enable({apis:['setTimeout']});
+  await server.switchTo({mode:'public',room:'10',history:false});
+  await delay(0);
+  assert.equal(server.info.state,'waiting');assert.match(server.info.note,/-352/);
+  rows=[{nickname:'user',text:'now',uid:1,timeline:'2025'}];
+  t.mock.timers.tick(5000);await delay(0);t.mock.timers.tick(121);
+  assert.equal(server.info.received,1);assert.equal(server.info.historyCount,0);
+  t.mock.timers.tick(5000);await delay(0);assert.equal(server.received,1);
+  assert.equal((await getRecent('10')).length,1);
+});
+
+test('guest browser fallback is optional and only the current room can submit rows',async t=>{
+  let reader,closed=0,opened=0;
+  const received=[],server=new Bili(()=>{},rows=>received.push(...rows),()=>{},(room,opts)=>{
+    assert.equal(room,'1234567');reader=opts;opened++;
+    return ()=>{closed++};
+  });
+  t.after(()=>server.stop());
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('getDanmuInfo')?{code:-352}:
+    {code:0,data:url.includes('room_init')?{room_id:1234567,live_status:1}:{room:[],admin:[]}}));
+  await server.switchTo({mode:'public',room:'123',useRoomPage:false});
+  await delay(0);
+  assert.equal(opened,0);
+  await server.switchTo({mode:'public',room:'123',history:false,useRoomPage:true});
+  await delay(0);
+  assert.equal(opened,1);assert.equal(reader.history,false);
+  reader.onBatch({chatReady:true,rows:[]});
+  assert.equal(server.info.state,'waiting');assert.equal(server.info.source,'page');
+  const first={user:'A',text:'第一条',key:'a'},second={user:'B',text:'第二条',key:'b'};
+  reader.onBatch({chatReady:true,rows:[first]});
+  reader.onBatch({chatReady:true,rows:[first,second]});
+  await delay(160);
+  assert.deepEqual(received.map(row=>row.text),['第一条','第二条']);
+  assert.equal(server.info.received,2);assert.equal(server.info.historyCount,0);assert.equal(server.info.state,'online');
+  await server.switchTo({mode:'relay'});
+  assert.equal(closed,1);assert.equal(reader.signal.aborted,true);
+  reader.onBatch({chatReady:true,rows:[second]});reader.onFailure('已关闭');
+  assert.equal(server.info.mode,'relay');assert.equal(server.queue.length,0);assert.equal(server.jobs.size,0);
+});
+
+test('a denied room lookup can use the public page, and a closed page returns to recent messages',async t=>{
+  let reader,rows=[];
+  const server=new Bili(()=>{},()=>{},()=>{},(room,opts)=>{
+    assert.equal(room,'42');reader=opts;return ()=>{};
+  });
+  t.after(()=>server.stop());
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('gethistory')?
+    {code:0,data:{room:rows}}:{code:-352}));
+  await assert.rejects(server.switchTo({mode:'public',room:'42'}),/-352/);
+  assert.equal(reader,undefined);
+  await server.switchTo({mode:'public',room:'42',history:true,useRoomPage:true});
+  await delay(0);
+  reader.onBatch({chatReady:true,rows:[{user:'A',text:'old',key:'a',initial:true}]});
+  assert.equal(server.historyCount,1);assert.equal(server.info.state,'waiting');
+  reader.onBatch({chatReady:true,rows:[{user:'A',text:'new',key:'b'}]});
+  assert.equal(server.info.state,'online');assert.equal(server.received,1);
+  rows=[{nickname:'A',text:'new',timeline:'1'},{nickname:'A',text:'next',timeline:'2'}];
+  reader.onFailure('浏览器已关闭');
+  await delay(160);
+  assert.equal(server.info.source,'history');assert.equal(server.info.received,2);
+});
+
+test('switching sources aborts slow public lookup and does not leak stale results',async t=>{
+  const server=new Bili(()=>{},()=>{},()=>{});let pending;
+  t.after(()=>server.stop());
+  t.mock.method(globalThis,'fetch',(_,options)=>new Promise((_,reject)=>{
+    pending=options.signal;pending.addEventListener('abort',()=>reject(pending.reason),{once:true});
+  }));
+  const start=server.switchTo({mode:'public',room:'1'});
+  await delay(0);
+  await server.switchTo({mode:'relay'});await start;
+  assert.equal(pending.aborted,true);assert.equal(server.info.mode,'relay');assert.equal(server.jobs.size,0);
+});
+
+test('relay can bind a verified room alias, reports missing panels and ignores retried rows',async t=>{
+  const received=[],server=new Bili(()=>{},rows=>received.push(...rows),()=>{});
+  t.after(()=>server.stop());
+  t.mock.method(globalThis,'fetch',async url=>Response.json({code:0,data:{room_id:url.endsWith('=123')?1234567:9999}}));
+  await server.switchTo({mode:'relay',room:'1234567'});
+  await assert.rejects(server.matchRelay({room:'345'}),/不一致/);
+  const batch=await server.matchRelay({room:'123',messages:[],chatReady:false});
+  assert.equal(batch.room,'1234567');assert.equal(server.relay(batch),0);assert.equal(server.info.state,'waiting');
+  batch.chatReady=true;batch.messages.push({key:'one',user:'观众',text:'hi'});
+  assert.equal(server.relay(batch),1);assert.equal(server.relay(batch),0);await delay(160);
+  assert.equal(received.length,1);assert.equal(server.info.received,1);
+  await server.switchTo({mode:'relay'});assert.equal(server.info.received,0);
+  server.relay({room:'4567',messages:[],chatReady:true});assert.equal(server.info.room,'4567');assert.ok(server.watching);
+  server.relay({room:'4567',messages:[{key:'h',user:'观众',text:'上一条',initial:true}]});
+  await delay(160);assert.equal(server.info.historyCount,1);assert.equal(server.info.received,0);
+  assert.throws(()=>server.relay({room:'11',messages:[]}),/不一致/);
+});
 });

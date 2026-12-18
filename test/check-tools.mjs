@@ -28,6 +28,11 @@ test("首页主卡和底排默认顺序",()=>{
   assert.deepEqual(ids,["calculator","live","ysm","image","video","qrcode","convert","uuid","pack","manifest"]);
   assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,5);
 });
+test("YSM 首页与全部工具共用三色立方体",()=>{
+  const links=[...html.index.matchAll(/<a\b[^>]*href="https:\/\/asu\.pugua\.net\/Asu\/YSM-Tools\/"[^>]*>([\s\S]*?)<\/a>/g)];
+  assert.equal(links.length,2);
+  for(const [,contents] of links)for(const tone of ['#65b3ff','#2886ea','#1260c8'])assert(contents.includes('fill="'+tone+'"'));
+});
 for(const key of Object.keys(tiles)){
   test(key+" 工具入口",()=>{
     const cards=[...html[key].matchAll(/<a class="pick[^"]*" href="([^"]+)"/g)].map(m=>m[1]);
