@@ -4,7 +4,6 @@
   if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
   var shell = document.querySelector(".site");
   if (!shell) return;
-  var root = document.documentElement;
   var reduced = matchMedia("(prefers-reduced-motion: reduce)");
   var ease = "cubic-bezier(.2,.8,.2,1)";
   var active = new Map();
@@ -22,7 +21,6 @@
   function stop(){
     active.forEach(function(a){a.cancel();});
     active.clear();
-    if (change) change.skipTransition();
   }
   if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
   window.addEventListener("pagehide",stop);
@@ -72,51 +70,14 @@
   window.addEventListener("pagereveal",captureNav);
 
   var appearance = document.getElementById("appearance");
-  var change;
-  if (appearance) {
-    var trigger = appearance.querySelector("summary");
-    var menu = document.getElementById("skins");
-    function closeMenu(focus){
-      appearance.open = false;
-      if (focus) trigger.focus({preventScroll:true});
-    }
-    document.addEventListener("keydown",function(e){
-      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
-    });
-    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
-    document.addEventListener("click",dismiss);
-    document.addEventListener("focusin",dismiss);
-    window.addEventListener("pagehide",function(){closeMenu(false);});
-    menu.addEventListener("click",function(e){
-      if (!e.target.closest("button")) return;
-      closeMenu(true);
-    });
-    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
-    var redispatch = false;
-    menu.addEventListener("click",function(e){
-      var button = e.target.closest("[data-skin-set]");
-      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
-      e.stopPropagation();
-      if (change) change.skipTransition();
-      var r = trigger.getBoundingClientRect();
-      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
-      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
-      root.classList.add("switching-skin");
-      closeMenu(true);
-      var transition = document.startViewTransition(function(){
-        redispatch = true;
-        try{ button.click(); }finally{ redispatch=false; }
-      });
-      change=transition;
-      transition.finished.finally(function(){
-        if(change!==transition) return;
-        root.classList.remove("switching-skin");
-        root.style.removeProperty("--wipe-x");
-        root.style.removeProperty("--wipe-y");
-        change=null;
-      });
-    },true);
-  }
+  // 配色即时生效，只为图标做动效，避免全页快照阻塞下一次点击。
+  if (appearance) appearance.addEventListener("click",function(){
+    play(appearance.querySelector("svg"),[
+      {transform:"rotate(-45deg) scale(.72)"},
+      {transform:"rotate(6deg) scale(1.08)",offset:.68},
+      {transform:"rotate(0deg) scale(1)"}
+    ],320);
+  });
 
   // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
   var changing = new WeakMap();

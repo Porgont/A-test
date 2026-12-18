@@ -77,8 +77,9 @@ check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >=
 check("lang 与默认冰蓝皮肤",
   page.indexOf('<html lang="zh-CN" data-skin="light">') >= 0 && ui.indexOf('|| "light"') >= 0);
 check("深浅配色变量",["light","dark"].every(s=>page.includes(':root[data-skin="'+s+'"]')));
-check("只有两个选项，冰蓝浅色默认选中",
-  (page.match(/<button data-skin-set=/g)||[]).length===2&&page.includes('data-skin-set="light" class="on"'));
+check("默认冰蓝浅色，单按钮切换深浅色",
+  page.includes('data-skin="light"')&&page.includes('SKINS = ["light", "dark"]')&&
+  (page.match(/id="appearance"/g)||[]).length===1&&!page.includes('data-skin-set='));
 check("冰蓝皮肤使用浅底及蓝色选中态",
   /:root\[data-skin="light"\]\{[^}]*--bg:#eaf2ff/.test(page) &&
   /:root\[data-skin="light"\]\{[^}]*--chip-on-bg:#1859df/.test(page));

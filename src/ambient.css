@@ -10,6 +10,22 @@
   --sky-pool:#1453a083;--sky-east:#147d9c70;--sky-glint:#5889eb18;
 }
 :root[data-edition=browser] .ambient{background:var(--sky-base)}
+/* 只给网站面板和吸顶栏加轻磨砂。弹窗、输入控件和直播输出沿用各自的底色。 */
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-skin],:root[data-edition=browser]{
+    --surface-blur:blur(4px) saturate(110%);--bar-blur:blur(9px) saturate(116%);
+    --sheet:linear-gradient(125deg,#ffffff83,#ffffff42);--bar:#f7fbff9e;
+  }
+  :root[data-skin=dark],:root[data-edition=browser][data-theme=dark]{
+    --sheet:linear-gradient(125deg,#1a395f78,#0a1b3585);--bar:#0c203cb3;
+  }
+  :root[data-edition=browser] .glass:not(dialog){
+    background:var(--sheet);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+  }
+  :root[data-edition=browser] .mast{
+    background:var(--bar);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  }
+}
 :root[data-skin] body::before,:root[data-skin] body::after,
 :root[data-edition=browser] .ambient::before,:root[data-edition=browser] .ambient::after{
   content:"";position:fixed;inset:-12%;pointer-events:none;z-index:0;opacity:1;filter:none;

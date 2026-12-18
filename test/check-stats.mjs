@@ -38,8 +38,9 @@ catch (e) { check("页面脚本 new Function 可编译", false, e.message); }
 /* ---------- 外观 ---------- */
 check("声明 zh-CN 与默认冰蓝皮肤", page.indexOf('<html lang="zh-CN" data-skin="light">') >= 0);
 check("深浅配色变量",["light","dark"].every(s=>page.includes(':root[data-skin="'+s+'"]')));
-check("只有两个选项，冰蓝浅色默认选中",
-  (page.match(/<button data-skin-set=/g)||[]).length===2&&page.includes('data-skin-set="light" class="on"'));
+check("默认冰蓝浅色，单按钮切换深浅色",
+  page.includes('data-skin="light"')&&page.includes('SKINS = ["light", "dark"]')&&
+  (page.match(/id="appearance"/g)||[]).length===1&&!page.includes('data-skin-set='));
 check("皮肤存 localStorage 键 la-skin-v3", ui.indexOf('localStorage.setItem("la-skin-v3", s)') >= 0 &&
   ui.indexOf('localStorage.getItem("la-skin-v3")') >= 0);
 check("Q 参数可指定皮肤并回落到 light", ui.indexOf('new URLSearchParams(location.search).get("skin")') >= 0 && ui.indexOf('|| "light"') >= 0);

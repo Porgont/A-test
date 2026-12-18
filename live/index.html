@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.8" data-zip-bytes="42876616" data-zip-hash="af690b8a75626ce6ab94a42df29b2dae875af67df6beb7f7d5aa8d9585b90821">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.9" data-zip-bytes="42876616" data-zip-hash="fdd5d6afb8123432357aeacd6799a7f299673399620e7b079060818783bc31da">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -976,6 +976,22 @@ body.preview-only{background:transparent}
   --sky-pool:#1453a083;--sky-east:#147d9c70;--sky-glint:#5889eb18;
 }
 :root[data-edition=browser] .ambient{background:var(--sky-base)}
+/* 只给网站面板和吸顶栏加轻磨砂。弹窗、输入控件和直播输出沿用各自的底色。 */
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-skin],:root[data-edition=browser]{
+    --surface-blur:blur(4px) saturate(110%);--bar-blur:blur(9px) saturate(116%);
+    --sheet:linear-gradient(125deg,#ffffff83,#ffffff42);--bar:#f7fbff9e;
+  }
+  :root[data-skin=dark],:root[data-edition=browser][data-theme=dark]{
+    --sheet:linear-gradient(125deg,#1a395f78,#0a1b3585);--bar:#0c203cb3;
+  }
+  :root[data-edition=browser] .glass:not(dialog){
+    background:var(--sheet);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+  }
+  :root[data-edition=browser] .mast{
+    background:var(--bar);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  }
+}
 :root[data-skin] body::before,:root[data-skin] body::after,
 :root[data-edition=browser] .ambient::before,:root[data-edition=browser] .ambient::after{
   content:"";position:fixed;inset:-12%;pointer-events:none;z-index:0;opacity:1;filter:none;
@@ -1011,12 +1027,12 @@ body.preview-only{background:transparent}
 :root[data-edition=browser]{--radius:16px;--control-radius:8px;--corner:8px}
 :root[data-corners=square]{--radius:0px;--control-radius:0px;--corner:0px}
 .site .view-options{display:flex;align-items:center;gap:4px}
-.site .masthead :is(.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
   display:grid;place-items:center;width:36px;min-width:36px;height:38px;margin:0;padding:0;
   color:inherit;background:none;border:0;box-shadow:none;cursor:pointer;
-  border-radius:var(--control-radius);touch-action:manipulation;
+  border-radius:var(--control-radius);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
-.site .masthead :is(.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .mast-actions :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px;color:var(--sub,#436390)}
 :root[data-edition=browser] .glass{border-radius:var(--radius)}
 :root[data-edition=browser] :is(.scene,.inner-tabs,.inner-tabs button,.status-box,.playbox,.background-tile,.edition-note,.layer-row,.tool,.preset,.edition-name){border-radius:var(--control-radius)}
@@ -1024,28 +1040,25 @@ body.preview-only{background:transparent}
 :root[data-edition=browser] .copy-group .btn{border-radius:0}
 @media(prefers-reduced-motion:no-preference){
   :is(.corner-toggle,.wallpaper-toggle) rect{transition:rx .25s ease}
-  :is(.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
-  :is(.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
   .site :is(.masthead,.card,.panel,.pick,.logo),.mast-actions :is(.corner-toggle,.wallpaper-toggle){transition-property:background-color,border-color,box-shadow,border-radius,transform;transition-duration:.25s}
 }
 @media(max-width:1260px){
   .site .masthead{column-gap:9px}
   .site .view-options{gap:3px}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
 }
 @media(max-width:485px){
-  .site .masthead .appearance #skinName,.site .masthead .appearance summary::after{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{gap:0;min-width:32px;justify-content:center}
   .site .masthead .view-options{gap:1px}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
 }
 @media(max-width:500px){
   .mast-actions :is(.corner-toggle,.wallpaper-toggle){min-width:30px;width:30px}
 }
 /* 照片模式停用底层动效。图片只铺在视口底层，页面和编辑器保持同一套遮罩。 */
-:root[data-wallpaper=custom]{--veil:#edf5ff4d}
-:root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){--veil:#050f2482}
+:root[data-wallpaper=custom]{--veil:#edf5ff14}
+:root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){--veil:#050f242e}
 :root[data-skin][data-wallpaper=custom] body::before,
 :root[data-edition=browser][data-wallpaper=custom] .ambient::before{
   inset:0;animation:none;transform:none;background:var(--user-wallpaper,none) center/cover no-repeat,var(--sky-base);
@@ -1054,10 +1067,33 @@ body.preview-only{background:transparent}
 :root[data-edition=browser][data-wallpaper=custom] .ambient::after{
   animation:none;inset:0;opacity:1;transform:none;background:var(--veil);
 }
-:root[data-skin=light][data-wallpaper=custom]{
-  --sheet:linear-gradient(130deg,#ffffffeb,#f7fbffce);--bar:#f6fbffec;--menu:#f6fbfffa;
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-wallpaper=custom]:is([data-skin],[data-edition=browser]){
+    --surface-blur:blur(3px) saturate(106%);
+    --sheet:linear-gradient(135deg,#ffffffaa,#f7fbff92);--bar:#f6fbffbd;
+    --muted:#1d3654;--fg-dim:var(--muted);--ink:#093c97;--sub:#233c5b;
+  }
+  :root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){
+    --sheet:linear-gradient(135deg,#0b203cb3,#07162ba6);--bar:#0b1b35c4;
+    --muted:#dcecff;--fg-dim:var(--muted);--ink:#bfe4ff;--sub:#dcecff;
+  }
+  /* 自选照片也能从蓝色主卡透出，标题所在的下方加深一点。 */
+  @media screen and (prefers-reduced-transparency:no-preference){
+    :root[data-wallpaper=custom][data-skin] .site :is(.main-tools,.picks)>.pick:first-child{
+      background:linear-gradient(165deg,#123cb4c7,#1553c9a3 52%,#0a3095eb 95%);
+    }
+    :root[data-wallpaper=custom][data-skin=dark] .site :is(.main-tools,.picks)>.pick:first-child{
+      background:linear-gradient(165deg,#0c2966d1,#103f92ad 52%,#091e56ed 95%);
+    }
+    :root[data-wallpaper=custom][data-skin=light] .site .picks .pick:nth-child(2){background:var(--sheet)}
+  }
 }
-:root[data-skin=dark][data-wallpaper=custom]{--sheet:linear-gradient(130deg,#10294ae8,#0a1a32de);--bar:#0c1d37ef;--menu:#10213ffa}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active),print{
+  :root[data-skin],:root[data-edition=browser]{
+    --sheet:var(--bg,var(--base,#f6faff))!important;--bar:var(--sheet)!important;
+    --surface-blur:none!important;--bar-blur:none!important;
+  }
+}
 .site .site-footer{display:contents}
 :root[data-wallpaper=custom] .site :is(.site-footer,.sort-note){
   background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius);color:var(--fg);
@@ -1125,10 +1161,6 @@ html:has(#ice-background[open]){overflow:hidden}
   .site .masthead{column-gap:6px;padding-inline:11px}
   .site .masthead .catalog>summary{padding-inline:6px}
   .site .masthead .view-options{gap:1px}
-  .site .masthead .appearance #skinName{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{min-width:30px;justify-content:center}
-  .site .masthead .appearance summary::after{display:none}
 }
 @media(max-width:540px){
   .site .masthead .catalog>summary span{display:none}
@@ -1144,7 +1176,7 @@ html:has(#ice-background[open]){overflow:hidden}
 @media(max-width:360px){
   .site .masthead .site-brand h1{font-size:13px}
   .site .masthead .view-options{gap:0}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle),.site .masthead .appearance summary{width:29px;min-width:29px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:29px;min-width:29px}
 }
 @media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition=browser] .bar{gap:19px}}
 @media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition=browser] .bar{gap:10px}}

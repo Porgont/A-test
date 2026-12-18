@@ -63,8 +63,8 @@ for (const op of chipOps) {
 }
 check("未知运算兜底", ui.indexOf("未知运算") >= 0);
 
-const skins = [...html.matchAll(/data-skin-set="([a-z]+)"/g)].map((m) => m[1]);
-check("浅色与深色", skins.join(",")==="light,dark", skins.join(","));
+const skins = JSON.parse(ui.match(/var SKINS = (\[[^\]]+\])/)[1]);
+check("单图标切换浅色与深色", skins.join(",")==="light,dark" && html.includes('id="appearance"') && !html.includes('data-skin-set='));
 check("矩阵页外观重绘",ui.includes("repaintForMode(){geoDraw();}"));
 check("矩阵页边角设置",ui.includes("conium.corners.v1"));
 for (const s of ["light","dark"]) {

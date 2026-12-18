@@ -38,8 +38,8 @@ for (const p of PAGES) {
   check("Calc 命名空间", page.indexOf("var Calc = {") >= 0);
 
   check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);
-  check("冰蓝浅色与深色",page.includes('data-skin="light"')&&["light","dark"].every(s=>page.includes('data-skin-set="'+s+'"'))&&
-    (page.match(/<button data-skin-set=/g)||[]).length===2&&ui.includes('|| "light"'));
+  check("冰蓝浅色与深色",page.includes('data-skin="light"')&&ui.includes('SKINS = ["light", "dark"]')&&
+    (page.match(/id="appearance"/g)||[]).length===1&&!page.includes('data-skin-set=')&&ui.includes('|| "light"'));
 
   check("导航表有八项（含本页与图像/概率）",
     ["首页", "矩阵", "变换", "极限", "微分", "积分", "图像", "概率"].every((t) => ui.indexOf('label: "' + t + '"') >= 0) &&

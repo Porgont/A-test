@@ -101,6 +101,11 @@
 .utility .section-head{padding:5px 2px 17px}
 .utility .section-head h2{font-size:clamp(20px,2vw,28px);margin:0 0 5px;letter-spacing:-.02em}
 .utility .section-head p{font-size:14px;color:var(--muted)}
+:root[data-wallpaper=custom] .utility :is(.section-head,.mode-note:not(:empty)){
+  width:fit-content;max-width:100%;padding:9px 15px;margin:0 0 12px;
+  background:var(--sheet);border-radius:var(--radius);
+  -webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur)
+}
 .utility .result-bar{font-size:14px;margin-top:15px;justify-content:space-between}
 .utility .result-bar>b{overflow-wrap:anywhere}
 .utility .pack-type select{width:auto;flex:1 1 195px}

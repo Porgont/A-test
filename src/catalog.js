@@ -9,8 +9,6 @@
     math.addEventListener("toggle",()=>{
       if(!math.open)return;
       catalog.open=false;
-      const skin=document.getElementById("appearance");
-      if(skin)skin.open=false;
       list.scrollTop=0;
       const current=list.querySelector("[aria-current]");
       if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
@@ -48,8 +46,6 @@
     trigger.setAttribute("aria-expanded",String(catalog.open));
     trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
     if(!catalog.open)return;
-    const appearance=document.getElementById("appearance");
-    if(appearance)appearance.open=false;
     input.value="";filter();
     if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
   });

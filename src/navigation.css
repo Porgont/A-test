@@ -15,8 +15,6 @@
 .site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
 .site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
 .site .site-brand .brand-section{font-weight:680}
-.site .masthead .appearance{margin-left:1px;z-index:3}
-.site .masthead .appearance summary{gap:7px;padding-inline:0}
 .site .masthead #nav>.on{font-weight:680}
 .site .masthead .math-nav{
   display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
@@ -73,7 +71,7 @@
   .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
   .site .math-tools>summary::after{transition:transform .24s var(--flow)}
 }
-.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
 .site .catalog>summary{
   padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
@@ -150,14 +148,12 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead{column-gap:10px;padding-inline:15px}
   .site .catalog>summary{font-size:13px;padding-inline:8px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
-  .site .masthead .appearance summary{font-size:13px}
 }
 @media(max-width:1100px){
   .site .masthead{column-gap:9px}
   .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
   .site .site-brand .path-divider{font-size:12px}
   .site .site-brand .brand-section{display:block;font-size:16px}
-  .site .masthead .appearance .swatch{display:none}
   .site #toolDirectory{gap:12px}
   .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
   .site #toolDirectory a>.tool-icon{display:none}
@@ -166,7 +162,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
   .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
   .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
-  .site .masthead .appearance .swatch{display:block}
   .site .math-nav{grid-row:3;min-height:42px}
   .site .site-brand h1{font-size:18px}
   .site .site-brand h1 .brand-root{font-size:16px}
@@ -184,7 +179,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
   .site .site-brand h1:has(.brand-root){line-height:1.1}
   .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
-  .site .masthead .appearance .swatch{display:none}
   .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
   .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
@@ -204,7 +198,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .catalog>summary svg{display:none}
   .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
   .site .site-brand h1 .brand-section{font-size:14px}
-  .site .masthead .appearance summary{gap:4px}
   .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
   .site .site-brand .logo{width:29px;height:29px}
 }
@@ -216,9 +209,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
   .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
   .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
-  .site .masthead .appearance #skinName{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{gap:2px;min-width:34px}
 }
 @media(max-height:490px){
   .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}

@@ -35,19 +35,6 @@
   --sheet:#112440;--menu:#10233f;--paper:#0c1e39;--edge:#41628c;--focus:#9acbff;
   --panel-shadow:inset 0 1px #daeaff12,0 12px 30px -16px #0009;
 }
-@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
-  :root[data-skin]{--surface-blur:blur(26px) saturate(148%);--bar-blur:blur(32px) saturate(165%)}
-  :root[data-skin=light]{
-    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
-    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
-    --menu:#f9fcffdc;
-  }
-  :root[data-skin=dark]{
-    --bar:linear-gradient(112deg,#0d203fec,#102444cc);
-    --sheet:linear-gradient(125deg,#17335ac9,#0d203cc2);
-    --menu:#10213ef5;
-  }
-}
 :root[data-skin] body{background:var(--bg);color:var(--fg)}
 :root[data-skin] .card{position:relative;overflow:hidden}
 :root[data-skin] .chip.on{font-weight:700;letter-spacing:.02em}
@@ -143,29 +130,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
 }
 .site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
-.appearance{position:relative;justify-self:end}
-.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
-.swatch{flex:none;width:18px;height:18px}
-:root[data-skin=light] .mode-night,:root[data-skin=dark] .mode-day{display:none}
-.site .appearance .skins{
-  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
-  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
-  border-radius:var(--control-radius);border:1px solid var(--line);
-  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
-  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
-  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
-}
-.site .appearance .skins button{
-  display:flex;gap:11px;align-items:center;justify-content:start;
-  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
-  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
-}
-.site .appearance .skins button::before{content:"";width:17px;height:17px;border:1px solid var(--edge)}
-.site .skins [data-skin-set=light]::before{background:linear-gradient(130deg,#fff 20%,#a2d1ff 85%)}
-.site .skins [data-skin-set=dark]::before{background:linear-gradient(130deg,#255398,#081831 85%)}
-.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
-.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
-.site .appearance .skins button:focus-visible{outline-offset:-3px}
+:root[data-skin=light] .mode-day,:root[data-skin=dark] .mode-night{display:none}
 .site :is(.run,.runbtn){
   font-size:16px;letter-spacing:.06em;min-height:50px;
   background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
@@ -174,7 +139,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 :root[data-skin=light] .site :is(.run,.runbtn):hover{background:#1046bc}
 .site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
 @media(hover:hover){
-  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  .site nav.tabs>a:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
   :root[data-skin=light] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
   .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
 }
@@ -203,7 +168,6 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
   .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
-  .site .appearance summary{padding:0 1px;gap:8px}
   .site .foot{font-size:12px}
 }
 @media(max-width:355px){
@@ -213,8 +177,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 @media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
   :root[data-skin]{
-    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
-    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+    --bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);--bg-image:none;
   }
   body::before,body::after{display:none}
 }
@@ -223,12 +186,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
   @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
   @keyframes settle{from{opacity:0;transform:translateY(11px)}}
-  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
   @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
-  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
-  .switching-skin .site *{transition:none!important}
-  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
-  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
   .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
   .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
   ::view-transition-old(root){animation:page-leave 155ms ease both}
@@ -242,10 +200,9 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   }
   .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
   .site :is(.st,.sym,.kk):active{transform:scale(.92)}
-  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
   .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
   .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
-  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site details:not(.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
   .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
   .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
   .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
@@ -254,11 +211,11 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .output-column>.card:nth-child(2){--enter-delay:140ms}
   .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
   @supports (interpolate-size:allow-keywords){
-    .site details:not(.appearance,.catalog)::details-content{
+    .site details:not(.catalog)::details-content{
       interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
       transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
     }
-    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+    .site details:not(.catalog)[open]::details-content{block-size:auto;opacity:1}
   }
 }
 @media (prefers-reduced-motion:reduce){

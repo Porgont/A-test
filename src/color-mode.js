@@ -6,19 +6,14 @@
   }
   saved = readMode();
   if (SKINS.indexOf(saved) < 0) saved = "light";
+  var modeButton = document.getElementById("appearance");
   function applySkin(s, remember){
     if (SKINS.indexOf(s) < 0) s = "light";
     document.documentElement.setAttribute("data-skin", s);
-    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-      var on = b.getAttribute("data-skin-set") === s;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-      if (on) {
-        var label=document.getElementById("skinName"),trigger=document.querySelector("#appearance summary");
-        if(label)label.textContent=b.textContent;
-        if(trigger)trigger.setAttribute("aria-label","选择外观，当前为"+b.textContent);
-      }
-    });
+    if (modeButton) {
+      modeButton.title = s==="dark" ? "切换到浅色模式" : "切换到深色模式";
+      modeButton.setAttribute("aria-label", modeButton.title);
+    }
     if (remember!==false) try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
     var mc = document.querySelector('meta[name="theme-color"]');
     if (mc) mc.setAttribute("content", s==="dark"?"#07152c":"#eaf2ff");
@@ -26,8 +21,8 @@
     if (sb) sb.setAttribute("content", s==="dark"?"black-translucent":"default");
     repaintForMode();
   }
-  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-    b.addEventListener("click", function(){applySkin(b.getAttribute("data-skin-set"));});
+  if (modeButton) modeButton.addEventListener("click", function(){
+    applySkin(document.documentElement.dataset.skin==="dark" ? "light" : "dark");
   });
   function resumeMode(s){
     if(SKINS.indexOf(s)<0)s="light";

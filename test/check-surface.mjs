@@ -11,9 +11,11 @@ function checkBackground(page,html){
   check(page+" 图片偏好和 ICE 分离",html.includes('conium.wallpaper.v1')&&
     html.includes('indexedDB.open("conium-toolbox-background"')&&html.includes('data-wallpaper=custom')&&
     html.includes('URL.revokeObjectURL')&&html.includes('store("delete")'));
+  check(page+" 背景轻磨砂",html.includes("--surface-blur:blur(4px)")&&html.includes("--surface-blur:blur(3px)")&&
+    html.includes("--bar-blur:blur(9px)")&&html.includes("--surface-blur:none")&&html.includes("prefers-reduced-transparency:reduce"));
 }
 const skins = ["dark","light"];
-const runtime = new Set(["--cols","--wipe-x","--wipe-y"]);
+const runtime = new Set(["--cols"]);
 let pass = 0, fail = 0;
 function check(label, ok, note = "") {
   if (ok) pass++;
@@ -40,8 +42,13 @@ for (const page of pages) {
   check(page+" 无未替换的占位符",!/__([A-Z][A-Z_]+)__/.test(html));
   check(page+" 只有一份样式与动效",["SITE_STYLE","SITE_MOTION"].every(id=>html.split("/* "+id+" */").length === 2));
   check(page+" 页头",html.split("<!-- SITE_HEAD -->").length === 2 && html.split('<header class="masthead">').length === 2);
-  const buttons = Array.from(html.matchAll(/<button data-skin-set="(\w+)"/g),m=>m[1]).sort();
-  check(page+" 外观选项",buttons.join() === skins.join());
+  const appearance=html.match(/<button [^>]*id="appearance"[^>]*>([\s\S]*?)<\/button>/);
+  check(page+" 单个外观图标",appearance&&html.split('id="appearance"').length===2&&
+    /^\s*<svg [^>]*aria-hidden="true"[^>]*>.*<\/svg>\s*$/.test(appearance[1])&&
+    appearance[1].includes('class="mode-day"')&&appearance[1].includes('class="mode-night"')&&
+    !html.includes('id="skins"')&&!html.includes('data-skin-set='));
+  check(page+" 切换按钮提示下一种模式",html.includes("切换到浅色模式")&&html.includes("切换到深色模式")&&
+    html.includes('modeButton.setAttribute("aria-label"')&&html.includes(':root[data-skin=light] .mode-day,:root[data-skin=dark] .mode-night{display:none}'));
   const css = html.split("<style>")[1].split("</style>")[0].replace(/\/\*[^]*?\*\//g,"");
   const base = Array.from(css.matchAll(/:root\[data-skin="(\w+)"\]\s*\{([^{}]*)\}/g))
     .filter(m=>m[2].includes("--bg:")).map(m=>m[1]).sort();

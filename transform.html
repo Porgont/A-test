@@ -238,19 +238,6 @@ body{font-family:"Pugua Sans","HarmonyOS Sans SC","Noto Sans SC","Segoe UI",syst
   --sheet:#112440;--menu:#10233f;--paper:#0c1e39;--edge:#41628c;--focus:#9acbff;
   --panel-shadow:inset 0 1px #daeaff12,0 12px 30px -16px #0009;
 }
-@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
-  :root[data-skin]{--surface-blur:blur(26px) saturate(148%);--bar-blur:blur(32px) saturate(165%)}
-  :root[data-skin=light]{
-    --bar:linear-gradient(118deg,#ffffffb8,#f7fbff99 55%,#f4faffaf);
-    --sheet:linear-gradient(125deg,#ffffffd4,#ffffff8c);
-    --menu:#f9fcffdc;
-  }
-  :root[data-skin=dark]{
-    --bar:linear-gradient(112deg,#0d203fec,#102444cc);
-    --sheet:linear-gradient(125deg,#17335ac9,#0d203cc2);
-    --menu:#10213ef5;
-  }
-}
 :root[data-skin] body{background:var(--bg);color:var(--fg)}
 :root[data-skin] .card{position:relative;overflow:hidden}
 :root[data-skin] .chip.on{font-weight:700;letter-spacing:.02em}
@@ -346,29 +333,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
 }
 .site details[open]>summary::after{transform:translate(0,3px) rotate(225deg)}
-.appearance{position:relative;justify-self:end}
-.site .appearance summary{min-height:44px;padding-inline:6px;font-size:14px;font-weight:500}
-.swatch{flex:none;width:18px;height:18px}
-:root[data-skin=light] .mode-night,:root[data-skin=dark] .mode-day{display:none}
-.site .appearance .skins{
-  position:absolute;top:calc(100% + 7px);right:0;z-index:1;
-  padding:6px;width:164px;display:grid;grid-template-columns:1fr;gap:2px;margin:0;
-  border-radius:var(--control-radius);border:1px solid var(--line);
-  background:var(--menu);box-shadow:inset 0 1px #ffffff35,0 18px 42px -9px #14378845;
-  -webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);color:var(--fg);
-  max-height:calc(100dvh - 88px);overflow:auto;overscroll-behavior:contain;
-}
-.site .appearance .skins button{
-  display:flex;gap:11px;align-items:center;justify-content:start;
-  color:var(--fg);border:none;font:inherit;font-size:14px;font-weight:500;line-height:1.4;
-  min-height:44px;padding:5px 12px;border-radius:var(--control-radius);background:none;box-shadow:none;
-}
-.site .appearance .skins button::before{content:"";width:17px;height:17px;border:1px solid var(--edge)}
-.site .skins [data-skin-set=light]::before{background:linear-gradient(130deg,#fff 20%,#a2d1ff 85%)}
-.site .skins [data-skin-set=dark]::before{background:linear-gradient(130deg,#255398,#081831 85%)}
-.site .appearance .skins button.on{color:var(--fg);background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700}
-.site .appearance .skins button.on::after{content:"✓";margin-left:auto;font-weight:700}
-.site .appearance .skins button:focus-visible{outline-offset:-3px}
+:root[data-skin=light] .mode-day,:root[data-skin=dark] .mode-night{display:none}
 .site :is(.run,.runbtn){
   font-size:16px;letter-spacing:.06em;min-height:50px;
   background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
@@ -377,7 +342,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 :root[data-skin=light] .site :is(.run,.runbtn):hover{background:#1046bc}
 .site :is(.card,[id=out],.bound,.input-aids,.workspace-column){scroll-margin-block:10px}
 @media(hover:hover){
-  .site nav.tabs>a:hover,.site .appearance summary:hover,.site .appearance .skins button:not(.on):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+  .site nav.tabs>a:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
   :root[data-skin=light] .site .masthead #nav a:hover{background:#e2eeff96;color:#124acd}
   .site .card :is(.chip,.sym,.tools button,.kk,.st):not(.on):not(:disabled):hover{color:var(--fg);border-color:var(--ink)}
 }
@@ -406,7 +371,6 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .masthead{top:max(5px,env(safe-area-inset-top));padding-inline:13px}
   .site .masthead #nav{width:calc(100% + 18px);margin-inline:-9px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
-  .site .appearance summary{padding:0 1px;gap:8px}
   .site .foot{font-size:12px}
 }
 @media(max-width:355px){
@@ -416,8 +380,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 @media(max-height:460px){.site .masthead{position:relative;top:auto}html{scroll-padding-top:12px}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
   :root[data-skin]{
-    --bar:var(--bg);--bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);
-    --surface-blur:none;--bar-blur:none;--sheet:var(--bg);--bg-image:none;
+    --bar-fg:var(--fg);--bar-active:var(--ink);--menu:var(--bg);--bg-image:none;
   }
   body::before,body::after{display:none}
 }
@@ -426,12 +389,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   @keyframes page-leave{to{opacity:0;transform:translateY(-5px)}}
   @keyframes page-open{from{opacity:0;transform:translateY(9px)}}
   @keyframes settle{from{opacity:0;transform:translateY(11px)}}
-  @keyframes menu-in{from{opacity:0;transform:translateY(-5px) scale(.97)}}
   @keyframes form-in{from{opacity:0;transform:translateY(-6px)}}
-  @keyframes change-skin{from{clip-path:circle(0 at var(--wipe-x) var(--wipe-y))}to{clip-path:circle(150vmax at var(--wipe-x) var(--wipe-y))}}
-  .switching-skin .site *{transition:none!important}
-  .switching-skin::view-transition-old(root){animation:none;mix-blend-mode:normal}
-  .switching-skin::view-transition-new(root){animation:change-skin 450ms var(--flow) both;mix-blend-mode:normal}
   .site button.chip.sliding:is(.on,.is-active){position:relative;isolation:isolate;background:transparent!important;transition:none}
   .site .chip.sliding:is(.on,.is-active)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--chip-on-bg);transform-origin:left}
   ::view-transition-old(root){animation:page-leave 155ms ease both}
@@ -445,10 +403,9 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   }
   .site :is(button:not(:disabled),summary,.pick):active{transform:scale(.978);transition-duration:75ms}
   .site :is(.st,.sym,.kk):active{transform:scale(.92)}
-  .site .appearance[open] .skins{animation:menu-in 230ms var(--flow);transform-origin:top right}
   .site :is(#intervalParams,#pointParams,#orderParams,#kbox,.keypad):not([hidden]),
   .site #cardB:not(.idle){animation:form-in 250ms var(--flow) backwards}
-  .site details:not(.appearance,.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
+  .site details:not(.catalog)[open]>:not(summary){animation:form-in 245ms var(--flow)}
   .site:not(.is-navigation) :is(.workspace-column,.entry-column,.output-column)>.card,
   .site:not(.is-navigation) .pick{animation:settle 360ms var(--flow) backwards;animation-delay:var(--enter-delay,0ms)}
   .site :is(.workspace-column,.output-column):nth-child(2)>.card{--enter-delay:55ms}
@@ -457,11 +414,11 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .output-column>.card:nth-child(2){--enter-delay:140ms}
   .site .card,.site .masthead::before{transition:box-shadow 260ms var(--flow),border-color 200ms ease}
   @supports (interpolate-size:allow-keywords){
-    .site details:not(.appearance,.catalog)::details-content{
+    .site details:not(.catalog)::details-content{
       interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
       transition:block-size 290ms var(--flow),opacity 165ms ease,content-visibility 290ms allow-discrete;
     }
-    .site details:not(.appearance,.catalog)[open]::details-content{block-size:auto;opacity:1}
+    .site details:not(.catalog)[open]::details-content{block-size:auto;opacity:1}
   }
 }
 @media (prefers-reduced-motion:reduce){
@@ -759,8 +716,6 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .site-brand h1 .brand-root{font-weight:580;font-size:.92em}
 .site .site-brand .path-divider{font-weight:400;margin:0 2px;opacity:.5}
 .site .site-brand .brand-section{font-weight:680}
-.site .masthead .appearance{margin-left:1px;z-index:3}
-.site .masthead .appearance summary{gap:7px;padding-inline:0}
 .site .masthead #nav>.on{font-weight:680}
 .site .masthead .math-nav{
   display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;
@@ -817,7 +772,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
   .site .masthead .math-tools[open]>.math-options{animation:catalogue-open .26s var(--flow) both}
   .site .math-tools>summary::after{transition:transform .24s var(--flow)}
 }
-.site .masthead :is(.appearance,.catalog) summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.site .masthead .catalog summary{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .site .masthead .catalog{margin:0;position:static;border:0;padding:0;max-width:none;min-width:0;align-self:center;overflow:visible}
 .site .catalog>summary{
   padding-inline:12px;gap:7px;margin:0;min-height:38px;line-height:1.2;white-space:nowrap;
@@ -894,14 +849,12 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead{column-gap:10px;padding-inline:15px}
   .site .catalog>summary{font-size:13px;padding-inline:8px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
-  .site .masthead .appearance summary{font-size:13px}
 }
 @media(max-width:1100px){
   .site .masthead{column-gap:9px}
   .site .site-brand h1 .brand-root{font-size:12px;font-weight:550;letter-spacing:0}
   .site .site-brand .path-divider{font-size:12px}
   .site .site-brand .brand-section{display:block;font-size:16px}
-  .site .masthead .appearance .swatch{display:none}
   .site #toolDirectory{gap:12px}
   .site #toolDirectory .group-items a{font-size:14px;gap:7px;padding-inline:5px}
   .site #toolDirectory a>.tool-icon{display:none}
@@ -910,7 +863,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .masthead{grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;padding:5px 14px 0}
   .site .masthead #nav{grid-row:2;grid-column:1/-1;margin-top:2px}
   .site .masthead #nav>:is(a,.on){min-height:42px;font-size:14px}
-  .site .masthead .appearance .swatch{display:block}
   .site .math-nav{grid-row:3;min-height:42px}
   .site .site-brand h1{font-size:18px}
   .site .site-brand h1 .brand-root{font-size:16px}
@@ -928,7 +880,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1 .brand-root{font-size:12px;line-height:1.15}
   .site .site-brand h1:has(.brand-root){line-height:1.1}
   .site .site-brand h1 .brand-section{display:block;font-size:15px;margin-top:2px}
-  .site .masthead .appearance .swatch{display:none}
   .site .masthead #nav{width:calc(100% + 10px);margin-inline:-5px}
   .site .masthead #nav>:is(a,.on){font-size:13px}
   .site .catalog>summary{padding-inline:7px;gap:6px;font-size:13px}
@@ -948,7 +899,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .catalog>summary svg{display:none}
   .site.portal-page .masthead .site-brand h1{font-size:clamp(13px,3.85vw,15px)}
   .site .site-brand h1 .brand-section{font-size:14px}
-  .site .masthead .appearance summary{gap:4px}
   .site .masthead #nav{grid-template-columns:.95fr .95fr .95fr .95fr .95fr 1.23fr 1.08fr 1.25fr .95fr}
   .site .site-brand .logo{width:29px;height:29px}
 }
@@ -960,9 +910,6 @@ html:has(#mathNav){scroll-padding-top:134px}
   .site .site-brand h1 .brand-root,.site .masthead #nav>:is(a,.on){font-size:12px}
   .site .catalog>summary{padding:4px;gap:3px;min-height:36px}
   .site.manifest-page .masthead .site-brand h1 .brand-section{font-size:13px}
-  .site .masthead .appearance #skinName{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{gap:2px;min-width:34px}
 }
 @media(max-height:490px){
   .site .catalog-panel{position:fixed;top:8px;max-height:calc(100dvh - 16px);inset-inline:8px}
@@ -1051,6 +998,22 @@ html:has(#mathNav){scroll-padding-top:134px}
   --sky-pool:#1453a083;--sky-east:#147d9c70;--sky-glint:#5889eb18;
 }
 :root[data-edition=browser] .ambient{background:var(--sky-base)}
+/* 只给网站面板和吸顶栏加轻磨砂。弹窗、输入控件和直播输出沿用各自的底色。 */
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-skin],:root[data-edition=browser]{
+    --surface-blur:blur(4px) saturate(110%);--bar-blur:blur(9px) saturate(116%);
+    --sheet:linear-gradient(125deg,#ffffff83,#ffffff42);--bar:#f7fbff9e;
+  }
+  :root[data-skin=dark],:root[data-edition=browser][data-theme=dark]{
+    --sheet:linear-gradient(125deg,#1a395f78,#0a1b3585);--bar:#0c203cb3;
+  }
+  :root[data-edition=browser] .glass:not(dialog){
+    background:var(--sheet);-webkit-backdrop-filter:var(--surface-blur);backdrop-filter:var(--surface-blur);
+  }
+  :root[data-edition=browser] .mast{
+    background:var(--bar);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);
+  }
+}
 :root[data-skin] body::before,:root[data-skin] body::after,
 :root[data-edition=browser] .ambient::before,:root[data-edition=browser] .ambient::after{
   content:"";position:fixed;inset:-12%;pointer-events:none;z-index:0;opacity:1;filter:none;
@@ -1086,12 +1049,12 @@ html:has(#mathNav){scroll-padding-top:134px}
 :root[data-edition=browser]{--radius:16px;--control-radius:8px;--corner:8px}
 :root[data-corners=square]{--radius:0px;--control-radius:0px;--corner:0px}
 .site .view-options{display:flex;align-items:center;gap:4px}
-.site .masthead :is(.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
   display:grid;place-items:center;width:36px;min-width:36px;height:38px;margin:0;padding:0;
   color:inherit;background:none;border:0;box-shadow:none;cursor:pointer;
-  border-radius:var(--control-radius);touch-action:manipulation;
+  border-radius:var(--control-radius);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
-.site .masthead :is(.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .mast-actions :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px;color:var(--sub,#436390)}
 :root[data-edition=browser] .glass{border-radius:var(--radius)}
 :root[data-edition=browser] :is(.scene,.inner-tabs,.inner-tabs button,.status-box,.playbox,.background-tile,.edition-note,.layer-row,.tool,.preset,.edition-name){border-radius:var(--control-radius)}
@@ -1099,28 +1062,25 @@ html:has(#mathNav){scroll-padding-top:134px}
 :root[data-edition=browser] .copy-group .btn{border-radius:0}
 @media(prefers-reduced-motion:no-preference){
   :is(.corner-toggle,.wallpaper-toggle) rect{transition:rx .25s ease}
-  :is(.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
-  :is(.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
   .site :is(.masthead,.card,.panel,.pick,.logo),.mast-actions :is(.corner-toggle,.wallpaper-toggle){transition-property:background-color,border-color,box-shadow,border-radius,transform;transition-duration:.25s}
 }
 @media(max-width:1260px){
   .site .masthead{column-gap:9px}
   .site .view-options{gap:3px}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
 }
 @media(max-width:485px){
-  .site .masthead .appearance #skinName,.site .masthead .appearance summary::after{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{gap:0;min-width:32px;justify-content:center}
   .site .masthead .view-options{gap:1px}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
 }
 @media(max-width:500px){
   .mast-actions :is(.corner-toggle,.wallpaper-toggle){min-width:30px;width:30px}
 }
 /* 照片模式停用底层动效。图片只铺在视口底层，页面和编辑器保持同一套遮罩。 */
-:root[data-wallpaper=custom]{--veil:#edf5ff4d}
-:root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){--veil:#050f2482}
+:root[data-wallpaper=custom]{--veil:#edf5ff14}
+:root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){--veil:#050f242e}
 :root[data-skin][data-wallpaper=custom] body::before,
 :root[data-edition=browser][data-wallpaper=custom] .ambient::before{
   inset:0;animation:none;transform:none;background:var(--user-wallpaper,none) center/cover no-repeat,var(--sky-base);
@@ -1129,10 +1089,33 @@ html:has(#mathNav){scroll-padding-top:134px}
 :root[data-edition=browser][data-wallpaper=custom] .ambient::after{
   animation:none;inset:0;opacity:1;transform:none;background:var(--veil);
 }
-:root[data-skin=light][data-wallpaper=custom]{
-  --sheet:linear-gradient(130deg,#ffffffeb,#f7fbffce);--bar:#f6fbffec;--menu:#f6fbfffa;
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-wallpaper=custom]:is([data-skin],[data-edition=browser]){
+    --surface-blur:blur(3px) saturate(106%);
+    --sheet:linear-gradient(135deg,#ffffffaa,#f7fbff92);--bar:#f6fbffbd;
+    --muted:#1d3654;--fg-dim:var(--muted);--ink:#093c97;--sub:#233c5b;
+  }
+  :root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){
+    --sheet:linear-gradient(135deg,#0b203cb3,#07162ba6);--bar:#0b1b35c4;
+    --muted:#dcecff;--fg-dim:var(--muted);--ink:#bfe4ff;--sub:#dcecff;
+  }
+  /* 自选照片也能从蓝色主卡透出，标题所在的下方加深一点。 */
+  @media screen and (prefers-reduced-transparency:no-preference){
+    :root[data-wallpaper=custom][data-skin] .site :is(.main-tools,.picks)>.pick:first-child{
+      background:linear-gradient(165deg,#123cb4c7,#1553c9a3 52%,#0a3095eb 95%);
+    }
+    :root[data-wallpaper=custom][data-skin=dark] .site :is(.main-tools,.picks)>.pick:first-child{
+      background:linear-gradient(165deg,#0c2966d1,#103f92ad 52%,#091e56ed 95%);
+    }
+    :root[data-wallpaper=custom][data-skin=light] .site .picks .pick:nth-child(2){background:var(--sheet)}
+  }
 }
-:root[data-skin=dark][data-wallpaper=custom]{--sheet:linear-gradient(130deg,#10294ae8,#0a1a32de);--bar:#0c1d37ef;--menu:#10213ffa}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active),print{
+  :root[data-skin],:root[data-edition=browser]{
+    --sheet:var(--bg,var(--base,#f6faff))!important;--bar:var(--sheet)!important;
+    --surface-blur:none!important;--bar-blur:none!important;
+  }
+}
 .site .site-footer{display:contents}
 :root[data-wallpaper=custom] .site :is(.site-footer,.sort-note){
   background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius);color:var(--fg);
@@ -1200,10 +1183,6 @@ html:has(#ice-background[open]){overflow:hidden}
   .site .masthead{column-gap:6px;padding-inline:11px}
   .site .masthead .catalog>summary{padding-inline:6px}
   .site .masthead .view-options{gap:1px}
-  .site .masthead .appearance #skinName{display:none}
-  .site .masthead .appearance .swatch{display:block}
-  .site .masthead .appearance summary{min-width:30px;justify-content:center}
-  .site .masthead .appearance summary::after{display:none}
 }
 @media(max-width:540px){
   .site .masthead .catalog>summary span{display:none}
@@ -1219,7 +1198,7 @@ html:has(#ice-background[open]){overflow:hidden}
 @media(max-width:360px){
   .site .masthead .site-brand h1{font-size:13px}
   .site .masthead .view-options{gap:0}
-  .site .masthead :is(.corner-toggle,.wallpaper-toggle),.site .masthead .appearance summary{width:29px;min-width:29px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:29px;min-width:29px}
 }
 @media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition=browser] .bar{gap:19px}}
 @media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition=browser] .bar{gap:10px}}
@@ -1394,13 +1373,9 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       </div>
     </details>
     <div class="view-options">
-    <details class="appearance" id="appearance">
-      <summary aria-label="选择外观"><svg class="swatch" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="mode-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="mode-night" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg><span id="skinName">浅色</span></summary>
-      <div class="skins" id="skins" role="group" aria-label="外观">
-        <button data-skin-set="light" class="on" type="button" aria-pressed="true">浅色</button>
-        <button data-skin-set="dark" type="button" aria-pressed="false">深色</button>
-      </div>
-    </details>
+    <button type="button" class="appearance" id="appearance" aria-label="切换到深色模式" title="切换到深色模式">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="mode-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="mode-night" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg>
+    </button>
     </div>
     <div class="math-nav"><div class="math-trail"><a href="calculator.html">计算概览</a><span aria-hidden="true">/</span><strong>线性变换</strong></div><details class="math-tools" id="mathTools"><summary aria-controls="mathNav"><span class="expand-label">展开数学工具</span><span class="collapse-label">收起数学工具</span><span class="math-count">11</span></summary><nav id="mathNav" class="math-options" aria-label="计算器导航"><a href="calculator.html"><span class="long">计算概览</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/></svg></span></a>
       <a href="space.html"><span class="long">空间几何</span><span class="math-mark" aria-hidden="true"><svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 18l12 4 8-8zM2 18l20-4M12 2l2 20"/></svg></span></a>
@@ -4353,19 +4328,14 @@ function matrixDecimal(f){
   }
   saved = readMode();
   if (SKINS.indexOf(saved) < 0) saved = "light";
+  var modeButton = document.getElementById("appearance");
   function applySkin(s, remember){
     if (SKINS.indexOf(s) < 0) s = "light";
     document.documentElement.setAttribute("data-skin", s);
-    Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-      var on = b.getAttribute("data-skin-set") === s;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-      if (on) {
-        var label=document.getElementById("skinName"),trigger=document.querySelector("#appearance summary");
-        if(label)label.textContent=b.textContent;
-        if(trigger)trigger.setAttribute("aria-label","选择外观，当前为"+b.textContent);
-      }
-    });
+    if (modeButton) {
+      modeButton.title = s==="dark" ? "切换到浅色模式" : "切换到深色模式";
+      modeButton.setAttribute("aria-label", modeButton.title);
+    }
     if (remember!==false) try { localStorage.setItem("la-skin-v3", s); } catch (e) {}
     var mc = document.querySelector('meta[name="theme-color"]');
     if (mc) mc.setAttribute("content", s==="dark"?"#07152c":"#eaf2ff");
@@ -4373,8 +4343,8 @@ function matrixDecimal(f){
     if (sb) sb.setAttribute("content", s==="dark"?"black-translucent":"default");
     repaintForMode();
   }
-  Array.prototype.forEach.call(document.querySelectorAll("#skins button"), function(b){
-    b.addEventListener("click", function(){applySkin(b.getAttribute("data-skin-set"));});
+  if (modeButton) modeButton.addEventListener("click", function(){
+    applySkin(document.documentElement.dataset.skin==="dark" ? "light" : "dark");
   });
   function resumeMode(s){
     if(SKINS.indexOf(s)<0)s="light";
@@ -4410,7 +4380,6 @@ function matrixDecimal(f){
   if (typeof window === "undefined" || !window.document || !window.matchMedia || !document.querySelector) return;
   var shell = document.querySelector(".site");
   if (!shell) return;
-  var root = document.documentElement;
   var reduced = matchMedia("(prefers-reduced-motion: reduce)");
   var ease = "cubic-bezier(.2,.8,.2,1)";
   var active = new Map();
@@ -4428,7 +4397,6 @@ function matrixDecimal(f){
   function stop(){
     active.forEach(function(a){a.cancel();});
     active.clear();
-    if (change) change.skipTransition();
   }
   if (reduced.addEventListener) reduced.addEventListener("change",function(){if(reduced.matches) stop();});
   window.addEventListener("pagehide",stop);
@@ -4478,51 +4446,14 @@ function matrixDecimal(f){
   window.addEventListener("pagereveal",captureNav);
 
   var appearance = document.getElementById("appearance");
-  var change;
-  if (appearance) {
-    var trigger = appearance.querySelector("summary");
-    var menu = document.getElementById("skins");
-    function closeMenu(focus){
-      appearance.open = false;
-      if (focus) trigger.focus({preventScroll:true});
-    }
-    document.addEventListener("keydown",function(e){
-      if (appearance.open && e.key === "Escape") {e.preventDefault();closeMenu(true);}
-    });
-    function dismiss(e){if (appearance.open && !appearance.contains(e.target)) closeMenu(false);}
-    document.addEventListener("click",dismiss);
-    document.addEventListener("focusin",dismiss);
-    window.addEventListener("pagehide",function(){closeMenu(false);});
-    menu.addEventListener("click",function(e){
-      if (!e.target.closest("button")) return;
-      closeMenu(true);
-    });
-    // 在支持 View Transitions 的浏览器中，让新配色从外观开关向页面展开。
-    var redispatch = false;
-    menu.addEventListener("click",function(e){
-      var button = e.target.closest("[data-skin-set]");
-      if (!button || redispatch || !e.isTrusted || reduced.matches || !document.startViewTransition || button.dataset.skinSet === root.dataset.skin) return;
-      e.stopPropagation();
-      if (change) change.skipTransition();
-      var r = trigger.getBoundingClientRect();
-      root.style.setProperty("--wipe-x", (r.left+r.width/2)+"px");
-      root.style.setProperty("--wipe-y", (r.top+r.height/2)+"px");
-      root.classList.add("switching-skin");
-      closeMenu(true);
-      var transition = document.startViewTransition(function(){
-        redispatch = true;
-        try{ button.click(); }finally{ redispatch=false; }
-      });
-      change=transition;
-      transition.finished.finally(function(){
-        if(change!==transition) return;
-        root.classList.remove("switching-skin");
-        root.style.removeProperty("--wipe-x");
-        root.style.removeProperty("--wipe-y");
-        change=null;
-      });
-    },true);
-  }
+  // 配色即时生效，只为图标做动效，避免全页快照阻塞下一次点击。
+  if (appearance) appearance.addEventListener("click",function(){
+    play(appearance.querySelector("svg"),[
+      {transform:"rotate(-45deg) scale(.72)"},
+      {transform:"rotate(6deg) scale(1.08)",offset:.68},
+      {transform:"rotate(0deg) scale(1)"}
+    ],320);
+  });
 
   // 记录操作前的高度，控件增减时让相邻区域跟着移动。连续点按从当前高度接上。
   var changing = new WeakMap();
@@ -4622,8 +4553,6 @@ function matrixDecimal(f){
     math.addEventListener("toggle",()=>{
       if(!math.open)return;
       catalog.open=false;
-      const skin=document.getElementById("appearance");
-      if(skin)skin.open=false;
       list.scrollTop=0;
       const current=list.querySelector("[aria-current]");
       if(current&&current.offsetTop+current.offsetHeight>list.clientHeight)
@@ -4661,8 +4590,6 @@ function matrixDecimal(f){
     trigger.setAttribute("aria-expanded",String(catalog.open));
     trigger.setAttribute("aria-label",catalog.open?"收起全部工具":"展开全部工具");
     if(!catalog.open)return;
-    const appearance=document.getElementById("appearance");
-    if(appearance)appearance.open=false;
     input.value="";filter();
     if(matchMedia("(hover:hover) and (pointer:fine)").matches)input.focus({preventScroll:true});
   });
