@@ -154,7 +154,7 @@ test('guest browser fallback is optional and only the current room can submit ro
   assert.equal(opened,0);
   await server.switchTo({mode:'public',room:'123',history:false,useRoomPage:true});
   await delay(0);
-  assert.equal(opened,1);assert.equal(reader.history,false);
+  assert.equal(opened,1);assert.equal(reader.history,false);assert.equal(reader.shortId,'123');
   reader.onBatch({chatReady:true,rows:[]});
   assert.equal(server.info.state,'waiting');assert.equal(server.info.source,'page');
   const first={user:'A',text:'第一条',key:'a'},second={user:'B',text:'第二条',key:'b'};
@@ -167,6 +167,24 @@ test('guest browser fallback is optional and only the current room can submit ro
   assert.equal(closed,1);assert.equal(reader.signal.aborted,true);
   reader.onBatch({chatReady:true,rows:[second]});reader.onFailure('已关闭');
   assert.equal(server.info.mode,'relay');assert.equal(server.queue.length,0);assert.equal(server.jobs.size,0);
+});
+
+test('the guest page accepts the platform-confirmed short URL even when connecting by long ID',async t=>{
+  let reader;
+  const server=new Bili(()=>{},()=>{},()=>{},(room,opts)=>{
+    reader={room,shortId:opts.shortId};return ()=>{};
+  });
+  t.after(()=>server.stop());
+  let short_id=6;
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('getDanmuInfo')?{code:-352}:
+    {code:0,data:url.includes('room_init')?{room_id:7734200,short_id,live_status:1}:{room:[]}}));
+  await server.switchTo({mode:'public',room:'7734200',useRoomPage:true});
+  await delay(0);
+  assert.deepEqual(reader,{room:'7734200',shortId:'6'});
+  short_id='6/other';
+  await server.switchTo({mode:'public',room:'7734200',useRoomPage:true});
+  await delay(0);
+  assert.deepEqual(reader,{room:'7734200',shortId:''});
 });
 
 test('a denied room lookup can use the public page, and a closed page returns to recent messages',async t=>{

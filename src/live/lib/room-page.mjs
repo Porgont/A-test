@@ -18,8 +18,10 @@ function browserPath(){
 }
 export const hasRoomBrowser=()=>!!browserPath();
 
-export function roomPage(room,{signal,onBatch,onFailure,history=false}){
+export function roomPage(room,{signal,onBatch,onFailure,history=false,shortId=''}){
   if(!/^[1-9]\d{0,15}$/.test(room))throw Error('房间号无效');
+  const ids=[String(room)];
+  if(/^[1-9]\d{0,15}$/.test(shortId))ids.push(String(shortId));
   const exe=browserPath();
   if(!exe)throw Error('没有找到 Edge 或 Chrome');
   if(signal.aborted)return;
@@ -107,11 +109,16 @@ export function roomPage(room,{signal,onBatch,onFailure,history=false}){
     await call('Page.setDownloadBehavior',{behavior:'deny'}).catch(()=>{});
     const source=`(()=>{
       if(top!==window||location.origin!=='https://live.bilibili.com')return;
-      const id=location.pathname.split('/').filter(Boolean);
-      if(id[0]==='blanc')id.shift();
-      if(id[0]!==${JSON.stringify(room)})return;
+      const ids=${JSON.stringify(ids)};
+      const selected=()=>{
+        const path=location.pathname.split('/').filter(Boolean);
+        if(path[0]==='blanc')path.shift();
+        return path.length===1&&ids.includes(path[0]);
+      };
+      if(!selected())return;
       ${reader}
       const watcher=createRoomReader(({chatReady,rows})=>{
+        if(!selected())return {stop:true};
         puguaChat(JSON.stringify({chatReady,rows}));
         return {ok:true};
       });

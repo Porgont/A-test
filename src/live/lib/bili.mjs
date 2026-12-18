@@ -24,7 +24,10 @@ export async function getRoom(input,signal){
   const id=roomNumber(input);
   const data=await jsonGet('room/v1/Room/room_init?id='+id,signal);
   if(!data?.room_id)throw new Error('房间号不存在');
-  return {id:roomNumber(data.room_id),live:Number(data.live_status)===1};
+  const canonical=roomNumber(data.room_id);
+  // A short ID can be both the lookup key and the final address after a redirect.
+  const shortId=/^[1-9]\d{0,15}$/.test(data.short_id)?String(data.short_id):id!==canonical?id:'';
+  return {id:canonical,shortId,live:Number(data.live_status)===1};
 }
 export async function getRecent(room,signal){
   const data=await jsonGet('xlive/web-room/v1/dM/gethistory?roomid='+roomNumber(room),signal);
@@ -300,7 +303,7 @@ export class Bili {
       };
       try{
         this.change({source:'page',state:'pending',note:'实时接口暂不可用，正在启动独立浏览器。'});
-        this.stopPage=this.openRoomPage(info.id,{signal,history:replay,onBatch,onFailure});
+        this.stopPage=this.openRoomPage(info.id,{signal,shortId:info.shortId,history:replay,onBatch,onFailure});
         return !!this.stopPage;
       }catch{onFailure('独立浏览器无法启动');return false}
     };
