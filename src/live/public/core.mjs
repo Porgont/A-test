@@ -18,7 +18,7 @@ export const defaults = {
   scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
-  chat:true,chatSize:27, showUser:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
+  chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
   music:true, lyric:true, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
@@ -202,6 +202,27 @@ export const mediaId = /^[a-f0-9]{32}\.(?:png|jpg|gif|webp)$/;
 export const builtin = /^art:[0-3]$/;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 export const safeText=(text,n=100)=>typeof text==='string'?text.replace(/[\x00-\x08\x0B-\x1F\x7F]/g,'').slice(0,n):'';
+// Keep the public display fields only, including when a relay submits its own JSON.
+export function chatProfile(value){
+  if(!value||typeof value!=='object')return {};
+  const profile={};
+  const face=typeof value.face==='string'&&value.face.length<=512?value.face.trim().split(/[?#]/,1)[0]:'';
+  const match=face.match(/^(?:https?:)?\/\/(i[012]\.hdslb\.com\/bfs\/face\/[a-zA-Z0-9_-]{1,160}\.(?:jpe?g|png|webp|gif|avif)(?:@[A-Za-z0-9_.!-]{1,100})?)$/i);
+  if(match&&!/\/noface\./i.test(face))profile.face='https://'+match[1];
+  const label=(v,n)=>safeText(v,n).replace(/[\s\u202a-\u202e\u2066-\u2069]+/g,' ').trim();
+  const medal=label(value.medal,16),title=label(value.title,12);
+  const flag=n=>n===true||n===1||n==='1';
+  const level=n=>typeof n==='string'&&/^\d{1,3}$/.test(n)?Number(n):n;
+  if(medal){
+    profile.medal=medal;
+    const n=level(value.level);
+    if(Number.isInteger(n)&&n>0&&n<=999)profile.level=n;
+  }
+  if(flag(value.admin))profile.admin=true;
+  if([1,2,3].includes(level(value.guard)))profile.guard=level(value.guard);
+  if(title&&!/^(?:title[-_]?\d+|\d+|0x[\da-f]+)$/i.test(title))profile.title=title;
+  return Object.keys(profile).length?{profile}:{};
+}
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
   timerStart:[0,9999999999999],timerHeld:[0,999999999],

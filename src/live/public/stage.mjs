@@ -1,12 +1,12 @@
-import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs} from './core.mjs';
+import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile} from './core.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
 
 const examples=[
-  ['薄荷汽水','晚上好呀！来啦～',0],
-  ['云层小岛','这个海边也太美了吧',1],
+  ['薄荷汽水','晚上好呀！来啦～',0,{admin:true}],
+  ['云层小岛','这个海边也太美了吧',1,{medal:'蒲瓜',level:12}],
   ['春日来信','今天也是元气满满！',2],
-  ['小熊软糖','想坐这趟列车去看海',4],
+  ['小熊软糖','想坐这趟列车去看海',4,{guard:3}],
   ['蓝莓气泡','好喜欢这首歌 ♡',3],
   ['时雨','前方到站，夏天！',0],
   ['小鱼干','这个画面好治愈',1],
@@ -69,6 +69,22 @@ function avatar(c,g,example) {
       <img data-artwork="${def?'portrait':c.avatarFile}" src="${mediaURL(def?'/art/hoshi.png':'/media/'+c.avatarFile)}" alt="">
     </div>
   </div>`;
+}
+function chatAuthor(c,r,style){
+  const {profile:p={}}=chatProfile(r.profile);
+  const fallback=c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):'';
+  if(!c.showUser)return fallback+'<div><span class="dm-text">'+esc(r.text)+'</span></div>';
+  const portrait=c.showFaces&&p.face?
+    `<span class="user-face dm-face">${fallback}<img referrerpolicy="no-referrer" alt="" decoding="async" src="${esc(p.face)}"></span>`:fallback;
+  const badges=[];
+  if(c.showTitles){
+    const role=p.guard?['','总督','提督','舰长'][p.guard]:'';
+    if(p.admin)badges.push('<i class="dm-tag mod">房管</i>');
+    if(role)badges.push(`<i class="dm-tag guard">${role}</i>`);
+    if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
+  }
+  if(c.showMedals&&p.medal)badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
+  return `${portrait}<div><div class="dm-author"><b>${esc(r.user)}</b>${badges.join('')}</div><span class="dm-text">${esc(r.text)}</span></div>`;
 }
 function chat(c,g){
   if((!g.hasSide&&!c.widgets?.chat)||!c.chat)return '';
@@ -276,8 +292,8 @@ export class Stage {
     if(this.example&&(!this.state.bili||this.state.bili.mode==='idle')){
       const n=Math.floor((Date.now()-this.rowTime)/7200);
       const demo=Array.from({length:5},(_,j)=>{
-        const i=(j+n)%examples.length, [user,text,style]=examples[i];
-        return {id:'ex'+i,user,text,style};
+        const i=(j+n)%examples.length, [user,text,style,profile]=examples[i];
+        return {id:'ex'+i,user,text,style,profile};
       });
       rows=[...demo,...rows];
     }
@@ -294,7 +310,13 @@ export class Stage {
       const item=document.createElement('div'),style=r.style??[...r.user].reduce((n,x)=>n+x.codePointAt(0),0)%6;
       item.className='chat-row clr'+style+(r.type==='gift'||r.type==='sc'?' gift':'')+(prev.size?' fresh':'');
       item.dataset.id=r.id;
-      item.innerHTML=`${c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):''}<div>${c.showUser?`<b>${esc(r.user)}</b>`:''}<span>${esc(r.text)}</span></div>`;
+      item.innerHTML=chatAuthor(c,r,style);
+      const photo=item.querySelector('.dm-face > img');
+      if(photo){
+        photo.onload=()=>photo.parentElement?.classList.add('loaded');
+        photo.onerror=()=>{const frame=photo.parentElement;photo.remove();if(!frame?.childElementCount)frame?.remove()};
+        if(photo.complete)(photo.naturalWidth?photo.onload:photo.onerror)();
+      }
       return item;
     });
     panel.replaceChildren(...elements);

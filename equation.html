@@ -152,6 +152,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .tool-icon{display:block;width:24px;height:24px;flex:none}
 .site .logo .tool-icon{width:66%;height:66%}
 .site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site.portal-page .box-foot{justify-content:flex-end}
 .site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
 :root[data-skin=light] .site :is(.card,.pick){border-color:#ffffffa8}
 :root[data-skin=light] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}
@@ -1109,6 +1110,120 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   #ca-legal-dialog{background:var(--ca-paper);backdrop-filter:none;-webkit-backdrop-filter:none}
   #ca-legal-dialog::backdrop{background:#07162da6;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+/* 更新公告。组件独立于工具表单和出画页。 */
+.site .foot .ca-news-open,.studio-credit .ca-news-open,#ca-updates button{
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:0;min-height:0;width:auto;height:auto;margin:0;border:0;box-shadow:none;
+  cursor:pointer;touch-action:manipulation;letter-spacing:0;line-height:1.4;
+  color:var(--ink,var(--blue,#1456d0));background:transparent;font:inherit;font-weight:600;
+  padding:0;white-space:nowrap;transform:none;border-radius:var(--control-radius,8px);
+}
+.site .foot .ca-news-open,.studio-credit .ca-news-open{font-size:13px;vertical-align:middle;position:relative}
+.site .ver .ca-news-open{margin-right:14px}
+.studio-credit .ca-news-open{margin-inline:12px}
+.ca-news-open::before{content:"";position:absolute;inset:-9px -5px}
+.ca-news-open:hover{text-decoration:underline;text-underline-offset:4px}
+html:has(#ca-updates[open]){overflow:hidden}
+#ca-updates{
+  --news-text:var(--fg,var(--text,#142a4f));--news-sub:var(--muted,var(--sub,#455c80));
+  --news-blue:var(--ink,var(--blue,#1456d0));--news-paper:#fbfdff;--news-inset:clamp(18px,4vw,32px);
+  --news-tint:color-mix(in srgb,var(--news-blue) 8%,transparent);
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(700px,100% - 40px);max-width:none;
+  height:min(748px,100vh - 60px);height:min(748px,100dvh - 60px);max-height:none;overflow:hidden;
+  padding:0;border:1px solid var(--line,#b7cce5);border-radius:var(--radius,16px);
+  color:var(--news-text);background:var(--news-paper);box-shadow:0 24px 94px -22px #04194365;
+  text-align:left;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  letter-spacing:normal;overflow-wrap:anywhere;
+}
+:root[data-skin=dark] #ca-updates,:root[data-theme=dark] #ca-updates{--news-paper:#101f38}
+#ca-updates[open]{display:flex;flex-direction:column}
+#ca-updates:not([open]),#ca-updates [hidden],.preview-only .ca-news-open{display:none!important}
+#ca-updates *{box-sizing:border-box}
+#ca-updates::backdrop{background:#081f4359;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#ca-updates .ca-news-head{
+  flex:none;padding:19px var(--news-inset) 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(115deg,var(--news-tint),transparent);
+}
+#ca-updates :is(.ca-news-heading,.ca-find,.ca-filters,.ca-stamp,.ca-find label){display:flex;align-items:center}
+#ca-updates :is(h2,h3,p,ol,li,label){background:none;letter-spacing:normal;margin:0;border:0;padding:0;text-align:left;font:inherit;color:inherit}
+#ca-updates .ca-news-heading{gap:12px}
+#ca-updates h2{font-weight:700;font-size:22px;line-height:1.35}
+#ca-news-count{color:var(--news-sub);font-size:13px;font-variant-numeric:tabular-nums}
+#ca-updates .ca-news-close{margin-left:auto;margin-right:-6px;color:var(--news-text);width:38px;height:38px}
+#ca-updates .ca-news-close:hover{background:var(--news-tint)}
+#ca-updates .ca-find{gap:12px;margin-top:14px}
+#ca-updates .ca-find label{
+  min-width:0;flex:1;gap:8px;padding:0 11px;height:39px;
+  border:1px solid var(--line);border-radius:var(--control-radius,8px);color:var(--news-sub);
+  background:var(--news-paper);cursor:text;
+}
+#ca-updates .ca-find svg{flex:none}
+#ca-updates .ca-find input{
+  flex:1;width:100%;min-width:0;height:100%;border:0;box-shadow:none;outline:none;padding:0;
+  margin:0;font:inherit;font-size:14px;color:var(--news-text);background:none;
+}
+#ca-updates .ca-find input::placeholder{color:var(--news-sub);opacity:.9}
+#ca-updates .ca-filters{padding:3px;background:var(--news-tint);border-radius:var(--control-radius,8px);gap:2px}
+#ca-updates .ca-filters button{padding:0 13px;height:33px;font-weight:550;font-size:13px;color:var(--news-sub)}
+#ca-updates .ca-filters button:hover{color:var(--news-blue)}
+#ca-updates .ca-filters button[aria-pressed=true]{
+  color:var(--news-blue);background:var(--news-paper);box-shadow:0 1px 4px #04245c1c;font-weight:650;
+}
+.ca-news-open:focus-visible,#ca-updates button:focus-visible,#ca-updates .ca-find label:focus-within{
+  outline:2px solid var(--ink,var(--blue,#1456d0));outline-offset:1px;
+}
+#ca-updates .ca-news-scroll{
+  flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--news-blue) 30%,transparent) transparent;
+  padding:0 var(--news-inset) max(14px,env(safe-area-inset-bottom));
+}
+#ca-updates .ca-news-scroll:focus-visible{outline:2px solid var(--news-blue);outline-offset:-3px}
+#ca-updates ol{list-style:none}
+#ca-updates .ca-item{position:relative;list-style:none;padding:21px 0 3px 25px}
+#ca-updates .ca-item::after{
+  content:"";position:absolute;left:5px;top:33px;height:100%;width:1px;background:var(--line);
+}
+#ca-updates .ca-item:not(:has(~.ca-item:not([hidden])))::after{display:none}
+#ca-updates .ca-item::before{
+  content:"";display:block;position:absolute;left:1px;top:28px;width:9px;height:9px;border-radius:50%;
+  background:var(--news-paper);border:2px solid color-mix(in srgb,var(--news-blue) 54%,var(--news-paper));
+  box-sizing:border-box;z-index:1;box-shadow:0 0 0 4px var(--news-paper);
+}
+#ca-updates .ca-item[aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
+#ca-updates .ca-stamp{font-size:13px;gap:9px;font-variant-numeric:tabular-nums;color:var(--news-sub);line-height:22px}
+#ca-updates .ca-stamp strong{font-size:15px;font-weight:690;color:var(--news-blue)}
+#ca-updates .ca-stamp span{font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}
+#ca-updates time{margin-left:auto}
+#ca-updates h3{font-size:17px;line-height:1.5;margin-top:6px;font-weight:670}
+#ca-updates p{font-size:14px;color:var(--news-sub);line-height:1.78;margin-top:5px}
+#ca-updates .ca-news-empty{display:grid;gap:12px;justify-items:center;padding-top:clamp(38px,12vh,120px)}
+#ca-updates .ca-news-empty button{min-height:38px;font-size:14px;padding:0 14px;background:var(--news-tint)}
+@media (max-width:600px){
+  #ca-updates{width:100%;margin:auto 0 0;height:92vh;height:92dvh;border-bottom-left-radius:0;border-bottom-right-radius:0}
+  #ca-updates .ca-news-head{padding-block:13px}
+  #ca-updates h2{font-size:20px}
+  #ca-updates .ca-find{align-items:stretch;flex-direction:column;gap:10px;margin-top:10px}
+  #ca-updates .ca-find label,#ca-updates .ca-filters{flex:none;width:100%}
+  #ca-updates .ca-find input{font-size:16px}
+  #ca-updates .ca-filters button{flex:1;padding:0;height:38px}
+  #ca-updates .ca-item{padding-left:20px}
+  #ca-updates h3{font-size:16px}
+  #ca-updates .ca-stamp time{font-size:12px}
+  .site .ver .ca-news-open{margin-right:9px}
+}
+@media (max-height:490px){
+  #ca-updates{height:100vh;height:100dvh;width:100%;border-radius:0}
+  #ca-updates .ca-news-head{padding-block:6px}
+  #ca-updates .ca-find{margin-top:4px}
+}
+@media (prefers-reduced-motion:no-preference){
+  #ca-updates[open]{animation:ca-news-enter .24s cubic-bezier(.16,.8,.25,1)}
+  #ca-updates[open]::backdrop{animation:ca-news-veil .2s ease}
+  #ca-updates button{transition:background-color .15s,color .15s}
+}
+@keyframes ca-news-enter{from{opacity:0;transform:translateY(15px) scale(.986)}}
+@keyframes ca-news-veil{from{opacity:0}}
+@media (prefers-reduced-transparency:reduce){#ca-updates::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* /SITE_STYLE */
 </style>
 <link id="toolbox-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20fill%3D%22%231858dc%22%20d%3D%22M0%200h28v28H0z%22%2F%3E%3Cg%20transform%3D%22translate(2%202)%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22m19%205-7-3-9%205v10l9%205%207-4M4%208l8%204%208-4m-8%204v9M8%205l8%204%205-3v7l-5%203v-6%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
@@ -1212,9 +1327,189 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     </div>
   </main>
   <div class="site-footer"><footer class="foot box-foot">
-    <span>计算在本机完成，不上传计算内容。</span>
-    <span class="ver">V3.11　更新于 2026-12-19 03:39</span>
+    <span>计算在本机完成，不上传计算内容。</span><span class="ver"><!-- SITE_NEWS_BUTTON -->
+<button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5"/></svg>更新公告</button>
+<!-- /SITE_NEWS_BUTTON -->V3.12　更新于 2026-12-19 22:57</span>
   </footer><div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>
+<!-- SITE_NEWS -->
+<dialog id="ca-updates" aria-labelledby="ca-news-title">
+  <div class="ca-news-head"><div class="ca-news-heading">
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 41 条</span>
+    <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="ca-find">
+    <label><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="ca-news-query" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label>
+    <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
+  </div></div>
+  <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
+    <ol><li class="ca-item" data-release-id="3.12" aria-current="true">
+    <div class="ca-stamp"><strong>V3.12</strong><span>当前版本</span><time datetime="2026-12-19">2026-12-19</time></div>
+    <h3>实时弹幕、观众头像与更新公告</h3><p>房间号模式改用 B 站提供的访客实时连接，未开播时每分钟检查一次。可选择显示头像、房管与大航海头衔、粉丝牌和等级。</p><p>网页转发教程新增文件夹示意图和浏览器分步说明。更新扩展时，请加载新版解压目录中的 app/browser-bridge 文件夹。</p><p>从页脚打开「更新公告」，按版本或功能查找历次变化。</p>
+  </li>
+<li class="ca-item" data-release-id="3.11">
+    <div class="ca-stamp"><strong>V3.11</strong><time datetime="2026-12-19">2026-12-19</time></div>
+    <h3>直播间长短号自动匹配</h3><p>房间号模式能识别 B 站确认过的长号和短号。直播间网址自动跳转时，仍可继续查找聊天区。</p>
+  </li>
+<li class="ca-item" data-release-id="3.10">
+    <div class="ca-stamp"><strong>V3.10</strong><time datetime="2026-12-19">2026-12-19</time></div>
+    <h3>弹幕接收与跨标签页转发</h3><p>房间号模式优先接收实时弹幕，连接受限时可通过独立浏览器读取公开聊天区。新弹幕和历史记录分开计数。</p><p>转发扩展可以从其他标签页选择直播间，也能识别内嵌聊天列表。YSM 工具箱换用蓝色立方体图标。</p>
+  </li>
+<li class="ca-item" data-release-id="3.9">
+    <div class="ca-stamp"><strong>V3.9</strong><time datetime="2026-12-18">2026-12-18</time></div>
+    <h3>背景更清晰，深浅色一键切换</h3><p>减轻玻璃面板的背景模糊。点顶栏的太阳或月亮图标即可切换浅色和深色。</p>
+  </li>
+<li class="ca-item" data-release-id="3.8">
+    <div class="ca-stamp"><strong>V3.8</strong><time datetime="2026-12-18">2026-12-18</time></div>
+    <h3>ICE 动态背景与深色模式</h3><p>保留冰蓝浅色，加入深色模式。可以换上自己的背景图片，也可以在圆角和直角之间切换。</p><p>调整首页工具的默认排序。页脚新增使用许可和第三方开源声明。</p>
+  </li>
+<li class="ca-item" data-release-id="3.7">
+    <div class="ca-stamp"><strong>V3.7</strong><time datetime="2026-12-17">2026-12-17</time></div>
+    <h3>游戏画面也能拖动</h3><p>把游戏画面加入弹幕姬的图层列表，支持移动和等比缩放。选择预设可以恢复右侧栏、左侧栏或纯画面的默认布局。</p>
+  </li>
+<li class="ca-item" data-release-id="3.6">
+    <div class="ca-stamp"><strong>V3.6</strong><time datetime="2026-12-17">2026-12-17</time></div>
+    <h3>精简本地控制台</h3><p>移除蒲瓜弹幕姬本地版左上角的返回首页按钮。网页编辑器保留返回工具箱的入口。</p>
+  </li>
+<li class="ca-item" data-release-id="3.5">
+    <div class="ca-stamp"><strong>V3.5</strong><time datetime="2026-12-17">2026-12-17</time></div>
+    <h3>YSM 工具箱入口</h3><p>从首页或「全部工具」前往 Asu 的 YSM 工具箱。蒲瓜弹幕姬本地版统一使用系统默认浏览器打开控制台。</p>
+  </li>
+<li class="ca-item" data-release-id="3.4">
+    <div class="ca-stamp"><strong>V3.4</strong><time datetime="2026-12-17">2026-12-17</time></div>
+    <h3>弹幕姬免安装启动与自动切歌</h3><p>本地版内置运行环境，解压后可直接启动。当时可选独立窗口或浏览器，V3.5 起统一用浏览器。</p><p>开始歌曲识别后，切歌会自动重新匹配歌词和封面。</p>
+  </li>
+<li class="ca-item" data-release-id="3.3">
+    <div class="ca-stamp"><strong>V3.3</strong><time datetime="2026-12-16">2026-12-16</time></div>
+    <h3>本地版下载进度与重试</h3><p>下载弹幕姬时显示进度，失败的分段可以重试，下载完成后校验文件。补齐工具箱各页面的浏览器标签图标。</p>
+  </li>
+<li class="ca-item" data-release-id="3.2">
+    <div class="ca-stamp"><strong>V3.2</strong><time datetime="2026-12-16">2026-12-16</time></div>
+    <h3>蒲瓜弹幕姬加入工具箱</h3><p>网页上可以编排直播场景、调整图层顺序，添加倒计时、文字、透明图片和毛玻璃矩形。</p><p>下载本地版后可接收直播弹幕、同步歌词，并将画面接入 OBS 或 B 站直播姬。</p>
+  </li>
+<li class="ca-item" data-release-id="3.1">
+    <div class="ca-stamp"><strong>V3.1</strong><time datetime="2026-12-16">2026-12-16</time></div>
+    <h3>解方程、数列与平面几何</h3><p>解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。</p><p>更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。</p>
+  </li>
+<li class="ca-item" data-release-id="3.0">
+    <div class="ca-stamp"><strong>V3.0</strong><time datetime="2026-12-14">2026-12-14</time></div>
+    <h3>从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p>新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。</p><p>数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。</p>
+  </li>
+<li class="ca-item" data-release-id="2.23">
+    <div class="ca-stamp"><strong>V2.23</strong><time datetime="2026-12-14">2026-12-14</time></div>
+    <h3>计算器页面统一改版</h3><p>统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。</p>
+  </li>
+<li class="ca-item" data-release-id="2.22">
+    <div class="ca-stamp"><strong>V2.22</strong><time datetime="2026-12-14">2026-12-14</time></div>
+    <h3>积分输入和图像同屏</h3><p>重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。</p>
+  </li>
+<li class="ca-item" data-release-id="2.21">
+    <div class="ca-stamp"><strong>V2.21</strong><time datetime="2026-12-10">2026-12-10</time></div>
+    <h3>微积分结果跟随输入更新</h3><p>修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。</p>
+  </li>
+<li class="ca-item" data-release-id="2.20">
+    <div class="ca-stamp"><strong>V2.20</strong><time datetime="2026-12-10">2026-12-10</time></div>
+    <h3>页面切换更简洁</h3><p>更新默认主题，简化工具之间的过渡动效。</p>
+  </li>
+<li class="ca-item" data-release-id="2.19">
+    <div class="ca-stamp"><strong>V2.19</strong><time datetime="2026-12-10">2026-12-10</time></div>
+    <h3>不定积分增加推导过程</h3><p>积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。</p>
+  </li>
+<li class="ca-item" data-release-id="2.18">
+    <div class="ca-stamp"><strong>V2.18</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>调整页脚计数器大小</h3><p>分别调整电脑端和手机端的访问计数器显示尺寸。</p>
+  </li>
+<li class="ca-item" data-release-id="2.17">
+    <div class="ca-stamp"><strong>V2.17</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>扩展桌面工作区</h3><p>加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。</p>
+  </li>
+<li class="ca-item" data-release-id="2.16">
+    <div class="ca-stamp"><strong>V2.16</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>校准隐式曲线性能检查</h3><p>调整图像绘制的测试时间上限，减少启用过渡动画时的误报。</p>
+  </li>
+<li class="ca-item" data-release-id="2.15">
+    <div class="ca-stamp"><strong>V2.15</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>加入访问计数器</h3><p>在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。</p>
+  </li>
+<li class="ca-item" data-release-id="2.14">
+    <div class="ca-stamp"><strong>V2.14</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>内置中文字体</h3><p>将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。</p>
+  </li>
+<li class="ca-item" data-release-id="2.13">
+    <div class="ca-stamp"><strong>V2.13</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>优化中文排版</h3><p>优先使用设备已安装的中文字体，调整标题字重和字号。</p>
+  </li>
+<li class="ca-item" data-release-id="2.12">
+    <div class="ca-stamp"><strong>V2.12</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>磨砂导航和键盘焦点</h3><p>优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。</p>
+  </li>
+<li class="ca-item" data-release-id="2.11">
+    <div class="ca-stamp"><strong>V2.11</strong><time datetime="2026-10-17">2026-10-17</time></div>
+    <h3>加入页面过渡与按压反馈</h3><p>为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。</p>
+  </li>
+<li class="ca-item" data-release-id="2.10">
+    <div class="ca-stamp"><strong>V2.10</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>首页卡片自适应排列</h3><p>根据可用宽度切换卡片列数，修复工具入口超出页面的问题。</p>
+  </li>
+<li class="ca-item" data-release-id="2.9">
+    <div class="ca-stamp"><strong>V2.9</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>修复旧主题的控件显示</h3><p>补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。</p>
+  </li>
+<li class="ca-item" data-release-id="2.8">
+    <div class="ca-stamp"><strong>V2.8</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>完善隐式曲线绘制</h3><p>函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。</p>
+  </li>
+<li class="ca-item" data-release-id="2.7">
+    <div class="ca-stamp"><strong>V2.7</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>修正方程图像的比例</h3><p>调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。</p>
+  </li>
+<li class="ca-item" data-release-id="2.6">
+    <div class="ca-stamp"><strong>V2.6</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>矩阵乘方与正交化</h3><p>线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。</p>
+  </li>
+<li class="ca-item" data-release-id="2.5">
+    <div class="ca-stamp"><strong>V2.5</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>调整方舟主题</h3><p>采用浅色底、黄色标记和直角控件，更新当时的方舟主题。</p>
+  </li>
+<li class="ca-item" data-release-id="2.4">
+    <div class="ca-stamp"><strong>V2.4</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>无穷区间上的反常积分</h3><p>支持积分上限或下限为无穷的情形，改进端点极限的数值估计。</p>
+  </li>
+<li class="ca-item" data-release-id="2.3">
+    <div class="ca-stamp"><strong>V2.3</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>增加三种界面主题</h3><p>加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。</p>
+  </li>
+<li class="ca-item" data-release-id="2.2">
+    <div class="ca-stamp"><strong>V2.2</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>手机矩阵键盘与图像清空</h3><p>手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。</p>
+  </li>
+<li class="ca-item" data-release-id="2.1">
+    <div class="ca-stamp"><strong>V2.1</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>判断反常积分是否收敛</h3><p>遇到积分区间中的奇点时，区分收敛和发散的情况。</p>
+  </li>
+<li class="ca-item" data-release-id="2.0">
+    <div class="ca-stamp"><strong>V2.0</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>加入函数图像与概率分布</h3><p>上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。</p><p>定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。</p>
+  </li>
+<li class="ca-item" data-release-id="1.2">
+    <div class="ca-stamp"><strong>V1.2</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>示例公式显示上标</h3><p>示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。</p>
+  </li>
+<li class="ca-item" data-release-id="1.1">
+    <div class="ca-stamp"><strong>V1.1</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>让示例公式更易读</h3><p>示例按钮改用易读的数学符号，点选后自动填入输入框。</p>
+  </li>
+<li class="ca-item" data-release-id="1.0">
+    <div class="ca-stamp"><strong>V1.0</strong><time datetime="2026-10-16">2026-10-16</time></div>
+    <h3>首页开始记录版本</h3><p>在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。</p>
+  </li>
+<li class="ca-item" data-release-id="early">
+    <div class="ca-stamp"><strong>早期开发</strong><time datetime="2026-10-15">2026-10-15</time></div>
+    <h3>蒲瓜的计算器初版</h3><p>从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。</p>
+  </li></ol>
+    <div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div>
+  </div>
+</dialog>
+<!-- /SITE_NEWS -->
 <!-- SITE_LEGAL -->
 <div class="ca-legal">
   <div class="ca-links"><span>© 2026 Conium Acid. All Rights Reserved.</span><div role="group" aria-label="许可与项目">
@@ -4109,6 +4404,73 @@ function createWallpaperControl(){
     pressedOutside=false;
     if(trigger?.isConnected)trigger.focus({preventScroll:true});
   });
+})();
+// 查看公告不会跳离当前工具，直接分享首页 #updates 也能打开同一份记录。
+(function(){
+  "use strict";
+  if(typeof window==="undefined"||!window.document?.querySelector)return;
+  const box=document.querySelector("#ca-updates"),button=document.querySelector(".ca-news-open");
+  if(!box?.showModal||!button?.addEventListener)return;
+  const view=box.querySelector(".ca-news-scroll"),query=box.querySelector("input");
+  const filters=[...box.querySelectorAll("[data-series]")],empty=box.querySelector(".ca-news-empty");
+  const count=box.querySelector("#ca-news-count"),dismiss=box.querySelector(".ca-news-close");
+  const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
+  const records=[...box.querySelectorAll(".ca-item")].map(item=>{
+    const version=item.dataset.releaseId,major=version.split(".")[0];
+    return {item,version,series:major==="1"?"early":major,text:normalize(item.textContent)};
+  });
+  let series="all",outside=false,focusTarget;
+  function filter(next){
+    series=next;
+    const value=normalize(query.value);
+    const exact=/^v?(\d+\.\d+)$/.exec(value);
+    let visible=0;
+    for(const row of records){
+      row.item.hidden=!(series==="all"||series===row.series)||
+        !(exact?row.version===exact[1]:row.text.includes(value));
+      if(!row.item.hidden)visible++;
+    }
+    for(const f of filters)f.setAttribute("aria-pressed",String(f.dataset.series===series));
+    empty.hidden=visible!==0;
+    count.textContent="共 "+visible+" 条";
+    view.scrollTop=0;
+  }
+  function reset(){query.value="";filter("all")}
+  function open(trigger){
+    if(box.open)return;
+    reset();focusTarget=trigger;
+    box.showModal();dismiss.focus({preventScroll:true});
+  }
+  button.addEventListener("click",()=>open(button));
+  query.addEventListener("input",()=>filter(series));
+  for(const f of filters)f.addEventListener("click",()=>filter(f.dataset.series));
+  empty.querySelector("button").addEventListener("click",()=>{reset();filters[0].focus({preventScroll:true})});
+  box.addEventListener("keydown",event=>{
+    event.stopPropagation();
+    if(event.key==="Escape"&&!event.isComposing){event.preventDefault();box.close()}
+  });
+  dismiss.addEventListener("click",()=>box.close());
+  function backdrop(event){
+    if(event.target!==box)return false;
+    const b=box.getBoundingClientRect();
+    return event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom;
+  }
+  box.addEventListener("pointerdown",event=>{outside=backdrop(event)});
+  box.addEventListener("click",event=>{
+    event.stopPropagation();
+    if(outside&&backdrop(event))box.close();
+    outside=false;
+  });
+  box.addEventListener("close",()=>{
+    outside=false;
+    if(location.hash==="#updates")history.replaceState(history.state,"",location.pathname+location.search);
+    if(focusTarget?.isConnected)focusTarget.focus({preventScroll:true});
+  });
+  function fromLink(){
+    if(location.hash==="#updates")open(null);
+  }
+  fromLink();
+  window.addEventListener("hashchange",fromLink);
 })();
 /* 与微积分共用按键表。公式、初始项、点坐标均保持自己的光标。 */
 (function(){

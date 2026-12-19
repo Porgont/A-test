@@ -1,6 +1,7 @@
 // The browser editor and the authenticated Node service use the same studio and renderer.
 import {displayStart,displayStyle,displayScript} from './display.mjs';
 import {legalMarkup,legalStyle,legalScript} from './legal.mjs';
+import {updatesButton,updatesDialog,updatesScript,updatesStyle} from './updates.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
@@ -22,7 +23,7 @@ export const appFiles=[
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','core','music','service','device','layers'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers'].map(f=>'test/'+f+'.test.mjs')
 ];
 export const deliveryFiles=[
   ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...appFiles.map(f=>'app/'+f)
@@ -95,12 +96,12 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('class="gate-home" href="https://cal.pugua.net/"','class="gate-home" href="'+home+'"')
     .replace('直播控制台</title>','Conium Acid 的工具箱</title>')
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')
-    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'</style>')
+    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'\n'+updatesStyle+'</style>')
     .replace('<script defer src="./launch.js"></script>','')
-    .replace('</footer>',()=>'</footer>\n'+legalMarkup({live:true,offline}))
+    .replace('</footer>',()=>updatesButton+'</footer>\n'+legalMarkup({live:true,offline})+'\n'+updatesDialog)
     .replaceAll('./art/pugua.png',resources['/art/pugua.png']||'./art/pugua.png')
     .replace('正在连接直播控制台…','正在打开本机草稿…')
-    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+script+setup+'\n</script>');
+    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+script+setup+'\n</script>');
   return src;
 }
 export function buildLive(ver){

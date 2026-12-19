@@ -167,7 +167,7 @@ async function route(req,res){
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com https://i0.hdslb.com/bfs/face/ https://i1.hdslb.com/bfs/face/ https://i2.hdslb.com/bfs/face/; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const ip=req.socket.remoteAddress?.replace(/^::ffff:/,'')||'',local=!external&&(ip==='127.0.0.1'||ip===req.socket.localAddress);
   const host=req.headers.host,origin=req.headers.origin;
   const allowed=['localhost','127.0.0.1',...localAddresses()].map(v=>v+(port===80?'':':'+port));

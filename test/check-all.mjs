@@ -24,6 +24,7 @@ const SUITES = [
   ["数学计算器入口", "check-home.mjs"],
   ["全站外观与动效", "check-surface.mjs"],
   ["许可与第三方声明", "check-legal.mjs"],
+  ["更新公告", "check-updates.mjs"],
   ["编码守卫", "check-encoding.mjs"],
 ];
 

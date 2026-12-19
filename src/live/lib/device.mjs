@@ -1,6 +1,6 @@
 // One owner, one paired workstation. The service persists only the credential digest.
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {safeText,progress} from '../public/core.mjs';
+import {safeText,progress,chatProfile} from '../public/core.mjs';
 import {roomNumber} from './bili.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const secret=()=>randomBytes(32).toString('base64url');
@@ -35,7 +35,7 @@ export function chatBatch(body){
     const text=safeText(item?.text,220).trim(),user=safeText(item?.user,32).trim();
     if(!text)throw fail('消息内容为空');
     const key=safeText(item.key,100)||digest(JSON.stringify([user,text,Math.floor(Date.now()/3000)]));
-    return {user,text,key,...(item.initial===true?{initial:true}:{})};
+    return {user,text,key,...chatProfile(item.profile),...(item.initial===true?{initial:true}:{})};
   });
   return {room,messages};
 }

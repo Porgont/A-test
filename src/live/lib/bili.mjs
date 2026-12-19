@@ -1,6 +1,6 @@
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {inflateSync,brotliDecompressSync} from 'node:zlib';
-import {safeText} from '../public/core.mjs';
+import {safeText,chatProfile} from '../public/core.mjs';
 
 const publicHost='https://api.live.bilibili.com/';
 const openHost='https://live-open.biliapi.com/v2/app/';
@@ -24,6 +24,8 @@ export async function getRoom(input,signal){
   const id=roomNumber(input);
   const data=await jsonGet('room/v1/Room/room_init?id='+id,signal);
   if(!data?.room_id)throw new Error('房间号不存在');
+  if([data.encrypted,data.is_hidden,data.is_locked].some(v=>v===true||v===1||v==='1'))
+    throw new Error('当前房间未开放访客访问，请在 B 站确认直播间状态。');
   const canonical=roomNumber(data.room_id);
   // A short ID can be both the lookup key and the final address after a redirect.
   const shortId=/^[1-9]\d{0,15}$/.test(data.short_id)?String(data.short_id):id!==canonical?id:'';
@@ -35,32 +37,66 @@ export async function getRecent(room,signal){
   const rows=[...(Array.isArray(data.admin)?data.admin:[]),...(Array.isArray(data.room)?data.room:[])];
   return rows.filter(r=>r&&typeof r==='object').sort((a,b)=>String(a.timeline||'').localeCompare(String(b.timeline||'')));
 }
+// Never resolve UIDs or use origin_info. Respect anonymous names and hidden medals.
+function senderProfile(data,info){
+  data??={};
+  const account=info?.[0]?.[15]?.user||data.user||data.user_info||{};
+  const base=account.base||account;
+  if([base.is_mystery,data.is_mystery,account.anon?.is_anon].some(v=>v===true||v===1||v==='1'))return {};
+  const badge=account.medal||data.medal_info||data.medal||info?.[3];
+  const wearing=data.fans_medal_wearing_status;
+  const worn=wearing!==false&&wearing!==0&&wearing!=='0'&&wearing!=='false';
+  return chatProfile({
+    face:base.face||base.uface||data.uface||data.face||data.user_face||data.avatar,
+    medal:worn?(badge?.name||badge?.medal_name||data.fans_medal_name||data.medal_name||badge?.[1]):'',
+    level:badge?.level??badge?.medal_level??data.fans_medal_level??data.medal_level??badge?.[0],
+    admin:data.is_admin??data.isadmin??account.is_admin??info?.[2]?.[2],
+    guard:account.guard?.level||account.guard?.guard_level||data.guard_level||info?.[7],
+    title:account.title?.name||data.title_name||data.user_title
+  });
+}
 export function historyMessage(row){
-  const user=row.nickname||row.uname||'观众',text=row.text||row.msg||row.emoticon?.emoji;
+  const user=row.nickname||row.uname||row.user?.base?.name||'观众',text=row.text||row.msg||row.emoticon?.emoji;
   const id=row.id_str||row.msg_id;
-  return {user,text,key:'recent:'+(id&&id!=='0'?id:[row.uid,row.timeline,row.ts,row.rnd,user,text].join('|'))};
+  return {user,text,...senderProfile(row),key:'recent:'+(id&&id!=='0'?id:[row.uid,row.timeline,row.ts,row.rnd,user,text].join('|'))};
 }
 
 // Only use the guest connection parameters supplied for this room. No credentials from the browser.
-export async function guestConnection(room,signal){
+export async function guestConnection(room,signal,attempt=0){
   const id=roomNumber(room);
-  const data=await jsonGet('xlive/web-room/v1/index/getDanmuInfo?id='+id+'&type=0',signal);
-  const host=data?.host_list?.find?.(h=>typeof h?.host==='string'&&
-    /^(?:[a-z0-9-]+\.)+(?:bilibili\.com|biliapi\.com)$/i.test(h.host)&&
-    Number.isInteger(h.wss_port)&&h.wss_port>=1&&h.wss_port<=65535);
-  if(!host||typeof data.token!=='string'||!data.token)throw new Error('直播间没有提供公开实时连接');
-  const auth=JSON.stringify({uid:0,roomid:JSON.rawJSON(id),protover:3,platform:'web',type:2,key:data.token});
-  return {url:'wss://'+host.host+':'+host.wss_port+'/sub',auth};
+  // A room may have the PC guest service but no web-player configuration.
+  const endpoints=['room/v1/Danmu/getConf?room_id='+id+'&platform=pc&player=web',
+    'xlive/web-room/v1/index/getDanmuInfo?id='+id+'&type=0'];
+  let failure;
+  for(const endpoint of endpoints){
+    signal?.throwIfAborted();
+    try{
+      const data=await jsonGet(endpoint,signal);
+      const list=data?.host_server_list??data?.host_list;
+      if(!Array.isArray(list)||typeof data.token!=='string'||!data.token)continue;
+      const hosts=list.filter(h=>typeof h?.host==='string'&&
+        /^(?:[a-z0-9-]+\.)+(?:bilibili\.com|biliapi\.com)$/i.test(h.host)&&
+        Number.isInteger(h.wss_port)&&h.wss_port>=1&&h.wss_port<=65535);
+      if(!hosts.length)continue;
+      const host=hosts[attempt%hosts.length];
+      const auth=JSON.stringify({uid:0,roomid:JSON.rawJSON(id),protover:3,platform:'web',type:2,key:data.token});
+      return {url:'wss://'+host.host+':'+host.wss_port+'/sub',auth};
+    }catch(err){
+      if(signal?.aborted||err.status===429||err instanceof TypeError)throw err;
+      failure=err;
+    }
+  }
+  throw failure||new Error('直播间没有提供公开实时连接');
 }
 export function publicMessage(event){
   if(event?.cmd?.split?.(':')[0]!=='DANMU_MSG')return;
   const meta=event.info?.[0],person=event.info?.[2],data=event.data;
-  const user=person?.[1]||data?.uname||data?.user_info?.uname||'观众';
+  const user=person?.[1]||meta?.[15]?.user?.base?.name||data?.uname||data?.user_info?.uname||'观众';
   const text=event.info?.[1]||data?.msg||data?.text;
   if(typeof text!=='string'||!text.trim())return;
   const id=meta?.[15]?.id_str||data?.msg_id||data?.id_str;
   const key=id&&id!=='0'?id:((meta?.[4]||meta?.[5])?[person?.[0],user,meta[4],meta[5],text].join('|'):'');
-  return {user,text,key:key?'live:'+key:''};
+  return {user,text,key:key?'live:'+key:'',...senderProfile(data,event.info)};
 }
 
 export function sign(body,auth,nonce=randomUUID(),time=Math.floor(Date.now()/1000)) {
@@ -111,17 +147,18 @@ export function unpack(data,depth=0) {
 }
 export function fromEvent({cmd,data}){
   if(!data)return;
-  const user=data.uname||data.username||'观众',key=data.msg_id||'';
+  const user=data.uname||data.username||data.user_info?.uname||'观众',key=data.msg_id||'';
+  const author={user,key,...senderProfile(data)};
   switch(cmd){
-    case 'LIVE_OPEN_PLATFORM_DM':return {user,key,text:data.msg||data.emoji_desc||'[表情]'};
-    case 'LIVE_OPEN_PLATFORM_SEND_GIFT':return {user,key,type:'gift',text:'送出 '+(data.gift_name||'礼物')+' × '+(data.gift_num||1)};
-    case 'LIVE_OPEN_PLATFORM_SUPER_CHAT':return {user,key,type:'sc',text:data.message||data.msg};
-    case 'LIVE_OPEN_PLATFORM_GUARD':return {user:data.user_info?.uname||user,key,type:'gift',text:'加入了大航海'};
+    case 'LIVE_OPEN_PLATFORM_DM':return {...author,text:data.msg||data.emoji_desc||'[表情]'};
+    case 'LIVE_OPEN_PLATFORM_SEND_GIFT':return {...author,type:'gift',text:'送出 '+(data.gift_name||'礼物')+' × '+(data.gift_num||1)};
+    case 'LIVE_OPEN_PLATFORM_SUPER_CHAT':return {...author,type:'sc',text:data.message||data.msg};
+    case 'LIVE_OPEN_PLATFORM_GUARD':return {...author,user:data.user_info?.uname||user,type:'gift',text:'加入了大航海'};
   }
 }
 export function messageForScreen(row){
   const user=safeText(row.user,32).trim()||'观众',text=safeText(row.text,220).trim();
-  return text?{user,text,type:['gift','sc','test'].includes(row.type)?row.type:'chat',id:randomUUID(),ts:Date.now()}:null;
+  return text?{user,text,...chatProfile(row.profile),type:['gift','sc','test'].includes(row.type)?row.type:'chat',id:randomUUID(),ts:Date.now()}:null;
 }
 const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,source:''});
 export class Bili {
@@ -209,8 +246,10 @@ export class Bili {
   }
   async poll(room,replay,seq,signal,usePage=false,tries=0){
     const id=roomNumber(room);
-    const current=()=>this.seq===seq&&!signal.aborted;
-    this.change({mode:'public',room:id,state:'pending',note:'正在解析房间号…'});
+    let retired=false;
+    const active=()=>this.seq===seq&&!signal.aborted;
+    const current=()=>!retired&&active();
+    this.change({mode:'public',room:id,state:'pending',source:'',note:'正在解析房间号…'});
     let info;
     try{info=await getRoom(id,signal)}
     catch(error){
@@ -228,9 +267,16 @@ export class Bili {
       }
     }
     if(!current())return;
+    if(!info.live){
+      this.change({room:info.id,state:'waiting',note:'房间暂未开播。每分钟检查一次，开播后自动连接。'});
+      this.later(()=>this.poll(id,replay,seq,signal,usePage).catch(err=>{
+        if(current())this.change({state:'error',note:describe(err)});
+      }),60000,seq);
+      return;
+    }
     this.change({room:info.id,note:'正在连接直播间…'});
     let first=true,errors=0,realtime=false,attempt=0,reason='',reading=false,scheduled;
-    let pageActive=false,pageStarted=false,pageReady=false;
+    let pageActive=false,pageStarted=false,pageReady=false,connecting=true;
     const recentKeys=new Map();
     const accept=(msg,origin,history=false)=>{
       if(!msg?.text)return;
@@ -261,7 +307,7 @@ export class Bili {
           else accept(msg,'recent',first);
         }
         first=false;errors=0;
-        if(!realtime&&!this.stopPage){
+        if(!connecting&&!realtime&&!this.stopPage){
           const note=available?'每 5 秒检查一次近期弹幕，消息可能延迟。':
             (info.live?'近期列表为空，仍在检查。直播间有新消息时可改用网页转发。':'房间暂未开播，正在等待公开消息。');
           this.change({source:'history',state:available?'online':'waiting',note:reason+note});
@@ -269,7 +315,7 @@ export class Bili {
       }catch(e){
         if(!current())return;
         errors++;
-        if(!realtime&&!this.stopPage)this.change({source:'history',state:'retry',note:reason+describe(e)+'，稍后重试。'});
+        if(!connecting&&!realtime&&!this.stopPage)this.change({source:'history',state:'retry',note:reason+describe(e)+'，稍后重试。'});
       }finally{
         reading=false;
         if(current()&&!realtime&&!pageActive){
@@ -282,7 +328,7 @@ export class Bili {
       if(!usePage||pageStarted||!this.openRoomPage)return false;
       pageStarted=true;
       const onFailure=note=>{
-        if(!current())return;
+        if(!current()||realtime)return;
         const resume=pageActive;pageActive=false;
         this.stopPage=null;
         reason=note+'。';
@@ -290,7 +336,7 @@ export class Bili {
         if(resume)void read();
       };
       const onBatch=({rows,chatReady})=>{
-        if(!current())return;
+        if(!current()||realtime)return;
         if(rows.some(row=>!row.initial)){
           pageActive=true;
           clearTimeout(scheduled);this.jobs.delete(scheduled);
@@ -310,21 +356,19 @@ export class Bili {
     const fallback=(note,retry=true)=>{
       if(!current())return;
       const wasLive=realtime;
-      realtime=false;reason=note+' ';
-      if(startPage()){
-        if(wasLive)void read();
-        return;
-      }
-      if(wasLive||!reading){
-        this.change({source:'history',state:wasLive?'retry':this.info.state,note:reason+(wasLive?'已切回近期记录。':this.info.note.replace(/^实时连接[^。]*。\s*/,''))});
+      realtime=false;connecting=false;reason=note+' ';
+      if(retry)this.later(connect,Math.min(120000,4000*2**Math.min(attempt++,5)),seq);
+      if(!this.stopPage&&(!retry||attempt>1))startPage();
+      if(!this.stopPage){
+        this.change({source:'history',state:retry?'retry':'waiting',
+          note:reason+(retry?'正在检查近期弹幕，稍后重新连接。':'正在检查近期弹幕。若没有消息，可改用网页转发。')});
       }
       if(wasLive)void read();
-      if(retry)this.later(connect,Math.min(120000,10000*2**Math.min(attempt++,4)),seq);
     };
     const connect=async()=>{
       let guest,ws;
       try{
-        guest=await guestConnection(info.id,signal);
+        guest=await guestConnection(info.id,signal,attempt);
         if(!current())return;
         ws=this.socket=new WebSocket(guest.url);
       }catch(e){
@@ -338,7 +382,7 @@ export class Bili {
         if(!valid())return;
         this.socket=null;ws.onclose=ws.onerror=null;ws.close();fallback(note,retry);
       };
-      let last=Date.now();
+      let last=Date.now(),gotMessage=false;
       const ping=()=>{
         if(!valid())return;
         if(Date.now()-last>50000||ws.readyState!==WebSocket.OPEN)return end('实时连接已中断。');
@@ -350,14 +394,38 @@ export class Bili {
         for(const frame of unpack(Buffer.from(e.data))){
           if(frame.op===8&&!realtime){
             if(frame.body?.code!==0)return end('实时连接未获授权。',false);
-            realtime=true;attempt=0;reason='';last=Date.now();
+            realtime=true;connecting=false;attempt=0;reason='';last=Date.now();
+            if(this.stopPage){
+              const close=this.stopPage;this.stopPage=null;
+              pageActive=false;pageStarted=false;void close();
+            }
             clearTimeout(scheduled);this.jobs.delete(scheduled);
             this.change({state:'online',source:'socket',note:'已接入实时弹幕，正在等待新消息。'});
+            this.later(()=>{
+              if(valid()&&!gotMessage)this.change({state:'waiting',
+                note:'实时连接正常，暂未收到新弹幕。若直播间已有新消息，可点下方「改用网页转发」。'});
+            },60000,seq);
             ping();
           }else if(realtime&&frame.op===3)last=Date.now();
           else if(realtime&&frame.op===5){
+            if(frame.body?.cmd==='PREPARING'){
+              // Discard a still-pending history request from the previous broadcast.
+              retired=true;
+              this.socket=null;ws.onclose=ws.onerror=null;ws.close();realtime=false;
+              this.change({state:'waiting',source:'',note:'直播已结束。每分钟检查一次，开播后自动连接。'});
+              this.later(()=>this.poll(id,false,seq,signal,usePage).catch(err=>{
+                if(active())this.change({state:'error',note:describe(err)});
+              }),60000,seq);
+              return;
+            }
             const msg=publicMessage(frame.body);
-            if(msg){last=Date.now();accept(msg,'live');this.change({note:'正在接收直播间的实时弹幕。'})}
+            if(msg){
+              last=Date.now();accept(msg,'live');
+              if(!gotMessage){
+                gotMessage=true;
+                this.change({state:'online',note:'正在接收直播间的实时弹幕。'});
+              }
+            }
           }
         }
       };
@@ -396,7 +464,7 @@ export class Bili {
     }
     let accepted=0;
     if(Array.isArray(messages))for(const item of messages.slice(-32)){
-      if(item&&this.enqueue({user:item.user,text:item.text,key:safeText(item.key,100)},item.initial===true))accepted++;
+      if(item&&this.enqueue({user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile},item.initial===true))accepted++;
     }
     const missing=chatReady===false&&!accepted;
     const note=missing?'扩展已连接，尚未识别聊天区。请展开聊天列表，确认网页上能看到弹幕。':

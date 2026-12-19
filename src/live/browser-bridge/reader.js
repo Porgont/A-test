@@ -11,6 +11,32 @@ function createRoomReader(deliver){
     for(const image of copy.querySelectorAll('img'))image.replaceWith(image.alt||image.title||'[表情]');
     return copy.textContent.trim();
   };
+  // Only read badges and portrait elements attached to this chat row, never the chat text.
+  function sender(node,body,author){
+    const data=node.dataset,extra=author?.dataset||{};
+    if(data.isMystery==='1'||data.isMystery==='true')return {};
+    const find=selector=>[...node.querySelectorAll(selector)].find(el=>!body?.contains(el));
+    const image=find('img.user-face,.user-avatar img,img.user-avatar,.avatar img,img[src*="/bfs/face/"],[data-face]');
+    const face=String(data.face||data.avatar||extra.face||extra.avatar||image?.dataset.face||image?.currentSrc||image?.getAttribute('src')||'').split(/[?#]/,1)[0];
+    const medal=find('.fans-medal-content,.fans-medal-name,.medal-name,.fans-medal-label,[data-medal-name]');
+    const level=find('.fans-medal-level,.medal-level,[data-medal-level]');
+    const badge=find('.user-title,.title-label,.title-icon,[data-user-title]');
+    const guard=find('.guard-icon,.guard-badge,[data-guard-level],[title="总督"],[title="提督"],[title="舰长"]');
+    const p={};
+    if(face.length<=350&&/^(?:https?:)?\/\/i[012]\.hdslb\.com\/bfs\/face\//i.test(face))p.face=face;
+    const name=(data.medalName||medal?.dataset.medalName||textOf(medal)).trim().slice(0,16);
+    if(name){
+      p.medal=name;
+      const number=data.medalLevel||level?.dataset.medalLevel||textOf(level);
+      if(/^\d{1,3}$/.test(number))p.level=Number(number);
+    }
+    const title=(data.userTitle||badge?.dataset.userTitle||badge?.title||badge?.alt||textOf(badge)).trim().slice(0,12);
+    if(title)p.title=title;
+    if(data.isAdmin==='1'||data.isAdmin==='true'||extra.isAdmin==='1'||find('.room-admin,.admin-icon,[title="房管"],[title="房间管理员"]'))p.admin=true;
+    const rank=Number(data.guardLevel||guard?.dataset.guardLevel)||['','总督','提督','舰长'].indexOf(guard?.title||guard?.alt||textOf(guard));
+    if(rank>=1&&rank<=3)p.guard=rank;
+    return Object.keys(p).length?{profile:p}:{};
+  }
   function message(node){
     if(node.matches('.gift-item,.welcome-item,.notice-item,.system-msg,.room-entry-card,.convention-msg'))return;
     const data=node.dataset,body=node.querySelector(content);
@@ -19,7 +45,7 @@ function createRoomReader(deliver){
     const author=node.querySelector(users);
     const user=(data.uname||data.username||author?.dataset.uname||textOf(author)).trim().replace(/[ :：]+$/,'');
     if(!user&&!node.matches('.danmaku-item,[data-danmaku]')&&!node.closest(list))return;
-    return {user:user.slice(0,32)||'观众',text:text.slice(0,220)};
+    return {user:user.slice(0,32)||'观众',text:text.slice(0,220),...sender(node,body,author)};
   }
   let current;
   function stop(){
@@ -39,11 +65,11 @@ function createRoomReader(deliver){
       if(!node.isConnected||node.querySelector('.danmaku-item,.chat-item'))continue;
       if(!node.matches('.chat-item,.danmaku-item')&&node.parentElement?.closest('.chat-item,.danmaku-item'))continue;
       const row=message(node);if(!row)continue;
-      const sig=row.user+'\n'+row.text;
+      const id=node.dataset.danmakuId||node.dataset.msgId;
+      const sig=(id||'')+'\n'+row.user+'\n'+row.text;
       if(s.seen.get(node)===sig)continue;
       s.seen.set(node,sig);
       if(initial&&!s.history)continue;
-      const id=node.dataset.danmakuId||node.dataset.msgId;
       additions.push({...row,initial,key:id&&id!=='0'?'dm:'+id:crypto.randomUUID()});
     }
     s.pending.push(...(initial?additions.slice(-10):additions));

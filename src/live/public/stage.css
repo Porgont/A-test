@@ -90,8 +90,27 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .chat-row{display:flex;align-items:flex-start;gap:.46em;font-size:var(--chat-font);padding-block:.28em;min-height:min-content;flex:none}
 .live-stage .chat-row>div{min-width:0;flex:1}
 .live-stage .chat-row b{font-size:.9em;line-height:1.35;font-weight:700;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--from)}
-.live-stage .chat-row span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+.live-stage .chat-row .dm-text{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
 .live-stage .user-face{width:1.45em;height:1.45em;flex:none;margin-top:.1em}
+.live-stage .dm-face{position:relative;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--b) 12%,transparent)}
+.live-stage .dm-face>.user-face,.live-stage .dm-face>img{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover}
+.live-stage .dm-face>img{visibility:hidden}
+.live-stage .dm-face.loaded>img{visibility:visible}
+.live-stage .dm-face.loaded>.user-face{visibility:hidden}
+.live-stage .dm-author{display:flex;flex-wrap:wrap;align-items:center;gap:.12em .26em;margin-bottom:.02em}
+.live-stage .dm-author b{max-width:100%;min-width:0}
+.live-stage .dm-tag{
+  --tag:#1761b5;display:inline-flex;max-width:100%;align-items:center;color:var(--tag);font-size:.6em;
+  font-weight:680;font-style:normal;line-height:1.42;white-space:nowrap;padding:0 .34em;
+  border-radius:.29em;background:color-mix(in srgb,currentColor 10%,transparent);
+  box-shadow:inset 0 0 0 .07em color-mix(in srgb,currentColor 28%,transparent);
+}
+.live-stage .dm-tag.guard{--tag:#7845b8}
+.live-stage .dm-tag.mod{--tag:#08766c}
+.live-stage .dm-tag.medal{gap:.32em;--tag:#9e5011}
+.live-stage.night .dm-tag{color:color-mix(in srgb,var(--tag) 38%,white)}
+.live-stage .dm-tag em{font-style:normal;max-width:7em;overflow:hidden;text-overflow:ellipsis}
+.live-stage .dm-tag small{font-size:1em;font-weight:700;border-left:.07em solid color-mix(in srgb,currentColor 30%,transparent);padding-left:.3em}
 .live-stage .gift>div{background:color-mix(in srgb,var(--m) 30%,transparent);padding-left:.25em}
 .live-stage .clr0{--from:#2867c5}.live-stage .clr1{--from:#c3527e}.live-stage .clr2{--from:#0f877b}
 .live-stage .clr3{--from:#8154c0}.live-stage .clr4{--from:#ad6326}.live-stage .clr5{--from:#4d5dd3}

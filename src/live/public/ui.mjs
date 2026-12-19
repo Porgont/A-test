@@ -110,8 +110,12 @@ export function connectPane(c,area,mode,bili,conn){
   if(area==='style'){
     body=range('chatSize','弹幕字号',c,18,44,' px')+range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
-      line+toggle('showUser','显示昵称',c)+toggle('showIcons','彩色动物头像',c)+toggle('showGift','显示礼物与上舰消息',c)+line+
-      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('彩色头像由昵称生成。礼物与上舰需要开放平台连接。');
+      line+toggle('showUser','显示昵称和身份信息',c)+toggle('showFaces','显示 B 站头像',c)+
+      toggle('showTitles','显示房管、大航海等头衔',c)+toggle('showMedals','显示粉丝牌和等级',c)+
+      toggle('showIcons','缺少头像时显示备用图标',c)+
+      tip('头像和头衔取决于弹幕来源。网页转发只能获取聊天列表提供的信息。备用图标使用自选图片或按昵称生成的动物头像。')+
+      line+toggle('showGift','显示礼物与上舰消息',c)+
+      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('礼物与上舰消息需要开放平台连接。');
   }else if(conn.draft){
     body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整字号、停留时间和过滤词。</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${toggle('chat','显示直播弹幕',c)}${line}

@@ -91,6 +91,7 @@ body{padding:clamp(12px,1.4vw,22px) clamp(16px,3vw,48px) 24px}
 .site .tool-icon{display:block;width:24px;height:24px;flex:none}
 .site .logo .tool-icon{width:66%;height:66%}
 .site .box-foot{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.site.portal-page .box-foot{justify-content:flex-end}
 .site .box-foot .ver{font-size:12px;font-variant-numeric:tabular-nums}
 :root[data-skin=light] .site :is(.card,.pick){border-color:#ffffffa8}
 :root[data-skin=light] .site .masthead #nav>.on{background:linear-gradient(0deg,#488dff17,transparent 90%)}

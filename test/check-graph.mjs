@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { displayStart, displayScript, displayStyle } from "./display.mjs";
 import { legalMarkup, legalStyle, legalScript } from "./legal.mjs";
+import { updatesButton, updatesDialog, updatesStyle, updatesScript } from "./updates.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -69,8 +70,11 @@ check("许可正文、样式和脚本各一份，总计不超过 28 KB",
 const display=[displayStart,displayScript,displayStyle],displayBytes=Buffer.byteLength(display.join(""));
 check("共享背景与边角设置只有一份，总计不超过 26 KB",
   display.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&displayBytes<=26*1024,displayBytes+" B");
-const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes)/1024)-orderBytes/1024;
-check("页面和引擎体积，工具目录、拖动、许可和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
+const news=[updatesButton,updatesDialog,updatesStyle,updatesScript],newsBytes=Buffer.byteLength(news.join(""));
+check("公告入口、历史记录、样式和脚本各一份，总计不超过 32 KB",
+  news.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&newsBytes<=32*1024,newsBytes+" B");
+const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes-newsBytes)/1024)-orderBytes/1024;
+check("页面和引擎体积，工具目录、拖动、许可、公告和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);

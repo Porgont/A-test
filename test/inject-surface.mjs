@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").trimEnd();
 import {displayStart,displayStyle,displayScript} from "./display.mjs";
 import {legalMarkup,legalStyle,legalScript} from "./legal.mjs";
+import {updatesButton,updatesDialog,updatesScript,updatesStyle} from "./updates.mjs";
 import {registry,externalTools,top,math,subTitles,route,utilities,icons,icon,catalog,direct,keywords,brand} from "./registry.mjs";
 
 function directory(){
@@ -89,6 +90,16 @@ export function withSurface(raw, page) {
   html=html.slice(0,pos)+credit+html.slice(pos).replace(/^<div class="site-credit">[^<]*<\/div>/,"");
   if(!html.includes("<!-- SITE_LEGAL -->"))html=html.replace(credit,credit+"\n__SITE_LEGAL__");
   html=block(html,"SITE_LEGAL",legalMarkup(),true);
+  // 有版本号时与版本并排。旧计算器只有操作提示，入口直接放在提示后面。
+  if(!html.includes("<!-- SITE_NEWS_BUTTON -->")){
+    const tag='<span class="ver">';
+    const version=html.slice(footer.index,index).indexOf(tag);
+    const at=version<0?index:footer.index+version+tag.length;
+    html=html.slice(0,at)+"__SITE_NEWS_BUTTON__"+html.slice(at);
+  }
+  html=block(html,"SITE_NEWS_BUTTON",updatesButton,true);
+  if(!html.includes("<!-- SITE_NEWS -->"))html=html.replace("<!-- SITE_LEGAL -->","__SITE_NEWS__\n<!-- SITE_LEGAL -->");
+  html=block(html,"SITE_NEWS",updatesDialog,true);
   // 照片背景上使用一块连续的半透明衬底，ICE 下保留原有页脚布局。
   if(!html.includes('<div class="site-footer">')){
     html=html.replace(footer[0],'<div class="site-footer">'+footer[0])
@@ -121,8 +132,8 @@ export function withSurface(raw, page) {
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
   if(keyboard)sheet.push("math-keyboard.css");
   if(page==="plane")sheet.push("plane-curves.css");
-  html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).concat(displayStyle,legalStyle).join("\n"));
-  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js"),displayScript,legalScript];
+  html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).concat(displayStyle,legalStyle,updatesStyle).join("\n"));
+  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js"),displayScript,legalScript,updatesScript];
   if(keyboard)scripts.push(source("math-keyboard.js").replace("__MATH_SYMBOLS__",()=>source("math-symbols.js")));
   html=block(html,"SITE_MOTION",scripts.join("\n"));
   return html.replace(/\r\n?/g,"\n").replace(/\n/g,eol);

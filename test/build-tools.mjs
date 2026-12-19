@@ -99,7 +99,7 @@ export function buildTools(ver){
       MAIN_CLASS:study?"study "+id+"-workspace":portalPage?"portal":space?"space-workspace":menu[id]?"utility tabbed":"utility",
       BASE_THEMES:themes,THEME:controls,VERSION:ver.version,UPDATED:ver.updated,
       CONTENT:study?read(id+".html"):portalPage?portal():space?read("geometry.html"):utilityContent(id),
-      FOOTNOTE:study?"计算在本机完成，不上传计算内容。":portalPage?"计算和文件处理均在本机完成。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。",
+      FOOTNOTE:portalPage?"":"<span>"+(study?"计算在本机完成，不上传计算内容。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。")+"</span>",
       LIBRARIES:study?.engine?'<script id="'+(id==="sequence"?"series":id==="plane"?"curve":"equation")+'Engine">\n'+code(study.engine)+'\n</script>':(libraries[id]||[]).map(f=>'<script src="assets/vendor/'+f+'"></script>').join("\n"),
       FUNCTIONS:study?code(study.scripts):portalPage?"":space?code(["study-math","equation-roots","geo-values","geometry-core","geometry-view","geometry"]):
         [...bundles[id].map(f=>read("utility/"+f+".js")),read("utility/controls.js")].join("\n")

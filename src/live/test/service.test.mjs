@@ -96,9 +96,12 @@ test('local state, SSE updates, files, filtering, separation of viewer state and
   assert.equal(heartbeat.code,200);assert.equal(heartbeat.value.accepted,0);assert.match(heartbeat.value.note,/聊天区/);
   assert.equal((await request('/api/state?role=editor')).value.bili.state,'waiting');
   assert.equal((await request('/api/relay',{room:'222',messages:[]},{'X-Hoshi-Bridge':relay})).code,400);
-  assert.equal((await request('/api/relay',{room:'1144',messages:[{user:'新朋友',text:'你好'}]},{'X-Hoshi-Bridge':relay})).code,200);
+  const profile={face:'http://i1.hdslb.com/bfs/face/sample.jpg?v=1',admin:true,medal:'测试',level:'9',uid:1923,unknown:'drop'};
+  assert.equal((await request('/api/relay',{room:'1144',messages:[{user:'新朋友',text:'你好',profile}]},{'X-Hoshi-Bridge':relay})).code,200);
   await delay(180);
-  assert.equal((await request('/api/state')).value.messages[0].text,'你好');
+  const shown=(await request('/api/state')).value.messages[0];
+  assert.equal(shown.text,'你好');
+  assert.deepEqual(shown.profile,{face:'https://i1.hdslb.com/bfs/face/sample.jpg',admin:true,medal:'测试',level:9});
   await request('/api/music/manual',{title:'离线歌曲',position:30,duration:40,playing:false});
   assert.equal((await request('/api/state')).value.music.track.position,30);
   const controlStream=await fetch(base+'/api/events?role=editor',{signal:AbortSignal.timeout(5000)});

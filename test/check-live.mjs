@@ -38,6 +38,17 @@ await check('入口路径与浏览器版本',()=>{
   assert(!page.includes('src="./studio.mjs"'));
 });
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+await check('网页转发说明与随包扩展的路径、名称和版本一致',()=>{
+  const manifest=JSON.parse(read('src/live/browser-bridge/manifest.json'));
+  const appLabel='「'+manifest.name+'」'+manifest.version;
+  assert(deliveryFiles.includes('app/browser-bridge/manifest.json'));
+  for(const file of ['src/live/public/studio.mjs','src/live/desktop/Readme.txt','src/live/README.md']){
+    const doc=read(file);
+    for(const label of [appLabel,'browser-bridge','edge://extensions/','chrome://extensions/'])
+      assert.ok(doc.includes(label),file+' 缺少 '+label);
+  }
+  assert(page.includes('PuguaLive/app/browser-bridge'));
+});
 await check('打包前核对发布文件与安装包摘要',()=>{
   assert(page.includes('data-zip-bytes="'+zip.length+'" data-zip-hash="'+sha(zip)+'"'));
 });

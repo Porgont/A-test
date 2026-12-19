@@ -70,6 +70,7 @@ test('open-platform start, WSS auth, chat, session cleanup and int64 app_id seri
   assert.equal(received[0].text,'收到');await service.stop();
   assert.equal(socket.closed,true);assert.deepEqual(requests.map(r=>r[0]),['start','end']);
   assert.equal(service.jobs.size,0);
+});
 
 test('public live chat authenticates before showing messages and keeps the two counts separate',async t=>{
   const delivered=[],server=new Bili(()=>{},rows=>delivered.push(...rows),()=>{});
@@ -237,5 +238,4 @@ test('relay can bind a verified room alias, reports missing panels and ignores r
   server.relay({room:'4567',messages:[{key:'h',user:'观众',text:'上一条',initial:true}]});
   await delay(160);assert.equal(server.info.historyCount,1);assert.equal(server.info.received,0);
   assert.throws(()=>server.relay({room:'11',messages:[]}),/不一致/);
-});
 });

@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {registry,route} from "./registry.mjs";
+import {updatesButton,updatesDialog,updatesScript,updatesStyle} from "./updates.mjs";
+
+const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8").replace(/\r\n?/g,"\n");
+const releases=JSON.parse(read("src/updates.json"));
+const {version,updated}=JSON.parse(read("src/version.json"));
+let pass=0,fail=0;
+function check(name,test){
+  try{test();pass++}catch(err){fail++;console.error(name,err.message.slice(0,280))}
+}
+check("公告保留全部历史版本，按版本和日期倒排",()=>{
+  const versions=new Set();
+  let previous;
+  for(const entry of releases){
+    const {version:v,date,title,notes}=entry;
+    assert.ok(title.trim()&&notes.length&&notes.every(s=>s.trim()));
+    assert.equal(new Date(date).toISOString().slice(0,10),date);
+    assert.ok(!versions.has(v),"重复记录 "+v);
+    versions.add(v);
+    if(previous)assert.ok(date<=previous.date,"发布时间乱序 "+date);
+    if(v===null){
+      assert.equal(entry,releases.at(-1));continue;
+    }
+    assert.match(v,/^[1-9]\d*\.(?:0|[1-9]\d*)$/);
+    if(previous)assert.ok(previous.version.localeCompare(v,"en",{numeric:true})>0,"版本乱序 "+v);
+    previous=entry;
+  }
+  assert.ok(versions.has(null));
+  for(const [major,last] of [[1,2],[2,23],[3,11]]){
+    for(let minor=0;minor<=last;minor++)assert.ok(versions.has(major+"."+minor),"缺少 V"+major+"."+minor);
+  }
+});
+check("页面只显示已发布公告，当前版本和日期一致",()=>{
+  const start=releases.findIndex(r=>r.version===version);
+  assert.ok(start>=0,"请在 src/updates.json 添加当前版本的公告");
+  assert.equal(releases[start].date,updated.slice(0,10));
+  const ids=Array.from(updatesDialog.matchAll(/data-release-id="([^"]+)"/g),m=>m[1]);
+  assert.deepEqual(ids,releases.slice(start).map(r=>r.version||"early"));
+  assert.equal(updatesDialog.split('aria-current="true"').length,2);
+  assert.ok(updatesDialog.includes('data-release-id="'+version+'" aria-current="true"'));
+  assert.doesNotMatch(updatesDialog,/<dialog[^>]+\sopen(?:\s|=|>)/);
+});
+for(const id of Object.keys(registry)){
+  check(id+" 更新公告入口、记录和交互",()=>{
+    const html=read(route(id));
+    for(const block of [updatesButton,updatesDialog,updatesScript,updatesStyle,'id="ca-updates"']){
+      assert.equal(html.split(block).length,2,"遗漏或重复 "+block.slice(0,50));
+    }
+    if(id==="index"){
+      assert.match(html,/<footer class="foot box-foot">\s*<span class="ver">/,"首页左侧应留空");
+    }
+  });
+}
+console.log(pass+" passed, "+fail+" failed");
+if(fail)process.exitCode=1;
