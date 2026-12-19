@@ -1578,7 +1578,7 @@ html:has(#ca-updates[open]){overflow:hidden}
 <!-- SITE_NEWS -->
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 46 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 47 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -1586,8 +1586,12 @@ html:has(#ca-updates[open]){overflow:hidden}
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.17" aria-current="true">
-    <div class="ca-stamp"><strong>V3.17</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <ol><li class="ca-item" data-release-id="3.18" aria-current="true">
+    <div class="ca-stamp"><strong>V3.18</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <h3>收口重复外观入口并明确全局样式优先级</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局。</p><p>移除「组件」底部重复的「同步歌词」开关、「形象」中重复的名牌文字以及「背景」中重复的直播底图，并将音乐同步内的开关更名为「音乐条内显示单行歌词」以区分滚动歌词组件。</p>
+  </li>
+<li class="ca-item" data-release-id="3.17">
+    <div class="ca-stamp"><strong>V3.17</strong><time datetime="2026-12-20">2026-12-20</time></div>
     <h3>移除弹幕显示设置中的重复字号项</h3><p>移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。</p>
   </li>
 <li class="ca-item" data-release-id="3.16">

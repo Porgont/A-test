@@ -84,9 +84,13 @@ function wsTypography(c,id,meta){
   const tshadow=s.textShadow>=0?s.textShadow:0;
   const fontOpts=Object.entries(cardFonts).map(([k,v])=>`<option value="${k}" ${s.font===k?'selected':''}>${v[0]}</option>`).join('');
   const weightOpts=wsWeights.map(([k,v])=>`<option value="${k}" ${s.weight===k?'selected':''}>${v}</option>`).join('');
+  const rollingExtras=id==='rolling'?`<label class="layer-slide"><span>文字大小</span><input type="range" min="18" max="64" step="1" value="${c.rollSize}" data-setting="rollSize" data-unit=" px" style="--fill:${(c.rollSize-18)*100/46}%" aria-label="文字大小"><output id="rollSize-val">${c.rollSize} px</output></label>
+    <label class="layer-slide"><span>文字描边</span><input type="range" min="0" max="8" step="1" value="${c.rollStroke}" data-setting="rollStroke" data-unit=" px" style="--fill:${c.rollStroke*100/8}%" aria-label="文字描边"><output id="rollStroke-val">${c.rollStroke} px</output></label>
+    <label class="layer-slide"><span>不透明度</span><input type="range" min="15" max="100" step="1" value="${c.rollAlpha}" data-setting="rollAlpha" data-unit="%" style="--fill:${(c.rollAlpha-15)*100/85}%" aria-label="不透明度"><output id="rollAlpha-val">${c.rollAlpha}%</output></label>`:'';
   return `<div class="ws-pair"><label class="ws-select"><span>字体</span><div class="select-box"><select data-ws-prop="font" aria-label="字体">${fontOpts}</select>${icon('v',15)}</div></label>
     <label class="ws-select"><span>字重</span><div class="select-box"><select data-ws-prop="weight" aria-label="字重">${weightOpts}</select>${icon('v',15)}</div></label></div>
     ${s.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-ws-prop="fontName" value="${esc(s.fontName)}" placeholder="例如 Microsoft YaHei"></label>`:''}
+    ${rollingExtras}
     ${meta.noSize?'':wsRange('fontSize','字号',fs,12,96,1,' px')}
     ${wsRange('lineHeight','行间距',lh,1,2.4,.05,'',2)}
     ${wsRange('letterSpacing','字间距',ls,-4,24,.5,' px',1)}

@@ -1,6 +1,6 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
-import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink} from './core.mjs';
+import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -870,6 +870,20 @@ async function buttonAction(b){
     case 'undo':return step(true);
     case 'redo':return step(false);
     case 'resetColor':return setConfig({accent:''});
+    case 'resetGlobalOverrides':{
+      const widgetStyles={},widgetFX={};
+      for(const [id,st] of Object.entries(c.widgetStyles||{})){
+        const next={...st};
+        for(const k of ['fill','alpha','radius','border','borderColor','shadow','shadowColor'])delete next[k];
+        const cleaned=cleanWidgetStyle(next);
+        if(Object.keys(cleaned).length)widgetStyles[id]=cleaned;
+      }
+      for(const [id,fx] of Object.entries(c.widgetFX||{})){
+        if(fx.soften>0)widgetFX[id]={soften:fx.soften};
+      }
+      setConfig({widgetStyles,widgetFX});
+      toast('已恢复全部组件底板和背景模糊跟随全局');return;
+    }
     case 'count':return setConfig({breakUntil:stage.now()+60000*c.breakMinutes});
     case 'more':return configDialog();
     case 'import':return selectFile('selectConfig');

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.17" data-zip-bytes="42942690" data-zip-hash="610e81d05ba33b73a5c64594ed2b02bfd938f48ed93e692c924fc9c7257faa7e">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.18" data-zip-bytes="42943394" data-zip-hash="7514570a47998a85d0790145c2f805c282f6b8beed2ba085ad3505966ccecc6d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4109,9 +4109,13 @@ function wsTypography(c,id,meta){
   const tshadow=s.textShadow>=0?s.textShadow:0;
   const fontOpts=Object.entries(cardFonts).map(([k,v])=>`<option value="${k}" ${s.font===k?'selected':''}>${v[0]}</option>`).join('');
   const weightOpts=wsWeights.map(([k,v])=>`<option value="${k}" ${s.weight===k?'selected':''}>${v}</option>`).join('');
+  const rollingExtras=id==='rolling'?`<label class="layer-slide"><span>文字大小</span><input type="range" min="18" max="64" step="1" value="${c.rollSize}" data-setting="rollSize" data-unit=" px" style="--fill:${(c.rollSize-18)*100/46}%" aria-label="文字大小"><output id="rollSize-val">${c.rollSize} px</output></label>
+    <label class="layer-slide"><span>文字描边</span><input type="range" min="0" max="8" step="1" value="${c.rollStroke}" data-setting="rollStroke" data-unit=" px" style="--fill:${c.rollStroke*100/8}%" aria-label="文字描边"><output id="rollStroke-val">${c.rollStroke} px</output></label>
+    <label class="layer-slide"><span>不透明度</span><input type="range" min="15" max="100" step="1" value="${c.rollAlpha}" data-setting="rollAlpha" data-unit="%" style="--fill:${(c.rollAlpha-15)*100/85}%" aria-label="不透明度"><output id="rollAlpha-val">${c.rollAlpha}%</output></label>`:'';
   return `<div class="ws-pair"><label class="ws-select"><span>字体</span><div class="select-box"><select data-ws-prop="font" aria-label="字体">${fontOpts}</select>${icon('v',15)}</div></label>
     <label class="ws-select"><span>字重</span><div class="select-box"><select data-ws-prop="weight" aria-label="字重">${weightOpts}</select>${icon('v',15)}</div></label></div>
     ${s.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-ws-prop="fontName" value="${esc(s.fontName)}" placeholder="例如 Microsoft YaHei"></label>`:''}
+    ${rollingExtras}
     ${meta.noSize?'':wsRange('fontSize','字号',fs,12,96,1,' px')}
     ${wsRange('lineHeight','行间距',lh,1,2.4,.05,'',2)}
     ${wsRange('letterSpacing','字间距',ls,-4,24,.5,' px',1)}
@@ -4796,7 +4800,7 @@ modules.ui=(()=>{
 const {icon}=modules.icons;
 const {art,slotArt,mediaURL}=modules.stage;
 const {imageLabels,slideSize}=modules.core;
-const {layerRows,effectSliders}=modules.layers;
+const {layerRows,layerName}=modules.layers;
 const {scenes,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames}=modules.core;
 const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
@@ -4871,6 +4875,12 @@ function backgroundSection(c){
   </div>`;
 }
 function skinSection(c){
+  const overridden=Object.keys({...c.widgetFX,...c.widgetStyles}).filter(id=>{
+    const fx=c.widgetFX?.[id],ws=c.widgetStyles?.[id];
+    const hasBlur=fx&&Number.isFinite(fx.blur);
+    const hasSurface=ws&&Boolean(ws.fill||ws.borderColor||Number.isFinite(ws.alpha)&&ws.alpha>=0||Number.isFinite(ws.radius)&&ws.radius>=0||Number.isFinite(ws.border)&&ws.border>=0||Number.isFinite(ws.shadow)&&ws.shadow>=0);
+    return hasBlur||hasSurface;
+  });
   return `<div class="field">${label('边框主题')}<div class="skins">${Object.entries(skins).map(([id,s])=>
     `<button ${value('skin',id)} aria-label="${s.name}" title="${s.name}" aria-pressed="${id===c.skin}">
       <i style="--sw:${s.accent};--sh:${s.bg}">${id===c.skin?icon('check'):''}</i><span>${s.name}</span></button>`).join('')}</div></div>
@@ -4880,6 +4890,7 @@ function skinSection(c){
       ${tool('resetColor','undo','恢复主题色')}</div></div>
     ${line}${range('glass','卡片不透明度',c,20,100,'%') }
     ${range('blur','高斯模糊',c,0,45,' px')}
+    ${overridden.length?`<div class="note">以下组件已单独设置底板或模糊，优先使用各自设置：${esc(overridden.map(id=>layerName(c,id)).join('、'))}。 ${btn('resetGlobalOverrides','undo','全部恢复跟随全局','linklike')}</div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
     ${toggle('effects','图集过渡与动态音波',c)}
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里单独添加的游戏画面会保持清晰。')}
@@ -4890,7 +4901,7 @@ function partsSection(c) {
     ${line}
     ${group('计时方式',segments('clockMode',[['wall','本地时钟'],['elapsed','正计时']],c.clockMode)+
       (c.clockMode==='elapsed'?`<div class="pair">${btn('toggleTimer',c.timerStart?'pause':'play',c.timerStart?'暂停计时':'开始计时','secondary')}${btn('zeroTimer','undo','归零','secondary')}</div>`:''))}
-    ${toggle('album','专辑封面',c)}${toggle('lyric','同步歌词',c)}
+    ${toggle('album','专辑封面',c)}
     ${line}${select('avatar','虚拟形象',[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']],c.avatar)}
     ${btn('gotoMedia','images','管理形象与图集','secondary full')}
     ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}
@@ -4915,11 +4926,11 @@ function rollSection(c){
     btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',c.rolling?'':'disabled'))+
     range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
     (c.widgets.rolling?btn('rollReset','undo','恢复跟随主画面','secondary full'):range('rollArea','主画面顶部范围',c,10,100,'%'))+
-    line+range('rollSize','文字大小',c,18,64,' px')+range('rollStroke','文字描边',c,0,8,' px')+
-    range('rollAlpha','不透明度',c,15,100,'%')+toggle('rollColor','保留弹幕原色',c)+
+    line+toggle('rollColor','保留弹幕原色',c)+
     toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
     (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
-    toggle('rollGifts','同时滚动礼物等互动消息',c)+effectSliders(c,'rolling')+line+
+    toggle('rollGifts','同时滚动礼物等互动消息',c)+
+    '<p class="note">文字大小、字体、描边、不透明度和高斯模糊请在「场景编辑 → 组件 → 滚动弹幕」中调节。</p>'+line+
     toggle('rollSafe','留出不显示弹幕的区域',c)+
     (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于滚动弹幕区域，虚线只在编辑时可见。</p>`+
     row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
@@ -4941,8 +4952,7 @@ function alertSection(c,kind,rank){
     line+range('alertVolume','各类提醒音量',c,0,100,'%')+
     select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
     range('alertLimit','最多同时显示',c,1,5,' 张')+range('alertGap','卡片间距',c,0,36,' px')+
-    '<p class="note">卡片过多时优先显示醒目留言。拖高组件可容纳更多卡片。</p>'+
-    effectSliders(c,'alerts')+
+    '<p class="note">卡片过多时优先显示醒目留言。拖高组件可容纳更多卡片，高斯模糊请在「场景编辑 → 组件 → 互动提醒」或上方「自定义卡片外观」里调节。</p>'+
     tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
 }
 function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
@@ -5029,7 +5039,7 @@ function musicPane(c,sub,platform,m,conn){
     ${group('歌词与校时',`<div class="btns two">${btn('importLrc','upload','导入 LRC','secondary')}${btn('editLrc','pen','编辑歌词','secondary')}</div>
       <div class="sync-row"><span>歌词偏移</span><div class="flex">${tool('decrease','minus','延后 0.5 秒')}<button type="button" data-act="zero" title="重置偏移" id="offsetValue">${Number(c.offset).toFixed(1)} s</button>${tool('increase','plus','提前 0.5 秒')}</div></div>
       <p class="note">正数提前，负数延后。点击数值回到 0 秒。</p>`)}
-    ${toggle('music','显示音乐栏',c)}${toggle('lyric','显示同步歌词',c)}
+    ${toggle('music','显示音乐栏',c)}${toggle('lyric','音乐条内显示单行歌词',c)}
     ${textInput('idleText','没有播放音乐时的文案',c,42)}
     ${btn('coverPanel','picture','更换默认专辑封面','secondary full')}
     ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
@@ -5049,7 +5059,6 @@ function mediaPane(c,sub,g,portrait){
     ${c.avatar==='obs'&&(g.hasSide||c.widgets.avatar)?`<p class="slot-dim">X ${g.avatar.x}　Y ${g.avatar.y}　 ${g.avatar.w} × ${g.avatar.h}</p>${tip('此处保留边框底色。把 VTube Studio 或摄像机源放在浏览器源上方即可。')}`:''}
     ${normal?`<p class="note">在预览里拖动立绘可调整位置，双击恢复居中。</p>${range('zoom','形象缩放',c,30,220,'%') }${range('dx','水平位置',c,-90,90,'%') }${range('dy','垂直位置',c,-90,90,'%')}
     ${toggle('mirrored','水平翻转',c)}`:''}
-    ${toggle('nameTag','显示标题名牌',c)}${textInput('streamer','名牌文字',c,32)}
     <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${btn('hideAvatar','eye',c.avatar==='none'?'显示形象':'隐藏形象','secondary')}</div>
     <p class="note">支持 PNG、JPEG、WebP 和 GIF，每张最多 12 MB。透明立绘效果最佳。</p>`;
   }else if(sub==='gallery'){
@@ -5078,8 +5087,7 @@ function mediaPane(c,sub,g,portrait){
         ${tool('uploadSlot','upload','更换'+name,`data-slot="${id}"`)}
         ${tool('resetSlot','undo','重置'+name,`data-slot="${id}" ${c.imageSlots?.[id]?'':'disabled'}`)}</div>`).join('')}</div>`;
   }else{
-    body=`${backgroundSection(c)}${line}
-      <div class="field">${label('控制台壁纸','<small class="dim">仅自己可见</small>')}
+    body=`<div class="field">${label('控制台壁纸','<small class="dim">仅自己可见</small>')}
       <div class="bg-ops">${btn('uploadSlot','upload','上传壁纸','linklike','上传控制台壁纸','data-slot="wallpaper"')}
       ${c.imageSlots.wallpaper?btn('resetSlot','trash','恢复默认','linklike','移除控制台壁纸','data-slot="wallpaper"'):''}</div></div>
       ${line}${label('场景主画面')}
@@ -5087,7 +5095,7 @@ function mediaPane(c,sub,g,portrait){
       ${btn('uploadScene','upload','上传场景背景','primary full')}
       ${btn('coverPanel','images','分别替换各场景、封面与底图','secondary full')}
       ${btn('resetBg','undo','恢复内置背景','secondary full')}
-      ${tip('背景适用于杂谈、离开和结束场景。游戏窗口始终保持透明。')}
+      ${tip('直播底图请在「场景设置 → 样式」调整。此处背景适用于杂谈、离开和结束场景，游戏窗口始终保持透明。')}
       ${textInput('chatTitle','自由杂谈',c)}${textInput('awayTitle','暂时离开',c)}${textInput('endTitle','直播结束',c)}`;
   }
   return segments('mediaSub',[['avatar','形象'],['gallery','图集'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
@@ -5824,7 +5832,7 @@ return {cardStudio};
 modules.studio=(()=>{
 const {createDraft,downloadStudio}=modules.draft;
 const {devicesPanel,deviceAction,drawDevice}=modules.devices;
-const {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink}=modules.core;
+const {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle}=modules.core;
 const {icon}=modules.icons;
 const {Stage,listen,slotArt,mediaURL}=modules.stage;
 const {imageLabels}=modules.core;
@@ -6694,6 +6702,20 @@ async function buttonAction(b){
     case 'undo':return step(true);
     case 'redo':return step(false);
     case 'resetColor':return setConfig({accent:''});
+    case 'resetGlobalOverrides':{
+      const widgetStyles={},widgetFX={};
+      for(const [id,st] of Object.entries(c.widgetStyles||{})){
+        const next={...st};
+        for(const k of ['fill','alpha','radius','border','borderColor','shadow','shadowColor'])delete next[k];
+        const cleaned=cleanWidgetStyle(next);
+        if(Object.keys(cleaned).length)widgetStyles[id]=cleaned;
+      }
+      for(const [id,fx] of Object.entries(c.widgetFX||{})){
+        if(fx.soften>0)widgetFX[id]={soften:fx.soften};
+      }
+      setConfig({widgetStyles,widgetFX});
+      toast('已恢复全部组件底板和背景模糊跟随全局');return;
+    }
     case 'count':return setConfig({breakUntil:stage.now()+60000*c.breakMinutes});
     case 'more':return configDialog();
     case 'import':return selectFile('selectConfig');
@@ -7008,7 +7030,7 @@ return {};
 </div>
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 46 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 47 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -7016,8 +7038,12 @@ return {};
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.17" aria-current="true">
-    <div class="ca-stamp"><strong>V3.17</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <ol><li class="ca-item" data-release-id="3.18" aria-current="true">
+    <div class="ca-stamp"><strong>V3.18</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <h3>收口重复外观入口并明确全局样式优先级</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局。</p><p>移除「组件」底部重复的「同步歌词」开关、「形象」中重复的名牌文字以及「背景」中重复的直播底图，并将音乐同步内的开关更名为「音乐条内显示单行歌词」以区分滚动歌词组件。</p>
+  </li>
+<li class="ca-item" data-release-id="3.17">
+    <div class="ca-stamp"><strong>V3.17</strong><time datetime="2026-12-20">2026-12-20</time></div>
     <h3>移除弹幕显示设置中的重复字号项</h3><p>移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。</p>
   </li>
 <li class="ca-item" data-release-id="3.16">
