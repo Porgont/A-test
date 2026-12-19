@@ -151,6 +151,15 @@ function detail(v,id,now,c,styleTab){
       <p class="note">默认无底。勾选颜色底或调高下方「背景」高斯模糊可加上底板与磨砂效果。</p>`;
   }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
+  if(id==='clock')return `<div class="segments inner-tabs ws-tabs"><button type="button" data-key="clockMode" data-val="wall" aria-pressed="${c.clockMode==='wall'}">本地时钟</button><button type="button" data-key="clockMode" data-val="elapsed" aria-pressed="${c.clockMode==='elapsed'}">正计时</button></div>
+    ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+widgetStylePanel(c,id,styleTab);
+  if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
+    <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`+widgetStylePanel(c,id,styleTab);
+  if(id==='avatar'){
+    const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']];
+    return `<label class="ws-select"><span>形象来源</span><div class="select-box"><select data-setting="avatar" aria-label="虚拟形象">${opts.map(([k,name])=>`<option value="${k}" ${c.avatar===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>
+      <button type="button" class="btn secondary full" data-act="gotoMedia">${icon('images',16)}<span>调整形象缩放与位置</span></button>`;
+  }
   if(!v)return widgetStylePanel(c,id,styleTab);
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     ${slider('opacity','不透明度',v,0,100,'%')}<p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;

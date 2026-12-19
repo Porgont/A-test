@@ -99,14 +99,7 @@ function skinSection(c){
 }
 function partsSection(c) {
   return `${layerRows(c)}
-    ${line}
-    ${group('计时方式',segments('clockMode',[['wall','本地时钟'],['elapsed','正计时']],c.clockMode)+
-      (c.clockMode==='elapsed'?`<div class="pair">${btn('toggleTimer',c.timerStart?'pause':'play',c.timerStart?'暂停计时':'开始计时','secondary')}${btn('zeroTimer','undo','归零','secondary')}</div>`:''))}
-    ${toggle('album','专辑封面',c)}
-    ${line}${select('avatar','虚拟形象',[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']],c.avatar)}
-    ${btn('gotoMedia','images','管理形象与图集','secondary full')}
-    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}
-    `;
+    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}`;
 }
 export function designPane(c,sub){
   return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
@@ -240,8 +233,6 @@ export function musicPane(c,sub,platform,m,conn){
     ${group('歌词与校时',`<div class="btns two">${btn('importLrc','upload','导入 LRC','secondary')}${btn('editLrc','pen','编辑歌词','secondary')}</div>
       <div class="sync-row"><span>歌词偏移</span><div class="flex">${tool('decrease','minus','延后 0.5 秒')}<button type="button" data-act="zero" title="重置偏移" id="offsetValue">${Number(c.offset).toFixed(1)} s</button>${tool('increase','plus','提前 0.5 秒')}</div></div>
       <p class="note">正数提前，负数延后。点击数值回到 0 秒。</p>`)}
-    ${toggle('music','显示音乐栏',c)}${toggle('lyric','音乐条内显示单行歌词',c)}
-    ${textInput('idleText','没有播放音乐时的文案',c,42)}
     ${btn('coverPanel','picture','更换默认专辑封面','secondary full')}
     ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
   </div>`;

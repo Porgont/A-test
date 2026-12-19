@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.18" data-zip-bytes="42943394" data-zip-hash="7514570a47998a85d0790145c2f805c282f6b8beed2ba085ad3505966ccecc6d">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.18" data-zip-bytes="42943582" data-zip-hash="5edc487da95c951155757302783f79b6f5dd4b5825e6522a3a7a5cc087ba8e4d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4176,6 +4176,15 @@ function detail(v,id,now,c,styleTab){
       <p class="note">默认无底。勾选颜色底或调高下方「背景」高斯模糊可加上底板与磨砂效果。</p>`;
   }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
+  if(id==='clock')return `<div class="segments inner-tabs ws-tabs"><button type="button" data-key="clockMode" data-val="wall" aria-pressed="${c.clockMode==='wall'}">本地时钟</button><button type="button" data-key="clockMode" data-val="elapsed" aria-pressed="${c.clockMode==='elapsed'}">正计时</button></div>
+    ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+widgetStylePanel(c,id,styleTab);
+  if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
+    <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`+widgetStylePanel(c,id,styleTab);
+  if(id==='avatar'){
+    const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']];
+    return `<label class="ws-select"><span>形象来源</span><div class="select-box"><select data-setting="avatar" aria-label="虚拟形象">${opts.map(([k,name])=>`<option value="${k}" ${c.avatar===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>
+      <button type="button" class="btn secondary full" data-act="gotoMedia">${icon('images',16)}<span>调整形象缩放与位置</span></button>`;
+  }
   if(!v)return widgetStylePanel(c,id,styleTab);
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     ${slider('opacity','不透明度',v,0,100,'%')}<p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;
@@ -4898,14 +4907,7 @@ function skinSection(c){
 }
 function partsSection(c) {
   return `${layerRows(c)}
-    ${line}
-    ${group('计时方式',segments('clockMode',[['wall','本地时钟'],['elapsed','正计时']],c.clockMode)+
-      (c.clockMode==='elapsed'?`<div class="pair">${btn('toggleTimer',c.timerStart?'pause':'play',c.timerStart?'暂停计时':'开始计时','secondary')}${btn('zeroTimer','undo','归零','secondary')}</div>`:''))}
-    ${toggle('album','专辑封面',c)}
-    ${line}${select('avatar','虚拟形象',[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']],c.avatar)}
-    ${btn('gotoMedia','images','管理形象与图集','secondary full')}
-    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}
-    `;
+    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}`;
 }
 function designPane(c,sub){
   return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
@@ -5039,8 +5041,6 @@ function musicPane(c,sub,platform,m,conn){
     ${group('歌词与校时',`<div class="btns two">${btn('importLrc','upload','导入 LRC','secondary')}${btn('editLrc','pen','编辑歌词','secondary')}</div>
       <div class="sync-row"><span>歌词偏移</span><div class="flex">${tool('decrease','minus','延后 0.5 秒')}<button type="button" data-act="zero" title="重置偏移" id="offsetValue">${Number(c.offset).toFixed(1)} s</button>${tool('increase','plus','提前 0.5 秒')}</div></div>
       <p class="note">正数提前，负数延后。点击数值回到 0 秒。</p>`)}
-    ${toggle('music','显示音乐栏',c)}${toggle('lyric','音乐条内显示单行歌词',c)}
-    ${textInput('idleText','没有播放音乐时的文案',c,42)}
     ${btn('coverPanel','picture','更换默认专辑封面','secondary full')}
     ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
   </div>`;
@@ -7040,7 +7040,7 @@ return {};
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
     <ol><li class="ca-item" data-release-id="3.18" aria-current="true">
     <div class="ca-stamp"><strong>V3.18</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>收口重复外观入口并明确全局样式优先级</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局。</p><p>移除「组件」底部重复的「同步歌词」开关、「形象」中重复的名牌文字以及「背景」中重复的直播底图，并将音乐同步内的开关更名为「音乐条内显示单行歌词」以区分滚动歌词组件。</p>
+    <h3>收口组件专属设置与重复外观入口</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。</p>
   </li>
 <li class="ca-item" data-release-id="3.17">
     <div class="ca-stamp"><strong>V3.17</strong><time datetime="2026-12-20">2026-12-20</time></div>
