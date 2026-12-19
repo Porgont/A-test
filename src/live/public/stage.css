@@ -302,13 +302,13 @@ body.obs .stage-host{position:fixed;inset:0}
  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 16%,#000 82%,transparent 100%)}
 .live-stage .lyric-track{position:relative;width:100%;height:100%}
 .live-stage .lyric-row{position:absolute;left:0;right:0;top:0;width:85%;box-sizing:border-box;
- font-size:calc(var(--lw-fs,38px) * .86);line-height:var(--ws-lh,1.26);font-weight:var(--ws-weight,650);letter-spacing:var(--ws-ls,-.01em);
+ font-size:calc(var(--lw-fs,38px) * .86);line-height:var(--ws-lh,1.26);font-weight:var(--ws-weight,700);letter-spacing:var(--ws-ls,-.01em);
  color:var(--lw-ink,#ffffff);text-shadow:var(--lw-shadow,none);-webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;word-break:break-word;overflow-wrap:anywhere;
- transform-origin:left center;will-change:transform,opacity,filter;
- transition:transform 620ms cubic-bezier(.22,1,.36,1),opacity 480ms cubic-bezier(.22,1,.36,1),filter 520ms ease,color 360ms ease}
+ transform-origin:left center;will-change:transform,opacity,filter;transition:none}
+.live-stage.animate .lyric-row{transition:transform 620ms cubic-bezier(.22,1,.36,1),opacity 480ms cubic-bezier(.22,1,.36,1),filter 520ms ease,color 360ms ease}
 .live-stage .lyric-wall[data-align=center] .lyric-row{margin-inline:auto;text-align:center;transform-origin:center center}
 .live-stage .lyric-wall[data-align=right] .lyric-row{margin-left:auto;text-align:right;transform-origin:right center}
-.live-stage .lyric-row.is-active{color:var(--lw-active,#ffffff);font-weight:800;text-shadow:var(--lw-glow,none)}
+.live-stage .lyric-row.is-active{color:var(--lw-active,#ffffff);font-weight:var(--ws-weight,750);text-shadow:var(--lw-glow,none)}
 .live-stage .lyric-row.is-far{visibility:hidden;pointer-events:none;transition:none!important}
 .live-stage .lyric-track.no-anim .lyric-row{transition:none!important}
 .live-stage .lyric-main{display:block}
@@ -319,7 +319,3 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage.animate .lyric-row.is-active .lyric-dots i:nth-child(2){animation-delay:.22s}
 .live-stage.animate .lyric-row.is-active .lyric-dots i:nth-child(3){animation-delay:.44s}
 @keyframes lyric-pulse{0%,100%{opacity:.34;transform:scale(.82)}45%{opacity:1;transform:scale(1.18)}}
-@media(prefers-reduced-motion:reduce){
-  .live-stage .lyric-row{transition:none!important;filter:none!important}
-  .live-stage .lyric-dots i{animation:none!important}
-}

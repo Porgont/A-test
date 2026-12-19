@@ -394,7 +394,7 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
   .layout-choices button{padding:10px 0}
   .avatar-choice>span:first-child{height:89px}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){:not(.lyric-row),*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
 
 /* Fit the whole 16:9 workspace, including the scene switcher, on laptop displays. */

@@ -509,8 +509,7 @@ export class Stage {
     const idx=clamp(lyricIndexAt(rows,at),0,rows.length-1);
     if(!force&&idx===this.lyricIdx)return;
     const prev=this.lyricIdx;this.lyricIdx=idx;
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animate=!force&&prev>=0&&this.c.effects&&!reduced;
+    const animate=!force&&prev>=0&&this.c.effects;
     const forward=idx>prev,u=this.g.u,fs=this.c.lyricsStyle.fontSize*u;
     const H=viewport.clientHeight||wall.clientHeight||320*u;
     const start=Math.max(0,idx-6),end=Math.min(nodes.length-1,idx+7);
