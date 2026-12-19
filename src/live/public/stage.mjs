@@ -615,7 +615,7 @@ export class Stage {
       if(this.example||this.c.expire)this.renderMessages();
       if(this.visible('gallery'))this.slide();
     }
-    if(this.c.music&&this.visible('music'))this.positionMusic();
+    if((this.c.music&&this.visible('music'))||(this.c.lyrics&&this.visible('lyrics')))this.positionMusic();
   }
   destroy(){this.effects.destroy();this.observer.disconnect();clearInterval(this.ticker);window.removeEventListener('resize',this.onScale)}
 }
