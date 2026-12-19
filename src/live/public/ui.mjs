@@ -155,7 +155,7 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
   if(area==='rolling')body=rollSection(c);
   else if(area==='alerts')body=alertSection(c,kind,rank);
   else if(area==='style'){
-    body=range('chatSize','弹幕字号',c,18,44,' px')+range('maxLines','最多显示',c,1,16,' 条')+
+    body=range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
       line+toggle('showUser','显示昵称和身份信息',c)+toggle('showFaces','显示 B 站头像',c)+
       toggle('showTitles','显示房管、大航海等头衔',c)+toggle('showMedals','显示粉丝牌和等级',c)+
@@ -164,7 +164,7 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
       line+toggle('showGift','列表显示礼物、上舰和关注',c)+
       `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对弹幕列表、滚动弹幕和互动提醒同时生效。');
   }else if(conn.draft){
-    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整字号、停留时间和过滤词。</p>`,btn('clearChat','trash','清屏','linklike'))}
+    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整条数、停留时间和过滤词，字号与样式请在「场景编辑 → 组件」调整。</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${toggle('chat','显示直播弹幕',c)}${line}
       <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
       ${btn('obs','signal','下载本地版','secondary full')}</div>`;

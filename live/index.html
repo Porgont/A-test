@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.16" data-zip-bytes="42942680" data-zip-hash="a9bd64218866316a0c88f21d0d253267c46df2fda867237127c609b7a5207431">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.17" data-zip-bytes="42942690" data-zip-hash="610e81d05ba33b73a5c64594ed2b02bfd938f48ed93e692c924fc9c7257faa7e">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4950,7 +4950,7 @@ function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
   if(area==='rolling')body=rollSection(c);
   else if(area==='alerts')body=alertSection(c,kind,rank);
   else if(area==='style'){
-    body=range('chatSize','弹幕字号',c,18,44,' px')+range('maxLines','最多显示',c,1,16,' 条')+
+    body=range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
       line+toggle('showUser','显示昵称和身份信息',c)+toggle('showFaces','显示 B 站头像',c)+
       toggle('showTitles','显示房管、大航海等头衔',c)+toggle('showMedals','显示粉丝牌和等级',c)+
@@ -4959,7 +4959,7 @@ function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
       line+toggle('showGift','列表显示礼物、上舰和关注',c)+
       `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对弹幕列表、滚动弹幕和互动提醒同时生效。');
   }else if(conn.draft){
-    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整字号、停留时间和过滤词。</p>`,btn('clearChat','trash','清屏','linklike'))}
+    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整条数、停留时间和过滤词，字号与样式请在「场景编辑 → 组件」调整。</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${toggle('chat','显示直播弹幕',c)}${line}
       <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
       ${btn('obs','signal','下载本地版','secondary full')}</div>`;
@@ -7008,7 +7008,7 @@ return {};
 </div>
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 45 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 46 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -7016,8 +7016,12 @@ return {};
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.16" aria-current="true">
-    <div class="ca-stamp"><strong>V3.16</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <ol><li class="ca-item" data-release-id="3.17" aria-current="true">
+    <div class="ca-stamp"><strong>V3.17</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <h3>移除弹幕显示设置中的重复字号项</h3><p>移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。</p>
+  </li>
+<li class="ca-item" data-release-id="3.16">
+    <div class="ca-stamp"><strong>V3.16</strong><time datetime="2026-12-20">2026-12-20</time></div>
     <h3>组件管理支持字体、排版与底板深度自定义</h3><p>直播弹幕、主播名牌、时钟与计时器、直播标题、正在播放、直播状态、滚动歌词等组件可在「组件」中调整字号、字体（含本地字体）、字重、行间距、字间距、消息/句间距、颜色、文字描边与阴影。</p><p>新增「底板外观」面板与一键预设（跟随主题、冰蓝玻璃、午夜、素白、无底板），支持按组件单独设置底板颜色、不透明度、圆角、边框与阴影，各场景独立保存。</p><p>自定义文字和倒计时图层同步支持字体、行间距、字间距与可选底板外观。</p>
   </li>
 <li class="ca-item" data-release-id="3.15">
