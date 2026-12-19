@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.13" data-zip-bytes="42931517" data-zip-hash="1df32df75367edc1f2006e84cf072f011b0a404015bc086c5f5adbcf18a32833">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.14" data-zip-bytes="42931870" data-zip-hash="7730ced5d8c0dc48130bfb8c32053942387b3aece7a217177109366a224fc07e">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3961,10 +3961,11 @@ function createLayoutEditor(stage,get,commit,openParts){
   function finish(){
     cancel();selected='';editing=false;refresh();
   }
-  function select(id,open=false){
+  function select(id,open=false,reveal=false){
     editing=true;selected=id;
-    if(open)openParts();
+    const switched=open?openParts():false;
     refresh();
+    if(reveal&&id)showFields(!switched,true);
   }
   function save(id,r,z){
     const c=get(),g=stage.g,newZ=z??layerDepth(c,id);
@@ -3986,15 +3987,34 @@ function createLayoutEditor(stage,get,commit,openParts){
     if(keyboard)row?.scrollIntoView({block:'nearest'});
   }
   installLayerSorting(reorder);
-  function showFields(){
+  function showFields(smooth=false,fromCanvas=false){
     const fields=$('#partFields');
     if(!fields||fields.hidden||document.fullscreenElement)return;
     const card=fields.previousElementSibling;
-    const viewport=innerWidth<=930?innerHeight-135:$('#controls').clientHeight;
-    if(card&&card.offsetHeight+fields.offsetHeight+14<viewport){
+    if(!card)return;
+    const controls=$('#controls');
+    if(innerWidth>930&&controls){
+      let top=0;
+      for(let n=card;n&&n!==controls;n=n.offsetParent)top+=n.offsetTop;
+      const bottom=top+(fields.offsetTop-card.offsetTop)+fields.offsetHeight;
+      const view=controls.clientHeight,cur=controls.scrollTop,pad=10;
+      let target=cur;
+      if(bottom-top+pad*2<=view){
+        if(top-pad<cur)target=Math.max(0,top-pad);
+        else if(bottom+pad>cur+view)target=Math.max(0,bottom+pad-view);
+      }else target=Math.max(0,top-pad);
+      if(Math.abs(target-cur)>1){
+        const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
+        controls.scrollTo({top:target,behavior});
+      }
+      return;
+    }
+    if(fromCanvas)return;
+    const viewport=innerHeight-135;
+    if(card.offsetHeight+fields.offsetHeight+14<viewport){
       card.scrollIntoView({block:'nearest',behavior:'instant'});
       fields.scrollIntoView({block:'nearest',behavior:'instant'});
-    }else card?.scrollIntoView({block:'start',behavior:'instant'});
+    }else card.scrollIntoView({block:'start',behavior:'instant'});
   }
   function add(kind,options){
     const {id,patch}=createLayer(get(),kind,options);
@@ -4096,11 +4116,11 @@ function createLayoutEditor(stage,get,commit,openParts){
     e.preventDefault();
     if(handle){begin(e,selected,handle.dataset.handle);return}
     const id=el.dataset.widget;
-    if(editing){select(id);begin(e,id,'move');return}
+    if(editing||e.pointerType!=='touch'){select(id,true,true);begin(e,id,'move');return}
     host.setPointerCapture(e.pointerId);
     hold={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
       if(!hold||!el.isConnected){hold=null;return}
-      hold=null;select(id);begin(e,id,'move');
+      hold=null;select(id,true,true);begin(e,id,'move');
     },290)};
   });
   host.addEventListener('contextmenu',e=>{if(e.target.closest('[data-widget],.layout-tools'))e.preventDefault()});
@@ -4111,8 +4131,7 @@ function createLayoutEditor(stage,get,commit,openParts){
   }
   host.addEventListener('pointermove',e=>{
     if(hold&&hold.pointer===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){
-      const {id,x,y}=hold;clearTimeout(hold.timer);hold=null;
-      if(e.pointerType==='mouse'){select(id);begin(e,id,'move');if(drag){drag.px=x;drag.py=y}}
+      clearTimeout(hold.timer);hold=null;
     }
     const d=drag;if(!d||d.pointer!==e.pointerId||!d.el.isConnected)return;
     const dx=(e.clientX-d.px)/d.k,dy=(e.clientY-d.py)/d.k;
@@ -4137,7 +4156,10 @@ function createLayoutEditor(stage,get,commit,openParts){
     outline(next);guides(gx,gy);
   });
   function release(e){
-    if(hold?.pointer===e.pointerId){clearTimeout(hold.timer);hold=null}
+    if(hold?.pointer===e.pointerId){
+      const id=hold.id;clearTimeout(hold.timer);hold=null;
+      if(e.type==='pointerup'&&current(id))select(id,true,true);
+    }
     const d=drag;if(!d||d.pointer!==e.pointerId)return;
     if(e.type!=='pointerup'||!d.el.isConnected){cancel();refresh();return}
     drag=null;guides();host.classList.remove('dragging-part');
@@ -4528,7 +4550,7 @@ function shell(conn) {
       <div class="panel-title preview-title">
         <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
         <div class="preview-actions">
-          ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接长按组件','aria-pressed="false"')}
+          ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
         </div>
@@ -5637,7 +5659,12 @@ async function boot(){
     html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
     stage=new Stage($('#stage'));
     designer=createLayoutEditor(stage,()=>c,setConfig,()=>{
+      if(tab==='design'&&designSub==='parts')return false;
+      const old=tab!=='design'?marker($('nav [aria-current="page"]'),'::after'):null;
+      if(['#danmu','#music','#media'].includes(location.hash))try{history.replaceState(null,'','#design')}catch{}
       tab='design';designSub='parts';paint();drawControls(true);
+      if(old)glide(old,$('nav [aria-current="page"]'),'::after');
+      return true;
     });
     enablePlacement();
     stage.receive('snapshot',init);
@@ -6414,7 +6441,7 @@ return {};
 </div>
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 42 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 43 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -6422,8 +6449,12 @@ return {};
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.13" aria-current="true">
-    <div class="ca-stamp"><strong>V3.13</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <ol><li class="ca-item" data-release-id="3.14" aria-current="true">
+    <div class="ca-stamp"><strong>V3.14</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <h3>单击组件直接编辑并定位右侧管理区</h3><p>在蒲瓜弹幕姬预览画布中单击任意组件即可进入编辑模式，不再需要先点「编辑布局」或长按。</p><p>选中组件后，右侧面板会自动切换到「场景设置 → 组件」并滚动到对应组件的设置项。</p>
+  </li>
+<li class="ca-item" data-release-id="3.13">
+    <div class="ca-stamp"><strong>V3.13</strong><time datetime="2026-12-20">2026-12-20</time></div>
     <h3>滚动弹幕、互动提醒与独立场景</h3><p>「弹幕连接」新增滚动弹幕和互动提醒。可调整弹幕速度、密度和留空区域，分别试播礼物、上舰、醒目留言和关注。两项默认关闭。</p><p>滚动弹幕和互动提醒可以独立添加、移动和缩放。每个组件可分别调节高斯模糊，四类提醒的底色、文字、头像和进度条也能单独设计。</p><p>本地版点「复制链接」旁的箭头，可以单独输出弹幕、互动提醒、音乐与歌词、时钟与倒计时，也能组合多个图层。原链接继续显示完整画面。</p><p>游戏、杂谈、离开和结束分别保存布局，可在「场景编辑 → 布局」复制其他场景。更新本地版后，旧布局会保留。</p>
   </li>
 <li class="ca-item" data-release-id="3.12">

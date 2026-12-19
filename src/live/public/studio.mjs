@@ -398,7 +398,12 @@ async function boot(){
     html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
     stage=new Stage($('#stage'));
     designer=createLayoutEditor(stage,()=>c,setConfig,()=>{
+      if(tab==='design'&&designSub==='parts')return false;
+      const old=tab!=='design'?marker($('nav [aria-current="page"]'),'::after'):null;
+      if(['#danmu','#music','#media'].includes(location.hash))try{history.replaceState(null,'','#design')}catch{}
       tab='design';designSub='parts';paint();drawControls(true);
+      if(old)glide(old,$('nav [aria-current="page"]'),'::after');
+      return true;
     });
     enablePlacement();
     stage.receive('snapshot',init);

@@ -318,7 +318,7 @@ export function shell(conn) {
       <div class="panel-title preview-title">
         <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
         <div class="preview-actions">
-          ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接长按组件','aria-pressed="false"')}
+          ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
         </div>

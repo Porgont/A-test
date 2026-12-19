@@ -97,10 +97,11 @@ export function createLayoutEditor(stage,get,commit,openParts){
   function finish(){
     cancel();selected='';editing=false;refresh();
   }
-  function select(id,open=false){
+  function select(id,open=false,reveal=false){
     editing=true;selected=id;
-    if(open)openParts();
+    const switched=open?openParts():false;
     refresh();
+    if(reveal&&id)showFields(!switched,true);
   }
   function save(id,r,z){
     const c=get(),g=stage.g,newZ=z??layerDepth(c,id);
@@ -122,15 +123,34 @@ export function createLayoutEditor(stage,get,commit,openParts){
     if(keyboard)row?.scrollIntoView({block:'nearest'});
   }
   installLayerSorting(reorder);
-  function showFields(){
+  function showFields(smooth=false,fromCanvas=false){
     const fields=$('#partFields');
     if(!fields||fields.hidden||document.fullscreenElement)return;
     const card=fields.previousElementSibling;
-    const viewport=innerWidth<=930?innerHeight-135:$('#controls').clientHeight;
-    if(card&&card.offsetHeight+fields.offsetHeight+14<viewport){
+    if(!card)return;
+    const controls=$('#controls');
+    if(innerWidth>930&&controls){
+      let top=0;
+      for(let n=card;n&&n!==controls;n=n.offsetParent)top+=n.offsetTop;
+      const bottom=top+(fields.offsetTop-card.offsetTop)+fields.offsetHeight;
+      const view=controls.clientHeight,cur=controls.scrollTop,pad=10;
+      let target=cur;
+      if(bottom-top+pad*2<=view){
+        if(top-pad<cur)target=Math.max(0,top-pad);
+        else if(bottom+pad>cur+view)target=Math.max(0,bottom+pad-view);
+      }else target=Math.max(0,top-pad);
+      if(Math.abs(target-cur)>1){
+        const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
+        controls.scrollTo({top:target,behavior});
+      }
+      return;
+    }
+    if(fromCanvas)return;
+    const viewport=innerHeight-135;
+    if(card.offsetHeight+fields.offsetHeight+14<viewport){
       card.scrollIntoView({block:'nearest',behavior:'instant'});
       fields.scrollIntoView({block:'nearest',behavior:'instant'});
-    }else card?.scrollIntoView({block:'start',behavior:'instant'});
+    }else card.scrollIntoView({block:'start',behavior:'instant'});
   }
   function add(kind,options){
     const {id,patch}=createLayer(get(),kind,options);
@@ -232,11 +252,11 @@ export function createLayoutEditor(stage,get,commit,openParts){
     e.preventDefault();
     if(handle){begin(e,selected,handle.dataset.handle);return}
     const id=el.dataset.widget;
-    if(editing){select(id);begin(e,id,'move');return}
+    if(editing||e.pointerType!=='touch'){select(id,true,true);begin(e,id,'move');return}
     host.setPointerCapture(e.pointerId);
     hold={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
       if(!hold||!el.isConnected){hold=null;return}
-      hold=null;select(id);begin(e,id,'move');
+      hold=null;select(id,true,true);begin(e,id,'move');
     },290)};
   });
   host.addEventListener('contextmenu',e=>{if(e.target.closest('[data-widget],.layout-tools'))e.preventDefault()});
@@ -247,8 +267,7 @@ export function createLayoutEditor(stage,get,commit,openParts){
   }
   host.addEventListener('pointermove',e=>{
     if(hold&&hold.pointer===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){
-      const {id,x,y}=hold;clearTimeout(hold.timer);hold=null;
-      if(e.pointerType==='mouse'){select(id);begin(e,id,'move');if(drag){drag.px=x;drag.py=y}}
+      clearTimeout(hold.timer);hold=null;
     }
     const d=drag;if(!d||d.pointer!==e.pointerId||!d.el.isConnected)return;
     const dx=(e.clientX-d.px)/d.k,dy=(e.clientY-d.py)/d.k;
@@ -273,7 +292,10 @@ export function createLayoutEditor(stage,get,commit,openParts){
     outline(next);guides(gx,gy);
   });
   function release(e){
-    if(hold?.pointer===e.pointerId){clearTimeout(hold.timer);hold=null}
+    if(hold?.pointer===e.pointerId){
+      const id=hold.id;clearTimeout(hold.timer);hold=null;
+      if(e.type==='pointerup'&&current(id))select(id,true,true);
+    }
     const d=drag;if(!d||d.pointer!==e.pointerId)return;
     if(e.type!=='pointerup'||!d.el.isConnected){cancel();refresh();return}
     drag=null;guides();host.classList.remove('dragging-part');
