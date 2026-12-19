@@ -68,13 +68,14 @@ test('local state, SSE updates, files, filtering, separation of viewer state and
   const response=await fetch(base+'/api/events?role=viewer',{signal:AbortSignal.timeout(5000)});
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
   const snapshot=(await reader.read()).value;
-  assert.match(snapshot,/event: snapshot/);assert.doesNotMatch(snapshot,/blocked|relay|private\.json/);
-  const patch={height:2160,title:'测试标题',blocked:'保密词'};
+  assert.match(snapshot,/event: snapshot/);assert.doesNotMatch(snapshot,/blocked|relay|private\.json|sceneLayouts/);
+  const patch={height:2160,title:'测试标题',blocked:'保密词',sceneLayouts:{end:{layers:{'text-1':{text:'离线草稿'}}}}};
   await request('/api/config',{patch});
   const update=(await reader.read()).value;
-  assert.match(update,/event: config/);assert.match(update,/测试标题/);assert.doesNotMatch(update,/保密词/);
+  assert.match(update,/event: config/);assert.match(update,/测试标题/);assert.doesNotMatch(update,/保密词|sceneLayouts|离线草稿/);
   await reader.cancel();
   const state=(await request('/api/state?role=editor')).value;
+  assert.equal(state.config.sceneLayouts.end.layers['text-1'].text,'离线草稿');
   assert.equal(state.config.height,2160);assert.equal(state.config.blocked,'保密词');
   assert.equal((await request('/api/chat/send',{text:'包含保密词'})).code,400);
   assert.equal((await request('/api/chat/send',{text:'欢迎'})).code,200);
@@ -152,6 +153,9 @@ test('prefix, stripped proxy routes, cookies, viewer isolation and source files'
   assert.match(conn.url,/^https:\/\/test.invalid\/live\/overlay\?key=/);
   const signed=await request(conn.url.slice('https://test.invalid'.length));
   assert.equal(signed.code,303);assert.equal(signed.headers.location,'/live/overlay');
+  const parts=await request(conn.url.slice('https://test.invalid'.length)+'&parts=rolling,alerts,unknown,rolling&test=unused');
+  assert.equal(parts.code,303);assert.equal(parts.headers.location,'/live/overlay?parts=rolling%2Calerts');
+  assert.equal((await request(conn.url.slice('https://test.invalid'.length)+'&parts=invalid')).headers.location,'/live/overlay?parts=');
   assert.match(signed.cookie,/Path=\/live\//);
   const view={Cookie:signed.cookie.split(';')[0]};
   assert.equal((await request('/live/api/state?role=viewer',undefined,view)).code,200);

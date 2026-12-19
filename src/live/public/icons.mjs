@@ -1,5 +1,9 @@
 // Small, consistent line icons. All paths are local and use the current theme.
 const shapes={
+  gift:'<rect x="2.5" y="8.5" width="19" height="4" rx="1"/><path d="M4.5 12.5v8h15v-8M12 8.5v12M12 8.5C3 9 4 2 7.5 3S12 8.5 12 8.5c9 .5 8-6.5 4.5-5.5S12 8.5 12 8.5Z"/>',
+  fly:'<path d="M9 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H6M2 8h12M4 12h5m8-4h.5m-5 4h3.5"/>',
+  crown:'<path d="m2 6 5 4 5-7 5 7 5-4-3 11H5ZM6 21h12"/>',
+  heart:'<path d="M12 21 3.8 12.5C-1.6 6.5 6.4-1.5 12 5.7c5.6-7.2 13.6.8 8.2 6.8Z"/>' ,
   monitor:'<rect x="2.5" y="3.5" width="19" height="13.5" rx="2"/><path d="M8 21h8m-4-4v4"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   layers:'<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',

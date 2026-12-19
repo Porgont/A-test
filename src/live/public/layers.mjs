@@ -1,4 +1,4 @@
-import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn} from './core.mjs';
+import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
 const grip=icon('grip',18);
@@ -37,7 +37,7 @@ export function layerRows(c){
       ${items.map(id=>{
         const v=layerTypes[id],type=v||widgetTypes[id];
         return `<button type="button" class="add-layer" data-act="${v?'addLayer':'toggleWidget'}" data-item="${id}" aria-label="添加${type.label}">
-          <span class="layer-icon">${icon(type.icon,19)}</span><span><b>${type.label}</b><small>${v?v.hint:'重新加入画面'}</small></span>${icon('plus',18)}
+          <span class="layer-icon">${icon(type.icon,19)}</span><span><b>${type.label}</b><small>${v?v.hint:id==='rolling'?'从右向左滚动，可避开指定区域':id==='alerts'?'礼物、上舰、醒目留言和关注':'重新加入画面'}</small></span>${icon('plus',18)}
         </button>`;
       }).join('')}
     </div>`;
@@ -53,6 +53,7 @@ function check(prop,label,v){
   return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''}>${label}</label>`;
 }
 function detail(v,id,now){
+  if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>';
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
   if(!v)return '';
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
@@ -72,9 +73,19 @@ function detail(v,id,now){
     <div class="layer-style">${color('strokeColor','描边',v)}${slider('stroke','宽度',v,0,16)}</div>
     <div class="layer-style">${color('shadowColor','阴影',v)}${slider('shadow','模糊',v,0,48)}</div>`;
 }
+export function effectSliders(c,id){
+  const effect=c.widgetFX[id]||{};
+  const knob=(prop,label,n,max)=>`<label class="layer-slide">${label}<input type="range" min="0" max="${max}" value="${n}" data-effect="${prop}" data-owner="${id}" aria-label="${layerName(c,id)}${label}" style="--fill:${n*100/max}%"><output>${n} px</output></label>`;
+  return `<div class="widget-filter"><div class="parts-heading"><b>高斯模糊</b><button type="button" class="btn linklike" data-act="clearFX" data-item="${id}">${icon('undo',15)}恢复默认</button></div>
+    ${c.layers[id]?.kind==='glass'?'':knob('blur','背景',widgetBlur(c,id),80)}
+    ${knob('soften','内容',effect.soften||0,48)}
+    <p class="note">${id==='rolling'?'背景模糊只跟随每条文字移动。':id==='alerts'?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
+}
 export function layerInspector(c,id,now){
   return `<div class="parts-heading"><b>${layerName(c,id)}</b><button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
     ${detail(c.layers[id],id,now)}
+    ${id==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
+    ${effectSliders(c,id)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
       `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1"></label>`).join('')}</div>
     <div class="part-ops">${[['lowerWidget','置底'],['downWidget','下移'],['upWidget','上移'],['raiseWidget','置顶'],['resetWidget','复位']].map(([name,label])=>`<button type="button" data-act="${name}">${label}</button>`).join('')}</div>`;

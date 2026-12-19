@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes,randomInt,createHash,timingSafeEqual} from 'node:crypto';
 import {Connector} from './lib/connector.mjs';
 import {DeviceHub,chatBatch} from './lib/device.mjs';
-import {normalize,setPortrait,mediaId,safeText} from './public/core.mjs';
+import {normalize,applySettings,outputParts,setPortrait,mediaId,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
@@ -49,13 +49,13 @@ const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
 let config=normalize(load(file,{})),version=0, messages=[];
 const sanitize=cfg=>{
-  const {blocked,...rest}=cfg;
+  const {blocked,sceneLayouts,...rest}=cfg;
   return rest;
 };
 const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean)
   .some(word=>(m.user+' '+m.text).toLowerCase().includes(word));
 function cleanMessages(){
-  return messages.filter(m=>!blocked(m)&&(config.showGift||m.type!=='gift')&&(!config.expire||m.ts>=Date.now()-1000*config.expire));
+  return messages.filter(m=>!blocked(m)&&(!config.expire||m.ts>=Date.now()-1000*config.expire));
 }
 function updateChat(rows) {
   messages=(rows.length?messages.concat(rows.filter(m=>!blocked(m))):[]).slice(-32);
@@ -82,7 +82,7 @@ function snapshot(admin) {
     ...(admin?{bili:bili.info,desktop:process.platform==='win32'&&!external,publicMode:!!external}:{})};
 }
 function changeConfig(patch) {
-  const changed=normalize({...config,...patch});
+  const changed=applySettings(config,patch);
   if(JSON.stringify(config)===JSON.stringify(changed))return;
   store(file,changed);
   config=changed;version++;
@@ -103,9 +103,9 @@ async function read(req,limit=320000){
   }
   return Buffer.concat(chunks);
 }
-async function readJSON(req) {
+async function readJSON(req,limit) {
   if(!/^application\/json\b/i.test(req.headers['content-type']||''))throw fail('仅接受 JSON 请求',415);
-  let obj;const raw=await read(req);
+  let obj;const raw=await read(req,limit);
   try{obj=JSON.parse(raw)}catch{throw fail('数据格式不正确')}
   if(!obj||typeof obj!=='object'||Array.isArray(obj))throw fail('请输入有效的数据');
   return obj;
@@ -236,7 +236,9 @@ async function route(req,res){
     // A local editor opening a preview already has access. Adding a viewer cookie
     // there would lock it out on restart, when its previous editor session expires.
     if(!local||!owner)setCookie(res,'hoshiView',keys.reader);
-    res.writeHead(303,{Location:prefix+'/overlay','Cache-Control':'no-store'});return res.end();
+    const ids=outputParts(url.searchParams.get('parts'));
+    const suffix=ids===null?'':'?parts='+encodeURIComponent(ids.join(','));
+    res.writeHead(303,{Location:prefix+'/overlay'+suffix,'Cache-Control':'no-store'});return res.end();
   }
   if(!post&&!p.startsWith('/api/')){
     const rel=p==='/'?'index.html':p==='/overlay'?'overlay.html':p.substring(1);
@@ -276,7 +278,7 @@ async function route(req,res){
   }
   if(!post)throw fail('没有这个接口',404);
   if(p==='/api/upload')return json(res,{id:attach(await read(req,maxUpload))});
-  const body=await readJSON(req);
+  const body=await readJSON(req,p==='/api/config'?2*1024*1024:undefined);
   if(hub&&p==='/api/device/invite')return json(res,hub.issue(body));
   if(hub&&p==='/api/device/revoke'){hub.clear();return json(res,hub.summary())}
   if(connector&&local&&p.startsWith('/api/link/')){

@@ -14,22 +14,80 @@ export const skins = {
   rose:  {name:'樱花粉', bg:'#ffdae9', paper:'#fff9fa',ink:'#672c4e', accent:'#d14f86',accent2:'#ff95b1',soft:'#a9e5d8'},
   night: {name:'星夜蓝', bg:'#182b55', paper:'#1a2851', ink:'#eff6ff',accent:'#5679dc',accent2:'#8dbeff',soft:'#84eedf'}
 };
+export const eventNames={gift:'礼物',guard:'上舰',sc:'醒目留言',follow:'关注'};
+export const rollPresets={
+  quiet:{rollSpeed:145,rollSize:28,rollDensity:3,rollArea:25},
+  normal:{rollSpeed:205,rollSize:33,rollDensity:6,rollArea:45},
+  lively:{rollSpeed:285,rollSize:37,rollDensity:9,rollArea:75}
+};
+const initialEvents=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{
+  on:true,seconds:{gift:5,guard:9,sc:12,follow:4}[type],motion:type==='guard'?'pop':'slide',sound:'off'
+}]));
+export const cardFonts={
+  system:['系统黑体','"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'],
+  round:['圆体','"YouYuan","幼圆","Yuanti SC","Microsoft YaHei",sans-serif'],
+  serif:['宋体','"SimSun","Songti SC","Noto Serif CJK SC",serif'],
+  kai:['楷体','"KaiTi","STKaiti","Kaiti SC",serif'],
+  mono:['等宽体','"Cascadia Mono","Consolas","Microsoft YaHei",monospace'],
+  local:['指定字体','sans-serif']
+};
+const frostedCard={
+  fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
+  alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
+  font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,outline:0,textShadow:0,
+  picture:'auto',iconSize:64,square:false,pictureSide:'left',showName:true,showValue:true,showBadge:true,
+  showSeconds:true,showProgress:true,progressSize:4
+};
+export const cardLooks={
+  frost:frostedCard,
+  midnight:{...frostedCard,fill:'#0a1732',edge:'#5683be',nameInk:'#f9fdff',textInk:'#d5e8ff',valueInk:'#f4f8ff',
+    alpha:82,border:1,shadow:22,radius:16,iconSize:58,ornament:false},
+  clean:{...frostedCard,fill:'#ffffff',nameInk:'#102344',textInk:'#3e5573',edge:'#cddbed',alpha:97,washed:false,
+    square:true,radius:6,shadow:6,border:1,iconSize:56,ornament:false,progressSize:6},
+  bare:{...frostedCard,alpha:0,radius:0,border:0,shadow:0,blur:0,nameInk:'#ffffff',textInk:'#ffffff',valueInk:'#fff1a8',
+    outline:3,textShadow:6,washed:false,ornament:false,picture:'off',showProgress:false}
+};
+const cardNums={alpha:[0,100],radius:[0,50],border:[0,6],blur:[-1,80],shadow:[0,48],nameSize:[18,32],textSize:[16,29],
+  valueSize:[18,42],outline:[0,6],textShadow:[0,16],iconSize:[32,78],progressSize:[1,10]};
+const cardChoices={font:Object.keys(cardFonts),weight:[400,500,600,700,750,900],picture:['auto','icon','off'],pictureSide:['left','right']};
+export function cleanCard(input){
+  const card={...frostedCard};
+  if(!input||typeof input!=='object')return card;
+  for(const k of Object.keys(card)){
+    const v=input[k];
+    if(cardNums[k]){
+      if(Number.isFinite(v))card[k]=clamp(Math.round(v),...cardNums[k]);
+    }else if(cardChoices[k]){
+      if(cardChoices[k].includes(v))card[k]=v;
+    }else if(k==='fontName')card[k]=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
+    else if(typeof card[k]==='boolean'){
+      if(typeof v==='boolean')card[k]=v;
+    }else if(typeof v==='string'&&/^#[\da-f]{6}$/i.test(v))card[k]=v;
+  }
+  return card;
+}
+const initialCards=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{...frostedCard}]));
 export const defaults = {
   scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
+  rolling:false,...rollPresets.normal,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
+  rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
+  alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
   music:true, lyric:true, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerOrder:[],frameMode:'auto',widgets:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layers:{},layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
   defaults.avatar=defaults.avatarLast=available?'default':'obs';
 }
 export const widgetTypes={
+  alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
+  rolling:{label:'滚动弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
   music:  {label:'正在播放',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
   gallery:{label:'滚动图集',icon:'images',selector:'.photo-strip',limits:[112,60,.24,25]},
   chat:   {label:'直播弹幕',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
@@ -155,6 +213,15 @@ export function layoutPreset(c,layout){
     avatar:avatar==='none'?defaults.avatar:avatar,music:true,gallery:true,
     showTitle:true,nameTag:true,clock:true,liveBadge:true};
 }
+export function widgetBlur(c,id){
+  const effect=c.widgetFX?.[id];
+  if(Number.isFinite(effect?.blur))return effect.blur;
+  if(id==='alerts')return 11;
+  if(id==='nameTag')return 8;
+  if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
+  if(['music','chat'].includes(id)||(['clock','title'].includes(id)&&c.widgets?.[id]))return c.blur;
+  return 0;
+}
 export function widgetOn(c,id){
   if(id==='game')return c.scene==='game'&&c.showGame!==false;
   if(!Object.hasOwn(widgetTypes,id))return !!c.layers&&Object.hasOwn(c.layers,id);
@@ -225,20 +292,40 @@ export function chatProfile(value){
 }
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
+  rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
+  safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],alertVolume:[0,100],alertLimit:[1,5],alertGap:[0,36],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
   customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],sideSize:[17,32],padding:[8,40],glass:[20,100],
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   zoom:[30,220],dx:[-90,90],dy:[-90,90],breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
-const choice = {scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
+const choice = {alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default'],clockMode:['wall','elapsed'],avatarLast:['default','file','obs'],
   canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
-export function normalize(c={}) {
+function normalizeFields(c={}) {
   const out=structuredClone(defaults);
   for(const k of Object.keys(out)){
     const v=c?.[k];
     if(v===undefined||v===null) continue;
-    if(k==='layers'){
+    if(k==='alertStyles'){
+      for(const type of Object.keys(eventNames))out.alertStyles[type]=cleanCard(v[type]);
+    }else if(k==='widgetFX'){
+      for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
+        const fx=v[id];if(!fx||typeof fx!=='object')continue;
+        const effect={};
+        if(Number.isFinite(fx.blur)&&out.layers[id]?.kind!=='glass')effect.blur=clamp(Math.round(fx.blur),0,80);
+        if(Number.isFinite(fx.soften)&&fx.soften>0)effect.soften=clamp(Math.round(fx.soften),0,48);
+        if(Object.keys(effect).length)out.widgetFX[id]=effect;
+      }
+    }else if(k==='alertOptions'){
+      for(const [type,def] of Object.entries(out.alertOptions)){
+        const item=v[type];if(!item||typeof item!=='object')continue;
+        if(typeof item.on==='boolean')def.on=item.on;
+        if(Number.isFinite(item.seconds))def.seconds=clamp(Math.round(item.seconds),2,30);
+        if(['slide','pop','fade','none'].includes(item.motion))def.motion=item.motion;
+        if(['off','light','bell','rise'].includes(item.sound))def.sound=item.sound;
+      }
+    }else if(k==='layers'){
       for(const [id,item] of Object.entries(v).slice(0,maxLayers)){
         const layer=cleanLayer(id,item);
         if(layer)out.layers[id]=layer;
@@ -281,7 +368,74 @@ export function normalize(c={}) {
   }
   for(const id of Object.keys(out.imageCrops))if(!Object.hasOwn(imageLabels,id)&&!out.galleryItems.includes(id))delete out.imageCrops[id];
   out.customW=clamp(out.customW,Math.ceil(out.customH/3),out.customH*3);
+  out.safeW=Math.min(out.safeW,100-out.safeX);
+  out.safeH=Math.min(out.safeH,100-out.safeY);
   return out;
+}
+// Keep the current scene flat for existing renderers. Only the three inactive
+// layouts are stored here. A pre-3.13 file seeds all four from the original.
+const layoutKeys=[
+  'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
+  'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
+  'music','album','lyric','gallery','layers','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
+  'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
+  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX'
+];
+function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
+export function normalize(c={}){
+  const out=normalizeFields(c),saved=c?.sceneLayouts;
+  out.sceneLayouts={};
+  for(const name of Object.keys(scenes)){
+    if(name===out.scene)continue;
+    const value=saved?.[name];
+    out.sceneLayouts[name]=value&&typeof value==='object'?
+      takeLayout(normalizeFields({...takeLayout(value),scene:name,avatarFile:out.avatarFile})):
+      structuredClone(takeLayout(out));
+  }
+  return out;
+}
+export function applySettings(c,patch={}){
+  const target=patch.scene;
+  if(target!==c.scene&&Object.hasOwn(scenes,target)&&!Object.hasOwn(patch,'sceneLayouts')){
+    const stored={...c.sceneLayouts,[c.scene]:takeLayout(c)};
+    return normalize({...c,...stored[target],...patch,sceneLayouts:stored});
+  }
+  // Old saved orders may end with the game frame. A newly added effect
+  // must start above it, while re-enabling a manually sorted one keeps its place.
+  if(!patch.layerOrder){
+    const fresh=['alerts','rolling'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
+    if(fresh.length)patch={...patch,layerOrder:[...fresh,...(c.layerOrder||[])]};
+  }
+  return normalize({...c,...patch});
+}
+export function copyLayout(c,source){
+  if(!Object.hasOwn(scenes,source)||!c.sceneLayouts?.[source])throw Error('请选择另一个场景');
+  return structuredClone(c.sceneLayouts[source]);
+}
+// null selects a full output. An invalid explicit selection must stay blank.
+export function outputParts(value){
+  if(value==null)return null;
+  const list=Array.isArray(value)?value:String(value).slice(0,1400).split(',');
+  return [...new Set(list.filter(id=>typeof id==='string'&&(id==='countdown'||Object.hasOwn(widgetTypes,id)||extraKey.test(id))))].slice(0,64);
+}
+export function outputLink(base,parts){
+  const ids=outputParts(parts);
+  if(ids===null)return base;
+  if(!ids.length)throw Error('请先选择至少一个要输出的组件');
+  const url=new URL(base);url.searchParams.set('parts',ids.join(','));return url.href;
+}
+export function liveRect(c,id,g){
+  const saved=widgetRect(c,id,g);
+  if(saved)return saved;
+  const area=c.scene==='game'&&c.showGame?g.game:g.space;
+  if(id==='rolling')return fitWidget(id,{...area,h:Math.round(area.h*c.rollArea/100)},g,'',c);
+  const w=Math.min(540*g.u,Math.max(270*g.u,area.w-36*g.u));
+  const inset=22*g.u,h=322*g.u;
+  // Leave room for the actual number of automatic lanes, not unused space below.
+  const occupied=c.rolling&&!c.widgets?.rolling?
+    Math.min(area.h*c.rollArea/100,c.rollDensity*Math.ceil(c.rollSize*g.u*1.38)):0;
+  const y=clamp(occupied+inset,inset,Math.max(inset,area.h-h-inset));
+  return fitWidget(id,rect(area.x+inset,area.y+y,w,h),g,'',c);
 }
 const ratioOf = str=>{const [a,b]=str.split(':').map(Number);return a/b};
 export function resolution(c){

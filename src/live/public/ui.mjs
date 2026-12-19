@@ -1,8 +1,8 @@
 import {icon} from './icons.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels,slideSize} from './core.mjs';
-import {layerRows} from './layers.mjs';
-import {scenes,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers} from './core.mjs';
+import {layerRows,effectSliders} from './layers.mjs';
+import {scenes,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
 export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
 export const tool=(act,ic,title,attrs='')=>btn(act,ic,'','tool',title,attrs);
@@ -47,7 +47,8 @@ function layoutSection(c){
   const g=geometry(c);
   return `<div class="field">${label('预设')}
    <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
-   <p class="note">点选预设可恢复内置组件的默认布局，保留素材和自定义图层。可撤销。</p></div>
+   <p class="note">预设只重排当前场景的内置组件，保留自定义图层。画布尺寸和游戏比例由所有场景共用。</p></div>
+   <div class="scene-layout">${icon('layers',18)}<span>${scenes[c.scene].name} · 独立布局</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
    ${row(select('canvas','外框比例',canvases,c.canvas),select('gameRatio','游戏画面比例',ratios,c.gameRatio))}
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
    ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}
@@ -105,17 +106,63 @@ export function designPane(c,sub){
    `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):partsSection(c)}</div>`;
 }
 
-export function connectPane(c,area,mode,bili,conn){
+function effectHead(id,name,c){
+  return `<div class="effect-head"><div>${icon(id==='rolling'?'fly':'gift',20)}<b>${name}</b></div>
+    ${toggle(id,'在'+scenes[c.scene].name+'中显示',c)}
+    <div class="effect-actions">${btn('placeEffect','scan','调整位置','linklike','在画面上移动和缩放',`data-tab="${id}" ${c[id]?'':'disabled'}`)}
+    ${btn('outputs','layers','分离输出','linklike','单独预览或复制链接',`data-tab="${id}"`)}</div></div>`;
+}
+function rollSection(c){
+  const preset=Object.keys(rollPresets).find(k=>!c.widgets.rolling&&Object.entries(rollPresets[k]).every(([key,v])=>c[key]===v));
+  return effectHead('rolling','滚动弹幕',c)+
+    group('快捷预设',segments('rollPreset',[['quiet','安静'],['normal','标准'],['lively','热闹']],preset,true)+
+    '<p class="note">选择预设会开启滚动弹幕，恢复自动位置。静态弹幕列表可在「数据来源」单独关闭。</p>',
+    btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',c.rolling?'':'disabled'))+
+    range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
+    (c.widgets.rolling?btn('rollReset','undo','恢复跟随主画面','secondary full'):range('rollArea','主画面顶部范围',c,10,100,'%'))+
+    line+range('rollSize','文字大小',c,18,64,' px')+range('rollStroke','文字描边',c,0,8,' px')+
+    range('rollAlpha','不透明度',c,15,100,'%')+toggle('rollColor','保留弹幕原色',c)+
+    toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
+    (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
+    toggle('rollGifts','同时滚动礼物等互动消息',c)+effectSliders(c,'rolling')+line+
+    toggle('rollSafe','留出不显示弹幕的区域',c)+
+    (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于滚动弹幕区域，虚线只在编辑时可见。</p>`+
+    row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
+    row(number('safeW','宽度 (%)',c,5,100-c.safeX),number('safeH','高度 (%)',c,5,100-c.safeY)):'');
+}
+function alertSection(c,kind,rank){
+  const opt=c.alertOptions[kind],name=eventNames[kind];
+  const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-event-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
+  return effectHead('alerts','互动提醒',c)+
+    segments('alertKind',Object.entries(eventNames),kind,true,'event-tabs')+
+    btn('cardStyle','palette','自定义卡片外观','secondary full card-style-entry')+
+    `<label class="toggle-line"><span>接收${name}提醒</span><span class="switch"><input type="checkbox" role="switch" data-event-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
+    row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="2" max="30" step="1" data-event-option="seconds" value="${opt.seconds}"></label>`,
+    choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
+    choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
+    (kind==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
+    btn('previewAlert','play','试播'+name+'提醒','secondary full','仅在编辑器内试播',c.alerts&&opt.on?'':'disabled')+
+    `<p class="note">${c.alerts&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'请先开启本场景的互动提醒和当前类型，才能试播。'}${kind==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':kind==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
+    line+range('alertVolume','各类提醒音量',c,0,100,'%')+
+    select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
+    range('alertLimit','最多同时显示',c,1,5,' 张')+range('alertGap','卡片间距',c,0,36,' px')+
+    '<p class="note">卡片过多时优先显示醒目留言。拖高组件可容纳更多卡片。</p>'+
+    effectSliders(c,'alerts')+
+    tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
+}
+export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
   let body='';
-  if(area==='style'){
+  if(area==='rolling')body=rollSection(c);
+  else if(area==='alerts')body=alertSection(c,kind,rank);
+  else if(area==='style'){
     body=range('chatSize','弹幕字号',c,18,44,' px')+range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
       line+toggle('showUser','显示昵称和身份信息',c)+toggle('showFaces','显示 B 站头像',c)+
       toggle('showTitles','显示房管、大航海等头衔',c)+toggle('showMedals','显示粉丝牌和等级',c)+
       toggle('showIcons','缺少头像时显示备用图标',c)+
       tip('头像和头衔取决于弹幕来源。网页转发只能获取聊天列表提供的信息。备用图标使用自选图片或按昵称生成的动物头像。')+
-      line+toggle('showGift','显示礼物与上舰消息',c)+
-      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('礼物与上舰消息需要开放平台连接。');
+      line+toggle('showGift','列表显示礼物、上舰和关注',c)+
+      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对弹幕列表、滚动弹幕和互动提醒同时生效。');
   }else if(conn.draft){
     body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整字号、停留时间和过滤词。</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${toggle('chat','显示直播弹幕',c)}${line}
@@ -145,7 +192,7 @@ export function connectPane(c,area,mode,bili,conn){
       ${toggle('chat','显示直播弹幕',c)}
       ${c.layout==='solo'?tip('纯画面模式已收起侧栏，可在场景编辑中选择左右侧栏。'):''}`;
   }
-  return segments('chatSub',[['connect','数据来源'],['style','显示设置']],area,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
+  return segments('chatSub',[['connect','数据来源'],['style','显示设置'],['rolling','滚动弹幕'],['alerts','互动提醒']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
 function playerHeader(){
@@ -263,7 +310,7 @@ export function shell(conn) {
     <div class="saved" id="saved" role="status">${icon(conn.draft?'check':'cloud',18)}<span>同步中</span></div>
     <span class="bar-sep"></span>${tool('theme','moon','切换深浅外观') }${tool('help','help','OBS/B站直播姬 接入指南')}
     ${conn.draft?`<div class="copy-group">${btn('obs','monitor','下载本地版','primary')}<button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
-    `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span>链接</span></button><button type="button" data-act="obs" class="drop" title="OBS/B站直播姬 接入指南和局域网地址" aria-label="OBS/B站直播姬 接入指南和局域网地址">${chevron()}</button></div>`}
+    `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span>链接</span></button><button type="button" data-act="outputs" class="drop" title="分离输出与接入指南" aria-label="分离输出与接入指南">${chevron()}</button></div>`}
    </div></div></header>
   <main class="desk">
    <section class="workspace">

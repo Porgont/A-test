@@ -5,9 +5,10 @@ import {mediaRefs} from '../public/files.mjs';
 import {layerRows,layerInspector} from '../public/layers.mjs';
 const add=(c,type,props)=>normalize({...c,...createLayer(c,type,props).patch});
 const png='0123456789abcdef0123456789abcdef.png';
-test('the eight built-in layers preserve their first-run geometry and old z-index values',()=>{
+test('legacy layers preserve their first-run geometry and new broadcast layers are opt-in',()=>{
   const c=normalize();
-  assert.deepEqual(layerStack(c),Object.keys(widgetTypes));
+  assert.deepEqual(layerStack(c),['music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game']);
+  assert.deepEqual(layerStack(normalize({rolling:true,alerts:true})),Object.keys(widgetTypes));
   assert.deepEqual(geometry(c).game,{x:20,y:87,w:1440,h:810});
   const old=normalize({widgets:{music:{x:.1,y:.2,w:.35,h:.2,z:1},chat:{x:.4,y:.3,w:.4,h:.4,z:99}}});
   assert.equal(layerStack(old)[0],'chat');assert.equal(layerStack(old).at(-1),'music');

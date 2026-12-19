@@ -1,9 +1,11 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
-import {setPortrait,defaults,scenes,normalize,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex} from './core.mjs';
+import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
+import {layerName} from './layers.mjs';
+import {cardStudio} from './cardstyle.mjs';
 import {cropImage} from './crop.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip,shell,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
@@ -16,9 +18,12 @@ const put=(sel,value)=>{const el=$(sel);if(el&&el.textContent!==value)el.textCon
 const modal=$('#modal');
 const browserMode=document.documentElement.dataset.edition==='browser';
 let draft,output;
-function popDraft(){
+function popDraft(parts=null){
   const existing=output?.container.ownerDocument.defaultView;
-  if(existing&&!existing.closed){existing.focus();return}
+  if(existing&&!existing.closed){
+    if(JSON.stringify(output.parts)===JSON.stringify(parts)){existing.focus();return}
+    output.destroy();output=null;existing.close();
+  }
   const win=window.open('','_blank');
   if(!win)throw Error('请允许弹窗，或使用全屏预览。');
   win.opener=null;
@@ -33,7 +38,7 @@ function popDraft(){
   }
   doc.body.className='obs';
   const host=doc.createElement('main');host.className='stage-host';doc.body.replaceChildren(host);
-  const view=output=new Stage(host);
+  const view=output=new Stage(host,{parts});
   view.set(c,false);view.receive('snapshot',{...stage.state,config:c,now:Date.now()});
   win.addEventListener('pagehide',()=>{view.destroy();if(output===view)output=null},{once:true});
 }
@@ -90,6 +95,7 @@ modal.addEventListener('click',e=>{if(e.target===modal){const box=modal.getBound
 async function api(path,body,raw=false){
   if(draft)return draft.api(path,body);
   const options=body===undefined?{}:raw?{method:'POST',body}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:path==='config'};
+  if(options?.keepalive&&new Blob([options.body]).size>=60000)options.keepalive=false;
   const res=await fetch('./api/'+path,options);
   let data;
   try{data=await res.json()}catch{throw Error('服务未响应，请检查本机服务是否正在运行')}
@@ -117,6 +123,7 @@ if(browserMode){
 let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',connected=false;
 let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='avatar';
 const roomDrafts={public:null,relay:null};
+let alertKind='gift',trialRank=3;
 let replayRecent=true,useRoomPage=true;
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
 let designer;
@@ -166,11 +173,11 @@ function setConfig(patch,{render=true,merge='',history=true}={}){
     patch.galleryIndex=patch.galleryIndex??(kept>=0?kept:idx);
     patch.galleryEpoch=stage.now();
   }
-  if('scene'in patch||'breakMinutes'in patch){
+  if(!('breakUntil'in patch)&&('scene'in patch||'breakMinutes'in patch)){
     const minutes=patch.breakMinutes??c.breakMinutes;
     patch.breakUntil=(patch.scene??c.scene)==='away'&&minutes?stage.now()+minutes*60000:0;
   }
-  const next=normalize({...c,...patch}),keys=changed(c,next);
+  const next=applySettings(c,patch),keys=changed(c,next);
   if(!keys.length)return;
   if(history){
     const now=Date.now();
@@ -188,7 +195,7 @@ function step(back){
   (back?redo:undo).push(c);lastStep={};
   const next=stack.pop();setConfig({...next},{history:false});
 }
-function scenePick(s){if(s!==c.scene)setConfig({scene:s})}
+function scenePick(s){if(s!==c.scene){designer?.finish();setConfig({scene:s})}}
 function paint(render=false){
   const g=geometry(c),r=g.game;
   const changeScene=stage.c&&stage.c.scene!==c.scene;
@@ -236,11 +243,13 @@ function drawControls(reset=false){
   const old=reset&&marker(el.querySelector(selected),'::before');
   const changedTab=el.dataset.page!==tab;
   el.dataset.page=tab;
+  $('#stage').classList.toggle('show-roll-zone',tab==='danmu'&&chatSub==='rolling');
+  $('#stage').classList.toggle('show-alert-zone',tab==='danmu'&&chatSub==='alerts');
   $('#stage').classList.toggle('place-avatar',tab==='media'&&mediaSub==='avatar'&&['default','file'].includes(c.avatar));
   html('#panelTitle',icon(entry[0],21)+entry[1]);
   if(tab==='design')el.innerHTML=designPane(c,designSub);
   if(tab==='danmu'){
-    el.innerHTML=connectPane(c,chatSub,biliMode,bili,conn);
+    el.innerHTML=connectPane(c,chatSub,biliMode,bili,conn,alertKind,trialRank);
     if($('#room')&&roomDrafts[biliMode]!=null)$('#room').value=roomDrafts[biliMode];
     if($('#history'))$('#history').checked=replayRecent;
     if($('#roomPage'))$('#roomPage').checked=useRoomPage;
@@ -278,7 +287,7 @@ function showConnection(){
   put('#connectionNote',bili.note);
   const counter=$('#reception'),source=method[bili.source]||method[bili.mode];
   counter.hidden=!source;
-  counter.textContent=source?source+' · 新弹幕 '+(bili.received||0)+' 条'+(bili.historyCount?' · 历史 '+bili.historyCount+' 条':''):'';
+  counter.textContent=source?source+' · 新弹幕 '+(bili.received||0)+' 条'+(bili.eventCount?' · 互动 '+bili.eventCount+' 次':'')+(bili.historyCount?' · 历史 '+bili.historyCount+' 条':''):'';
   const alternative=$('[data-act="useRelay"]');
   if(alternative)alternative.hidden=!(bili.state==='error'||bili.mode==='public'&&(['waiting','retry'].includes(bili.state)||bili.source==='history'));
   $('[data-act="disconnect"]').disabled=bili.mode==='idle';
@@ -470,6 +479,53 @@ function consoleOptions(){
   return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
       <p>关闭浏览器不会停止直播。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
+const outputModes=[
+  ['full','完整画面','monitor',null],['rolling','滚动弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],
+  ['alerts','互动提醒','gift',['alerts']],['music','音乐与歌词','note',['music']],['time','时钟与倒计时','timer',['clock','countdown']],
+  ['custom','自选组件','layers',[]]
+];
+function outputSelected(){
+  const preset=outputModes.find(([key])=>key===modal.dataset.output);
+  const ids=preset?.[0]==='custom'?all('#outputChecks input:checked').map(el=>el.value):preset?.[3];
+  return ids;
+}
+function refreshOutput(key){
+  modal.dataset.output=key;
+  for(const b of all('.output-mode'))b.setAttribute('aria-pressed',String(b.dataset.tab===key));
+  $('#outputChecks').hidden=key!=='custom';
+  const ids=outputSelected();
+  const ok=ids===null||ids?.length;
+  for(const b of all('[data-act="viewPart"],[data-act="copyPart"]'))b.disabled=!ok;
+  const active=layerStack(c).filter(id=>!ids||ids.includes(id)||(ids.includes('countdown')&&c.layers[id]?.kind==='countdown'));
+  const note=$('#partNote');
+  note.classList.toggle('inactive',!!ids&&!active.length);
+  note.textContent=!ok?'勾选一个或多个组件来组合画面。':!ids?'沿用原来的链接，显示当前场景的完整画面。':
+    !active.length?'当前场景没有启用所选组件。链接可提前使用，启用前画面为透明。':
+    '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','alerts'].includes(id))?'。等待新消息时此区域为空。':'');
+  $('#dialogError').hidden=true;
+}
+function outputDialog(mode='full'){
+  const {w,h}=geometry(c);
+  const custom=layerStack(c,true).filter(id=>id!=='game'&&!(id==='avatar'&&c.avatar==='obs'));
+  dialog('分离输出',`<div class="part-header"><b>${scenes[c.scene].name}</b><span class="mono">${w} × ${h}</span></div>
+    <div class="output-modes">${outputModes.map(([id,name,glyph])=>`<button class="output-mode" type="button" data-act="outputMode" data-tab="${id}">${icon(glyph,20)}<span>${name}</span></button>`).join('')}</div>
+    <div id="outputChecks" hidden>${custom.map(id=>`<label><input type="checkbox" value="${id}"><span>${esc(layerName(c,id))}${widgetOn(c,id)?'':' · 已关闭'}</span></label>`).join('')}</div>
+    <p id="partNote" role="status"></p>
+    ${!draft&&conn.lanUrl?'<label class="checkline"><input type="checkbox" id="partLan">用于同一局域网的另一台电脑</label>':''}
+    <div class="part-actions">${btn('viewPart','pop',draft?'预览所选画面':'预览','secondary')}
+    ${draft?btn('obs','download','下载本地版','primary'):btn('copyPart','copy','复制所选链接','primary')}</div>
+    ${tip(draft?'网页版只预览，不提供直播链接。可到「弹幕连接」发送测试弹幕。试播提醒只在编辑器显示。':'复制后，在 OBS 或 B站直播姬里为每个链接添加一个网页来源。宽高都用上面的尺寸，位置设为左上角。链接请勿公开。')}
+    <p class="note">切换场景时会跟随该场景的位置和开关。自定义图层按类型和编号匹配。相同组件请只添加一次，避免画面和声音重复。</p>
+    ${btn('obs','help','查看 OBS/B站直播姬 接入指南','linklike')}`,'wide output-dialog');
+  refreshOutput(outputModes.some(v=>v[0]===mode)?mode:'full');
+}
+function chooseSceneLayout(){
+  dialog('复制其他场景的布局',`<p>选择要复制到「${scenes[c.scene].name}」的布局。只替换当前场景的组件、位置、大小和顺序，保留标题与背景。</p>
+   <div class="scene-picks">${Object.entries(scenes).filter(([id])=>id!==c.scene).map(([id,v])=>{
+     const state={...c,...c.sceneLayouts[id],scene:id};
+     return btn('applyScene',v.icon,v.name+' · '+layerStack(state).length+' 个组件','secondary full','从'+v.name+'复制',`data-tab="${id}"`);
+   }).join('')}</div>`);
+}
 function browserGuide(upgrade=false){
   const g=geometry(c);
   dialog(upgrade?'更新本地版':'从网页编辑到开播',`
@@ -479,7 +535,7 @@ function browserGuide(upgrade=false){
       <div>${icon('monitor',20)}<b>本地版 · 开播用</b><p>在直播电脑上运行，接收真实弹幕、同步歌词，给 OBS/B站直播姬提供实时画面。</p></div>
     </div>
     ${guideStep(1,upgrade?'下载更新包':'把画面带到直播电脑',`
-      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上当前布局和原图，下载后请自己保管</label>
+      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上四个场景的布局和原图，下载后请自己保管</label>
       ${btn('bundle','download','下载本地版','primary full')}
       <p class="note">Windows x64 免安装，约 41 MB，另加所选图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
     ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
@@ -488,6 +544,7 @@ function browserGuide(upgrade=false){
       <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
     ${guideStep(3,'在本地版复制链接，粘贴到直播软件',`
       <p>点本地版右上角「复制链接」。请使用复制出的画面链接，别复制本页地址。</p>
+      ${btn('outputs','layers','预览分离输出','linklike')}
       ${softwareHelp(g)}`)}
     <details class="guide-extra"><summary>怎么接收弹幕？转发扩展在哪个文件夹？</summary>
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
@@ -509,6 +566,7 @@ async function guide(){
   dialog('接入 OBS/B站直播姬',`
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
+      ${btn('outputs','layers','只需要弹幕、提醒或歌词？选择分离输出','linklike')}
       <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台不会中断直播，直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
@@ -530,6 +588,7 @@ async function guide(){
 }
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
+    ${btn('outputs','layers',draft?'预览分离输出':'分离输出','secondary full')}
     ${btn('export','download','导出配置与自定义素材','secondary full')}
     ${btn('import','upload','从 JSON 恢复配置','secondary full')}
     ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
@@ -708,6 +767,52 @@ async function buttonAction(b){
     return setConfig({[key]:chosen});
   }
   switch(act){
+    case 'cardStyle':{
+      const scene=c.scene;
+      return cardStudio(c,alertKind,trialRank,dialog,(styles,kind,rank)=>{
+        if(scene!==c.scene)throw Error('场景已切换，请重新打开卡片外观。');
+        alertKind=kind;trialRank=rank;setConfig({alertStyles:styles});drawControls();
+        toast('已保存「'+scenes[scene].name+'」的提醒外观');
+      });
+    }
+    case 'clearFX':{
+      const widgetFX={...c.widgetFX};delete widgetFX[b.dataset.item];
+      if(c.widgetFX[b.dataset.item])setConfig({widgetFX});
+      else drawControls();
+      return;
+    }
+    case 'outputs':return outputDialog(next);
+    case 'outputMode':return refreshOutput(next);
+    case 'copyPart':{
+      const ids=outputSelected(),base=$('#partLan')?.checked?conn.lanUrl:conn.url;
+      const label=outputModes.find(row=>row[0]===modal.dataset.output)[1];
+      return copy(outputLink(base,ids),'已复制「'+label+'」链接');
+    }
+    case 'viewPart':{
+      const ids=outputSelected();
+      if(draft)return popDraft(ids);
+      window.open(outputLink(conn.url,ids),'_blank','noopener,noreferrer');return;
+    }
+    case 'copyScene':return chooseSceneLayout();
+    case 'applyScene':{
+      const target=c.scene;
+      return confirmAction('替换「'+scenes[target].name+'」的布局？','将使用「'+scenes[next].name+'」的布局和自定义图层。原场景保持不变，本次操作可撤销。','复制布局',()=>{
+        if(c.scene!==target)throw Error('场景已切换，请重新选择。');
+        designer.finish();setConfig(copyLayout(c,next));toast('已复制布局，可撤销');
+      });
+    }
+    case 'alertKind':alertKind=next;drawControls();return;
+    case 'trialRank':trialRank=Number(next);drawControls();return;
+    case 'previewAlert':stage.effects.preview(alertKind,trialRank);return;
+    case 'previewRoll':stage.effects.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
+    case 'rollPreset':case 'rollReset':{
+      const widgets={...c.widgets};delete widgets.rolling;
+      designer.finish();
+      setConfig({...rollPresets[next],rolling:true,widgets});return;
+    }
+    case 'placeEffect':
+      designer.finish();designSub='parts';navigate('design');designer.action('pickWidget',next);return;
+    case 'effectSettings':chatSub=next;navigate('danmu');return;
     case 'addLayer':
       if(b.dataset.item!=='image')return designer.add(b.dataset.item);
       replaceLayer='';return selectFile('selectLayer');
@@ -739,7 +844,7 @@ async function buttonAction(b){
           bundleJob.label=percent===100?'正在检查文件…':'正在下载 · '+percent+'%';
           showBundleProgress();
         });
-        toast(include?'本地版压缩包已包含当前场景，请解压到新文件夹。':'已生成本地版压缩包。');
+        toast(include?'本地版压缩包已包含四个场景，请解压到新文件夹。':'已生成本地版压缩包。');
       }finally{bundleJob=null;showBundleProgress()}
       return;
     }
@@ -764,7 +869,7 @@ async function buttonAction(b){
       b.disabled=true;
       try{await standalone(c);modal.close();toast('已保存独立 HTML，可用作 OBS 本地文件')}finally{b.disabled=false}
       return;
-    case 'reset':return confirmAction('恢复默认配置','当前画面会恢复初始状态。你仍然可以撤销这次更改。','恢复默认',()=>setConfig(structuredClone(defaults)));
+    case 'reset':return confirmAction('恢复默认配置','四个场景和全局设置都会恢复初始状态。你仍然可以撤销这次更改。','恢复默认',()=>setConfig(normalize()));
     case 'accept':if(finishDialog){await finishDialog();finishDialog=null}modal.close();return;
     case 'close':modal.close();return;
     case 'theme':{
@@ -796,7 +901,6 @@ async function buttonAction(b){
     case 'relayCopy':
       if(bili.mode!=='relay'){
         await api('bili',{mode:'relay',room:val('room')});
-        if(!c.chat)setConfig({chat:true});
       }
       return copy(conn.port+':'+conn.relay,'转发码已复制。现在切换到 B 站直播间，打开蒲瓜扩展。');
     case 'connect':{
@@ -806,7 +910,6 @@ async function buttonAction(b){
       try{
         await api('bili',body);
         for(const el of all('#controls input[type="password"]'))el.value='';
-        if(!c.chat)setConfig({chat:true});
         if(body.mode==='relay'&&conn.relay)await copy(conn.port+':'+conn.relay,'已开启接收，去直播间扩展粘贴转发码');
       }finally{b.disabled=false}
       return;
@@ -883,6 +986,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const el=e.target, k=el.dataset.setting;
+  if(el.dataset.effect){
+    const id=el.dataset.owner,prop=el.dataset.effect,value=Number(el.value);
+    rangeFill(el);el.closest('label').querySelector('output').textContent=value+' px';
+    setConfig({widgetFX:{...c.widgetFX,[id]:{...c.widgetFX[id],[prop]:value}}},{render:false,merge:id+'-'+prop});
+    return;
+  }
   if(el.id==='room'){roomDrafts[biliMode]=el.value;return}
   if(el.id==='history'){replayRecent=el.checked;return}
   if(el.id==='roomPage'){useRoomPage=el.checked;return}
@@ -900,6 +1009,14 @@ document.addEventListener('compositionend',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target,k=el.dataset.setting;
+  if(el.closest('#outputChecks'))return refreshOutput('custom');
+  if(el.dataset.eventOption){
+    const field=el.dataset.eventOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+    if(el.type==='number'&&!el.value){el.value=c.alertOptions[alertKind][field];return}
+    setConfig({alertOptions:{...c.alertOptions,[alertKind]:{...c.alertOptions[alertKind],[field]:value}}});
+    if(el.type==='number')el.value=c.alertOptions[alertKind][field];
+    return;
+  }
   if(el.type==='file')return uploadFiles(el.id,[...el.files]).catch(report);
   if(el.id==='demo'){
     demo=el.checked;localSet('hoshi-demo',demo?'yes':'no');paint();return;
@@ -907,9 +1024,10 @@ document.addEventListener('change',e=>{
   if(el.id==='progress')return timing('seek',Number(el.value)).catch(report);
   if(k){
     if(el.type==='number'&&!el.value){el.value=c[k];return}
-    const rebuild=el.matches('select,[type="number"]');
+    const rebuild=el.matches('select,[type="number"]')||['rolling','alerts','rollSafe'].includes(k);
     setConfig({[k]:readSetting(el)},{render:rebuild,merge:rebuild?'':k});
     if(el.type==='number')el.value=c[k];
+    if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();
     if(k==='avatar'||k==='gameRatio'||k==='canvas'||k==='useArt')drawControls();
   }
 });

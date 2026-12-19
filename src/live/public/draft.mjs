@@ -1,5 +1,5 @@
 // Browser edition. No shared publisher, no requests to a local service or a music provider.
-import {setPortrait,normalize,safeText} from './core.mjs';
+import {setPortrait,normalize,applySettings,safeText} from './core.mjs';
 import {Playback} from './playback.mjs';
 import {mediaRefs} from './files.mjs';
 import {mediaURL} from './stage.mjs';
@@ -55,7 +55,7 @@ export async function createDraft(){
       case 'state?role=editor':return state();
       case 'connections':return access;
       case 'config':{
-        config=normalize({...config,...body.patch});
+        config=applySettings(config,body.patch);
         try{localStorage.setItem(key,JSON.stringify(config));canSave=true}catch{canSave=false}
         access.canSave=canSave&&!mediaRefs(config).some(id=>temporary.has(id)||!memory['/media/'+id]);
         messages=filtered();notify('messages',messages);

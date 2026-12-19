@@ -1,6 +1,7 @@
-import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile} from './core.mjs';
+import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts} from './core.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
+import {LiveEffects} from './stream.mjs';
 
 const examples=[
   ['薄荷汽水','晚上好呀！来啦～',0,{admin:true}],
@@ -162,17 +163,24 @@ function styleLayer(el,v,g,r){
     lineHeight:String(lineHeight),textAlign:v.align,webkitTextStroke:(v.stroke*scale*2)+'px '+v.strokeColor,
     textShadow:v.shadow?'0 '+(v.shadow*scale*.3)+'px '+(v.shadow*scale)+'px '+v.shadowColor:'none'});
 }
-function stageMarkup(c,g,example) {
+function stageMarkup(c,g,example,partial,visible) {
   const transparent=c.scene==='game'&&c.showGame!==false;
   const aperture=transparent?g.game:g.space;
   const holes=transparent?path(aperture):'';
   const cut=path({x:0,y:0,w:g.w,h:g.h})+holes;
   const hasFrame=c.frameMode!=='default'&&c.imageSlots?.frame;
-  return `<div class="stage-back" style="clip-path:path(evenodd,'${cut}')">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
-    ${sceneContent(c,g,example)}
-    ${c.scene!=='game'||transparent?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`:''}
-    ${header(c,g)}${chat(c,g)}${footer(c,g)}${avatar(c,g,example)}
-    ${Object.entries(c.layers||{}).map(([id,v])=>layerMarkup(id,v)).join('')}`;
+  const background=partial?'':`<div class="stage-back" style="clip-path:path(evenodd,'${cut}')">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
+    ${sceneContent(c,g,example)}`;
+  const frame=partial?transparent&&visible('game'):c.scene!=='game'||transparent;
+  return `${background}
+    ${frame?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`:''}
+    ${['clock','title','nameTag','liveBadge'].some(visible)?header(c,g):''}
+    ${visible('chat')?chat(c,g):''}
+    ${visible('music')||visible('gallery')?footer(c,g):''}
+    ${visible('avatar')?avatar(c,g,example):''}
+    ${c.rolling&&visible('rolling')?'<section class="roll-region"><div class="roll-hole" hidden></div></section>':''}
+    ${c.alerts&&visible('alerts')?'<section class="event-stack"></section>':''}
+    ${Object.entries(c.layers||{}).filter(([id])=>visible(id)).map(([id,v])=>layerMarkup(id,v)).join('')}`;
 }
 // Move the real widget out of its automatic row. OBS and the editor use this same routine.
 export function positionWidget(el,id,r,g,c,z=10){
@@ -196,7 +204,8 @@ export function positionWidget(el,id,r,g,c,z=10){
   Object.assign(s,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:String(z)});
   if(id==='game'){
     const cut=path({x:0,y:0,w:g.w,h:g.h})+path(r);
-    root.querySelector('.stage-back').style.clipPath=`path(evenodd,'${cut}')`;
+    const back=root.querySelector('.stage-back');
+    if(back)back.style.clipPath=`path(evenodd,'${cut}')`;
     const preview=root.querySelector('.sample-video');
     if(preview)preview.style.cssText=box(r);
     return;
@@ -221,8 +230,27 @@ export function positionWidget(el,id,r,g,c,z=10){
     s.setProperty('--aq',String(Math.min(w/425,h/460)/g.u));
   }
 }
+function applyWidgetFX(item,id,c,g){
+  const fx=c.widgetFX?.[id];
+  if(!fx)return;
+  const blur=fx.blur?'blur('+fx.blur*g.u+'px)':'none';
+  const soften=fx.soften?'blur('+fx.soften*g.u+'px)':'none';
+  // Apply to the moving text / notification itself. Never frost a whole
+  // transparent track or an empty notification area.
+  if(id==='rolling'||id==='alerts'){
+    if(id==='rolling')item.style.setProperty('--fly-glass',blur);
+    item.style.setProperty('--content-filter',soften);
+    return;
+  }
+  if(Number.isFinite(fx.blur)){
+    item.style.backdropFilter=blur;item.style.webkitBackdropFilter=blur;
+  }
+  if(fx.soften)item.style.filter=soften;
+}
 export class Stage {
-  constructor(container) {
+  constructor(container,{parts=null,audio=false}={}) {
+    this.parts=outputParts(parts);
+    this.effects=new LiveEffects(audio);
     this.container=container;
     this.el=document.createElement('div');this.el.className='live-stage';
     container.replaceChildren(this.el);
@@ -235,6 +263,9 @@ export class Stage {
     this.ticker=setInterval(()=>this.tick(),250);
   }
   get(q){return this.el.querySelector(q)}
+  visible(id){
+    return !this.parts||this.parts.includes(id)||(this.parts.includes('countdown')&&this.c.layers?.[id]?.kind==='countdown');
+  }
   now(){return Date.now()+this.delta}
   fit(){
     if(!this.g)return;
@@ -249,16 +280,26 @@ export class Stage {
     const g=this.g=geometry(c), skin=skins[c.skin];
     this.el.className='live-stage'+(c.effects?' animate':'')+(c.skin==='night'?' night':'')+(g.portrait?' vertical':'')+(c.decor?' decorated':'');
     this.el.style.cssText=`width:${g.w}px;height:${g.h}px;font-size:${g.u}px;--u:${g.u}px;--ink:${skin.ink};--back:${skin.bg};--paper:${skin.paper};--a:${c.accent||skin.accent};--b:${skin.accent2};--m:${skin.soft};--glass:${c.glass}%;--blur:${c.blur*g.u}px;`;
-    this.el.innerHTML=stageMarkup(c,g,example);
+    this.el.innerHTML=stageMarkup(c,g,example,this.parts,id=>this.visible(id));
     const order=layerStack(c,true);
     for(const [i,id] of order.entries()){
       const item=this.get(widgetTypes[id]?.selector||`[data-widget="${id}"]`);
       if(!item)continue;
       item.dataset.widget=id;
-      const z=10+order.length-i,r=widgetRect(c,id,g);
+      const z=10+order.length-i,r=['rolling','alerts'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
       if(r)positionWidget(item,id,r,g,c,z);
       else item.style.zIndex=String(z);
+      applyWidgetFX(item,id,c,g);
     }
+    // Keep the same geometry in every output. Hidden siblings still reserve
+    // their space inside the automatic header and footer.
+    if(this.parts){
+      for(const child of this.el.children)child.style.visibility='hidden';
+      for(const widget of this.el.querySelectorAll('[data-widget]')){
+        widget.style.visibility=this.visible(widget.dataset.widget)?'visible':'hidden';
+      }
+    }
+    this.effects.mount(this.el,c,g,id=>this.visible(id));
     this.countdowns=Array.from(this.el.querySelectorAll('.layer-countdown'),el=>[el.firstElementChild,c.layers[el.dataset.widget]]);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;
     this.fit();this.renderMessages();this.renderMusic();this.tick();
@@ -281,14 +322,16 @@ export class Stage {
       this.state=value;this.delta=value.now-Date.now();this.rowTime=Date.now();
     }else if(event==='clock'){this.delta=value-Date.now()}
     else this.state[event]=value;
+    if(event==='messages'||event==='snapshot')this.effects.receive(this.state.messages||[],event==='snapshot');
     if(!this.c)return;
     if(['messages','snapshot','bili'].includes(event))this.renderMessages();
     if(['music','snapshot'].includes(event))this.renderMusic();
   }
   renderMessages(){
+    if(!this.visible('chat'))return;
     const panel=this.get('.stream-messages');if(!panel)return;
     const c=this.c,now=this.now();
-    let rows=(this.state.messages||[]).filter(r=>(!c.expire||now-r.ts<c.expire*1000)&&(c.showGift||r.type!=='gift'));
+    let rows=(this.state.messages||[]).filter(r=>(!c.expire||now-r.ts<c.expire*1000)&&(c.showGift||!['gift','guard','follow'].includes(r.type)));
     if(this.example&&(!this.state.bili||this.state.bili.mode==='idle')){
       const n=Math.floor((Date.now()-this.rowTime)/7200);
       const demo=Array.from({length:5},(_,j)=>{
@@ -308,7 +351,7 @@ export class Stage {
     const elements=rows.map(r=>{
       if(prev.has(r.id))return prev.get(r.id);
       const item=document.createElement('div'),style=r.style??[...r.user].reduce((n,x)=>n+x.codePointAt(0),0)%6;
-      item.className='chat-row clr'+style+(r.type==='gift'||r.type==='sc'?' gift':'')+(prev.size?' fresh':'');
+      item.className='chat-row clr'+style+(['gift','guard','sc'].includes(r.type)?' gift':'')+(prev.size?' fresh':'');
       item.dataset.id=r.id;
       item.innerHTML=chatAuthor(c,r,style);
       const photo=item.querySelector('.dm-face > img');
@@ -323,6 +366,7 @@ export class Stage {
     while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)panel.firstChild.remove();
   }
   renderMusic(){
+    if(!this.visible('music'))return;
     const el=this.get('.now-playing');if(!el)return;
     const t=this.state.music?.track||(this.example?demoTrack:null);
     this.track=t;this.lines=t?parseLrc(t.lyrics||''):[];
@@ -369,6 +413,7 @@ export class Stage {
   }
   tick(){
     if(!this.c)return;
+    this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),examples);
     const now=this.now(),clock=this.get('.show-clock b');
     for(const [el,v] of this.countdowns||[]){
       const display=fmt(Math.ceil(remainingMs(v,now)/1000));
@@ -385,11 +430,11 @@ export class Stage {
       const left=this.get('.countdown');
       if(left)left.textContent=fmt(Math.ceil(Math.max(0,this.c.breakUntil-now)/1000));
       if(this.example||this.c.expire)this.renderMessages();
-      this.slide();
+      if(this.visible('gallery'))this.slide();
     }
-    if(this.c.music)this.positionMusic();
+    if(this.c.music&&this.visible('music'))this.positionMusic();
   }
-  destroy(){this.observer.disconnect();clearInterval(this.ticker);window.removeEventListener('resize',this.onScale)}
+  destroy(){this.effects.destroy();this.observer.disconnect();clearInterval(this.ticker);window.removeEventListener('resize',this.onScale)}
 }
 
 export function listen(role,onEvent,onStatus){

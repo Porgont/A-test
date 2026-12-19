@@ -12,7 +12,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['core','icons','resample','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','studio'];
+const scripts=['core','icons','resample','stream','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
@@ -23,7 +23,7 @@ export const appFiles=[
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction'].map(f=>'test/'+f+'.test.mjs')
 ];
 export const deliveryFiles=[
   ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...appFiles.map(f=>'app/'+f)
@@ -80,7 +80,7 @@ function bundledResources(){
   return files;
 }
 export function browserPage({offline=false,home='../index.html',version=''}={}){
-  const sources=Object.fromEntries(['core.mjs','icons.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
+  const sources=Object.fromEntries(['core.mjs','icons.mjs','stream.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
   const resources=offline?bundledResources():{};
   const zip=offline?null:readFileSync(join(out,'PuguaLive.zip'));
   const integrity=zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'';

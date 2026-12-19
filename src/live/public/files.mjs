@@ -17,7 +17,10 @@ export async function decodeFile(file){
   if(lyrics.length>60000)throw Error('歌词最多支持 60000 字符');
   return lyrics;
 }
-export function mediaRefs(config){return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...Object.values(config.layers||{}).map(v=>v.file)].filter(x=>mediaId.test(x)))]}
+export function mediaRefs(config){
+  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}).map(v=>v.file));
+  return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...layers].filter(x=>mediaId.test(x)))];
+}
 function requireMedia(path){
   if(globalThis.__puguaResources&&path.startsWith('/media/')&&!globalThis.__puguaResources[path]){
     throw Error('草稿中的原图已丢失，请重新上传图片或恢复完整的 JSON 备份。');
@@ -62,7 +65,7 @@ export async function restore(file,api,confirmAction,setConfig){
 // Produce a self-contained, network-free HTML scene using the same renderer as live output.
 // Only the selected scene's referenced files are included. There is no service URL or chat history.
 export async function standalone(settings){
-  const conf=normalize(settings),{blocked,...cfg}=conf;
+  const conf=normalize(settings),{blocked,sceneLayouts,...cfg}=conf;
   if(!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';
   if(cfg.avatar!=='file')cfg.avatarFile='';
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
@@ -87,8 +90,8 @@ export async function standalone(settings){
     if(size>120*1024**2)throw Error('独立 HTML 使用的图片超过 120 MB，请减少图集数量');
     return fileURL(blob);
   };
-  const [core,icons,resample,stage,css]=await Promise.all(['core.mjs','icons.mjs','resample.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
-  const sources=[core,icons,resample,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
+  const [core,icons,resample,stream,stage,css]=await Promise.all(['core.mjs','icons.mjs','resample.mjs','stream.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
+  const sources=[core,icons,resample,stream,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
   if(cfg.avatar==='default')assets['/art/hoshi.png']=await embed('/art/hoshi.png');
   for(const id of mediaRefs(cfg))assets['/media/'+id]=await embed('/media/'+id);
   const sheet=cfg.useArt?await embed('/art/seasons.png'):'';

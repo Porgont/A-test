@@ -1,6 +1,7 @@
 import { Stage, listen } from './stage.mjs';
 
-const stage=new Stage(document.getElementById('overlay'));
+const parts=new URLSearchParams(location.search).get('parts');
+const stage=new Stage(document.getElementById('overlay'),{parts,audio:true});
 // Only editor previews contain demo content. Retain the last real frame on reconnect.
 listen('viewer',(event,value)=>{
   if(event==='snapshot'||event==='config'){

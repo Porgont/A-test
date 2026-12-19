@@ -88,15 +88,45 @@ export async function guestConnection(room,signal,attempt=0){
   }
   throw failure||new Error('直播间没有提供公开实时连接');
 }
+function chatColor(value){
+  if(typeof value==='string'&&/^#[a-f\d]{6}$/i.test(value))return {color:value.toLowerCase()};
+  const n=typeof value==='string'&&/^\d{1,8}$/.test(value)?Number(value):value;
+  return Number.isInteger(n)&&n>=0&&n<=0xffffff?{color:'#'+n.toString(16).padStart(6,'0')}:{};
+}
+const pieces=n=>Math.min(999999,Number.isSafeInteger(+n)&&+n>0?+n:1);
+function interaction(command,data){
+  if(!data||typeof data!=='object')return;
+  if(!['SEND_GIFT','GUARD_BUY','GUARD','SUPER_CHAT_MESSAGE','SUPER_CHAT','INTERACT_WORD'].includes(command))return;
+  const user=data.uname||data.username||data.user_info?.uname||'观众';
+  // A gift's product ID identifies the product, never a particular purchase.
+  const id=[data.msg_id,data.tid,data.id_str,command.startsWith('SUPER_CHAT')?data.id:null]
+    .find(x=>['string','number'].includes(typeof x)&&x&&x!=='0');
+  const row={user,key:id?command+':'+String(id).slice(0,128):'',...senderProfile(data)};
+  if(command==='SEND_GIFT'){
+    const gift=safeText(data.giftName||data.gift_name,32).trim()||'礼物',count=pieces(data.num??data.gift_num);
+    return {...row,type:'gift',gift,count,text:'送出 '+gift+' × '+count};
+  }
+  if(command==='GUARD_BUY'||command==='GUARD'){
+    const tier=['','总督','提督','舰长'][row.profile?.guard]||'大航海';
+    return {...row,type:'guard',text:'开通了'+tier};
+  }
+  if(command==='INTERACT_WORD'){
+    if(Number(data.msg_type)===2)return {...row,type:'follow',text:'关注了直播间'};
+    return;
+  }
+  const text=safeText(data.message||data.msg,220).trim(),price=Number(data.price??data.rmb);
+  if(text)return {...row,type:'sc',text,...(price>0&&Number.isFinite(price)?{price}:{})};
+}
 export function publicMessage(event){
-  if(event?.cmd?.split?.(':')[0]!=='DANMU_MSG')return;
+  const cmd=event?.cmd?.split?.(':')[0];
+  if(cmd!=='DANMU_MSG')return interaction(cmd,event?.data);
   const meta=event.info?.[0],person=event.info?.[2],data=event.data;
   const user=person?.[1]||meta?.[15]?.user?.base?.name||data?.uname||data?.user_info?.uname||'观众';
   const text=event.info?.[1]||data?.msg||data?.text;
   if(typeof text!=='string'||!text.trim())return;
   const id=meta?.[15]?.id_str||data?.msg_id||data?.id_str;
   const key=id&&id!=='0'?id:((meta?.[4]||meta?.[5])?[person?.[0],user,meta[4],meta[5],text].join('|'):'');
-  return {user,text,key:key?'live:'+key:'',...senderProfile(data,event.info)};
+  return {user,text,key:key?'live:'+key:'',...senderProfile(data,event.info),...chatColor(meta?.[3]??data?.color)};
 }
 
 export function sign(body,auth,nonce=randomUUID(),time=Math.floor(Date.now()/1000)) {
@@ -146,28 +176,28 @@ export function unpack(data,depth=0) {
   return list;
 }
 export function fromEvent({cmd,data}){
-  if(!data)return;
+  if(!data||typeof cmd!=='string'||!cmd.startsWith('LIVE_OPEN_PLATFORM_'))return;
+  if(cmd!=='LIVE_OPEN_PLATFORM_DM')return interaction(cmd.slice('LIVE_OPEN_PLATFORM_'.length),data);
   const user=data.uname||data.username||data.user_info?.uname||'观众',key=data.msg_id||'';
-  const author={user,key,...senderProfile(data)};
-  switch(cmd){
-    case 'LIVE_OPEN_PLATFORM_DM':return {...author,text:data.msg||data.emoji_desc||'[表情]'};
-    case 'LIVE_OPEN_PLATFORM_SEND_GIFT':return {...author,type:'gift',text:'送出 '+(data.gift_name||'礼物')+' × '+(data.gift_num||1)};
-    case 'LIVE_OPEN_PLATFORM_SUPER_CHAT':return {...author,type:'sc',text:data.message||data.msg};
-    case 'LIVE_OPEN_PLATFORM_GUARD':return {...author,user:data.user_info?.uname||user,type:'gift',text:'加入了大航海'};
-  }
+  return {user,key,...senderProfile(data),...chatColor(data.color),text:data.msg||data.emoji_desc||'[表情]'};
 }
 export function messageForScreen(row){
   const user=safeText(row.user,32).trim()||'观众',text=safeText(row.text,220).trim();
-  return text?{user,text,...chatProfile(row.profile),type:['gift','sc','test'].includes(row.type)?row.type:'chat',id:randomUUID(),ts:Date.now()}:null;
+  if(!text)return null;
+  const type=['gift','guard','sc','follow','test'].includes(row.type)?row.type:'chat';
+  const item={user,text,...chatProfile(row.profile),...chatColor(row.color),type,id:randomUUID(),ts:Date.now()};
+  if(type==='gift'){item.gift=safeText(row.gift,32)||'礼物';item.count=pieces(row.count)}
+  if(type==='sc'&&Number.isFinite(row.price)&&row.price>0)item.price=row.price;
+  return item;
 }
-const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,source:''});
+const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,eventCount:0,source:''});
 export class Bili {
   constructor(emit,onMessage,onClear,openRoomPage=null){
     this.emit=emit;this.onMessage=onMessage;this.onClear=onClear;
     this.openRoomPage=openRoomPage;
     this.info=empty();this.seq=0;this.seen=new Set();
     this.jobs=new Set();this.pending=Promise.resolve();this.socket=null;this.session=null;
-    this.received=0;this.historyCount=0;
+    this.received=0;this.historyCount=0;this.eventCount=0;
     this.queue=[];this.flush=null;
   }
   change(data){
@@ -179,13 +209,14 @@ export class Bili {
     if(!row?.text||row.key&&this.seen.has(row.key))return false;
     const item=messageForScreen(row);
     if(!item)return false;
+    if(history)item.history=true;
     if(row.key)this.remember(row.key);
     this.queue.push(item);if(this.queue.length>32)this.queue.shift();
     this.flush??=setTimeout(()=>{
       this.flush=null;this.onMessage(this.queue.splice(0));
-      this.change({received:this.received,historyCount:this.historyCount});
+      this.change({received:this.received,historyCount:this.historyCount,eventCount:this.eventCount});
     },120);
-    if(history)this.historyCount++;else this.received++;
+    if(history)this.historyCount++;else if(item.type==='chat')this.received++;else this.eventCount++;
     return true;
   }
   remember(key){
@@ -201,7 +232,7 @@ export class Bili {
     this.seq++;
     this.pendingRead?.abort();this.pendingRead=null;
     const stopPage=this.stopPage;this.stopPage=null;
-    this.received=0;this.historyCount=0;this.relayAlias=null;this.watching=false;
+    this.received=0;this.historyCount=0;this.eventCount=0;this.relayAlias=null;this.watching=false;
     for(const job of this.jobs)clearTimeout(job);
     this.jobs.clear();this.seen.clear();this.clear();
     const old=this.socket;this.socket=null;
@@ -281,7 +312,7 @@ export class Bili {
     const accept=(msg,origin,history=false)=>{
       if(!msg?.text)return;
       // Only match duplicates between different feeds during the handover.
-      const now=Date.now(),key=JSON.stringify([msg.user,msg.text]);
+      const now=Date.now(),key=JSON.stringify([msg.type,msg.user,msg.text]);
       const last=recentKeys.get(key);
       if(last&&last.origin!==origin&&now-last.ts<15000){
         if(msg.key)this.remember(msg.key);
@@ -421,7 +452,7 @@ export class Bili {
             const msg=publicMessage(frame.body);
             if(msg){
               last=Date.now();accept(msg,'live');
-              if(!gotMessage){
+              if(!gotMessage&&!msg.type){
                 gotMessage=true;
                 this.change({state:'online',note:'正在接收直播间的实时弹幕。'});
               }
