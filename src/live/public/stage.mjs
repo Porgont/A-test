@@ -1,4 +1,4 @@
-import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts} from './core.mjs';
+import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts} from './core.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
 import {LiveEffects} from './stream.mjs';
@@ -164,13 +164,15 @@ function styleLayer(el,v,g,r){
   if(v.kind==='image'){el.style.opacity=String(v.opacity/100);return}
   const node=el.querySelector('span');
   const max=v.fontSize*g.u;
-  const lineHeight=v.kind==='text'?1.22:1.10;
+  const lineHeight=v.lineHeight||(v.kind==='text'?1.22:1.10);
   // Number glyphs remain the same size as the clock ticks.
   const columns=v.duration>=3600?4.96:3.1;
   const size=Math.min(max,r.h/lineHeight,v.kind==='countdown'?r.w/columns:max);
   const scale=size/v.fontSize;
   Object.assign(node.style,{color:v.color,fontSize:size+'px',fontWeight:v.bold?'700':'400',
-    lineHeight:String(lineHeight),textAlign:v.align,webkitTextStroke:(v.stroke*scale*2)+'px '+v.strokeColor,
+    fontFamily:v.font&&v.font!=='system'?widgetFontFamily(v.font,v.fontName):'',
+    lineHeight:String(lineHeight),letterSpacing:v.letterSpacing?(v.letterSpacing*scale)+'px':'normal',
+    textAlign:v.align,webkitTextStroke:(v.stroke*scale*2)+'px '+v.strokeColor,
     textShadow:v.shadow?'0 '+(v.shadow*scale*.3)+'px '+(v.shadow*scale)+'px '+v.shadowColor:'none'});
 }
 function styleLyricWall(el,c,g){
@@ -273,6 +275,68 @@ function applyWidgetFX(item,id,c,g){
   }
   if(fx.soften)item.style.filter=soften;
 }
+function applyWidgetStyle(item,id,c,g){
+  const s=c.widgetStyles?.[id];
+  if(!s)return;
+  const u=g.u,st=item.style;
+  if(s.font&&s.font!=='system'){
+    const fam=widgetFontFamily(s.font,s.fontName);
+    st.setProperty('--ws-font',fam);
+    if(id!=='rolling')st.fontFamily=fam;
+  }
+  if(s.fontSize>0)st.setProperty('--ws-fs',(s.fontSize*u)+'px');
+  if(s.lineHeight>0)st.setProperty('--ws-lh',String(s.lineHeight));
+  if(Number.isFinite(s.letterSpacing)&&s.letterSpacing>-90)st.setProperty('--ws-ls',(s.letterSpacing*u)+'px');
+  if(s.weight>0)st.setProperty('--ws-weight',String(s.weight));
+  if(Number.isFinite(s.rowGap)&&s.rowGap>=0)st.setProperty('--ws-gap',(s.rowGap*u)+'px');
+  if(s.color)st.setProperty('--ws-color',s.color);
+  if(s.subColor)st.setProperty('--ws-sub',s.subColor);
+  if(s.align)st.setProperty('--ws-align',s.align);
+  if(Number.isFinite(s.outline)&&s.outline>=0){
+    st.setProperty('--ws-outline',s.outline>0?`${(s.outline*u*1.6).toFixed(2)}px ${s.outlineColor||'#0d1e34'}`:'0 transparent');
+  }
+  if(Number.isFinite(s.textShadow)&&s.textShadow>=0){
+    const sh=s.textShadow;
+    st.setProperty('--ws-tshadow',sh>0?`0 ${(sh*u*.24).toFixed(2)}px ${(sh*u).toFixed(2)}px ${s.textShadowColor||'#07224e'}`:'none');
+  }
+  if(id==='lyrics'){
+    if(Number.isFinite(s.border)&&s.border>=0||s.borderColor){
+      const bw=Number.isFinite(s.border)&&s.border>=0?s.border:1.5;
+      st.border=bw>0?`${bw*u}px solid ${s.borderColor||'rgba(255,255,255,.32)'}`:'none';
+    }
+    if(Number.isFinite(s.shadow)&&s.shadow>=0){
+      const sh=s.shadow;
+      st.boxShadow=sh>0?`0 ${(sh*u*.3).toFixed(2)}px ${(sh*u*1.2).toFixed(2)}px color-mix(in srgb,${s.shadowColor||'#07224e'} 38%,transparent)`:'none';
+    }
+    return;
+  }
+  if(id==='rolling')return;
+  const hasSurface=Boolean(s.fill||s.borderColor||Number.isFinite(s.alpha)&&s.alpha>=0||Number.isFinite(s.radius)&&s.radius>=0||Number.isFinite(s.border)&&s.border>=0||Number.isFinite(s.shadow)&&s.shadow>=0);
+  if(!hasSurface)return;
+  item.classList.add('ws-surface');
+  const bare=s.alpha===0;
+  item.classList.toggle('ws-bare',bare);
+  if(bare){
+    st.background='transparent';
+    if(!(Number.isFinite(s.border)&&s.border>0)&&!s.borderColor){st.border='none';st.outline='none'}
+    if(!(Number.isFinite(s.shadow)&&s.shadow>0))st.boxShadow='none';
+  }else if(s.fill||Number.isFinite(s.alpha)&&s.alpha>0){
+    const bg=s.fill||skins[c.skin].paper;
+    const alpha=Number.isFinite(s.alpha)&&s.alpha>=0?s.alpha:c.glass;
+    st.background=`color-mix(in srgb,${bg} ${alpha}%,transparent)`;
+    if(['clock','title','nameTag'].includes(id))item.classList.add('ws-padded');
+  }
+  if(Number.isFinite(s.radius)&&s.radius>=0)st.borderRadius=(s.radius*u)+'px';
+  if(Number.isFinite(s.border)&&s.border>=0||s.borderColor){
+    const bw=Number.isFinite(s.border)&&s.border>=0?s.border:2;
+    st.border=bw>0?`${bw*u}px solid ${s.borderColor||'rgba(255,255,255,.72)'}`:'none';
+    st.outline='none';
+  }
+  if(Number.isFinite(s.shadow)&&s.shadow>=0){
+    const sh=s.shadow;
+    st.boxShadow=sh>0?`0 ${(sh*u*.32).toFixed(2)}px ${(sh*u*1.25).toFixed(2)}px color-mix(in srgb,${s.shadowColor||'#07224e'} 38%,transparent)`:'none';
+  }
+}
 export class Stage {
   constructor(container,{parts=null,audio=false}={}) {
     this.parts=outputParts(parts);
@@ -316,6 +380,7 @@ export class Stage {
       if(r)positionWidget(item,id,r,g,c,z);
       else item.style.zIndex=String(z);
       applyWidgetFX(item,id,c,g);
+      applyWidgetStyle(item,id,c,g);
     }
     // Keep the same geometry in every output. Hidden siblings still reserve
     // their space inside the automatic header and footer.
@@ -463,7 +528,8 @@ export class Stage {
       if(node.classList.contains('is-far'))node.classList.remove('is-far');
       hs.set(i,node.offsetHeight||fs*1.25);
     }
-    const gap=Math.max(10*u,fs*.46),activeH=hs.get(idx)*1.16;
+    const customGap=this.c.widgetStyles?.lyrics?.rowGap;
+    const gap=Number.isFinite(customGap)&&customGap>=0?customGap*u:Math.max(10*u,fs*.46),activeH=hs.get(idx)*1.16;
     const anchorY=H<activeH*2.6?(H-activeH)/2:clamp(H*.34-activeH*.24,14*u,Math.max(14*u,H-activeH-14*u));
     const vTop=new Map([[idx,anchorY]]);
     for(let i=idx+1;i<=end;i++){

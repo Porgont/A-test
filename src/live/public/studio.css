@@ -554,6 +554,26 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
 #partFields .note{font-size:12px}
 #partFields .parts-heading{min-height:25px}
 #partFields .part-ops{gap:5px}
+.ws-block{display:grid;gap:9px;padding-top:9px;border-top:1px solid var(--line);min-width:0}
+.ws-tabs{min-height:34px;padding:3px}
+.ws-tabs button{font-size:12.5px}
+.ws-pair,.ws-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.ws-colors.single{grid-template-columns:minmax(0,1fr)}
+.ws-select,.ws-input,.ws-color{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--sub)}
+.ws-select select,.ws-input input{height:32px;font-size:12.5px;padding:0 24px 0 8px}
+.ws-input input{padding:0 9px}
+.ws-select .select-box>.ico{right:7px}
+.ws-color>div{display:flex;align-items:center;gap:5px;min-width:0;height:32px;padding:2px 4px;border:1px solid var(--stroke);border-radius:4px;background:var(--input)}
+.ws-color input[type=color]{width:24px;height:24px;flex:none;padding:0;border:0;background:none;cursor:pointer}
+.ws-color input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.ws-color input[type=color]::-webkit-color-swatch{border:1px solid var(--line);border-radius:3px}
+.ws-color input[type=text]{flex:1;min-width:0;height:26px;padding:0 3px;border:0;background:transparent;font-family:Consolas,"SFMono-Regular",monospace;font-size:11.5px}
+.ws-color input[type=text]:focus{box-shadow:none}
+.ws-color .btn.tool{width:24px;height:24px;color:var(--dim)}
+.ws-presets{display:flex;flex-wrap:wrap;gap:5px}
+.ws-presets button{flex:1 1 56px;min-height:28px;padding:3px 6px;border-radius:4px;font-size:12px;color:var(--sub);border:1px solid var(--stroke);background:var(--input);white-space:nowrap}
+.ws-presets button:hover{color:var(--blue);border-color:var(--blue-line);background:var(--blue-tint)}
+@media(max-width:355px){.ws-colors,.ws-pair{grid-template-columns:1fr}}
 .part-coords small{font-size:10px}
 .layer-color,.layer-slide,.layer-check,.layer-wording,.layer-time,.layer-style,.layer-align{display:flex;gap:7px;align-items:center}
 .layer-color,.layer-check{flex:none}

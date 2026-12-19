@@ -85,6 +85,62 @@ export function cleanLyricsStyle(input){
   }
   return out;
 }
+export const defaultWidgetStyle={
+  fill:'',alpha:-1,radius:-1,border:-1,borderColor:'',shadow:-1,shadowColor:'#07224e',
+  font:'system',fontName:'',weight:0,fontSize:0,lineHeight:0,letterSpacing:-99,rowGap:-1,
+  color:'',subColor:'',outline:-1,outlineColor:'#0d1e34',textShadow:-1,textShadowColor:'#07224e',align:''
+};
+export const widgetLooks={
+  auto:{},
+  frost:{fill:'#f5fbff',alpha:88,radius:14,border:2,borderColor:'#ffffff',shadow:16,shadowColor:'#0e326e',color:'#183660',subColor:'#326be4',outline:0,textShadow:0},
+  midnight:{fill:'#0a1732',alpha:82,radius:14,border:1,borderColor:'#5683be',shadow:22,shadowColor:'#040c22',color:'#f4f9ff',subColor:'#98c3ff',outline:0,textShadow:0},
+  clean:{fill:'#ffffff',alpha:96,radius:8,border:1,borderColor:'#cddbed',shadow:8,shadowColor:'#0d254a',color:'#142a4f',subColor:'#46648c',outline:0,textShadow:0},
+  bare:{fill:'',alpha:0,radius:0,border:0,borderColor:'',shadow:0,color:'#ffffff',subColor:'#dcebff',outline:2,outlineColor:'#0b1930',textShadow:6,textShadowColor:'#06142a'}
+};
+const widgetStyleNums={
+  alpha:[-1,100],radius:[-1,48],border:[-1,8],shadow:[-1,48],fontSize:[0,120],
+  rowGap:[-1,32],outline:[-1,8],textShadow:[-1,24]
+};
+export function cleanWidgetStyle(input){
+  const out={};
+  if(!input||typeof input!=='object')return out;
+  for(const k of Object.keys(defaultWidgetStyle)){
+    const v=input[k],def=defaultWidgetStyle[k];
+    if(v===undefined||v===null||v===def)continue;
+    if(widgetStyleNums[k]){
+      if(Number.isFinite(v)){
+        const n=clamp(Math.round(v),...widgetStyleNums[k]);
+        if(n!==def)out[k]=n;
+      }
+    }else if(k==='lineHeight'){
+      if(Number.isFinite(v)&&v>0){
+        const n=Math.round(clamp(v,1,2.4)*20)/20;
+        if(n!==def)out[k]=n;
+      }
+    }else if(k==='letterSpacing'){
+      if(Number.isFinite(v)&&v>-90){
+        const n=Math.round(clamp(v,-4,24)*2)/2;
+        if(n!==def)out[k]=n;
+      }
+    }else if(k==='weight'){
+      if([400,500,600,700,750,900].includes(v))out[k]=v;
+    }else if(k==='font'){
+      if(Object.hasOwn(cardFonts,v)&&v!==def)out[k]=v;
+    }else if(k==='fontName'){
+      const name=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
+      if(name)out[k]=name;
+    }else if(k==='align'){
+      if(['left','center','right'].includes(v))out[k]=v;
+    }else if(typeof v==='string'&&/^#[\da-f]{6}$/i.test(v)&&v.toLowerCase()!==def.toLowerCase()){
+      out[k]=v.toLowerCase();
+    }
+  }
+  return out;
+}
+export function widgetFontFamily(font,fontName){
+  if(font==='local'&&fontName)return `"${fontName}",${cardFonts.system[1]}`;
+  return cardFonts[font]?.[1]||cardFonts.system[1];
+}
 export const defaults = {
   scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
@@ -97,7 +153,7 @@ export const defaults = {
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layers:{},layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -142,7 +198,11 @@ function cleanLayer(id,v){
   const style={kind,color:color('color','#ffffff'),fontSize:num('fontSize',kind==='text'?56:84,8,360),
     stroke:num('stroke',1,0,16),strokeColor:color('strokeColor','#183660'),
     shadow:num('shadow',8,0,48),shadowColor:color('shadowColor','#103372'),
-    bold:bool('bold',true),align:['left','center','right'].includes(v.align)?v.align:'center'};
+    bold:bool('bold',true),align:['left','center','right'].includes(v.align)?v.align:'center',
+    font:Object.hasOwn(cardFonts,v.font)?v.font:'system',
+    fontName:safeText(v.fontName,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim(),
+    lineHeight:Number.isFinite(v.lineHeight)&&v.lineHeight>0?Math.round(clamp(v.lineHeight,1,2.4)*20)/20:0,
+    letterSpacing:Number.isFinite(v.letterSpacing)?Math.round(clamp(v.letterSpacing,-4,24)*2)/2:0};
   if(kind==='text')return {...style,text:typeof v.text==='string'?safeText(v.text,600):'自定义文字'};
   const duration=num('duration',300,1,359999);
   return {...style,duration,remaining:num('remaining',duration*1000,0,duration*1000),deadline:num('deadline',0,0,9999999999999)};
@@ -338,6 +398,11 @@ function normalizeFields(c={}) {
         if(Number.isFinite(fx.soften)&&fx.soften>0)effect.soften=clamp(Math.round(fx.soften),0,48);
         if(Object.keys(effect).length)out.widgetFX[id]=effect;
       }
+    }else if(k==='widgetStyles'){
+      for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
+        const style=cleanWidgetStyle(v[id]);
+        if(Object.keys(style).length)out.widgetStyles[id]=style;
+      }
     }else if(k==='alertOptions'){
       for(const [type,def] of Object.entries(out.alertOptions)){
         const item=v[type];if(!item||typeof item!=='object')continue;
@@ -400,7 +465,7 @@ const layoutKeys=[
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
-  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX'
+  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
 function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
 export function normalize(c={}){

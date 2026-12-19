@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,copyLayout,liveRect,geometry,layerStack,outputLink,outputParts,scenes,cardLooks,cleanCard,cleanLyricsStyle,lyricLines,lyricIndexAt,parseLrc,widgetBlur} from '../public/core.mjs';
+import {normalize,applySettings,copyLayout,liveRect,geometry,layerStack,outputLink,outputParts,scenes,cardLooks,cleanCard,cleanLyricsStyle,cleanWidgetStyle,widgetLooks,widgetFontFamily,lyricLines,lyricIndexAt,parseLrc,widgetBlur} from '../public/core.mjs';
 import {mediaRefs} from '../public/files.mjs';
 import {reserveLane,LiveEffects,cardPalette} from '../public/stream.mjs';
 import {publicMessage,fromEvent,messageForScreen,Bili} from '../lib/bili.mjs';
@@ -173,4 +173,29 @@ test('scrolling lyrics defaults to transparent with scene isolation, clean style
   assert.equal(lyricIndexAt(lines,11), 2);
   const link=new URL(outputLink('https://host.invalid/live/overlay?key=demo',['lyrics']));
   assert.deepEqual(outputParts(link.searchParams.get('parts')),['lyrics']);
+});
+test('per-widget typography, surface styles and presets are sanitized, sparse and scene-isolated',()=>{
+  const base=normalize();
+  assert.deepEqual(base.widgetStyles,{});
+  const styled=applySettings(base,{
+    widgetStyles:{
+      chat:{font:'round',weight:700,fontSize:34,lineHeight:1.65,letterSpacing:2.5,rowGap:14,color:'#ffffff',outline:2,textShadow:8,...widgetLooks.midnight},
+      nameTag:{font:'kai',fontSize:40,letterSpacing:4,fill:'#102040',alpha:75,radius:16,border:2,borderColor:'#88b8ff'},
+      clock:{font:'mono',fontSize:44,letterSpacing:3.5,alpha:0,color:'#ffefaa',textShadow:10},
+      unknown:{fontSize:50}
+    }
+  });
+  assert.equal(styled.widgetStyles.chat.fontSize,34);
+  assert.equal(styled.widgetStyles.chat.lineHeight,1.65);
+  assert.equal(styled.widgetStyles.chat.letterSpacing,2.5);
+  assert.equal(styled.widgetStyles.chat.rowGap,14);
+  assert.equal(styled.widgetStyles.nameTag.font,'kai');
+  assert.equal(styled.widgetStyles.clock.alpha,0);
+  assert.equal(styled.widgetStyles.unknown,undefined);
+  assert.equal(widgetFontFamily('local','LXGW WenKai').startsWith('"LXGW WenKai",'),true);
+  const away=applySettings(styled,{scene:'away'});
+  assert.deepEqual(away.widgetStyles,{});
+  assert.equal(applySettings(away,copyLayout(away,'game')).widgetStyles.clock.fontSize,44);
+  const bad=cleanWidgetStyle({font:'bad',fontName:'a";<script>',weight:123,fontSize:999,lineHeight:9,letterSpacing:80,rowGap:100,alpha:-50,radius:200,border:99,fill:'url(x)',color:'#abc',outline:50,textShadow:99});
+  assert.deepEqual(bad,{fontName:'ascript',fontSize:120,lineHeight:2.4,letterSpacing:24,rowGap:32,radius:48,border:8,outline:8,textShadow:24});
 });

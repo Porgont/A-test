@@ -823,6 +823,10 @@ async function buttonAction(b){
       replaceLayer='';return selectFile('selectLayer');
     case 'replaceLayer':replaceLayer=b.dataset.item;return selectFile('selectLayer');
     case 'alignLayer':case 'alignLyrics':return designer.action(act,b.dataset.align);
+    case 'wsTab':return designer.action(act,b.dataset.tab);
+    case 'wsLook':return designer.action(act,b.dataset.look);
+    case 'wsAuto':return designer.action(act,b.dataset.prop);
+    case 'wsReset':return designer.action(act,b.dataset.item);
     case 'resetCountdown':case 'runCountdown':case 'upWidget':case 'downWidget':
     case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':

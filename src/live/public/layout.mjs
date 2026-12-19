@@ -1,4 +1,4 @@
-import {clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,gameAspect,defaults,layerDepth,layerStack,reorderPatch,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt} from './core.mjs';
+import {clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,gameAspect,defaults,layerDepth,layerStack,reorderPatch,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt,widgetLooks,cleanWidgetStyle} from './core.mjs';
 import {layerInspector,layerInfo,installLayerSorting} from './layers.mjs';
 import {positionWidget} from './stage.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -20,7 +20,7 @@ export function createLayoutEditor(stage,get,commit,openParts){
     </div><div class="float-tools" hidden><strong></strong>${actions}</div>`;
   host.append(layer);
   const frame=layer.querySelector('.selection'),bar=layer.querySelector('.float-tools');
-  let selected='',editing=false,drag=null,hold=null;
+  let selected='',editing=false,drag=null,hold=null,styleTab='words';
   const current=id=>stage.get(`[data-widget="${id}"]`);
   function surface(){
     const a=stage.el.getBoundingClientRect(),b=host.getBoundingClientRect();
@@ -39,7 +39,7 @@ export function createLayoutEditor(stage,get,commit,openParts){
     if(card&&card.nextElementSibling!==fields)card.after(fields);
     if(fields.dataset.id!==selected){
       fields.dataset.id=selected;
-      fields.innerHTML=layerInspector(get(),selected,stage.now());
+      fields.innerHTML=layerInspector(get(),selected,stage.now(),styleTab);
     }
     for(const input of fields.querySelectorAll('[data-dim]'))if(input!==document.activeElement||drag)input.value=r[input.dataset.dim];
   }
@@ -227,6 +227,43 @@ export function createLayoutEditor(stage,get,commit,openParts){
       for(const b of document.querySelectorAll('#partFields [data-act=alignLyrics]'))b.setAttribute('aria-pressed',String(b.dataset.align===id));
       return;
     }
+    if(act==='wsTab'){
+      styleTab=id==='surface'?'surface':'words';
+      const fields=$('#partFields');if(fields&&selected){fields.dataset.id='';refresh()}
+      return;
+    }
+    if(act==='wsReset'&&selected){
+      const widgetStyles={...get().widgetStyles};delete widgetStyles[selected];
+      commit({widgetStyles},{render:false});
+      const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}
+      return;
+    }
+    if(act==='wsAuto'&&selected){
+      const cur={...(get().widgetStyles?.[selected]||{})};delete cur[id];
+      const next=cleanWidgetStyle(cur),widgetStyles={...get().widgetStyles};
+      if(Object.keys(next).length)widgetStyles[selected]=next;else delete widgetStyles[selected];
+      commit({widgetStyles},{render:false});
+      const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}
+      return;
+    }
+    if(act==='wsLook'&&selected&&Object.hasOwn(widgetLooks,id)){
+      const c=get(),cur=c.widgetStyles?.[selected]||{},preset=widgetLooks[id];
+      const widgetStyles={...c.widgetStyles},widgetFX={...c.widgetFX};
+      if(id==='auto'){
+        const keep={...cur};
+        for(const k of ['fill','alpha','radius','border','borderColor','shadow','shadowColor','color','subColor','outline','outlineColor','textShadow','textShadowColor'])delete keep[k];
+        const cleaned=cleanWidgetStyle(keep);
+        if(Object.keys(cleaned).length)widgetStyles[selected]=cleaned;else delete widgetStyles[selected];
+        delete widgetFX[selected];
+      }else{
+        widgetStyles[selected]=cleanWidgetStyle({...cur,...preset});
+        const blur={frost:20,midnight:18,clean:0,bare:0}[id];
+        if(Number.isFinite(blur))widgetFX[selected]={...(widgetFX[selected]||{}),blur};
+      }
+      commit({widgetStyles,widgetFX},{render:false});
+      const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}
+      return;
+    }
     if(act==='resetWidgets'){finish();commit({widgets:{},layerOrder:[]});return}
     const item=selected&&current(selected);
     if(!item)return;
@@ -340,6 +377,41 @@ export function createLayoutEditor(stage,get,commit,openParts){
       const label=document.querySelector('[data-card="lyrics"] small');if(label)label.textContent=layerInfo(get(),'lyrics');
       return;
     }
+    const wsHex=input.dataset.wsHex;
+    if(wsHex&&selected&&e.type==='change'){
+      let hex=input.value.trim().replace(/^#/,'');
+      if(/^[a-f0-9]{3}$/i.test(hex))hex=[...hex].map(ch=>ch+ch).join('');
+      if(/^[a-f0-9]{6}$/i.test(hex)){
+        const value='#'+hex.toLowerCase();
+        const cur={...(get().widgetStyles?.[selected]||{}),[wsHex]:value};
+        commit({widgetStyles:{...get().widgetStyles,[selected]:cleanWidgetStyle(cur)}},{render:false,merge:selected+'-ws-'+wsHex});
+        const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}
+      }else{
+        const picker=input.parentElement?.querySelector('input[type=color]');
+        if(picker)input.value=picker.value.toUpperCase();
+      }
+      return;
+    }
+    const wsProp=input.dataset.wsProp;
+    if(wsProp&&selected&&!e.isComposing){
+      const value=input.type==='range'||wsProp==='weight'?Number(input.value):input.value;
+      if(input.type==='range'){
+        const digits=Number(input.dataset.digits)||0;
+        input.closest('label').querySelector('output').textContent=(digits?value.toFixed(digits):value)+(input.dataset.unit||'');
+        input.style.setProperty('--fill',(value-input.min)*100/(Number(input.max)-Number(input.min))+'%');
+      }
+      if(input.type==='color'){
+        const hexInput=input.parentElement?.querySelector('[data-ws-hex]');
+        if(hexInput)hexInput.value=value.toUpperCase();
+      }
+      const next=cleanWidgetStyle({...(get().widgetStyles?.[selected]||{}),[wsProp]:value});
+      const widgetStyles={...get().widgetStyles};
+      if(Object.keys(next).length)widgetStyles[selected]=next;else delete widgetStyles[selected];
+      commit({widgetStyles},{render:false,merge:selected+'-ws-'+wsProp});
+      $('#partFields [data-act=wsReset]')?.toggleAttribute('hidden',!widgetStyles[selected]);
+      if(wsProp==='font'){const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}}
+      return;
+    }
     const prop=input.dataset.layerProp,id=selected;
     if(!prop||!id||!get().layers[id]||e.isComposing)return;
     const bool=input.type==='checkbox';
@@ -347,10 +419,14 @@ export function createLayoutEditor(stage,get,commit,openParts){
     const value=bool?input.checked:input.type==='range'?Number(input.value):input.value;
     if(input.type==='range'){
       const label=input.closest('label');
-      label.querySelector('output').textContent=value+input.dataset.unit;
+      const digits=prop==='lineHeight'?2:prop==='letterSpacing'?1:0;
+      label.querySelector('output').textContent=(digits?value.toFixed(digits):value)+(input.dataset.unit||'');
       input.style.setProperty('--fill',(value-input.min)*100/(Number(input.max)-Number(input.min))+'%');
     }
-    if(get().layers[id][prop]!==value)update(id,{[prop]:value},bool,id+'-'+prop);
+    if(get().layers[id][prop]!==value){
+      update(id,{[prop]:value},bool,id+'-'+prop);
+      if(prop==='font'){const fields=$('#partFields');if(fields){fields.dataset.id='';refresh()}}
+    }
   }
   for(const type of ['input','compositionend','change'])document.addEventListener(type,editProperty);
   document.addEventListener('change',e=>{

@@ -1,4 +1,4 @@
-import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur} from './core.mjs';
+import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur,cardFonts,skins,defaultWidgetStyle,widgetLooks} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
 const grip=icon('grip',18);
@@ -53,10 +53,83 @@ function slider(prop,label,v,low,high,unit=' px'){
 function check(prop,label,v){
   return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''}>${label}</label>`;
 }
-function detail(v,id,now,c){
-  if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>';
+const wsMeta={
+  chat:{words:true,surface:true,fs:c=>c.chatSize,lh:1.4,ls:0,gap:8,cLabel:'正文色',sLabel:'昵称/标色'},
+  nameTag:{words:true,surface:true,fs:()=>26,lh:1.3,ls:.5,cLabel:'文字色',sLabel:'图标色'},
+  clock:{words:true,surface:true,fs:()=>33,lh:1.2,ls:1.5,cLabel:'数字色',sLabel:'图标色'},
+  title:{words:true,surface:true,fs:()=>35,lh:1.45,ls:1,cLabel:'标题色',sLabel:'图标色'},
+  music:{words:true,surface:true,fs:()=>31,lh:1.36,ls:0,cLabel:'歌名/歌词',sLabel:'歌手/进度'},
+  liveBadge:{words:true,surface:true,fs:()=>27,lh:1.2,ls:2.5,cLabel:'文字色',sLabel:'点缀色'},
+  rolling:{words:true,surface:false,fs:c=>c.rollSize,lh:1.28,ls:.5,noSize:true,noColors:true},
+  gallery:{words:false,surface:true}
+};
+const wsLookNames={auto:'跟随主题',frost:'冰蓝玻璃',midnight:'午夜',clean:'素白',bare:'无底板'};
+const wsWeights=[[0,'默认'],[400,'常规'],[500,'中等'],[600,'半粗'],[700,'粗体'],[750,'加粗'],[900,'特粗']];
+function wsRange(prop,label,val,min,max,step=1,unit=' px',digits=0){
+  const pct=Math.max(0,Math.min(100,(val-min)*100/(max-min)));
+  const shown=digits?val.toFixed(digits):String(val);
+  return `<label class="layer-slide"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-ws-prop="${prop}" data-unit="${unit}" data-digits="${digits}" style="--fill:${pct}%" aria-label="${label}"><output>${shown}${unit}</output></label>`;
+}
+function wsColor(prop,label,val,fallback,hasCustom){
+  const hex=(val||fallback||'#183660').toUpperCase();
+  return `<div class="ws-color"><span>${label}</span><div><input type="color" data-ws-prop="${prop}" value="${hex}" aria-label="${label}"><input type="text" maxlength="7" spellcheck="false" data-ws-hex="${prop}" value="${hex}" aria-label="${label}色值">${hasCustom?`<button type="button" class="btn tool" data-act="wsAuto" data-prop="${prop}" title="恢复${label}默认" aria-label="恢复${label}默认">${icon('undo',14)}</button>`:''}</div></div>`;
+}
+function wsTypography(c,id,meta){
+  const s={...defaultWidgetStyle,...(c.widgetStyles?.[id]||{})},skin=skins[c.skin];
+  const fs=s.fontSize>0?s.fontSize:meta.fs(c);
+  const lh=s.lineHeight>0?s.lineHeight:meta.lh;
+  const ls=s.letterSpacing>-90?s.letterSpacing:meta.ls;
+  const gap=s.rowGap>=0?s.rowGap:meta.gap;
+  const outline=s.outline>=0?s.outline:0;
+  const tshadow=s.textShadow>=0?s.textShadow:0;
+  const fontOpts=Object.entries(cardFonts).map(([k,v])=>`<option value="${k}" ${s.font===k?'selected':''}>${v[0]}</option>`).join('');
+  const weightOpts=wsWeights.map(([k,v])=>`<option value="${k}" ${s.weight===k?'selected':''}>${v}</option>`).join('');
+  return `<div class="ws-pair"><label class="ws-select"><span>字体</span><div class="select-box"><select data-ws-prop="font" aria-label="字体">${fontOpts}</select>${icon('v',15)}</div></label>
+    <label class="ws-select"><span>字重</span><div class="select-box"><select data-ws-prop="weight" aria-label="字重">${weightOpts}</select>${icon('v',15)}</div></label></div>
+    ${s.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-ws-prop="fontName" value="${esc(s.fontName)}" placeholder="例如 Microsoft YaHei"></label>`:''}
+    ${meta.noSize?'':wsRange('fontSize','字号',fs,12,96,1,' px')}
+    ${wsRange('lineHeight','行间距',lh,1,2.4,.05,'',2)}
+    ${wsRange('letterSpacing','字间距',ls,-4,24,.5,' px',1)}
+    ${meta.gap!==undefined?wsRange('rowGap',id==='chat'?'消息间距':'行块间距',gap,0,32,1,' px'):''}
+    ${meta.noColors?'':`<div class="ws-colors">${wsColor('color',meta.cLabel||'文字色',s.color,skin.ink,!!s.color)}${wsColor('subColor',meta.sLabel||'副色',s.subColor,c.accent||skin.accent,!!s.subColor)}</div>`}
+    ${meta.noColors?'':`${wsRange('outline','文字描边',outline,0,8,1,' px')}<div class="ws-colors">${wsColor('outlineColor','描边色',s.outlineColor,'#0d1e34',s.outlineColor!=='#0d1e34')}${wsColor('textShadowColor','阴影色',s.textShadowColor,'#07224e',s.textShadowColor!=='#07224e')}</div>`}
+    ${wsRange('textShadow','文字阴影',tshadow,0,24,1,' px')}`;
+}
+function wsSurface(c,id,withPresets=true){
+  const s={...defaultWidgetStyle,...(c.widgetStyles?.[id]||{})},skin=skins[c.skin];
+  const alpha=s.alpha>=0?s.alpha:(['music','chat'].includes(id)?c.glass:id==='nameTag'?90:0);
+  const radius=s.radius>=0?s.radius:0;
+  const border=s.border>=0?s.border:(['music','chat','nameTag','gallery'].includes(id)?2:0);
+  const shadow=s.shadow>=0?s.shadow:(['music','chat','nameTag','gallery'].includes(id)?12:0);
+  const presets=withPresets?`<div class="ws-presets">${Object.entries(wsLookNames).map(([k,label])=>`<button type="button" data-act="wsLook" data-look="${k}">${label}</button>`).join('')}</div>`:'';
+  return `${presets}
+    <div class="ws-colors">${wsColor('fill','底板颜色',s.fill,skin.paper,!!s.fill)}${wsColor('borderColor','边框颜色',s.borderColor,'#ffffff',!!s.borderColor)}</div>
+    ${wsRange('alpha','底板不透明度',alpha,0,100,1,'%')}
+    ${wsRange('radius','圆角',radius,0,48,1,' px')}
+    ${wsRange('border','边框宽度',border,0,8,1,' px')}
+    ${wsRange('shadow','卡片阴影',shadow,0,48,1,' px')}
+    <div class="ws-colors single">${wsColor('shadowColor','阴影颜色',s.shadowColor,'#07224e',s.shadowColor!=='#07224e')}</div>`;
+}
+function widgetStylePanel(c,id,styleTab='words'){
+  const meta=wsMeta[id],layer=c.layers?.[id];
+  if(!meta&&(!layer||!['text','countdown'].includes(layer.kind)))return '';
+  const hasCustom=!!c.widgetStyles?.[id]&&Object.keys(c.widgetStyles[id]).length>0;
+  if(layer){
+    return `<div class="ws-block"><div class="parts-heading"><b>底板外观</b><button type="button" class="btn linklike" data-act="wsReset" data-item="${id}"${hasCustom?'':' hidden'}>${icon('undo',14)}清除底板</button></div>${wsSurface(c,id,true)}</div>`;
+  }
+  const activeTab=!meta.words?'surface':!meta.surface?'words':styleTab==='surface'?'surface':'words';
+  const tabs=meta.words&&meta.surface?`<div class="segments inner-tabs ws-tabs"><button type="button" data-act="wsTab" data-tab="words" aria-pressed="${activeTab==='words'}">文字排版</button><button type="button" data-act="wsTab" data-tab="surface" aria-pressed="${activeTab==='surface'}">底板外观</button></div>`:'';
+  const body=activeTab==='words'?wsTypography(c,id,meta):wsSurface(c,id,true);
+  return `<div class="ws-block"><div class="parts-heading"><b>外观与排版</b><button type="button" class="btn linklike" data-act="wsReset" data-item="${id}"${hasCustom?'':' hidden'}>${icon('undo',14)}恢复默认</button></div>${tabs}${body}</div>`;
+}
+function detail(v,id,now,c,styleTab){
+  if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>'+widgetStylePanel(c,id,styleTab);
   if(id==='lyrics'){
-    const s=c.lyricsStyle,hasBg=s.bgOpacity>0;
+    const s=c.lyricsStyle,hasBg=s.bgOpacity>0,ws={...defaultWidgetStyle,...(c.widgetStyles?.lyrics||{})};
+    const lh=ws.lineHeight>0?ws.lineHeight:1.26,ls=ws.letterSpacing>-90?ws.letterSpacing:0,gap=ws.rowGap>=0?ws.rowGap:18;
+    const outline=ws.outline>=0?ws.outline:0,border=ws.border>=0?ws.border:0,shadow=ws.shadow>=0?ws.shadow:0;
+    const fontOpts=Object.entries(cardFonts).map(([k,val])=>`<option value="${k}" ${ws.font===k?'selected':''}>${val[0]}</option>`).join('');
+    const weightOpts=wsWeights.map(([k,val])=>`<option value="${k}" ${ws.weight===k?'selected':''}>${val}</option>`).join('');
     return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-lyrics-bg ${hasBg?'checked':''}>显示颜色底</label><label class="layer-color">底色<input type="color" data-lyrics-prop="bgColor" value="${s.bgColor}" aria-label="底板颜色"></label></div>
       <label class="layer-slide">底色不透明度<input type="range" min="0" max="100" value="${s.bgOpacity}" data-lyrics-prop="bgOpacity" data-unit="%" style="--fill:${s.bgOpacity}%" aria-label="底色不透明度"><output>${s.bgOpacity}%</output></label>
       <label class="layer-slide">底板圆角<input type="range" min="0" max="48" value="${s.radius}" data-lyrics-prop="radius" data-unit=" px" style="--fill:${s.radius*100/48}%" aria-label="底板圆角"><output>${s.radius} px</output></label>
@@ -64,10 +137,17 @@ function detail(v,id,now,c){
       <label class="layer-slide">字号<input type="range" min="18" max="72" value="${s.fontSize}" data-lyrics-prop="fontSize" data-unit=" px" style="--fill:${(s.fontSize-18)*100/54}%" aria-label="歌词字号"><output>${s.fontSize} px</output></label>
       <div class="layer-align">${['左对齐','居中','右对齐'].map((name,i)=>`<button type="button" data-act="alignLyrics" data-align="${['left','center','right'][i]}" aria-pressed="${s.align===['left','center','right'][i]}">${name}</button>`).join('')}</div>
       <label class="layer-slide">文字阴影<input type="range" min="0" max="36" value="${s.shadow}" data-lyrics-prop="shadow" data-unit=" px" style="--fill:${s.shadow*100/36}%" aria-label="文字阴影"><output>${s.shadow} px</output></label>
+      <div class="ws-block"><div class="parts-heading"><b>更多排版与边框</b><button type="button" class="btn linklike" data-act="wsReset" data-item="lyrics"${c.widgetStyles?.lyrics?'':' hidden'}>${icon('undo',14)}恢复默认</button></div>
+        <div class="ws-pair"><label class="ws-select"><span>字体</span><div class="select-box"><select data-ws-prop="font" aria-label="字体">${fontOpts}</select>${icon('v',15)}</div></label>
+        <label class="ws-select"><span>字重</span><div class="select-box"><select data-ws-prop="weight" aria-label="字重">${weightOpts}</select>${icon('v',15)}</div></label></div>
+        ${ws.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-ws-prop="fontName" value="${esc(ws.fontName)}" placeholder="例如 Microsoft YaHei"></label>`:''}
+        ${wsRange('lineHeight','行间距',lh,1,2.4,.05,'',2)}${wsRange('letterSpacing','字间距',ls,-4,24,.5,' px',1)}${wsRange('rowGap','句间距',gap,0,32,1,' px')}
+        ${wsRange('outline','文字描边',outline,0,8,1,' px')}${wsRange('border','边框宽度',border,0,8,1,' px')}${wsRange('shadow','底板阴影',shadow,0,48,1,' px')}
+      </div>
       <p class="note">默认无底。勾选颜色底或调高下方「背景」高斯模糊可加上底板与磨砂效果。</p>`;
   }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
-  if(!v)return '';
+  if(!v)return widgetStylePanel(c,id,styleTab);
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     ${slider('opacity','不透明度',v,0,100,'%')}<p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;
   if(v.kind==='glass')return `${color('color','填充颜色',v)}${slider('opacity','不透明度',v,0,100,'%')}${slider('blur','高斯模糊',v,0,80)}
@@ -78,12 +158,19 @@ function detail(v,id,now,c){
     <button type="button" class="btn primary" data-act="runCountdown">${running?'暂停':remainingMs(v,now)===0?'重新开始':remainingMs(v,now)<v.duration*1000?'继续':'开始'}</button>
     <button type="button" class="btn secondary" data-act="resetCountdown">重置</button></div>
     <p class="note">输入分:秒或时:分:秒，也可直接填秒数。计时结束后停在 00:00。</p>`;
+  const lh=v.lineHeight||(v.kind==='text'?1.22:1.10),ls=v.letterSpacing||0;
+  const fontOpts=Object.entries(cardFonts).map(([k,val])=>`<option value="${k}" ${(v.font||'system')===k?'selected':''}>${val[0]}</option>`).join('');
   return `${main}
     <div class="parts-heading">${color('color','文字颜色',v)}${check('bold','粗体',v)}</div>
+    <label class="ws-select"><span>字体</span><div class="select-box"><select data-layer-prop="font" aria-label="字体">${fontOpts}</select>${icon('v',15)}</div></label>
+    ${v.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-layer-prop="fontName" value="${esc(v.fontName||'')}" placeholder="例如 Microsoft YaHei"></label>`:''}
     ${slider('fontSize','字号',v,8,360)}
+    <label class="layer-slide">行间距<input type="range" min="1" max="2.4" step="0.05" value="${lh}" data-layer-prop="lineHeight" data-unit="" style="--fill:${(lh-1)*100/1.4}%" aria-label="行间距"><output>${lh.toFixed(2)}</output></label>
+    <label class="layer-slide">字间距<input type="range" min="-4" max="24" step="0.5" value="${ls}" data-layer-prop="letterSpacing" data-unit=" px" style="--fill:${(ls+4)*100/28}%" aria-label="字间距"><output>${ls.toFixed(1)} px</output></label>
     <div class="layer-align">${['左对齐','居中','右对齐'].map((name,i)=>`<button type="button" data-act="alignLayer" data-align="${['left','center','right'][i]}" aria-pressed="${v.align===['left','center','right'][i]}">${name}</button>`).join('')}</div>
     <div class="layer-style">${color('strokeColor','描边',v)}${slider('stroke','宽度',v,0,16)}</div>
-    <div class="layer-style">${color('shadowColor','阴影',v)}${slider('shadow','模糊',v,0,48)}</div>`;
+    <div class="layer-style">${color('shadowColor','阴影',v)}${slider('shadow','模糊',v,0,48)}</div>
+    ${widgetStylePanel(c,id,styleTab)}`;
 }
 export function effectSliders(c,id){
   const effect=c.widgetFX[id]||{};
@@ -93,9 +180,9 @@ export function effectSliders(c,id){
     ${knob('soften','内容',effect.soften||0,48)}
     <p class="note">${id==='rolling'?'背景模糊只跟随每条文字移动。':id==='alerts'?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
 }
-export function layerInspector(c,id,now){
+export function layerInspector(c,id,now,styleTab='words'){
   return `<div class="parts-heading"><b>${layerName(c,id)}</b><button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
-    ${detail(c.layers[id],id,now,c)}
+    ${detail(c.layers[id],id,now,c,styleTab)}
     ${id==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
     ${effectSliders(c,id)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
