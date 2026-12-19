@@ -8,7 +8,7 @@ const png='0123456789abcdef0123456789abcdef.png';
 test('legacy layers preserve their first-run geometry and new broadcast layers are opt-in',()=>{
   const c=normalize();
   assert.deepEqual(layerStack(c),['music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game']);
-  assert.deepEqual(layerStack(normalize({rolling:true,alerts:true})),Object.keys(widgetTypes));
+  assert.deepEqual(layerStack(normalize({rolling:true,alerts:true,lyrics:true})),Object.keys(widgetTypes));
   assert.deepEqual(geometry(c).game,{x:20,y:87,w:1440,h:810});
   const old=normalize({widgets:{music:{x:.1,y:.2,w:.35,h:.2,z:1},chat:{x:.4,y:.3,w:.4,h:.4,z:99}}});
   assert.equal(layerStack(old)[0],'chat');assert.equal(layerStack(old).at(-1),'music');

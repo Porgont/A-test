@@ -222,6 +222,11 @@ export function createLayoutEditor(stage,get,commit,openParts){
     }
     if(act==='runCountdown'||act==='resetCountdown')return timer(act==='runCountdown'?'toggle':'reset');
     if(act==='alignLayer')return update(selected,{align:id});
+    if(act==='alignLyrics'&&selected==='lyrics'){
+      commit({lyricsStyle:{...get().lyricsStyle,align:id}},{render:false,merge:'lyrics-align'});
+      for(const b of document.querySelectorAll('#partFields [data-act=alignLyrics]'))b.setAttribute('aria-pressed',String(b.dataset.align===id));
+      return;
+    }
     if(act==='resetWidgets'){finish();commit({widgets:{},layerOrder:[]});return}
     const item=selected&&current(selected);
     if(!item)return;
@@ -307,7 +312,35 @@ export function createLayoutEditor(stage,get,commit,openParts){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(name,release);
   window.addEventListener('blur',()=>{cancel();refresh()});
   function editProperty(e){
-    const input=e.target,prop=input.dataset.layerProp,id=selected;
+    const input=e.target;
+    if(input.matches('[data-lyrics-bg]')&&selected==='lyrics'&&e.type==='change'){
+      const alpha=input.checked?(get().lyricsStyle.bgOpacity||58):0;
+      const slider=$('#partFields [data-lyrics-prop=bgOpacity]');
+      if(slider){slider.value=String(alpha);slider.style.setProperty('--fill',alpha+'%');slider.closest('label').querySelector('output').textContent=alpha+'%'}
+      commit({lyricsStyle:{...get().lyricsStyle,bgOpacity:alpha}},{render:false,merge:'lyrics-bgOpacity'});
+      const label=document.querySelector('[data-card="lyrics"] small');if(label)label.textContent=layerInfo(get(),'lyrics');
+      return;
+    }
+    const lprop=input.dataset.lyricsProp;
+    if(lprop&&selected==='lyrics'){
+      const value=input.type==='range'?Number(input.value):input.value;
+      if(input.type==='range'){
+        input.closest('label').querySelector('output').textContent=value+input.dataset.unit;
+        input.style.setProperty('--fill',(value-input.min)*100/(Number(input.max)-Number(input.min))+'%');
+        if(lprop==='bgOpacity'){const box=$('#partFields [data-lyrics-bg]');if(box)box.checked=value>0}
+      }
+      const patch={[lprop]:value};
+      if(lprop==='bgColor'&&!get().lyricsStyle.bgOpacity){
+        patch.bgOpacity=58;
+        const box=$('#partFields [data-lyrics-bg]');if(box)box.checked=true;
+        const slider=$('#partFields [data-lyrics-prop=bgOpacity]');
+        if(slider){slider.value='58';slider.style.setProperty('--fill','58%');slider.closest('label').querySelector('output').textContent='58%'}
+      }
+      commit({lyricsStyle:{...get().lyricsStyle,...patch}},{render:false,merge:'lyrics-'+lprop});
+      const label=document.querySelector('[data-card="lyrics"] small');if(label)label.textContent=layerInfo(get(),'lyrics');
+      return;
+    }
+    const prop=input.dataset.layerProp,id=selected;
     if(!prop||!id||!get().layers[id]||e.isComposing)return;
     const bool=input.type==='checkbox';
     if(e.type==='input'&&bool)return;

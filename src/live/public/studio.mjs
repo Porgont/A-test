@@ -486,7 +486,7 @@ function consoleOptions(){
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['rolling','滚动弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],
-  ['alerts','互动提醒','gift',['alerts']],['music','音乐与歌词','note',['music']],['time','时钟与倒计时','timer',['clock','countdown']],
+  ['alerts','互动提醒','gift',['alerts']],['music','音乐与歌词','note',['music','lyrics']],['time','时钟与倒计时','timer',['clock','countdown']],
   ['custom','自选组件','layers',[]]
 ];
 function outputSelected(){
@@ -822,7 +822,7 @@ async function buttonAction(b){
       if(b.dataset.item!=='image')return designer.add(b.dataset.item);
       replaceLayer='';return selectFile('selectLayer');
     case 'replaceLayer':replaceLayer=b.dataset.item;return selectFile('selectLayer');
-    case 'alignLayer':return designer.action(act,b.dataset.align);
+    case 'alignLayer':case 'alignLyrics':return designer.action(act,b.dataset.align);
     case 'resetCountdown':case 'runCountdown':case 'upWidget':case 'downWidget':
     case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':

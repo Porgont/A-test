@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,copyLayout,liveRect,geometry,layerStack,outputLink,outputParts,scenes,cardLooks,cleanCard,widgetBlur} from '../public/core.mjs';
+import {normalize,applySettings,copyLayout,liveRect,geometry,layerStack,outputLink,outputParts,scenes,cardLooks,cleanCard,cleanLyricsStyle,lyricLines,lyricIndexAt,parseLrc,widgetBlur} from '../public/core.mjs';
 import {mediaRefs} from '../public/files.mjs';
 import {reserveLane,LiveEffects,cardPalette} from '../public/stream.mjs';
 import {publicMessage,fromEvent,messageForScreen,Bili} from '../lib/bili.mjs';
@@ -53,7 +53,7 @@ test('region geometry and preferences are bounded, even after restoring invalid 
   assert.equal(layerStack(c)[0],'alerts');
   const g=geometry(c),r=liveRect(c,'rolling',g);
   assert.equal(r.x,g.game.x);assert.equal(r.w,g.game.w);assert.equal(r.h,Math.round(g.game.h*.45));
-  for(const canvas of ['16:9','9:16','1:1','21:9','custom'])for(const id of ['rolling','alerts']){
+  for(const canvas of ['16:9','9:16','1:1','21:9','custom'])for(const id of ['rolling','alerts','lyrics']){
     const config=normalize({canvas,customW:320,customH:960}),box=geometry(config),area=liveRect(config,id,box);
     assert.ok(area.x>=0&&area.y>=0&&area.w>0&&area.h>0&&area.x+area.w<=box.w&&area.y+area.h<=box.h);
   }
@@ -147,4 +147,30 @@ test('gift counts, imported rows and live chat use independent counters',async t
   assert.equal(rows.length,3);assert(rows[1].history);assert.equal(b.info.received,1);
   assert.equal(b.info.eventCount,1);assert.equal(b.info.historyCount,1);
   await b.stop();assert.equal(b.info.eventCount,0);
+});
+test('scrolling lyrics defaults to transparent with scene isolation, clean styles and bilingual LRC merge',()=>{
+  const base=normalize();
+  assert.equal(base.lyrics,false);
+  assert.equal(base.lyricsStyle.bgOpacity,0);
+  assert.equal(widgetBlur(base,'lyrics'),0);
+  const styled=applySettings(base,{lyrics:true,lyricsStyle:{bgColor:'#123456',bgOpacity:65,radius:22,activeColor:'#ffe875',color:'#dceaff',fontSize:46,align:'center',shadow:16},widgetFX:{lyrics:{blur:24}}});
+  assert.equal(styled.lyrics,true);assert.equal(layerStack(styled)[0],'lyrics');
+  assert.equal(widgetBlur(styled,'lyrics'),24);
+  assert.equal(styled.lyricsStyle.bgOpacity,65);assert.equal(styled.lyricsStyle.align,'center');
+  const away=applySettings(styled,{scene:'away'});
+  assert.equal(away.lyrics,false);assert.equal(away.lyricsStyle.bgOpacity,0);
+  assert.equal(applySettings(away,copyLayout(away,'game')).lyricsStyle.bgColor,'#123456');
+  const bad=cleanLyricsStyle({bgColor:'url(x)',bgOpacity:200,radius:-5,fontSize:999,align:'justify',shadow:99,activeColor:'#abc'});
+  assert.deepEqual(bad,{bgColor:'#0c1b36',bgOpacity:100,radius:0,color:'#ffffff',activeColor:'#ffffff',fontSize:72,align:'left',shadow:36});
+  const lines=lyricLines(parseLrc('[00:02.00] 君の知らない物語\n[00:02.00] 你所不知道的故事\n[00:06.00] \n[00:07.00] \n[00:10.50] 星空の下で\n[00:14.00] '));
+  assert.equal(lines.length,3);
+  assert.deepEqual(lines[0],{at:2,word:'君の知らない物語',sub:'你所不知道的故事'});
+  assert.equal(lines[1].word,'');
+  assert.equal(lines[2].word,'星空の下で');
+  assert.equal(lyricIndexAt(lines,1), -1);
+  assert.equal(lyricIndexAt(lines,2.5), 0);
+  assert.equal(lyricIndexAt(lines,6.2), 1);
+  assert.equal(lyricIndexAt(lines,11), 2);
+  const link=new URL(outputLink('https://host.invalid/live/overlay?key=demo',['lyrics']));
+  assert.deepEqual(outputParts(link.searchParams.get('parts')),['lyrics']);
 });

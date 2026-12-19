@@ -492,6 +492,8 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
 #stage.arranging [data-widget],#stage [data-widget]:hover{outline:calc(2.5 * var(--u)) dashed #337cf3b3;outline-offset:calc(-2.5 * var(--u))}
 #stage.dragging-part [data-widget]{outline:none}
 #stage .obs-outline{display:grid;place-items:center;color:var(--a);font-size:32em;font-weight:700;background:#337bfa0c}
+#stage.arranging .lyric-wall.empty::after{content:"滚动歌词 · 播放带 LRC 歌词的歌曲后显示";position:absolute;inset:0;display:grid;place-items:center;
+ font-size:calc(22 * var(--u));font-weight:600;color:var(--a);background:#337bfa0c;text-align:center;padding:calc(12 * var(--u))}
 .arranging .obs-outline.placed{position:absolute}
 .layout-tools{position:absolute;inset:0;z-index:10;pointer-events:none;user-select:none}
 .layout-tools .selection{position:absolute;pointer-events:auto;touch-action:none;cursor:move;

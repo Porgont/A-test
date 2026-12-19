@@ -11,6 +11,7 @@ const shapes={
   chat:'<path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v9a2.5 2.5 0 0 1-2.5 2.5H12l-5.5 3v-3h-1A2.5 2.5 0 0 1 3 15.5v-9A2.5 2.5 0 0 1 5.5 4Z"/><path d="M7.5 9h9m-9 4h5"/>',
   bubbles:'<path d="M5 3.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5.5 3v-3A2 2 0 0 1 3 13.5v-8a2 2 0 0 1 2-2Z"/><path d="M22 8v9a2 2 0 0 1-2 2h-.5v2.5l-5-2.5H11M7 9.5h.1m3.9 0h.1m3.9 0h.1"/>',
   note:'<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>',
+  lyrics:'<path d="M4 6h9M4 11h12M4 16h7m8-8v8.5"/><circle cx="17" cy="17" r="2.2"/><path d="M19 8l3-1"/>',
   picture:'<rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.5" cy="9" r="1.6"/><path d="M21 13.5 16.5 10 6 20.5"/>',
   images:'<rect x="6" y="3" width="15" height="15" rx="1.8"/><circle cx="11" cy="7.8" r="1.2"/><path d="M21 13.5 17 10 9 18M3 7v12a2 2 0 0 0 2 2h12"/>',
   v:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',

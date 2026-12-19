@@ -9,6 +9,7 @@ export function layerName(c,id){
 export function layerInfo(c,id){
   const v=c.layers[id];
   if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
+  if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
   if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
   if(v.kind==='text')return v.text.trim().replace(/\s+/g,' ')||'空白文字';
   if(v.kind==='countdown')return fmt(v.duration);
@@ -37,7 +38,7 @@ export function layerRows(c){
       ${items.map(id=>{
         const v=layerTypes[id],type=v||widgetTypes[id];
         return `<button type="button" class="add-layer" data-act="${v?'addLayer':'toggleWidget'}" data-item="${id}" aria-label="添加${type.label}">
-          <span class="layer-icon">${icon(type.icon,19)}</span><span><b>${type.label}</b><small>${v?v.hint:id==='rolling'?'从右向左滚动，可避开指定区域':id==='alerts'?'礼物、上舰、醒目留言和关注':'重新加入画面'}</small></span>${icon('plus',18)}
+          <span class="layer-icon">${icon(type.icon,19)}</span><span><b>${type.label}</b><small>${v?v.hint:id==='rolling'?'从右向左滚动，可避开指定区域':id==='alerts'?'礼物、上舰、醒目留言和关注':id==='lyrics'?'同步高亮滚动歌词，默认无底':'重新加入画面'}</small></span>${icon('plus',18)}
         </button>`;
       }).join('')}
     </div>`;
@@ -52,8 +53,19 @@ function slider(prop,label,v,low,high,unit=' px'){
 function check(prop,label,v){
   return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''}>${label}</label>`;
 }
-function detail(v,id,now){
+function detail(v,id,now,c){
   if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>';
+  if(id==='lyrics'){
+    const s=c.lyricsStyle,hasBg=s.bgOpacity>0;
+    return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-lyrics-bg ${hasBg?'checked':''}>显示颜色底</label><label class="layer-color">底色<input type="color" data-lyrics-prop="bgColor" value="${s.bgColor}" aria-label="底板颜色"></label></div>
+      <label class="layer-slide">底色不透明度<input type="range" min="0" max="100" value="${s.bgOpacity}" data-lyrics-prop="bgOpacity" data-unit="%" style="--fill:${s.bgOpacity}%" aria-label="底色不透明度"><output>${s.bgOpacity}%</output></label>
+      <label class="layer-slide">底板圆角<input type="range" min="0" max="48" value="${s.radius}" data-lyrics-prop="radius" data-unit=" px" style="--fill:${s.radius*100/48}%" aria-label="底板圆角"><output>${s.radius} px</output></label>
+      <div class="parts-heading"><label class="layer-color">高亮色<input type="color" data-lyrics-prop="activeColor" value="${s.activeColor}" aria-label="高亮歌词颜色"></label><label class="layer-color">普通色<input type="color" data-lyrics-prop="color" value="${s.color}" aria-label="普通歌词颜色"></label></div>
+      <label class="layer-slide">字号<input type="range" min="18" max="72" value="${s.fontSize}" data-lyrics-prop="fontSize" data-unit=" px" style="--fill:${(s.fontSize-18)*100/54}%" aria-label="歌词字号"><output>${s.fontSize} px</output></label>
+      <div class="layer-align">${['左对齐','居中','右对齐'].map((name,i)=>`<button type="button" data-act="alignLyrics" data-align="${['left','center','right'][i]}" aria-pressed="${s.align===['left','center','right'][i]}">${name}</button>`).join('')}</div>
+      <label class="layer-slide">文字阴影<input type="range" min="0" max="36" value="${s.shadow}" data-lyrics-prop="shadow" data-unit=" px" style="--fill:${s.shadow*100/36}%" aria-label="文字阴影"><output>${s.shadow} px</output></label>
+      <p class="note">默认无底。勾选颜色底或调高下方「背景」高斯模糊可加上底板与磨砂效果。</p>`;
+  }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
   if(!v)return '';
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
@@ -83,7 +95,7 @@ export function effectSliders(c,id){
 }
 export function layerInspector(c,id,now){
   return `<div class="parts-heading"><b>${layerName(c,id)}</b><button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
-    ${detail(c.layers[id],id,now)}
+    ${detail(c.layers[id],id,now,c)}
     ${id==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
     ${effectSliders(c,id)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>

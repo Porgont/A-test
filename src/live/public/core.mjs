@@ -67,6 +67,24 @@ export function cleanCard(input){
   return card;
 }
 const initialCards=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{...frostedCard}]));
+export const defaultLyricsStyle={
+  bgColor:'#0c1b36',bgOpacity:0,radius:18,color:'#ffffff',activeColor:'#ffffff',
+  fontSize:38,align:'left',shadow:12
+};
+const lyricsNums={bgOpacity:[0,100],radius:[0,48],fontSize:[18,72],shadow:[0,36]};
+export function cleanLyricsStyle(input){
+  const out={...defaultLyricsStyle};
+  if(!input||typeof input!=='object')return out;
+  for(const k of Object.keys(out)){
+    const v=input[k];
+    if(lyricsNums[k]){
+      if(Number.isFinite(v))out[k]=clamp(Math.round(v),...lyricsNums[k]);
+    }else if(k==='align'){
+      if(['left','center','right'].includes(v))out[k]=v;
+    }else if(typeof v==='string'&&/^#[\da-f]{6}$/i.test(v))out[k]=v;
+  }
+  return out;
+}
 export const defaults = {
   scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
@@ -75,7 +93,7 @@ export const defaults = {
   rolling:false,...rollPresets.normal,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
-  music:true, lyric:true, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
+  music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
@@ -88,6 +106,7 @@ export function setPortrait(available){
 export const widgetTypes={
   alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
   rolling:{label:'滚动弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
+  lyrics: {label:'滚动歌词',icon:'lyrics',selector:'.lyric-wall',limits:[220,120,.25,8]},
   music:  {label:'正在播放',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
   gallery:{label:'滚动图集',icon:'images',selector:'.photo-strip',limits:[112,60,.24,25]},
   chat:   {label:'直播弹幕',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
@@ -309,6 +328,8 @@ function normalizeFields(c={}) {
     if(v===undefined||v===null) continue;
     if(k==='alertStyles'){
       for(const type of Object.keys(eventNames))out.alertStyles[type]=cleanCard(v[type]);
+    }else if(k==='lyricsStyle'){
+      out.lyricsStyle=cleanLyricsStyle(v);
     }else if(k==='widgetFX'){
       for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
         const fx=v[id];if(!fx||typeof fx!=='object')continue;
@@ -377,7 +398,7 @@ function normalizeFields(c={}) {
 const layoutKeys=[
   'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
-  'music','album','lyric','gallery','layers','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
+  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX'
 ];
@@ -403,7 +424,7 @@ export function applySettings(c,patch={}){
   // Old saved orders may end with the game frame. A newly added effect
   // must start above it, while re-enabling a manually sorted one keeps its place.
   if(!patch.layerOrder){
-    const fresh=['alerts','rolling'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
+    const fresh=['alerts','rolling','lyrics'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
     if(fresh.length)patch={...patch,layerOrder:[...fresh,...(c.layerOrder||[])]};
   }
   return normalize({...c,...patch});
@@ -429,6 +450,11 @@ export function liveRect(c,id,g){
   if(saved)return saved;
   const area=c.scene==='game'&&c.showGame?g.game:g.space;
   if(id==='rolling')return fitWidget(id,{...area,h:Math.round(area.h*c.rollArea/100)},g,'',c);
+  if(id==='lyrics'){
+    const inset=32*g.u,w=Math.min(680*g.u,Math.max(240*g.u,area.w-inset*2));
+    const h=Math.min(360*g.u,Math.max(150*g.u,area.h*.48));
+    return fitWidget(id,rect(area.x+inset,area.y+Math.max(inset,area.h-h-inset),w,h),g,'',c);
+  }
   const w=Math.min(540*g.u,Math.max(270*g.u,area.w-36*g.u));
   const inset=22*g.u,h=322*g.u;
   // Leave room for the actual number of automatic lanes, not unused space below.
@@ -519,10 +545,30 @@ export function parseLrc(src='') {
   }
   return out.sort((a,b)=>a.at-b.at);
 }
-export function lyricAt(lines,pos){
+export function lyricIndexAt(lines,pos){
   let lo=0,hi=lines.length;
   while(lo<hi){let i=(lo+hi)>>1;if(lines[i].at<=pos)lo=i+1;else hi=i}
-  return lines[lo-1]?.word||'';
+  return lo-1;
+}
+export function lyricLines(lines=[]){
+  const out=[];
+  for(const item of lines){
+    const word=String(item.word||'').trim();
+    const prev=out.at(-1);
+    if(prev&&Math.abs(item.at-prev.at)<.05){
+      if(word&&!prev.word)prev.word=word;
+      else if(word&&word!==prev.word&&!prev.sub)prev.sub=word;
+      continue;
+    }
+    if(!word&&(!prev||!prev.word))continue;
+    out.push({at:item.at,word,sub:''});
+  }
+  while(out.length&&!out.at(-1).word)out.pop();
+  return out;
+}
+export function lyricAt(lines,pos){
+  const i=lyricIndexAt(lines,pos);
+  return i>=0?lines[i].word:'';
 }
 export function progress(t,now=Date.now()){
   if(!t)return 0;
