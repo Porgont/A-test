@@ -99,7 +99,7 @@ function skinSection(c){
 }
 function partsSection(c) {
   return `${layerRows(c)}
-    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在添加组件中单独加入弹幕和形象。'):''}`;
+    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在组件库中单独加入弹幕和形象。'):''}`;
 }
 export function designPane(c,sub){
   return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
@@ -114,9 +114,9 @@ function effectHead(id,name,c){
 }
 function rollSection(c){
   const preset=Object.keys(rollPresets).find(k=>!c.widgets.rolling&&Object.entries(rollPresets[k]).every(([key,v])=>c[key]===v));
-  return effectHead('rolling','滚动弹幕',c)+
+  return effectHead('rolling','全屏弹幕',c)+
     group('快捷预设',segments('rollPreset',[['quiet','安静'],['normal','标准'],['lively','热闹']],preset,true)+
-    '<p class="note">选择预设会开启滚动弹幕，恢复自动位置。静态弹幕列表可在「数据来源」单独关闭。</p>',
+    '<p class="note">选择预设会开启全屏弹幕，恢复自动位置。弹幕列表可在「数据来源」单独关闭。</p>',
     btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',c.rolling?'':'disabled'))+
     range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
     (c.widgets.rolling?btn('rollReset','undo','恢复跟随主画面','secondary full'):range('rollArea','主画面顶部范围',c,10,100,'%'))+
@@ -124,9 +124,9 @@ function rollSection(c){
     toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
     (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
     toggle('rollGifts','同时滚动礼物等互动消息',c)+
-    '<p class="note">文字大小、字体、描边、不透明度和高斯模糊请在「场景编辑 → 组件 → 滚动弹幕」中调节。</p>'+line+
+    '<p class="note">文字大小、字体、描边、不透明度和高斯模糊请在「场景编辑 → 组件 → 全屏弹幕」中调节。</p>'+line+
     toggle('rollSafe','留出不显示弹幕的区域',c)+
-    (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于滚动弹幕区域，虚线只在编辑时可见。</p>`+
+    (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于全屏弹幕区域，虚线只在编辑时可见。</p>`+
     row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
     row(number('safeW','宽度 (%)',c,5,100-c.safeX),number('safeH','高度 (%)',c,5,100-c.safeY)):'');
 }
@@ -149,9 +149,10 @@ function alertSection(c,kind,rank){
     '<p class="note">卡片过多时优先显示醒目留言。拖高组件可容纳更多卡片，高斯模糊请在「场景编辑 → 组件 → 互动提醒」或上方「自定义卡片外观」里调节。</p>'+
     tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
 }
-export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
+export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){
   let body='';
-  if(area==='rolling')body=rollSection(c);
+  if(area==='speech')body=voice;
+  else if(area==='rolling')body=rollSection(c);
   else if(area==='alerts')body=alertSection(c,kind,rank);
   else if(area==='style'){
     body=range('maxLines','最多显示',c,1,16,' 条')+
@@ -161,10 +162,10 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
       toggle('showIcons','缺少头像时显示备用图标',c)+
       tip('头像和头衔取决于弹幕来源。网页转发只能获取聊天列表提供的信息。备用图标使用自选图片或按昵称生成的动物头像。')+
       line+toggle('showGift','列表显示礼物、上舰和关注',c)+
-      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对弹幕列表、滚动弹幕和互动提醒同时生效。');
+      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对所有弹幕、互动提醒和朗读同时生效。');
   }else if(conn.draft){
     body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整条数、停留时间和过滤词，字号与样式请在「场景编辑 → 组件」调整。</p>`,btn('clearChat','trash','清屏','linklike'))}
-      ${toggle('chat','显示直播弹幕',c)}${line}
+      ${toggle('chat','显示弹幕列表',c)}${line}
       <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
       ${btn('obs','signal','下载本地版','secondary full')}</div>`;
   }else{
@@ -188,10 +189,10 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3){
       ${mode==='public'?btn('useRelay','link','改用网页转发','secondary full','改用网页转发','hidden'):''}
       ${line}
       ${group('弹幕测试',`<div class="inline-form">${input('testText','','发一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"') }${btn('sendTest','','发送','secondary')}</div><p class="note">${conn.draft?'只在当前浏览器预览，不会发送到 B 站。':'会显示在 OBS/B站直播姬 画面里，不会发送到 B 站。'}</p>`,btn('clearChat','trash','清屏','linklike'))}
-      ${toggle('chat','显示直播弹幕',c)}
+      ${toggle('chat','显示弹幕列表',c)}
       ${c.layout==='solo'?tip('纯画面模式已收起侧栏，可在场景编辑中选择左右侧栏。'):''}`;
   }
-  return segments('chatSub',[['connect','数据来源'],['style','显示设置'],['rolling','滚动弹幕'],['alerts','互动提醒']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
+  return segments('chatSub',[['connect','数据来源'],['style','显示设置'],['rolling','全屏弹幕'],['alerts','互动提醒'],['speech','弹幕朗读']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
 function playerHeader(){
@@ -331,6 +332,7 @@ export function shell(conn) {
    </section>
    <aside class="inspector glass">
     <div class="panel-title"><h2 id="panelTitle"></h2><div class="tools">
+      <button type="button" class="btn tool" data-say="stop" title="停止弹幕朗读" aria-label="停止弹幕朗读" hidden>${icon('voice',18)}</button>
       ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
     </div>
     <div id="controls"></div>

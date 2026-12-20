@@ -1,16 +1,12 @@
 // 构建时内联更新公告，所有工具及离线版共用一份记录。发版时在 updates.json 头部补上新版本。
 import {readFileSync} from "node:fs";
+import {compareVersion} from "./release-version.mjs";
 
 const read=file=>readFileSync(new URL("../src/"+file,import.meta.url),"utf8").replace(/\r\n?/g,"\n").trimEnd();
 const esc=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const {version}=JSON.parse(read("version.json"));
-const [major,minor]=version.split(".").map(Number);
 // 升版前的自测仍对应旧版本。
-const releases=JSON.parse(read("updates.json")).filter(item=>{
-  if(!item.version)return true;
-  const [a,b]=item.version.split(".").map(Number);
-  return a<major||a===major&&b<=minor;
-});
+const releases=JSON.parse(read("updates.json")).filter(item=>!item.version||compareVersion(item.version,version)<=0);
 const icon=(d,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const speaker=icon("M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5");
 export const updatesStyle=read("updates.css"),updatesScript=read("updates.js");

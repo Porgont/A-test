@@ -1,5 +1,14 @@
 // Small, consistent line icons. All paths are local and use the current theme.
 const shapes={
+  unlock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.9-1m-4 9v2"/>',
+  eyeOff:'<path d="m3 3 18 18M10 5.3Q17 4 22 12q-1 2-3.5 4.3M6.1 6.5A21 21 0 0 0 2 12q6 9 14.7 5.9M10 10a3 3 0 0 0 4 4"/>',
+  alignLeft:'<path d="M4 3v18"/><rect x="7" y="5" width="14" height="5" rx="1"/><rect x="7" y="14" width="9" height="5" rx="1"/>',
+  alignCenter:'<path d="M12 2v3m0 5v4m0 5v3"/><rect x="3" y="5" width="18" height="5" rx="1"/><rect x="7" y="14" width="10" height="5" rx="1"/>',
+  alignRight:'<path d="M20 3v18"/><rect x="3" y="5" width="14" height="5" rx="1"/><rect x="8" y="14" width="9" height="5" rx="1"/>',
+  alignTop:'<path d="M3 4h18"/><rect x="5" y="7" width="5" height="14" rx="1"/><rect x="14" y="7" width="5" height="9" rx="1"/>',
+  alignMiddle:'<path d="M2 12h3m5 0h4m5 0h3"/><rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="7" width="5" height="10" rx="1"/>',
+  alignBottom:'<path d="M3 20h18"/><rect x="5" y="3" width="5" height="14" rx="1"/><rect x="14" y="8" width="5" height="9" rx="1"/>',
+  voice:'<path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/>' ,
   gift:'<rect x="2.5" y="8.5" width="19" height="4" rx="1"/><path d="M4.5 12.5v8h15v-8M12 8.5v12M12 8.5C3 9 4 2 7.5 3S12 8.5 12 8.5c9 .5 8-6.5 4.5-5.5S12 8.5 12 8.5Z"/>',
   fly:'<path d="M9 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H6M2 8h12M4 12h5m8-4h.5m-5 4h3.5"/>',
   crown:'<path d="m2 6 5 4 5-7 5 7 5-4-3 11H5ZM6 21h12"/>',

@@ -12,7 +12,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['core','icons','resample','stream','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','studio'];
+const scripts=['core','icons','resample','stream','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','speech','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
@@ -23,7 +23,7 @@ export const appFiles=[
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers','interaction'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction','components'].map(f=>'test/'+f+'.test.mjs')
 ];
 export const deliveryFiles=[
   ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...appFiles.map(f=>'app/'+f)

@@ -1,0 +1,251 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalize,applySettings,geometry,widgetTypes,layerTypes,layerStack,layerKind,widgetOn,isLocked,isHidden,
+  createLayer,copyComponent,instanceConfig,instancePatch,layerFlagPatch,widgetRect,widgetValue,layoutPreset,
+  outputParts,outputLink,liveRect,intersection,alignedRect,arrangePatch,saveLook,useLook,scenes,maxLayers
+} from '../public/core.mjs';
+import {layerRows} from '../public/layers.mjs';
+import {aperturePath} from '../public/stage.mjs';
+import {mediaRefs,standaloneConfig} from '../public/files.mjs';
+import {MessageReader,speechText,voicePreferences} from '../public/speech.mjs';
+
+const png='0123456789abcdef0123456789abcdef.png';
+const webp='ef0123456789abcdef0123456789abcd.webp';
+const add=(c,kind,opts)=>applySettings(c,createLayer(c,kind,opts).patch);
+const copy=(c,id)=>applySettings(c,copyComponent(c,id).patch);
+const flag=(c,id,key,value=true)=>applySettings(c,layerFlagPatch(c,id,key,value));
+const on=()=>normalize({alerts:true,rolling:true,lyrics:true});
+
+test('the library still offers all 16 components after adding and duplicating every type',()=>{
+  let c=on();
+  for(const kind of Object.keys(layerTypes))c=add(c,kind,kind==='image'?{file:png}:{});
+  const available=c=>Array.from(layerRows(c).matchAll(/data-act="addLayer"[^>]*data-item="([^"]+)"/g),m=>m[1]);
+  const expected=[...Object.keys(widgetTypes),...Object.keys(layerTypes)].sort();
+  assert.deepEqual(available(c).sort(),expected);
+  for(const source of layerStack(c)){
+    const kind=layerKind(c,source);
+    c=copy(c,source);
+    const id=kind+'-2';
+    assert.equal(layerStack(c)[0],id);
+    assert.equal(layerKind(c,id),kind);
+    assert.ok(widgetRect(c,id).w>0&&widgetRect(c,id).h>0);
+    assert.ok(widgetOn(c,source));
+    c=copy(c,id);
+    assert.equal(layerStack(c)[0],kind+'-3');
+  }
+  assert.deepEqual(available(c).sort(),expected);
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(c))),c);
+});
+
+test('copies share content sources but keep their own mutable settings and flags',()=>{
+  let c=normalize({alerts:true,widgetStyles:{alerts:{fill:'#112233'}},widgetFX:{alerts:{blur:0}}});
+  c=flag(flag(c,'alerts','locked'),'alerts','hidden');
+  c=copy(c,'alerts');
+  assert.ok(isHidden(c,'alerts')&&isLocked(c,'alerts'));
+  assert.ok(!isHidden(c,'alerts-2')&&!isLocked(c,'alerts-2'));
+  assert.deepEqual(c.widgetStyles['alerts-2'],{fill:'#112233'});
+  assert.deepEqual(c.widgetFX['alerts-2'],{blur:0});
+  const original=structuredClone(c.alertOptions);
+  const view=instanceConfig(c,'alerts-2');
+  const gift={...view.alertOptions.gift,on:!view.alertOptions.gift.on};
+  c=applySettings(c,instancePatch(c,'alerts-2',{alertOptions:{gift},blocked:'x',title:'x'}));
+  assert.deepEqual(c.alertOptions,original);
+  assert.deepEqual(instanceConfig(c,'alerts-2').alertOptions.gift,gift);
+  assert.equal('blocked' in c.layers['alerts-2'].options,false);
+  assert.equal('title' in c.layers['alerts-2'].options,false);
+  c=applySettings(c,{alerts:false});
+  assert.ok(!widgetOn(c,'alerts')&&widgetOn(c,'alerts-2'));
+});
+
+test('scene changes restore each layer, its flags, order and position without overwriting existing layouts',()=>{
+  const old={scene:'game',widgets:{chat:{x:.18,y:.23,w:.25,h:.45,z:6}},layerOrder:['chat','clock']};
+  let c=normalize(old);
+  assert.deepEqual(c.widgets,old.widgets);
+  assert.deepEqual(c.layerOrder,old.layerOrder);
+  c=flag(flag(copy(c,'chat'),'chat-2','hidden'),'chat','locked');
+  const before=structuredClone(c),preset=applySettings(c,layoutPreset(c,'left'));
+  assert.deepEqual(preset.widgets.chat,c.widgets.chat);
+  assert.deepEqual(layerStack(preset),layerStack(c));
+  c=applySettings(c,{scene:'away'});
+  assert.equal(c.layers['chat-2'],undefined);
+  assert.ok(!isLocked(c,'chat'));
+  c=applySettings(c,{scene:'game'});
+  for(const k of ['layers','layerState','widgets','layerOrder'])assert.deepEqual(c[k],before[k]);
+});
+
+test('style presets cross scenes without copying names, files, placement, timers, hidden state or locks',()=>{
+  let c=add(on(),'text',{text:'第一行',color:'#aa3399',fontSize:68});
+  c=flag(c,'text-1','locked');
+  c=applySettings(c,saveLook(c,'text-1','片头'));
+  assert.throws(()=>saveLook(c,'text-1',' 片头 '));
+  assert.throws(()=>saveLook(c,'text-1',' '));
+  assert.throws(()=>useLook(c,'chat',0));
+  c=applySettings(c,{scene:'end'});
+  c=add(c,'text',{text:'明天见'});
+  const pos=widgetRect(c,'text-1');
+  c=applySettings(c,useLook(c,'text-1',0));
+  assert.deepEqual(widgetRect(c,'text-1'),pos);
+  assert.equal(c.layers['text-1'].text,'明天见');
+  assert.equal(c.layers['text-1'].color,'#aa3399');
+  assert.ok(!isLocked(c,'text-1'));
+  c=add(c,'image',{file:png,opacity:33,aspect:2});
+  c=applySettings(c,saveLook(c,'image-1','半透'));
+  c=add(c,'image',{file:webp,aspect:3,lock:false});
+  c=applySettings(c,useLook(c,'image-2',1));
+  assert.deepEqual(c.layers['image-2'],{kind:'image',file:webp,aspect:3,lock:false,opacity:33});
+  c=add(c,'countdown',{duration:25,fontSize:90,deadline:100000});
+  c=applySettings(c,saveLook(c,'countdown-1','大字'));
+  c=add(c,'countdown',{duration:30,deadline:50000});
+  c=applySettings(c,useLook(c,'countdown-2',2));
+  assert.equal(c.layers['countdown-2'].deadline,50000);
+  assert.equal(c.layers['countdown-2'].duration,30);
+  assert.equal(c.layers['countdown-2'].fontSize,90);
+  assert.doesNotMatch(JSON.stringify(c.appearancePresets),/第一行|\.png|deadline|duration|locked|hidden/);
+});
+
+test('untrusted backups cannot invent layer types or inject foreign preset values',()=>{
+  const c=normalize({layers:{
+    ['__proto__']:{kind:'text'},'clock-2':{kind:'chat',options:{layers:{},timerHeld:40,chatSize:40}},
+    'rolling-3':{options:{safeX:80,safeW:40}},'image-5':{file:'not-a-media-id'},'unknown-1':{}
+  },appearancePresets:[
+    {kind:'unknown',name:'x'},{kind:'__proto__',name:'x'},
+    {kind:'image',name:'样式',values:{file:png,opacity:-99},fx:{blur:1000},style:{fill:'bad'}}
+  ],layerState:{'clock-2':{hidden:true,locked:'on'},'image-5':{hidden:true}}});
+  assert.deepEqual(Object.keys(c.layers).sort(),['clock-2','rolling-3']);
+  assert.equal(layerKind(c,'clock-2'),'clock');
+  assert.equal('chatSize' in c.layers['clock-2'].options,false);
+  assert.equal(c.layers['rolling-3'].options.safeW,20);
+  assert.deepEqual(c.layerState,{'clock-2':{hidden:true}});
+  assert.deepEqual(c.appearancePresets,[{kind:'image',name:'样式',values:{opacity:0},fx:{blur:80},style:{}}]);
+  const full=normalize({layers:Object.fromEntries(Array.from({length:60},(_,i)=>['text-'+(i+1),{}]))});
+  assert.equal(Object.keys(full.layers).length,maxLayers);
+  assert.throws(()=>createLayer(full,'text'));
+});
+
+test('backups find unique media in hidden and inactive copies of avatars, galleries and images',()=>{
+  let c=add(on(),'avatar',{options:{avatar:'file',avatarFile:png}});
+  c=add(c,'gallery',{options:{galleryItems:[webp,png]}});
+  c=flag(c,'avatar-2','hidden');
+  c=applySettings(c,{scene:'end'});
+  assert.deepEqual(mediaRefs(c).sort(),[png,webp].sort());
+});
+
+test('standalone HTML keeps art used by a copy but omits hidden layers, unused avatar files and presets',()=>{
+  const unused='b'.repeat(32)+'.png',hidden='a'.repeat(32)+'.png';
+  let c=normalize({music:false,avatar:'none',galleryItems:[hidden],imageSlots:{cover:png}});
+  c=add(c,'music',{options:{album:true}});
+  c=add(c,'avatar',{options:{avatar:'obs',avatarFile:unused}});
+  c=add(c,'gallery',{options:{galleryItems:[webp]}});
+  c=add(c,'image',{file:hidden});
+  c=flag(flag(c,'image-1','hidden'),'gallery','hidden');
+  c=applySettings(c,saveLook(c,'gallery-2','照片'));
+  const playback=standaloneConfig(c);
+  assert.deepEqual(mediaRefs(playback).sort(),[png,webp].sort());
+  assert.ok(!playback.layers['image-1']&&!playback.appearancePresets);
+  assert.deepEqual(mediaRefs(c).sort(),[unused,hidden,png,webp].sort());
+});
+
+test('all six alignments preserve size and the unrelated coordinate',()=>{
+  const source={x:12,y:23,w:100,h:50},ref={x:60,y:100,w:400,h:160};
+  for(const [edge,x] of [['left',60],['center',210],['right',360]])assert.deepEqual(alignedRect(source,ref,edge),{...source,x});
+  for(const [edge,y] of [['top',100],['middle',155],['bottom',210]])assert.deepEqual(alignedRect(source,ref,edge),{...source,y});
+});
+
+test('automatic lyrics and alerts avoid each other across scenes, while manual positions are preserved',()=>{
+  for(const scene of Object.keys(scenes))for(const canvas of ['16:9','9:16','1:1','4:3','3:4','21:9']){
+    const c=normalize({scene,canvas,lyrics:true,alerts:true,rolling:true}),g=geometry(c);
+    assert.equal(intersection(liveRect(c,'alerts',g),liveRect(c,'lyrics',g)),0,scene+' '+canvas);
+  }
+  const c=on(),g=geometry(c),box={x:55,y:505,w:550,h:330};
+  const manual=applySettings(c,{widgets:{alerts:widgetValue(box,g)}});
+  assert.deepEqual(liveRect(manual,'alerts',g),box);
+  assert.equal(intersection(box,liveRect(manual,'lyrics',g)),0);
+});
+
+test('smart arrangement leaves hidden and locked layers in place',()=>{
+  let c=copy(copy(on(),'chat'),'chat');
+  const box={x:160,y:260,w:288,h:302},g=geometry(c);
+  const boxes={chat:box,'chat-2':box,'chat-3':box};
+  c=applySettings(c,{widgets:Object.fromEntries(Object.keys(boxes).map(id=>[id,widgetValue(box,g)]))});
+  c=flag(flag(c,'chat-2','locked'),'chat-3','hidden');
+  const arranged=applySettings(c,arrangePatch(c,boxes,g));
+  assert.deepEqual(widgetRect(arranged,'chat-2'),box);
+  assert.deepEqual(widgetRect(arranged,'chat-3'),box);
+  assert.equal(intersection(widgetRect(arranged,'chat-2'),widgetRect(arranged,'chat')),0);
+});
+
+test('custom output selects only the requested numbered layers and keeps invalid requests blank',()=>{
+  const ids=['chat-2','game-3','avatar-2','title-2','lyrics-3','countdown-1'];
+  const url=new URL(outputLink('https://example.invalid/source',ids));
+  assert.deepEqual(outputParts(url.searchParams.get('parts')),ids);
+  assert.deepEqual(outputParts('chat-2,chat-2,unknown,chat-0,chat-22x'),['chat-2']);
+  assert.deepEqual(outputParts('invalid'),[]);
+  assert.throws(()=>outputLink(url.href,['invalid']));
+});
+
+test('overlapping game apertures are clipped once per strip, even outside the background',()=>{
+  const bounds={x:10,y:10,w:60,h:50};
+  const holes=[{x:0,y:0,w:50,h:30},{x:30,y:20,w:50,h:30}];
+  assert.equal(aperturePath(bounds,holes),'M0 0h60v50h-60ZM0 0h20v20h-20ZM20 0h20v40h-20ZM40 10h20v30h-20Z');
+});
+
+const chat=(id,text)=>({id,type:'chat',user:'蒲瓜',text});
+function readerFixture(t,settings){
+  const local={voiceURI:'local',localService:true,lang:'zh-CN'};
+  const spoken=[],engine={
+    getVoices:()=>[{voiceURI:'cloud',lang:'zh-CN',localService:false},local],
+    speak:u=>spoken.push(u),pause(){},resume(){},cancel(){}
+  };
+  class Utterance{constructor(text){this.text=text}}
+  const reader=new MessageReader(engine,Utterance,settings);
+  t.after(()=>reader.stop());
+  return {reader,spoken,engine};
+}
+test('speech is opt-in, local only, and ignores initial, replayed, historical and duplicate messages',t=>{
+  const {reader,spoken,engine}=readerFixture(t,{voice:'cloud'});
+  reader.receive([chat('a','开播前')]);
+  assert.equal(spoken.length,0);
+  assert.ok(reader.start());
+  reader.receive([chat('b','初次连接')],true);
+  reader.receive([chat('a','开播前'),chat('b','初次连接'),{...chat('c','旧弹幕'),history:true}]);
+  assert.equal(spoken.length,0);
+  reader.receive([chat('d','你好'),chat('e','你好'),chat('f','https://example.com/hello')]);
+  assert.equal(spoken.length,1);
+  assert.equal(spoken[0].voice.voiceURI,'local');
+  assert.equal(spoken[0].text,'蒲瓜说，你好');
+  assert.equal(reader.queue.length,0);
+  reader.stop();
+  engine.getVoices=()=>[{voiceURI:'cloud',localService:false}];
+  assert.equal(reader.start(),false);
+});
+
+test('speech prioritizes paid messages, respects pause and ignores stale end callbacks',t=>{
+  const {reader,spoken}=readerFixture(t,{capacity:2});
+  reader.start();reader.receive([chat('a','一')]);
+  reader.pause();reader.receive([chat('b','二'),{...chat('c','三'),type:'sc'},chat('d','四')]);
+  assert.deepEqual(reader.queue.map(e=>e.row.id),['c','d']);
+  reader.skip();assert.equal(spoken.length,1);
+  reader.pause();assert.equal(reader.current.row.id,'c');
+  spoken[0].onend();
+  assert.equal(reader.current.row.id,'c');
+  reader.filter('三');
+  assert.equal(reader.current.row.id,'d');
+  reader.clear();assert.ok(!reader.current&&!reader.queue.length);
+  reader.pause();reader.receive([chat('e','测试')]);reader.queue[0].at-=60000;
+  reader.pause();assert.ok(!reader.current);
+  reader.receive([chat('f','恢复')]);spoken.at(-1).onerror({error:'not-allowed'});
+  assert.ok(!reader.active&&reader.error);
+});
+
+test('speech templates omit names on request, filter keywords and links, and honor preferences',()=>{
+  const prefs=voicePreferences({names:false,volume:500,templates:{gift:'收到了{数量}个{礼物}'}});
+  assert.equal(prefs.volume,100);
+  assert.equal(speechText(chat('a','你好'),prefs),'你好');
+  assert.equal(speechText({...chat('b','已关注'),type:'follow'},prefs),'感谢关注');
+  assert.equal(speechText({...chat('c','礼物'),type:'gift',gift:'小花花',count:6},prefs),'收到了6个小花花');
+  assert.equal(speechText(chat('d','www.example.org'),prefs),'');
+  assert.equal(speechText(chat('e','来看看'),prefs,'某人，蒲瓜'),'');
+  assert.equal(speechText(chat('f','啊'.repeat(82)),prefs),'');
+  assert.equal(speechText({...chat('g','进场'),type:'enter'},prefs),'');
+});

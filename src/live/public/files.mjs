@@ -1,4 +1,4 @@
-import {normalize,mediaId,geometry,resolution} from './core.mjs';
+import {normalize,mediaId,geometry,resolution,isHidden} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 const fileURL=file=>new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result);r.onerror=no;r.readAsDataURL(file)});
 export async function upload(blob,api,onDimensions){
@@ -18,7 +18,7 @@ export async function decodeFile(file){
   return lyrics;
 }
 export function mediaRefs(config){
-  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}).map(v=>v.file));
+  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}).flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]));
   return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...layers].filter(x=>mediaId.test(x)))];
 }
 function requireMedia(path){
@@ -64,17 +64,28 @@ export async function restore(file,api,confirmAction,setConfig){
 
 // Produce a self-contained, network-free HTML scene using the same renderer as live output.
 // Only the selected scene's referenced files are included. There is no service URL or chat history.
-export async function standalone(settings){
-  const conf=normalize(settings),{blocked,sceneLayouts,...cfg}=conf;
-  if(!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';
+export function standaloneConfig(settings){
+  const conf=normalize(settings),{blocked,sceneLayouts,appearancePresets,...cfg}=conf;
+  // A standalone source cannot edit or unhide layers. Backups, in contrast,
+  // retain every source file, including hidden copies and inactive scenes.
+  for(const [id,layer] of Object.entries(cfg.layers)){
+    if(isHidden(cfg,id)){delete cfg.layers[id];continue}
+    if(layer.kind==='avatar'&&layer.options.avatar!=='file')layer.options.avatarFile='';
+  }
+  if(isHidden(cfg,'avatar')||!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';
   if(cfg.avatar!=='file')cfg.avatarFile='';
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
   if(!cfg.gallery)cfg.galleryItems=[];
+  else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);
   if(cfg.frameMode!=='default')used.add('frame');
-  if(cfg.album&&cfg.music)used.add('cover');
+  if(cfg.album&&cfg.music&&!isHidden(cfg,'music')||Object.values(cfg.layers).some(v=>v.kind==='music'&&v.options.album))used.add('cover');
   cfg.imageSlots=Object.fromEntries(Object.entries(cfg.imageSlots).filter(([name])=>used.has(name)));
   cfg.imageCrops=Object.fromEntries(Object.entries(cfg.imageCrops).filter(([name])=>used.has(name)||cfg.galleryItems.includes(name)));
+  return cfg;
+}
+export async function standalone(settings){
+  const cfg=standaloneConfig(settings);
   const assets={};
   const read=async(path)=>{
     const source=globalThis.__puguaSources?.[path.slice(1)];
@@ -92,7 +103,9 @@ export async function standalone(settings){
   };
   const [core,icons,resample,stream,stage,css]=await Promise.all(['core.mjs','icons.mjs','resample.mjs','stream.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
   const sources=[core,icons,resample,stream,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
-  if(cfg.avatar==='default')assets['/art/hoshi.png']=await embed('/art/hoshi.png');
+  if(cfg.avatar==='default'||Object.values(cfg.layers).some(v=>v.kind==='avatar'&&v.options.avatar==='default')){
+    assets['/art/hoshi.png']=await embed('/art/hoshi.png');
+  }
   for(const id of mediaRefs(cfg))assets['/media/'+id]=await embed('/media/'+id);
   const sheet=cfg.useArt?await embed('/art/seasons.png'):'';
   const styles=css.replaceAll('url(./art/coast.png)','none').replaceAll('url(./art/seasons.png)','url('+sheet+')');

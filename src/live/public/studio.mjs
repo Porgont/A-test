@@ -1,11 +1,12 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
-import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle} from './core.mjs';
+import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
 import {layerName} from './layers.mjs';
 import {cardStudio} from './cardstyle.mjs';
+import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip,shell,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
@@ -80,6 +81,7 @@ function toast(text,error=false){
   e.innerHTML=icon(error?'info':'check',18)+`<span>${esc(text)}</span>`;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,error?4400:2600);
 }
+const voice=voiceControl(toast);
 const report=e=>{
   const msg=e.message||'操作未完成，请重试';
   if(modal.open&&$('#dialogError')){put('#dialogError',msg);$('#dialogError').classList.remove('ok');$('#dialogError').hidden=false}
@@ -196,8 +198,24 @@ function step(back){
   const next=stack.pop();setConfig({...next},{history:false});
 }
 function scenePick(s){if(s!==c.scene){designer?.finish();setConfig({scene:s})}}
+function sourceLayers(kind){
+  return [kind,...Object.keys(c.layers).filter(id=>layerKind(c,id)===kind)]
+    .filter(id=>widgetOn(c,id)&&!isHidden(c,id)&&(kind!=='avatar'||instanceConfig(c,id).avatar==='obs'));
+}
+function showGameMeasures(selected){
+  const games=sourceLayers('game'),id=games.includes(selected)?selected:games[0];
+  const el=$('#gameMeasures');
+  el.dataset.id=id||'';
+  if(!id){
+    const detail=c.scene==='game'?(c.showGame?'游戏画面已隐藏':'游戏画面已移除'):'背景覆盖游戏源';
+    html('#gameMeasures',`${icon('layers',16)}<span>${scenes[c.scene].name}</span><i></i><span>${detail}</span>`);
+    return;
+  }
+  const r=widgetRect(c,id,stage.g)||stage.g.game;
+  html('#gameMeasures',`${icon('scan',17)}<span>${layerName(c,id)}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`);
+}
 function paint(render=false){
-  const g=geometry(c),r=g.game;
+  const g=geometry(c);
   const changeScene=stage.c&&stage.c.scene!==c.scene;
   $('#stage').style.aspectRatio=g.w+'/'+g.h;
   $('#stage').style.setProperty('--ratio',String(g.w/g.h));
@@ -205,9 +223,10 @@ function paint(render=false){
   $('#preview').classList.toggle('vertical-output',g.w/g.h<1.28);
   $('#demo').checked=demo;
   $('#demo').title=demo?'仅在控制台叠加示例画面与空闲时的示例数据，关闭可看正式输出':'正在查看与 OBS/B站直播姬 一致的画面，棋盘格表示透明';
+  if(voice.reader.blocked!==c.blocked)voice.reader.filter(c.blocked);
   stage.set(c,demo);output?.set(c,false);
   // The upload shortcut belongs only to the editor's example view.
-  if(draft&&demo&&g.hasSide&&c.avatar==='obs'&&!Object.keys(c.layers).length&&!Object.keys(c.widgets).length&&!stage.get('.avatar-hint')){
+  if(draft&&demo&&!isHidden(c,'avatar')&&g.hasSide&&c.avatar==='obs'&&!Object.keys(c.layers).length&&!Object.keys(c.widgets).length&&!stage.get('.avatar-hint')){
     const a=g.avatar;
     const hint=document.createElement('button');
     hint.type='button';hint.className='avatar-hint';hint.dataset.act='uploadAvatar';
@@ -229,13 +248,84 @@ function paint(render=false){
     all('.scene-art').forEach((tile,i)=>tile.innerHTML=slotArt(c,['thumbGame','thumbChat','thumbAway','thumbEnd'][i]));
   }
   put('#viewSize',g.w+' × '+g.h);
-  html('#gameMeasures',c.scene==='game'&&c.showGame?`${icon('scan',17)}<span>游戏画面</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`:
-    `${icon('layers',16)}<span>${scenes[c.scene].name}</span><i></i><span>${c.scene==='game'?'游戏画面已移除':'背景覆盖游戏源'}</span>`);
+
   for(const e of all('.scene'))e.setAttribute('aria-pressed',String(e.dataset.val===c.scene));
   for(const e of all('nav button'))e.setAttribute('aria-current',e.dataset.tab===tab?'page':'false');
   $('[data-act="undo"]').disabled=!undo.length;
   $('[data-act="redo"]').disabled=!redo.length;
   if(render)drawControls();else designer?.refresh();
+}
+// The active layer is scoped to this control panel. Outputs only receive
+// actual rendering settings, never transient editor selection.
+const targets={};
+function ownerFor(kind){
+  if(!kind)return '';
+  const id=targets[kind];
+  if(id===kind||id&&widgetOn(c,id)&&layerKind(c,id)===kind)return id;
+  return widgetOn(c,kind)?kind:layerStack(c).find(key=>layerKind(c,key)===kind)||kind;
+}
+function activeKind(){
+  if(tab==='danmu')return {rolling:'rolling',alerts:'alerts',style:'chat',connect:'chat'}[chatSub];
+  if(tab==='media'&&['avatar','gallery'].includes(mediaSub))return mediaSub;
+}
+function controlOwner(el){
+  return el?.closest('#partFields')?.dataset.id||ownerFor(activeKind());
+}
+function focusOptions(id){
+  const view=instanceConfig(c,id);
+  if(!isHidden(c,id))return view;
+  const kind=layerKind(c,id);
+  return {...view,...(kind==='avatar'?{avatar:'none'}:{[kind]:false})};
+}
+function chooseTarget(el,kind){
+  if(!kind)return;
+  const options=layerStack(c).filter(key=>layerKind(c,key)===kind);
+  if(!options.some(id=>id!==kind))return;
+  if(!options.includes(kind))options.unshift(kind);
+  const current=ownerFor(kind);
+  el.querySelector('.panel-body')?.insertAdjacentHTML('afterbegin',`<label class="owner-picker">
+    <span>正在设置</span><div class="select-box"><select aria-label="正在设置的图层" id="layerTarget">
+    ${options.map(id=>`<option value="${id}" ${current===id?'selected':''}>${layerName(c,id)}${!widgetOn(c,id)?' · 未添加':isHidden(c,id)?' · 已隐藏':''}</option>`).join('')}
+    </select>${icon('v',15)}</div></label>`);
+}
+function editOwner(id,patch,opts={}){
+  if(!id||!isInstance(c,id)){
+    if(isHidden(c,id)&&(id==='avatar'&&patch.avatar&&patch.avatar!=='none'||id==='gallery'&&patch.gallery===true)){
+      patch={...patch,...layerFlagPatch(c,id,'hidden',false)};
+    }
+    return setConfig(patch,opts);
+  }
+  const view=instanceConfig(c,id),kind=layerKind(c,id);
+  if(kind==='title'&&scenes[c.scene].field in patch)patch={title:patch[scenes[c.scene].field]};
+  if(kind==='gallery'&&!('galleryEpoch' in patch)&&('galleryItems' in patch||'galleryPause' in patch||'seconds' in patch)){
+    const idx=slideIndex(view,stage.now()),kept=patch.galleryItems?.indexOf(view.galleryItems[idx]);
+    patch.galleryIndex??=kept>=0?kept:idx;patch.galleryEpoch=stage.now();
+  }
+  const hidden=(kind==='gallery'&&patch.gallery===true)||(kind==='avatar'&&patch.avatar&&patch.avatar!=='none');
+  const update=instancePatch(c,id,patch);
+  if(hidden&&isHidden(c,id))Object.assign(update,layerFlagPatch(c,id,'hidden',false));
+  return setConfig(update,{...opts,merge:opts.merge?id+'-'+opts.merge:''});
+}
+function setField(el,key,value,opts){
+  const id=controlOwner(el);
+  if(key==='blocked')return setConfig({[key]:value},opts);
+  if(id&&key==='streamer'&&!value.trim())return;
+  if(id&&['rolling','alerts','gallery','chat'].includes(key)&&widgetOn(c,id)){
+    return setConfig(layerFlagPatch(c,id,'hidden',!value));
+  }
+  editOwner(id,{[key]:value},opts);
+}
+function panelLook(id){
+  const kind=layerKind(c,id),items=c.appearancePresets.map((item,i)=>({item,i})).filter(row=>row.item.kind===kind);
+  const row=({item,i})=>`<div class="look-row"><span class="look-swatch" style="--tint:${item.style.fill||item.values.color||item.values.lyricsStyle?.activeColor||item.style.color||'var(--blue)'}"></span>
+    <strong>${esc(item.name)}</strong>${btn('useLook','check','应用','linklike','应用此预设','data-i="'+i+'" data-item="'+id+'"')}
+    ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}</div>`;
+  dialog('外观预设 · '+layerName(c,id),`<div class="looks-editor">
+    <p class="note">仅保存外观，可在四个场景中用于同类组件。文字、素材、计时进度和位置保持原样。</p>
+    <div class="inline-form"><input type="text" id="lookName" aria-label="新预设名称" maxlength="32" autocomplete="off" placeholder="给这个外观起个名字">
+    ${btn('saveLook','plus','保存','primary','保存当前外观','data-item="'+id+'"')}</div>
+    <div class="look-list">${items.map(row).join('')||'<p class="note">还没有保存过这种组件的外观。</p>'}</div></div>`);
+  modal.dataset.lookScene=c.scene;
 }
 function drawControls(reset=false){
   const el=$('#controls'),top=el.scrollTop,entry=titleFor[tab];
@@ -245,17 +335,21 @@ function drawControls(reset=false){
   el.dataset.page=tab;
   $('#stage').classList.toggle('show-roll-zone',tab==='danmu'&&chatSub==='rolling');
   $('#stage').classList.toggle('show-alert-zone',tab==='danmu'&&chatSub==='alerts');
-  $('#stage').classList.toggle('place-avatar',tab==='media'&&mediaSub==='avatar'&&['default','file'].includes(c.avatar));
+  const kind=activeKind(),id=ownerFor(kind),view=focusOptions(id);
+  $('#stage').dataset.avatarTarget=kind==='avatar'?id:'';
+  $('#stage').classList.toggle('place-avatar',kind==='avatar'&&!isLocked(c,id)&&['default','file'].includes(view.avatar));
   html('#panelTitle',icon(entry[0],21)+entry[1]);
   if(tab==='design')el.innerHTML=designPane(c,designSub);
   if(tab==='danmu'){
-    el.innerHTML=connectPane(c,chatSub,biliMode,bili,conn,alertKind,trialRank);
+    el.innerHTML=connectPane(view,chatSub,biliMode,bili,conn,alertKind,trialRank,chatSub==='speech'?voice.markup(!!draft):'');
+    if(chatSub==='speech')voice.refresh();
     if($('#room')&&roomDrafts[biliMode]!=null)$('#room').value=roomDrafts[biliMode];
     if($('#history'))$('#history').checked=replayRecent;
     if($('#roomPage'))$('#roomPage').checked=useRoomPage;
   }
   if(tab==='music')el.innerHTML=musicPane(c,musicSub,platform,music,conn);
-  if(tab==='media')el.innerHTML=mediaPane(c,mediaSub,geometry(c),conn.portrait);
+  if(tab==='media')el.innerHTML=mediaPane(view,mediaSub,geometry(view),conn.portrait);
+  chooseTarget(el,kind);
   el.scrollTop=reset?0:top;
   if(tab==='music')showTrack();
   if(tab==='danmu')showConnection();
@@ -347,6 +441,9 @@ function onEvent(k,v){
       serverConfig=v.config;version=v.version;reconcile();
     }
   }
+  if(k==='snapshot')voice.reader.receive(v.messages||[],true);
+  if(k==='messages')voice.reader.receive(v);
+  if(k==='bili'&&bili&&(bili.mode!==v.mode||bili.room!==v.room))voice.reader.clear();
   stage.receive(k,v);output?.receive(k,v);
   if(k==='bili'){bili=v;showConnection()}
   if(k==='music'){music=v;showTrack()}
@@ -404,13 +501,14 @@ async function boot(){
       tab='design';designSub='parts';paint();drawControls(true);
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
-    });
+    },showGameMeasures);
     enablePlacement();
+    voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
     paint(true);
     const onConnection=on=>{
       const rejoining=on&&!connected;
-      connected=on;status();if(rejoining&&Object.keys(pending).length)sync();
+      connected=on;if(!on)voice.reader.clear();status();if(rejoining&&Object.keys(pending).length)sync();
       if(!on)setTimeout(async()=>{
         if(connected||onlineStream.readyState===2&&$('#studio').hidden)return;
         try{conn=await api('connections');if(onlineStream.readyState===2)location.reload()}catch(e){if(e.status===401)pair()}
@@ -485,14 +583,16 @@ function consoleOptions(){
       <p>关闭浏览器不会停止直播。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 const outputModes=[
-  ['full','完整画面','monitor',null],['rolling','滚动弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],
+  ['full','完整画面','monitor',null],['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],
   ['alerts','互动提醒','gift',['alerts']],['music','音乐与歌词','note',['music','lyrics']],['time','时钟与倒计时','timer',['clock','countdown']],
   ['custom','自选组件','layers',[]]
 ];
 function outputSelected(){
   const preset=outputModes.find(([key])=>key===modal.dataset.output);
-  const ids=preset?.[0]==='custom'?all('#outputChecks input:checked').map(el=>el.value):preset?.[3];
-  return ids;
+  if(preset?.[0]==='custom')return all('#outputChecks input:checked').map(el=>el.value);
+  const ids=preset?.[3];
+  if(!ids)return null;
+  return [...new Set([...ids,...Object.keys(c.layers).filter(id=>isInstance(c,id)&&ids.includes(layerKind(c,id)))])];
 }
 function refreshOutput(key){
   modal.dataset.output=key;
@@ -501,27 +601,31 @@ function refreshOutput(key){
   const ids=outputSelected();
   const ok=ids===null||ids?.length;
   for(const b of all('[data-act="viewPart"],[data-act="copyPart"]'))b.disabled=!ok;
-  const active=layerStack(c).filter(id=>!ids||ids.includes(id)||(ids.includes('countdown')&&c.layers[id]?.kind==='countdown'));
+  const active=layerStack(c).filter(id=>!isHidden(c,id)&&(!ids||ids.includes(id)||(ids.includes('countdown')&&c.layers[id]?.kind==='countdown')));
   const note=$('#partNote');
   note.classList.toggle('inactive',!!ids&&!active.length);
   note.textContent=!ok?'勾选一个或多个组件来组合画面。':!ids?'沿用原来的链接，显示当前场景的完整画面。':
     !active.length?'当前场景没有启用所选组件。链接可提前使用，启用前画面为透明。':
-    '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','alerts'].includes(id))?'。等待新消息时此区域为空。':'');
+    '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','alerts'].includes(layerKind(c,id)))?'。等待新消息时此区域为空。':'');
   $('#dialogError').hidden=true;
 }
-function outputDialog(mode='full'){
+function outputDialog(mode='full',owner=''){
   const {w,h}=geometry(c);
-  const custom=layerStack(c,true).filter(id=>id!=='game'&&!(id==='avatar'&&c.avatar==='obs'));
+  const custom=layerStack(c,true).filter(id=>!(layerKind(c,id)==='avatar'&&instanceConfig(c,id).avatar==='obs'));
   dialog('分离输出',`<div class="part-header"><b>${scenes[c.scene].name}</b><span class="mono">${w} × ${h}</span></div>
     <div class="output-modes">${outputModes.map(([id,name,glyph])=>`<button class="output-mode" type="button" data-act="outputMode" data-tab="${id}">${icon(glyph,20)}<span>${name}</span></button>`).join('')}</div>
-    <div id="outputChecks" hidden>${custom.map(id=>`<label><input type="checkbox" value="${id}"><span>${esc(layerName(c,id))}${widgetOn(c,id)?'':' · 已关闭'}</span></label>`).join('')}</div>
+    <div id="outputChecks" hidden>${custom.map(id=>`<label><input type="checkbox" value="${id}"><span>${esc(layerName(c,id))}${isHidden(c,id)?' · 已隐藏':widgetOn(c,id)?'':' · 未添加'}</span></label>`).join('')}</div>
     <p id="partNote" role="status"></p>
     ${!draft&&conn.lanUrl?'<label class="checkline"><input type="checkbox" id="partLan">用于同一局域网的另一台电脑</label>':''}
     <div class="part-actions">${btn('viewPart','pop',draft?'预览所选画面':'预览','secondary')}
     ${draft?btn('obs','download','下载本地版','primary'):btn('copyPart','copy','复制所选链接','primary')}</div>
     ${tip(draft?'网页版只预览，不提供直播链接。可到「弹幕连接」发送测试弹幕。试播提醒只在编辑器显示。':'复制后，在 OBS 或 B站直播姬里为每个链接添加一个网页来源。宽高都用上面的尺寸，位置设为左上角。链接请勿公开。')}
-    <p class="note">切换场景时会跟随该场景的位置和开关。自定义图层按类型和编号匹配。相同组件请只添加一次，避免画面和声音重复。</p>
+    <p class="note">分类按钮会选中现有的同类图层。只想输出其中一份？点「自选组件」勾选对应编号。切换场景后按类型和编号匹配，请避免在多个来源里重复勾选同一层。</p>
     ${btn('obs','help','查看 OBS/B站直播姬 接入指南','linklike')}`,'wide output-dialog');
+  if(owner&&custom.includes(owner)&&custom.some(id=>id!==owner&&layerKind(c,id)===mode&&widgetOn(c,id))){
+    for(const el of all('#outputChecks input'))el.checked=el.value===owner;
+    return refreshOutput('custom');
+  }
   refreshOutput(outputModes.some(v=>v[0]===mode)?mode:'full');
 }
 function chooseSceneLayout(){
@@ -567,19 +671,20 @@ function browserGuide(upgrade=false){
 async function guide(){
   if(draft)return browserGuide();
   conn=await api('connections');
-  const g=geometry(c),a=g.avatar;
+  const g=geometry(c),games=sourceLayers('game'),avatars=sourceLayers('avatar');
   dialog('接入 OBS/B站直播姬',`
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
       ${btn('outputs','layers','只需要弹幕、提醒或歌词？选择分离输出','linklike')}
-      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台不会中断直播，直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
+      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
-      <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}${c.showGame?params('游戏画面',g.game):''}
-      ${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?params('外部形象',a):''}</div>
-      <p>${(g.hasSide||c.widgets.avatar)&&c.avatar==='obs'?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
-      <p>${!c.showGame?'请在游戏直播场景的「组件」中添加游戏画面。':c.scene!=='game'?'当前场景遮住了游戏，切回「游戏直播」即可显示。':'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'}</p>
+      <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}
+      ${games.map(id=>params(layerName(c,id),widgetRect(c,id,g)||g.game)).join('')}
+      ${avatars.map(id=>params(layerName(c,id).replace('虚拟形象','外部形象'),widgetRect(c,id,g)||g.avatar)).join('')}</div>
+      <p>${avatars.length?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
+      <p>${games.length?'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'+(games.length>1?'按上面的编号分别放好游戏源。选中对应窗口，可在预览下方复制位置和大小。':''):'当前场景没有可见的游戏窗口。需要时，在「场景编辑 → 组件」中显示或添加「游戏画面」。'}</p>
       <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
     ${consoleOptions()}
     ${conn.local||conn.publicMode?`<details class="guide-extra"><summary>${conn.publicMode?'直播电脑':'连接自建服务（可选）'}</summary><p class="device-state" data-device></p>${btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full')}</details>`:''}
@@ -649,7 +754,7 @@ function relayDialog(start=false){
       <p>只有「历史」增加，说明导入了旧消息。请保持直播间和本地版开启。刷新或更换房间后，重新点「转发此房间」。</p>`)}
     <details class="guide-extra"><summary>找不到直播间或一直是 0 条？</summary>
       <p>检查直播间和扩展是否在同一浏览器的同一用户窗口里。展开聊天列表，必要时在 B 站网页登录。若填了限定房间号，先清空，再复制新转发码并重试。</p>
-      <p>如果计数增加但画面里没有弹幕，请检查「显示直播弹幕」开关和过滤关键词。</p>
+      <p>如果计数增加但画面里没有弹幕，请检查「显示弹幕列表」开关、对应图层的眼睛图标和过滤关键词。</p>
     </details>
     <p class="note">结束时，在扩展点「停止转发」，回到本地版点「断开」。扩展只转发所选直播间的消息及聊天列表中可见的身份信息。</p>`;
   dialog('网页转发',tabs+(start?forward:install),'wide start-guide relay-guide');
@@ -696,8 +801,9 @@ async function uploadFiles(id,files){
   if(id==='selectLrc')editLyrics(await decodeFile(files[0]));
   else if(id==='selectConfig')return restore(files[0],api,confirmAction,setConfig);
   else if(id==='selectAvatar'){
+    const owner=tab==='media'?ownerFor('avatar'):'avatar';
     const avatarFile=await upload(files[0],api);
-    setConfig({avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
+    editOwner(owner,{avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
   }else if(id==='selectLayer'){
     const existing=replaceLayer;replaceLayer='';
     let aspect=1;
@@ -714,29 +820,30 @@ async function uploadFiles(id,files){
     const file=await upload(files[0],api);
     setConfig({...(slot==='frame'?{frameMode:'auto'}:{}),imageSlots:{...c.imageSlots,[slot]:file},imageCrops:{...c.imageCrops,[slot]:clip}});
   }else if(id==='selectImages'){
+    const owner=ownerFor('gallery'),view=instanceConfig(c,owner);
     const at=replacement;
-    if(at<0&&files.length+c.galleryItems.length>24)throw Error('图集最多 24 张，请先移除部分图片');
+    if(at<0&&files.length+view.galleryItems.length>24)throw Error('图集最多 24 张，请先移除部分图片');
     const clips=[];
     for(const [i,file] of files.entries()){
-      const clip=await cropImage(c,file,'gallery','裁剪图集图片'+(files.length>1?` · ${i+1} / ${files.length}`:''));
+      const clip=await cropImage(view,file,'gallery','裁剪图集图片'+(files.length>1?` · ${i+1} / ${files.length}`:''));
       if(!clip)return;
       clips.push(clip);
     }
     const ids=[];
     for(const file of files)ids.push(await upload(file,api));
-    const next=[...c.galleryItems],crops={...c.imageCrops};
+    const next=[...view.galleryItems],crops={...view.imageCrops};
     for(const [i,media] of ids.entries()){
       crops[media]=clips[i];
       if(at>=0)next[at]=media;
       else if(!next.includes(media))next.push(media);
     }
-    setConfig({galleryItems:next,imageCrops:crops,gallery:true,fit:'cover',galleryIndex:next.indexOf(ids[0])});
+    editOwner(owner,{galleryItems:next,imageCrops:crops,gallery:true,fit:'cover',galleryIndex:next.indexOf(ids[0])});
   }
 }
 function moveImage(a,b){
-  const list=[...c.galleryItems];
+  const owner=ownerFor('gallery'),list=[...instanceConfig(c,owner).galleryItems];
   if(a===b||a<0||b<0||a>=list.length||b>=list.length)return;
-  list.splice(b,0,list.splice(a,1)[0]);setConfig({galleryItems:list});
+  list.splice(b,0,list.splice(a,1)[0]);editOwner(owner,{galleryItems:list});
 }
 function rangeFill(el){el.style.setProperty('--fill',((el.value-el.min)/(el.max-el.min))*100+'%')}
 function readSetting(el){
@@ -768,16 +875,42 @@ async function buttonAction(b){
       toast('已应用'+({right:'右侧栏',left:'左侧栏',solo:'纯画面'})[chosen]+'预设');return;
     }
     if(key==='skin')return setConfig({skin:chosen,accent:''});
-    if(key==='avatar')return setConfig({avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
-    return setConfig({[key]:chosen});
+    if(key==='avatar')return editOwner(controlOwner(b),{avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
+    return editOwner(controlOwner(b),{[key]:chosen});
   }
   switch(act){
+    case 'showLibrary':{
+      const library=$('#layerLibrary');if(!library)return;
+      library.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+      library.querySelector('button')?.focus({preventScroll:true});return;
+    }
+    case 'smartArrange':{
+      const n=designer.action(act);
+      toast(n?'已移动 '+n+' 个图层，可撤销':'当前图层无需移动或没有更多空位');return;
+    }
+    case 'alignWidget':return designer.action(act,b.dataset.edge);
+    case 'hideWidget':case 'lockWidget':case 'copyWidget':return designer.action(act,b.dataset.item);
+    case 'lookManager':return panelLook(b.dataset.item);
+    case 'saveLook':case 'useLook':case 'deleteLook':{
+      const id=b.dataset.item;
+      if(modal.dataset.lookScene!==c.scene||!widgetOn(c,id))throw Error('图层已切换，请重新选择组件。');
+      if(act==='saveLook'){
+        setConfig(saveLook(c,id,val('lookName')));panelLook(id);toast('已保存外观预设');return;
+      }
+      const look=c.appearancePresets[i];
+      if(!look||look.kind!==layerKind(c,id))throw Error('这个预设已移除');
+      if(act==='deleteLook')return confirmAction('删除外观预设？','将删除「'+look.name+'」。已使用这个外观的组件不受影响。','删除',()=>{
+        setConfig({appearancePresets:c.appearancePresets.filter(v=>v.kind!==look.kind||v.name!==look.name)});
+        toast('已删除预设，可撤销');
+      });
+      setConfig(useLook(c,id,i));modal.close();toast('已应用「'+look.name+'」');return;
+    }
     case 'cardStyle':{
-      const scene=c.scene;
-      return cardStudio(c,alertKind,trialRank,dialog,(styles,kind,rank)=>{
-        if(scene!==c.scene)throw Error('场景已切换，请重新打开卡片外观。');
-        alertKind=kind;trialRank=rank;setConfig({alertStyles:styles});drawControls();
-        toast('已保存「'+scenes[scene].name+'」的提醒外观');
+      const scene=c.scene,id=controlOwner(b)||'alerts';
+      return cardStudio(instanceConfig(c,id),alertKind,trialRank,dialog,(styles,kind,rank)=>{
+        if(scene!==c.scene||layerKind(c,id)!=='alerts')throw Error('场景已切换，请重新打开卡片外观。');
+        alertKind=kind;trialRank=rank;editOwner(id,{alertStyles:styles});drawControls();
+        toast('已保存「'+layerName(c,id)+'」的卡片外观');
       });
     }
     case 'clearFX':{
@@ -786,7 +919,7 @@ async function buttonAction(b){
       else drawControls();
       return;
     }
-    case 'outputs':return outputDialog(next);
+    case 'outputs':return outputDialog(next,next&&next===activeKind()?ownerFor(next):'');
     case 'outputMode':return refreshOutput(next);
     case 'copyPart':{
       const ids=outputSelected(),base=$('#partLan')?.checked?conn.lanUrl:conn.url;
@@ -808,16 +941,20 @@ async function buttonAction(b){
     }
     case 'alertKind':alertKind=next;drawControls();return;
     case 'trialRank':trialRank=Number(next);drawControls();return;
-    case 'previewAlert':stage.effects.preview(alertKind,trialRank);return;
-    case 'previewRoll':stage.effects.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
+    case 'previewAlert':stage.effectsFor(ownerFor('alerts'))?.preview(alertKind,trialRank);return;
+    case 'previewRoll':stage.effectsFor(ownerFor('rolling'))?.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
     case 'rollPreset':case 'rollReset':{
-      const widgets={...c.widgets};delete widgets.rolling;
+      const id=ownerFor('rolling'),widgets={...c.widgets};
+      if(!isLocked(c,id))delete widgets[id];
       designer.finish();
-      setConfig({...rollPresets[next],rolling:true,widgets});return;
+      setConfig({...instancePatch(c,id,{...rollPresets[next],rolling:true}),widgets,...layerFlagPatch(c,id,'hidden',false)});return;
     }
-    case 'placeEffect':
-      designer.finish();designSub='parts';navigate('design');designer.action('pickWidget',next);return;
-    case 'effectSettings':chatSub=next;navigate('danmu');return;
+    case 'placeEffect':{
+      const id=ownerFor(next);
+      designer.finish();designSub='parts';navigate('design');designer.action('pickWidget',id);return;
+    }
+    case 'effectSettings':
+      targets[next==='style'?'chat':next]=designer.selected;chatSub=next;navigate('danmu');return;
     case 'addLayer':
       if(b.dataset.item!=='image')return designer.add(b.dataset.item);
       replaceLayer='';return selectFile('selectLayer');
@@ -832,11 +969,11 @@ async function buttonAction(b){
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':
       return designer.action(act,b.dataset.item);
     case 'toggleTimer':{
-      const now=stage.now();
-      return setConfig(c.timerStart?{timerHeld:c.timerHeld+Math.max(0,now-c.timerStart)/1000,timerStart:0}:
+      const now=stage.now(),id=controlOwner(b),clock=instanceConfig(c,id);
+      return editOwner(id,clock.timerStart?{timerHeld:clock.timerHeld+Math.max(0,now-clock.timerStart)/1000,timerStart:0}:
         {timerStart:now,clock:true});
     }
-    case 'zeroTimer':return setConfig({timerHeld:0,timerStart:0});
+    case 'zeroTimer':return editOwner(controlOwner(b),{timerHeld:0,timerStart:0});
     case 'reload':return location.reload();
     case 'nav':
       searchId++;
@@ -865,7 +1002,7 @@ async function buttonAction(b){
     case 'platform':{
       const q=val('query');platform=next;searchId++;drawControls();if($('#query'))$('#query').value=q;return;
     }
-    case 'gotoMedia':return navigate('media');
+    case 'gotoMedia':if(next){mediaSub=next;targets[next]=designer.selected}return navigate('media');
     case 'toPreview':return $('#preview').scrollIntoView({behavior:'smooth',block:'start'});
     case 'undo':return step(true);
     case 'redo':return step(false);
@@ -906,7 +1043,7 @@ async function buttonAction(b){
     }
     case 'copyLan':return copy(conn.lan+'/','已复制局域网地址');
     case 'copyRect':{
-      const {x,y,w,h}=geometry(c).game;
+      const {x,y,w,h}=widgetRect(c,$('#gameMeasures').dataset.id,stage.g)||stage.g.game;
       return copy(`X ${x}   Y ${y}   ${w} × ${h}`,'已复制游戏源位置和尺寸');
     }
     case 'obs':case 'help':return guide();
@@ -937,7 +1074,7 @@ async function buttonAction(b){
       }finally{b.disabled=false}
       return;
     }
-    case 'disconnect':return api('bili',{mode:'idle'});
+    case 'disconnect':voice.reader.clear();return api('bili',{mode:'idle'});
     case 'sendTest':await api('chat/send',{text:val('testText'),user:c.streamer||'主播'});$('#testText').value='';toast(draft?'已发送到预览':'已发送到出画页');return;
     case 'clearChat':await api('chat/clear',{});toast(demo&&bili.mode==='idle'?'已清屏。控制台示例可用预览开关关闭':'已清空弹幕');return;
     case 'autoMusic':await api('music/auto',{mode:platform,lookup:$('#lookup').checked});return;
@@ -967,15 +1104,19 @@ async function buttonAction(b){
       put('#offsetValue',c.offset.toFixed(1)+' s');return;
     }
     case 'uploadAvatar':return selectFile('selectAvatar');
-    case 'useFile':return setConfig({avatar:'file',dx:0,dy:0,zoom:100});
-    case 'centerAvatar':return setConfig({zoom:100,dx:0,dy:0,mirrored:false});
-    case 'hideAvatar':return setConfig({avatar:c.avatar==='none'?(c.avatarFile?'file':'default'):'none'});
+    case 'useFile':return editOwner(ownerFor('avatar'),{avatar:'file',dx:0,dy:0,zoom:100});
+    case 'centerAvatar':return editOwner(ownerFor('avatar'),{zoom:100,dx:0,dy:0,mirrored:false});
+    case 'hideAvatar':{
+      const id=ownerFor('avatar');
+      if(widgetOn(c,id))return designer.action('hideWidget',id);
+      return setConfig({avatar:c.avatarFile?'file':defaults.avatar});
+    }
     case 'uploadImages':replacement=-1;$('#selectImages').multiple=true;return selectFile('selectImages');
     case 'replaceGallery':replacement=i;$('#selectImages').multiple=false;return selectFile('selectImages');
     case 'cropGallery':{
-      const item=c.galleryItems[i];
-      const clip=await cropImage(c,item,'gallery','调整图集裁剪',c.imageCrops[item]);
-      if(clip)setConfig({imageCrops:{...c.imageCrops,[item]:clip},galleryIndex:i,galleryEpoch:stage.now(),fit:'cover',gallery:true});
+      const owner=ownerFor('gallery'),view=instanceConfig(c,owner),item=view.galleryItems[i];
+      const clip=await cropImage(view,item,'gallery','调整图集裁剪',view.imageCrops[item]);
+      if(clip)editOwner(owner,{imageCrops:{...view.imageCrops,[item]:clip},galleryIndex:i,galleryEpoch:stage.now(),fit:'cover',gallery:true});
       return;
     }
     case 'coverPanel':mediaSub='images';return navigate('media');
@@ -991,13 +1132,17 @@ async function buttonAction(b){
       delete imageSlots[slot];delete imageCrops[slot];
       return setConfig({imageSlots,imageCrops});
     }
-    case 'showImage':return setConfig({galleryIndex:i,galleryEpoch:stage.now(),gallery:true});
+    case 'showImage':return editOwner(ownerFor('gallery'),{galleryIndex:i,galleryEpoch:stage.now(),gallery:true});
     case 'uploadScene':return selectFile('selectScene');
     case 'resetBg':return setConfig({customBg:''});
     case 'previousImage':return moveImage(i,i-1);
     case 'nextImage':return moveImage(i,i+1);
-    case 'removeImage':return setConfig({galleryItems:c.galleryItems.filter((_,j)=>i!==j)});
-    case 'resetGallery':return setConfig({galleryItems:defaults.galleryItems,galleryIndex:0,galleryPause:false,gallery:true});
+    case 'removeImage':{
+      const id=ownerFor('gallery'),items=instanceConfig(c,id).galleryItems;
+      if(items.length===1&&isInstance(c,id))throw Error('请先添加另一张图片，或在组件中移除此图集。');
+      return editOwner(id,{galleryItems:items.filter((_,j)=>i!==j)});
+    }
+    case 'resetGallery':return editOwner(ownerFor('gallery'),{galleryItems:defaults.galleryItems,galleryIndex:0,galleryPause:false,gallery:true});
     default:return;
   }
   drawControls(true);
@@ -1025,7 +1170,7 @@ document.addEventListener('input',e=>{
     rangeFill(el);put('#'+k+'-val',el.value+el.dataset.unit);
   }
   if(el.type==='color')put('.color-pick code',el.value.toUpperCase());
-  setConfig({[k]:readSetting(el)},{render:false,merge:k});
+  setField(el,k,readSetting(el),{render:false,merge:k});
 });
 document.addEventListener('compositionend',e=>{
   if(e.target.dataset.setting)e.target.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1033,11 +1178,13 @@ document.addEventListener('compositionend',e=>{
 document.addEventListener('change',e=>{
   const el=e.target,k=el.dataset.setting;
   if(el.closest('#outputChecks'))return refreshOutput('custom');
+  if(el.id==='layerTarget'){targets[activeKind()]=el.value;drawControls();return}
   if(el.dataset.eventOption){
     const field=el.dataset.eventOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
-    if(el.type==='number'&&!el.value){el.value=c.alertOptions[alertKind][field];return}
-    setConfig({alertOptions:{...c.alertOptions,[alertKind]:{...c.alertOptions[alertKind],[field]:value}}});
-    if(el.type==='number')el.value=c.alertOptions[alertKind][field];
+    const id=ownerFor('alerts'),options=instanceConfig(c,id).alertOptions;
+    if(el.type==='number'&&!el.value){el.value=options[alertKind][field];return}
+    editOwner(id,{alertOptions:{...options,[alertKind]:{...options[alertKind],[field]:value}}});
+    if(el.type==='number')el.value=instanceConfig(c,id).alertOptions[alertKind][field];
     return;
   }
   if(el.type==='file')return uploadFiles(el.id,[...el.files]).catch(report);
@@ -1046,17 +1193,24 @@ document.addEventListener('change',e=>{
   }
   if(el.id==='progress')return timing('seek',Number(el.value)).catch(report);
   if(k){
-    if(el.type==='number'&&!el.value){el.value=c[k];return}
+    const owner=controlOwner(el),view=instanceConfig(c,owner);
+    if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
     const rebuild=el.matches('select,[type="number"]')||['rolling','alerts','rollSafe'].includes(k);
-    setConfig({[k]:readSetting(el)},{render:rebuild,merge:rebuild?'':k});
-    if(el.type==='number')el.value=c[k];
+    setField(el,k,readSetting(el),{render:rebuild,merge:rebuild?'':k});
+    if(el.type==='number')el.value=instanceConfig(c,owner)[k];
     if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();
     if(k==='avatar'||k==='gameRatio'||k==='canvas'||k==='useArt')drawControls();
   }
 });
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||modal.open||$('#cropbox').open||!c)return;
-  if(designer?.key(e)){e.preventDefault();return}
+  if(e.isComposing||$('#cropbox').open||!c)return;
+  if(modal.open){
+    if(e.key==='Enter'&&e.target.id==='lookName'){e.preventDefault();$('#modal [data-act=saveLook]')?.click()}
+    return;
+  }
+  try{
+    if(designer?.key(e)){e.preventDefault();return}
+  }catch(err){e.preventDefault();report(err);return}
   if(e.key==='Escape'&&$('#preview').classList.contains('expanded')){expand();return}
   if(e.target.matches('input,textarea,select,[contenteditable]')){
     const act={query:'search',testText:'sendTest',room:'connect',calibrate:'calibrate'}[e.target.id];
@@ -1091,12 +1245,12 @@ function enablePlacement(){
   host.addEventListener('pointerdown',e=>{
     if(designer?.editing||!host.classList.contains('place-avatar')||e.button!==0||!e.isPrimary)return;
     const actor=e.target.closest('.actor:not(.obs-hint)');
-    if(!actor)return;
+    if(!actor||actor.dataset.widget!==host.dataset.avatarTarget)return;
     const photo=actor.querySelector('.avatar-photo');
     if(!photo)return;
     const {width,height}=actor.getBoundingClientRect();
-    const g=geometry(c);
-    drag={photo,x:e.clientX,y:e.clientY,w:width,h:height,aw:g.avatar.w,ah:g.avatar.h,ix:c.dx,iy:c.dy,dx:c.dx,dy:c.dy};
+    const id=actor.dataset.widget,view=instanceConfig(c,id),g=geometry(view);
+    drag={id,photo,x:e.clientX,y:e.clientY,w:width,h:height,aw:g.avatar.w,ah:g.avatar.h,ix:view.dx,iy:view.dy,dx:view.dx,dy:view.dy};
     host.setPointerCapture(e.pointerId);
     host.classList.add('moving');
   });
@@ -1117,11 +1271,11 @@ function enablePlacement(){
     if(host.hasPointerCapture(e.pointerId))host.releasePointerCapture(e.pointerId);
     host.classList.remove('moving');
     previous.photo.style.translate='';
-    if(e.type==='pointerup'&&previous.photo.isConnected)setConfig({dx:previous.dx,dy:previous.dy});
+    if(e.type==='pointerup'&&previous.photo.isConnected)editOwner(previous.id,{dx:previous.dx,dy:previous.dy});
     else drawControls();
   };
   for(const type of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(type,release);
   host.addEventListener('dblclick',e=>{
-    if(!designer?.editing&&host.classList.contains('place-avatar')&&(e.target.closest('.actor')||e.target===host))setConfig({dx:0,dy:0});
+    if(!designer?.editing&&host.classList.contains('place-avatar')&&(e.target.closest('.actor')||e.target===host))editOwner(ownerFor('avatar'),{dx:0,dy:0});
   });
 }

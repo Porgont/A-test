@@ -1,4 +1,4 @@
-import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur,cardFonts,skins,defaultWidgetStyle,widgetLooks} from './core.mjs';
+import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur,cardFonts,skins,defaultWidgetStyle,widgetLooks,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
 const grip=icon('grip',18);
@@ -8,6 +8,7 @@ export function layerName(c,id){
 }
 export function layerInfo(c,id){
   const v=c.layers[id];
+  if(isInstance(c,id))return v.kind==='avatar'&&v.options.avatar==='obs'?'外部占位':'独立图层';
   if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
   if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
   if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
@@ -17,28 +18,38 @@ export function layerInfo(c,id){
   return v.lock?'等比缩放':'自由缩放';
 }
 export function layerRows(c){
-  const active=layerStack(c),items=[...Object.keys(layerTypes),...Object.keys(widgetTypes).filter(id=>!widgetOn(c,id)&&(id!=='game'||c.scene==='game'))];
+  const active=layerStack(c),items=[...Object.keys(layerTypes),...Object.keys(widgetTypes)];
   const list=active.map(id=>{
-    const name=layerName(c,id),v=c.layers[id];
+    const name=layerName(c,id),v=c.layers[id],hidden=isHidden(c,id),locked=isLocked(c,id);
     const preview=v?.kind==='image'?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:icon(widgetInfo(c,id).icon,19);
-    return `<div class="part-card in-use" data-card="${id}" role="listitem">
-      <button type="button" class="choose-part" data-act="pickWidget" data-item="${id}" aria-label="选择${name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="长按移动，也可以按 Alt 和上下方向键">
+    const hint=[hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
+    const action=(act,ic,txt,attrs='')=>`<button type="button" class="btn tool" data-act="${act}" data-item="${id}" title="${txt}" aria-label="${txt}${name}" ${attrs}>${icon(ic,16)}</button>`;
+    return `<div class="part-card in-use" data-card="${id}" role="listitem" data-locked="${locked}" data-hidden="${hidden}">
+      <button type="button" class="choose-part" data-act="pickWidget" data-item="${id}" aria-label="选择${name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${locked?'已锁定位置和顺序':name+' · 长按拖动调整顺序'}">
         <span class="sort-grip">${grip}</span><span class="layer-icon">${preview}</span>
-        <b>${name}</b><small>${esc(layerInfo(c,id))}</small>
+        <span class="part-caption"><b>${name}</b><small>${esc(hint)}</small></span>
       </button>
-      <button class="btn tool" type="button" data-act="toggleWidget" data-item="${id}" title="移除${name}" aria-label="移除${name}">${icon(v?'trash':'minus',17)}</button>
+      ${action('hideWidget',hidden?'eyeOff':'eye',hidden?'显示':'隐藏','aria-pressed="'+hidden+'"')}
+      ${action('lockWidget',locked?'lock':'unlock',locked?'解锁':'锁定','aria-pressed="'+locked+'"')}
+      ${action('copyWidget','copy','复制')}
+      ${action('toggleWidget','trash','移除',locked?'disabled':'')}
     </div>`;
   }).join('');
-  return `<div class="parts-heading"><b>图层顺序 <small>${active.length}</small></b><button type="button" class="btn linklike" data-act="resetWidgets">${icon('undo',16)}恢复自动布局</button></div>
-    <p class="note part-tip">越靠上，显示越靠前。长按整行上下拖动，点图层调整位置和样式。</p>
-    <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">画面中还没有组件，在下面选择一个添加。</p>'}</div>
+  return `<div class="parts-heading layer-head"><b>当前图层 <small>${active.length}</small></b>
+    <button class="btn linklike" type="button" data-act="smartArrange" title="移动未锁定的浮动组件，尽量避免重叠">${icon('scan',16)}智能排列</button>
+    <button class="btn linklike" type="button" data-act="showLibrary">${icon('plus',16)}组件库</button></div>
+    <p class="note part-tip">长按调整前后顺序。锁定后可改外观，位置和大小保持不变。</p>
+    <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请从组件库添加一个组件。</p>'}</div>
     <div id="partFields" hidden></div>
-    <div class="component-library">
-      <div class="parts-heading"><b>添加组件</b><small>点击添加到画面</small></div>
+    <div class="parts-heading layer-prefs"><label class="layer-check" title="拖动时按住 Alt 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
+      <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
+    <div class="component-library" id="layerLibrary">
+      <div class="parts-heading"><b>组件库</b><small>点击添加，可重复使用</small></div>
       ${items.map(id=>{
         const v=layerTypes[id],type=v||widgetTypes[id];
-        return `<button type="button" class="add-layer" data-act="${v?'addLayer':'toggleWidget'}" data-item="${id}" aria-label="添加${type.label}">
-          <span class="layer-icon">${icon(type.icon,19)}</span><span><b>${type.label}</b><small>${v?v.hint:id==='rolling'?'从右向左滚动，可避开指定区域':id==='alerts'?'礼物、上舰、醒目留言和关注':id==='lyrics'?'同步高亮滚动歌词，默认无底':'重新加入画面'}</small></span>${icon('plus',18)}
+        const count=active.filter(key=>layerKind(c,key)===id).length;
+        return `<button type="button" class="add-layer" data-act="addLayer" data-item="${id}" aria-label="添加${type.label}" title="${v?.hint||'加入一个独立的'+type.label}">
+          <span class="layer-icon">${icon(type.icon,18)}</span><b>${type.label}</b>${count?`<small>×${count}</small>`:''}${icon('plus',15)}
         </button>`;
       }).join('')}
     </div>`;
@@ -50,8 +61,8 @@ function slider(prop,label,v,low,high,unit=' px'){
   return `<label class="layer-slide">${label}<input type="range" min="${low}" max="${high}" value="${v[prop]}" data-layer-prop="${prop}" data-unit="${unit}"
     style="--fill:${(v[prop]-low)*100/(high-low)}%" aria-label="${label}"><output>${v[prop]}${unit}</output></label>`;
 }
-function check(prop,label,v){
-  return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''}>${label}</label>`;
+function check(prop,label,v,disabled=false){
+  return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''} ${disabled?'disabled':''}>${label}</label>`;
 }
 const wsMeta={
   chat:{words:true,surface:true,fs:c=>c.chatSize,lh:1.4,ls:0,gap:8,cLabel:'正文色',sLabel:'昵称/标色'},
@@ -155,13 +166,19 @@ function detail(v,id,now,c,styleTab){
     ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+widgetStylePanel(c,id,styleTab);
   if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
     <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`+widgetStylePanel(c,id,styleTab);
+  if(id==='title'||id==='nameTag'){
+    const field=id==='title'?scenes[c.scene].field:'streamer';
+    return `<label class="ws-input"><span>${id==='title'?'标题文字':'名牌文字'}</span><input type="text" maxlength="${id==='title'?80:32}" data-setting="${field}" value="${esc(c[field])}"></label>`+widgetStylePanel(c,id,styleTab);
+  }
+  if(id==='gallery')return '<button type="button" class="btn secondary full" data-act="gotoMedia" data-tab="gallery">'+icon('images',16)+'编辑此图集</button>'+widgetStylePanel(c,id,styleTab);
+  if(id==='chat')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="style">'+icon('chat',16)+'弹幕显示设置</button>'+widgetStylePanel(c,id,styleTab);
   if(id==='avatar'){
-    const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）'],['none','隐藏形象']];
+    const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）']];
     return `<label class="ws-select"><span>形象来源</span><div class="select-box"><select data-setting="avatar" aria-label="虚拟形象">${opts.map(([k,name])=>`<option value="${k}" ${c.avatar===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>
-      <button type="button" class="btn secondary full" data-act="gotoMedia">${icon('images',16)}<span>调整形象缩放与位置</span></button>`;
+      <button type="button" class="btn secondary full" data-act="gotoMedia" data-tab="avatar">${icon('images',16)}<span>上传形象或调整缩放</span></button>`;
   }
   if(!v)return widgetStylePanel(c,id,styleTab);
-  if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v)}<button type="button" class="btn linklike" data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
+  if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v,isLocked(c,id))}<button type="button" class="btn linklike" ${isLocked(c,id)?'disabled':''} data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     ${slider('opacity','不透明度',v,0,100,'%')}<p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;
   if(v.kind==='glass')return `${color('color','填充颜色',v)}${slider('opacity','不透明度',v,0,100,'%')}${slider('blur','高斯模糊',v,0,80)}
     <p class="note">可模糊下方的网页图片、文字和组件。直播软件里单独添加的游戏画面不受影响。</p>`;
@@ -191,16 +208,31 @@ export function effectSliders(c,id){
   return `<div class="widget-filter"><div class="parts-heading"><b>高斯模糊</b><button type="button" class="btn linklike" data-act="clearFX" data-item="${id}">${icon('undo',15)}恢复默认</button></div>
     ${c.layers[id]?.kind==='glass'?'':knob('blur','背景',widgetBlur(c,id),80)}
     ${knob('soften','内容',effect.soften||0,48)}
-    <p class="note">${id==='rolling'?'背景模糊只跟随每条文字移动。':id==='alerts'?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
+    <p class="note">${layerKind(c,id)==='rolling'?'背景模糊只跟随每条文字移动。':layerKind(c,id)==='alerts'?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
+}
+const alignItems=[['left','靠左'],['center','水平居中'],['right','靠右'],['top','靠上'],['middle','垂直居中'],['bottom','靠下']];
+function alignment(c,id){
+  const targets=layerStack(c).filter(key=>key!==id&&!isHidden(c,key));
+  return `<div class="align-tools">
+    <label class="align-base"><span>对齐到</span><div class="select-box"><select id="alignBase" aria-label="对齐参考">
+    <option value="canvas">整个画布</option>${targets.map(key=>`<option value="${key}">${layerName(c,key)}</option>`).join('')}</select>${icon('v',14)}</div></label>
+    <div class="align-actions">${alignItems.map(([edge,name])=>`<button type="button" data-act="alignWidget" data-edge="${edge}" title="${name}" aria-label="${name}">${icon('align'+edge[0].toUpperCase()+edge.slice(1),18)}</button>`).join('')}</div>
+    <p class="note overlap-note" hidden></p></div>`;
 }
 export function layerInspector(c,id,now,styleTab='words'){
-  return `<div class="parts-heading"><b>${layerName(c,id)}</b><button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
-    ${detail(c.layers[id],id,now,c,styleTab)}
-    ${id==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
+  const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
+  const locked=isLocked(c,id),hidden=isHidden(c,id);
+  const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,styleTab);
+  return `<div class="parts-heading"><b>${layerName(c,id)}</b>
+    <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
+    <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
+    ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
+    ${content}
+    ${kind==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
     ${effectSliders(c,id)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
-      `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1"></label>`).join('')}</div>
-    <div class="part-ops">${[['lowerWidget','置底'],['downWidget','下移'],['upWidget','上移'],['raiseWidget','置顶'],['resetWidget','复位']].map(([name,label])=>`<button type="button" data-act="${name}">${label}</button>`).join('')}</div>`;
+      `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>
+    <div class="part-ops">${[['lowerWidget','置底'],['downWidget','下移'],['upWidget','上移'],['raiseWidget','置顶'],['resetWidget','复位']].map(([name,label])=>`<button type="button" data-act="${name}" ${locked?'disabled':''}>${label}</button>`).join('')}</div>`;
 }
 
 // Delay the drag so an ordinary tap still opens the inspector, and short swipes scroll.
@@ -271,7 +303,7 @@ export function installLayerSorting(reorder){
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary||drag)return;
     const row=e.target.closest('.layer-list .choose-part')?.closest('[data-card]');
-    if(!row)return;
+    if(!row||row.dataset.locked==='true')return;
     end(false);
     hold={row,pointer:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',timer:setTimeout(activate,315)};
   });

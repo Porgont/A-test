@@ -16,7 +16,7 @@
   function filter(next){
     series=next;
     const value=normalize(query.value);
-    const exact=/^v?(\d+\.\d+)$/.exec(value);
+    const exact=/^v?(\d+\.\d+(?:\.\d+)?)$/.exec(value);
     let visible=0;
     for(const row of records){
       row.item.hidden=!(series==="all"||series===row.series)||

@@ -153,7 +153,7 @@ export const defaults = {
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layers:{},layerState:{},appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -161,11 +161,11 @@ export function setPortrait(available){
 }
 export const widgetTypes={
   alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
-  rolling:{label:'滚动弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
+  rolling:{label:'全屏弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
   lyrics: {label:'滚动歌词',icon:'lyrics',selector:'.lyric-wall',limits:[220,120,.25,8]},
   music:  {label:'正在播放',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
   gallery:{label:'滚动图集',icon:'images',selector:'.photo-strip',limits:[112,60,.24,25]},
-  chat:   {label:'直播弹幕',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
+  chat:   {label:'弹幕列表',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
   avatar: {label:'虚拟形象',icon:'person',selector:'.actor',limits:[108,120,.2,4]},
   title:  {label:'直播标题',icon:'text',selector:'.show-title',flag:'showTitle',limits:[115,28,1.8,48]},
   nameTag:{label:'主播名牌',icon:'spark',selector:'.header-name',limits:[105,28,1.65,25]},
@@ -182,16 +182,105 @@ export const layerTypes={
   image:{label:'图片',icon:'picture',hint:'保留透明背景，默认等比缩放',limits:[4,4,.001,1000]}
 };
 export const maxLayers=48;
-const extraKey=/^(text|countdown|glass|image)-([1-9]\d{0,3})$/;
+// The original, unnumbered widgets retain their V3.18 keys. Numbered
+// instances share the input stream, never a mutable block of display options.
+const instanceKeys={
+  rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
+  alerts:['alertOptions','alertStyles','alertGap','alertLimit','alertAnchor','alertVolume'],
+  chat:['showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
+  music:['lyric','album','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
+  avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
+  gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
+  clock:['clockMode','timerStart','timerHeld'],game:[],liveBadge:[]
+};
+const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
+const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
+export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
+export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
+export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
+export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
+export function layerFlagPatch(c,id,prop,value){
+  const layerState={...c.layerState},flags={...layerState[id]};
+  if(value)flags[prop]=true;else delete flags[prop];
+  if(Object.keys(flags).length)layerState[id]=flags;else delete layerState[id];
+  return {layerState};
+}
+function cleanOptions(kind,value){
+  const keys=instanceKeys[kind];
+  if(!keys.length)return {};
+  // Whitelist before normalizing, so nesting a layer cannot recurse.
+  const src=fieldsOf(value,keys);
+  if(kind==='avatar'&&src.avatar==='none')src.avatar='obs';
+  return fieldsOf(normalizeFields(src,keys),keys);
+}
+export function instanceConfig(c,id){
+  if(!isInstance(c,id))return c;
+  const {kind,options}=c.layers[id];
+  const view={...c,...options};
+  if(kind!=='avatar')view[widgetTypes[kind].flag||kind]=true;
+  if(kind==='title')view[scenes[c.scene].field]=options.title;
+  for(const prop of ['widgetFX','widgetStyles','widgets']){
+    view[prop]={...c[prop],[kind]:c[prop]?.[id]};
+  }
+  if((kind==='gallery'||kind==='avatar')&&!view.widgets[kind]){
+    const g=geometry(c);view.widgets[kind]=widgetValue(widgetRect(c,id,g),g);
+  }
+  return view;
+}
+export function instancePatch(c,id,patch){
+  if(!isInstance(c,id))return patch;
+  const v=c.layers[id],options={...v.options,...fieldsOf(patch,instanceKeys[v.kind])};
+  return {layers:{...c.layers,[id]:{...v,options}}};
+}
+function cleanFX(fx,kind){
+  const next={};
+  if(Number.isFinite(fx?.blur)&&kind!=='glass')next.blur=clamp(Math.round(fx.blur),0,80);
+  if(Number.isFinite(fx?.soften)&&fx.soften>0)next.soften=clamp(Math.round(fx.soften),0,48);
+  return next;
+}
+const presetFields={
+  text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
+  image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
+  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric']
+};
+presetFields.countdown=presetFields.text;
+export const maxLooks=40;
+function cleanLook(v){
+  const kind=v?.kind,name=safeText(v?.name,32).trim();
+  if(!name||typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
+  const keys=presetFields[kind]||[],raw=fieldsOf(v.values,keys);
+  const values=kind==='image'?{opacity:imageOpacity(raw.opacity)}:
+    Object.hasOwn(layerTypes,kind)?cleanLayer(kind+'-1',raw):normalizeFields(raw,keys);
+  return {kind,name,style:cleanWidgetStyle(v.style),fx:cleanFX(v.fx,kind),values:fieldsOf(values,keys)};
+}
+export function saveLook(c,id,name){
+  const kind=layerKind(c,id),data=Object.hasOwn(widgetTypes,kind)?instanceConfig(c,id):c.layers[id];
+  const look=cleanLook({kind,name,style:c.widgetStyles[id],fx:c.widgetFX[id],values:data});
+  if(!look)throw Error('请输入预设名称');
+  const looks=[...c.appearancePresets];
+  if(looks.some(v=>v.kind===kind&&v.name===look.name))throw Error('已有同名预设，请换一个名称');
+  if(looks.length>=maxLooks)throw Error('已保存 40 个预设，请先删除不用的预设。');
+  return {appearancePresets:[...looks,look]};
+}
+export function useLook(c,id,index){
+  const look=c.appearancePresets[index];
+  if(!look||look.kind!==layerKind(c,id))throw Error('请选择相同类型的外观预设');
+  const {values,style,fx}=structuredClone(look);
+  const patch=Object.hasOwn(widgetTypes,look.kind)?instancePatch(c,id,values):
+    {layers:{...c.layers,[id]:{...c.layers[id],...values}}};
+  return {...patch,widgetStyles:{...c.widgetStyles,[id]:style},widgetFX:{...c.widgetFX,[id]:fx}};
+}
+const imageOpacity=value=>Number.isFinite(value)?clamp(Math.round(value),0,100):100;
 function cleanLayer(id,v){
   const kind=id.match(extraKey)?.[1];
   if(!kind||!v||typeof v!=='object')return;
+  if(Object.hasOwn(widgetTypes,kind))return {kind,options:cleanOptions(kind,v.options)};
   const bool=(k,d)=>typeof v[k]==='boolean'?v[k]:d;
   const num=(k,d,l,h)=>Number.isFinite(v[k])?clamp(Math.round(v[k]),l,h):d;
   const color=(k,d)=>typeof v[k]==='string'&&/^#[a-f0-9]{6}$/i.test(v[k])?v[k]:d;
   if(kind==='image'){
     if(typeof v.file!=='string'||!mediaId.test(v.file))return;
-    return {kind,file:v.file,lock:bool('lock',true),opacity:num('opacity',100,0,100),
+    return {kind,file:v.file,lock:bool('lock',true),opacity:imageOpacity(v.opacity),
       aspect:Number.isFinite(v.aspect)&&v.aspect>0?clamp(v.aspect,1/48000000,48000000):1};
   }
   if(kind==='glass')return {kind,color:color('color','#e4f1ff'),opacity:num('opacity',36,0,100),blur:num('blur',24,0,80)};
@@ -222,7 +311,7 @@ export function changeCountdown(v,op,now,seconds){
   return {...v,deadline:now+start,remaining:start};
 }
 export function widgetInfo(c,id){
-  return Object.hasOwn(widgetTypes,id)?widgetTypes[id]:layerTypes[c.layers?.[id]?.kind];
+  const kind=layerKind(c,id);return widgetTypes[kind]||layerTypes[kind];
 }
 export function layerStack(c,all=false){
   const valid=[...Object.keys(widgetTypes),...Object.keys(c.layers||{})];
@@ -241,17 +330,51 @@ export function reorderPatch(c,order){
   return {layerOrder,widgets};
 }
 export function createLayer(c,kind,options={}){
-  if(!Object.hasOwn(layerTypes,kind))throw Error('未识别的图层种类');
+  if(!Object.hasOwn(layerTypes,kind)&&!Object.hasOwn(widgetTypes,kind))throw Error('未识别的图层种类');
   if(Object.keys(c.layers||{}).length>=maxLayers)throw Error('已添加 48 个自定义图层，请先移除不需要的图层。');
-  let n=1;
+  let n=Object.hasOwn(widgetTypes,kind)?2:1;
   while(c.layers?.[kind+'-'+n])n++;
   const id=kind+'-'+n,layer=cleanLayer(id,options);
   if(!layer)throw Error('请选择有效的图片');
   const layers={...c.layers,[id]:layer};
   return {id,patch:{layers,...reorderPatch({...c,layers},[id,...layerStack(c,true)])}};
 }
+// Numbered copies own their presentation. Copying has no side effects on
+// the source, including image proportions, timer deadlines and layer flags.
+export function copyComponent(c,source,sourceRect){
+  if(!widgetOn(c,source))throw Error('请先选择画面中的组件');
+  const kind=layerKind(c,source),original=c.layers[source];
+  const values=original||{options:{...fieldsOf(c,instanceKeys[kind]),...(kind==='title'?{title:titleOf(c)}:{})}};
+  const {id,patch}=createLayer(c,kind,structuredClone(values)),g=geometry(c);
+  const base=sourceRect||widgetRect(c,source,g)||initialLayerRect({...c,...patch},id,g);
+  const offset=Math.max(8,Math.round(32*g.u)),next={...base};
+  next.x+=base.x+base.w+offset>g.w?-offset:offset;
+  next.y+=base.y+base.h+offset>g.h?-offset:offset;
+  patch.widgets[id]=widgetValue(fitWidget(id,next,g,'',{...c,...patch}),g,10+patch.layerOrder.length);
+  for(const key of ['widgetStyles','widgetFX'])if(c[key][source])patch[key]={...c[key],[id]:structuredClone(c[key][source])};
+  return {id,patch};
+}
+export function alignedRect(r,anchor,direction){
+  const v={...r};
+  if(direction==='left')v.x=anchor.x;
+  if(direction==='center')v.x=anchor.x+(anchor.w-r.w)/2;
+  if(direction==='right')v.x=anchor.x+anchor.w-r.w;
+  if(direction==='top')v.y=anchor.y;
+  if(direction==='middle')v.y=anchor.y+(anchor.h-r.h)/2;
+  if(direction==='bottom')v.y=anchor.y+anchor.h-r.h;
+  return rect(v.x,v.y,v.w,v.h);
+}
 function initialLayerRect(c,id,g){
   const v=c.layers[id],u=g.u;
+  if(Object.hasOwn(widgetTypes,v.kind)){
+    const area=c.scene==='game'&&c.showGame?g.game:g.space;
+    const sizes={title:[640,62],chat:[396,460],clock:[270,60],liveBadge:[138,50],nameTag:[318,62],
+      avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],
+      game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))],rolling:[1040,268]};
+    const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
+    const shift=((Number(id.split('-')[1])-2)%8)*36*u;
+    return rect(area.x+(area.w-w)/2+shift,area.y+(area.h-h)/2+shift,w,h);
+  }
   let [w,h]=({countdown:[470,130],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
   w*=u;h*=u;
   if(v.kind==='image'){w=Math.min(w,h*v.aspect);h=w/v.aspect}
@@ -284,10 +407,12 @@ export function gameAspect(c){
 }
 // Presets reflow the built-in regions. Preserve user-created layers and their artwork.
 export function layoutPreset(c,layout){
-  const widgets=Object.fromEntries(Object.entries(c.widgets).filter(([id])=>c.layers[id]));
+  const widgets=Object.fromEntries(Object.entries(c.widgets).filter(([id])=>c.layers[id]||isLocked(c,id)));
   const extras=layerStack(c,true).filter(id=>c.layers[id]);
   const avatar=c.avatar==='none'?c.avatarLast:c.avatar;
-  return {layout,widgets,layerOrder:extras.length?[...extras,...Object.keys(widgetTypes)]:[],
+  const order=layerStack(c,true);
+  const layerOrder=order.some(id=>isLocked(c,id))?order:extras.length?[...extras,...Object.keys(widgetTypes)]:[];
+  return {layout,widgets,layerOrder,
     sideSize:defaults.sideSize,padding:defaults.padding,showGame:true,chat:true,
     avatar:avatar==='none'?defaults.avatar:avatar,music:true,gallery:true,
     showTitle:true,nameTag:true,clock:true,liveBadge:true};
@@ -295,10 +420,11 @@ export function layoutPreset(c,layout){
 export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];
   if(Number.isFinite(effect?.blur))return effect.blur;
-  if(id==='alerts')return 11;
-  if(id==='nameTag')return 8;
+  const kind=layerKind(c,id);
+  if(kind==='alerts')return 11;
+  if(kind==='nameTag')return 8;
   if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
-  if(['music','chat'].includes(id)||(['clock','title'].includes(id)&&c.widgets?.[id]))return c.blur;
+  if(['music','chat'].includes(kind)||(['clock','title'].includes(kind)&&(c.widgets?.[id]||c.layers?.[id])))return c.blur;
   return 0;
 }
 export function widgetOn(c,id){
@@ -313,7 +439,7 @@ export function widgetOn(c,id){
   return !!c[widgetTypes[id].flag||id];
 }
 export function fitWidget(id,r,g,edge='',c={}){
-  if(id==='game')return fitImage(r,g,gameAspect(c),edge);
+  if(layerKind(c,id)==='game')return fitImage(r,g,gameAspect(c),edge);
   const extra=c.layers?.[id];
   if(extra?.kind==='image'&&extra.lock)return fitImage(r,g,extra.aspect,edge);
   const [minW,minH,low,high]=widgetInfo(c,id).limits;
@@ -381,8 +507,8 @@ const nums = {
 const choice = {alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default'],clockMode:['wall','elapsed'],avatarLast:['default','file','obs'],
   canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
-function normalizeFields(c={}) {
-  const out=structuredClone(defaults);
+function normalizeFields(c={},keys=null) {
+  const out=structuredClone(keys?fieldsOf(defaults,keys):defaults);
   for(const k of Object.keys(out)){
     const v=c?.[k];
     if(v===undefined||v===null) continue;
@@ -392,10 +518,7 @@ function normalizeFields(c={}) {
       out.lyricsStyle=cleanLyricsStyle(v);
     }else if(k==='widgetFX'){
       for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
-        const fx=v[id];if(!fx||typeof fx!=='object')continue;
-        const effect={};
-        if(Number.isFinite(fx.blur)&&out.layers[id]?.kind!=='glass')effect.blur=clamp(Math.round(fx.blur),0,80);
-        if(Number.isFinite(fx.soften)&&fx.soften>0)effect.soften=clamp(Math.round(fx.soften),0,48);
+        const effect=cleanFX(v[id],layerKind(out,id));
         if(Object.keys(effect).length)out.widgetFX[id]=effect;
       }
     }else if(k==='widgetStyles'){
@@ -416,6 +539,15 @@ function normalizeFields(c={}) {
         const layer=cleanLayer(id,item);
         if(layer)out.layers[id]=layer;
       }
+    }else if(k==='layerState'){
+      for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
+        const flags={};
+        if(v[id]?.hidden===true)flags.hidden=true;
+        if(v[id]?.locked===true)flags.locked=true;
+        if(flags.hidden||flags.locked)out.layerState[id]=flags;
+      }
+    }else if(k==='appearancePresets'){
+      if(Array.isArray(v))out.appearancePresets=v.slice(0,maxLooks).map(cleanLook).filter(Boolean);
     }else if(k==='layerOrder'){
       if(Array.isArray(v))out.layerOrder=[...new Set(v.slice(0,64).filter(id=>typeof id==='string'&&(Object.hasOwn(widgetTypes,id)||Object.hasOwn(out.layers,id))))];
     }else if(k==='widgets'){
@@ -447,11 +579,22 @@ function normalizeFields(c={}) {
       if(typeof v==='boolean')out[k]=v;
     }else out[k]=safeText(v,k==='blocked'?600:k==='streamer'?32:80);
   }
+  if(keys&&keys.includes('galleryItems')){
+    for(const id of Object.keys(out.imageCrops))if(!out.galleryItems.includes(id))delete out.imageCrops[id];
+    if(!out.galleryItems.length)out.galleryItems=[...defaults.galleryItems];
+  }
+  if(keys&&keys.includes('streamer')&&!out.streamer.trim())out.streamer='主播';
+  if(keys&&keys.includes('safeX')){
+    out.safeW=Math.min(out.safeW,100-out.safeX);
+    out.safeH=Math.min(out.safeH,100-out.safeY);
+  }
+  if(keys&&!keys.includes('avatar'))return out;
   if(out.avatar==='file'&&!out.avatarFile)out.avatar=defaults.avatar;
   if(defaults.avatar!=='default'){
     if(out.avatar==='default')out.avatar='obs';
     if(out.avatarLast==='default')out.avatarLast='obs';
   }
+  if(keys)return out;
   for(const id of Object.keys(out.imageCrops))if(!Object.hasOwn(imageLabels,id)&&!out.galleryItems.includes(id))delete out.imageCrops[id];
   out.customW=clamp(out.customW,Math.ceil(out.customH/3),out.customH*3);
   out.safeW=Math.min(out.safeW,100-out.safeX);
@@ -463,7 +606,7 @@ function normalizeFields(c={}) {
 const layoutKeys=[
   'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
-  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
+  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
@@ -515,18 +658,74 @@ export function liveRect(c,id,g){
   if(saved)return saved;
   const area=c.scene==='game'&&c.showGame?g.game:g.space;
   if(id==='rolling')return fitWidget(id,{...area,h:Math.round(area.h*c.rollArea/100)},g,'',c);
-  if(id==='lyrics'){
-    const inset=32*g.u,w=Math.min(680*g.u,Math.max(240*g.u,area.w-inset*2));
-    const h=Math.min(360*g.u,Math.max(150*g.u,area.h*.48));
-    return fitWidget(id,rect(area.x+inset,area.y+Math.max(inset,area.h-h-inset),w,h),g,'',c);
-  }
-  const w=Math.min(540*g.u,Math.max(270*g.u,area.w-36*g.u));
-  const inset=22*g.u,h=322*g.u;
-  // Leave room for the actual number of automatic lanes, not unused space below.
-  const occupied=c.rolling&&!c.widgets?.rolling?
+  // Place chat effects in the game area. Keep a shared bottom margin when
+  // lyrics and notifications are both enabled. A saved rectangle always wins.
+  const both=c.lyrics&&c.alerts&&!isHidden(c,'alerts')&&!isHidden(c,'lyrics');
+  const inset=Math.min(32*g.u,area.w*.04,area.h*.06),gap=18*g.u;
+  const available=Math.max(0,area.w-2*inset-gap),split=both&&!c.widgets?.lyrics&&!c.widgets?.alerts;
+  const occupied=c.rolling&&!isHidden(c,'rolling')&&!c.widgets?.rolling?
     Math.min(area.h*c.rollArea/100,c.rollDensity*Math.ceil(c.rollSize*g.u*1.38)):0;
-  const y=clamp(occupied+inset,inset,Math.max(inset,area.h-h-inset));
-  return fitWidget(id,rect(area.x+inset,area.y+y,w,h),g,'',c);
+  const lower=area.y+area.h-inset,room=Math.max(120*g.u,area.h-2*inset-occupied);
+  if(id==='lyrics'){
+    const w=Math.min(680*g.u,Math.max(220*g.u,split?available*.56:area.w-inset*2));
+    const h=Math.min(360*g.u,Math.max(120*g.u,area.h*.48),room);
+    const box=rect(area.x+inset,Math.max(area.y+inset,lower-h),w,h);
+    if(both&&c.widgets.alerts)return placeNear(c,id,g,box,[widgetRect(c,'alerts',g)],area);
+    return fitWidget(id,box,g,'',c);
+  }
+  const w=Math.min(540*g.u,Math.max(236*g.u,split?available*.44:area.w-36*g.u));
+  if(both){
+    const h=Math.min(322*g.u,Math.max(84*g.u,room),w*.65);
+    const box=rect(area.x+area.w-w-inset,Math.max(area.y+inset,lower-h),w,h);
+    if(c.widgets.lyrics)return placeNear(c,id,g,box,[widgetRect(c,'lyrics',g)],area);
+    return fitWidget(id,box,g,'',c);
+  }
+  const h=Math.min(322*g.u,Math.max(84*g.u,area.h-44*g.u));
+  const y=clamp(occupied+22*g.u,22*g.u,Math.max(22*g.u,area.h-h-22*g.u));
+  return fitWidget(id,rect(area.x+22*g.u,area.y+y,w,h),g,'',c);
+}
+export function intersection(a,b){
+  return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+}
+// Evaluate nearby edges first. A crowded stage keeps every item on screen
+// and chooses the smallest overlap instead of silently shrinking text.
+export function placeNear(c,id,g,box,taken,area=g){
+  const base=fitWidget(id,box,g,'',c),gap=Math.round(14*g.u);
+  const x=area.x||0,y=area.y||0;
+  const xs=[base.x,x+gap,x+area.w-base.w-gap,x+(area.w-base.w)/2];
+  const ys=[base.y,y+gap,y+area.h-base.h-gap,y+(area.h-base.h)/2];
+  for(const b of taken){
+    xs.push(b.x-base.w-gap,b.x+b.w+gap);
+    ys.push(b.y-base.h-gap,b.y+b.h+gap);
+  }
+  let best=base,cost=Infinity;
+  for(const left of new Set(xs))for(const top of new Set(ys)){
+    const r=rect(clamp(left,0,g.w-base.w),clamp(top,0,g.h-base.h),base.w,base.h);
+    const distance=Math.hypot(r.x-base.x,r.y-base.y);
+    const score=distance+taken.reduce((v,b)=>v+intersection(r,b)*10000,0);
+    if(!score)return r;
+    if(score<cost){cost=score;best=r}
+  }
+  return best;
+}
+export function arrangePatch(c,boxes,g=geometry(c)){
+  const widgets={...c.widgets},fixed=[],movable=[];
+  for(const id of layerStack(c)){
+    const r=boxes[id];
+    if(!r||isHidden(c,id))continue;
+    if(isLocked(c,id))fixed.push(r);
+    else if(c.layers[id]||id!=='game'&&c.widgets[id]||['alerts','rolling','lyrics'].includes(id))movable.push(id);
+    else fixed.push(r);
+  }
+  // Larger rectangles get the first choice of available space.
+  movable.sort((a,b)=>boxes[b].w*boxes[b].h-boxes[a].w*boxes[a].h);
+  const obstacles=fixed.filter(r=>r!==boxes.game);
+  for(const id of movable){
+    const r=placeNear(c,id,g,boxes[id],obstacles);
+    obstacles.push(r);
+    if(r.x!==boxes[id].x||r.y!==boxes[id].y)widgets[id]=widgetValue(r,g,layerDepth(c,id));
+  }
+  return {widgets};
 }
 const ratioOf = str=>{const [a,b]=str.split(':').map(Number);return a/b};
 export function resolution(c){

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {registry,route} from "./registry.mjs";
+import {compareVersion,nextVersion,releaseFormat} from "./release-version.mjs";
 import {updatesButton,updatesDialog,updatesScript,updatesStyle} from "./updates.mjs";
 
 const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8").replace(/\r\n?/g,"\n");
@@ -10,6 +11,18 @@ let pass=0,fail=0;
 function check(name,test){
   try{test();pass++}catch(err){fail++;console.error(name,err.message.slice(0,280))}
 }
+check("修订版本能递增、比较和并入下次功能更新",()=>{
+  assert.equal(nextVersion("3.18","patch"),"3.18.1");
+  assert.equal(nextVersion("3.18.9","patch"),"3.18.10");
+  assert.equal(nextVersion("3.18.10","minor"),"3.19");
+  assert.equal(nextVersion("3.18.1","major"),"4.0");
+  assert.ok(compareVersion("3.18","3.18.1")<0);
+  assert.ok(compareVersion("3.18.9","3.18.10")<0);
+  assert.ok(compareVersion("3.18.10","3.19")<0);
+  assert.equal(nextVersion("3.18","set","3.18.2"),"3.18.2");
+  for(const invalid of ["3","3.18.0","3.18.01","3.18.1-test","3.18.1.1","3.18.2147483648",undefined])
+    assert.throws(()=>nextVersion("3.18","set",invalid));
+});
 check("公告保留全部历史版本，按版本和日期倒排",()=>{
   const versions=new Set();
   let previous;
@@ -23,8 +36,8 @@ check("公告保留全部历史版本，按版本和日期倒排",()=>{
     if(v===null){
       assert.equal(entry,releases.at(-1));continue;
     }
-    assert.match(v,/^[1-9]\d*\.(?:0|[1-9]\d*)$/);
-    if(previous)assert.ok(previous.version.localeCompare(v,"en",{numeric:true})>0,"版本乱序 "+v);
+    assert.match(v,releaseFormat);
+    if(previous)assert.ok(compareVersion(previous.version,v)>0,"版本乱序 "+v);
     previous=entry;
   }
   assert.ok(versions.has(null));

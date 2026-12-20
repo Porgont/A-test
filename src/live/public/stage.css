@@ -319,3 +319,4 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage.animate .lyric-row.is-active .lyric-dots i:nth-child(2){animation-delay:.22s}
 .live-stage.animate .lyric-row.is-active .lyric-dots i:nth-child(3){animation-delay:.44s}
 @keyframes lyric-pulse{0%,100%{opacity:.34;transform:scale(.82)}45%{opacity:1;transform:scale(1.18)}}
+.live-stage [data-muted],.live-stage [data-muted] *{visibility:hidden!important;pointer-events:none!important}

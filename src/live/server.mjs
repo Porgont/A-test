@@ -49,7 +49,7 @@ const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
 let config=normalize(load(file,{})),version=0, messages=[];
 const sanitize=cfg=>{
-  const {blocked,sceneLayouts,...rest}=cfg;
+  const {blocked,sceneLayouts,appearancePresets,...rest}=cfg;
   return rest;
 };
 const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean)

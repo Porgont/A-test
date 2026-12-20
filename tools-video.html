@@ -1613,12 +1613,12 @@ html:has(#ca-updates[open]){overflow:hidden}
   <div class="site-footer"><footer class="foot box-foot">
     <span>仅在本机处理，不上传文件或输入内容。</span><span class="ver"><!-- SITE_NEWS_BUTTON -->
 <button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5"/></svg>更新公告</button>
-<!-- /SITE_NEWS_BUTTON -->V3.18　更新于 2026-12-20 03:38</span>
+<!-- /SITE_NEWS_BUTTON -->V3.19　更新于 2026-12-20 13:23</span>
   </footer><div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>
 <!-- SITE_NEWS -->
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 47 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 48 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -1626,8 +1626,12 @@ html:has(#ca-updates[open]){overflow:hidden}
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.18" aria-current="true">
-    <div class="ca-stamp"><strong>V3.18</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <ol><li class="ca-item" data-release-id="3.19" aria-current="true">
+    <div class="ca-stamp"><strong>V3.19</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
+    <h3>蒲瓜弹幕姬新增组件库、图层对齐与弹幕朗读</h3><p>在「场景编辑 → 组件」可重复添加全部 16 类组件。每一层都能独立隐藏、锁定、复制和调整顺序，分离输出可按编号选择。</p><p>新增画布与图层对齐、吸附辅助线、智能排列和同类组件共用的外观预设。默认布局让歌词与互动提醒错开，保留已手动摆放的位置。</p><p>滚动弹幕改名为「全屏弹幕」，与「弹幕列表」「互动提醒」独立设置。到「弹幕连接 → 弹幕朗读」可用本地语音朗读新消息，支持试听、消息模板和防刷屏。</p><p>本地版的更新检查可识别后续修订版本。</p>
+  </li>
+<li class="ca-item" data-release-id="3.18">
+    <div class="ca-stamp"><strong>V3.18</strong><time datetime="2026-12-20">2026-12-20</time></div>
     <h3>收口组件专属设置与重复外观入口</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。</p>
   </li>
 <li class="ca-item" data-release-id="3.17">
@@ -5448,7 +5452,7 @@ function createWallpaperControl(){
   function filter(next){
     series=next;
     const value=normalize(query.value);
-    const exact=/^v?(\d+\.\d+)$/.exec(value);
+    const exact=/^v?(\d+\.\d+(?:\.\d+)?)$/.exec(value);
     let visible=0;
     for(const row of records){
       row.item.hidden=!(series==="all"||series===row.series)||

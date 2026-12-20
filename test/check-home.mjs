@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import {releaseFormat} from "./release-version.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -52,7 +53,7 @@ check("副栏 11 个数学工具入口",["algebra","limits","deriv","integral","
 const ver = JSON.parse(readFileSync(join(root, "src", "version.json"), "utf8"));
 check("显示版本号与更新时间",
   page.indexOf("V" + ver.version) >= 0 && page.indexOf(ver.updated) >= 0 && page.indexOf("__VERSION__") < 0);
-check("版本号格式正确", /^\d+\.\d+$/.test(ver.version) && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ver.updated),
+check("版本号格式正确", releaseFormat.test(ver.version) && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ver.updated),
   ver.version + " / " + ver.updated);
 check("页脚说明了数据不上传，并注明计数器只统计访问量", page.indexOf("不上传计算内容") >= 0 && page.indexOf("计数器") >= 0);
 

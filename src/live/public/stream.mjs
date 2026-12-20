@@ -261,6 +261,6 @@ export class LiveEffects {
       el.timer=setTimeout(expire,seconds?Math.min(left,1000):left);
     };
     expire();
-    eventChime(this,opts.sound,c.alertVolume,manual);
+    eventChime(this.soundOwner||this,opts.sound,c.alertVolume,manual);
   }
 }
