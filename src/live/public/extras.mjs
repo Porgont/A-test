@@ -1,5 +1,5 @@
 import {tomatoAt,clipMs,isClip,extraTypes} from './widgets.mjs';
-import {esc,fmt,progress} from './core.mjs';
+import {esc,fmt,isPlayingTrack} from './core.mjs';
 import {icon,userFace} from './icons.mjs';
 
 export function extraMarkup(v){
@@ -37,7 +37,7 @@ export function styleExtra(el,v,g,r,style={}){
   if(v.kind==='vinyl')prop('label',v.labelSize+'%');
   if(v.kind==='border')prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');
   if(Number.isFinite(v.radius))s.borderRadius=v.radius*u+'px';
-  if(isClip(v))prop('fit',v.fit);
+  if(isClip(v.kind))prop('fit',v.fit);
   if(v.kind==='spectrum'){
     // Bound the backing store even for a full-screen 4K layer.
     const canvas=el.querySelector('canvas'),scale=Math.min(1,2048/r.w,1536/r.h);
@@ -80,7 +80,11 @@ function drawDisc(el,v,stage,url){
   if(src&&img.getAttribute('src')!==src){
     img.hidden=true;img.onload=()=>img.hidden=false;img.onerror=()=>img.hidden=true;img.src=src;
   }else if(!src){img.removeAttribute('src');img.hidden=true}
-  const active=t?t.playing&&(!t.duration||progress(t,stage.now())<t.duration):stage.example;
+  spinDisc(el,v,stage,stage.now());
+}
+function spinDisc(el,v,stage,now){
+  const t=stage.state.music?.track;
+  const active=t?isPlayingTrack(t,now):stage.example;
   el.classList.toggle('spinning',!!(v.always||active));
 }
 
@@ -172,7 +176,7 @@ class MotionLayer{
   }
 }
 
-function paintSpectrum(entry,bands,demo,stamp){
+export function paintSpectrum(entry,bands,demo,stamp){
   const {v,el}=entry,canvas=el.querySelector('canvas'),ctx=canvas.getContext('2d');
   const w=canvas.width,h=canvas.height,n=v.bars,ring=v.shape==='ring',wave=v.shape==='wave';
   if(!entry.level)entry.level=new Float32Array(n);
@@ -190,7 +194,7 @@ function paintSpectrum(entry,bands,demo,stamp){
   const color=ctx.createLinearGradient(0,0,w,ring?h:0);
   color.addColorStop(0,v.tone);color.addColorStop(1,v.accent);
   ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineCap='round';
-  ctx.shadowColor=v.tone;ctx.shadowBlur=Math.min(v.glow,24);
+  ctx.shadowColor=v.tone;ctx.shadowBlur=v.glow;
   const step=w/n,unit=Math.min(w,h),bar=Math.max(1,step*.57);
   if(ring){
     ctx.lineWidth=Math.max(1,unit*1.18/n);ctx.beginPath();
@@ -272,6 +276,7 @@ export class ExtraPlayback{
     for(const {el,v,clip} of this.items){
       if(v.kind==='pomodoro')drawFocus(el,v,now,this.stage.c?.language==='en');
       if(v.kind==='video')clip.sync(clipMs(v,now));
+      if(v.kind==='vinyl')spinDisc(el,v,this.stage,now);
     }
   }
   destroy(){

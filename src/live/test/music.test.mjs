@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Music,clockSample,matchTrack,search,enrich} from '../lib/music.mjs';
+import {Playback,manualEntry,checkLyricsTarget} from '../public/playback.mjs';
 
 test('Windows timeline including pause, seek and rate',()=>{
   const row={kind:'smtc',playing:true,rate:1,position:14,duration:204,updated:90000};
@@ -27,6 +28,34 @@ test('client track change resets timer, manual playback can seek and reset',()=>
   assert.equal(svc.track.position,10);svc.control('play');assert.equal(svc.track.position,0);
   svc.control('lyrics','[00:02]嗨');assert.equal(svc.track.lyrics,'[00:02]嗨');
   svc.control('reset');assert.equal(svc.track.position,0);svc.clear();assert.equal(svc.track,null);
+});
+test('manual timing only reuses lyrics and art for the same song, artist and known length',()=>{
+  const t={title:'同名',artist:'甲',duration:134.68,lyrics:'[00:01]甲',cover:'https://y.gtimg.cn/a.jpg'};
+  const input={title:'同名',artist:'甲',duration:134,position:2};
+  for(const patch of [{},{duration:0}]){
+    const row=manualEntry({...input,...patch},t);
+    assert.equal(row.cover,t.cover);assert.equal(row.lyrics,t.lyrics);
+  }
+  for(const patch of [{artist:'乙'},{artist:''},{duration:159},{title:'新曲'}]){
+    const row=manualEntry({...input,...patch},t);
+    assert.equal(row.cover,'');assert.equal(row.lyrics,'');
+  }
+  assert.equal(manualEntry(input,null,'[00:02]暂存').lyrics,'[00:02]暂存');
+});
+test('manual playback rejects stale lyric edits across clear and same-title reloads, but allows seeks',()=>{
+  const p=new Playback(()=>{}),input={title:'同名',artist:'甲',duration:120};
+  p.manual(input);
+  const first=p.view().track.playId;
+  assert.throws(()=>checkLyricsTarget(p.track,null),{status:409});
+  p.control('seek',24);
+  p.control('lyrics','[00:01]甲',first);
+  assert.equal(p.track.lyrics,'[00:01]甲');
+  p.clear();
+  assert.throws(()=>p.control('lyrics','',first),{status:409});
+  p.manual({...input,playId:first});
+  assert.notEqual(p.view().track.playId,first);
+  assert.throws(()=>p.control('lyrics','[00:01]过期',first),{status:409});
+  assert.equal(p.track.lyrics,'');
 });
 test('song matching avoids wrong artists and versions',()=>{
   const track={title:'Test Song',artist:'A + B',duration:180};
@@ -144,4 +173,24 @@ test('do not poll a lyric service forever for an instrumental',async()=>{
   svc.accept({...second,duration:196},6000);
   await until(()=>svc.status.includes('未匹配到歌词'));
   await wait(15);assert.equal(requests,3);assert.equal(svc.track.cover,hit.cover);svc.clear();
+});
+
+test('stale LRC edits cannot cancel automatic matching after a player changes songs',async()=>{
+  let release,signal;
+  const m=new Music(()=>{},{delays:[0],resolve:(q,opts)=>new Promise(done=>{release=done;signal=opts.signal})});
+  m.mode='qq';m.accept(sample,5000);
+  const old=m.view().track.playId;
+  m.accept({...second,duration:hit.duration},6000);
+  const current=m.view().track.playId;
+  await until(()=>release);
+  assert.throws(()=>m.control('lyrics','[00:01]旧歌',old),{status:409});
+  assert.equal(signal.aborted,false);
+  assert.equal(m.customLyrics,false);
+  release(hit);
+  await until(()=>m.track.lyrics===hit.lyrics);
+  m.accept({...second,duration:hit.duration,updated:7000,position:1},7000);
+  assert.equal(m.view().track.playId,current);
+  m.control('lyrics','[00:01]修订',current);
+  assert.equal(m.track.lyrics,'[00:01]修订');assert.equal(m.track.cover,hit.cover);
+  m.clear();
 });

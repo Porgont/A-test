@@ -58,6 +58,12 @@ export function copyAt(c,boxes,g){
     ids[id]=result.id;
     view.widgets[result.id]=widgetValue(fitWidget(result.id,boxes[id],g,'',view),g,layerDepth(view,result.id));
   }
+  // Bind copied chat cards to their copied alert layer, regardless of order.
+  // Copying only the chat cards intentionally keeps the existing source.
+  for(const id of Object.values(ids)){
+    const layer=view.layers[id];
+    if(layer.kind==='cards'&&ids[layer.options.cardSource])layer.options.cardSource=ids[layer.options.cardSource];
+  }
   // Preserve fully selected groups without joining their new siblings.
   const groups=[...c.groups];
   for(const group of c.groups){

@@ -188,6 +188,7 @@ export const widgetTypes={
 // Older scenes with only widgets[id].z are read in that same visual order.
 export const layerTypes={
   ...extraTypes,
+  songtitle:{label:'当前播放的歌名',icon:'note',hint:'只显示歌名，切歌时自动更新',limits:[54,20,.4,80]},
   countdown:{label:'倒计时',icon:'timer',hint:'设置时长，开始或暂停',limits:[56,24,.3,60]},
   text:{label:'文字',icon:'text',hint:'自定义文字、描边和阴影',limits:[28,18,.03,100]},
   glass:{label:'毛玻璃矩形',icon:'rectangle',hint:'模糊下方的网页图层',limits:[14,14,.002,500]},
@@ -209,7 +210,8 @@ const instanceKeys={
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
 export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
-export const textWidgets=['chat','title','nameTag','music','clock','liveBadge','text','countdown','lyrics','alerts','cards','ranking','pomodoro','rolling'];
+export const captionKinds=['text','countdown','songtitle'];
+export const textWidgets=['chat','title','nameTag','music','clock','liveBadge',...captionKinds,'lyrics','alerts','cards','ranking','pomodoro','rolling'];
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
@@ -284,7 +286,7 @@ const presetFields={
   alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],
   cards:['cardStyle','cardGap','cardMotion']
 };
-presetFields.countdown=presetFields.text;
+presetFields.countdown=presetFields.songtitle=presetFields.text;
 export const maxLooks=40;
 export function cleanLook(v){
   const kind=v?.kind,name=safeText(v?.name,32).trim();
@@ -333,7 +335,7 @@ function cleanLayer(id,v){
       aspect:Number.isFinite(v.aspect)&&v.aspect>0?clamp(v.aspect,1/48000000,48000000):1};
   }
   if(kind==='glass')return {kind,color:color('color','#e4f1ff'),opacity:num('opacity',36,0,100),blur:num('blur',24,0,80)};
-  const style={kind,color:color('color','#ffffff'),fontSize:num('fontSize',kind==='text'?56:84,8,360),
+  const style={kind,color:color('color','#ffffff'),fontSize:num('fontSize',kind==='countdown'?84:kind==='songtitle'?48:56,8,360),
     stroke:num('stroke',1,0,16),strokeColor:color('strokeColor','#183660'),
     shadow:num('shadow',8,0,48),shadowColor:color('shadowColor','#103372'),
     bold:bool('bold',true),align:['left','center','right'].includes(v.align)?v.align:'center',
@@ -342,6 +344,8 @@ function cleanLayer(id,v){
     lineHeight:Number.isFinite(v.lineHeight)&&v.lineHeight>0?Math.round(clamp(v.lineHeight,1,2.4)*20)/20:0,
     letterSpacing:Number.isFinite(v.letterSpacing)?Math.round(clamp(v.letterSpacing,-4,24)*2)/2:0};
   if(kind==='text')return {...style,text:typeof v.text==='string'?safeText(v.text,600):'自定义文字'};
+  if(kind==='songtitle')return {...style,idleText:safeText(v.idleText,60),hidePaused:bool('hidePaused',false),
+    overflow:['marquee','shrink','ellipsis'].includes(v.overflow)?v.overflow:'marquee'};
   const duration=num('duration',300,1,359999);
   return {...style,duration,remaining:num('remaining',duration*1000,0,duration*1000),deadline:num('deadline',0,0,9999999999999)};
 }
@@ -415,25 +419,31 @@ export function alignedRect(r,anchor,direction){
   if(direction==='bottom')v.y=anchor.y+anchor.h-r.h;
   return rect(v.x,v.y,v.w,v.h);
 }
+function rollingRect(area,percent){
+  return {...area,h:Math.round(area.h*percent/100)};
+}
 function initialLayerRect(c,id,g){
   const v=c.layers[id],u=g.u;
   if(Object.hasOwn(widgetTypes,v.kind)){
     const area=c.scene==='game'&&c.showGame?g.game:g.space;
+    // A copy can switch back to following the game independently of the
+    // original. Only a saved manual rectangle takes precedence.
+    if(v.kind==='rolling')return rollingRect(area,v.options.rollArea);
     const sizes={title:[640,62],chat:[396,460],clock:[270,60],liveBadge:[138,50],nameTag:[318,62],
       avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
-      game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))],rolling:[1040,268]};
+      game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))]};
     const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
     return rect(area.x+(area.w-w)/2+shift,area.y+(area.h-h)/2+shift,w,h);
   }
   const area=c.scene==='game'&&c.showGame?g.game:g.space;
   if(v.kind==='border'&&id==='border-1')return {...area};
-  let [w,h]=extraTypes[v.kind]?.size||({countdown:[470,130],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
+  let [w,h]=extraTypes[v.kind]?.size||({countdown:[470,130],songtitle:[640,92],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
   w*=u;h*=u;
   if(isPictureLayer(v.kind)){w=Math.min(w,h*v.aspect);h=w/v.aspect}
   const shift=((Number(id.split('-')[1])-1)%7)*36*u;
   const x=area.x+area.w*({image:.21,vinyl:.17,pomodoro:.47,ranking:.808}[v.kind]??.5);
-  const y=area.y+area.h*({countdown:.28,text:.51,glass:.76,image:.51,vinyl:.42,pomodoro:.42,ranking:.42,spectrum:.825}[v.kind]??.5);
+  const y=area.y+area.h*({countdown:.28,text:.51,songtitle:.68,glass:.76,image:.51,vinyl:.42,pomodoro:.42,ranking:.42,spectrum:.825}[v.kind]??.5);
   return rect(x-w/2+shift,y-h/2+shift,Math.max(1,w),Math.max(1,h));
 }
 // Resize the bounding box about the opposite corner. A side handle controls only
@@ -477,7 +487,7 @@ function titleOverPicture(c,id){
 }
 export function widgetSurface(c,id){
   const s=c.widgetStyles?.[id]||{},k=layerKind(c,id);
-  if(!['clock','music','title','chat','gallery','nameTag','liveBadge','text','countdown','lyrics','glass','image'].includes(k))return s;
+  if(!['clock','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics','glass','image'].includes(k))return s;
   const filled=k==='music'||k==='chat'||titleOverPicture(c,id);
   const alpha=s.alpha??(s.fill||filled?c.glass:k==='nameTag'?90:k==='gallery'||k==='liveBadge'?100:0);
   const border=s.border??(s.borderColor?2:alpha===0?0:k==='gallery'?4:filled||k==='nameTag'?2:0);
@@ -575,6 +585,7 @@ const nums = {
 const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardInteractions:['off','same','alerts'],cardMotion:['slide','pop','fade','none'],cardAnchor:['tl','tr','bl','br'],alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default'],clockMode:['wall','elapsed'],avatarLast:['default','file','obs'],
   canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
+const validCardSource=(c,id)=>c.layers[id]?.kind==='alerts'?id:'alerts';
 function normalizeFields(c={},keys=null) {
   const out=structuredClone(keys?fieldsOf(defaults,keys):defaults);
   for(const k of Object.keys(out)){
@@ -682,6 +693,12 @@ function normalizeFields(c={},keys=null) {
     if(out.avatarLast==='default')out.avatarLast='obs';
   }
   if(keys)return out;
+  // Validate links only after every instance has been loaded. A removed alert
+  // must not silently take over chat cards when its number is reused.
+  out.cardSource=validCardSource(out,out.cardSource);
+  for(const layer of Object.values(out.layers))if(layer.kind==='cards'){
+    layer.options.cardSource=validCardSource(out,layer.options.cardSource);
+  }
   for(const id of Object.keys(out.imageCrops))if(!Object.hasOwn(imageLabels,id)&&!out.galleryItems.includes(id))delete out.imageCrops[id];
   out.customW=clamp(out.customW,Math.ceil(out.customH/3),out.customH*3);
   out.safeW=Math.min(out.safeW,100-out.safeX);
@@ -793,7 +810,9 @@ function cleanGroupLook(p){
     if(kind==='pomodoro')Object.assign(data,{started:0,elapsed:0,earned:0,savedDay:0});
     if(isClip(kind))Object.assign(data,{epoch:0,offset:0});
     const area={x:clamp(box.x,0,1),y:clamp(box.y,0,1),w:clamp(box.w,0,1),h:clamp(box.h,0,1)};
-    items.push({data,box:area,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
+    const source=entry.cardSourceIndex;
+    const link=kind==='cards'&&Number.isInteger(source)&&p.items[source]?.data?.kind==='alerts'?{cardSourceIndex:source}:{};
+    items.push({data,box:area,...link,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
       fx:cleanFX(entry.fx,kind),hidden:entry.hidden===true,locked:entry.locked===true});
   }
   return {name,items};
@@ -813,11 +832,15 @@ function componentData(c,id){
   return {kind:id,options:structuredClone(options)};
 }
 export function saveGroup(c,ids,name,boxes){
-  const g=geometry(c),items=layerStack(c).filter(id=>ids.includes(id)).map(id=>{
+  const g=geometry(c),members=layerStack(c).filter(id=>ids.includes(id));
+  const items=members.map(id=>{
     const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat','avatar'].includes(id)?g[id]:
       ['alerts','rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
     if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
-    return {data:componentData(c,id),box:widgetValue(r,g),...cleanPose(c.layerState[id],layerKind(c,id)),name:c.layerState[id]?.name,
+    // Instance numbers belong to a scene. Store internal links by position.
+    const data=componentData(c,id);
+    const cardSourceIndex=data.kind==='cards'?members.indexOf(data.options.cardSource):-1;
+    return {data,cardSourceIndex,box:widgetValue(r,g),...cleanPose(c.layerState[id],layerKind(c,id)),name:c.layerState[id]?.name,
       style:c.widgetStyles[id],fx:c.widgetFX[id],hidden:isHidden(c,id),locked:isLocked(c,id)};
   });
   if(items.length<2||items.length>maxLayers)throw Error('请选中 2 至 48 个图层。');
@@ -837,11 +860,17 @@ export function addGroup(c,index,now){
   for(const entry of [...preset.items].reverse()){
     const data=structuredClone(entry.data);
     if(isClip(data.kind))data.epoch=now;
+    // Resolve external links against the destination before this group adds
+    // new layers, which might reuse an absent source's old number.
+    if(data.kind==='cards')data.options.cardSource=validCardSource(c,data.options.cardSource);
     const {id,patch}=createLayer(view,data.kind,data);
     Object.assign(view,patch);ids.unshift(id);
     view.widgets[id]={...entry.box,z:layerDepth(view,id)};
     view.layerState[id]={...cleanPose(entry,entry.data.kind),name:entry.name,locked:entry.locked,hidden:entry.hidden};
     view.widgetStyles[id]=entry.style;view.widgetFX[id]=entry.fx;
+  }
+  for(const [i,entry] of preset.items.entries()){
+    if(entry.cardSourceIndex!==undefined)view.layers[ids[i]].options.cardSource=ids[entry.cardSourceIndex];
   }
   const groups=combineGroup(view,ids,preset.name).groups;
   return {ids,patch:{...fieldsOf(view,['layers','widgets','layerOrder','layerState','widgetStyles','widgetFX']),groups}};
@@ -862,11 +891,18 @@ export function translateBoxes(boxes,g,dx,dy){
   const y=clamp(Math.round(dy),Math.max(...entries.map(([,r])=>-r.y)),Math.min(...entries.map(([,r])=>g.h-r.y-r.h)));
   return Object.fromEntries(entries.map(([id,r])=>[id,{...r,x:r.x+x,y:r.y+y}]));
 }
+// Family links include later copies. A custom link with an explicit id still targets only that copy.
+export const outputFamilies=['countdown','songtitle'];
+export function includesOutput(c,parts,id){
+  if(!parts||parts.includes(id))return true;
+  const kind=c.layers?.[id]?.kind;
+  return outputFamilies.includes(kind)&&parts.includes(kind);
+}
 // null selects a full output. An invalid explicit selection must stay blank.
 export function outputParts(value){
   if(value==null)return null;
   const list=Array.isArray(value)?value:String(value).slice(0,1400).split(',');
-  return [...new Set(list.filter(id=>typeof id==='string'&&(id==='countdown'||Object.hasOwn(widgetTypes,id)||extraKey.test(id))))].slice(0,64);
+  return [...new Set(list.filter(id=>typeof id==='string'&&(outputFamilies.includes(id)||Object.hasOwn(widgetTypes,id)||extraKey.test(id))))].slice(0,64);
 }
 export function outputLink(base,parts){
   const ids=outputParts(parts);
@@ -882,7 +918,7 @@ export function liveRect(c,id,g){
     const w=Math.min(486*g.u,area.w*.84),h=Math.min(492*g.u,area.h*.82);
     return fitWidget(id,rect(area.x+24*g.u,area.y+area.h-h-24*g.u,w,h),g,'',c);
   }
-  if(id==='rolling')return fitWidget(id,{...area,h:Math.round(area.h*c.rollArea/100)},g,'',c);
+  if(id==='rolling')return fitWidget(id,rollingRect(area,c.rollArea),g,'',c);
   // Place chat effects in the game area. Keep a shared bottom margin when
   // lyrics and notifications are both enabled. A saved rectangle always wins.
   const both=c.lyrics&&c.alerts&&!isHidden(c,'alerts')&&!isHidden(c,'lyrics');
@@ -1063,6 +1099,15 @@ export function progress(t,now=Date.now()){
   if(!t)return 0;
   const pos=t.position+(t.playing?(now-t.stamp)/1000*(t.rate||1):0);
   return clamp(pos,0,t.duration||86400);
+}
+export function isPlayingTrack(track,now){
+  return !!track?.playing&&(track.source==='example'||!track.duration||progress(track,now)<track.duration);
+}
+export function songTitleText(layer,track,now){
+  const title=track?.title?.trim();
+  if(!title)return layer.idleText.trim();
+  if(layer.hidePaused&&!isPlayingTrack(track,now))return '';
+  return title;
 }
 export const titleOf=c=>c[scenes[c.scene].field];
 export function slideIndex(c,now=Date.now()){

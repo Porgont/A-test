@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize,geometry,applySettings,copyComponent,createLayer,layerStack,combineGroup,widgetRect,cleanPose,cleanGuides,
-  instanceConfig,saveGroup,addGroup,saveLook,useLook,sceneSnapshot,rect,widgetBlur,widgetSurface} from '../public/core.mjs';
+  instanceConfig,saveGroup,addGroup,saveLook,useLook,sceneSnapshot,rect,widgetBlur,widgetSurface,
+  instancePatch,liveRect,placeNear,intersection,widgetValue} from '../public/core.mjs';
 import {openStudio,switchScene,addScene} from '../public/scenes.mjs';
 import {copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {anchorOf,pivotBox,rotatedBox,resizeTurned,transformPatch,wrapAngle,poseAt,copyAt} from '../public/precision.mjs';
@@ -12,6 +13,7 @@ import {standaloneConfig} from '../public/files.mjs';
 import {layerInspector} from '../public/layers.mjs';
 import {beginLook,effectSections} from '../public/stylemodel.mjs';
 import {layerFields} from '../public/layerstyle.mjs';
+import {messageStyle} from '../public/stream.mjs';
 
 const styledFace={gradient:true,end:'#df9265',angle:36,glow:'#1753fb',power:76,blur:21,blink:true};
 const turn={turn:26.5,pivot:7},box=rect(640,390,320,120);
@@ -149,6 +151,78 @@ test('drag copies keep the order, grouping and transforms of their sources',()=>
   assert.deepEqual(result.layerState['music-2'],turn);
   for(const id of ids)assert.deepEqual(widgetRect(result,id,g),moved[id.split('-')[0]]);
   assert.throws(()=>copyAt(c,{},g));
+});
+test('new rolling layers can be placed separately and return to their own automatic height',()=>{
+  for(const canvas of ['16:9','9:16','16:10','1:1','21:9']){
+    let c=add(normalize({rolling:true,canvas}),'rolling');
+    const g=geometry(c),id='rolling-2',original=liveRect(c,'rolling',g);
+    const placed=placeNear(c,id,g,widgetRect(c,id,g),[original]);
+    assert.equal(intersection(placed,original),0);
+    c=applySettings(c,{widgets:{[id]:widgetValue(placed,g)}});
+    c=applySettings(c,instancePatch(c,id,{rollArea:10}));
+    assert.deepEqual(widgetRect(c,id,g),placed);
+    c=applySettings(c,{widgets:{}});
+    const short=widgetRect(c,id,g);
+    assert.deepEqual(short,liveRect(instanceConfig(c,id),'rolling',g));
+    c=applySettings(c,instancePatch(c,id,{rollArea:80}));
+    assert.ok(widgetRect(c,id,g).h>short.h);
+    assert.deepEqual(liveRect(c,'rolling',g),original);
+    c=applySettings(c,{widgets:{rolling:widgetValue(placed,g)},showGame:false});
+    assert.deepEqual(widgetRect(c,id,geometry(c)),liveRect(instanceConfig(c,id),'rolling',geometry(c)));
+    assert.deepEqual(liveRect(c,'rolling',geometry(c)),placed);
+  }
+});
+test('copying cards rebinds the alert source only when both layers are copied',()=>{
+  const c=normalize({cards:true,alerts:true,cardSource:'alerts-2',layers:{
+    'alerts-2':{options:{alertStyles:{gift:{tint:'#f478ed'}}}},'cards-2':{options:{cardSource:'alerts'}}
+  },layerOrder:['alerts','cards','cards-2','alerts-2']});
+  const {ids,patch}=copyAt(c,{alerts:box,cards:box,'alerts-2':box,'cards-2':box},geometry(c));
+  const copied=applySettings(c,patch);
+  assert.equal(instanceConfig(copied,ids[1]).cardSource,ids[3]);
+  assert.equal(instanceConfig(copied,ids[2]).cardSource,ids[0]);
+  assert.equal(copied.cardSource,'alerts-2');
+  assert.equal(copied.layers['cards-2'].options.cardSource,'alerts');
+  const only=copyAt(c,{cards:box},geometry(c));
+  assert.equal(instanceConfig(applySettings(c,only.patch),only.ids[0]).cardSource,'alerts-2');
+});
+test('group presets recreate card-to-alert links after renumbering, saving and reloading',()=>{
+  const c=normalize({cards:true,cardSource:'alerts-2',layers:{'alerts-2':{options:{alertStyles:{gift:{tint:'#f478ed'}}}}}});
+  const saved=normalize(JSON.parse(JSON.stringify({...c,...saveGroup(c,['cards','alerts-2'],'Cards',{})})));
+  const {ids,patch}=addGroup(saved,0,100);
+  const next=applySettings(saved,patch);
+  const cards=ids.find(id=>id.startsWith('cards-')),alerts=ids.find(id=>id.startsWith('alerts-'));
+  assert.equal(instanceConfig(next,cards).cardSource,alerts);
+  next.layers['alerts-2'].options.alertStyles.gift.tint='#237ede';
+  assert.equal(messageStyle(instanceConfig(next,cards)).alertStyles.gift.tint,'#f478ed');
+  const again=applySettings(next,addGroup(next,0,200).patch);
+  assert.equal(again.layers['cards-3'].options.cardSource,'alerts-4');
+  assert.equal(again.layers[cards].options.cardSource,alerts);
+  const invalid=structuredClone(saved.groupPresets);
+  const index=invalid[0].items.findIndex(item=>item.data.kind==='cards');
+  invalid[0].items[index].cardSourceIndex=index;
+  assert.equal(normalize({groupPresets:invalid}).groupPresets[0].items[index].cardSourceIndex,undefined);
+});
+test('removed alert references fall back before a different layer can reuse the number',()=>{
+  const c=normalize({cards:true,cardSource:'alerts-2',layers:{
+    'cards-2':{options:{cardSource:'alerts-2'}},'alerts-2':{}
+  }});
+  assert.equal(instanceConfig(c,'cards-2').cardSource,'alerts-2');
+  const removed=applySettings(c,{layers:{'cards-2':c.layers['cards-2']}});
+  const recreated=add(removed,'alerts');
+  assert.ok(recreated.layers['alerts-2']);
+  for(const view of [removed,recreated]){
+    assert.equal(view.cardSource,'alerts');
+    assert.equal(instanceConfig(view,'cards-2').cardSource,'alerts');
+  }
+});
+test('restoring a group cannot capture an absent external source by reusing its number',()=>{
+  const c=normalize({alerts:true,cards:true,cardSource:'alerts-2',layers:{'alerts-2':{}}});
+  const saved=saveGroup(c,['alerts','cards'],'External',{});
+  const linked=applySettings(c,saved);
+  assert.equal(addGroup(linked,0,0).patch.layers['cards-2'].options.cardSource,'alerts-2');
+  const fresh=normalize(saved),added=addGroup(fresh,0,0);
+  assert.ok(added.patch.layers['alerts-2']);
+  assert.equal(added.patch.layers['cards-2'].options.cardSource,'alerts');
 });
 test('a group preset reproduces rotation and clock effects but resets its timer',()=>{
   let c=move(normalize({clockFace:styledFace,timerStart:999}),'clock',box,turn);

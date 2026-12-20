@@ -16,6 +16,7 @@ export function layerInfo(c,id){
   if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
   if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
   if(v.kind==='spectrum')return {bars:'柱状',wave:'波形',ring:'环形'}[v.shape]+' · '+v.bars+' 个频段';
+  if(v.kind==='songtitle')return '跟随音乐同步';
   if(v.kind==='vinyl')return v.always?'始终旋转':'跟随播放';
   if(v.kind==='pomodoro')return (v.started?'进行中':'待机')+' · '+v.focus+' / '+v.rest+' 分';
   if(v.kind==='border')return {flow:'流光',breathe:'呼吸灯',solid:'纯色',gradient:'渐变'}[v.style]+' · '+v.thickness+' px';
@@ -29,7 +30,7 @@ export function layerInfo(c,id){
 const sections=[
   ['直播互动',['chat','cards','rolling','alerts','ranking']],
   ['图片与视频',['image','gif','video','gallery','avatar','game']],
-  ['音乐',['music','lyrics','spectrum','vinyl']],
+  ['音乐',['music','songtitle','lyrics','spectrum','vinyl']],
   ['时间',['clock','countdown','pomodoro']],
   ['文字与装饰',['text','border','glass','title','nameTag','liveBadge']]
 ];
@@ -230,6 +231,10 @@ function detail(v,id,now,c){
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v,isLocked(c,id))}<button type="button" class="btn linklike" ${isLocked(c,id)?'disabled':''} data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     <p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;
   if(v.kind==='glass')return `<p class="note">可模糊下方的网页图片、文字和组件。直播软件里单独添加的游戏画面不受影响。</p>`;
+  if(v.kind==='songtitle')return `<p class="note">歌名来自「音乐同步」，可单独使用。切换歌曲后自动更新。</p>
+    <label class="ws-select"><span>歌名过长时</span><div class="select-box"><select data-layer-prop="overflow" aria-label="歌名过长时">${Object.entries({marquee:'滚动显示',shrink:'缩小以适应',ellipsis:'末尾省略'}).map(([key,label])=>`<option value="${key}" ${v.overflow===key?'selected':''}>${label}</option>`).join('')}</select>${icon('v',15)}</div></label>
+    <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="60" data-layer-prop="idleText" value="${esc(v.idleText)}" placeholder="留空则隐藏整个图层"></label>
+    ${check('hidePaused','暂停或播放结束时隐藏',v)}`;
   const running=v.deadline>now;
   const main=v.kind==='text'?`<label class="layer-wording">文字内容<textarea rows="2" data-layer-prop="text" maxlength="600" placeholder="输入要显示的文字">${esc(v.text)}</textarea></label>`:
     `<div class="layer-time"><label>倒计时长<input type="text" inputmode="text" data-duration value="${fmt(v.duration)}" maxlength="10" aria-label="倒计时长"></label>

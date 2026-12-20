@@ -1,4 +1,4 @@
-import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur,widgetSurface,layerLook,applyLook,textWidgets} from './core.mjs';
+import {captionKinds,layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur,widgetSurface,layerLook,applyLook,textWidgets} from './core.mjs';
 import {shadowSamples} from './shadows.mjs';
 import {icon} from './icons.mjs';
 import {numeric,colorBox} from './styleinputs.mjs';
@@ -9,7 +9,6 @@ import {layerName} from './layers.mjs';
 const panels=textWidgets.filter(k=>k!=='rolling');
 const cards=['alerts','cards'];
 const extras=['ranking','pomodoro'];
-const captions=['text','countdown'];
 const media=['video','gif'];
 const compatibility={
   fill:[...panels,'glass','gallery'],alpha:[...panels,'glass','gallery'],color:textWidgets,
@@ -72,7 +71,7 @@ export function appearancePatch(c,ids,props){
       }else if(kind==='glass'){
         applyLayer(mapped(changes,{fill:'color',alpha:'opacity'}));
         Object.assign(style,mapped(changes,{radius:'radius',border:'border',borderColor:'borderColor'}));
-      }else if(captions.includes(kind)){
+      }else if(captionKinds.includes(kind)){
         if(changes.color){applyLayer({color:changes.color});delete surface.color}
         Object.assign(style,surface);
       }else Object.assign(style,surface);
@@ -96,7 +95,7 @@ export function copyStyle(c,id){
 function commonStyle(look){
   const {kind:k,style:s,values:v,fx}=look;
   const out={...mapped(s,{fill:'fill',alpha:'alpha',radius:'radius',color:'color',border:'border',borderColor:'borderColor'}),...fx};
-  if(captions.includes(k))out.color=v.color;
+  if(captionKinds.includes(k))out.color=v.color;
   if(k==='glass')Object.assign(out,{fill:v.color,alpha:v.opacity,blur:v.blur});
   if(k==='lyrics')Object.assign(out,mapped(v.lyricsStyle,{bgColor:'fill',bgOpacity:'alpha',radius:'radius',color:'color'}));
   if(cards.includes(k)){
@@ -106,7 +105,7 @@ function commonStyle(look){
   }
   // Native and old scalar shadows must replace a directional target as well.
   const source={k,s,v,ly:v.lyricsStyle,fx};
-  if(!out.typeShadow&&(captions.includes(k)||k==='lyrics'||found(s,'textShadow')))out.typeShadow=shadowValue(source,'typeShadow');
+  if(!out.typeShadow&&(captionKinds.includes(k)||k==='lyrics'||found(s,'textShadow')))out.typeShadow=shadowValue(source,'typeShadow');
   if(!out.dropShadow&&found(s,'shadow'))out.dropShadow=shadowValue(source,'dropShadow');
   if(extras.includes(k))Object.assign(out,mapped(v,{tone:'fill',opacity:'alpha',ink:'color',radius:'radius'}));
   if(media.includes(k)||k==='border')out.radius=v.radius;
@@ -120,7 +119,7 @@ function transferType(view,id,look,diff){
   const text=mapped(look.style,{font:'font',fontName:'fontName',weight:'weight',fontSize:'fontSize',lineHeight:'lineHeight',
     letterSpacing:'letterSpacing',outline:'outline',outlineColor:'outlineColor'});
   const src=look.values;
-  if(captions.includes(look.kind)){
+  if(captionKinds.includes(look.kind)){
     Object.assign(text,mapped(src,{stroke:'outline',strokeColor:'outlineColor',font:'font',fontName:'fontName',
       fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}),{weight:src.bold?700:400});
   }
@@ -128,7 +127,7 @@ function transferType(view,id,look,diff){
   if(look.kind==='lyrics')text.fontSize=src.lyricsStyle.fontSize;
   if(!Object.keys(text).length)return;
   const ctx=beginLook({...view,...diff},id);
-  if(captions.includes(k)){
+  if(captionKinds.includes(k)){
     Object.assign(ctx.v,mapped(text,{outline:'stroke',outlineColor:'strokeColor',font:'font',fontName:'fontName',
       fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}));
     if(text.weight)ctx.v.bold=text.weight>=600;
@@ -152,7 +151,7 @@ export function pasteStyle(c,ids,look){
   for(const id of targets){
     const k=layerKind(c,id);
     let diff;
-    if(k===look.kind||captions.includes(k)&&captions.includes(look.kind)||media.includes(k)&&media.includes(look.kind)){
+    if(k===look.kind||captionKinds.includes(k)&&captionKinds.includes(look.kind)||media.includes(k)&&media.includes(look.kind)){
       diff=applyLook(view,id,{...look,kind:k});
     }else{
       diff=appearancePatch(view,[id],shared);

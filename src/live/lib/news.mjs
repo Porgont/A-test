@@ -9,7 +9,7 @@ export function releaseDialog(history,version){
   const entries=releases.map(({version:v,date,title,notes,en=[]})=>{
     const translation=i=>en[i]?' data-en="'+esc(en[i])+'"':'';
     const current=v===version;
-    const stamp=`<div class="ca-stamp"><strong>${v?"V"+esc(v):"早期开发"}</strong>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time></div>`;
+    const stamp=`<div><b>${v?"V"+esc(v):"早期开发"}</b>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time></div>`;
     const body=notes.map((text,i)=>`<p${translation(i+1)}>${esc(text)}</p>`).join("");
     return `<li data-release-id="${v?esc(v):"early"}"${current?' aria-current="true"':''}>${stamp}<h3${translation(0)}>${esc(title)}</h3>${body}</li>`;
   });

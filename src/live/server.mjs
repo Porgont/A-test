@@ -66,7 +66,9 @@ const sanitize=cfg=>{
 const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean)
   .some(word=>(m.user+' '+m.text).toLowerCase().includes(word));
 function cleanMessages(){
-  return messages.filter(m=>!blocked(m)&&(!config.expire||m.ts>=Date.now()-1000*config.expire));
+  // Send the same bounded, filtered snapshot to each view. The main chat's
+  // fade interval must not trim a card or copy with a different lifetime.
+  return messages.filter(m=>!blocked(m));
 }
 const board=new InteractionBoard();
 let lastRoom='',activeFeed='',feedAt=0;
@@ -381,7 +383,7 @@ async function route(req,res){
       if(!local)throw fail('自动识别只能在播放音乐的本机控制台开启',403);
       music.desktop(body.mode,body.lookup);break;
     case '/api/music/manual':music.manual(body);break;
-    case '/api/music/control':music.control(body.action,body.value);break;
+    case '/api/music/control':music.control(body.action,body.value,body.expectedTrack);break;
     case '/api/music/clear':music.clear();break;
     default:throw fail('没有这个接口',404);
   }

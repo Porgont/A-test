@@ -79,7 +79,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .show-header.narrow{gap:16em}
 .live-stage .narrow .show-title strong{font-size:var(--ws-fs,31em)}
 .live-stage .narrow .skyline em{display:none}
-.live-stage.night .show-title .ico{color:var(--b)}
+.live-stage.night .show-title .ico{color:var(--ws-sub,var(--b))}
 .live-stage .chat{overflow:hidden;display:flex;flex-direction:column;padding:0 calc(var(--cu) * 23em) 12em;container-type:inline-size}
 .live-stage .chat-head{height:84em;flex:none;border-bottom:2em dashed color-mix(in srgb,var(--ws-sub,var(--b)) 65%,transparent);display:flex;gap:13em;align-items:center;position:relative;color:var(--ws-color,inherit)}
 .live-stage .chat.ws-bare .chat-head{border-bottom-color:color-mix(in srgb,var(--ws-sub,var(--ws-color,#ffffff)) 32%,transparent)}
@@ -152,8 +152,8 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .track-meta,.live-stage .timeline{display:flex;align-items:center;gap:15em;min-width:0}
 .live-stage .track-meta .ico{width:30em;height:30em;color:var(--ws-sub,var(--a));stroke-width:2.4}
 .live-stage .track-meta strong,.live-stage .track-meta .by,.live-stage .lyric{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live-stage .track-meta strong{font-size:var(--ws-fs,31em);letter-spacing:var(--ws-ls,normal);font-weight:var(--ws-weight,700);color:var(--ws-color,inherit);-webkit-text-stroke:var(--ws-outline,0);text-shadow:var(--ws-tshadow,none);paint-order:stroke fill;flex:0 1 auto}
-.live-stage .track-meta .by{font-size:calc(var(--ws-fs,31em) * .78);opacity:.78;color:var(--ws-sub,var(--ws-color,inherit));flex:0 2 auto}
+.live-stage .track-meta strong{font-size:var(--ws-fs,31em);line-height:var(--ws-lh,1.36);letter-spacing:var(--ws-ls,normal);font-weight:var(--ws-weight,700);color:var(--ws-color,inherit);-webkit-text-stroke:var(--ws-outline,0);text-shadow:var(--ws-tshadow,none);paint-order:stroke fill;flex:0 1 auto}
+.live-stage .track-meta .by{font-size:calc(var(--ws-fs,31em) * .78);line-height:var(--ws-lh,1.36);opacity:.78;color:var(--ws-sub,var(--ws-color,inherit));flex:0 2 auto}
 .live-stage .by:not(:empty):before{content:"/";display:inline-block;opacity:.5;margin-right:.52em}
 .live-stage .lyric{font-size:calc(var(--ws-fs,31em) * .87);min-height:1.36em;line-height:var(--ws-lh,1.36);letter-spacing:var(--ws-ls,.03em);font-weight:var(--ws-weight,500);color:var(--ws-color,inherit);-webkit-text-stroke:var(--ws-outline,0);text-shadow:var(--ws-tshadow,none);paint-order:stroke fill;max-width:100%}
 .live-stage .lyric.long{font-size:calc(var(--ws-fs,31em) * .8)}
@@ -170,10 +170,8 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .silent .lyric,.live-stage .silent .timeline{display:none}
 .live-stage .silent .track-meta{opacity:.76}
 @keyframes audioWave{0%{transform:scaleY(.3)}45%{transform:scaleY(.97)}80%{transform:scaleY(.5)}100%{transform:scaleY(.8)}}
-.live-stage .compact-foot .now-playing{gap:14em;padding:12em 15em}
+.live-stage .compact-foot .now-playing{gap:14em;padding:12em 15em;--ws-fs:28em}
 .live-stage .compact-foot .equal{display:none}
-.live-stage .compact-foot .track-meta strong{font-size:28em}
-.live-stage .compact-foot .lyric{font-size:24em}
 .live-stage .photo-strip{flex:none;width:25.5%;isolation:isolate;position:relative;overflow:hidden;border:4em solid white;box-shadow:0 3em 12em #193d7830;background:var(--paper)}
 .live-stage .only-photo{width:100%}
 .live-stage .slides,.live-stage .slide,.live-stage .slide img,.atlas,.live-stage .wait-scene>img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;overflow:hidden}
@@ -245,6 +243,10 @@ body.obs .stage-host{position:fixed;inset:0}
 /* Free layers. Absolute positioning does not change automatic game geometry. */
 .live-stage .user-layer{display:flex;align-items:center;overflow:hidden;isolation:isolate}
 .live-stage .user-layer.layer-glass{isolation:auto}
+.live-stage .layer-songtitle.track-idle{opacity:0}
+.live-stage .layer-songtitle>span{display:block;flex:1;min-width:0;white-space:nowrap;paint-order:stroke fill}
+.live-stage .layer-songtitle .song-line{display:inline-block;vertical-align:middle;text-align:left;font:inherit;
+ white-space:pre;letter-spacing:inherit;paint-order:stroke fill;transform-origin:left center}
 .live-stage .layer-text span,.live-stage .layer-countdown span{
  display:block;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;
  paint-order:stroke fill;line-height:1.22;letter-spacing:normal;font-variant-numeric:tabular-nums}
@@ -333,7 +335,7 @@ body.obs .stage-host{position:fixed;inset:0}
  background:var(--ex-tone);color:var(--ex-accent);
  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  -webkit-mask-composite:xor;mask-composite:exclude}
-.live-stage .layer-border{filter:drop-shadow(0 0 var(--ex-glow) color-mix(in srgb,var(--ex-tone) 76%,transparent))}
+.live-stage .layer-border{--frame-glow:drop-shadow(0 0 var(--ex-glow) color-mix(in srgb,var(--ex-tone) 76%,transparent));filter:var(--frame-glow)}
 .live-stage .frame-flow{
  background:conic-gradient(from var(--frame-angle),var(--ex-tone),var(--ex-accent) 19%,#fff 22%,var(--ex-tone) 27% 50%,var(--ex-accent) 69%,#fff 72%,var(--ex-tone) 77%);
  animation:frame-turn var(--ex-dur) linear infinite}
@@ -396,14 +398,14 @@ body.obs .stage-host{position:fixed;inset:0}
   box-shadow:0 3em 12em #132b5740,inset 0 0 0 2em #17213699;
   animation:disc-turn var(--period,12s) linear infinite paused;
 }
-.live-stage .song-playing .spinning-cover{animation-play-state:running}
+.live-stage .now-playing.playing .spinning-cover{animation-play-state:running}
 .live-stage .spinning-cover>:is(.vinyl,.cover,.silk,.atlas,img[data-artwork],canvas){
   inset:17%;border-radius:50%;width:66%;height:66%;box-shadow:0 0 0 1.5em #ffffff6e
 }
 .live-stage .spinning-cover .vinyl:before{display:none}
 .live-stage .spinning-cover:after{content:"";position:absolute;left:46.5%;top:46.5%;height:7%;width:7%;background:#131828;border-radius:50%;box-shadow:0 0 0 1.5em #ffffff84}
 @media(prefers-reduced-motion:reduce){.live-stage .album-art.spinning-cover{animation:none}}
-.live-stage :is(.layer-text,.layer-countdown)[style*="--word-shadow"]>span{text-shadow:var(--word-shadow)!important}
+.live-stage :is(.layer-text,.layer-countdown,.layer-songtitle)[style*="--word-shadow"]>span{text-shadow:var(--word-shadow)!important}
 
 /* The numbers stay selectable as a single time value. The second coat is
    purely visual, so neither a glow nor a shadow tints the clock icon. */

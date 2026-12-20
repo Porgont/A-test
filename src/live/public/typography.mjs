@@ -36,9 +36,12 @@ function typeFields(ctx,ui){
     spacing('s',lh,ls)+(gap===undefined?'':range('s.rowGap',k==='chat'?'消息间距':'行块间距',0,32,' px',gap));
   if(ly)return fields+align('ly.align',ly.align)+color('ly.color',label)+color('ly.activeColor',secondary);
   if(roll&&ctx.s.color)ctx.v.rollColor=false;
+  const accent=k==='liveBadge'?'#ffffff':roll?'#c5eaff':
+    (k==='music'||k==='clock')?ctx.s.color||skin.ink:
+    c.skin==='night'&&(k==='title'||k==='chat')?skin.accent2:c.accent||skin.accent;
   return fields+(roll?check('v.rollColor','保留弹幕原色'):'')+
     color('s.color',label,roll?'#ffffff':k==='liveBadge'?'#ffffff':skin.ink,true)+
-    color('s.subColor',secondary,roll?'#c5eaff':c.accent||skin.accent,true)+
+    color('s.subColor',secondary,accent,true)+
     (roll?'<p class="note">选取固定文字色会关闭原色。重新勾选后，跟随每条弹幕的颜色。</p>':'')+
     (k==='clock'?check('face.blink','冒号闪烁')+
       (ctx.face.gradient&&ctx.face.start?'<p class="note">渐变已指定起点色。关闭渐变后显示数字色。</p>':'')+
@@ -87,6 +90,11 @@ export function installTypeInspector(get,commit,getKind,setKind,report){
         const change=fieldChange(e);if(!change)return;
         key=change.key;
         updateField(ctx,key,change.value);
+        if(key==='s.color'&&!ctx.s.subColor&&(ctx.k==='music'||ctx.k==='clock')){
+          // The inherited swatch follows the primary color without resetting the open picker.
+          box.querySelector('[data-field="s.subColor"]').value=change.value;
+          box.querySelector('[data-hex-value="s.subColor"]').value=change.value.toUpperCase();
+        }
         if(ctx.k==='rolling'){
           if(key==='v.rollColor'&&change.value)delete ctx.s.color;
           if(key==='s.color'){

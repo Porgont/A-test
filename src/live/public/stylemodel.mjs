@@ -1,14 +1,14 @@
 // Edit a private appearance snapshot. The only route back to the scene is
 // applyLook, so editing a duplicate cannot overwrite the original or its timer.
-import {layerLook,cleanLook,applyLook,defaults,widgetLooks,cardLooks,defaultLyricsStyle,applySettings,textWidgets,layerKind} from './core.mjs';
+import {captionKinds,layerLook,cleanLook,applyLook,defaults,widgetLooks,cardLooks,defaultLyricsStyle,applySettings,textWidgets,layerKind} from './core.mjs';
 import {shadowSamples} from './shadows.mjs';
 
 export const isCard=k=>k==='cards'||k==='alerts';
-export const isCaption=k=>k==='text'||k==='countdown';
+export const isCaption=k=>captionKinds.includes(k);
 export const isPanel=k=>['ranking','pomodoro'].includes(k);
 export const isArt=k=>['border','spectrum','vinyl'].includes(k);
 const nativeRadius=k=>isPanel(k)||['video','gif','border'].includes(k);
-export const ordinaryPlate=k=>['clock','music','title','chat','gallery','nameTag','liveBadge','text','countdown','lyrics'].includes(k);
+export const ordinaryPlate=k=>['clock','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics'].includes(k);
 const clockColors={
   ice:['#1853cc','#35cdfc',117,'#4cceff',36,9],
   dusk:['#9534ca','#ff784c',110,'#ff6e8f',26,12],

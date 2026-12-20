@@ -87,7 +87,7 @@ export async function createDraft(){
       }
       case 'chat/clear':messages=[];notify('messages',messages);break;
       case 'music/manual':music.manual(body);break;
-      case 'music/control':music.control(body.action,body.value);break;
+      case 'music/control':music.control(body.action,body.value,body.expectedTrack);break;
       case 'music/clear':music.clear();break;
       default:throw Error('这项功能需要本地版，请点击「下载本地版」。');
     }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,createLayer,copyComponent,applySettings,layerLook,widgetTypes,layerTypes,textWidgets,instanceConfig,defaults} from '../public/core.mjs';
+import {normalize,createLayer,copyComponent,applySettings,layerLook,widgetTypes,layerTypes,textWidgets,instanceConfig,defaults,skins} from '../public/core.mjs';
 import {beginLook,lookPreview,lookPatch,clockPreset,panelPreset,restoreSection,syncLook,duplicateCards,
   effectSections,shadowValue,setLayerShadow,hasEffects,inheritSceneGlass,sceneOverrides} from '../public/stylemodel.mjs';
 import {typeInspector} from '../public/typography.mjs';
@@ -28,7 +28,7 @@ const required={
   title:[body,standard],clock:[body+' face.blink',standard],chat:[body+' s.rowGap',standard],
   nameTag:[body,standard],liveBadge:[body,standard],music:[body,standard],gallery:['',standard],
   lyrics:[shared+' ly.fontSize ly.activeColor ly.color s.rowGap','ly.bgColor ly.bgOpacity ly.radius s.border s.borderColor'],
-  text:[caption,standard],countdown:[caption,standard],
+  text:[caption,standard],countdown:[caption,standard],songtitle:[caption,standard],
   cards:[card,cardPlate],alerts:[card+' v.alertGap card.valueInk card.valueSize card.showValue',cardPlate],
   rolling:[shared+' v.rollSize v.rollColor s.color s.subColor','v.rollAlpha'],
   glass:['','v.color v.opacity s.radius s.border s.borderColor'],image:['','v.opacity s.radius'],
@@ -51,7 +51,7 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     assert.doesNotMatch(panel,/data-field="[^"]*(?:outline|stroke|blur|soften|shadow|fill|alpha|border|radius|glow)/i);
     assert.doesNotMatch(all,/data-field="[^"]*(?:font|weight|letterSpacing|lineHeight|rowGap|rollSize|cardGap|alertGap|nameSize|textSize|valueSize|align)/i);
     assert.doesNotMatch(all,/value="(?:NaN|undefined|null)"/);
-    if(['lyrics','text','countdown'].includes(k))assert.match(panel,/data-type-align/);
+    if(['lyrics','text','countdown','songtitle'].includes(k))assert.match(panel,/data-type-align/);
     const blur=ctx.card?'card.blur':k==='glass'?'v.blur':'fx.blur';
     checkFields(layerFields(ctx,'blur'),blur+' fx.soften');
     const [target,field]=blur.split('.');
@@ -60,7 +60,7 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     assert.equal(!!pages.dropShadow,k!=='rolling');
     if(textWidgets.includes(k)){
       const stroke=ctx.card?'card.outline card.outlineInk':k==='rolling'?'v.rollStroke s.outlineColor':
-        k==='text'||k==='countdown'?'v.stroke v.strokeColor':'s.outline s.outlineColor';
+        ['text','countdown','songtitle'].includes(k)?'v.stroke v.strokeColor':'s.outline s.outlineColor';
       checkFields(layerFields(ctx,'typeFx'),stroke);
     }
     for(const page of ['dropShadow','typeShadow'].filter(p=>pages[p])){
@@ -189,4 +189,25 @@ test('card letter spacing and row gap stay with typography and are bounded on im
   duplicateCards(ctx,'words');
   assert.equal(snapshot(ctx).alertStyles.sc.letterSpacing,2.5);
   assert.equal(snapshot(ctx).alertStyles.sc.rowGap,9);
+});
+
+test('song title and text exchange formatting without exchanging content or playback options',()=>{
+  let c=add(add(base,'text',{text:'字幕',fontSize:69,align:'left',letterSpacing:3,stroke:4}),'songtitle',{idleText:'等待',hidePaused:true});
+  c=applySettings(c,pasteStyle(c,['songtitle-1'],copyStyle(c,'text-1')).patch);
+  const title=c.layers['songtitle-1'];
+  assert.equal(title.fontSize,69);assert.equal(title.align,'left');assert.equal(title.stroke,4);
+  assert.equal(title.idleText,'等待');assert.equal(title.hidePaused,true);assert.ok(!('text' in title));
+  c=applySettings(c,appearancePatch(c,['songtitle-1'],{color:'#3491ba',blur:16,soften:1,alpha:18,radius:9}));
+  assert.equal(c.layers['songtitle-1'].color,'#3491ba');assert.equal(c.widgetFX['songtitle-1'].blur,16);
+  assert.equal(c.widgetStyles['songtitle-1'].radius,9);
+  c=applySettings(c,pasteStyle(c,['text-1'],copyStyle(c,'songtitle-1')).patch);
+  assert.equal(c.layers['text-1'].text,'字幕');assert.equal(c.layers['text-1'].color,'#3491ba');
+  assert.ok(!('idleText' in c.layers['text-1']));
+});
+test('the secondary color picker displays inherited text and theme colors until overridden',()=>{
+  const c=normalize({skin:'night',widgetStyles:{clock:{color:'#831443'},music:{color:'#aabbcc'}}});
+  for(const [k,color] of Object.entries({liveBadge:'#ffffff',music:'#aabbcc',clock:'#831443',title:skins.night.accent2,chat:skins.night.accent2})){
+    const html=typeInspector(c,k,k);
+    assert.ok(html.includes('value="'+color+'" data-field="s.subColor"'),k);
+  }
 });

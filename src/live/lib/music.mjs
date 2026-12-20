@@ -131,12 +131,10 @@ export class Music extends Playback {
     clearTimeout(this.retryTimer);
     this.request?.abort();this.request=null;
   }
-  control(action,value){
-    if(action==='lyrics'&&this.track){
-      this.customLyrics=true;
-      this.cancelMatch();
-    }
-    super.control(action,value);
+  setLyrics(value){
+    this.customLyrics=true;
+    this.cancelMatch();
+    super.setLyrics(value);
   }
   // A track's title, artist and SMTC timeline can arrive on separate polls.
   // Never bind a pending request to mutable playback state or to the next track.
@@ -231,7 +229,7 @@ export class Music extends Playback {
     else this.staleStamp=0;
     const sample=clockSample(row,changed?null:prev,now);
     if(changed){
-      const t=this.track={...cleanTrack({title,artist,source:row.source}),...sample};
+      const t=this.track={...cleanTrack({title,artist,source:row.source}),...sample,playId:++this.playId};
       this.customLyrics=false;this.corrections=0;this.matchedDuration=0;
       this.update(this.lookup?'正在匹配封面和歌词…':'已连接客户端');
       this.startMatch(t);

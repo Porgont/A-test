@@ -1,9 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts} from '../public/core.mjs';
+import {normalize,applySettings,widgetTypes,layerTypes,songTitleText,isPlayingTrack,includesOutput,outputLink,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts} from '../public/core.mjs';
 import {layerInspector,layerRows} from '../public/layers.mjs';
 import {cleanExtra,clipMs,changeClip,tomatoAt,changeTomato,InteractionBoard,extraTypes} from '../public/widgets.mjs';
 import {mediaRefs,standaloneConfig} from '../public/files.mjs';
+import {styleExtra,paintSpectrum} from '../public/extras.mjs';
+import {applyProjection,shadowSamples} from '../public/shadows.mjs';
 
 const id='0123456789abcdef0123456789abcdef';
 const add=(c,kind,options={})=>applySettings(c,createLayer(c,kind,options).patch);
@@ -29,7 +31,7 @@ test('new layers stay opt-in, appear once in the library and accept independent 
     assert.deepEqual(c.layers[copy],c.layers[layer]);
   }
   assert.deepEqual(normalize(JSON.parse(JSON.stringify(c))),c);
-  assert.equal(layerRows(c).match(/data-act="addLayer"/g).length,24);
+  assert.equal(layerRows(c).match(/data-act="addLayer"/g).length,Object.keys(widgetTypes).length+Object.keys(layerTypes).length);
 });
 test('movie and GIF references, durations, aspect ratio and styles are validated',()=>{
   for(const [k,bad] of [['gif',id+'.webm'],['video',id+'.png'],['video','https://example.test/v.mp4'],['gif','../'+id+'.gif']])
@@ -41,6 +43,38 @@ test('movie and GIF references, durations, aspect ratio and styles are validated
   assert.equal(cleanExtra('border',{style:'url(test)',accent:'red',thickness:-23}).style,'flow');
   assert.equal(cleanExtra('ranking',{limit:300}).limit,10);
   assert.equal(cleanExtra('spectrum',{bars:-1}).bars,8);
+});
+test('video and GIF fitting uses the chosen fit after unlocking the aspect ratio',()=>{
+  for(const kind of ['video','gif'])for(const fit of ['contain','cover','fill']){
+    const file=id+(kind==='video'?'.mp4':'.gif');
+    const v=cleanExtra(kind,{file,fit,lock:false,aspect:16/9});
+    const style={setProperty(key,value){this[key]=value}};
+    styleExtra({style},v,{u:1},{w:240,h:240});
+    assert.equal(style['--ex-fit'],fit);
+  }
+});
+test('spectrum glow follows the full range of the layer effects slider',()=>{
+  const ctx={clearRect(){},createLinearGradient(){return {addColorStop(){}}},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+  const canvas={width:720,height:160,getContext:()=>ctx};
+  for(const glow of [0,24,36,56]){
+    paintSpectrum({v:cleanExtra('spectrum',{glow}),el:{querySelector:()=>canvas}},null,true,0);
+    assert.equal(ctx.shadowBlur,glow);
+  }
+});
+test('border glow coexists with blur and optional directional shadow',()=>{
+  const shadow={...shadowSamples.crisp,spread:0};
+  for(const dropShadow of [undefined,shadowSamples.off,shadow]){
+    const style={filter:'blur(7px)'};
+    applyProjection({style},'border',{soften:7,dropShadow},1);
+    assert.ok(style.filter.startsWith('var(--frame-glow) blur(7px)'));
+    assert.equal(style.filter.includes('drop-shadow('),dropShadow===shadow);
+  }
+});
+test('song titles use the same directional word shadow as other captions',()=>{
+  const style={setProperty(key,value){this[key]=value}};
+  applyProjection({style},'songtitle',{typeShadow:shadowSamples.crisp},1);
+  assert.equal(style['--word-shadow'],style.textShadow);
+  assert.match(style['--word-shadow'],/px/);
 });
 test('a single media clock drives pause, resume, speed and restart across viewers',()=>{
   let v=cleanExtra('gif',{file:id+'.gif',epoch:start});
@@ -160,4 +194,51 @@ test('invalid groups and unknown media are discarded without introducing new lay
   assert.deepEqual(c.groups,[{id:'set-1',name:'组合',items:['gif-1','chat']}]);
   assert.deepEqual(c.groupPresets,[]);
   assert.equal(c.layers['video-1'],undefined);
+});
+
+test('song titles follow the current track independently of the music bar and lyrics',()=>{
+  const start=20000,track={title:'曲名 <甲> & 乙',artist:'歌手',position:2,duration:4,stamp:start,playing:true};
+  const c=add(normalize({music:false,lyrics:false}),'songtitle');
+  const v=c.layers['songtitle-1'];
+  assert.equal(v.overflow,'marquee');assert.equal(v.hidePaused,false);
+  assert.equal(songTitleText(v,null,start),'');
+  assert.equal(songTitleText(v,track,start),track.title);
+  assert.equal(songTitleText(v,{...track,title:'下一首',artist:'另一个人'},start),'下一首');
+  assert.equal(songTitleText(v,{...track,playing:false},start),track.title);
+  assert.equal(songTitleText({...v,hidePaused:true},{...track,playing:false},start),'');
+  assert.equal(isPlayingTrack(track,start+1999),true);
+  assert.equal(isPlayingTrack(track,start+2000),false);
+  assert.equal(songTitleText({...v,hidePaused:true},track,start+2000),'');
+  assert.equal(songTitleText({...v,hidePaused:true},{...track,duration:0},start+9000),track.title);
+  assert.equal(songTitleText({...v,hidePaused:true},{...track,source:'example'},start+9000),track.title);
+  assert.equal(layerRows(c).split('data-act="addLayer" data-item="songtitle"').length,2);
+  const inspector=layerInspector(c,'songtitle-1',start);
+  for(const label of ['当前播放的歌名','歌名过长时','暂停或播放结束时隐藏','无播放时的文案','文字排版','文字与图层效果'])assert.ok(inspector.includes(label));
+  assert.doesNotMatch(inspector,/data-duration|data-layer-prop="text"/);
+});
+test('song title looks preserve contents, idle behavior and per-layer output selection',()=>{
+  let c=add(normalize(),'songtitle',{overflow:'ellipsis',idleText:'空闲',hidePaused:true,fontSize:53});
+  const id='songtitle-1';
+  c=applySettings(c,saveLook(c,id,'告示'));
+  c=add(c,'songtitle',{idleText:'<空>',overflow:'shrink',fontSize:27});
+  c=applySettings(c,useLook(c,'songtitle-2',0));
+  const second=c.layers['songtitle-2'];
+  assert.equal(second.fontSize,53);assert.equal(second.overflow,'shrink');assert.equal(second.hidePaused,false);
+  assert.equal(songTitleText(second,null,start),'<空>');assert.match(layerInspector(c,'songtitle-2',start),/&lt;空&gt;/);
+  assert.equal('idleText' in c.appearancePresets[0].values,false);
+  assert.equal('duration' in second,false);
+  const copy=copyComponent(c,id);c=applySettings(c,copy.patch);
+  assert.equal(c.layers[copy.id].idleText,'空闲');
+  const family=outputParts(new URL(outputLink('https://host.invalid/overlay',['songtitle'])).searchParams.get('parts'));
+  for(const key of [id,'songtitle-2',copy.id]){
+    assert.ok(includesOutput(c,family,key));assert.equal(includesOutput(c,[id],key),key===id);
+    assert.equal(includesOutput(c,[],key),false);
+    assert.equal(includesOutput(c,null,key),true);
+  }
+  assert.equal(includesOutput(c,family,'music'),false);
+  assert.equal(includesOutput(c,family,'lyrics'),false);
+  assert.deepEqual(outputParts('songtitle-2,songtitle-2,other,songtitle-0'),['songtitle-2']);
+  assert.deepEqual(standaloneConfig(c).layers,c.layers);
+  const invalid=add(normalize(),'songtitle',{idleText:'xy'.repeat(41),hidePaused:'yes',overflow:'anything'}).layers[id];
+  assert.equal(invalid.overflow,'marquee');assert.equal(invalid.idleText.length,60);assert.equal(invalid.hidePaused,false);
 });

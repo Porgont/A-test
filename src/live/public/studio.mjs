@@ -1,7 +1,8 @@
 import {createDraft,downloadStudio} from './draft.mjs';
+import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -141,7 +142,7 @@ let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
 let designer;
 let pendingSlot='',replaceLayer='',replacement=-1,decorKey='';
 const edits=new EditHistory();
-let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='';
+let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='',lyricsOwner=null,importOwner=null;
 const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 const changed=(a,b)=>Object.keys(b).filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b[k]));
 const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
@@ -257,7 +258,7 @@ function paint(render=false){
     const a=g.avatar;
     const hint=document.createElement('button');
     hint.type='button';hint.className='avatar-hint';hint.dataset.act='uploadAvatar';
-    hint.innerHTML=icon('person',34)+'上传立绘';
+    hint.innerHTML=icon('person',34)+(c.language==='en'?'Upload artwork':'上传立绘');
     hint.style.left=(a.x+a.w/2)+'px';hint.style.top=(a.y+a.h/2)+'px';
     hint.style.fontSize=Math.min(30*g.u,a.w/7,a.h/6)+'px';
     stage.el.append(hint);
@@ -452,6 +453,7 @@ function showConnection(){
   $('[data-act="disconnect"]').disabled=bili.mode==='idle';
 }
 function showTrack(){
+  if(music.track)importedLyrics='';
   if(!$('#trackName'))return;
   const t=music.track;
   put('#trackName',t?.title||'暂无播放');
@@ -657,7 +659,8 @@ function consoleOptions(){
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],['cards','弹幕卡片','chat',['cards']],
-  ['alerts','互动与榜单','gift',['alerts','ranking']],['music','音乐与歌词','note',['music','lyrics','vinyl','spectrum']],['time','时钟与计时','timer',['clock','countdown','pomodoro']],
+  ['alerts','互动与榜单','gift',['alerts','ranking']],['music','音乐与歌词','note',['music','songtitle','lyrics','vinyl','spectrum']],
+  ['songtitle','当前播放的歌名','note',['songtitle']],['time','时钟与计时','timer',['clock','countdown','pomodoro']],
   ['custom','自选组件','layers',[]]
 ];
 function outputSelected(){
@@ -666,7 +669,7 @@ function outputSelected(){
   const ids=preset?.[3];
   if(!ids)return null;
   return [...new Set([...ids.filter(key=>!['ranking','vinyl','spectrum','pomodoro'].includes(key)),
-    ...Object.keys(c.layers).filter(id=>ids.includes(layerKind(c,id))&&layerKind(c,id)!=='countdown')])];
+    ...Object.keys(c.layers).filter(id=>ids.includes(layerKind(c,id))&&!outputFamilies.includes(layerKind(c,id)))])];
 }
 function refreshOutput(key){
   modal.dataset.output=key;
@@ -675,7 +678,7 @@ function refreshOutput(key){
   const ids=outputSelected();
   const ok=ids===null||ids?.length;
   for(const b of all('[data-act="viewPart"],[data-act="copyPart"]'))b.disabled=!ok;
-  const active=layerStack(c).filter(id=>!isHidden(c,id)&&(!ids||ids.includes(id)||(ids.includes('countdown')&&c.layers[id]?.kind==='countdown')));
+  const active=layerStack(c).filter(id=>!isHidden(c,id)&&includesOutput(c,ids,id));
   const note=$('#partNote');
   note.classList.toggle('inactive',!!ids&&!active.length);
   note.textContent=!ok?'勾选一个或多个组件来组合画面。':!ids?'沿用原来的链接，显示当前场景的完整画面。':
@@ -900,20 +903,26 @@ async function loadSong(idx){
   importedLyrics='';html('#results','');
   toast(details.lyrics?'歌词已载入，点击播放键开始计时':'已载入歌曲，暂无歌词，可导入 LRC');
 }
-function editLyrics(value){
+function editLyrics(value,owner=music.track?.playId??null){
+  lyricsOwner=owner;
   dialog('同步歌词',`<p class="note">使用 LRC 时间标签，如 [00:12.35] 海风吹过车窗。支持多个时间标签和毫秒偏移。</p>
     <textarea id="lyricsEditor" rows="12" maxlength="60000" aria-label="LRC 歌词" spellcheck="false">${esc(value)}</textarea>
     <div class="dialog-actions"><small id="lyricCount">识别到 ${parseLrc(value).length} 行</small>${btn('saveLyrics','check','保存歌词','primary')}</div>`);
 }
 async function applyLyrics(value){
   if(value&&!parseLrc(value).length)throw Error('未找到时间标签，请检查 LRC 格式');
-  if(music.track)await api('music/control',{action:'lyrics',value});
+  const target=lyricsOwner;
+  checkLyricsTarget(music.track,target);
+  if(target!==null)await api('music/control',{action:'lyrics',value,expectedTrack:target});
   else importedLyrics=value;
-  modal.close();toast(music.track?'歌词已更新':'歌词已暂存，手动计时时生效');
+  modal.close();toast(target!==null?'歌词已更新':'歌词已暂存，手动计时时生效');
 }
 async function uploadFiles(id,files){
   if(!files.length)return;
-  if(id==='selectLrc')editLyrics(await decodeFile(files[0]));
+  if(id==='selectLrc'){
+    const target=importOwner;
+    editLyrics(await decodeFile(files[0]),target);
+  }
   else if(id==='selectPreset')return editSceneName('',await importScene(files[0]));
   else if(id==='selectConfig')return restore(files[0],api,confirmAction,project=>{designer.finish();setConfig({...project,language:c.language})});
   else if(id==='selectAvatar'){
@@ -1249,9 +1258,7 @@ async function buttonAction(b){
     case 'manualMusic':{
       const duration=parseTime(val('manualDuration')||'0'),position=parseTime(val('manualPos')||'0'),title=val('manualTitle');
       if(!Number.isFinite(duration+position)||duration>86400||position>86400||duration&&position>duration)throw Error('请使用 03:45 或秒数，起始位置不能大于时长');
-      const same=music.track?.title===title;
-      await api('music/manual',{duration,position,title,artist:val('manualArtist'),lyrics:importedLyrics||(same?music.track.lyrics:''),playing:true,
-        cover:same?music.track.cover:''});
+      await api('music/manual',manualEntry({duration,position,title,artist:val('manualArtist')},music.track,importedLyrics));
       importedLyrics='';return;
     }
     case 'play':return timing(b.dataset.playing==='true'?'pause':'play');
@@ -1262,7 +1269,7 @@ async function buttonAction(b){
     }
     case 'search':return searchSongs();
     case 'loadSong':return loadSong(i);
-    case 'importLrc':return selectFile('selectLrc');
+    case 'importLrc':importOwner=music.track?.playId??null;return selectFile('selectLrc');
     case 'editLrc':return editLyrics(music.track?.lyrics||importedLyrics);
     case 'saveLyrics':return applyLyrics(val('lyricsEditor'));
     case 'increase':case 'decrease':case 'zero':{

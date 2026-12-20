@@ -1,4 +1,4 @@
-import {defaults,scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {defaults,scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
 import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -168,10 +168,33 @@ function layerMarkup(id,v){
   if(Object.hasOwn(extraTypes,v.kind))body=extraMarkup(v);
   else if(v.kind==='image'){
     body=`<img data-artwork="${v.file}" src="${mediaURL('/media/'+v.file)}" alt="" style="object-fit:${v.lock?'contain':'fill'}">`;
+  }else if(v.kind==='songtitle'){
+    body='<span><b class="song-line"></b></span>';
   }else if(v.kind!=='glass'){
     body=`<span>${v.kind==='text'?esc(v.text):''}</span>`;
   }
   return `<div class="user-layer layer-${v.kind}" data-widget="${id}">${body}</div>`;
+}
+// Measure in canvas coordinates, independent of the editor's zoom. Never
+// restart a marquee on a progress-only, lyric or cover update.
+function fitSongTitle(el,v,u){
+  const box=el.firstElementChild,line=box.firstElementChild;
+  line.getAnimations().forEach(animation=>animation.cancel());
+  line.removeAttribute('style');
+  box.style.textAlign=v.align;
+  if(!line.textContent||!box.clientWidth)return;
+  const width=line.offsetWidth,available=box.clientWidth,travel=width-available;
+  if(travel<1)return;
+  box.style.textAlign='left';
+  if(v.overflow==='ellipsis'){
+    Object.assign(line.style,{maxWidth:'100%',textOverflow:'ellipsis',overflow:'hidden'});
+  }else if(v.overflow==='marquee'&&el.closest('.live-stage')?.classList.contains('animate')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const start='translateX(0)',end='translateX(-'+travel+'px)';
+    line.animate([{transform:start},{transform:start,offset:.12},{transform:end,offset:.88},{transform:end}],
+      {duration:clamp(travel/u*23,4600,65000),iterations:Infinity,direction:'alternate',easing:'linear'});
+  }else{
+    line.style.transform='scale('+(available/width)+')';
+  }
 }
 function styleLayer(el,v,g,r,style){
   if(Object.hasOwn(extraTypes,v.kind))return styleExtra(el,v,g,r,style);
@@ -193,6 +216,10 @@ function styleLayer(el,v,g,r,style){
     lineHeight:String(lineHeight),letterSpacing:v.letterSpacing?(v.letterSpacing*scale)+'px':'normal',
     textAlign:v.align,webkitTextStroke:(v.stroke*scale*2)+'px '+v.strokeColor,
     textShadow:v.shadow?'0 '+(v.shadow*scale*.3)+'px '+(v.shadow*scale)+'px '+v.shadowColor:'none'});
+  if(v.kind==='songtitle'){
+    el.style.paddingInline=Math.min((v.stroke+9)*scale,r.w*.12)+'px';
+    fitSongTitle(el,v,g.u);
+  }
 }
 function styleLyricWall(el,c,g){
   const s=c.lyricsStyle,u=g.u,hasBg=s.bgOpacity>0,blur=widgetBlur(c,'lyrics');
@@ -461,7 +488,7 @@ export class Stage {
   get(q){return this.el.querySelector(q)}
   visible(id){
     if(isHidden(this.c,id))return false;
-    return !this.parts||this.parts.includes(id)||(this.parts.includes('countdown')&&this.c.layers?.[id]?.kind==='countdown');
+    return includesOutput(this.c,this.parts,id);
   }
   now(){return Date.now()+this.delta}
   fit(){
@@ -587,6 +614,7 @@ class WidgetPlayback{
     this.feed.mount(this.visible('cards')&&c.cards&&this.get('.message-stack'),c,g);
     this.effects.mount(this,c,g,id=>this.visible(id)&&c[id]);
     this.countdowns=this.kind?[]:Array.from(el.querySelectorAll('.layer-countdown'),item=>[item.firstElementChild,c.layers[item.dataset.widget]]);
+    this.songTitles=this.kind?[]:Array.from(el.querySelectorAll('.layer-songtitle'),item=>[item,c.layers[item.dataset.widget]]);
     styleClock(this.get('.show-clock b'),c,g);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;this.lyricKey='';this.lyricIdx=-2;this.wallLines=[];this.currentPos=0;
     this.renderMessages();this.renderMusic();this.tick();
@@ -646,18 +674,32 @@ class WidgetPlayback{
     panel.replaceChildren(...elements);
     while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)panel.firstChild.remove();
   }
+  renderSongTitles(now){
+    for(const [item,layer] of this.songTitles){
+      const line=item.querySelector('.song-line'),text=songTitleText(layer,this.track,now);
+      item.classList.toggle('track-idle',!text);
+      if(line.textContent===text)continue;
+      line.textContent=text;
+      fitSongTitle(item,layer,this.g.u);
+    }
+  }
   renderMusic(){
-    const showBar=this.visible('music'),showWall=this.c.lyrics&&this.visible('lyrics');
-    if(!showBar&&!showWall)return;
+    const showBar=this.c.music&&this.visible('music'),showWall=this.c.lyrics&&this.visible('lyrics');
+    if(!showBar&&!showWall&&!this.songTitles.length)return;
     const en=this.c.language==='en';
     const t=this.state.music?.track||(this.example?en?{...demoTrack,title:'Summer Letters',artist:'Pugua Radio'}:demoTrack:null);
-    this.track=t;this.lines=t?parseLrc(t.lyrics||''):[];
+    this.track=t;
+    if(this.songTitles.length)this.renderSongTitles(this.now());
+    if(!showBar&&!showWall)return;
+    this.lines=t?parseLrc(t.lyrics||''):[];
     const parsed=t?.source==='example'?(en?lyricLinesEN:demoLyricLines):lyricLines(this.lines);
     this.wallLines=parsed.length&&parsed[0].at>1.5&&t?.source!=='example'?[{at:0,word:'',sub:'',intro:true},...parsed]:parsed;
     const el=showBar?this.get('.now-playing'):null;
     if(el){
-      this.get('.song').textContent=t?.title||(en&&this.c.idleText==='暂无播放'?'Nothing playing':this.c.idleText)||'';
-      this.get('.by').textContent=t?.artist||'';
+      const song=this.get('.song'),by=this.get('.by');
+      const name=t?.title||(en&&this.c.idleText==='暂无播放'?'Nothing playing':this.c.idleText)||'',artist=t?.artist||'';
+      const changed=song.textContent!==name||by.textContent!==artist;
+      if(changed){song.textContent=name;by.textContent=artist}
       const cover=this.get('.cover');
       if(cover){
         cover.hidden=true;cover.onload=()=>cover.hidden=false;cover.onerror=()=>cover.hidden=true;
@@ -665,9 +707,7 @@ class WidgetPlayback{
         else cover.removeAttribute('src');
       }
       el.classList.toggle('silent',!t);
-      el.classList.toggle('song-playing',!!t?.playing);
-      this.scrollOverflow(this.get('.song'));
-      this.scrollOverflow(this.get('.by'));
+      if(changed){this.scrollOverflow(song);this.scrollOverflow(by)}
     }
     const changed=this.mountLyricWall();
     this.positionMusic(changed);
@@ -760,8 +800,7 @@ class WidgetPlayback{
     this.currentPos=pos;
     const panel=this.get('.now-playing');
     if(panel){
-      const active=t?.playing&&(!t.duration||pos<t.duration);
-      panel.classList.toggle('playing',!!active);
+      panel.classList.toggle('playing',isPlayingTrack(t,this.now()));
       const lyric=this.get('.lyric');
       const text=ex?(this.c.language==='en'?lyricsEN:demoLines)[Math.floor(pos/8)%demoLines.length]:lyricAt(this.lines,pos+this.c.offset);
       if(lyric&&lyric.textContent!==text){lyric.textContent=text;lyric.classList.toggle('long',text.length>20);this.scrollOverflow(lyric,1.6)}
@@ -789,6 +828,7 @@ class WidgetPlayback{
     if(!this.c)return;
     this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),this.examples);
     const now=this.now(),clock=this.get('.show-clock b');
+    if(this.songTitles.some(([,v])=>v.hidePaused))this.renderSongTitles(now);
     for(const [el,v] of this.countdowns||[]){
       const display=fmt(Math.ceil(remainingMs(v,now)/1000));
       if(el.textContent!==display)el.textContent=display;

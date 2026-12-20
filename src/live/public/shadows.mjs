@@ -59,12 +59,17 @@ export function applyProjection(item,kind,fx,u){
     const value=projectionCSS(fx.typeShadow,u,true);
     for(const key of ['--ws-tshadow','--lw-shadow','--lw-glow'])item.style.setProperty(key,value);
     item.style.textShadow=value;
-    if(kind==='text'||kind==='countdown')item.style.setProperty('--word-shadow',value);
+    if(['text','countdown','songtitle'].includes(kind))item.style.setProperty('--word-shadow',value);
+  }
+  // Inline filters replace the CSS filter. Keep the frame's glow in the
+  // same chain even when the only other effect is content blur.
+  if(kind==='border'&&(fx.soften||fx.dropShadow)){
+    const blur=item.style.filter;
+    item.style.filter=blur&&blur!=='none'?'var(--frame-glow) '+blur:'var(--frame-glow)';
   }
   if(fx.dropShadow){
     if(['image','video','gif','avatar','vinyl','spectrum','border'].includes(kind)){
       if(kind==='avatar')item.style.setProperty('--portrait-shadow','drop-shadow(0 0 0 transparent)');
-      if(kind==='border')item.style.filter=['drop-shadow(0 0 var(--ex-glow) color-mix(in srgb,var(--ex-tone) 76%,transparent))',item.style.filter].join(' ');
       alphaShadow(item,fx.dropShadow,u);
     }else if(kind==='game'){
       // Its two frames are structural decorations, independent of the shadow.

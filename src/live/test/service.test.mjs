@@ -115,6 +115,49 @@ test('local state, SSE updates, files, filtering, separation of viewer state and
   assert.equal(refreshed.music.track,null);assert.equal(refreshed.bili.mode,'idle');
   assert.equal((await request('/media/'+r.value.id)).code,200);
 });
+test('relay snapshots keep independent layer lifetimes, history flags, filters and clear',async t=>{
+  const {request}=await harness(t);
+  const get=async(role='viewer')=>(await request('/api/state?role='+role)).value.messages;
+  const {relay}=(await request('/api/connections')).value;
+  const configured=await request('/api/config',{patch:{expire:1,cards:true,cardDuration:0,blocked:'屏蔽',
+    layers:{'chat-2':{kind:'chat',options:{expire:0}}}}});
+  assert.equal(configured.code,200);assert.equal(configured.value.config.expire,1);
+  await request('/api/bili',{mode:'relay',room:'1144'});
+  const forward=messages=>request('/api/relay',{room:'1144',messages},{'X-Hoshi-Bridge':relay});
+  assert.equal((await forward([
+    {key:'old',user:'甲',text:'上一条',initial:true},
+    {key:'new',user:'乙',text:'新消息'},
+    {key:'skip',user:'丙',text:'屏蔽内容'}
+  ])).code,200);
+  await delay(1150); // Only the main chat's one-second display interval has elapsed.
+  const rows=await get();
+  assert.deepEqual(rows.map(row=>[row.text,!!row.history]),[['上一条',true],['新消息',false]]);
+  await request('/api/config',{patch:{title:'调整布局'}});
+  assert.deepEqual(await get('editor'),rows);
+  await request('/api/config',{patch:{blocked:'屏蔽,甲'}});
+  assert.deepEqual(await get(),rows.slice(1));
+  await request('/api/config',{patch:{blocked:''}});
+  assert.deepEqual(await get(),rows.slice(1));
+  await forward(Array.from({length:32},(_,i)=>({key:'f'+i,user:'丁',text:'下一批'+i})));
+  await delay(200);
+  const limited=await get();
+  assert.equal(limited.length,32);assert.equal(limited[0].text,'下一批0');
+  await request('/api/chat/clear',{});
+  assert.deepEqual(await get(),[]);assert.deepEqual(await get('editor'),[]);
+});
+test('an older editor cannot save its lyrics over a track loaded by a second controller',async t=>{
+  const {request}=await harness(t);
+  const current=async()=>(await request('/api/state?role=editor')).value.music.track;
+  await request('/api/music/manual',{title:'同名',artist:'甲'});
+  const old=await current();
+  await request('/api/music/manual',{title:'同名',artist:'乙',lyrics:'[00:01]乙'});
+  const stale=await request('/api/music/control',{action:'lyrics',value:'[00:01]甲',expectedTrack:old.playId});
+  assert.equal(stale.code,409);assert.match(stale.value.error,/歌曲已切换/);
+  const next=await current();
+  assert.equal(next.lyrics,'[00:01]乙');
+  assert.equal((await request('/api/music/control',{action:'lyrics',value:'[00:02]乙',expectedTrack:next.playId})).code,200);
+  assert.equal((await current()).lyrics,'[00:02]乙');
+});
 test('HTTPS deployment requires pairing, reader link cannot edit, no remote desktop access',async t=>{
   const {request}=await harness(t,true);
   assert.equal((await request('/api/state')).code,401);

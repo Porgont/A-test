@@ -160,7 +160,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     for(const id of layerStack(c)){
       if(!editing||layerKind(c,id)!=='avatar'||isHidden(c,id)||current(id)||instanceConfig(c,id).avatar!=='obs')continue;
       const r=widgetRect(c,id,stage.g)||stage.g.avatar;
-      stage.el.insertAdjacentHTML('beforeend',`<div class="obs-outline" data-widget="${id}" style="${posStyle(r)};z-index:${layerDepth(c,id)}">外部形象</div>`);
+      stage.el.insertAdjacentHTML('beforeend',`<div class="obs-outline" data-widget="${id}" style="${posStyle(r)};z-index:${layerDepth(c,id)}">${c.language==='en'?'External avatar':'外部形象'}</div>`);
     }
     // Keep the card's scale and anchor, but leave the live list truly empty.
     // CSS tracks the first arrival and the last removal, even on timer expiry.
