@@ -4,6 +4,7 @@ import {openStudio} from './scenes.mjs';
 import {Playback} from './playback.mjs';
 import {InteractionBoard} from './widgets.mjs';
 import {mediaRefs} from './files.mjs';
+import {PlateCounter} from './plates.mjs';
 import {mediaURL} from './stage.mjs';
 import {zipParts,fetchStudioZip} from './archive.mjs';
 const key='pugua.live.scene.v1';
@@ -47,10 +48,11 @@ export async function createDraft(){
   const bili={mode:'idle',state:'idle',room:'',note:'浏览器草稿'};
   const access={draft:true,local:false,portrait:false,missing,canSave:canSave&&!missing};
   let messages=[];
+  const plateCounter=new PlateCounter();
   const board=new InteractionBoard();
-  const filtered=()=>{
+  const filtered=(rows=messages)=>{
     const words=config.blocked.toLowerCase().split(/[,，、\n]+/).map(w=>w.trim()).filter(Boolean);
-    return messages.filter(m=>!words.some(w=>(m.user+' '+m.text).toLowerCase().includes(w)));
+    return rows.filter(m=>!words.some(w=>(m.user+' '+m.text).toLowerCase().includes(w)));
   };
   const state=()=>({config,version:revision,music:music.view(),bili,now:Date.now(),ranking:board.snapshot(),messages:filtered()});
   async function api(path,body){
@@ -80,12 +82,12 @@ export async function createDraft(){
         const text=safeText(body.text,220).trim();
         if(!text)throw Error('请输入测试弹幕');
         const item={type:'test',user:safeText(body.user,32)||'主播',text,id:String(Date.now())+'-'+messages.length,ts:Date.now()};
-        messages=[...messages,item].slice(-32);messages=filtered();
-        if(!messages.includes(item))throw Error('这条消息已被关键词过滤');
+        if(!filtered([item]).length)throw Error('这条消息已被关键词过滤');
+        messages=[...messages,plateCounter.stamp(item)].slice(-32);
         board.add([{...item,type:'chat'}]);notify('ranking',board.snapshot());
         notify('messages',messages);break;
       }
-      case 'chat/clear':messages=[];notify('messages',messages);break;
+      case 'chat/clear':messages=[];plateCounter.clear();notify('messages',messages);break;
       case 'music/manual':music.manual(body);break;
       case 'music/control':music.control(body.action,body.value,body.expectedTrack);break;
       case 'music/clear':music.clear();break;

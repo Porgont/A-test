@@ -3,6 +3,7 @@
 import {esc,eventNames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
 import {trialEvent,createEventCard,cardPalette} from './stream.mjs';
 import {icon} from './icons.mjs';
+import {plateAt,plateGeometry,plateSource} from './plates.mjs';
 
 const segments=(rows,selected,key)=>`<div class="segments inner-tabs ev-${key}">${Object.entries(rows).map(([id,label])=>
   `<button type="button" data-${key}="${id}" aria-pressed="${id===String(selected)}">${label}</button>`).join('')}</div>`;
@@ -12,11 +13,13 @@ export function emptyCard(c,id){
   const kind=layerKind(c,id),chat=kind==='cards',view=instanceConfig(c,id),en=c.language==='en';
   const type=chat?'message':Object.keys(eventNames).find(k=>view.alertOptions[k].on)||'gift';
   const style=chat?view.cardStyle:view.alertStyles[type];
+  const plate=plateAt(chat?view.cardPlates:view.alertPlates);
   const label=en?(chat?'Chat cards':'Alerts'):widgetTypes[kind].label;
   const name=c.layerState?.[id]?.name||(c.layers[id]?label+' '+id.split('-')[1]:label);
   const tip=en?'Editor only. Hidden when a card appears.':'空卡片只在控制台显示，有消息时自动隐藏';
-  return `<div class="empty-card${type==='follow'?' compact':''}" title="${tip}"
+  return `<div class="empty-card${plate?' has-plate':type==='follow'?' compact':''}" title="${tip}"
     style="--slot-radius:${style.radius}em;--slot-tint:${style.tint||'var(--a)'}">
+    ${plate?`<img class="plate-paper" draggable="false" style="${plateGeometry(plate)}" alt="" src="${esc(plateSource(plate.file,c.skin==='night'))}">`:''}
     <span class="slot-icon"${style.pictureSide==='right'?' style="order:1"':''}>${icon(widgetTypes[kind].icon)}</span>
     <span class="slot-body"><b dir="auto">${esc(name)}</b><i></i></span>
     <span class="slot-note">${icon('eye')}${en?'Preview only':'仅预览'}</span>
@@ -41,6 +44,9 @@ export function renderCardExample(host,view,type,rank,night){
   const fx=view.widgetFX[message?'cards':'alerts'];
   const config={...view,alertStyles:message?{message:view.cardStyle}:view.alertStyles,widgetFX:{alerts:fx}};
   const bg=host.querySelector('.event-examples'),stack=bg.querySelector('.event-cards');
+  // The sample is laid out in 540 design units like the on-air card. Keep
+  // pixel-based projections and glow in step with its responsive type scale.
+  config.cardUnit=stack.clientWidth/540||1;
   bg.classList.toggle('dark-view',night);
   bg.style.setProperty('--content-filter',fx?.soften?'blur('+fx.soften+'em)':'none');
   bg.querySelector('[data-sky]').innerHTML=icon(night?'sun':'moon',16);
@@ -54,7 +60,7 @@ export function renderCardExample(host,view,type,rank,night){
       row.text=first?(en?'Love this song!':'好喜欢这首歌！'):(en?'Just in time!':'刚好赶上开播～');
     }
     if(id==='sc')row.text=en?'What a great stream!':'今晚直播好开心！';
-    const card=createEventCard(config,row);
+    const card=createEventCard(config,row,false,row.count||1,stack.childElementCount);
     if(id==='sc')card.querySelector('.ev-seconds').textContent=view.alertOptions.sc.seconds+'s';
     card.querySelector('.ev-progress').style.transform='scaleX('+({message:.65,gift:.58,sc:.82,guard:.96,follow:.4}[id])+')';
     stack.append(card);
@@ -72,12 +78,14 @@ export function cardFields(ctx,section,ui){
   const check=(key,label)=>ui.check('card.'+key,label);
   const hasValue=type==='gift'||type==='sc';
   if(section==='surface'){
+    if(ctx.imagePlate)return '<p class="note">图片底板保留原图轮廓。切回简单模式，可调整底色、边框和圆角。</p>'+
+      swatch(type==='guard'?'rank'+rank:'tint',type==='guard'?['','总督','提督','舰长'][rank]+'强调色':'强调色');
     return ui.presets()+
       swatch('fill','底板颜色')+swatch(type==='guard'?'rank'+rank:'tint',type==='guard'?['','总督','提督','舰长'][rank]+'强调色':'强调色')+
       n('alpha','底板不透明度',0,100,'%')+n('radius','圆角',0,50)+n('border','边框宽度',0,6)+swatch('edge','边框颜色')+
       `<div class="ws-pair">${check('washed','渐变底色')}${check('ornament','装饰圆环')}</div>`;
   }
-  if(section==='typeFx')return n('outline','文字描边',0,6)+swatch('outlineInk','描边颜色');
+  if(section==='stroke')return n('outline','文字描边',0,6)+swatch('outlineInk','描边颜色');
   if(section==='words'){
     return ui.font('card','昵称字重')+swatch('nameInk','昵称颜色')+swatch('textInk','正文颜色')+
       n('nameSize','昵称字号',18,32)+n('textSize','正文字号',16,29)+

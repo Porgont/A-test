@@ -35,8 +35,53 @@ export function projectionCSS(s,u=1,text=false){
     return sample(grow*Math.cos(a),grow*Math.sin(a));
   })].join(',');
 }
+// The halo is a separate stack of concentric glyphs. Each pass uses the
+// original text outline, never the alpha of its directional or panel shadow.
+export const defaultTypeGlow={enabled:false,color:'#328cff',opacity:78,spread:16,size:12,falloff:50};
+export const glowSamples={
+  ice:{enabled:true,color:'#4cceff',opacity:68,spread:12,size:14,falloff:42},
+  dusk:{enabled:true,color:'#ff6e8f',opacity:76,spread:20,size:18,falloff:38},
+  neon:{enabled:true,color:'#008bff',opacity:94,spread:34,size:15,falloff:65},
+  pearl:{enabled:true,color:'#ffffff',opacity:85,spread:5,size:18,falloff:28}
+};
+export function cleanTypeGlow(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))return;
+  const out={...defaultTypeGlow,enabled:input.enabled===true};
+  if(typeof input.color==='string'&&/^#[0-9a-f]{6}$/i.test(input.color))out.color=input.color;
+  for(const key of ['opacity','spread','size','falloff']){
+    if(Number.isFinite(input[key]))out[key]=Math.round(Math.max(0,Math.min(100,input[key])));
+  }
+  return out;
+}
+export function typeGlowCSS(s,u=1){
+  if(!s?.enabled||!s.opacity||!s.size)return '';
+  const radius=s.size*u,strength=s.opacity/100,spread=s.spread/100,fade=s.falloff/100;
+  // The near pass keeps a lit edge. Spread widens its core while falloff
+  // changes the reach and density of the outer two diffuse passes.
+  const layers=[];
+  function light(x,y,blur,alpha){
+    const ink=Math.round(255*strength*alpha);
+    if(ink)layers.push([x,y,blur].map(shadowPx).join(' ')+' '+s.color+ink.toString(16).padStart(2,'0'));
+  }
+  light(0,0,radius*(.2+.25*spread),.74);
+  light(0,0,radius*(.82-.26*fade),.94-.38*fade);
+  light(0,0,radius*(1.65-.7*fade),.95-.8*fade);
+  if(spread){
+    // Bound the offset by the blur width to avoid separated silhouettes,
+    // even with maximum spread and a small font.
+    const r=radius*.34*spread;
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3;
+      light(r*Math.cos(a),r*Math.sin(a),radius*(.48-.12*spread),.52*spread);
+    }
+  }
+  return layers.join(',');
+}
+export function glowAndShadow(glow,shadow){
+  return glow&&shadow&&shadow!=='none'?glow+','+shadow:glow||shadow||'none';
+}
 let filterNumber=0;
-function alphaShadow(el,s,u){
+export function alphaShadow(el,s,u,host){
   if(!s.opacity)return;
   const {x,y,blur,grow,color}=projectionValues(s,u);
   const add=filter=>{el.style.filter=[el.style.filter==='none'?'':el.style.filter,filter].filter(Boolean).join(' ')};
@@ -44,7 +89,8 @@ function alphaShadow(el,s,u){
   // Morphology expands the alpha silhouette. Use a unique local id per stage
   // instance so an editor preview cannot change the on-air shadow.
   const id='pg-shadow-'+(++filterNumber);
-  el.closest('.live-stage').insertAdjacentHTML('beforeend',`<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>
+  host??=el.closest('.live-stage');
+  host.insertAdjacentHTML('beforeend',`<svg data-shadow-filter width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>
     <filter id="${id}" color-interpolation-filters="sRGB" x="-100%" y="-100%" width="300%" height="300%">
       <feMorphology in="SourceAlpha" operator="dilate" radius="${grow}"/>
       <feGaussianBlur stdDeviation="${blur/2}"/><feOffset dx="${x}" dy="${y}" result="mask"/>
@@ -55,11 +101,20 @@ function alphaShadow(el,s,u){
 }
 export function applyProjection(item,kind,fx,u){
   if(!fx||kind==='alerts'||kind==='cards')return;
-  if(fx.typeShadow){
-    const value=projectionCSS(fx.typeShadow,u,true);
-    for(const key of ['--ws-tshadow','--lw-shadow','--lw-glow'])item.style.setProperty(key,value);
+  const glow=typeGlowCSS(fx.typeGlow,u);
+  if(fx.typeShadow||glow){
+    const override=fx.typeShadow&&projectionCSS(fx.typeShadow,u,true);
+    const caption=['text','countdown','songtitle'].includes(kind);
+    const original=override||(caption?item.querySelector('span')?.style.textShadow:
+      item.style.getPropertyValue('--ws-tshadow')||(kind==='rolling'?'0 .045em .115em #0009':'none'));
+    const value=glowAndShadow(glow,original);
+    item.style.setProperty('--ws-tshadow',value);
+    if(kind==='lyrics')for(const key of ['--lw-shadow','--lw-glow']){
+      item.style.setProperty(key,glowAndShadow(glow,override||item.style.getPropertyValue(key)));
+    }
     item.style.textShadow=value;
-    if(['text','countdown','songtitle'].includes(kind))item.style.setProperty('--word-shadow',value);
+    if(caption)item.style.setProperty('--word-shadow',value);
+    if(glow)item.classList.add('type-glow');
   }
   // Inline filters replace the CSS filter. Keep the frame's glow in the
   // same chain even when the only other effect is content blur.

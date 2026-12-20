@@ -1,8 +1,9 @@
 // Shared between the editor, the standalone browser source and the server.
-import {cleanProjection} from './shadows.mjs';
+import {cleanProjection,cleanTypeGlow} from './shadows.mjs';
+import {cleanPlates,plateDefaults} from './plates.mjs';
 import {extraTypes,cleanExtra,extraLookFields,isPictureLayer,isClip} from './widgets.mjs';
 export const scenes = {
-  game:  {name:'游戏直播', art:0, icon:'game', en:'GAME ON', field:'title'},
+  game:  {name:'游戏', art:0, icon:'game', en:'GAME ON', field:'title'},
   chat:  {name:'自由杂谈', art:1, icon:'coffee', en:'JUST CHATTING', field:'chatTitle'},
   away:  {name:'暂时离开', art:2, icon:'cup', en:'BE RIGHT BACK', field:'awayTitle'},
   end:   {name:'直播结束', art:3, icon:'moon', en:'SEE YOU NEXT TIME', field:'endTitle'}
@@ -33,7 +34,16 @@ export const cardFonts={
   mono:['等宽体','"Cascadia Mono","Consolas","Microsoft YaHei",monospace'],
   local:['指定字体','sans-serif']
 };
+// Only native booleans are accepted from imported scenes. The three lines
+// can coexist and never carry arbitrary CSS values into the live output.
+const letterFlags={italic:false,underline:false,strike:false,overline:false};
+export function textLines(s){
+  return [s.underline&&'underline',s.strike&&'line-through',s.overline&&'overline'].filter(Boolean).join(' ')||'none';
+}
+// Unset keeps the heavier body of legacy membership cards.
+export const cardBodyBold=(style,type)=>style.bold??(type==='guard');
 const frostedCard={
+  ...letterFlags,bold:null,
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
   alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
   font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
@@ -58,6 +68,7 @@ export function cleanCard(input){
   for(const key of ['typeShadow','dropShadow']){
     const shadow=cleanProjection(input[key]);if(shadow)card[key]=shadow;
   }
+  const glow=cleanTypeGlow(input.typeGlow);if(glow)card.typeGlow=glow;
   for(const k of Object.keys(frostedCard)){
     const v=input[k];
     if(cardNums[k]){
@@ -67,7 +78,7 @@ export function cleanCard(input){
     }else if(cardChoices[k]){
       if(cardChoices[k].includes(v))card[k]=v;
     }else if(k==='fontName')card[k]=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
-    else if(typeof card[k]==='boolean'){
+    else if(k==='bold'||typeof card[k]==='boolean'){
       if(typeof v==='boolean')card[k]=v;
     }else if(typeof v==='string'&&/^#[\da-f]{6}$/i.test(v))card[k]=v;
   }
@@ -93,9 +104,10 @@ export function cleanLyricsStyle(input){
   return out;
 }
 export const defaultWidgetStyle={
+  ...letterFlags,
   fill:'',alpha:-1,radius:-1,border:-1,borderColor:'',shadow:-1,shadowColor:'#07224e',
   font:'system',fontName:'',weight:0,fontSize:0,lineHeight:0,letterSpacing:-99,rowGap:-1,
-  color:'',subColor:'',outline:-1,outlineColor:'#0d1e34',textShadow:-1,textShadowColor:'#07224e',align:''
+  color:'',subColor:'',outline:-1,outlineColor:'',textShadow:-1,textShadowColor:'#07224e',align:''
 };
 export const widgetLooks={
   auto:{},
@@ -129,6 +141,8 @@ export function cleanWidgetStyle(input){
         const n=Math.round(clamp(v,-4,24)*2)/2;
         if(n!==def)out[k]=n;
       }
+    }else if(typeof def==='boolean'){
+      if(typeof v==='boolean')out[k]=v;
     }else if(k==='weight'){
       if([400,500,600,700,750,900].includes(v))out[k]=v;
     }else if(k==='font'){
@@ -148,22 +162,24 @@ export function widgetFontFamily(font,fontName){
   if(font==='local'&&fontName)return `"${fontName}",${cardFonts.system[1]}`;
   return cardFonts[font]?.[1]||cardFonts.system[1];
 }
+const defaultDigits={gradient:false,end:'#6dd9ff',angle:115,glow:'#328cff',power:0,blur:12,blink:false};
 export const defaults = {
   language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
-  streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
+  streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
-  alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
-  cards:false,cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
+  alerts:false,alertPlates:{...plateDefaults,items:[]},alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
+  cards:false,cardPlates:{...plateDefaults,items:[]},cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
   cardInteractions:'alerts',cardSource:'alerts',cardGift:true,cardGuard:true,cardSc:true,cardFollow:true,
-  clockIcon:true,clockFace:{gradient:false,end:'#6dd9ff',angle:115,glow:'#328cff',power:0,blur:12,blink:false},albumStyle:'square',albumPeriod:12,
+  clockIcon:true,clockFace:{...defaultDigits},albumStyle:'square',albumPeriod:12,
+  timer:false,timerIcon:true,timerFace:{...defaultDigits},timerFromClock:false,timerStart:0,timerHeld:0,
   music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -173,16 +189,17 @@ export const widgetTypes={
   alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
   rolling:{label:'全屏弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
   lyrics: {label:'滚动歌词',icon:'lyrics',selector:'.lyric-wall',limits:[220,120,.25,8]},
-  music:  {label:'正在播放',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
+  music:  {label:'歌曲卡片',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
   gallery:{label:'滚动图集',icon:'images',selector:'.photo-strip',limits:[112,60,.24,25]},
   chat:   {label:'弹幕列表',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
   avatar: {label:'虚拟形象',icon:'person',selector:'.actor',limits:[108,120,.2,4]},
   title:  {label:'直播标题',icon:'text',selector:'.show-title',flag:'showTitle',limits:[115,28,1.8,48]},
   nameTag:{label:'主播名牌',icon:'spark',selector:'.header-name',limits:[105,28,1.65,25]},
-  clock:  {label:'时钟与计时器',icon:'clock',selector:'.show-clock',limits:[110,25,2.1,12]},
+  clock:  {label:'时钟',icon:'clock',selector:'.show-clock:not(.show-timer)',limits:[110,25,2.1,12]},
+  timer:  {label:'计时器',icon:'timer',hint:'正计时，可暂停、继续和归零',selector:'.show-timer',limits:[110,25,2.1,12]},
   liveBadge:{label:'直播状态',icon:'signal',selector:'.live-flag',limits:[65,24,1.8,7]},
   cards:{label:'弹幕卡片',icon:'chat',selector:'.message-stack',limits:[198,70,.15,9]},
-  game:{label:'游戏画面',icon:'game',selector:'.view-port.game-window',flag:'showGame'}
+  game:{label:'透明画布',icon:'scan',selector:'.view-port.game-window',flag:'showGame'}
 };
 // The order is independent from the automatic layout. The first row paints on top.
 // Older scenes with only widgets[id].z are read in that same visual order.
@@ -191,7 +208,7 @@ export const layerTypes={
   songtitle:{label:'当前播放的歌名',icon:'note',hint:'只显示歌名，切歌时自动更新',limits:[54,20,.4,80]},
   countdown:{label:'倒计时',icon:'timer',hint:'设置时长，开始或暂停',limits:[56,24,.3,60]},
   text:{label:'文字',icon:'text',hint:'自定义文字、描边和阴影',limits:[28,18,.03,100]},
-  glass:{label:'毛玻璃矩形',icon:'rectangle',hint:'模糊下方的网页图层',limits:[14,14,.002,500]},
+  glass:{label:'矩形',icon:'rectangle',hint:'模糊下方的网页图层',limits:[14,14,.002,500]},
   image:{label:'图片',icon:'picture',hint:'保留透明背景，默认等比缩放',limits:[4,4,.001,1000]}
 };
 export const maxLayers=48;
@@ -199,19 +216,19 @@ export const maxLayers=48;
 // instances share the input stream, never a mutable block of display options.
 const instanceKeys={
   rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
-  alerts:['alertOptions','alertStyles','alertGap','alertLimit','alertAnchor','alertVolume'],
+  alerts:['alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume'],
   chat:['showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
-  cards:['cardStyle','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
+  cards:['cardStyle','cardPlates','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
   music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
   avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
-  clock:['clockMode','timerStart','timerHeld','clockIcon','clockFace'],game:[],liveBadge:[]
+  clock:['clockIcon','clockFace'],timer:['timerStart','timerHeld','timerIcon','timerFace','timerFromClock'],game:['gameRatio','gameW','gameH','gameBorder','gameRadius'],liveBadge:[]
 };
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
 export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
 export const captionKinds=['text','countdown','songtitle'];
-export const textWidgets=['chat','title','nameTag','music','clock','liveBadge',...captionKinds,'lyrics','alerts','cards','ranking','pomodoro','rolling'];
+export const textWidgets=['chat','title','nameTag','music','clock','timer','liveBadge',...captionKinds,'lyrics','alerts','cards','ranking','pomodoro','rolling'];
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
@@ -272,6 +289,10 @@ export function instancePatch(c,id,patch){
 }
 function cleanFX(fx,kind){
   const next={};
+  // Cards keep a distinct glow per event instead of a second layer default.
+  if(fx?.typeGlow&&textWidgets.includes(kind)&&kind!=='alerts'&&kind!=='cards'){
+    const glow=cleanTypeGlow(fx.typeGlow);if(glow)next.typeGlow=glow;
+  }
   for(const key of ['dropShadow','typeShadow']){
     const s=cleanProjection(fx?.[key]);if(s)next[key]=s;
   }
@@ -281,10 +302,11 @@ function cleanFX(fx,kind){
 }
 const presetFields={
   ...extraLookFields,
+  game:['gameBorder','gameRadius'],
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],
-  cards:['cardStyle','cardGap','cardMotion']
+  alerts:['alertStyles','alertGap','alertPlates'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
+  cards:['cardStyle','cardGap','cardMotion','cardPlates']
 };
 presetFields.countdown=presetFields.songtitle=presetFields.text;
 export const maxLooks=40;
@@ -295,6 +317,9 @@ export function cleanLook(v){
   const values=kind==='image'?{opacity:imageOpacity(raw.opacity)}:
     Object.hasOwn(extraTypes,kind)?cleanExtra(kind,raw,true):
     Object.hasOwn(layerTypes,kind)?cleanLayer(kind+'-1',raw):normalizeFields(raw,keys);
+  // A simple appearance does not need a copy of any previously uploaded files.
+  const field=kind==='cards'?'cardPlates':kind==='alerts'?'alertPlates':null;
+  if(field&&values[field]?.mode==='simple')values[field]={...plateDefaults,items:[]};
   return {kind,name,style:cleanWidgetStyle(v.style),fx:cleanFX(v.fx,kind),values:fieldsOf(values,keys)};
 }
 export function layerLook(c,id,name='外观'){
@@ -306,16 +331,30 @@ export function saveLook(c,id,name){
   const look=layerLook(c,id,name),kind=layerKind(c,id);
   if(!look)throw Error('请输入预设名称');
   const looks=[...c.appearancePresets];
-  if(looks.some(v=>v.kind===kind&&v.name===look.name))throw Error('已有同名预设，请换一个名称');
+  if(looks.some(v=>v.name===look.name&&clockLookFor(v,kind)))throw Error('已有同名预设，请换一个名称');
   if(looks.length>=maxLooks)throw Error('已保存 40 个预设，请先删除不用的预设。');
   return {appearancePresets:[...looks,look]};
 }
 export function useLook(c,id,index){
   return applyLook(c,id,c.appearancePresets[index]);
 }
+// The old clock appearance covered both displays. Keep saved looks usable
+// in either direction without copying start times or elapsed seconds.
+export function clockLookFor(look,kind){
+  if(!look||look.kind===kind)return look;
+  if(!['clock','timer'].includes(look.kind)||!['clock','timer'].includes(kind))return;
+  return {...look,kind,values:{
+    [kind+'Face']:look.values[look.kind+'Face'],
+    [kind+'Icon']:look.values[look.kind+'Icon']
+  }};
+}
 export function applyLook(c,id,look){
-  if(!look||look.kind!==layerKind(c,id))throw Error('请选择相同类型的外观预设');
+  look=clockLookFor(look,layerKind(c,id));
+  if(!look)throw Error('请选择相同类型的外观预设');
   const {values,style,fx}=structuredClone(look);
+  // Applying a simple look should leave the destination's image tray intact.
+  const key=look.kind==='cards'?'cardPlates':look.kind==='alerts'?'alertPlates':null;
+  if(key&&values[key]?.mode==='simple')values[key]={...instanceConfig(c,id)[key],mode:'simple'};
   const patch=Object.hasOwn(widgetTypes,look.kind)?instancePatch(c,id,values):
     {layers:{...c.layers,[id]:{...c.layers[id],...values}}};
   return {...patch,widgetStyles:{...c.widgetStyles,[id]:style},widgetFX:{...c.widgetFX,[id]:fx}};
@@ -352,6 +391,16 @@ function cleanLayer(id,v){
 export function remainingMs(v,now){
   return v.deadline?clamp(v.deadline-now,0,v.duration*1000):v.remaining;
 }
+export function timerSeconds(c,now){
+  return (Math.round(c.timerHeld*1000)+(c.timerStart?Math.max(0,now-c.timerStart):0))/1000;
+}
+export function changeTimer(c,id,now,reset=false){
+  if(layerKind(c,id)!=='timer'||!widgetOn(c,id))throw Error('请先选择计时器。');
+  const view=instanceConfig(c,id);
+  const patch=reset?{timerStart:0,timerHeld:0}:view.timerStart?
+    {timerStart:0,timerHeld:timerSeconds(view,now)}:{timerStart:now};
+  return instancePatch(c,id,patch);
+}
 export function changeCountdown(v,op,now,seconds){
   if(op==='duration'){
     if(!Number.isFinite(seconds)||seconds<1||seconds>359999)throw Error('请输入 1 秒到 99 小时 59 分 59 秒之间的时长。');
@@ -383,6 +432,12 @@ export function reorderPatch(c,order){
   return {layerOrder,widgets};
 }
 export function createLayer(c,kind,options={}){
+  if(kind==='game'){
+    if(widgetOn(c,'game'))throw Error('每个布局只能放一个透明画布。');
+    const values=fieldsOf(options.options,instanceKeys.game);
+    return {id:'game',patch:{showGame:true,...values,...layerFlagPatch(c,'game','hidden',false),
+      ...reorderPatch(c,['game',...layerStack(c,true)])}};
+  }
   if(!Object.hasOwn(layerTypes,kind)&&!Object.hasOwn(widgetTypes,kind))throw Error('未识别的图层种类');
   if(Object.keys(c.layers||{}).length>=maxLayers)throw Error('已添加 48 个自定义图层，请先移除不需要的图层。');
   let n=Object.hasOwn(widgetTypes,kind)?2:1;
@@ -398,6 +453,7 @@ export function copyComponent(c,source,sourceRect){
   if(!widgetOn(c,source))throw Error('请先选择画面中的组件');
   const kind=layerKind(c,source);
   const {id,patch}=createLayer(c,kind,componentData(c,source)),g=geometry(c);
+  if(kind==='timer')patch.layers[id].options.timerFromClock=false;
   const name=c.layerState[source]?.name,pose=cleanPose(c.layerState[source],kind);
   if(name)pose.name=name.slice(0,24)+' 副本';
   if(Object.keys(pose).length)patch.layerState={...c.layerState,[id]:pose};
@@ -425,18 +481,18 @@ function rollingRect(area,percent){
 function initialLayerRect(c,id,g){
   const v=c.layers[id],u=g.u;
   if(Object.hasOwn(widgetTypes,v.kind)){
-    const area=c.scene==='game'&&c.showGame?g.game:g.space;
+    const area=c.showGame?g.game:g.space;
     // A copy can switch back to following the game independently of the
     // original. Only a saved manual rectangle takes precedence.
     if(v.kind==='rolling')return rollingRect(area,v.options.rollArea);
-    const sizes={title:[640,62],chat:[396,460],clock:[270,60],liveBadge:[138,50],nameTag:[318,62],
+    const sizes={title:[640,62],chat:[396,460],clock:[270,60],timer:[270,60],liveBadge:[138,50],nameTag:[318,62],
       avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
       game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))]};
     const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
     return rect(area.x+(area.w-w)/2+shift,area.y+(area.h-h)/2+shift,w,h);
   }
-  const area=c.scene==='game'&&c.showGame?g.game:g.space;
+  const area=c.showGame?g.game:g.space;
   if(v.kind==='border'&&id==='border-1')return {...area};
   let [w,h]=extraTypes[v.kind]?.size||({countdown:[470,130],songtitle:[640,92],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
   w*=u;h*=u;
@@ -487,7 +543,7 @@ function titleOverPicture(c,id){
 }
 export function widgetSurface(c,id){
   const s=c.widgetStyles?.[id]||{},k=layerKind(c,id);
-  if(!['clock','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics','glass','image'].includes(k))return s;
+  if(!['clock','timer','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics','glass','image'].includes(k))return s;
   const filled=k==='music'||k==='chat'||titleOverPicture(c,id);
   const alpha=s.alpha??(s.fill||filled?c.glass:k==='nameTag'?90:k==='gallery'||k==='liveBadge'?100:0);
   const border=s.border??(s.borderColor?2:alpha===0?0:k==='gallery'?4:filled||k==='nameTag'?2:0);
@@ -504,7 +560,7 @@ export function widgetBlur(c,id){
   return 0;
 }
 export function widgetOn(c,id){
-  if(id==='game')return c.scene==='game'&&c.showGame!==false;
+  if(id==='game')return c.showGame!==false;
   if(!Object.hasOwn(widgetTypes,id))return !!c.layers&&Object.hasOwn(c.layers,id);
   if(id==='avatar'||id==='chat'){
     if(c.layout==='solo'&&!c.widgets?.[id])return false;
@@ -540,7 +596,7 @@ export function widgetRect(c,id,g=geometry(c)){
 export function widgetValue(r,g,z=10){
   return {x:r.x/g.w,y:r.y/g.h,w:r.w/g.w,h:r.h/g.h,z};
 }
-export const imageLabels={cover:'默认专辑封面',preview:'游戏预览图',frame:'直播边框底图',chat:'自由杂谈背景',away:'暂时离开背景',end:'直播结束背景',thumbGame:'游戏直播缩略图',thumbChat:'自由杂谈缩略图',thumbAway:'暂时离开缩略图',thumbEnd:'直播结束缩略图',chatIcon:'弹幕头像',logo:'控制台标志',wallpaper:'控制台壁纸'};
+export const imageLabels={cover:'默认专辑封面',preview:'透明画布示例图',frame:'直播边框底图',chat:'自由杂谈背景',away:'暂时离开背景',end:'直播结束背景',thumbGame:'游戏缩略图',thumbChat:'自由杂谈缩略图',thumbAway:'暂时离开缩略图',thumbEnd:'直播结束缩略图',chatIcon:'弹幕头像',logo:'控制台标志',wallpaper:'控制台壁纸'};
 export function slideSize(c,g=geometry(c)){
   const custom=widgetRect(c,'gallery',g);
   if(custom)return {w:Math.round(custom.w-8*g.u),h:Math.round(custom.h-8*g.u)};
@@ -578,24 +634,96 @@ const nums = {
   rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
   safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],alertVolume:[0,100],alertLimit:[1,5],alertGap:[0,36],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
-  customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],sideSize:[17,32],padding:[8,40],glass:[20,100],
+  customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],gameRadius:[0,540],sideSize:[17,32],padding:[8,40],glass:[20,100],
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   zoom:[30,220],dx:[-90,90],dy:[-90,90],breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
 const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardInteractions:['off','same','alerts'],cardMotion:['slide','pop','fade','none'],cardAnchor:['tl','tr','bl','br'],alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
-  frameMode:['auto','default'],clockMode:['wall','elapsed'],avatarLast:['default','file','obs'],
+  frameMode:['auto','default'],avatarLast:['default','file','obs'],
   canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
 const validCardSource=(c,id)=>c.layers[id]?.kind==='alerts'?id:'alerts';
+// Older layouts allowed numbered copies of the transparent window. Keep
+// the original when visible. Otherwise promote the top visible copy, along
+// with its box, appearance, layer order and group membership.
+function singleCanvas(out,raw){
+  // Pre-canvas waiting scenes had no primary opening, even when the dormant
+  // showGame flag was left on. Only an old numbered window could cut a hole.
+  if(out.scene!=='game'&&raw?.gameBorder==null&&raw?.gameRadius==null)out.showGame=false;
+  const copies=Object.keys(out.layers).filter(id=>out.layers[id].kind==='game');
+  if(!copies.length)return;
+  const order=layerStack(out,true).filter(id=>copies.includes(id));
+  const visible=order.find(id=>!isHidden(out,id));
+  const keep=out.showGame?(isHidden(out,'game')&&visible):(visible||order[0]);
+  if(keep){
+    const g=geometry(out);
+    const saved=out.widgets[keep];
+    if(!raw?.gameRatio&&saved){
+      out.gameW=clamp(Math.round(saved.w*g.w),1,10000);
+      out.gameH=clamp(Math.round(saved.h*g.h),1,10000);
+      out.gameRatio='custom';
+    }
+    if(!saved)out.widgets[keep]=widgetValue(widgetRect(out,keep,g),g,layerDepth(out,keep));
+    out.showGame=true;
+  }
+  const ids=list=>list.filter(id=>id===keep||!(copies.includes(id)||keep&&id==='game')).map(id=>id===keep?'game':id);
+  for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX]){
+    if(keep){
+      if(map[keep])map.game=map[keep];
+      else delete map.game;
+    }
+    for(const id of copies)delete map[id];
+  }
+  for(const id of copies)delete out.layers[id];
+  out.layerOrder=ids(out.layerOrder);
+  out.groups=cleanGroups(out.groups.map(g=>({...g,items:ids(g.items)})),out);
+}
+const legacyTimerOptions=old=>({
+  timerIcon:old.clockIcon,timerFace:old.clockFace,timerStart:old.timerStart,timerHeld:old.timerHeld,timerFromClock:true
+});
+// Before the split a running stopwatch occupied the clock slot. Re-key the
+// layer and its references together, including hidden copies in saved scenes.
+function splitTimers(out,raw){
+  const moved=new Map();
+  if(raw?.clockMode==='elapsed'&&!out.timer){
+    Object.assign(out,legacyTimerOptions(out),{timer:out.clock,clock:false,
+      clockIcon:defaults.clockIcon,clockFace:{...defaults.clockFace}});
+    moved.set('clock','timer');
+  }
+  const layers=Object.keys(out.layers);
+  for(const id of layers){
+    const layer=out.layers[id];
+    if(layer.kind!=='clock')continue;
+    const options=raw?.layers?.[id]?.options;
+    if(options?.clockMode!=='elapsed')continue;
+    let key=id.replace('clock-','timer-'),n=2;
+    while(Object.hasOwn(out.layers,key))key='timer-'+n++;
+    out.layers[key]={kind:'timer',options:cleanOptions('timer',legacyTimerOptions(options))};
+    moved.set(id,key);
+  }
+  if(!moved.size)return;
+  for(const [from,to] of moved){
+    for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX]){
+      if(map[from])map[to]=map[from];
+      delete map[from];
+    }
+  }
+  const remap=id=>moved.get(id)||id;
+  // Without an explicit layerOrder, equal depths use insertion order.
+  out.layers=Object.fromEntries(layers.map(remap).map(id=>[id,out.layers[id]]));
+  out.layerOrder=[...new Set(out.layerOrder.map(remap))];
+  for(const group of out.groups)group.items=group.items.map(remap);
+}
 function normalizeFields(c={},keys=null) {
   const out=structuredClone(keys?fieldsOf(defaults,keys):defaults);
   for(const k of Object.keys(out)){
     const v=c?.[k];
     if(v===undefined||v===null) continue;
-    if(k==='clockFace'){
+    if(k==='clockFace'||k==='timerFace'){
       for(const field of ['gradient','blink'])if(typeof v[field]==='boolean')out[k][field]=v[field];
       for(const field of ['glow','end','start'])if(typeof v[field]==='string'&&/^#[a-f0-9]{6}$/i.test(v[field]))out[k][field]=v[field];
       for(const [field,max] of [['angle',360],['power',100],['blur',48]])if(Number.isFinite(v[field]))out[k][field]=clamp(Math.round(v[field]),0,max);
-    }else if(k==='cardStyle')out[k]=cleanCard(v);
+    }else if(k==='alertPlates'||k==='cardPlates')out[k]=cleanPlates(v,mediaId);
+    else if(k==='cardStyle')out[k]=cleanCard(v);
     else if(k==='cardSource'){
       if(typeof v==='string'&&/^alerts(?:-[1-9]\d{0,3})?$/.test(v))out[k]=v;
     }else if(k==='alertStyles'){
@@ -668,7 +796,8 @@ function normalizeFields(c={},keys=null) {
     }else if(choice[k]){
       if(choice[k].includes(v))out[k]=v;
     }else if(nums[k]){
-      if(Number.isFinite(Number(v)))out[k]=clamp(Math.round(v*(k==='offset'?10:1))/(k==='offset'?10:1),...nums[k]);
+      const scale=k==='offset'?10:k==='timerHeld'?1000:1;
+      if(Number.isFinite(Number(v)))out[k]=clamp(Math.round(v*scale)/scale,...nums[k]);
     }else if(k==='accent'){
       if(typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))out[k]=v;
     }else if(k==='avatarFile'||k==='customBg'){
@@ -693,6 +822,8 @@ function normalizeFields(c={},keys=null) {
     if(out.avatarLast==='default')out.avatarLast='obs';
   }
   if(keys)return out;
+  splitTimers(out,c);
+  singleCanvas(out,c);
   // Validate links only after every instance has been loaded. A removed alert
   // must not silently take over chat cards when its number is reused.
   out.cardSource=validCardSource(out,out.cardSource);
@@ -708,22 +839,25 @@ function normalizeFields(c={},keys=null) {
 // Keep the current scene flat for existing renderers. Only the three inactive
 // layouts are stored here. A pre-3.13 file seeds all four from the original.
 const layoutKeys=[
-  'layoutGuides','clockIcon','clockFace','albumStyle','albumPeriod','cards',...instanceKeys.cards,
-  'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
+  'layoutGuides',...instanceKeys.clock,'timer',...instanceKeys.timer,'albumStyle','albumPeriod','cards',...instanceKeys.cards,
+  'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','nameTag','liveBadge','clock',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
-  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
+  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
 export function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
 // The on-air scene stays flat. Each other entry holds one normalized snapshot,
 // never a second project, moderation rules or another scene library.
 export const maxCustomScenes=24;
-export const sceneTemplates={game:'游戏直播',sing:'唱歌直播'};
+// The scene book identifies editable copies. Its "chat" entry uses the normal
+// component renderer, independent of the legacy scene: "chat" waiting screen.
+export const sceneTemplates={game:'游戏',sing:'唱歌',chat:'聊天'};
+const templateIds=Object.keys(sceneTemplates);
 const customKey=/^scene-[1-9]\d{0,3}$/;
 const sceneKeys=Object.keys(defaults).filter(k=>!['blocked','appearancePresets','groupPresets','language'].includes(k));
 export function sceneSnapshot(value){
-  const snapshot=fieldsOf(normalizeFields(fieldsOf(value,sceneKeys)),sceneKeys);
+  const snapshot=fieldsOf(normalizeFields(fieldsOf(value,[...sceneKeys,'clockMode'])),sceneKeys);
   // The editor wallpaper, logo and preview thumbnails are private to the project.
   for(const key of ['logo','wallpaper','thumbGame','thumbChat','thumbAway','thumbEnd']){
     delete snapshot.imageSlots[key];delete snapshot.imageCrops[key];
@@ -734,7 +868,7 @@ export function sceneKey(c){return c?.currentScene||c?.scene||'game'}
 export function sceneName(c){return c.sceneBook?.find(e=>e.id===c.currentScene)?.name||scenes[c.scene].name}
 function readSceneBook(out,c){
   const book=[],seen=new Set(),custom=[];
-  for(const e of c.sceneBook.slice(0,maxCustomScenes+2)){
+  for(const e of c.sceneBook.slice(0,maxCustomScenes+templateIds.length)){
     if(typeof e?.id!=='string'||seen.has(e.id)||(!customKey.test(e.id)&&!Object.hasOwn(sceneTemplates,e.id)))continue;
     const name=sceneTemplates[e.id]||safeText(e.name,32).trim();
     if(!name||e.id!==c.currentScene&&(!e.config||typeof e.config!=='object'))continue;
@@ -746,7 +880,7 @@ function readSceneBook(out,c){
   if(!seen.has(c.currentScene)||!seen.has('game')||!seen.has('sing'))return;
   out.currentScene=c.currentScene;
   out.sceneBookVersion=2;
-  out.sceneBook=[...book.sort((a,b)=>a.id==='game'?-1:1),...custom];
+  out.sceneBook=[...book.sort((a,b)=>templateIds.indexOf(a.id)-templateIds.indexOf(b.id)),...custom];
 }
 export function normalize(c={}){
   const out=normalizeFields(c),saved=c?.sceneLayouts;
@@ -756,9 +890,12 @@ export function normalize(c={}){
     if(out.sceneBook&&!Object.hasOwn(saved||{},name))continue;
     if(!out.sceneBook&&name===out.scene)continue;
     const value=saved?.[name];
+    // Legacy sceneLayouts stored the clock mode per scene, but shared one
+    // running timer across them. Prefer a newer scene's own timestamps.
+    const elapsed=value?.clockMode==='elapsed'?fieldsOf(out,['timerStart','timerHeld']):{};
     out.sceneLayouts[name]=value&&typeof value==='object'?
-      takeLayout(normalizeFields({...takeLayout(value),scene:name,avatarFile:out.avatarFile})):
-      structuredClone(takeLayout(out));
+      takeLayout(normalizeFields({...fieldsOf(out,['gameRatio','gameW','gameH']),...elapsed,...fieldsOf(value,layoutKeys),clockMode:value.clockMode,scene:name,avatarFile:out.avatarFile})):
+      structuredClone({...takeLayout(out),showGame:name==='game'&&out.showGame});
   }
   return out;
 }
@@ -771,7 +908,7 @@ export function applySettings(c,patch={}){
   // Old saved orders may end with the game frame. A newly added effect
   // must start above it, while re-enabling a manually sorted one keeps its place.
   if(!patch.layerOrder){
-    const fresh=['alerts','rolling','lyrics','cards'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
+    const fresh=['alerts','rolling','lyrics','cards','timer'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
     if(fresh.length)patch={...patch,layerOrder:[...fresh,...(c.layerOrder||[])]};
   }
   return normalize({...c,...patch});
@@ -798,14 +935,17 @@ function cleanGroups(value,c){
 function cleanGroupLook(p){
   const name=safeText(p?.name,28).trim();
   if(!name||!Array.isArray(p.items)||p.items.length<2||p.items.length>maxLayers)return;
-  const items=[];
-  for(const entry of p.items){
-    const kind=entry?.data?.kind,box=entry?.box;
+  const items=[],indexes=new Map();
+  for(const [index,entry] of p.items.entries()){
+    const elapsed=entry?.data?.kind==='clock'&&entry.data.options?.clockMode==='elapsed';
+    const kind=elapsed?'timer':entry?.data?.kind,box=entry?.box;
+    if(kind==='game'&&items.some(item=>item.data.kind==='game'))continue;
+    indexes.set(index,items.length);
     if(typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
-    const data=cleanLayer(kind+'-2',entry.data);
+    const data=cleanLayer(kind+'-2',elapsed?{options:legacyTimerOptions(entry.data.options)}:entry.data);
     if(!data||!box||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0)return;
     // Timers, live audio and clip playback never resume at stale timestamps.
-    if(kind==='clock')Object.assign(data.options,{timerStart:0,timerHeld:0});
+    if(kind==='timer')Object.assign(data.options,{timerStart:0,timerHeld:0,timerFromClock:false});
     if(kind==='countdown')Object.assign(data,{remaining:data.duration*1000,deadline:0});
     if(kind==='pomodoro')Object.assign(data,{started:0,elapsed:0,earned:0,savedDay:0});
     if(isClip(kind))Object.assign(data,{epoch:0,offset:0});
@@ -815,6 +955,8 @@ function cleanGroupLook(p){
     items.push({data,box:area,...link,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
       fx:cleanFX(entry.fx,kind),hidden:entry.hidden===true,locked:entry.locked===true});
   }
+  if(items.length<2)return;
+  for(const item of items)if(item.cardSourceIndex!==undefined)item.cardSourceIndex=indexes.get(item.cardSourceIndex);
   return {name,items};
 }
 export function combineGroup(c,ids,name){
@@ -854,7 +996,9 @@ export function saveGroup(c,ids,name,boxes){
 export function addGroup(c,index,now){
   const preset=c.groupPresets[index];
   if(!preset)throw Error('组合预设不存在。');
-  if(Object.keys(c.layers).length+preset.items.length>maxLayers)throw Error('此场景可添加的图层数量不足。');
+  const canvas=preset.items.some(item=>item.data.kind==='game');
+  if(canvas&&widgetOn(c,'game'))throw Error('请先移除当前的透明画布，再添加含透明画布的组合。');
+  if(Object.keys(c.layers).length+preset.items.length-Number(canvas)>maxLayers)throw Error('此场景可添加的图层数量不足。');
   const view={...c},ids=[];
   for(const key of ['layerState','widgetStyles','widgetFX'])view[key]={...c[key]};
   for(const entry of [...preset.items].reverse()){
@@ -873,7 +1017,9 @@ export function addGroup(c,index,now){
     if(entry.cardSourceIndex!==undefined)view.layers[ids[i]].options.cardSource=ids[entry.cardSourceIndex];
   }
   const groups=combineGroup(view,ids,preset.name).groups;
-  return {ids,patch:{...fieldsOf(view,['layers','widgets','layerOrder','layerState','widgetStyles','widgetFX']),groups}};
+  const keys=['layers','widgets','layerOrder','layerState','widgetStyles','widgetFX'];
+  if(canvas)keys.push('showGame',...instanceKeys.game);
+  return {ids,patch:{...fieldsOf(view,keys),groups}};
 }
 export function batchPlacement(c,ids,boxes,edge,anchor,g=geometry(c)){
   const widgets={...c.widgets};
@@ -894,7 +1040,14 @@ export function translateBoxes(boxes,g,dx,dy){
 // Family links include later copies. A custom link with an explicit id still targets only that copy.
 export const outputFamilies=['countdown','songtitle'];
 export function includesOutput(c,parts,id){
-  if(!parts||parts.includes(id))return true;
+  // "foreground" is a live scene selection, so newly added widgets don't
+  // require a new browser source. Keep the normal hidden-layer check in Stage.
+  if(!parts||parts.includes(id)||(parts.length===1&&parts[0]==='foreground'))return true;
+  // Keep explicit pre-split source URLs alive until the clock slot is reused.
+  if(layerKind(c,id)==='timer'&&(c.layers?.[id]?.options||c).timerFromClock){
+    const old=id.replace(/^timer/,'clock');
+    if(parts.includes(old)&&!widgetOn(c,old))return true;
+  }
   const kind=c.layers?.[id]?.kind;
   return outputFamilies.includes(kind)&&parts.includes(kind);
 }
@@ -902,7 +1055,8 @@ export function includesOutput(c,parts,id){
 export function outputParts(value){
   if(value==null)return null;
   const list=Array.isArray(value)?value:String(value).slice(0,1400).split(',');
-  return [...new Set(list.filter(id=>typeof id==='string'&&(outputFamilies.includes(id)||Object.hasOwn(widgetTypes,id)||extraKey.test(id))))].slice(0,64);
+  if(list.length===1&&list[0]==='foreground')return ['foreground'];
+  return [...new Set(list.filter(id=>typeof id==='string'&&(outputFamilies.includes(id)||Object.hasOwn(widgetTypes,id)||extraKey.test(id))).map(id=>id.startsWith('game-')?'game':id))].slice(0,64);
 }
 export function outputLink(base,parts){
   const ids=outputParts(parts);
@@ -913,7 +1067,7 @@ export function outputLink(base,parts){
 export function liveRect(c,id,g){
   const saved=widgetRect(c,id,g);
   if(saved)return saved;
-  const area=c.scene==='game'&&c.showGame?g.game:g.space;
+  const area=c.showGame?g.game:g.space;
   if(id==='cards'){
     const w=Math.min(486*g.u,area.w*.84),h=Math.min(492*g.u,area.h*.82);
     return fitWidget(id,rect(area.x+24*g.u,area.y+area.h-h-24*g.u,w,h),g,'',c);

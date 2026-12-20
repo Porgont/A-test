@@ -5,7 +5,7 @@ export const shortcutGroups=[
     ['Ctrl+Z','撤销','Undo'],
     ['Ctrl+Shift+Z|Ctrl+Y','重做','Redo'],
     ['H','历史记录','Edit history','指向记录预览，点击恢复。保留本次打开后的最近 60 步。','Hover to preview and click to restore. The last 60 edits are kept for this session.'],
-    ['1–2','切换内置场景','Switch built-in scenes','1 游戏直播，2 唱歌直播。','1 for Gaming, 2 for Singing.'],
+    ['1|2|0','切换内置场景','Switch built-in scenes','1 游戏，2 唱歌，0 聊天。切换会保留各自的修改。','1 for Gaming, 2 for Singing, 0 for Chatting. Each scene keeps its edits.'],
     ['3–9','切换自定义场景','Switch custom scenes','对应前七个已保存的自定义场景。切换会同步到直播画面。','Select the first seven saved scenes. Changes also appear on the live output.']
   ]],
   ['layer','选择与图层','Layers',[
@@ -13,15 +13,15 @@ export const shortcutGroups=[
     ['Ctrl+tap','加入或移出多选','Add to or remove from selection','也可点图层列表上方的「多选」。','You can also use Select multiple above the layer list.'],
     ['hold+drag','调整图层顺序','Reorder layers','长按图层列表中的一行，上下拖动。越靠上越靠前。','Hold a row in the layer list and drag it up or down. Higher layers are in front.'],
     ['Alt+↑ ↓','上移或下移一层','Raise or lower one layer','先让键盘焦点停在图层列表的对应行。','Focus a row in the layer list first.'],
-    ['Ctrl+D','复制选中组件','Duplicate the selected layer'],
-    ['Alt+drag','边拖动边复制','Drag to duplicate','按住 Alt 再拖动。支持多选，松手生成副本。','Hold Alt before dragging. Works on multiple layers. Release to create the copies.'],
+    ['Ctrl+D','复制选中组件','Duplicate the selected layer','每个布局只能放一个透明画布，不能复制。','Each layout has at most one transparent canvas. It cannot be duplicated.'],
+    ['Alt+drag','边拖动边复制','Drag to duplicate','按住 Alt 再拖动。多选时请排除透明画布，松手生成副本。','Hold Alt and drag. Exclude the transparent canvas from multiple selections. Release to create copies.'],
     ['Delete|Backspace','移除选中组件','Remove the selected layer','只对单个可见、未锁定的图层生效。','Select one visible, unlocked layer.']
   ]],
   ['move','移动与变换','Transform',[
     ['← ↑ ↓ →','移动 1 像素','Nudge 1 pixel','以输出分辨率为准，多选时一起移动。','Uses output pixels and moves selected layers together.'],
     ['Shift+← ↑ ↓ →','移动 10 像素','Nudge 10 pixels'],
     ['Shift+drag','临时暂停吸附','Temporarily disable snapping','移动时按住，松开后恢复吸附设置。','Hold while moving. Release to restore snapping.'],
-    ['T','自由变换','Free transform','选中一层，点九宫格设定参考点，再输入缩放比例和角度。游戏画面保持等比，不能旋转。','Select one layer. Choose an anchor on the nine-point grid, then set scale and angle. Game windows keep their aspect ratio and cannot rotate.'],
+    ['T','自由变换','Free transform','选中一层，点九宫格设定参考点，再输入缩放比例和角度。透明画布保持等比，不能旋转。','Select one layer. Choose an anchor on the nine-point grid, then set scale and angle. The transparent canvas keeps its aspect ratio and cannot rotate.'],
     ['Shift+rotate','每次旋转 15°','Rotate in 15° steps','进入自由变换后拖动圆形手柄。','Drag the circular handle in Free transform.'],
     ['Enter','应用变换','Apply transform','确认前只在编辑预览生效。','Until you apply, only the editor preview changes.'],
     ['Esc','取消或退出','Cancel or exit','先取消当前拖动，再退出变换或布局编辑。','Cancel a drag first, then exit the transform or layout editor.']
@@ -29,7 +29,7 @@ export const shortcutGroups=[
   ['style','文字与图层效果','Text & layer effects',[
     ['Ctrl+Alt+C','复制样式','Copy style','选择一个图层。样式临时保存在本页，不改动系统剪贴板。','Select a single layer. The style stays in this tab and does not touch the system clipboard.'],
     ['Ctrl+Alt+V','粘贴样式','Paste style','可多选。同类复制完整外观，不同类型只应用可共用的效果。','Select one or more layers. Same-type layers receive the full style. Other layers receive compatible effects.'],
-    ['tap','打开时钟数字效果','Find clock effects','选中「时钟与计时器」。在组件管理中调字号、间距和冒号闪烁。打开「文字与图层效果」，在「数字效果」中调渐变和发光，在「文字投影」中调阴影。','Select Clock & timer. Adjust size, spacing and blinking colons in Layer settings. In Text & layer effects, choose Digit effects for gradients and glow, or Text shadow for shadows.']
+    ['tap','时钟和计时器的数字效果','Clock and timer effects','「时钟」显示当前时间。「计时器」可开始、暂停、继续和归零。两者可分别添加多次。在组件管理中调字号、间距和冒号闪烁。打开「文字与图层效果」，在「数字渐变」中调配色，「文字投影」和「文字外发光」分别控制阴影和光晕。','Clock shows local time. Timer counts up and can be paused, resumed or reset. Add multiple copies of each. Adjust size, spacing and blinking colons in Layer settings. In Text & layer effects, adjust colors under Digit gradient. Text shadow and Outer glow work independently.']
   ]],
   ['guide','标尺与参考线','Rulers & guides',[
     ['R','显示或隐藏标尺','Toggle rulers','标尺显示输出像素。','Rulers show output pixels.'],
@@ -54,7 +54,7 @@ const svg=key=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stro
 const packed=s=>s.toLowerCase().replace(/[\s+·]/g,'');
 export function shortcutEntries(value='',group='all'){
   const query=packed(value).replaceAll('⌘','ctrl').replaceAll('⌥','alt').replaceAll('⇧','shift').replaceAll('option','alt').replaceAll('command','ctrl').replaceAll('cmd','ctrl');
-  const alias={tap:'点击 点按 click tap',hold:'长按 hold press',rotate:'旋转 rotate',drag:'拖动 drag',Ctrl:'Control',Esc:'Escape',Enter:'回车',Delete:'删除',Backspace:'退格','← ↑ ↓ →':'方向键 箭头 arrows','?':'Shift/ 帮助 help','1–2':'12','3–9':'3456789'};
+  const alias={tap:'点击 点按 click tap',hold:'长按 hold press',rotate:'旋转 rotate',drag:'拖动 drag',Ctrl:'Control',Esc:'Escape',Enter:'回车',Delete:'删除',Backspace:'退格','← ↑ ↓ →':'方向键 箭头 arrows','?':'Shift/ 帮助 help','3–9':'3456789'};
   return shortcutGroups.filter(([id])=>group==='all'||id===group).map(([id,zh,en,entries])=>[id,zh,en,entries.filter(row=>{
     const keys=row[0].split(/[+|]/);
     return !query||[...row,zh,en,...keys.map(k=>alias[k]||'')].some(item=>packed(item).includes(query));

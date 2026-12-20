@@ -1,7 +1,7 @@
 // Typeface, paragraph metrics, basic colors and card contents live only here.
 // Use the same native fields as the renderer, including for duplicated layers.
 import {textWidgets,skins,eventNames,instanceConfig,cardLooks} from './core.mjs';
-import {beginLook,isCaption,isPanel,lookPatch,restoreSection,duplicateCards} from './stylemodel.mjs';
+import {beginLook,letteringState,isCaption,isPanel,lookPatch,restoreSection,duplicateCards} from './stylemodel.mjs';
 import {fieldUI,fieldChange,updateField} from './styleinputs.mjs';
 import {cardFields} from './cardstyle.mjs';
 import {icon} from './icons.mjs';
@@ -10,6 +10,7 @@ const metrics={
   chat:[27,1.4,0,'正文色','昵称/标色',8],
   nameTag:[26,1.3,.5,'文字色','图标色'],
   clock:[33,1.2,1.5,'数字色','图标色'],
+  timer:[33,1.2,1.5,'数字色','图标色'],
   title:[35,1.45,1,'标题色','图标色'],
   music:[31,1.36,0,'歌名/歌词','歌手/进度'],
   liveBadge:[27,1.2,2.5,'文字色','点缀色'],
@@ -37,15 +38,22 @@ function typeFields(ctx,ui){
   if(ly)return fields+align('ly.align',ly.align)+color('ly.color',label)+color('ly.activeColor',secondary);
   if(roll&&ctx.s.color)ctx.v.rollColor=false;
   const accent=k==='liveBadge'?'#ffffff':roll?'#c5eaff':
-    (k==='music'||k==='clock')?ctx.s.color||skin.ink:
+    (k==='music'||ctx.face)?ctx.s.color||skin.ink:
     c.skin==='night'&&(k==='title'||k==='chat')?skin.accent2:c.accent||skin.accent;
   return fields+(roll?check('v.rollColor','保留弹幕原色'):'')+
     color('s.color',label,roll?'#ffffff':k==='liveBadge'?'#ffffff':skin.ink,true)+
     color('s.subColor',secondary,accent,true)+
     (roll?'<p class="note">选取固定文字色会关闭原色。重新勾选后，跟随每条弹幕的颜色。</p>':'')+
-    (k==='clock'?check('face.blink','冒号闪烁')+
+    (ctx.face?check('face.blink','冒号闪烁')+
       (ctx.face.gradient&&ctx.face.start?'<p class="note">渐变已指定起点色。关闭渐变后显示数字色。</p>':'')+
       (ctx.face.blink&&!c.effects?'<p class="note">打开场景动效后冒号才会闪烁。</p>':''):'');
+}
+function typeStroke(ctx,ui){
+  if(ctx.card)return cardFields(ctx,'stroke',ui);
+  if(isCaption(ctx.k))return ui.range('v.stroke','文字描边',0,16)+ui.color('v.strokeColor','描边颜色');
+  const roll=ctx.k==='rolling';
+  return ui.range(roll?'v.rollStroke':'s.outline','文字描边',0,8)+
+    ui.color('s.outlineColor','描边颜色',roll?'#0b152c':'#0d1e34',true);
 }
 function typeContent(ctx){
   const {k,card,type}=ctx,alerts=k==='alerts',ui=fieldUI(ctx);
@@ -53,7 +61,7 @@ function typeContent(ctx){
   const copy=(scope,label)=>alerts?`<button type="button" class="btn secondary full" data-copy-type="${scope}">${icon('copy',15)}${label}</button>`:'';
   return (alerts?`<div class="segments inner-tabs ev-kind">${Object.entries(eventNames).map(([id,label])=>
     `<button type="button" data-type-kind="${id}" aria-pressed="${type===id}">${label}</button>`).join('')}</div>`:'')+
-    heading('文字排版','words')+typeFields(ctx,ui)+copy('words','将排版应用到全部类型')+
+    heading('文字排版','words')+typeFields(ctx,ui)+typeStroke(ctx,ui)+copy('words','将排版应用到全部类型')+
     (card?heading('图标与信息','detail')+cardFields(ctx,'detail',ui)+copy('detail','将信息设置应用到全部类型'):'')+
     (alerts?ui.range('v.alertGap','卡片间距',0,36):'');
 }
@@ -90,7 +98,11 @@ export function installTypeInspector(get,commit,getKind,setKind,report){
         const change=fieldChange(e);if(!change)return;
         key=change.key;
         updateField(ctx,key,change.value);
-        if(key==='s.color'&&!ctx.s.subColor&&(ctx.k==='music'||ctx.k==='clock')){
+        if(key==='s.weight'){
+          box.querySelector('select[data-field="s.weight"]').value=String(change.value);
+          box.querySelector('[data-toggle-weight]').checked=letteringState(ctx.look).bold;
+        }
+        if(key==='s.color'&&!ctx.s.subColor&&(ctx.k==='music'||ctx.face)){
           // The inherited swatch follows the primary color without resetting the open picker.
           box.querySelector('[data-field="s.subColor"]').value=change.value;
           box.querySelector('[data-hex-value="s.subColor"]').value=change.value.toUpperCase();

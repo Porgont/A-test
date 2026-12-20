@@ -1,5 +1,6 @@
-import {instanceConfig,esc,clamp,chatProfile,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
-import {projectionCSS} from './shadows.mjs';
+import {cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow} from './shadows.mjs';
+import {plateAt,plateSource,plateGeometry,platePosition,plateSize,giftCombo,comboWindow} from './plates.mjs';
 import {icon} from './icons.mjs';
 
 // Every line travels at the same velocity. Only open the lane after the tail
@@ -43,6 +44,32 @@ export function cardPalette(c,type,rank=3){
   return {tint,fill:s.fill||skin.paper,edge:s.edge||'#ffffff',nameInk:s.nameInk||skin.ink,
     textInk:s.textInk||(type==='guard'?highlight:skin.ink),valueInk:s.valueInk||highlight};
 }
+// The editor crop and the live source both use the same card and content box.
+// Only the progress rail is alpha-masked. The lettering remains editable.
+export function paintPlate(el,item,src){
+  const old=el.querySelector('.plate-paper');
+  el.classList.toggle('has-plate',!!item);
+  if(!item){
+    old?.remove();
+    for(const key of ['url','size','position','insets','left','right'])el.style.removeProperty('--plate-'+key);
+    return;
+  }
+  const paper=old||document.createElement('img');
+  if(!old){
+    paper.alt='';paper.draggable=false;paper.className='plate-paper';
+    el.prepend(paper);
+  }
+  if(paper.getAttribute('src')!==src){
+    paper.src=src;
+    el.style.setProperty('--plate-url','url("'+src+'")');
+  }
+  paper.style.cssText=plateGeometry(item);
+  const {w,h}=plateSize(item);
+  el.style.setProperty('--plate-size',w*100+'% '+h*100+'%');
+  el.style.setProperty('--plate-position','calc(50% + '+(540*item.x)+'em) calc(50% + '+(98*item.y)+'em)');
+  el.style.setProperty('--plate-insets',(14+item.shift)+'em '+item.right+'em '+(14-item.shift)+'em '+item.left+'em');
+  el.style.setProperty('--plate-left',item.left+'em');el.style.setProperty('--plate-right',item.right+'em');
+}
 export function styleEventCard(el,c){
   const type=el.dataset.event,rank=Number(el.dataset.rank);
   const s=c.alertStyles[type],p=cardPalette(c,type,rank);
@@ -53,17 +80,23 @@ export function styleEventCard(el,c){
   // Mixed chat cards may inherit their effects from another alert layer.
   const sharedBlur=c.cardEffects?(effect?.blur??11):widgetBlur(c,'alerts');
   const blur=s.blur>=0?s.blur:sharedBlur;
-  if(c.cardEffects)el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':'none';
+  el.querySelector('[data-shadow-filter]')?.remove();
+  el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':c.cardEffects?'none':'';
   const family=s.font==='local'&&s.fontName?`"${s.fontName}",${cardFonts.system[1]}`:cardFonts[s.font][1];
   const mark=el.querySelector('strong')?.textContent||'';
   const valueSize=Math.min(s.valueSize,Math.floor(260/Math.max(1,mark.length)));
+  el.classList.toggle('type-overline',!!s.overline);
+  const glow=typeGlowCSS(s.typeGlow,c.cardUnit||1),text=s.typeShadow||effect?.typeShadow;
+  const shade=text?projectionCSS(text,c.cardUnit||1,true):s.textShadow?`0 .07em ${s.textShadow/24}em ${s.shadowInk}`:'none';
+  el.classList.toggle('type-glow',!!glow);
   const vars={
     '--tint':p.tint,'--ev-name':p.nameInk,'--ev-text':p.textInk,'--ev-value':p.valueInk,
     '--ev-icon':s.iconSize+'em','--ev-shape':s.square?'20%':'50%','--ev-bar':s.progressSize+'em',
-    '--ev-shade':s.textShadow?`0 .07em ${s.textShadow/24}em ${s.shadowInk}`:'none',
+    '--ev-shade':glowAndShadow(glow,shade),
     '--ev-outline':s.outline?`${s.outline/24}em ${s.outlineInk}`:'0 transparent',
     '--ev-ornament':s.ornament&&s.alpha>0?'block':'none','--ev-rank':String(s.weight),
     '--ev-ls':s.letterSpacing+'em','--ev-gap':s.rowGap+'em',
+    '--ev-body-weight':cardBodyBold(s,type)?'700':'400','--ev-slant':s.italic?'italic':'normal','--ev-lines':textLines(s),
     '--ev-fs':s.nameSize+'em','--ev-size':s.textSize+'em','--ev-count':valueSize+'em'
   };
   for(const [key,value] of Object.entries(vars))el.style.setProperty(key,value);
@@ -71,19 +104,22 @@ export function styleEventCard(el,c){
     background:s.washed?`linear-gradient(113deg,${wash},${bg} 64%,${wash})`:bg,
     backdropFilter:blur?'blur('+blur+'em)':'none',webkitBackdropFilter:blur?'blur('+blur+'em)':'none',
     boxShadow:s.shadow?`0 ${s.shadow/3}em ${s.shadow}em ${s.shadowInk}33`:'none'});
-  const drop=s.dropShadow||effect?.dropShadow,text=s.typeShadow||effect?.typeShadow;
+  const drop=s.dropShadow||effect?.dropShadow;
   if(drop)el.style.boxShadow=projectionCSS(drop,c.cardUnit||1);
-  if(text)el.style.setProperty('--ev-shade',projectionCSS(text,c.cardUnit||1,true));
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
   toggle('.ev-user',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
+  const plate=plateAt(type==='message'?c.cardPlates:c.alertPlates,el.platePosition,el.plateSeed);
+  paintPlate(el,plate,plate&&plateSource(plate.file,c.skin==='night'));
+  if(plate&&drop)alphaShadow(el,drop,c.cardUnit||1,el);
 }
-export function createEventCard(c,row,manual=false,count=row.count||1){
+export function createEventCard(c,row,manual=false,count=row.count||1,position=platePosition(row,c,!!c.cardEffects)){
   const type=row.type,{profile:p={}}=chatProfile(row.profile),el=document.createElement('section');
   el.className=`event-card ev-${type}${type==='guard'?' rank-'+(p.guard||3):''}`;
   el.dataset.event=type;el.dataset.rank=p.guard||3;
+  el.platePosition=position;el.plateSeed=row.plateSeed||0;
   if(row.id)el.dataset.id=row.id;
   const glyph={message:'chat',gift:'gift',guard:'crown',sc:'chat',follow:'heart'}[type];
   const face=c.showUser&&c.showFaces&&p.face&&c.alertStyles[type].picture==='auto'?pictureFor(p):'';
@@ -94,7 +130,7 @@ export function createEventCard(c,row,manual=false,count=row.count||1){
     <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
     <div class="ev-caption"><span>${esc(info)}</span></div></div>
     ${mark?`<strong>${esc(mark)}</strong>`:''}${type==='sc'?'<i class="ev-seconds"></i>':''}
-    <div class="ev-progress"></div>`;
+    <div class="ev-rail"><div class="ev-progress"></div></div>`;
   const img=el.querySelector('img');if(img)img.onerror=()=>img.remove();
   styleEventCard(el,c);return el;
 }
@@ -151,6 +187,8 @@ export class LiveEffects {
     if(stack){
       this.cards??=document.createElement('div');this.cards.className='event-cards';stack.prepend(this.cards);
       const scale=Math.min(stack.clientWidth/540,stack.clientHeight/98);
+      // Match the card's actual type scale, including height-limited layouts.
+      this.c.cardUnit=scale||g.u;
       Object.assign(this.cards.style,{fontSize:scale+'px',gap:c.alertGap+'em',
         justifyContent:c.alertAnchor.startsWith('b')?'flex-end':'flex-start',
         alignItems:c.alertAnchor.endsWith('r')?'flex-end':'flex-start'});
@@ -263,13 +301,13 @@ export class LiveEffects {
     if(!cards||!c.alertOptions[type]?.on)return;
     if(!sample)for(const node of cards.querySelectorAll('[data-sample]'))dropCard(node);
     const opts=c.alertOptions[type],now=performance.now();
-    const {profile:p={}}=chatProfile(row.profile);
-    const key=type==='gift'&&!/[*＊]|^观众$|匿名|神秘人/.test(row.user)?
-      JSON.stringify([row.user,p.face,row.gift,manual]):null;
-    const old=key&&Array.from(cards.children).find(node=>node.combo===key&&now-node.received<3500);
+    const key=giftCombo(row,manual);
+    const old=key&&Array.from(cards.children).find(node=>node.combo===key&&now-node.received<comboWindow);
     const count=(row.count||1)+(old?.count||0);
     if(old)dropCard(old);
-    const el=createEventCard(c,row,manual,count);
+    // A combo is still the original card even if its quantity is updated.
+    const position=old?.platePosition??(sample||manual?this.previewStep=(this.previewStep??-1)+1:platePosition(row,c,false));
+    const el=createEventCard(c,row,manual,count,position);
     if(sample)el.dataset.sample='';
     el.combo=key;el.count=count;el.received=now;
     if(type==='sc'){
@@ -310,15 +348,16 @@ export function messageStyle(c){
   for(const key of Object.keys(eventNames))alertStyles[key]=c.cardInteractions==='alerts'?source.alertStyles[key]:c.cardStyle;
   const cardEffects={message:c.widgetFX?.cards||{}};
   for(const key of Object.keys(eventNames))cardEffects[key]=c.cardInteractions==='alerts'?source.widgetFX?.alerts||{}:cardEffects.message;
-  return {...c,alertStyles,cardEffects,widgetFX:{...c.widgetFX,alerts:c.widgetFX?.cards}};
+  const alertPlates=c.cardInteractions==='alerts'?source.alertPlates:c.cardPlates;
+  return {...c,alertStyles,cardEffects,alertPlates,widgetFX:{...c.widgetFX,alerts:c.widgetFX?.cards}};
 }
 const includeEvent={gift:'cardGift',sc:'cardSc',guard:'cardGuard',follow:'cardFollow'};
 export class CardFeed{
   mount(node,c,g){
     this.node=node;if(!node)return;
-    this.c={...messageStyle(c),cardUnit:g.u};
     this.list=document.createElement('div');this.list.className='event-cards';node.append(this.list);
     const scale=Math.min(node.clientWidth/540,node.clientHeight/98);
+    this.c={...messageStyle(c),cardUnit:scale||g.u};
     Object.assign(this.list.style,{fontSize:scale+'px',gap:c.cardGap+'em',
       justifyContent:c.cardAnchor[0]==='b'?'flex-end':'flex-start',alignItems:c.cardAnchor[1]==='r'?'flex-end':'flex-start'});
     this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(98+c.cardGap)),1,c.cardLimit);
@@ -335,7 +374,9 @@ export class CardFeed{
       for(let i=offset-this.limit+1;i<=offset;i++){
         const [user,text,,profile]=examples[i%examples.length];
         const event=kinds.length&&i%3===0?trialEvent(kinds[Math.floor(i/3)%kinds.length],3,c.language):null;
-        items.push({id:'sample-'+i,sample:true,ts:now,...(event||{user,text,profile})});
+        const shared=c.cardInteractions!=='alerts'||!kinds.length;
+        const slot=shared?i:event?Math.floor(i/3):i-Math.floor(i/3)-1;
+        items.push({id:'sample-'+i,sample:true,platePosition:slot,ts:now,...(event||{user,text,profile})});
       }
     }
     const key=JSON.stringify(items.map(r=>r.id));
@@ -348,7 +389,7 @@ export class CardFeed{
     for(const row of items){
       if(current.has(String(row.id)))continue;
       const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
-      const el=createEventCard(c,{...row,type});
+      const el=createEventCard(c,{...row,type},false,row.count||1,row.platePosition);
       if(row.sample)el.dataset.sample='';
       this.list.append(el);
       if(!minimal&&c.cardMotion!=='none'){

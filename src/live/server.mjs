@@ -10,6 +10,7 @@ import {Connector} from './lib/connector.mjs';
 import {DeviceHub,chatBatch} from './lib/device.mjs';
 import {InteractionBoard,fileId,maxVideoBytes} from './public/widgets.mjs';
 import {openStudio} from './public/scenes.mjs';
+import {PlateCounter} from './public/plates.mjs';
 import {applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen} from './lib/bili.mjs';
@@ -70,13 +71,14 @@ function cleanMessages(){
   // fade interval must not trim a card or copy with a different lifetime.
   return messages.filter(m=>!blocked(m));
 }
-const board=new InteractionBoard();
+const board=new InteractionBoard(),plateCounter=new PlateCounter();
 let lastRoom='',activeFeed='',feedAt=0;
 function resetBoard(){board.reset();send('ranking',board.snapshot())}
 function updateChat(rows) {
   const accepted=rows.filter(m=>!blocked(m));
   if(board.add(accepted))send('ranking',board.snapshot());
-  messages=(rows.length?messages.concat(accepted):[]).slice(-32);
+  if(!rows.length)plateCounter.clear();
+  messages=(rows.length?messages.concat(accepted.map(row=>plateCounter.stamp(row))):[]).slice(-32);
   send('messages',cleanMessages());
 }
 function dispatch(res,event,value){

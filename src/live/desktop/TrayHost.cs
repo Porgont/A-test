@@ -29,6 +29,17 @@ namespace PuguaLive {
             container.Items.Add(item);
             return item;
         }
+        internal static void BindBrowserClick(NotifyIcon icon, Action open) {
+            // Activate on the first release. A fast second click must not open
+            // a second tab, even if the shell delivers two single clicks.
+            var lastClick = new System.Diagnostics.Stopwatch();
+            icon.MouseClick += (s,e) => {
+                if (e.Button != MouseButtons.Left || e.Clicks > 1) return;
+                if (lastClick.IsRunning && lastClick.ElapsedMilliseconds < SystemInformation.DoubleClickTime) return;
+                lastClick.Restart();
+                open();
+            };
+        }
         internal TrayHost(int port, bool silent, EventWaitHandle show, EventWaitHandle quit) {
             background = silent;
             showEvent = show; quitEvent = quit;
@@ -71,7 +82,7 @@ namespace PuguaLive {
             menu.Opening += (s,e) => RefreshMenu();
             RefreshMenu();
             tray = new NotifyIcon { Icon = logo, Text = Program.Name + " · 正在启动", ContextMenuStrip = menu, Visible = true };
-            tray.MouseDoubleClick += (s,e) => { if (e.Button == MouseButtons.Left) OpenBrowser(); };
+            BindBrowserClick(tray, OpenBrowser);
             tray.BalloonTipClicked += (s,e) => { if (online) OpenBrowser(); };
             events.Tick += (_,e) => {
                 if (quitEvent.WaitOne(0)) { ExitThread(); return; }
@@ -106,14 +117,15 @@ namespace PuguaLive {
                     return;
                 }
                 online = true;
-                tray.Text = Program.Name + " V" + version + " · 双击打开，右击设置";
+                tray.Text = Program.Name + " V" + version + " · 单击打开控制台，右击设置";
                 if (!background) OpenBrowser();
                 if (!prefs.skipUpdateCheck) CheckUpdate(false);
             } catch (Exception e) { if (!closing) Fail("启动失败。\n" + e.Message); }
         }
         void OpenBrowser() {
-            if (!online || closing) return;
-            background = false;
+            if (closing) return;
+            background = false; // Also honor a click while the service is starting.
+            if (!online) return;
             try { Program.Shell(service.Address); }
             catch { Program.Warn("请在浏览器地址栏打开\n" + service.Address); }
         }

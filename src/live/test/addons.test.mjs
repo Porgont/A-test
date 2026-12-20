@@ -164,9 +164,15 @@ test('composite presets clone independent layers, preserve media/position/order 
   assert.deepEqual(widgetRect(c,'video-1'),box);
   assert.equal(c.widgetFX['video-1'].blur,9);
   assert.deepEqual(c.layerState['video-1'],{name:'演示',locked:true});
-  c=applySettings(c,addGroup(c,0,start+10000).patch);
+  assert.equal(c.showGame,true);
+  assert.equal(sceneIds.includes('game'),true);
+  assert.throws(()=>addGroup(c,0,start+10000),/透明画布/);
+  assert.equal(c.groups.length,1);
+  // A group without the singleton canvas can still be placed repeatedly.
+  c=applySettings(c,saveGroup(c,sceneIds.filter(id=>id!=='game'),'仅媒体',{}));
+  c=applySettings(c,addGroup(c,1,start+10000).patch);
   assert.equal(c.groups.length,2);
-  assert.equal(new Set(c.groups.flatMap(k=>k.items)).size,8);
+  assert.equal(new Set(c.groups.flatMap(k=>k.items)).size,7);
   assert.equal(c.layers['video-2'].epoch,start+10000);
   assert.equal(c.layers['video-1'].epoch,start+9000);
   assert.deepEqual(normalize(JSON.parse(JSON.stringify(c))),c);

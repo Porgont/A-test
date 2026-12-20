@@ -17,7 +17,7 @@ const copy=(c,id)=>applySettings(c,copyComponent(c,id).patch);
 const flag=(c,id,key,value=true)=>applySettings(c,layerFlagPatch(c,id,key,value));
 const on=()=>normalize({alerts:true,rolling:true,lyrics:true});
 
-test('the library still offers all component types after adding and duplicating every type',()=>{
+test('the library keeps all types available but only one transparent canvas',()=>{
   let c=on();
   const media={image:png,gif:png.replace('.png','.gif'),video:png.replace('.png','.webm')};
   for(const kind of Object.keys(layerTypes))c=add(c,kind,media[kind]?{file:media[kind]}:{});
@@ -26,6 +26,11 @@ test('the library still offers all component types after adding and duplicating 
   assert.deepEqual(available(c).sort(),expected);
   for(const source of layerStack(c)){
     const kind=layerKind(c,source);
+    if(kind==='game'){
+      assert.throws(()=>copy(c,source),/透明画布/);
+      assert.match(layerRows(c),/data-act="copyWidget" data-item="game"[^>]*disabled/);
+      continue;
+    }
     c=copy(c,source);
     const id=kind+'-2';
     assert.equal(layerStack(c)[0],id);
@@ -179,7 +184,8 @@ test('smart arrangement leaves hidden and locked layers in place',()=>{
 });
 
 test('custom output selects only the requested numbered layers and keeps invalid requests blank',()=>{
-  const ids=['chat-2','game-3','avatar-2','title-2','lyrics-3','countdown-1'];
+  const ids=['chat-2','game','avatar-2','title-2','lyrics-3','countdown-1'];
+  assert.deepEqual(outputParts('game-3,game,game-2'),['game']);
   const url=new URL(outputLink('https://example.invalid/source',ids));
   assert.deepEqual(outputParts(url.searchParams.get('parts')),ids);
   assert.deepEqual(outputParts('chat-2,chat-2,unknown,chat-0,chat-22x'),['chat-2']);
@@ -187,10 +193,13 @@ test('custom output selects only the requested numbered layers and keeps invalid
   assert.throws(()=>outputLink(url.href,['invalid']));
 });
 
-test('overlapping game apertures are clipped once per strip, even outside the background',()=>{
-  const bounds={x:10,y:10,w:60,h:50};
-  const holes=[{x:0,y:0,w:50,h:30},{x:30,y:20,w:50,h:30}];
-  assert.equal(aperturePath(bounds,holes),'M0 0h60v50h-60ZM0 0h20v20h-20ZM20 0h20v40h-20ZM40 10h20v30h-20Z');
+test('the transparent canvas opening rounds the same rectangle as the frame and clamps to half the short edge',()=>{
+  const bounds={x:10,y:10,w:60,h:50},hole={x:12,y:14,w:50,h:30};
+  const outer='M0 0h60v50h-60Z';
+  assert.equal(aperturePath(bounds,null),outer);
+  assert.equal(aperturePath(bounds,hole),outer+'M2 4h50v30h-50Z');
+  assert.equal(aperturePath(bounds,hole,4),outer+'M6 4H48A4 4 0 0 1 52 8V30A4 4 0 0 1 48 34H6A4 4 0 0 1 2 30V8A4 4 0 0 1 6 4Z');
+  assert.equal(aperturePath(bounds,hole,100),aperturePath(bounds,hole,15));
 });
 
 const chat=(id,text)=>({id,type:'chat',user:'蒲瓜',text});

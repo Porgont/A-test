@@ -56,6 +56,13 @@ export function mediaRefs(config){
   for(const preset of config.groupPresets||[])for(const {data} of preset.items)layers.push(data);
   const files=scenes.flatMap(s=>[s.avatarFile,s.customBg,...(s.galleryItems||[]),...Object.values(s.imageSlots||{})]);
   const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]);
+  // Backups keep inactive lists as well, so switching a plate back on still
+  // works after importing a scene, a copied layer or a group preset.
+  for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
+    for(const list of [owner?.alertPlates,owner?.cardPlates]){
+      for(const item of list?.items||[])ids.push(item.file);
+    }
+  }
   return [...new Set([...files,...ids].filter(x=>fileId.test(x)))];
 }
 function requireMedia(path){
@@ -146,6 +153,15 @@ export function standaloneConfig(settings){
   if(isHidden(cfg,'avatar')||!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';
   if(cfg.avatar!=='file')cfg.avatarFile='';
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
+  // Offline HTML has no editor. Avoid including an inactive private image list.
+  const followed=new Set(),views=[cfg,...Object.values(cfg.layers).filter(v=>v.kind==='cards').map(v=>v.options)];
+  for(const view of views){
+    const shown=view!==cfg||cfg.cards&&!isHidden(cfg,'cards');
+    if(!shown||view.cardPlates?.mode!=='image')delete view.cardPlates;
+    if(shown&&view.cardInteractions==='alerts')followed.add(view.cardSource);
+  }
+  if(!(cfg.alerts&&!isHidden(cfg,'alerts')||followed.has('alerts'))||cfg.alertPlates.mode!=='image')delete cfg.alertPlates;
+  for(const v of Object.values(cfg.layers))if(v.options?.alertPlates?.mode==='simple')delete v.options.alertPlates;
   if(!cfg.gallery)cfg.galleryItems=[];
   else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);
@@ -172,8 +188,8 @@ export async function standalone(settings){
     if(size>120*1024**2)throw Error('独立 HTML 的素材超过 120 MB，请减少图片或视频');
     return fileURL(blob);
   };
-  const [shadows,widgets,core,icons,resample,stream,extras,stage,css]=await Promise.all(['shadows.mjs','widgets.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
-  const sources=[shadows,widgets,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
+  const [shadows,widgets,plates,core,icons,resample,stream,extras,stage,css]=await Promise.all(['shadows.mjs','widgets.mjs','plates.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
+  const sources=[shadows,widgets,plates,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
   if(cfg.avatar==='default'||Object.values(cfg.layers).some(v=>v.kind==='avatar'&&v.options.avatar==='default')){
     assets['/art/hoshi.png']=await embed('/art/hoshi.png');
   }

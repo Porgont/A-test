@@ -29,6 +29,25 @@ namespace PuguaLive {
             var h=ui.Handle;
             ui.BeginInvoke((Action)(async () => {
                 try {
+                    // Dispatch real WinForms events to an invisible test icon.
+                    // Count launches without opening a tab in the user's browser.
+                    using (var icon = new NotifyIcon()) {
+                        int opens = 0;
+                        TrayHost.BindBrowserClick(icon, () => ++opens);
+                        var handler = typeof(NotifyIcon).GetMethod("OnMouseClick",
+                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                        Action<MouseButtons,int> click = (button, count) =>
+                            handler.Invoke(icon, new object[] { new MouseEventArgs(button,count,0,0,0) });
+                        click(MouseButtons.Right,1); click(MouseButtons.Middle,1);
+                        Require(opens == 0, "right and middle clicks do not launch the console");
+                        click(MouseButtons.Left,1);
+                        Require(opens == 1, "one left click immediately launches the console");
+                        click(MouseButtons.Left,2); click(MouseButtons.Left,1);
+                        Require(opens == 1, "a double click cannot launch a second tab");
+                        await Task.Delay(SystemInformation.DoubleClickTime + 60);
+                        click(MouseButtons.Left,1);
+                        Require(opens == 2, "a later click can reopen the console");
+                    }
                     var settings = new Preferences { lan=false, skipUpdateCheck=true };
                     settings.Save();
                     Require(Preferences.Load().skipUpdateCheck,"tray preferences persisted");

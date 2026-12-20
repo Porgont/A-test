@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize,geometry,applySettings,copyComponent,createLayer,layerStack,combineGroup,widgetRect,cleanPose,cleanGuides,
   instanceConfig,saveGroup,addGroup,saveLook,useLook,sceneSnapshot,rect,widgetBlur,widgetSurface,
-  instancePatch,liveRect,placeNear,intersection,widgetValue} from '../public/core.mjs';
+  instancePatch,liveRect,placeNear,intersection,widgetValue,timerSeconds,changeTimer,includesOutput,outputParts} from '../public/core.mjs';
 import {openStudio,switchScene,addScene} from '../public/scenes.mjs';
 import {copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {anchorOf,pivotBox,rotatedBox,resizeTurned,transformPatch,wrapAngle,poseAt,copyAt} from '../public/precision.mjs';
@@ -29,20 +29,20 @@ test('older scenes opt out of clock effects, turns and guides by default',()=>{
   assert.equal(effectSections('clock').typeShadow,'文字投影');
   assert.match(layerFields(beginLook(c,'clock'),'typeShadow'),/data-field="angle"/);
 });
-test('moving, scaling or copying clocks never inherits blur or a panel from the theme',()=>{
-  let c=normalize({blur:44,glass:90,clockFace:styledFace,clockMode:'elapsed'});
-  assert.equal(widgetBlur(c,'clock'),0);
-  c=move(c,'clock',rect(210,285,620,135),turn);
-  c=applySettings(c,copyComponent(c,'clock').patch);
-  c=add(c,'clock');
-  for(const id of ['clock','clock-2','clock-3']){
+for(const kind of ['clock','timer'])test('moving, scaling or copying '+kind+' never inherits blur or a panel from the theme',()=>{
+  let c=normalize({blur:44,glass:90,[kind+'Face']:styledFace,timer:true});
+  assert.equal(widgetBlur(c,kind),0);
+  c=move(c,kind,rect(210,285,620,135),turn);
+  c=applySettings(c,copyComponent(c,kind).patch);
+  c=add(c,kind);
+  for(const id of [kind,kind+'-2',kind+'-3']){
     assert.equal(widgetBlur(c,id),0);
     assert.deepEqual(widgetSurface(c,id),{alpha:0,border:0,radius:0});
     assert.doesNotMatch(layerInspector(c,id,0),/data-effect="blur"/);
     assert.match(layerFields(beginLook(c,id),'blur'),/value="0" data-field="fx.blur"/);
     assert.equal(widgetBlur(standaloneConfig(c),id),0);
   }
-  assert.equal(c.clockFace.blur,styledFace.blur);
+  assert.equal(c[kind+'Face'].blur,styledFace.blur);
   assert.equal(widgetBlur(move(c,'title',box,turn),'title'),44);
 });
 test('a clock can still opt into its own background and keep it through edits and export',()=>{
@@ -72,18 +72,76 @@ test('the copy of a clock has an independent face and the same transform',()=>{
   assert.equal(c.clockFace.gradient,false);assert.equal(instanceConfig(c,'clock-2').clockFace.gradient,true);
 });
 test('clock style presets and clipboard do not overwrite an active timer',()=>{
-  let c=normalize({clockFace:styledFace,clockMode:'elapsed',timerStart:789,clockIcon:false});
-  c=add(c,'clock',{options:{clockMode:'elapsed',timerStart:171717,timerHeld:60}});
+  let c=normalize({clockFace:styledFace,timer:true,timerStart:789,clockIcon:false});
+  c=add(c,'timer',{options:{timerStart:171717,timerHeld:60}});
   const style=copyStyle(c,'clock');
   assert.ok(!JSON.stringify(style).includes('timerStart'));
-  c=applySettings(c,pasteStyle(c,['clock-2'],style).patch);
-  assert.equal(c.layers['clock-2'].options.timerStart,171717);
-  assert.equal(c.layers['clock-2'].options.timerHeld,60);
-  assert.equal(c.layers['clock-2'].options.clockIcon,false);
-  c=applySettings(c,saveLook(c,'clock-2','A'));
+  c=applySettings(c,pasteStyle(c,['timer-2'],style).patch);
+  assert.equal(c.layers['timer-2'].options.timerStart,171717);
+  assert.equal(c.layers['timer-2'].options.timerHeld,60);
+  assert.equal(c.layers['timer-2'].options.timerIcon,false);
+  c=applySettings(c,saveLook(c,'timer-2','A'));
+  assert.throws(()=>saveLook(c,'clock','A'));
   c=applySettings(c,{clockFace:{}});
   c=applySettings(c,useLook(c,'clock',0));
   assert.equal(c.timerStart,789);assert.deepEqual(c.clockFace,styledFace);
+  c=applySettings(c,saveLook(c,'clock','Old clock'));
+  c=applySettings(c,useLook(c,'timer',1));
+  assert.equal(c.timerStart,789);assert.deepEqual(c.timerFace,styledFace);assert.equal(c.timerIcon,false);
+});
+test('clock, stopwatch, copy and countdown have independent controls, timing and outputs',()=>{
+  let c=add(normalize({timer:true}),'countdown',{deadline:60000});
+  assert.doesNotMatch(layerInspector(c,'clock',0),/clockMode|toggleTimer|zeroTimer/);
+  assert.match(layerInspector(c,'timer',0),/data-setting="timerIcon"/);
+  assert.match(layerInspector(c,'timer',0),/data-act="toggleTimer"/);
+  assert.throws(()=>changeTimer(c,'clock',1000));
+  c=applySettings(c,changeTimer(c,'timer',1000));
+  c=applySettings(c,copyComponent(c,'timer').patch);
+  c=applySettings(c,changeTimer(c,'timer-2',2584));
+  assert.equal(timerSeconds(instanceConfig(c,'timer-2'),3110),1.584);
+  assert.equal(timerSeconds(c,3110),2.11);
+  c=applySettings(c,changeTimer(c,'timer-2',3110));
+  assert.equal(timerSeconds(instanceConfig(c,'timer-2'),3526),2);
+  c=applySettings(c,changeTimer(c,'timer',3567,true));
+  assert.equal(timerSeconds(c,3650),0);assert.equal(c.clock,true);
+  assert.equal(c.layers['timer-2'].options.timerStart,3110);
+  assert.equal(c.layers['countdown-1'].deadline,60000);
+  assert.deepEqual(outputParts('clock,timer,timer-2,countdown'),['clock','timer','timer-2','countdown']);
+  assert.equal(includesOutput(c,['clock'],'timer'),false);
+  assert.equal(includesOutput(c,['timer'],'timer-2'),false);
+  assert.equal(includesOutput(c,['timer-2'],'timer-2'),true);
+  assert.equal(standaloneConfig(c).layers['timer-2'].options.timerStart,3110);
+});
+test('legacy elapsed clocks and copies migrate their media-source bindings, poses and group membership once',()=>{
+  const r=widgetValue(box,geometry(normalize()));
+  const old={clockMode:'elapsed',clockFace:styledFace,clockIcon:false,timerStart:1000,timerHeld:9,
+    layers:{'clock-2':{kind:'clock',options:{clockMode:'elapsed',clockFace:styledFace,timerHeld:27}},
+      'clock-3':{kind:'clock',options:{clockMode:'wall',clockIcon:false}}},
+    widgets:{clock:r,'clock-2':r},widgetFX:{clock:{blur:17}},widgetStyles:{'clock-2':{fontSize:44}},
+    layerState:{clock:turn,'clock-2':{hidden:true,locked:true,name:'Break'}},layerOrder:['clock-2','clock','clock-3'],
+    groups:[{id:'set-1',items:['clock','clock-2','clock-3']}]};
+  const c=openStudio(old);
+  assert.equal(c.clock,false);assert.equal(c.timer,true);assert.equal(c.timerIcon,false);
+  assert.deepEqual(c.timerFace,styledFace);assert.equal(timerSeconds(c,6000),14);
+  assert.deepEqual(c.layerState.timer,turn);assert.deepEqual(c.widgets.timer,r);
+  assert.deepEqual(c.widgets['timer-2'],r);assert.equal(widgetBlur(c,'timer'),17);
+  assert.deepEqual(c.layerState['timer-2'],old.layerState['clock-2']);
+  assert.equal(c.widgetStyles['timer-2'].fontSize,44);
+  assert.equal(c.layers['timer-2'].options.timerHeld,27);
+  assert.equal(c.layers['clock-3'].options.clockIcon,false);
+  assert.deepEqual(c.groups[0].items,['timer','timer-2','clock-3']);
+  assert.deepEqual(c.layerOrder,['timer-2','timer','clock-3']);
+  assert.deepEqual(Object.keys(normalize({layers:old.layers}).layers),['timer-2','clock-3']);
+  assert.equal(includesOutput(c,['clock'],'timer'),true);
+  assert.equal(includesOutput(c,['clock-2'],'timer-2'),true);
+  assert.equal(includesOutput({...c,clock:true},['clock'],'timer'),false);
+  assert.deepEqual(sceneSnapshot(old),sceneSnapshot(c));
+  assert.deepEqual(openStudio(JSON.parse(JSON.stringify(c))),c);
+  assert.equal(old.layers['clock-2'].options.clockMode,'elapsed');
+  const waiting=openStudio({scene:'away',timerStart:1234,timerHeld:20,sceneLayouts:{game:{clock:true,clockMode:'elapsed'}}});
+  const back=applySettings(waiting,switchScene(waiting,'game'));
+  assert.equal(back.timer,true);assert.equal(back.clock,false);
+  assert.equal(back.timerStart,1234);assert.equal(back.timerHeld,20);
 });
 test('a multi-layer paste respects geometry, group membership, titles and layer flags',()=>{
   let c=move(normalize({title:'Custom',clockFace:styledFace,widgetStyles:{clock:{color:'#1199ab',fontSize:38,fill:'#070f38'}},
@@ -224,13 +282,22 @@ test('restoring a group cannot capture an absent external source by reusing its 
   assert.ok(added.patch.layers['alerts-2']);
   assert.equal(added.patch.layers['cards-2'].options.cardSource,'alerts');
 });
-test('a group preset reproduces rotation and clock effects but resets its timer',()=>{
-  let c=move(normalize({clockFace:styledFace,timerStart:999}),'clock',box,turn);
-  c=applySettings(c,saveGroup(c,['clock','music'],'Demo',{clock:box,music:rect(10,920,650,120)}));
+test('a group preset reproduces rotation and clock effects but resets only its new timer',()=>{
+  let c=move(normalize({clockFace:styledFace,timer:true,timerFace:styledFace,timerStart:999}),'clock',box,turn);
+  c=applySettings(c,saveGroup(c,['clock','timer','music'],'Demo',{clock:box,timer:box,music:rect(10,920,650,120)}));
   const next=applySettings(c,addGroup(c,0,100).patch);
   assert.deepEqual(next.layerState['clock-2'],turn);
   assert.deepEqual(instanceConfig(next,'clock-2').clockFace,styledFace);
-  assert.equal(instanceConfig(next,'clock-2').timerStart,0);
+  assert.deepEqual(instanceConfig(next,'timer-2').timerFace,styledFace);
+  assert.equal(instanceConfig(next,'timer-2').timerStart,0);
+  assert.equal(next.timerStart,999);
+  const old=structuredClone(c.groupPresets[0]);
+  old.items.find(e=>e.data.kind==='timer').data={kind:'clock',options:{clockMode:'elapsed',clockFace:styledFace,clockIcon:false,timerStart:99}};
+  const migrated=normalize({groupPresets:[old]});
+  const restored=applySettings(migrated,addGroup(migrated,0,200).patch);
+  assert.equal(restored.layers['timer-2'].options.timerStart,0);
+  assert.equal(restored.layers['timer-2'].options.timerIcon,false);
+  assert.deepEqual(restored.layers['timer-2'].options.timerFace,styledFace);
 });
 test('guide validation, resolution scaling, bounds and ruler spacing',()=>{
   const guides=cleanGuides([{axis:'x',position:.125},{axis:'x',position:.125},{axis:'z',position:1},{axis:'y',position:1.4},

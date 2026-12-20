@@ -1,10 +1,10 @@
 import {esc,skins,cardLooks,widgetBlur,widgetSurface,instanceConfig,isHidden,layerFlagPatch,applySettings} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage} from './stage.mjs';
-import {shadowSamples} from './shadows.mjs';
+import {glowSamples,shadowSamples,typeGlowCSS} from './shadows.mjs';
 import {layerName} from './layers.mjs';
-import {projectionControls} from './appearance.mjs';
-import {beginLook,syncLook,lookPatch,lookPreview,effectSections,isCaption,isPanel,isArt,clockPreset,panelPreset,restoreSection,shadowValue,setLayerShadow,duplicateCards} from './stylemodel.mjs';
+import {glowControls,projectionControls} from './appearance.mjs';
+import {beginLook,syncLook,lookPatch,lookPreview,effectSections,glowValue,setTypeGlow,isPanel,isArt,clockPreset,panelPreset,restoreSection,shadowValue,setLayerShadow,duplicateCards} from './stylemodel.mjs';
 import {fieldUI,fieldChange,updateField} from './styleinputs.mjs';
 import {cardExample,renderCardExample,cardFields} from './cardstyle.mjs';
 
@@ -30,39 +30,38 @@ function surfaceFields(ctx,ui){
   if(k==='lyrics')return presets()+`<label class="layer-check"><input type="checkbox" data-lyrics-bg ${ctx.ly.bgOpacity?'checked':''}>显示颜色底</label>`+
     color('ly.bgColor','底板颜色')+range('ly.bgOpacity','底板不透明度',0,100,'%')+range('ly.radius','圆角',0,48)+outline;
   return presets()+color('s.fill','底板颜色',skins[c.skin].paper,true)+range('s.alpha','底板不透明度',0,100,'%',alpha)+corners+outline+
-    (k==='clock'?'<p class="note">时钟默认透明。移动或放大时会保留这里的设置。</p>':'');
+    (ctx.face?'<p class="note">数字默认没有底板，移动或放大时会保留这里的设置。</p>':'');
 }
 function blurFields(ctx,ui){
   const {c,k,id,card,fx}=ctx;
+  if(ctx.imagePlate)return ui.range('fx.soften','内容模糊',0,48)+
+    '<p class="note">模糊文字和图片。图片底板的透明区域会显示原画面，切回简单模式可调整背景模糊。</p>';
   const path=card?'card.blur':k==='glass'?'v.blur':'fx.blur';
   const fallback=card?fx.blur??11:widgetBlur({...c,widgetFX:{}},id);
   return ui.range(path,'背景模糊',0,80,' px',fallback)+
     (k==='alerts'?`<div class="fx-actions fx-inherit"><button type="button" class="btn linklike" data-inherit-blur>跟随组件（${fx.blur??11} px）</button><button type="button" class="btn linklike" data-blur-base>设为组件默认</button></div>`:'')+
-    (k==='game'?'<p class="note">这里调整游戏画面边框和网页内的示例画面。</p>':k==='rolling'?'<p class="note">背景模糊只跟随每条文字移动。</p>':
+    (k==='game'?'<p class="note">边框开关和圆角在「布局」或透明画布的组件设置中调整。</p>':k==='rolling'?'<p class="note">背景模糊只跟随每条文字移动。</p>':
       '<p class="note">模糊组件后面的画面。降低底板不透明度，能更清楚地看到磨砂效果。</p>')+
     ui.range('fx.soften','内容模糊',0,48)+
     '<p class="note">模糊组件本身。设为 0 可保持文字和图片清晰。</p>'+
     (k==='alerts'?'<p class="note">背景模糊按提醒类型保存，内容模糊作用于整个互动提醒组件。</p>':'')+
-    '<p class="note">只影响网页内的画面，直播软件单独添加的游戏源不受影响。</p>';
+    '<p class="note">只影响网页内的画面，直播软件里的下层画面不受影响。</p>';
 }
 function typeEffects(ctx,ui){
-  const {k,c,card,face,s}=ctx,{color,range,check}=ui;
-  if(card)return cardFields(ctx,'typeFx',ui);
-  if(isCaption(k))return range('v.stroke','文字描边',0,16)+color('v.strokeColor','描边颜色');
-  const outline=(k==='rolling'?range('v.rollStroke','文字描边',0,8):range('s.outline','文字描边',0,8))+
-    color('s.outlineColor','描边颜色',k==='rolling'?'#0b152c':'#0d1e34',true);
-  if(k!=='clock')return outline;
+  const {c,face,s}=ctx,{color,range,check}=ui;
+  if(!face)return '';
   const samples=Object.entries({plain:'原色',ice:'冰川',dusk:'晚霞',neon:'霓虹'}).map(([id,label])=>
     `<button type="button" data-clock-preset="${id}" data-tab="${id}"><i aria-hidden="true">08</i>${label}</button>`);
   return `<div class="clock-swatches">${samples.join('')}</div>`+check('face.gradient','渐变文字')+
     (face.gradient?color('face.start','渐变起点',s.color||skins[c.skin].ink,true)+color('face.end','渐变终点')+range('face.angle','渐变角度',0,360,'°'):'')+
-    color('face.glow','发光色')+range('face.power','外发光强度',0,100,'%')+range('face.blur','发光范围',0,48)+outline;
+    '<p class="note">在「文字外发光」中调整数字周围的光晕。</p>';
 }
 export function layerFields(ctx,page){
   const ui=fieldUI(ctx);
   if(page==='blur')return blurFields(ctx,ui);
   if(page==='surface')return surfaceFields(ctx,{...ui,presets});
   if(page==='typeFx')return typeEffects(ctx,ui);
+  if(page==='typeGlow')return glowControls(glowValue(ctx.look,ctx.type));
   return projectionControls(shadowValue(ctx,page))+
     '<p class="note">拖动圆盘改变光源方向。扩展控制阴影实边的比例，大小控制覆盖范围。</p>';
 }
@@ -148,7 +147,12 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='gift',rank=3}){
     const change=fieldChange(e);if(!change)return;
     const {key,value}=change;
     before=false;warn('');
-    if(key.includes('.')){
+    if(page==='typeGlow'){
+      const light={...glowValue(ctx.look,ctx.type),enabled:true,[key]:value};
+      setTypeGlow(ctx,light);
+      one('[data-field="enabled"]').checked=light.enabled;
+      one('.glow-live').style.textShadow=typeGlowCSS(light,.72)||'none';
+    }else if(key.includes('.')){
       updateField(ctx,key,value);
       if(key==='ly.bgOpacity')one('[data-lyrics-bg]').checked=value>0;
       if(key==='face.gradient')return display();
@@ -207,6 +211,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='gift',rank=3}){
     }else if(d.look)panelPreset(ctx,d.look);
     else if(d.clockPreset)clockPreset(ctx,d.clockPreset);
     else if('resetSection'in d)restoreSection(ctx,page);
+    else if(d.glowSample)setTypeGlow(ctx,glowSamples[d.glowSample]);
     else if(d.sampleKey)setLayerShadow(ctx,page,shadowSamples[d.sampleKey]);
     else if(d.autoColor){
       const [target,field]=d.autoColor.split('.');
@@ -214,6 +219,9 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='gift',rank=3}){
     }else return;
     display();
   });
-  modal.addEventListener('close',()=>{cancelAnimationFrame(raf);preview?.destroy()},{once:true});
+  // Card effects use the same design-unit scale as their responsive text.
+  const resize=demo&&new ResizeObserver(refresh);
+  resize?.observe(demo);
+  modal.addEventListener('close',()=>{resize?.disconnect();cancelAnimationFrame(raf);preview?.destroy()},{once:true});
   display(true);
 }

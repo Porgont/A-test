@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,createLayer,copyComponent,applySettings,layerLook,widgetTypes,layerTypes,textWidgets,instanceConfig,defaults,skins} from '../public/core.mjs';
-import {beginLook,lookPreview,lookPatch,clockPreset,panelPreset,restoreSection,syncLook,duplicateCards,
-  effectSections,shadowValue,setLayerShadow,hasEffects,inheritSceneGlass,sceneOverrides} from '../public/stylemodel.mjs';
+import {normalize,createLayer,copyComponent,applySettings,layerLook,widgetTypes,layerTypes,textWidgets,instanceConfig,defaults,skins,saveLook,useLook,textLines,cleanWidgetStyle,cleanCard} from '../public/core.mjs';
+import {beginLook,letteringState,lookPreview,lookPatch,clockPreset,panelPreset,restoreSection,syncLook,duplicateCards,
+  effectSections,glowValue,setTypeGlow,shadowValue,setLayerShadow,hasEffects,inheritSceneGlass,sceneOverrides} from '../public/stylemodel.mjs';
 import {typeInspector} from '../public/typography.mjs';
+import {fieldChange} from '../public/styleinputs.mjs';
 import {layerFields} from '../public/layerstyle.mjs';
-import {shadowSamples} from '../public/shadows.mjs';
+import {shadowSamples,cleanTypeGlow,defaultTypeGlow,glowSamples,typeGlowCSS,glowAndShadow} from '../public/shadows.mjs';
 import {appearancePatch,copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {standaloneConfig} from '../public/files.mjs';
 
-const base=normalize({streamer:'Studio',nameTag:true,avatar:'obs',cards:true,lyrics:true,rolling:true,alerts:true});
+const base=normalize({streamer:'Studio',timer:true,nameTag:true,avatar:'obs',cards:true,lyrics:true,rolling:true,alerts:true});
 const add=(c,kind,options={})=>applySettings(c,createLayer(c,kind,options).patch);
 const snapshot=ctx=>applySettings(ctx.c,lookPatch(ctx));
 function example(kind){
@@ -25,7 +26,7 @@ const card='card.font card.weight card.letterSpacing card.rowGap card.nameSize c
 const cardPlate='card.fill card.tint card.alpha card.radius card.border card.edge card.washed card.ornament';
 const layerArt='v.tone v.accent v.opacity v.glow';
 const required={
-  title:[body,standard],clock:[body+' face.blink',standard],chat:[body+' s.rowGap',standard],
+  title:[body,standard],clock:[body+' face.blink',standard],timer:[body+' face.blink',standard],chat:[body+' s.rowGap',standard],
   nameTag:[body,standard],liveBadge:[body,standard],music:[body,standard],gallery:['',standard],
   lyrics:[shared+' ly.fontSize ly.activeColor ly.color s.rowGap','ly.bgColor ly.bgOpacity ly.radius s.border s.borderColor'],
   text:[caption,standard],countdown:[caption,standard],songtitle:[caption,standard],
@@ -48,8 +49,8 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     const [type,surface]=required[k];
     checkFields(panel,type);
     checkFields(all,surface);
-    assert.doesNotMatch(panel,/data-field="[^"]*(?:outline|stroke|blur|soften|shadow|fill|alpha|border|radius|glow)/i);
-    assert.doesNotMatch(all,/data-field="[^"]*(?:font|weight|letterSpacing|lineHeight|rowGap|rollSize|cardGap|alertGap|nameSize|textSize|valueSize|align)/i);
+    assert.doesNotMatch(panel,/data-field="[^"]*(?:blur|soften|shadow|fill|alpha|border|radius|glow)/i);
+    assert.doesNotMatch(all,/data-field="[^"]*(?:outline|stroke|bold|italic|underline|strike|overline|font|weight|letterSpacing|lineHeight|rowGap|rollSize|cardGap|alertGap|nameSize|textSize|valueSize|align)/i);
     assert.doesNotMatch(all,/value="(?:NaN|undefined|null)"/);
     if(['lyrics','text','countdown','songtitle'].includes(k))assert.match(panel,/data-type-align/);
     const blur=ctx.card?'card.blur':k==='glass'?'v.blur':'fx.blur';
@@ -57,11 +58,22 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     const [target,field]=blur.split('.');
     ctx[target][field]=31;ctx.fx.soften=7;
     assert.equal(!!pages.typeShadow,textWidgets.includes(k));
+    assert.equal(!!pages.typeGlow,textWidgets.includes(k));
     assert.equal(!!pages.dropShadow,k!=='rolling');
     if(textWidgets.includes(k)){
       const stroke=ctx.card?'card.outline card.outlineInk':k==='rolling'?'v.rollStroke s.outlineColor':
         ['text','countdown','songtitle'].includes(k)?'v.stroke v.strokeColor':'s.outline s.outlineColor';
-      checkFields(layerFields(ctx,'typeFx'),stroke);
+      checkFields(panel,stroke);
+      const owner=ctx.card?'card':'s';
+      checkFields(panel,['italic','underline','strike','overline'].map(key=>owner+'.'+key).join(' '));
+      assert.match(panel,/data-letter="bold"/);
+      const controls=layerFields(ctx,'typeGlow');
+      checkFields(controls,'enabled color opacity spread size falloff');
+      assert.doesNotMatch(controls,/data-field="(?:angle|distance)"/);
+      assert.equal(glowValue(ctx.look).enabled,false);
+      setTypeGlow(ctx,glowSamples.neon);
+      assert.equal(!!pages.typeFx,k==='clock'||k==='timer');
+      if(!pages.typeFx)assert.equal(layerFields(ctx,'typeFx'),'');
     }
     for(const page of ['dropShadow','typeShadow'].filter(p=>pages[p])){
       checkFields(layerFields(ctx,page),'color opacity angle distance spread size');
@@ -74,6 +86,7 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     assert.equal(reopened.fx.soften,7);
     assert.equal(hasEffects(next,id),true);
     if(pages.typeShadow)assert.deepEqual(shadowValue(reopened,'typeShadow'),shadowSamples.crisp);
+    if(pages.typeGlow)assert.deepEqual(glowValue(reopened.look),glowSamples.neon);
     if(pages.dropShadow)assert.deepEqual(shadowValue(reopened,'dropShadow'),shadowSamples.crisp);
     assert.deepEqual(c,before);
   });
@@ -83,7 +96,8 @@ test('clock effects, default panel and text resets have separate scopes',()=>{
   assert.equal(hasEffects(c,'clock'),false);
   const ctx=beginLook(c,'clock');
   clockPreset(ctx,'neon');ctx.s.outline=3;
-  checkFields(layerFields(ctx,'typeFx'),'face.gradient face.start face.end face.angle face.power face.glow face.blur');
+  checkFields(layerFields(ctx,'typeFx'),'face.gradient face.start face.end face.angle');
+  assert.doesNotMatch(layerFields(ctx,'typeFx'),/face\.(?:power|glow|blur)/);
   setLayerShadow(ctx,'typeShadow',shadowSamples.halo);
   panelPreset(ctx,'midnight');
   assert.equal(ctx.s.outline,3);assert.equal(ctx.face.blink,true);
@@ -94,11 +108,64 @@ test('clock effects, default panel and text resets have separate scopes',()=>{
   assert.deepEqual(ctx.fx,{blur:47,soften:4,typeShadow:shadowSamples.halo,dropShadow:shadowSamples.soft});
   restoreSection(ctx,'typeFx');
   assert.deepEqual(ctx.face,{...defaults.clockFace,blink:true});
-  assert.deepEqual(ctx.s,c.widgetStyles.clock);
-  restoreSection(ctx,'words');assert.deepEqual(ctx.s,{});
+  assert.deepEqual(ctx.s,{...c.widgetStyles.clock,outline:3});
+  restoreSection(ctx,'words');assert.deepEqual(ctx.s,{});assert.equal(ctx.face.blink,false);
   assert.equal(ctx.fx.blur,47);
   panelPreset(ctx,'bare');
   assert.equal(ctx.fx.blur,0);assert.equal(ctx.fx.soften,4);assert.deepEqual(ctx.fx.typeShadow,shadowSamples.halo);
+});
+test('outer glow uses validated settings, a variable falloff and independent shadow composition',()=>{
+  const invalid=cleanTypeGlow({enabled:'on',opacity:-1,color:'red;filter:url(x)',size:120,spread:NaN,falloff:87.7,angle:12});
+  assert.deepEqual(invalid,{...defaultTypeGlow,opacity:0,size:100,falloff:88});
+  const halo=typeGlowCSS(glowSamples.neon,.75);
+  assert.match(halo,/#008bff/);assert.doesNotMatch(halo,/NaN|undefined/);
+  for(const key of ['spread','falloff','size','opacity'])assert.notEqual(typeGlowCSS({...glowSamples.neon,[key]:23},.75),halo,key);
+  for(const neutral of [{enabled:false},{opacity:0},{size:0}])assert.equal(typeGlowCSS({...glowSamples.neon,...neutral}),'');
+  const shadow='2px 5px 13px #001122';
+  assert.equal(glowAndShadow(halo,shadow),halo+','+shadow);
+  assert.equal(glowAndShadow(halo,'none'),halo);assert.equal(glowAndShadow('',shadow),shadow);
+});
+test('legacy digit glow stays visible but has one editing path for clocks and timers',()=>{
+  for(const kind of ['clock','timer']){
+    const face=kind+'Face',legacy={gradient:true,glow:'#ac0846',power:67,blur:28,blink:true};
+    const c=normalize({timer:true,[face]:legacy}),ctx=beginLook(c,kind);
+    const expected={enabled:true,color:legacy.glow,opacity:67,size:28,falloff:50,spread:0};
+    assert.deepEqual(glowValue(ctx.look),expected);
+    restoreSection(ctx,'typeFx');assert.deepEqual(glowValue(ctx.look),expected);
+    const copy=copyComponent(c,kind),scene=applySettings(c,copy.patch);
+    const off=applySettings(scene,appearancePatch(scene,[copy.id],{typeGlow:{...expected,enabled:false}}));
+    assert.equal(instanceConfig(off,copy.id)[face].power,0);
+    assert.equal(off[face].power,67);
+    const slot=beginLook(off,copy.id);
+    assert.deepEqual(glowValue(slot.look),{...expected,enabled:false});
+    setTypeGlow(slot,glowSamples.dusk);clockPreset(slot,'ice');
+    assert.equal(slot.face.power,0);assert.deepEqual(glowValue(slot.look),glowSamples.dusk);
+    restoreSection(slot,'typeGlow');assert.deepEqual(glowValue(slot.look),defaultTypeGlow);
+    assert.equal(slot.face.gradient,true);assert.equal(slot.face.blink,true);
+  }
+});
+test('glow is independent for each alert, can be disabled, copied and reset without disturbing shadows',()=>{
+  const batch=applySettings(base,appearancePatch(base,['alerts','cards','chat','rolling','clock','game'],
+    {typeGlow:glowSamples.ice,typeShadow:shadowSamples.crisp}));
+  assert.equal(batch.widgetFX.game,undefined);
+  for(const s of Object.values(batch.alertStyles))assert.deepEqual(s.typeGlow,glowSamples.ice);
+  assert.equal(batch.widgetFX.alerts.typeGlow,undefined);
+  const ctx=beginLook(batch,'alerts','sc');setTypeGlow(ctx,glowSamples.neon);
+  assert.deepEqual(glowValue(ctx.look,'gift'),glowSamples.ice);
+  assert.deepEqual(glowValue(ctx.look,'sc'),glowSamples.neon);
+  duplicateCards(ctx,'words');assert.deepEqual(glowValue(ctx.look,'guard'),glowSamples.ice);
+  duplicateCards(ctx,'effects');assert.deepEqual(glowValue(ctx.look,'guard'),glowSamples.neon);
+  restoreSection(ctx,'typeShadow');assert.deepEqual(glowValue(ctx.look,'sc'),glowSamples.neon);
+  restoreSection(ctx,'typeGlow');assert.deepEqual(glowValue(ctx.look,'sc'),defaultTypeGlow);
+  const after=snapshot(ctx),look=copyStyle(after,'alerts');
+  let c=applySettings(after,pasteStyle(after,['chat','cards','rolling','clock'],look).patch);
+  for(const id of ['chat','cards','rolling','clock'])assert.deepEqual(glowValue(layerLook(c,id)),glowSamples.neon);
+  c=applySettings(c,saveLook(c,'cards','Light'));
+  c=applySettings(c,appearancePatch(c,['cards','alerts','chat'],{typeGlow:null}));
+  assert.equal(c.cardStyle.typeGlow,undefined);assert.equal(c.alertStyles.gift.typeGlow,undefined);
+  assert.deepEqual(c.widgetFX.chat.typeShadow,shadowSamples.crisp);
+  c=applySettings(c,useLook(c,'cards',0));
+  assert.deepEqual(c.cardStyle.typeGlow,glowSamples.neon);
 });
 test('old shadows are readable, independently editable and preserved by unrelated edits',()=>{
   const c=applySettings(add(base,'text',{text:'Hello',shadow:21,shadowColor:'#080808'}),
@@ -124,9 +191,9 @@ test('per-alert settings, typography and effects can be copied or reset separate
   duplicateCards(ctx);
   const a=ctx.v.alertStyles;
   assert.equal(a.sc.nameSize,23);assert.equal(a.sc.showName,true);
-  assert.equal(a.sc.blur,25);assert.equal(a.sc.outline,5);
+  assert.equal(a.sc.blur,25);assert.equal(a.sc.outline,0);
   assert.deepEqual(a.sc.typeShadow,shadowSamples.crisp);assert.notEqual(a.sc.typeShadow,a.gift.typeShadow);
-  ctx.card.blur=15;duplicateCards(ctx,'words');assert.equal(a.sc.nameSize,31);
+  ctx.card.blur=15;duplicateCards(ctx,'words');assert.equal(a.sc.nameSize,31);assert.equal(a.sc.outline,5);
   assert.equal(a.sc.showName,true);assert.equal(a.sc.blur,25);
   duplicateCards(ctx,'detail');assert.equal(a.sc.showName,false);
   const after=snapshot(ctx);
@@ -203,6 +270,78 @@ test('song title and text exchange formatting without exchanging content or play
   c=applySettings(c,pasteStyle(c,['text-1'],copyStyle(c,'songtitle-1')).patch);
   assert.equal(c.layers['text-1'].text,'字幕');assert.equal(c.layers['text-1'].color,'#3491ba');
   assert.ok(!('idleText' in c.layers['text-1']));
+});
+test('the B shortcut follows the existing weight control and preserves card nickname weight',()=>{
+  for(const [input,checked] of [[0,false],[400,false],[600,false],[700,true],[750,true],[900,true]]){
+    const c=normalize({widgetStyles:{clock:{weight:input}}});
+    const html=typeInspector(c,'clock','clock');
+    assert.equal((html.match(/data-field="s.weight"/g)||[]).length,1);
+    assert.equal(html.includes('data-toggle-weight checked'),checked);
+    const change=fieldChange({type:'change',target:{type:'checkbox',dataset:{toggleWeight:''},checked:!checked}});
+    assert.deepEqual(change,{key:'s.weight',value:checked?400:700});
+  }
+  const c=normalize({cards:true,cardStyle:{weight:900}});
+  const changed=applySettings(c,appearancePatch(c,['cards'],{bold:false}));
+  assert.equal(changed.cardStyle.bold,false);assert.equal(changed.cardStyle.weight,900);
+});
+test('combined lettering is typed, keeps all three lines and respects legacy card defaults',()=>{
+  const flags={italic:true,underline:true,strike:true,overline:true};
+  assert.deepEqual(cleanWidgetStyle(flags),flags);
+  assert.equal(textLines(flags),'underline line-through overline');
+  assert.equal(textLines(cleanCard(flags)),'underline line-through overline');
+  assert.deepEqual(cleanWidgetStyle({italic:1,underline:'false',strike:[],overline:{}}),{});
+  assert.equal(textLines(cleanCard({underline:1,strike:'true',overline:[]})),'none');
+  assert.equal(letteringState(layerLook(base,'alerts'),'guard').bold,true);
+  assert.equal(letteringState(layerLook(base,'alerts'),'gift').bold,false);
+  const guard=beginLook(base,'alerts','guard');
+  duplicateCards(guard,'words');assert.equal(guard.v.alertStyles.gift.bold,true);
+  Object.assign(guard.card,{...flags,bold:false,outline:4});
+  duplicateCards(guard,'effects');
+  assert.equal(guard.v.alertStyles.gift.italic,false);
+  duplicateCards(guard,'words');
+  assert.equal(guard.v.alertStyles.gift.italic,true);
+  assert.equal(guard.v.alertStyles.gift.outline,4);
+  assert.equal(letteringState(guard.look,'guard').bold,false);
+});
+test('every text layer carries letters and strokes through bulk edits, copies, appearance presets and export',()=>{
+  const settings={bold:true,italic:true,underline:true,strike:true,overline:true,outline:5,outlineColor:'#1c3354'};
+  const off={bold:false,italic:false,underline:false,strike:false,overline:false,outline:0};
+  for(const kind of textWidgets){
+    const [c,id]=example(kind),before=layerLook(c,id);
+    const next=applySettings(c,appearancePatch(c,[id],settings));
+    const look=layerLook(next,id);
+    assert.deepEqual(letteringState(look),settings,kind);
+    assert.equal(hasEffects(next,id),hasEffects(c,id),kind+' has no new layer effects');
+    assert.deepEqual(layerLook(c,id),before,kind+' source is untouched');
+    const copy=copyComponent(next,id);
+    let view=applySettings(next,copy.patch);
+    assert.deepEqual(letteringState(layerLook(view,copy.id)),settings,kind+' duplicated');
+    view=applySettings(view,saveLook(view,copy.id,'Type'));
+    view=applySettings(view,appearancePatch(view,[copy.id],off));
+    assert.deepEqual(letteringState(layerLook(view,copy.id)),{...settings,...off},kind+' disabled');
+    assert.deepEqual(letteringState(layerLook(view,id)),settings,kind+' original');
+    view=applySettings(view,useLook(view,copy.id,0));
+    const edited=beginLook(standaloneConfig(view),copy.id);
+    assert.deepEqual(letteringState(edited.look),settings,kind+' restored');
+    restoreSection(edited,'surface');restoreSection(edited,'typeFx');
+    assert.deepEqual(letteringState(edited.look),settings,kind+' keep typography');
+    restoreSection(edited,'words');
+    assert.deepEqual(letteringState(edited.look),letteringState(before),kind+' reset');
+  }
+});
+test('paste maps unlike text kinds and keeps timer content when clock appearances are exchanged',()=>{
+  const styles={bold:false,underline:true,italic:true,strike:true,overline:true,outline:5,outlineColor:'#0d1e34'};
+  let c=add(base,'text');
+  c=applySettings(c,appearancePatch(c,['text-1'],styles));
+  for(const [from,to] of [['text-1','cards'],['cards','rolling'],['rolling','alerts'],['alerts','title']]){
+    c=applySettings(c,pasteStyle(c,[to],copyStyle(c,from)).patch);
+    assert.deepEqual(letteringState(layerLook(c,to)),styles,to);
+  }
+  c=applySettings(c,{timerHeld:9321,clockIcon:false,clockFace:{gradient:true,angle:31}});
+  c=applySettings(c,appearancePatch(c,['clock'],styles));
+  c=applySettings(c,pasteStyle(c,['timer'],copyStyle(c,'clock')).patch);
+  assert.equal(c.timerHeld,9321);assert.equal(c.timerIcon,false);
+  assert.deepEqual(c.timerFace,c.clockFace);assert.deepEqual(letteringState(layerLook(c,'timer')),styles);
 });
 test('the secondary color picker displays inherited text and theme colors until overridden',()=>{
   const c=normalize({skin:'night',widgetStyles:{clock:{color:'#831443'},music:{color:'#aabbcc'}}});

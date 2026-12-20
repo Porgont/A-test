@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -14,9 +14,10 @@ import {editLayerStyle} from './layerstyle.mjs';
 import {inheritSceneGlass} from './stylemodel.mjs';
 import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
+import {plateAction,addPlateFiles} from './plateeditor.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip,shell,sceneButtons,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
-import {openStudio,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
+import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
 import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone} from './files.mjs';
 
 const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
@@ -140,10 +141,10 @@ let alertKind='gift',trialRank=3;
 let replayRecent=true,useRoomPage=true;
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
 let designer;
-let pendingSlot='',replaceLayer='',replacement=-1,decorKey='';
+let pendingSlot='',replaceLayer='',pendingGallery=null,decorKey='';
 const edits=new EditHistory();
-let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='',lyricsOwner=null,importOwner=null;
-const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
+let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=null,importedLyrics='',lyricsOwner=null,importOwner=null;
+const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','素材管理']};
 const changed=(a,b)=>Object.keys(b).filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b[k]));
 const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
 function status(){
@@ -223,6 +224,39 @@ function styleAction(copy){
 function paintStyleActions(){
   for(const b of all('[data-act="pasteStyle"]'))b.disabled=!copiedLook;
 }
+// Reveal the active scene within this strip only. A global scrollIntoView
+// would also move the preview and interrupt work in the inspector.
+let sceneObserver;
+function drawSceneShelf(){
+  const previous=$('.scene-track')?.scrollLeft||0;
+  sceneObserver?.disconnect();
+  html('#sceneOptions',sceneButtons(c));
+  const rail=$('.scene-track');
+  if(!rail)return;
+  const active=rail.querySelector('[aria-current=true]');
+  const buttons=all('.scene-shelf [data-step]');
+  const update=()=>{
+    const end=rail.scrollWidth-rail.clientWidth;
+    buttons[0].disabled=rail.scrollLeft<1;
+    buttons[1].disabled=rail.scrollLeft>=end-1;
+  };
+  const fit=(restore=false)=>{
+    const space=rail.parentElement.getBoundingClientRect().width-$('.scene-total').getBoundingClientRect().width-8;
+    const overflow=rail.scrollWidth>space+1;
+    for(const b of buttons)b.hidden=!overflow;
+    if(restore===true)rail.scrollLeft=previous;
+    if(active){
+      const box=rail.getBoundingClientRect(),chip=active.getBoundingClientRect();
+      if(chip.left<box.left)rail.scrollLeft+=chip.left-box.left;
+      else if(chip.right>box.right)rail.scrollLeft+=chip.right-box.right;
+    }
+    update();
+  };
+  rail.addEventListener('scroll',update,{passive:true});
+  sceneObserver=new ResizeObserver(fit);
+  sceneObserver.observe(rail.parentElement);sceneObserver.observe($('.scene-total'));
+  fit(true);
+}
 function scenePick(id){
   if(id&&id!==c.currentScene){designer?.finish();setConfig(switchScene(c,id))}
 }
@@ -230,17 +264,17 @@ function sourceLayers(kind){
   return [kind,...Object.keys(c.layers).filter(id=>layerKind(c,id)===kind)]
     .filter(id=>widgetOn(c,id)&&!isHidden(c,id)&&(kind!=='avatar'||instanceConfig(c,id).avatar==='obs'));
 }
-function showGameMeasures(selected){
-  const games=sourceLayers('game'),id=games.includes(selected)?selected:games[0];
+function showGameMeasures(){
+  const id=sourceLayers('game')[0];
   const el=$('#gameMeasures');
   el.dataset.id=id||'';
   if(!id){
-    const detail=c.scene==='game'?(c.showGame?'游戏画面已隐藏':'游戏画面已移除'):'背景覆盖游戏源';
+    const detail=c.showGame?'透明画布已隐藏':'透明画布已移除';
     html('#gameMeasures',`${icon('layers',16)}<span>${esc(sceneName(c))}</span><i></i><span>${detail}</span>`);
     return;
   }
   const r=widgetRect(c,id,stage.g)||stage.g.game;
-  html('#gameMeasures',`${icon('scan',17)}<span>${esc(layerName(c,id))}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`);
+  html('#gameMeasures',`${icon('scan',17)}<span>${esc(layerName(c,id))}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制透明画布位置和大小')}`);
 }
 function paint(render=false){
   const g=geometry(c);
@@ -273,7 +307,10 @@ function paint(render=false){
     html('.ambient',slotArt(c,'wallpaper'));
     $('link[rel="icon"]').href=mediaURL(c.imageSlots.logo?'/media/'+c.imageSlots.logo:'/art/pugua.png');
     $('.brand').firstElementChild.outerHTML=c.imageSlots.logo?`<span class="brand-custom">${slotArt(c,'logo')}</span>`:`<img src="${mediaURL('/art/pugua.png')}" alt="">`;
-    html('#sceneOptions',sceneButtons(c));
+    drawSceneShelf();
+    const active=$('.ca-scene-current');
+    active.translate=!c.currentScene.startsWith('scene-');
+    active.title=active.textContent=sceneName(c);
   }
   put('#viewSize',g.w+' × '+g.h);
 
@@ -292,7 +329,7 @@ function ownerFor(kind){
 }
 function activeKind(){
   if(tab==='danmu')return {rolling:'rolling',alerts:'alerts',style:'chat',connect:'chat'}[chatSub];
-  if(tab==='media'&&['avatar','gallery'].includes(mediaSub))return mediaSub;
+  if(tab==='media'&&mediaSub==='avatar')return mediaSub;
 }
 function controlOwner(el){
   return el?.closest('#partFields')?.dataset.id||ownerFor(activeKind());
@@ -316,7 +353,7 @@ function chooseTarget(el,kind){
 }
 function editOwner(id,patch,opts={}){
   if(!id||!isInstance(c,id)){
-    if(isHidden(c,id)&&(id==='avatar'&&patch.avatar&&patch.avatar!=='none'||id==='gallery'&&patch.gallery===true)){
+    if(isHidden(c,id)&&id==='avatar'&&patch.avatar&&patch.avatar!=='none'){
       patch={...patch,...layerFlagPatch(c,id,'hidden',false)};
     }
     return setConfig(patch,opts);
@@ -327,7 +364,7 @@ function editOwner(id,patch,opts={}){
     const idx=slideIndex(view,stage.now()),kept=patch.galleryItems?.indexOf(view.galleryItems[idx]);
     patch.galleryIndex??=kept>=0?kept:idx;patch.galleryEpoch=stage.now();
   }
-  const hidden=(kind==='gallery'&&patch.gallery===true)||(kind==='avatar'&&patch.avatar&&patch.avatar!=='none');
+  const hidden=kind==='avatar'&&patch.avatar&&patch.avatar!=='none';
   const update=instancePatch(c,id,patch);
   if(hidden&&isHidden(c,id))Object.assign(update,layerFlagPatch(c,id,'hidden',false));
   return setConfig(update,{...opts,merge:opts.merge?id+'-'+opts.merge:''});
@@ -336,7 +373,7 @@ function setField(el,key,value,opts){
   const id=controlOwner(el);
   if(key==='blocked')return setConfig({[key]:value},opts);
   if(id&&key==='streamer'&&!value.trim())return;
-  if(id&&['rolling','alerts','gallery','chat'].includes(key)&&widgetOn(c,id)){
+  if(id&&['rolling','alerts','chat'].includes(key)&&widgetOn(c,id)){
     return setConfig(layerFlagPatch(c,id,'hidden',!value));
   }
   editOwner(id,{[key]:value},opts);
@@ -381,7 +418,7 @@ function groupShelf(){
 }
 
 function panelLook(id){
-  const kind=layerKind(c,id),items=c.appearancePresets.map((item,i)=>({item,i})).filter(row=>row.item.kind===kind);
+  const kind=layerKind(c,id),items=c.appearancePresets.map((item,i)=>({item,i})).filter(row=>clockLookFor(row.item,kind));
   const row=({item,i})=>`<div class="look-row"><span class="look-swatch" style="--tint:${item.style.fill||item.values.color||item.values.lyricsStyle?.activeColor||item.style.color||'var(--blue)'}"></span>
     <strong translate="no">${esc(item.name)}</strong>${btn('useLook','check','应用','linklike','应用此预设','data-i="'+i+'" data-item="'+id+'"')}
     ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}</div>`;
@@ -394,6 +431,8 @@ function panelLook(id){
 }
 function drawControls(reset=false){
   const el=$('#controls'),top=el.scrollTop,entry=titleFor[tab];
+  const list=!reset&&el.querySelector('.gallery-editor .media-list');
+  const gallery=list&&{owner:controlOwner(list),top:list.scrollTop};
   const selected='.inner-tabs button[aria-pressed="true"]';
   const old=reset&&marker(el.querySelector(selected),'::before');
   const changedTab=el.dataset.page!==tab;
@@ -418,6 +457,10 @@ function drawControls(reset=false){
   if(tab==='music')showTrack();
   if(tab==='danmu')showConnection();
   designer?.refresh();
+  if(gallery&&gallery.owner===designer?.selected){
+    const current=el.querySelector('.gallery-editor .media-list');
+    if(current)current.scrollTop=gallery.top;
+  }
   // Restore after the inspector is inserted. Before that, scrollHeight is too short.
   el.scrollTop=reset?0:top;
   if(reset){
@@ -487,6 +530,17 @@ function showTrack(){
 }
 function renderProgress(){
   designer?.updateCountdownButton();
+  const editor=$('#partFields .gallery-editor');
+  if(editor){
+    const view=instanceConfig(c,controlOwner(editor)),index=slideIndex(view,stage.now());
+    const row=editor.querySelector('.media-thumb[aria-current="true"]');
+    if(row?.dataset.i!==String(index)){
+      row?.setAttribute('aria-current','false');
+      editor.querySelector('[data-act="showImage"][data-i="'+index+'"]')?.setAttribute('aria-current','true');
+    }
+    const size=slideSize(view);
+    put('.gallery-size',size.w+' × '+size.h+' px');
+  }
   if(tab!=='music'||!$('#progress'))return;
   const t=music.track, pos=progress(t,stage.now()), range=$('#progress');
   if(range.matches(':active'))return;
@@ -636,7 +690,7 @@ function softwareHelp(g){
       <p><b>OBS</b><span>「来源」点 ＋，选「浏览器」。取消勾选「本地文件」，把链接粘贴到 URL。</span></p>
       <p><b>B站直播姬</b><span>在直播场景添加「网页」或「浏览器」素材，把链接粘贴到网址栏。</span></p>
     </div>
-    <p>两种软件都把网页宽度填 <b>${g.w}</b>、高度填 <b>${g.h}</b>。把网页放在游戏画面上面。</p>`;
+    <p>两种软件都把网页宽度填 <b>${g.w}</b>、高度填 <b>${g.h}</b>。把网页放在游戏或摄像头画面的上方。</p>`;
 }
 function guideStep(index,title,content){
   return `<section class="guide-step"><div class="step-number">${index}</div><div><h3>${title}</h3>${content}</div></section>`;
@@ -655,12 +709,13 @@ function showBundleProgress(){
 function consoleOptions(){
   if(!conn?.portable)return '';
   return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
-      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
+      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 const outputModes=[
-  ['full','完整画面','monitor',null],['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],['cards','弹幕卡片','chat',['cards']],
+  ['full','完整画面','monitor',null],['foreground','隐藏背景','eyeOff',['foreground']],
+  ['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],['cards','弹幕卡片','chat',['cards']],
   ['alerts','互动与榜单','gift',['alerts','ranking']],['music','音乐与歌词','note',['music','songtitle','lyrics','vinyl','spectrum']],
-  ['songtitle','当前播放的歌名','note',['songtitle']],['time','时钟与计时','timer',['clock','countdown','pomodoro']],
+  ['songtitle','当前播放的歌名','note',['songtitle']],['time','时钟与计时','timer',['clock','timer','countdown','pomodoro']],
   ['custom','自选组件','layers',[]]
 ];
 function outputSelected(){
@@ -680,8 +735,9 @@ function refreshOutput(key){
   for(const b of all('[data-act="viewPart"],[data-act="copyPart"]'))b.disabled=!ok;
   const active=layerStack(c).filter(id=>!isHidden(c,id)&&includesOutput(c,ids,id));
   const note=$('#partNote');
-  note.classList.toggle('inactive',!!ids&&!active.length);
+  note.classList.toggle('inactive',key!=='foreground'&&!!ids&&!active.length);
   note.textContent=!ok?'勾选一个或多个组件来组合画面。':!ids?'沿用原来的链接，显示当前场景的完整画面。':
+    key==='foreground'?'透明底图，输出当前场景中所有可见的组件。新增组件和切换场景后，链接仍然有效。':
     !active.length?'当前场景没有启用所选组件。链接可提前使用，启用前画面为透明。':
     '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','alerts','cards'].includes(layerKind(c,id)))?'。等待新消息时此区域为空。':'');
   $('#dialogError').hidden=true;
@@ -708,30 +764,39 @@ function outputDialog(mode='full',owner=''){
 function chooseSceneLayout(){
   dialog('复制其他场景的布局',`<p>选择要复制到「${esc(sceneName(c))}」的布局。只替换组件、位置、大小和顺序，保留标题与背景。</p>
    <div class="scene-picks">${c.sceneBook.filter(e=>e.id!==c.currentScene).map(e=>
-     btn('applyScene',e.id==='game'?'game':e.id==='sing'?'note':'layers',e.name+' · '+layerStack(e.config).length+' 个组件','secondary full','从'+e.name+'复制',`data-tab="${e.id}"`)
+     btn('applyScene',e.id==='game'?'game':e.id==='sing'?'note':e.id==='chat'?'chat':'layers',e.name+' · '+layerStack(e.config).length+' 个组件','secondary full','从'+e.name+'复制',`data-tab="${e.id}"`)
    ).join('')}</div>`);
 }
 function manageScenes(){
-  const rows=c.sceneBook.slice(2).map(({id,name})=>{
+  const rows=customScenes(c).map(({id,name})=>{
     const attr=`data-item="${id}"`;
     return `<div class="saved-scene">${btn('chooseScene','layers',name,'linklike',name,attr+' translate="no" aria-pressed="'+(id===c.currentScene)+'"')}
       ${tool('renameScene','pen','重命名',attr)}${tool('exportScene','download','导出场景',attr)}${tool('removeScene','trash','删除场景',attr)}</div>`;
   });
   const legacy=Object.keys(c.sceneLayouts).filter(k=>k!=='game'&&k!==c.scene);
-  dialog('自定义场景',`<p class="note">切换前会自动保存。按 1、2 切换游戏和唱歌，按 3 至 9 切换前七个自定义场景。</p>
+  dialog('自定义场景',`<div class="part-header"><b><span>已保存</span> ${rows.length} / ${maxCustomScenes}</b>
+      ${btn('export','download','备份全部场景','linklike')}</div>
+    <div class="dialog-actions">${btn('saveScene','plus','新建场景','primary')}${btn('importScene','upload','导入场景','secondary')}</div>
+    <p class="note">切换前会自动保存。按 1 切换游戏，2 切换唱歌，0 切换聊天。按 3 至 9 切换前七个自定义场景。</p>
     <div class="scene-picks">${rows.join('')||'<p class="note">还没有自定义场景。将当前画面另存一份，或导入已有的场景文件。</p>'}</div>
-    <div class="dialog-actions">${btn('saveScene','plus','另存当前场景','primary')}${btn('importScene','upload','导入场景','secondary')}</div>
     <p class="note">可从场景 JSON、全量备份或独立 HTML 导入一份画面。导入会新建场景，不会覆盖已有场景。</p>
+    <p class="note">要恢复全部场景，请在「配置管理」中导入完整备份。</p>
     ${legacy.length?`<details><summary>找回旧版布局</summary><div class="scene-picks">${legacy.map(id=>btn('legacyScene',scenes[id].icon,scenes[id].name,'secondary',scenes[id].name,`data-tab="${id}"`)).join('')}</div></details>`:''}`);
 }
 let sceneRequest=null;
 function editSceneName(id='',incoming=null){
   const rename=!!id,entry=c.sceneBook.find(e=>e.id===id);
+  if(!rename&&customScenes(c).length>=maxCustomScenes){
+    manageScenes();throw Error('已保存 24 个自定义场景，请先导出并移除不用的场景。');
+  }
   const value=entry?.name||suggestName(c,incoming?.name||(c.language==='en'?'Custom':'自定义'));
   sceneRequest={id,incoming,source:c.currentScene};
-  dialog(rename?'重命名场景':incoming?'导入为自定义场景':'另存为自定义场景',
+  dialog(rename?'重命名场景':incoming?'导入为自定义场景':'新建自定义场景',
     `<label class="field">场景名称<input id="sceneName" maxlength="32" type="text" value="${esc(value)}" autocomplete="off"></label>
-     <p class="note">${rename?'只修改场景名称，画面和图层保持不变。':incoming?'只导入画面和素材，原有场景与连接设置保持不变。':'复制当前画面，之后可以分别编辑。切换场景时会自动保存。'}</p>
+     ${rename||incoming?'':`<label class="field"><span>从哪里开始</span><div class="select-box"><select id="sceneFrom">
+       <option value="current">复制当前画面</option>${Object.entries(sceneTemplates).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}
+     </select>${icon('v',16)}</div></label>`}
+     <p class="note">${rename?'只修改场景名称，画面和图层保持不变。':incoming?'只导入画面和素材，原有场景与连接设置保持不变。':'新场景会单独保存。改动只影响当前场景，切换前会自动保存。'}</p>
      <div class="dialog-actions end">${btn('close','','取消','secondary')}${btn('confirmScene','check',rename?'保存名称':incoming?'导入并切换':'保存并切换','primary')}</div>`);
   $('#sceneName').focus();$('#sceneName').select();
 }
@@ -739,7 +804,9 @@ modal.addEventListener('close',()=>{if(!modal.open)sceneRequest=null});
 async function acceptScene(button){
   const req=sceneRequest,name=val('sceneName');
   if(!req||req.source!==c.currentScene)throw Error('场景已切换，请重新选择。');
-  const patch=()=>req.id?renameScene(c,req.id,name):addScene(c,name,req.incoming?.config);
+  const from=val('sceneFrom');
+  const patch=()=>req.id?renameScene(c,req.id,name):addScene(c,name,
+    req.incoming?.config||(Object.hasOwn(sceneTemplates,from)?applyTemplate(c,from):c));
   button.disabled=true;
   try{
     if(req.incoming?.install){
@@ -776,7 +843,7 @@ function browserGuide(upgrade=false){
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
       <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜弹幕姬.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
-      <p>服务会留在系统托盘。双击右下角蒲瓜图标即可重新打开。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
+      <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
       <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原始素材，请妥善保管。</p>
       ${btn('export','download','导出配置与素材','linklike')}</details>
@@ -801,7 +868,7 @@ async function guide(){
       ${games.map(id=>params(layerName(c,id),widgetRect(c,id,g)||g.game)).join('')}
       ${avatars.map(id=>params(layerName(c,id).replace('虚拟形象','外部形象'),widgetRect(c,id,g)||g.avatar)).join('')}</div>
       <p>${avatars.length?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
-      <p>${games.length?'关闭「示例画面」查看透明窗口。棋盘格区域会露出下层游戏画面。'+(games.length>1?'按上面的编号分别放好游戏源。选中对应窗口，可在预览下方复制位置和大小。':''):'当前场景没有可见的游戏窗口。需要时，在「场景编辑 → 组件」中显示或添加「游戏画面」。'}</p>
+      <p>${games.length?'关闭「示例画面」查看透明画布。棋盘格区域会露出下层画面。可在预览下方复制位置和大小。':'当前场景没有可见的透明画布。可在「场景编辑 → 组件」中显示或添加透明画布。'}</p>
       <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
     ${consoleOptions()}
     ${conn.local||conn.publicMode?`<details class="guide-extra"><summary>${conn.publicMode?'直播电脑':'连接自建服务（可选）'}</summary><p class="device-state" data-device></p>${btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full')}</details>`:''}
@@ -917,7 +984,16 @@ async function applyLyrics(value){
   else importedLyrics=value;
   modal.close();toast(target!==null?'歌词已更新':'歌词已暂存，手动计时时生效');
 }
+let pendingPlate;
+const plateTools={
+  get:()=>c,edit:editOwner,save:file=>upload(file,api),
+  choose:target=>{pendingPlate=target;selectFile('selectPlate')}
+};
 async function uploadFiles(id,files){
+  if(id==='selectPlate'){
+    const target=pendingPlate;pendingPlate=null;
+    return addPlateFiles(target,files,plateTools);
+  }
   if(!files.length)return;
   if(id==='selectLrc'){
     const target=importOwner;
@@ -952,8 +1028,9 @@ async function uploadFiles(id,files){
     const file=await upload(files[0],api);
     setConfig({...(slot==='frame'?{frameMode:'auto'}:{}),imageSlots:{...c.imageSlots,[slot]:file},imageCrops:{...c.imageCrops,[slot]:clip}});
   }else if(id==='selectImages'){
-    const owner=ownerFor('gallery'),view=instanceConfig(c,owner);
-    const at=replacement;
+    const target=pendingGallery;
+    pendingGallery=null;
+    const view=currentGallery(target),{owner,index:at}=target;
     if(at<0&&files.length+view.galleryItems.length>24)throw Error('图集最多 24 张，请先移除部分图片');
     const clips=[];
     for(const [i,file] of files.entries()){
@@ -963,17 +1040,35 @@ async function uploadFiles(id,files){
     }
     const ids=[];
     for(const file of files)ids.push(await upload(file,api));
-    const next=[...view.galleryItems],crops={...view.imageCrops};
+    const next=[...view.galleryItems],crops={...currentGallery(target).imageCrops};
     for(const [i,media] of ids.entries()){
       crops[media]=clips[i];
-      if(at>=0)next[at]=media;
+      if(at>=0){
+        if(next[at]!==media&&next.includes(media))throw Error('这张图片已在图集中，请选择其他图片。');
+        next[at]=media;
+      }
       else if(!next.includes(media))next.push(media);
     }
-    editOwner(owner,{galleryItems:next,imageCrops:crops,gallery:true,fit:'cover',galleryIndex:next.indexOf(ids[0])});
+    editOwner(owner,{galleryItems:next,imageCrops:crops,fit:'cover',galleryIndex:next.indexOf(ids[0])});
   }
 }
-function moveImage(a,b){
-  const owner=ownerFor('gallery'),list=[...instanceConfig(c,owner).galleryItems];
+// Keep the originating layer across the file picker and crop dialogs. A
+// stale upload must never fall back to the primary gallery or another scene.
+function galleryTarget(el,index){
+  const owner=controlOwner(el);
+  return {owner,index,scene:c.currentScene,items:instanceConfig(c,owner).galleryItems};
+}
+function currentGallery(target){
+  const owner=target?.owner;
+  if(!owner||target.scene!==c.currentScene||!widgetOn(c,owner)||layerKind(c,owner)!=='gallery'){
+    throw Error('图层已切换，请重新选择组件。');
+  }
+  const view=instanceConfig(c,owner);
+  if(view.galleryItems.join()!==target.items.join())throw Error('图集内容已改变，请重新选择图片。');
+  return view;
+}
+function moveImage(owner,a,b){
+  const list=[...instanceConfig(c,owner).galleryItems];
   if(a===b||a<0||b<0||a>=list.length||b>=list.length)return;
   list.splice(b,0,list.splice(a,1)[0]);editOwner(owner,{galleryItems:list});
 }
@@ -999,11 +1094,12 @@ const timing=(action,value)=>api('music/control',{action,value});
 const selectFile=id=>{const file=$('#'+id);file.value='';file.click()};
 async function buttonAction(b){
   const {act,tab:next,key,val:option}=b.dataset,i=Number(b.dataset.i);
+  if(act==='plate')return plateAction(b,controlOwner(b),plateTools);
   if(key){
     if(key==='scene')return scenePick(option);
     const chosen=typeof defaults[key]==='number'?Number(option):option;
     if(key==='layout'){
-      designer.finish();setConfig(layoutPreset(c,chosen));
+      designer.finish();setConfig(layoutPreset(c,chosen),{label:'画面预设'});
       toast('已应用'+({right:'右侧栏',left:'左侧栏',solo:'纯画面'})[chosen]+'预设');return;
     }
     if(key==='skin')return setConfig({skin:chosen,accent:''});
@@ -1012,6 +1108,7 @@ async function buttonAction(b){
   }
   switch(act){
     case 'freeTransform':case 'rulers':case 'guideMenu':case 'guideToggle':return designer.action(act);
+    case 'showCanvas':return setConfig({showGame:true,...layerFlagPatch(c,'game','hidden',false)});
     case 'globalLook':{
       const ids=designer.marked.length?designer.marked:designer.selected?[designer.selected]:[];
       return editBulkAppearance(c,ids,{get:()=>c,dialog,commit:patch=>{
@@ -1071,7 +1168,7 @@ async function buttonAction(b){
         setConfig(saveLook(c,id,val('lookName')));panelLook(id);toast('已保存外观预设');return;
       }
       const look=c.appearancePresets[i];
-      if(!look||look.kind!==layerKind(c,id))throw Error('这个预设已移除');
+      if(!clockLookFor(look,layerKind(c,id)))throw Error('这个预设已移除');
       if(act==='deleteLook')return confirmAction('删除外观预设？','将删除「'+look.name+'」。已使用这个外观的组件不受影响。','删除',()=>{
         setConfig({appearancePresets:c.appearancePresets.filter(v=>v.kind!==look.kind||v.name!==look.name)});
         toast('已删除预设，可撤销');
@@ -1089,6 +1186,10 @@ async function buttonAction(b){
       const ids=outputSelected();
       if(draft)return popDraft(ids);
       window.open(outputLink(conn.url,ids),'_blank','noopener,noreferrer');return;
+    }
+    case 'moveScenes':{
+      const rail=$('.scene-track');
+      rail.scrollBy({left:Number(b.dataset.step)*rail.clientWidth*.86,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
     }
     case 'saveScene':return editSceneName();
     case 'confirmScene':return acceptScene(b);
@@ -1110,11 +1211,10 @@ async function buttonAction(b){
     }
     case 'importScene':return selectFile('selectPreset');
     case 'applyTemplate':{
-      const id=c.currentScene;
-      return confirmAction('应用「'+sceneTemplates[next]+'」预设？','将当前画面恢复为 1920 × 1080 预设，替换组件和背景，保留主播昵称和标题。可以撤销。','应用预设',()=>{
-        if(c.currentScene!==id)throw Error('场景已切换，请重新选择。');
-        designer.finish();setConfig(applyTemplate(c,next));toast('已应用画面预设，可撤销');
-      });
+      designer.finish();
+      const before=c;
+      setConfig(applyTemplate(c,next),{label:'画面预设 · '+sceneTemplates[next]});
+      toast(before===c?'当前画面已与预设一致':'已应用画面预设，可撤销');return;
     }
     case 'copyScene':return chooseSceneLayout();
     case 'applyScene':{
@@ -1151,12 +1251,8 @@ async function buttonAction(b){
     case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':
       return designer.action(act,b.dataset.item);
-    case 'toggleTimer':{
-      const now=stage.now(),id=controlOwner(b),clock=instanceConfig(c,id);
-      return editOwner(id,clock.timerStart?{timerHeld:clock.timerHeld+Math.max(0,now-clock.timerStart)/1000,timerStart:0}:
-        {timerStart:now,clock:true});
-    }
-    case 'zeroTimer':return editOwner(controlOwner(b),{timerHeld:0,timerStart:0});
+    case 'toggleTimer':case 'zeroTimer':
+      return setConfig(changeTimer(c,controlOwner(b),stage.now(),act==='zeroTimer'),{label:'调整计时'});
     case 'reload':return location.reload();
     case 'nav':
       searchId++;
@@ -1220,7 +1316,7 @@ async function buttonAction(b){
     case 'copyLan':return copy(conn.lan+'/','已复制局域网地址');
     case 'copyRect':{
       const {x,y,w,h}=widgetRect(c,$('#gameMeasures').dataset.id,stage.g)||stage.g.game;
-      return copy(`X ${x}   Y ${y}   ${w} × ${h}`,'已复制游戏源位置和尺寸');
+      return copy(`X ${x}   Y ${y}   ${w} × ${h}`,'已复制透明画布位置和尺寸');
     }
     case 'obs':case 'help':return guide();
     case 'pop':if(draft)return popDraft();window.open(conn.url,'_blank','noopener,noreferrer');return;
@@ -1285,12 +1381,15 @@ async function buttonAction(b){
       if(widgetOn(c,id))return designer.action('hideWidget',id);
       return setConfig({avatar:c.avatarFile?'file':defaults.avatar});
     }
-    case 'uploadImages':replacement=-1;$('#selectImages').multiple=true;return selectFile('selectImages');
-    case 'replaceGallery':replacement=i;$('#selectImages').multiple=false;return selectFile('selectImages');
+    case 'uploadImages':case 'replaceGallery':{
+      const add=act==='uploadImages';
+      pendingGallery=galleryTarget(b,add?-1:i);
+      $('#selectImages').multiple=add;return selectFile('selectImages');
+    }
     case 'cropGallery':{
-      const owner=ownerFor('gallery'),view=instanceConfig(c,owner),item=view.galleryItems[i];
+      const target=galleryTarget(b,i),view=currentGallery(target),item=view.galleryItems[i];
       const clip=await cropImage(view,item,'gallery','调整图集裁剪',view.imageCrops[item]);
-      if(clip)editOwner(owner,{imageCrops:{...view.imageCrops,[item]:clip},galleryIndex:i,galleryEpoch:stage.now(),fit:'cover',gallery:true});
+      if(clip)editOwner(target.owner,{imageCrops:{...currentGallery(target).imageCrops,[item]:clip},galleryIndex:i,galleryEpoch:stage.now(),fit:'cover'});
       return;
     }
     case 'coverPanel':mediaSub='images';return navigate('media');
@@ -1306,17 +1405,21 @@ async function buttonAction(b){
       delete imageSlots[slot];delete imageCrops[slot];
       return setConfig({imageSlots,imageCrops});
     }
-    case 'showImage':return editOwner(ownerFor('gallery'),{galleryIndex:i,galleryEpoch:stage.now(),gallery:true});
+    case 'showImage':return editOwner(controlOwner(b),{galleryIndex:i,galleryEpoch:stage.now()});
     case 'uploadScene':return selectFile('selectScene');
     case 'resetBg':return setConfig({customBg:''});
-    case 'previousImage':return moveImage(i,i-1);
-    case 'nextImage':return moveImage(i,i+1);
+    case 'previousImage':return moveImage(controlOwner(b),i,i-1);
+    case 'nextImage':return moveImage(controlOwner(b),i,i+1);
     case 'removeImage':{
-      const id=ownerFor('gallery'),items=instanceConfig(c,id).galleryItems;
-      if(items.length===1&&isInstance(c,id))throw Error('请先添加另一张图片，或在组件中移除此图集。');
+      const id=controlOwner(b),items=instanceConfig(c,id).galleryItems;
+      if(items.length===1)throw Error('请先添加另一张图片，或在组件中移除此图集。');
       return editOwner(id,{galleryItems:items.filter((_,j)=>i!==j)});
     }
-    case 'resetGallery':return editOwner(ownerFor('gallery'),{galleryItems:defaults.galleryItems,galleryIndex:0,galleryPause:false,gallery:true});
+    case 'resetGallery':{
+      const id=controlOwner(b),imageCrops={...instanceConfig(c,id).imageCrops};
+      for(const item of defaults.galleryItems)delete imageCrops[item];
+      return editOwner(id,{galleryItems:defaults.galleryItems,imageCrops,galleryIndex:0,galleryPause:false});
+    }
     default:return;
   }
   drawControls(true);
@@ -1351,14 +1454,6 @@ document.addEventListener('compositionend',e=>{
 document.addEventListener('change',e=>{
   const el=e.target,k=el.dataset.setting;
   if(el.closest('#outputChecks'))return refreshOutput('custom');
-  if(el.id==='quickScene'){
-    const id=el.value;
-    if(['new','manage'].includes(id)){
-      el.value=c.currentScene.startsWith('scene-')?c.currentScene:'自定义';
-      return id==='new'?editSceneName():manageScenes();
-    }
-    return scenePick(id);
-  }
   if(el.id==='layerTarget'){targets[activeKind()]=el.value;drawControls();return}
   if(el.dataset.eventOption){
     const field=el.dataset.eventOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
@@ -1411,20 +1506,27 @@ document.addEventListener('keydown',e=>{
     if(act){
       e.preventDefault();
       if(!e.repeat)buttonAction({dataset:{act}}).catch(report);
-    }else if(!e.repeat&&!e.shiftKey&&/^[1-9]$/.test(e.key))scenePick(c.sceneBook[Number(e.key)-1]?.id);
+    }else if(!e.repeat&&!e.shiftKey&&/^[0-9]$/.test(e.key))scenePick(sceneForKey(c,e.key));
   }
 });
 document.addEventListener('dragstart',e=>{
-  const row=e.target.closest('.media-row');
-  if(row){dragged=+row.dataset.index;e.dataTransfer.setData('text/plain',String(dragged));e.dataTransfer.effectAllowed='move'}
+  const row=e.target.closest('.gallery-editor [data-index]');
+  if(!row)return;
+  dragged=row;
+  e.dataTransfer.setData('text/plain',row.dataset.index);
+  e.dataTransfer.effectAllowed='move';
 });
-document.addEventListener('dragover',e=>{if(dragged>=0&&e.target.closest('.media-row'))e.preventDefault()});
+function galleryDropRow(e){
+  const row=e.target.closest('.gallery-editor [data-index]');
+  return row&&dragged?.parentElement===row.parentElement?row:null;
+}
+document.addEventListener('dragover',e=>{if(galleryDropRow(e))e.preventDefault()});
 document.addEventListener('drop',e=>{
-  const row=e.target.closest('.media-row');
-  if(row&&dragged>=0){e.preventDefault();moveImage(dragged,+row.dataset.index)}
-  dragged=-1;
+  const row=galleryDropRow(e);
+  if(row){e.preventDefault();moveImage(controlOwner(row),+dragged.dataset.index,+row.dataset.index)}
+  dragged=null;
 });
-document.addEventListener('dragend',()=>{dragged=-1});
+document.addEventListener('dragend',()=>{dragged=null});
 window.addEventListener('pagehide',()=>{if(Object.keys(pending).length)sync()});
 boot();
 

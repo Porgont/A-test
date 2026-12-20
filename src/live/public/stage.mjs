@@ -1,4 +1,4 @@
-import {defaults,scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
 import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -37,17 +37,10 @@ const demoLyricLines=[
   {at:28,word:'下一次的出发，依然并肩向前',sub:''}
 ];
 const lyricLinesEN=lyricsEN.map((word,i)=>({at:i*4,word,sub:''}));
+import {sceneMediaURL} from './plates.mjs';
 const demoTrack={title:'夏日来信',artist:'蒲瓜电台',source:'example',duration:216,playing:true,position:0,stamp:0};
-// Stored media IDs are independent of the hosting path. Scene exports only read their own embedded files.
-// Missing browser-only assets must never turn into network requests for content hashes.
-export function mediaURL(path){
-  const url=globalThis.__hoshiFiles?.[path]??globalThis.__puguaResources?.[path];
-  if(url)return url;
-  if(globalThis.__hoshiFiles||globalThis.__puguaResources&&path.startsWith('/media/')){
-    return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-  }
-  return '.'+path;
-}
+// Shared with card plates, including when rendering an offline export.
+export function mediaURL(path){return sceneMediaURL(path)}
 const box=({x,y,w,h})=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 function path(box){
   return `M${box.x} ${box.y}h${box.w}v${box.h}h-${box.w}Z`;
@@ -125,12 +118,13 @@ function streamTitle(c){
 }
 function header(c,g){
   const mini=g.top.w/g.u<1120;
-  if(c.liveBadge===false&&c.showTitle===false&&!c.clock&&(!c.nameTag||!c.streamer))return '';
+  if(c.liveBadge===false&&c.showTitle===false&&!c.clock&&!c.timer&&(!c.nameTag||!c.streamer))return '';
   return `<header class="show-header ${mini?'narrow':''}" style="${box(g.top)}">
-    ${c.liveBadge===false?'':`<div class="live-flag"><i></i>${c.scene==='end'?'END':'LIVE'}</div>`}
+    ${c.liveBadge===false?'':`<div class="live-flag"><i></i><span>${c.scene==='end'?'END':'LIVE'}</span></div>`}
     ${c.showTitle===false?'':`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(streamTitle(c))}</strong></div>`}
     ${c.nameTag&&c.streamer?`<div class="header-name">${c.decor?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor?icon('stars',24):''}</div>`:''}
     ${c.decor?`<div class="skyline"><i class="diamond"></i><em></em><em></em><em></em></div>`:'<div style="flex:1"></div>'}
+    ${c.timer?`<div class="show-clock show-timer">${c.timerIcon===false?'':icon('timer',31)}<b>00:00:00</b></div>`:''}
     ${c.clock?`<div class="show-clock">${c.clockIcon===false?'':icon('clock',31)}<b>00:00:00</b></div>`:''}
   </header>`;
 }
@@ -149,8 +143,8 @@ function footer(c,g){
     ${gallery?`<div class="photo-strip ${c.music?'':'only-photo'}"><div class="slides"></div><div class="paging"></div></div>`:''}
   </footer>`;
 }
-function sceneContent(c,g,example) {
-  if(c.scene==='game')return example&&c.showGame!==false?`<div class="sample-video" data-preview="game" style="${box(g.game)}">${slotArt(c,'preview')}</div>`:'';
+function sceneContent(c,g){
+  if(c.scene==='game')return '';
   const s=scenes[c.scene];
   return `<div class="wait-scene wait-${c.scene}" style="${box(g.space)};--wu:${Math.min(g.space.w/1400,g.space.h/800)}px">
     ${slotArt(c,c.scene)}
@@ -236,17 +230,17 @@ function styleLyricWall(el,c,g){
   el.style.setProperty('--lw-glow',s.shadow?`0 ${(s.shadow*u*.18).toFixed(2)}px ${(s.shadow*u*1.15).toFixed(2)}px color-mix(in srgb,${s.activeColor} 42%,rgba(6,16,36,.48))`:'none');
 }
 function stageMarkup(c,g,example,partial,visible) {
-  const transparent=c.scene==='game'&&c.showGame!==false&&visible('game');
+  const transparent=c.showGame!==false&&visible('game');
   const aperture=transparent?g.game:g.space;
-  const holes=transparent?path(aperture):'';
-  const cut=path({x:0,y:0,w:g.w,h:g.h})+holes;
+  const showCorners=c.decor&&(!transparent||c.gameBorder!==false&&!c.gameRadius);
   const hasFrame=c.frameMode!=='default'&&c.imageSlots?.frame;
-  const background=partial?'':`<div class="stage-back" style="clip-path:path(evenodd,'${cut}')">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
-    ${sceneContent(c,g,example&&(c.scene!=='game'||transparent))}`;
+  const background=partial?'':`<div class="stage-back">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
+    ${sceneContent(c,g)}
+    ${example&&transparent?`<div class="sample-video" data-preview="game" style="${box(g.game)}">${slotArt(c,'preview')}</div>`:''}`;
   const frame=partial?transparent:c.scene!=='game'||transparent;
   return `${background}
-    ${frame?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`:''}
-    ${['clock','title','nameTag','liveBadge'].some(visible)?header(c,g):''}
+    ${frame?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${showCorners?[0,1,2,3].map(corner).join(''):''}</div>`:''}
+    ${['clock','timer','title','nameTag','liveBadge'].some(visible)?header(c,g):''}
     ${visible('chat')?chat(c,g):''}
     ${visible('music')||visible('gallery')?footer(c,g):''}
     ${visible('avatar')?avatar(c,g,example):''}
@@ -270,59 +264,48 @@ function instanceElement(id,kind,c,g,example){
     rolling:()=>'<section class="roll-region"><div class="roll-hole" hidden></div></section>',
     alerts:()=>'<section class="event-stack"></section>',
     cards:()=>'<section class="message-stack"></section>',
-    game:()=>`<div class="view-port game-window">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`
   };
   host.innerHTML=builders[kind]?builders[kind]():header(source,g);
   const node=host.content.querySelector(widgetTypes[kind].selector);
   if(node){node.dataset.widget=id;node.dataset.instance=kind}
   return node;
 }
-// Turn the union of all game apertures into disjoint strips. Simply adding
-// overlapping rectangular paths to an even-odd clip would fill their overlap.
-export function aperturePath(bounds,holes){
-  const originX=bounds.x,originY=bounds.y;
-  const result=[path(rect(0,0,bounds.w,bounds.h))];
-  const edges=[...new Set(holes.flatMap(b=>[b.x,b.x+b.w]))].sort((a,b)=>a-b);
-  for(let i=1;i<edges.length;i++){
-    const x=edges[i-1],w=edges[i]-x;
-    const ranges=holes.filter(b=>b.x<=x&&b.x+b.w>x).sort((a,b)=>a.y-b.y);
-    const spans=[];
-    for(const r of ranges){
-      const prev=spans.at(-1);
-      if(prev&&prev.end>=r.y)prev.end=Math.max(prev.end,r.y+r.h);
-      else spans.push({start:r.y,end:r.y+r.h});
-    }
-    for(const span of spans){
-      const l=Math.max(originX,x),t=Math.max(originY,span.start);
-      const right=Math.min(originX+bounds.w,x+w),bottom=Math.min(originY+bounds.h,span.end);
-      if(right>l&&bottom>t)result.push(path(rect(l-originX,t-originY,right-l,bottom-t)));
-    }
-  }
-  return result.join('');
+// Use the same rounded rectangle for the physical opening, sample image
+// and optional frame. A drag updates all three without rebuilding the stage.
+export function aperturePath(bounds,hole,radius=0){
+  const outer=path(rect(0,0,bounds.w,bounds.h));
+  if(!hole)return outer;
+  const b=rect(hole.x-bounds.x,hole.y-bounds.y,hole.w,hole.h);
+  const r=clamp(radius,0,Math.min(b.w,b.h)/2);
+  if(!r)return outer+path(b);
+  const {x,y}=b,right=x+b.w,bottom=y+b.h,arc='A'+r+' '+r+' 0 0 1 ';
+  return outer+'M'+(x+r)+' '+y+'H'+(right-r)+arc+right+' '+(y+r)+
+    'V'+(bottom-r)+arc+(right-r)+' '+bottom+'H'+(x+r)+arc+x+' '+(bottom-r)+
+    'V'+(y+r)+arc+(x+r)+' '+y+'Z';
 }
-function refreshApertures(root,g){
-  const holes=[];
-  for(const node of root.querySelectorAll('.game-window[data-widget]:not([data-muted])')){
-    const b=rect(parseFloat(node.style.left),parseFloat(node.style.top),parseFloat(node.style.width),parseFloat(node.style.height));
-    holes.push(b);
-    const preview=root.querySelector('[data-preview="'+node.dataset.widget+'"]');
-    if(preview)preview.style.cssText=box(b);
-  }
+function refreshAperture(root,g,c){
+  const node=root.querySelector('.game-window[data-widget="game"]:not([data-muted])');
+  if(!node)return;
+  const b=rect(parseFloat(node.style.left),parseFloat(node.style.top),parseFloat(node.style.width),parseFloat(node.style.height));
+  const r=Math.min((c.gameRadius||0)*g.u,b.w/2,b.h/2);
+  node.style.borderRadius=r+'px';
+  if(c.gameBorder===false)node.style.boxShadow='none';
+  const preview=root.querySelector('[data-preview="game"]');
+  if(preview)preview.style.cssText=box(b)+';border-radius:'+r+'px';
   for(const [key,area] of [['.stage-back',rect(0,0,g.w,g.h)],['.wait-scene',g.space]]){
-    const node=root.querySelector(key);
-    if(node)node.style.clipPath=holes.length?`path(evenodd,'${aperturePath(area,holes)}')`:'none';
+    const back=root.querySelector(key);
+    if(back)back.style.clipPath=`path(evenodd,'${aperturePath(area,b,r)}')`;
   }
 }
 // Keep the stroke, directional shadow and independent glow on separate
 // paint layers. Colons keep their advance when fading, even in local fonts.
-function styleClock(b,c,g){
+function styleClock(b,f,g,blink,customGlow){
   if(!b)return;
-  const f=c.clockFace;
   if(!f?.gradient&&!f?.power&&!f?.blink)return;
   b.classList.toggle('clock-gradient',f.gradient);
   if(f.gradient)b.style.setProperty('--clock-ramp',`linear-gradient(${f.angle}deg, ${f.start||'var(--ws-color,var(--ink))'}, ${f.end})`);
-  if(f.power)b.style.setProperty('--clock-halo',`drop-shadow(0 0 ${f.blur*g.u}px ${f.glow}${Math.round(f.power*2.55).toString(16).padStart(2,'0')})`);
-  if(f.blink&&c.effects&&(c.clockMode==='wall'||c.timerStart))b.classList.add('pulse-colons');
+  if(f.power&&!customGlow)b.style.setProperty('--clock-halo',`drop-shadow(0 0 ${f.blur*g.u}px ${f.glow}${Math.round(f.power*2.55).toString(16).padStart(2,'0')})`);
+  if(f.blink&&blink)b.classList.add('pulse-colons');
 }
 function setClockDigits(b,text){
   if(!b.classList.contains('pulse-colons')&&!b.classList.contains('clock-gradient')&&!b.style.getPropertyValue('--clock-halo')){
@@ -362,18 +345,18 @@ export function positionWidget(el,id,r,g,c,z=10){
   const s=el.style;
   Object.assign(s,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',zIndex:String(z)});
   if(id==='game'){
-    refreshApertures(root,g);
+    refreshAperture(root,g,c);
     return;
   }
   if(c.layers?.[id]){styleLayer(el,c.layers[id],g,r,c.widgetStyles[id]);return}
   if(id==='lyrics'){styleLyricWall(el,c,g);el._layoutLyrics?.(true);return}
   const size={
     music:Math.min(h/144,w/(c.album?465:330)),title:Math.min(h/48,w/164),
-    nameTag:Math.min(h/52,w/178),clock:Math.min(h/45,w/203),liveBadge:Math.min(h/1.85,w/5.7)
+    nameTag:Math.min(h/52,w/178),clock:Math.min(h/45,w/203),timer:Math.min(h/45,w/203),liveBadge:Math.min(h/1.85,w/5.7)
   }[id];
   if(size)s.fontSize=id==='liveBadge'?'var(--ws-fs,'+size+'px)':size+'px';
   if(id==='music')el.classList.toggle('short-player',w/h<5.7);
-  if(id==='title'||id==='clock')el.classList.toggle('on-picture',y+h>g.top.h+2*g.u);
+  if(id==='title'||id==='clock'||id==='timer')el.classList.toggle('on-picture',y+h>g.top.h+2*g.u);
   if(id==='chat'){
     const unit=clamp(Math.min(w/400,h/230),.46*g.u,1.45*g.u);
     s.fontSize=unit+'px';s.setProperty('--cu','1');s.setProperty('--chat-font',c.chatSize*unit+'px');
@@ -405,6 +388,7 @@ function applyWidgetFX(item,id,c,g){
   if(fx.soften)item.style.filter=soften;
 }
 function applyWidgetStyle(item,id,c,g){
+  if(id==='game')return; // Generic fills must not cover the transparent opening.
   const s=c.widgetStyles?.[id];
   if(!s)return;
   const u=g.u,st=item.style;
@@ -416,7 +400,10 @@ function applyWidgetStyle(item,id,c,g){
   if(s.fontSize>0)st.setProperty('--ws-fs',(s.fontSize*u)+'px');
   if(s.lineHeight>0)st.setProperty('--ws-lh',String(s.lineHeight));
   if(Number.isFinite(s.letterSpacing)&&s.letterSpacing>-90)st.setProperty('--ws-ls',(s.letterSpacing*u)+'px');
-  if(s.weight>0)st.setProperty('--ws-weight',String(s.weight));
+  if(s.weight>0){item.classList.add('type-weight');st.setProperty('--ws-weight',String(s.weight))}
+  if(s.overline)item.classList.add('type-overline');
+  if(s.italic)st.setProperty('--ws-slant','italic');
+  if(s.underline||s.strike||s.overline)st.setProperty('--ws-lines',textLines(s));
   if(Number.isFinite(s.rowGap)&&s.rowGap>=0)st.setProperty('--ws-gap',(s.rowGap*u)+'px');
   if(s.color)st.setProperty('--ws-color',s.color);
   if(s.subColor)st.setProperty('--ws-sub',s.subColor);
@@ -456,7 +443,7 @@ function applyWidgetStyle(item,id,c,g){
     const bg=s.fill||skins[c.skin].paper;
     const alpha=Number.isFinite(s.alpha)&&s.alpha>=0?s.alpha:c.glass;
     st.background=`color-mix(in srgb,${bg} ${alpha}%,transparent)`;
-    if(['clock','title','nameTag'].includes(id))item.classList.add('ws-padded');
+    if(['clock','timer','title','nameTag'].includes(id))item.classList.add('ws-padded');
   }
   if(Number.isFinite(s.radius)&&s.radius>=0)st.borderRadius=(s.radius*u)+'px';
   if(Number.isFinite(s.border)&&s.border>=0||s.borderColor){
@@ -554,14 +541,13 @@ export class Stage {
       const kind=layerKind(c,id),view=instanceConfig(c,id);
       const item=instanceElement(id,kind,view,g,example);
       if(!item)continue;
-      if(kind==='game'&&example&&!this.parts)this.el.insertAdjacentHTML('beforeend',`<div class="sample-video" data-preview="${id}">${slotArt(c,'preview')}</div>`);
       this.el.append(item);
       positionWidget(item,id,widgetRect(c,id,g),g,c,10+order.length-i);
       applyWidgetFX(item,kind,view,g);applyWidgetStyle(item,kind,view,g);
       applyProjection(item,kind,view.widgetFX?.[kind],g.u);
-      if(['alerts','cards','rolling','lyrics','clock','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
+      if(['alerts','cards','rolling','lyrics','clock','timer','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
     }
-    refreshApertures(this.el,g);
+    refreshAperture(this.el,g,c);
     bind('main','',this.el,c);
     for(const [id,player] of this.players)if(!next.has(id))player.effects.destroy();
     this.players=next;this.effects=next.get('main').effects;
@@ -615,7 +601,10 @@ class WidgetPlayback{
     this.effects.mount(this,c,g,id=>this.visible(id)&&c[id]);
     this.countdowns=this.kind?[]:Array.from(el.querySelectorAll('.layer-countdown'),item=>[item.firstElementChild,c.layers[item.dataset.widget]]);
     this.songTitles=this.kind?[]:Array.from(el.querySelectorAll('.layer-songtitle'),item=>[item,c.layers[item.dataset.widget]]);
-    styleClock(this.get('.show-clock b'),c,g);
+    this.clockDisplay=this.get('.show-clock:not(.show-timer) b');
+    this.timerDisplay=this.get('.show-timer b');
+    styleClock(this.clockDisplay,c.clockFace,g,c.effects,c.widgetFX.clock?.typeGlow);
+    styleClock(this.timerDisplay,c.timerFace,g,c.effects&&c.timerStart,c.widgetFX.timer?.typeGlow);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;this.lyricKey='';this.lyricIdx=-2;this.wallLines=[];this.currentPos=0;
     this.renderMessages();this.renderMusic();this.tick();
     this.scrollOverflow(this.get('.show-title strong'));
@@ -827,7 +816,11 @@ class WidgetPlayback{
   tick(){
     if(!this.c)return;
     this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),this.examples);
-    const now=this.now(),clock=this.get('.show-clock b');
+    const now=this.now(),clock=this.clockDisplay;
+    if(this.timerDisplay){
+      const elapsed=fmt(timerSeconds(this.c,now));
+      setClockDigits(this.timerDisplay,elapsed.length===5?'00:'+elapsed:elapsed);
+    }
     if(this.songTitles.some(([,v])=>v.hidePaused))this.renderSongTitles(now);
     for(const [el,v] of this.countdowns||[]){
       const display=fmt(Math.ceil(remainingMs(v,now)/1000));
@@ -837,8 +830,7 @@ class WidgetPlayback{
     if(sec!==this.second||(clock&&!clock.textContent)){
       this.second=sec;
       if(clock){
-        const elapsed=fmt((this.c.timerHeld||0)+(this.c.timerStart?Math.max(0,now-this.c.timerStart)/1000:0));
-        setClockDigits(clock,this.c.clockMode==='elapsed'?(elapsed.length===5?'00:'+elapsed:elapsed):
+        setClockDigits(clock,
           new Date(now).toLocaleTimeString('zh-CN',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
       }
       const left=this.get('.countdown');

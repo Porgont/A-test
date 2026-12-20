@@ -3,7 +3,8 @@ import {Stage} from './stage.mjs';
 import {icon} from './icons.mjs';
 
 const kinds={
-  layoutGuides:'调整参考线',clockFace:'时钟数字效果',clockIcon:'时钟图标',clockMode:'计时方式',
+  gameRatio:'透明画布比例',gameW:'透明画布比例',gameH:'透明画布比例',gameRadius:'透明画布圆角',gameBorder:'透明画布边框',
+  layoutGuides:'调整参考线',clockFace:'时钟数字效果',clockIcon:'时钟图标',timerFace:'计时器数字效果',timerIcon:'计时器图标',
   timerHeld:'调整计时',timerStart:'调整计时',groups:'管理图层组',appearancePresets:'管理外观预设',groupPresets:'管理组合预设',
   widgetStyles:'编辑文字或底板',widgetFX:'图层效果',layerState:'图层设置',layerOrder:'调整图层顺序',widgets:'调整位置或大小',
   layers:'修改组件',sceneBook:'管理场景',canvas:'画布比例',height:'画布尺寸',layout:'画面预设',skin:'画面风格',

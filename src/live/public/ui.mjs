@@ -1,11 +1,12 @@
 import {icon} from './icons.mjs';
 import {transformBar} from './transform.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
-import {imageLabels,slideSize} from './core.mjs';
-import {layerRows,layerName} from './layers.mjs';
+import {imageLabels,sceneTemplates,maxCustomScenes} from './core.mjs';
+import {customScenes,sceneShortcuts} from './scenes.mjs';
+import {layerRows,layerName,canvasRatio,canvasAppearance} from './layers.mjs';
 import {sceneOverrides} from './stylemodel.mjs';
-import {scenes,sceneName,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
-export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
+import {scenes,sceneName,skins,canvases,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
+export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','素材管理']};
 export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
 export const tool=(act,ic,title,attrs='')=>btn(act,ic,'','tool',title,attrs);
 const chevron=()=>icon('v',16);
@@ -36,9 +37,10 @@ function group(title,content,extra=''){
   return `<section class="group"><div class="group-title"><h3>${title}</h3>${extra}</div>${content}</section>`;
 }
 function layoutThumb(name){
-  if(name==='game'||name==='sing'){
+  if(Object.hasOwn(sceneTemplates,name)){
     const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
-      [[5,5,16,35],[24,5,26,35],[53,5,18,5],[53,12,18,15],[53,29,18,11]];
+      name==='sing'?[[5,8,15,15],[23,8,29,32],[5,25,15,15],[55,5,16,3],[55,12,16,3],[55,17,16,22]]:
+      [[5,12,15,3],[23,8,29,32],[5,17,15,18],[55,5,16,3]];
     return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true"><rect x="1" y="1" width="74" height="43" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
     ${blocks.map(([x,y,w,h],i)=>`<rect opacity="${i===1?.26:i%2?.62:.9}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor"/>`).join('')}</svg>`;
   }
@@ -54,15 +56,16 @@ function layoutThumb(name){
 function layoutSection(c){
   const g=geometry(c);
   return `<div class="field">${label('预设')}
-   <div class="layout-choices scene-templates">${[['game','游戏直播 · 默认'],['sing','唱歌直播']].map(([id,name])=>`<button data-act="applyTemplate" data-tab="${id}" aria-pressed="${c.currentScene===id&&c.layout==='right'&&c.lyrics&&!!c.widgets.lyrics}">${layoutThumb(id)}<span>${name}</span></button>`).join('')}</div>
-   <p class="note">应用预设会重置当前场景的画面和组件。用预览下方的「场景切换」可以保留各自的修改。</p>
-   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout&&!c.widgets.chat&&!c.widgets.lyrics}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
+   <div class="layout-choices scene-templates ca-scene-presets">${Object.entries(sceneTemplates).map(([id,name])=>`<button type="button" data-act="applyTemplate" data-tab="${id}">${layoutThumb(id)}<span>${name}</span></button>`).join('')}</div>
+   <p class="note">点击套用 1920 × 1080 预设，替换当前场景的组件和背景，保留昵称与标题。可撤销。要保留各自的修改，请用预览下方的「场景切换」。</p>
+   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button type="button" ${value('layout',v)}>${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
    <p class="note">侧栏和纯画面只调整内置组件，保留自定义图层。每个场景独立保存尺寸和背景。</p></div>
-   <div class="scene-layout">${icon('layers',18)}<span title="${esc(sceneName(c))}">${esc(sceneName(c))}</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
-   ${row(select('canvas','外框比例',canvases,c.canvas),select('gameRatio','游戏画面比例',ratios,c.gameRatio))}
+   <div class="scene-layout">${icon('layers',18)}<span ${c.currentScene?.startsWith('scene-')?'translate="no"':''} title="${esc(sceneName(c))}">${esc(sceneName(c))}</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
+   ${row(select('canvas','外框比例',canvases,c.canvas),canvasRatio(c))}
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
    ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}
-   ${c.gameRatio==='custom'?row(number('gameW','画面宽比',c,1,10000),number('gameH','画面高比',c,1,10000)):''}
+   ${canvasAppearance(c)}
+   ${!c.showGame||c.layerState.game?.hidden?btn('showCanvas',c.showGame?'eye':'plus',c.showGame?'显示透明画布':'添加透明画布','secondary full'):''}
    ${line}
    ${textInput(scenes[c.scene].field,c.scene==='game'?'直播标题':'场景文案',c)}
    ${textInput('streamer','主播昵称',c,32)}
@@ -82,7 +85,7 @@ function backgroundSection(c){
         <span class="background-tile">${file?slotArt(c,'frame'):icon('upload',22)}</span>${file?'我的背景':'上传背景'}</button>
     </div>
     ${file?`<div class="bg-ops">${btn('uploadSlot','upload','换图','linklike','更换背景','data-slot="frame"')}${btn('cropSlot','scan','裁剪','linklike','裁剪背景','data-slot="frame"')}${btn('resetSlot','trash','移除','linklike','移除背景','data-slot="frame"')}</div>`:''}
-    <p class="note">底图铺在所有组件下方。游戏场景会留出透明窗口，供直播软件显示游戏。</p>
+    <p class="note">底图铺在所有组件下方。透明画布区域会露出直播软件里的下层画面。</p>
   </div>`;
 }
 function skinSection(c){
@@ -96,11 +99,11 @@ function skinSection(c){
       ${tool('resetColor','undo','恢复主题色')}</div></div>
     ${line}${range('glass','默认底板不透明度',c,20,100,'%')}
     ${range('blur','默认背景模糊',c,0,45,' px')}
-    <p class="note">适用于弹幕列表、正在播放和移出顶栏的直播标题。其他图层可在「文字与图层效果」中单独设置。</p>
+    <p class="note">适用于弹幕列表、歌曲卡片和移出顶栏的直播标题。其他图层可在「文字与图层效果」中单独设置。</p>
     ${overridden.length?`<div class="note"><span>以下图层已单独设置不透明度或背景模糊。</span> ${overridden.map(id=>`<span${c.layerState[id]?.name?' translate="no"':''}>${esc(layerName(c,id))}</span>`).join(c.language==='en'?', ':'、')} ${btn('resetGlobalOverrides','undo','恢复跟随场景','linklike')}</div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
     ${toggle('effects','图集过渡、音波与时钟动效',c)}
-    ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里单独添加的游戏画面会保持清晰。')}
+    ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里的下层画面会保持清晰。')}
   `;
 }
 function partsSection(c) {
@@ -130,7 +133,7 @@ function rollSection(c){
     toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
     (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
     toggle('rollGifts','同时滚动礼物等互动消息',c)+
-    '<p class="note">请在「组件管理」中调整字体、字号和弹幕原色。描边、不透明度和高斯模糊在「文字与图层效果」中。</p>'+line+
+    '<p class="note">请在「文字排版」中调整字体、字号、描边和弹幕原色。不透明度和高斯模糊在「文字与图层效果」中。</p>'+line+
     toggle('rollSafe','留出不显示弹幕的区域',c)+
     (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于全屏弹幕区域，虚线只在编辑时可见。</p>`+
     row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
@@ -260,21 +263,6 @@ export function mediaPane(c,sub,g,portrait){
     ${toggle('mirrored','水平翻转',c)}`:''}
     <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${btn('hideAvatar','eye',c.avatar==='none'?'显示形象':'隐藏形象','secondary')}</div>
     <p class="note">支持 PNG、JPEG、WebP 和 GIF，每张最多 12 MB。透明立绘效果最佳。</p>`;
-  }else if(sub==='gallery'){
-    body=`${toggle('gallery','显示滚动图集',c)}
-     <div class="inline-form">${btn('uploadImages','plus','添加图片','primary') }${btn('resetGallery','undo','内置图集','secondary')}</div>
-     <p class="note">当前图集窗口　${slideSize(c).w} × ${slideSize(c).h} px</p>
-     <div class="media-list">${c.galleryItems.map((m,i)=>`<div class="media-row" draggable="true" data-index="${i}"><button type="button" data-act="showImage" data-i="${i}" class="media-thumb" title="立即展示这张图片" aria-label="展示第 ${i+1} 张">${art(m,'cover',c)}</button>
-      <span>${String(i+1).padStart(2,'0')}</span>
-      ${tool('cropGallery','scan','调整裁剪',`data-i="${i}"`)}
-      ${tool('replaceGallery','upload','替换图片',`data-i="${i}"`)}
-      ${tool('previousImage','left','向前移动',`data-i="${i}" ${i===0?'disabled':''}`)}
-      ${tool('nextImage','right','向后移动',`data-i="${i}" ${i===c.galleryItems.length-1?'disabled':''}`)}
-      ${tool('removeImage','trash','从图集中移除',`data-i="${i}"`)}</div>`).join('')}</div>
-      <p class="note">点击缩略图立即展示，拖动行可排序。最多 24 张，每张不超过 12 MB。</p>
-      ${toggle('galleryPause','暂停轮播，保留当前图片',c)}
-      ${range('seconds','切换间隔',c,2,120,' 秒')}
-      ${segments('fit',[['cover','填充裁切'],['contain','完整显示']],c.fit)}`;
   }else if(sub==='images'){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
       ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
@@ -294,22 +282,28 @@ export function mediaPane(c,sub,g,portrait){
       ${c.scene==='game'?btn('uploadSlot','upload','更换直播底图','primary full','更换直播底图','data-slot="frame"'):btn('uploadScene','upload','上传场景背景','primary full')}
       ${btn('coverPanel','images','管理封面与底图','secondary full')}
       ${c.scene==='game'?btn('resetSlot','undo','恢复默认背景','secondary full','恢复默认背景','data-slot="frame"'):btn('resetBg','undo','恢复内置背景','secondary full')}
-      ${tip('底图和封面随场景保存。游戏窗口会保持透明，方便在直播软件中叠加游戏画面。')}`;
+      ${tip('底图和封面随场景保存。透明画布区域会露出直播软件里的下层画面。')}`;
   }
-  return segments('mediaSub',[['avatar','形象'],['gallery','图集'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
+  return segments('mediaSub',[['avatar','形象'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
 export function sceneButtons(c){
-  const custom=c.sceneBook.slice(2),selected=custom.find(e=>e.id===c.currentScene);
-  const scene=(id,name,glyph,bg,n,action='')=>`<button type="button" class="scene" ${action?`data-act="${action}"`:value('scene',id)} title="${esc(name)}${n?' · '+n:''}" aria-pressed="${c.currentScene===id}">
-    <div class="scene-art">${bg}</div><span class="scene-copy">${icon(glyph,21)}<span>${esc(name)}</span></span><i>${icon('check',14)}</i></button>`;
-  return scene('game','游戏直播','game',slotArt(c,'thumbGame'),1)+scene('sing','唱歌直播','note',art('art:1'),2)+
-    (custom.length?`<label class="scene custom-scene" data-active="${!!selected}"><div class="scene-art">${art('art:2')}</div>
-      <span class="scene-copy">${icon('layers',21)}<span ${selected?'translate="no"':''}>${selected?esc(selected.name):'自定义'}</span>${chevron()}</span>
-      <select id="quickScene" aria-label="切换自定义场景"><option disabled ${selected?'':'selected'}>自定义</option>
-      ${custom.map((e,i)=>`<option translate="no" value="${e.id}" ${e===selected?'selected':''}>${esc(e.name)}${i<7?' · '+(i+3):''}</option>`).join('')}
-      <option value="new">＋ 另存为新场景</option><option value="manage">管理自定义场景</option></select><i>${icon('check',14)}</i></label>`:
-    scene('custom','自定义','plus',art('art:2'),'','saveScene'));
+  const custom=customScenes(c);
+  const scene=(id,glyph,bg,name=sceneTemplates[id])=>`<button type="button" class="scene" ${id==='custom'?'data-act="saveScene"':value('scene',id)}
+    title="${esc(name)}${sceneShortcuts[id]!=null?' · '+sceneShortcuts[id]:''}" ${id===c.currentScene?'aria-current="true"':''}>
+    <div class="scene-art">${bg}</div><span class="scene-copy">${icon(glyph,21)}<span>${esc(name)}</span></span></button>`;
+  const strip=custom.map(({id,name},index)=>{
+    const on=id===c.currentScene,n=index<7?index+3:null;
+    return `<button type="button" class="scene-tab" ${value('scene',id)} title="${esc(name)}" translate="no"
+      ${n?'aria-keyshortcuts="'+n+'"':''} ${on?'aria-current="true"':''}>
+      ${n?'<kbd aria-hidden="true">'+n+'</kbd>':icon('layers',14)}<span>${esc(name)}</span>${on?icon('check',15):''}</button>`;
+  }).join('');
+  return scene('game','game',slotArt(c,'thumbGame'))+scene('sing','note',art('art:1'))+scene('chat','chat',art('art:2'))+
+    scene('custom','plus',art('art:3'),'新建场景')+(custom.length?`<div class="scene-shelf">
+      <span class="scene-total"><span>自定义</span> <b>${custom.length} / ${maxCustomScenes}</b></span>
+      ${tool('moveScenes','v','向前浏览场景','data-step="-1" hidden')}
+      <div class="scene-track" role="group" aria-label="切换自定义场景">${strip}</div>
+      ${tool('moveScenes','v','向后浏览场景','data-step="1" hidden')}</div>`:'');
 }
 export function shell(conn) {
  return `<header class="mast"><div class="bar">
@@ -348,12 +342,12 @@ export function shell(conn) {
         <div class="measure-actions">${btn('shortcuts','keymap','快捷键','linklike','快捷键 (?)')}${conn.draft?btn('standalone','download','导出 HTML','linklike','导出当前场景为独立 HTML'):btn('help','help','接入指南','linklike','OBS/B站直播姬 接入指南')}</div></div>
      </section>
      <section class="quick glass">
-       <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><div class="scene-actions">
-         ${btn('saveScene','plus','另存为','linklike','将当前画面另存为新场景')}
+       <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><span class="ca-scene-current" aria-live="polite"></span><div class="scene-actions">
+         ${btn('manageScenes','adjust','管理','linklike','管理自定义场景')}
          ${btn('importScene','upload','导入','linklike','导入场景 JSON 或独立 HTML')}
          ${btn('exportScene','download','导出','linklike','导出当前场景和素材')}
-         ${tool('manageScenes','adjust','管理自定义场景')}</div></div>
-       <div class="scene-options" id="sceneOptions"></div>
+       </div></div>
+       <div class="scene-options ca-scene-switcher" id="sceneOptions"></div>
      </section>
      ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div><b>网页版</b><span>在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。</span></div>${btn('obs','','接入 OBS/B站直播姬','linklike')}</section>`:''}
    </section>

@@ -263,7 +263,7 @@ body.obs .stage-host{position:fixed;inset:0}
  font-family:var(--ws-font,inherit);color:var(--ws-color,#fff);font-weight:var(--ws-weight,750);line-height:var(--ws-lh,1.28);letter-spacing:var(--ws-ls,.015em);text-shadow:var(--ws-tshadow,0 .045em .115em #0009);
  -webkit-text-stroke:var(--edge) var(--fly-edge,#0b152cde);paint-order:stroke fill;will-change:transform}
 .live-stage .fly-line span,.live-stage .fly-line b{paint-order:stroke fill;white-space:pre;white-space-collapse:collapse}
-.live-stage .fly-line b{font-weight:700;color:var(--ws-sub,#c5eaff)}
+.live-stage .fly-line b{font-weight:var(--ws-weight,700);color:var(--ws-sub,#c5eaff)}
 .live-stage .fly-line img{width:1.13em;height:1.13em;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .04em #fff}
 .live-stage .fly-line i{font-size:.62em;padding:.15em .5em;border-radius:.48em;line-height:1.15;color:#fff;
  background:linear-gradient(120deg,#4484df,#5961d7);font-style:normal;-webkit-text-stroke:0;text-shadow:none}
@@ -286,13 +286,28 @@ body.obs .stage-host{position:fixed;inset:0}
 :is(.live-stage,.event-examples) .ev-caption{font-size:var(--ev-size);color:var(--ev-text);overflow:hidden;white-space:nowrap;line-height:1.32}
 :is(.live-stage,.event-examples) .ev-caption span{display:inline-block}
 :is(.live-stage,.event-examples) .event-card :is(.ev-user b,.ev-caption span,strong,.ev-seconds){
- text-shadow:var(--ev-shade);-webkit-text-stroke:var(--ev-outline);paint-order:stroke fill}
+ text-shadow:var(--ev-shade);-webkit-text-stroke:var(--ev-outline);paint-order:stroke fill;
+ font-style:var(--ev-slant,normal);text-decoration-line:var(--ev-lines,none);text-decoration-skip-ink:none}
 :is(.live-stage,.event-examples) .event-card strong,:is(.live-stage,.event-examples) .ev-seconds{font-size:var(--ev-count);line-height:1.1;white-space:nowrap;
  color:var(--ev-value);font-weight:800;font-variant-numeric:tabular-nums;flex:none}
-:is(.live-stage,.event-examples) .ev-guard .ev-caption{font-weight:700}
+:is(.live-stage,.event-examples) .event-card .ev-caption{font-weight:var(--ev-body-weight,400)}
 :is(.live-stage,.event-examples) .event-card.ev-follow{width:min(100%,394em)}
 :is(.live-stage,.event-examples) .ev-seconds{font-style:normal;font-size:20em;font-weight:600;min-width:1.8em;color:var(--ev-name)}
 :is(.live-stage,.event-examples) .ev-progress{position:absolute;bottom:0;left:0;width:100%;height:var(--ev-bar);transform-origin:left;background:var(--tint)}
+
+/* Transparent silhouettes replace every rectangular panel treatment. */
+:is(.live-stage,.event-examples) .ev-rail{position:absolute;inset:0;pointer-events:none}
+:is(.live-stage,.event-examples) .event-card.has-plate{
+ width:min(100%,540em);padding:var(--plate-insets);background:transparent!important;box-shadow:none!important;
+ border:0!important;border-radius:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:is(.live-stage,.event-examples) .event-card.has-plate::after{display:none}
+:is(.live-stage,.event-examples) .has-plate .ev-icon{box-shadow:none}
+.plate-paper{position:absolute;max-width:none!important;max-height:none!important;object-fit:fill;pointer-events:none;user-select:none;display:block}
+.has-plate>.plate-paper{z-index:-1}
+:is(.live-stage,.event-examples) .has-plate .ev-rail{
+ -webkit-mask:var(--plate-url) var(--plate-position)/var(--plate-size) no-repeat;
+ mask:var(--plate-url) var(--plate-position)/var(--plate-size) no-repeat}
+:is(.live-stage,.event-examples) .has-plate .ev-progress{width:auto;left:var(--plate-left);right:var(--plate-right);bottom:9em;border-radius:8em}
 
 /* Apple Music style synced scrolling lyrics */
 .live-stage .lyric-wall{position:absolute;box-sizing:border-box;overflow:hidden;border-radius:var(--lw-radius,0px);
@@ -317,7 +332,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .lyric-row.is-far{visibility:hidden;pointer-events:none;transition:none!important}
 .live-stage .lyric-track.no-anim .lyric-row{transition:none!important}
 .live-stage .lyric-main{display:block}
-.live-stage .lyric-sub{display:block;font-size:.66em;font-weight:550;opacity:.82;margin-top:.18em}
+.live-stage .lyric-sub{display:block;font-size:.66em;font-weight:var(--ws-weight,550);opacity:.82;margin-top:.18em}
 .live-stage .lyric-dots{display:inline-flex;align-items:center;gap:.34em;height:1.1em;vertical-align:middle}
 .live-stage .lyric-dots i{width:.34em;height:.34em;border-radius:50%;background:currentColor;opacity:.38}
 .live-stage.animate .lyric-row.is-active .lyric-dots i{animation:lyric-pulse 1.35s ease-in-out infinite}
@@ -406,6 +421,43 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .spinning-cover:after{content:"";position:absolute;left:46.5%;top:46.5%;height:7%;width:7%;background:#131828;border-radius:50%;box-shadow:0 0 0 1.5em #ffffff84}
 @media(prefers-reduced-motion:reduce){.live-stage .album-art.spinning-cover{animation:none}}
 .live-stage :is(.layer-text,.layer-countdown,.layer-songtitle)[style*="--word-shadow"]>span{text-shadow:var(--word-shadow)!important}
+
+/* Decorate actual text runs, including scrolling spans and clock digits, so
+   lines don't cross album art, icons or blank space between flex items. */
+.live-stage :is(.layer-text>span,.layer-countdown>span,.layer-songtitle .song-line,
+ .live-flag>span,.show-title strong,.header-name b,.show-clock b,.show-clock b>span,
+ .chat-head b,.chat-head small,.chat-row b,.chat-row .dm-text,
+ .track-meta strong,.track-meta .by,.timeline small,.lyric,.lyric-main,.lyric-sub,
+ .fly-line b,.fly-line span,.focus-stage :is(strong,b,span,.focus-day),
+ .rank-stage :is(em,b,span,strong,.rank-empty)),
+.live-stage :is(.show-title strong,.header-name b,.track-meta strong,.track-meta .by,.lyric)>span{
+ font-style:var(--ws-slant,normal);text-decoration-line:var(--ws-lines,none);text-decoration-skip-ink:none}
+.live-stage :is(.track-meta .by,.timeline small,.chat-head small){
+ -webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;text-shadow:var(--ws-tshadow,none)}
+.live-stage .type-weight :is(.track-meta .by,.timeline small,.chat-head b,.chat-head small,
+ .focus-line b,.focus-line span,.focus-day,.rank-stage header b,.rank-stage header span,.rank-item em,.rank-empty){
+ font-weight:var(--ws-weight)}
+/* Overlines on CJK fonts can sit above the line box. Expand only the
+   vertical clip area, without moving adjacent text or the marquee. */
+.live-stage .type-overline :is(.show-title strong,.header-name b,.track-meta strong,.track-meta .by,
+ .lyric,.chat-row b,.chat-row .dm-text,.rank-item b,.song-line),
+:is(.live-stage,.event-examples) .event-card.type-overline :is(.ev-user b,.ev-caption){
+ padding-top:.26em;margin-top:-.26em}
+/* Text shadows are painted inside ellipsis clips. Leave room at the edges
+   without disturbing the one-line box or the width of animated captions. */
+.live-stage .type-glow :is(.show-title strong,.header-name b,.track-meta strong,.track-meta .by,
+ .lyric,.chat-row b,.rank-item b,.song-line),
+:is(.live-stage,.event-examples) .event-card.type-glow :is(.ev-user b,.ev-caption){
+ padding-block:.34em;margin-block:-.34em}
+.live-stage .type-glow .chat-row .dm-text{padding-top:.3em;margin-top:-.3em}
+.live-stage .type-glow :is(.show-title strong,.header-name b,.track-meta strong,.track-meta .by,
+ .lyric,.chat-row b,.chat-row .dm-text,.rank-item b),
+:is(.live-stage,.event-examples) .event-card.type-glow .ev-user b{
+ padding-inline:.45em;margin-inline:-.45em}
+/* The marquee computes its travel from clientWidth. Grow only the paint clip. */
+:is(.live-stage,.event-examples) .event-card.type-glow .ev-caption{overflow:clip;overflow-clip-margin:.42em}
+.live-stage .show-clock b.clock-gradient>span::after{
+ text-decoration-line:var(--ws-lines,none);text-decoration-skip-ink:none;text-decoration-color:currentColor}
 
 /* The numbers stay selectable as a single time value. The second coat is
    purely visual, so neither a glow nor a shadow tints the clock icon. */

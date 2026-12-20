@@ -126,6 +126,9 @@ await check('静态目录与白名单完全一致',()=>{
 });
 await check('托盘启动系统默认浏览器控制台',()=>{
   const host=read('src/live/desktop/TrayHost.cs');
+  assert(host.includes('BindBrowserClick(tray, OpenBrowser)')&&host.includes('icon.MouseClick +=')&&!host.includes('tray.MouseDoubleClick'));
+  assert(host.includes('ContextMenuStrip = menu')&&host.includes('SystemInformation.DoubleClickTime'));
+  assert(page.includes('左键单击右下角的蒲瓜图标')&&!page.includes('双击右下角蒲瓜图标'));
   assert(host.includes('Program.Shell(service.Address)')&&host.includes('退出弹幕姬并停止服务'));
   assert(page.includes('双击「蒲瓜弹幕姬.exe」')&&page.includes('系统默认浏览器')&&!page.includes('WebView2'));
   assert.equal(read('live/version.json'),read('src/version.json'));

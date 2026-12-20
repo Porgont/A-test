@@ -2,13 +2,26 @@
 // Their parent owns the change, so a draft never writes to the live inspector.
 import {esc,cardFonts} from './core.mjs';
 import {icon} from './icons.mjs';
+import {letteringState} from './stylemodel.mjs';
 
 export const numeric=(key,label,value,min,max,unit=' px',step=1)=>`<label class="fx-range">
   <span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-field="${key}" aria-label="${label}" style="--fill:${(value-min)*100/(max-min)}%">
   <input type="number" min="${min}" max="${max}" step="${step}" value="${value}" data-field="${key}" aria-label="${label}数值"><small>${unit}</small></label>`;
 export const colorBox=(key,label,value)=>`<label class="fx-color"><span>${label}</span><input type="color" value="${value}" data-field="${key}" aria-label="${label}">
   <input type="text" spellcheck="false" maxlength="7" value="${value.toUpperCase()}" aria-label="${label}色值" data-hex-value="${key}"></label>`;
-const weights={0:'默认',400:'常规',500:'中等',600:'半粗',700:'粗体',750:'加粗',900:'特粗'};
+const weights={0:'默认',400:'常规',500:'中等',600:'半粗',700:'粗体',750:'较粗',900:'特粗'};
+export const typeToggles={bold:'加粗',italic:'斜体',underline:'下划线',strike:'中划线',overline:'上划线'};
+function typeButtons(ctx,owner){
+  const active=letteringState(ctx.look,ctx.type),glyphs={bold:'B',italic:'I',underline:'U',strike:'S',overline:'O'};
+  const items=Object.entries(typeToggles).map(([name,label])=>{
+    const bold=name==='bold',caption=owner==='v',card=owner==='card';
+    const path=bold&&caption?'v.bold':(card?'card.':'s.')+name;
+    const field=path==='s.bold'?'data-toggle-weight':`data-field="${path}"`;
+    if(bold&&card)label='正文加粗';
+    return `<label title="${label}" data-letter="${name}"><input type="checkbox" aria-label="${label}" ${field} ${active[name]?'checked':''}><span aria-hidden="true">${glyphs[name]}</span></label>`;
+  });
+  return `<div class="type-buttons">${items.join('')}</div>`;
+}
 const fonts=Object.fromEntries(Object.entries(cardFonts).map(([id,[label]])=>[id,label]));
 export function fieldUI(ctx){
   const read=path=>{const [group,key]=path.split('.');return ctx[group][key]};
@@ -30,13 +43,13 @@ export function fieldUI(ctx){
   function font(owner,weightLabel='字重'){
     const s=ctx[owner],choices={...weights};
     if(owner==='card')delete choices[0];
-    return `<div class="ws-pair">${select(owner+'.font','字体',fonts,'system')}${owner==='v'?check('v.bold','粗体'):select(owner+'.weight',weightLabel,choices,0)}</div>
-      ${s.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-field="${owner}.fontName" value="${esc(s.fontName||'')}" placeholder="例如 Microsoft YaHei"></label>`:''}`;
+    return `<div class="${owner==='v'?'ws-caption-font':'ws-pair'}">${select(owner+'.font','字体',fonts,'system')}${owner==='v'?'':select(owner+'.weight',weightLabel,choices,0)}</div>
+      ${s.font==='local'?`<label class="ws-input"><span>本地字体名</span><input type="text" maxlength="60" data-field="${owner}.fontName" value="${esc(s.fontName||'')}" placeholder="例如 Microsoft YaHei"></label>`:''}${typeButtons(ctx,owner)}`;
   }
   return {check,select,range,color,font};
 }
 export function fieldChange(e){
-  const el=e.target,key=el.dataset.field||el.dataset.hexValue,finish=e.type==='change';
+  const el=e.target,key='toggleWeight'in el.dataset?'s.weight':el.dataset.field||el.dataset.hexValue,finish=e.type==='change';
   if(!key||e.isComposing)return;
   let value=el.value;
   if(el.type==='range'||el.type==='number'){
@@ -60,7 +73,7 @@ export function fieldChange(e){
     if(finish||el===picker)hex.value=value.toUpperCase();
   }else if(el.type==='checkbox'){
     if(!finish)return;
-    value=el.checked;
+    value=key==='s.weight'?(el.checked?700:400):el.checked;
   }else if(el.tagName==='SELECT'){
     if(!finish)return;
     if(key.endsWith('.weight'))value=+value;

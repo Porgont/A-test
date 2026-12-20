@@ -61,7 +61,7 @@ export const keywords={
   algebra:"矩阵 线性代数 行列式 逆矩阵 RREF 方程组 迹 秩 施密特 幂 零空间 行阶梯形"
 };
 export const direct={
-  live:[["danmu","弹幕连接","B站 网页转发 测试弹幕"],["music","音乐同步","歌词 LRC 网易云 QQ 音乐"],["media","形象与图集","立绘 滚动图集"],["obs","OBS/B站直播姬 接入","本地版 本地直播 浏览器源 导出场景"]],
+  live:[["danmu","弹幕连接","B站 网页转发 测试弹幕"],["music","音乐同步","歌词 LRC 网易云 QQ 音乐"],["media","素材管理","立绘 形象 图片 壁纸 背景"],["obs","OBS/B站直播姬 接入","本地版 本地直播 浏览器源 导出场景"]],
   convert:[
     ["audio","音频提取","音轨 mp3 wav"],["pdf","PDF 转 Word","docx 文档"],["data","JSON 与 CSV","表格 数据"],
     ["b64","Base64 编解码","编码 解码"],["md","Markdown 与 HTML","网页 md"],["imgconv","图片格式转换","jpg bmp png webp"],

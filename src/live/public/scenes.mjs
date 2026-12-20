@@ -1,31 +1,53 @@
-import {normalize,sceneSnapshot,sceneName,sceneTemplates,maxCustomScenes,safeText,scenes,takeLayout} from './core.mjs';
+import {normalize,sceneSnapshot,sceneName,sceneTemplates,maxCustomScenes,safeText,scenes,takeLayout,eventNames} from './core.mjs';
 
-// Only geometry and design values from the two reference exports. The original
-// scripts, files and any uploaded images are never part of a shared template.
+// Whitelist only design values from the three reference exports. Never ship
+// personal text, files, active timers or handles to the original project.
 const boxes=spec=>Object.fromEntries(Object.entries(spec).map(([id,[x,y,w,h,z]])=>[id,{x:x/1920,y:y/1080,w:w/1920,h:h/1080,z}]));
+const blur=(amount,...ids)=>Object.fromEntries(ids.map(id=>[id,{blur:amount}]));
+const portrait={
+  showGame:false,avatar:'obs',gallery:false,galleryItems:[],chat:false,
+  cards:true,cardStyle:{radius:15},cardDuration:10,cardLimit:6,cardAnchor:'tl',
+  lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:15,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
+  widgetStyles:{lyrics:{shadow:11,lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
+};
+const portraitBoxes={alerts:[1369,724,540,322,22],gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
+  avatar:[484,111,896,943,16],clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
+const portraitOrder=['alerts','rolling','lyrics','music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game'];
 const layouts={
   game:{
-    rolling:true,alerts:true,avatar:'none',
-    lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:18,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
+    rolling:true,alerts:true,avatar:'none',lyrics:true,
+    alertStyles:Object.fromEntries(Object.keys(eventNames).map(type=>[type,{radius:15}])),
+    lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:15,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
     layerOrder:['lyrics','gallery','music','chat','alerts','rolling','avatar','title','nameTag','clock','liveBadge','game'],
-    widgets:boxes({alerts:[877,916,583,144,18],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
-    widgetFX:{lyrics:{blur:14}},widgetStyles:{chat:{fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
+    widgets:boxes({alerts:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
+    widgetFX:blur(21,'alerts','lyrics','music','gallery','chat'),
+    widgetStyles:{music:{radius:15},gallery:{radius:15},chat:{radius:15,fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
   },
   sing:{
-    showGame:false,avatar:'obs',lyric:false,gallery:false,galleryItems:[],
-    lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:20,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
-    layers:{'ranking-1':{kind:'ranking',tone:'#eff7ff',ink:'#17345e',accent:'#2565ea',opacity:90,radius:16,metric:'gift',limit:5,bars:true,showFace:true}},
-    layerOrder:['ranking-1','alerts','rolling','lyrics','music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game'],
-    widgets:boxes({alerts:[1369,724,540,322,22],lyrics:[1411,221,498,474,20],music:[1411,112,498,98,19],
-      gallery:[109,379,367,144,18],chat:[29,112,422,919,17],avatar:[484,111,896,943,16],clock:[1411,16,498,89,13],
-      game:[19,87,1440,810,11],'ranking-1':[1411,713,498,341,23]}),
-    widgetFX:{lyrics:{blur:12}},
-    widgetStyles:{lyrics:{shadow:11,lineHeight:1.2},music:{radius:20},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0}}
+    ...portrait,lyric:false,lyrics:true,
+    layers:{'ranking-1':{kind:'ranking',tone:'#eff7ff',ink:'#17345e',accent:'#2565ea',opacity:90,radius:15,metric:'gift',limit:7,bars:true,showFace:true}},
+    layerOrder:['cards','ranking-1',...portraitOrder],
+    widgets:boxes({...portraitBoxes,lyrics:[1411,343,498,641,20],music:[1411,225,498,98,19],cards:[20,105,427,435,24],'ranking-1':[22,571,425,459,23]}),
+    widgetFX:blur(20,'lyrics','music','cards','ranking-1')
+  },
+  chat:{
+    ...portrait,
+    layerOrder:['cards',...portraitOrder],
+    widgets:boxes({...portraitBoxes,lyrics:[1411,345,498,641,20],music:[20,244,427,81,19],cards:[20,341,427,505,23]}),
+    widgetFX:blur(20,'lyrics','music','cards')
   }
 };
 export function sceneTemplate(id){
   if(!Object.hasOwn(layouts,id))throw Error('找不到这个预设。');
-  return sceneSnapshot({lyrics:true,maxLines:16,avatarLast:'obs',...layouts[id]});
+  return sceneSnapshot({maxLines:16,avatarLast:'obs',...layouts[id]});
+}
+const builtIn=id=>({id,name:sceneTemplates[id],config:sceneTemplate(id)});
+export const customScenes=c=>c.sceneBook.filter(e=>e.id.startsWith('scene-'));
+// Keep 3–9 mapped to the same custom scenes even with a third built-in.
+export const sceneShortcuts={game:1,sing:2,chat:0};
+export function sceneForKey(c,key){
+  return Object.keys(sceneShortcuts).find(id=>String(sceneShortcuts[id])===key)||
+    (/^[3-9]$/.test(key)?customScenes(c)[Number(key)-3]?.id:undefined);
 }
 const privateSlots=['wallpaper','logo','thumbGame','thumbChat','thumbAway','thumbEnd'];
 function withEditor(c,snapshot){
@@ -49,12 +71,15 @@ export function openStudio(raw){
         delete sing.widgetFX.clock;
       }
     }
+    // Add the new slot without replacing any saved or on-air layout, even at
+    // the 24-custom-scene limit. The preset buttons can refresh them manually.
+    if(!c.sceneBook.some(e=>e.id==='chat'))c.sceneBook.splice(2,0,builtIn('chat'));
     return c;
   }
   // An older project may have been left in a waiting scene. Keep it on air,
   // and make the previous game layout available without discarding any files.
   const game=c.scene==='game',currentScene=game?'game':'scene-1';
-  const sceneBook=[{id:'game',name:sceneTemplates.game},{id:'sing',name:sceneTemplates.sing,config:sceneTemplate('sing')}];
+  const sceneBook=[{id:'game',name:sceneTemplates.game},builtIn('sing'),builtIn('chat')];
   if(!game){
     sceneBook[0].config=sceneSnapshot({...c,...c.sceneLayouts.game,scene:'game'});
     sceneBook.push({id:currentScene,name:scenes[c.scene].name});
@@ -86,7 +111,7 @@ export function suggestName(c,base=sceneName(c)){
   return name;
 }
 export function addScene(c,name,value=c){
-  if(c.sceneBook.length>=maxCustomScenes+2)throw Error('已保存 24 个自定义场景，请先导出并移除不用的场景。');
+  if(customScenes(c).length>=maxCustomScenes)throw Error('已保存 24 个自定义场景，请先导出并移除不用的场景。');
   let n=1;while(c.sceneBook.some(e=>e.id==='scene-'+n))n++;
   const entry={id:'scene-'+n,name:validateName(c,name),config:sceneSnapshot(value)};
   return switchScene({...c,sceneBook:[...c.sceneBook,entry]},entry.id);

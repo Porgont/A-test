@@ -1,18 +1,19 @@
 // Edit a private appearance snapshot. The only route back to the scene is
 // applyLook, so editing a duplicate cannot overwrite the original or its timer.
-import {captionKinds,layerLook,cleanLook,applyLook,defaults,widgetLooks,cardLooks,defaultLyricsStyle,applySettings,textWidgets,layerKind} from './core.mjs';
-import {shadowSamples} from './shadows.mjs';
+import {cardBodyBold,captionKinds,layerLook,cleanLook,applyLook,defaults,widgetLooks,cardLooks,defaultLyricsStyle,applySettings,textWidgets,layerKind} from './core.mjs';
+import {defaultTypeGlow,shadowSamples} from './shadows.mjs';
+import {usingPlates} from './plates.mjs';
 
 export const isCard=k=>k==='cards'||k==='alerts';
 export const isCaption=k=>captionKinds.includes(k);
 export const isPanel=k=>['ranking','pomodoro'].includes(k);
 export const isArt=k=>['border','spectrum','vinyl'].includes(k);
 const nativeRadius=k=>isPanel(k)||['video','gif','border'].includes(k);
-export const ordinaryPlate=k=>['clock','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics'].includes(k);
+export const ordinaryPlate=k=>['clock','timer','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics'].includes(k);
 const clockColors={
-  ice:['#1853cc','#35cdfc',117,'#4cceff',36,9],
-  dusk:['#9534ca','#ff784c',110,'#ff6e8f',26,12],
-  neon:['#f1fbff','#75f6ff',180,'#008bff',94,10]
+  ice:['#1853cc','#35cdfc',117],
+  dusk:['#9534ca','#ff784c',110],
+  neon:['#f1fbff','#75f6ff',180]
 };
 export function beginLook(c,id,alert='gift',rank=3){
   const look=structuredClone(layerLook(c,id)),k=look.kind;
@@ -22,7 +23,7 @@ export function beginLook(c,id,alert='gift',rank=3){
 export function syncLook(ctx){
   const {kind:k,style:s,values:v,fx}=ctx.look;
   const card=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[ctx.type]:null;
-  Object.assign(ctx,{s,v,fx,card,face:v.clockFace,ly:v.lyricsStyle});
+  Object.assign(ctx,{s,v,fx,card,imagePlate:!!card&&usingPlates(v[k==='alerts'?'alertPlates':'cardPlates']),face:k==='timer'?v.timerFace:v.clockFace,ly:v.lyricsStyle});
   return ctx;
 }
 export function lookPatch(ctx){
@@ -31,26 +32,58 @@ export function lookPatch(ctx){
 export function lookPreview(ctx){
   return applySettings(ctx.c,lookPatch(ctx));
 }
+// Read the primary text, keeping native controls (caption bold, nickname
+// weight, per-card body weight and moving chat strokes) as single sources.
+export function letteringState({kind:k,style:s,values:v},type='gift'){
+  const card=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[type]:null;
+  const caption=isCaption(k),t=card||s;
+  const bold=card?cardBodyBold(card,type):caption?v.bold:
+    s.weight?s.weight>=700:['music','title','liveBadge','nameTag','rolling','lyrics','pomodoro'].includes(k);
+  const outline=card?card.outline:caption?v.stroke:k==='rolling'?v.rollStroke:s.outline??0;
+  const outlineColor=card?card.outlineInk:caption?v.strokeColor:s.outlineColor||(k==='rolling'?'#0b152c':'#0d1e34');
+  return {bold,italic:!!t.italic,underline:!!t.underline,strike:!!t.strike,overline:!!t.overline,outline,outlineColor};
+}
 export function effectSections(k){
   const pages={};
   if(!['game','avatar'].includes(k))pages.surface=ordinaryPlate(k)||isPanel(k)||isCard(k)||k==='glass'?'底板':'图层';
-  if(textWidgets.includes(k))pages.typeFx=k==='clock'?'数字效果':'描边';
+  if(k==='clock'||k==='timer')pages.typeFx='数字渐变';
   pages.blur='高斯模糊';
   if(k!=='rolling')pages.dropShadow='组件投影';
-  if(textWidgets.includes(k))pages.typeShadow='文字投影';
+  if(textWidgets.includes(k)){pages.typeShadow='文字投影';pages.typeGlow='文字外发光'}
   return pages;
 }
 export function clockPreset(ctx,id){
-  const {v,face}=ctx;
-  v.clockFace={...defaults.clockFace,blink:face.blink};
+  const {v,face,k}=ctx,key=k==='timer'?'timerFace':'clockFace';
+  v[key]={...defaults[key],blink:face.blink,glow:face.glow,power:face.power,blur:face.blur};
   if(id!=='plain'){
-    const [color,end,angle,glow,power,blur]=clockColors[id];
-    Object.assign(v.clockFace,{gradient:true,start:color,end,angle,glow,power,blur});
+    const [start,end,angle]=clockColors[id];
+    Object.assign(v[key],{gradient:true,start,end,angle});
   }
   syncLook(ctx);
 }
+// Old clocks store a halo on the digits. Keep that rendering until the first
+// glow edit, then clear the legacy fields so only one light can be active.
+export function glowValue({kind:k,values:v,fx},type='gift',fallback=defaultTypeGlow){
+  const owner=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[type]:fx;
+  if(owner?.typeGlow)return {...owner.typeGlow};
+  const face=v[k+'Face'];
+  if(face&&(face.power||face.glow!==defaults[k+'Face'].glow||face.blur!==defaults[k+'Face'].blur)){
+    return {...defaultTypeGlow,enabled:!!face.power,color:face.glow,size:face.blur,opacity:face.power||defaultTypeGlow.opacity,spread:0};
+  }
+  return fallback&&{...fallback};
+}
+export function clearFaceGlow(face){
+  const {glow,power,blur}=defaults.clockFace;
+  return {...face,glow,power,blur};
+}
+export function setTypeGlow(ctx,value){
+  const owner=ctx.card||ctx.fx;
+  if(value)owner.typeGlow={...value};else delete owner.typeGlow;
+  if(ctx.face)Object.assign(ctx.face,clearFaceGlow(ctx.face));
+}
 const panelKeys=['fill','alpha','radius','border','borderColor','shadow','shadowColor'];
-const wordKeys=['color','subColor','font','fontName','fontSize','weight','lineHeight','letterSpacing','rowGap','align'];
+const lettering=['italic','underline','strike','overline','outline'];
+const wordKeys=[...lettering,'outlineColor','color','subColor','font','fontName','fontSize','weight','lineHeight','letterSpacing','rowGap','align'];
 function copyKeys(next,source,keys){
   for(const key of keys){
     if(Object.hasOwn(source,key))next[key]=source[key];else delete next[key];
@@ -62,7 +95,7 @@ function copyCardFields(ctx,next,keys){
   if(ctx.type==='guard'&&keys.includes('tint'))target['rank'+ctx.rank]=next['rank'+ctx.rank];
 }
 const cardSurface=['alpha','fill','tint','washed','ornament','radius','border','edge','blur','shadow','dropShadow'];
-const cardText=['nameInk','textInk','nameSize','textSize','valueInk','valueSize','font','fontName','weight','letterSpacing','rowGap'];
+const cardText=[...lettering,'bold','outlineInk','nameInk','textInk','nameSize','textSize','valueInk','valueSize','font','fontName','weight','letterSpacing','rowGap'];
 const cardDetails=['picture','pictureSide','square','showName','showBadge','showSeconds','showValue','showProgress','progressSize','iconSize'];
 // Panel presets never recolor the text, remove its outline, or touch its shadow.
 export function panelPreset(ctx,id){
@@ -95,6 +128,10 @@ export function panelPreset(ctx,id){
 }
 export function restoreSection(ctx,section){
   const {k,v,s,fx,card,ly,base}=ctx;
+  if(ctx.imagePlate&&section==='surface'){
+    copyCardFields(ctx,cardLooks.frost,['tint']);return;
+  }
+  if(ctx.imagePlate&&section==='blur'){delete fx.soften;return}
   if(section==='surface'){
     // Reset only this tab. Named panel presets can also set glass and shadow.
     const effect=card||fx,keep={...effect},legacy={...s},glass=v.blur;
@@ -115,22 +152,19 @@ export function restoreSection(ctx,section){
       if(k==='cards')delete fx.blur;
     }
     else delete fx.blur;
-  }else if(section==='typeFx'){
-    if(card)copyKeys(card,cardLooks.frost,['outline','outlineInk']);
-    else if(isCaption(k))copyKeys(v,base.values,['stroke','strokeColor']);
-    else{
-      copyKeys(s,{},['outline','outlineColor']);
-      if(k==='rolling')v.rollStroke=base.values.rollStroke;
-      if(k==='clock')v.clockFace={...defaults.clockFace,blink:v.clockFace.blink};
-    }
+  }else if(section==='typeGlow'){
+    setTypeGlow(ctx,null);
+  }else if(section==='typeFx'&&ctx.face){
+    clockPreset(ctx,'plain');
   }else if(section==='words'){
     copyKeys(s,{},wordKeys);
     if(card)copyKeys(card,cardLooks.frost,cardText);
-    if(isCaption(k))copyKeys(v,base.values,['color','font','fontName','fontSize','lineHeight','letterSpacing','bold','align']);
+    if(isCaption(k))copyKeys(v,base.values,['stroke','strokeColor','color','font','fontName','fontSize','lineHeight','letterSpacing','bold','align']);
     if(isPanel(k))copyKeys(v,base.values,['ink','accent','restColor']);
     if(ly)copyKeys(ly,defaultLyricsStyle,['color','activeColor','align','fontSize']);
-    if(k==='rolling')copyKeys(v,base.values,['rollColor','rollSize']);
+    if(k==='rolling')copyKeys(v,base.values,['rollColor','rollSize','rollStroke']);
     if(k==='chat')v.chatSize=base.values.chatSize;
+    if(ctx.face)ctx.face.blink=defaults[k+'Face'].blink;
   }else if(section==='detail'&&card)copyKeys(card,cardLooks.frost,cardDetails);
   else if(section==='dropShadow'||section==='typeShadow'){
     const text=section==='typeShadow';
@@ -152,7 +186,7 @@ function legacyShadow(ctx,key){
   const {k,s,v,ly,card}=ctx,text=key==='typeShadow';
   let size=0,opacity=100,color='#07224e',offset=.3;
   if(card){
-    size=text?card.textShadow:card.shadow;color=card.shadowInk;opacity=text?100:20;
+    size=text?card.textShadow:ctx.imagePlate?0:card.shadow;color=card.shadowInk;opacity=text?100:20;
   }else if(text){
     if(isCaption(k)){size=v.shadow;color=v.shadowColor}
     else if(ly){size=ly.shadow;opacity=52;color='#061024';offset=.24}
@@ -173,8 +207,9 @@ export function setLayerShadow(ctx,key,value){
 export function duplicateCards(ctx,scope='effects'){
   if(ctx.k!=='alerts')return;
   const fields=scope==='words'?cardText:scope==='detail'?cardDetails:
-    [...cardSurface,'outline','outlineInk','shadowInk','textShadow','typeShadow'];
-  for(const card of Object.values(ctx.v.alertStyles))copyKeys(card,structuredClone(ctx.card),fields);
+    [...(ctx.imagePlate?['tint','dropShadow']:cardSurface),'shadowInk','textShadow','typeShadow','typeGlow'];
+  const source=scope==='words'?{...ctx.card,bold:cardBodyBold(ctx.card,ctx.type)}:ctx.card;
+  for(const card of Object.values(ctx.v.alertStyles))copyKeys(card,structuredClone(source),fields);
   syncLook(ctx);
 }
 
@@ -183,11 +218,11 @@ export function hasEffects(c,id){
   if(Object.keys(c.widgetStyles[id]||{}).some(k=>!wordKeys.includes(k)))return true;
   const {v,base,ly,face,k}=beginLook(c,id);
   const diff=(a,b,keys)=>keys.some(key=>a?.[key]!==b?.[key]);
-  if(face&&diff(face,defaults.clockFace,['start','gradient','end','angle','glow','power','blur']))return true;
+  if(face&&diff(face,k==='timer'?defaults.timerFace:defaults.clockFace,['start','gradient','end','angle','glow','power','blur']))return true;
   if(ly&&diff(ly,defaultLyricsStyle,['bgColor','bgOpacity','radius','shadow']))return true;
   const cards=k==='cards'?[v.cardStyle]:Object.values(v.alertStyles||{});
-  if(cards.some(card=>diff(card,cardLooks.frost,[...cardSurface,'rank1','rank2','rank3','outline','outlineInk','textShadow','shadowInk','typeShadow'])))return true;
-  return diff(v,base.values,['opacity','radius','blur','glow','tone','thickness','rollAlpha','rollStroke','stroke','strokeColor','shadow','shadowColor',...(isArt(k)?['accent']:k==='glass'?['color']:[])]);
+  if(cards.some(card=>diff(card,cardLooks.frost,[...cardSurface,'rank1','rank2','rank3','textShadow','shadowInk','typeShadow','typeGlow'])))return true;
+  return diff(v,base.values,['opacity','radius','blur','glow','tone','thickness','rollAlpha','shadow','shadowColor',...(isArt(k)?['accent']:k==='glass'?['color']:[])]);
 }
 
 // The scene controls feed the glass surfaces in the header, player and chat.

@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize,applySettings,geometry,sceneSnapshot,instanceConfig,widgetRect,widgetBlur,createLayer,copyComponent,saveLook,useLook} from '../public/core.mjs';
-import {addScene,openStudio,removeScene,renameScene,applyTemplate,switchScene,sceneTemplate,suggestName} from '../public/scenes.mjs';
+import {addScene,openStudio,removeScene,renameScene,applyTemplate,switchScene,sceneTemplate,suggestName,customScenes,sceneForKey} from '../public/scenes.mjs';
 import {parseSceneFile,mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {appearancePatch,supportsStyle} from '../public/appearance.mjs';
 import {cleanProjection,projectionCSS,shadowSamples} from '../public/shadows.mjs';
 import {messageStyle,trialEvent,LiveEffects} from '../public/stream.mjs';
 import {speechText,voicePreferences} from '../public/speech.mjs';
 
-test('fresh projects match the two 1080p designs and offer only two built-in scenes',()=>{
+test('fresh projects match three independent 1080p layouts, without media or active timers',()=>{
   const game=openStudio();
-  assert.deepEqual(game.sceneBook.map(x=>x.id),['game','sing']);
+  assert.deepEqual(game.sceneBook.map(x=>[x.id,x.name]),[['game','游戏'],['sing','唱歌'],['chat','聊天']]);
   assert.equal(game.currentScene,'game');
   assert.ok(game.rolling&&game.alerts&&game.lyrics);
   const check=(c,id,expected)=>{
@@ -20,21 +20,80 @@ test('fresh projects match the two 1080p designs and offer only two built-in sce
   check(game,'lyrics',[1478,773,422,287]);
   check(game,'chat',[1478,20,422,472]);
   check(game,'music',[20,916,835,144]);
-  check(game,'alerts',[877,916,583,144]);
+  check(game,'alerts',[877,936,583,144]);
+  for(const id of ['music','gallery','chat','alerts','lyrics'])assert.equal(widgetBlur(game,id),21);
+  for(const style of [...Object.values(game.alertStyles),game.lyricsStyle,...Object.values(game.widgetStyles)])assert.equal(style.radius,15);
   const singing=applySettings(game,switchScene(game,'sing'));
   assert.equal(singing.showGame,false);
   assert.equal(singing.avatar,'obs');
   assert.equal(singing.layers['ranking-1'].metric,'gift');
+  assert.equal(singing.layers['ranking-1'].limit,7);
+  assert.equal(singing.layers['ranking-1'].radius,15);
+  assert.equal(widgetBlur(singing,'ranking-1'),20);
   assert.equal(singing.widgetStyles.clock.alpha,0);
   assert.equal(widgetBlur(singing,'clock'),0);
   check(singing,'avatar',[484,111,896,943]);
-  check(singing,'chat',[29,112,422,919]);
+  check(singing,'cards',[20,105,427,435]);
+  check(singing,'ranking-1',[22,571,425,459]);
+  check(singing,'lyrics',[1411,343,498,641]);
+  check(singing,'music',[1411,225,498,98]);
+  const talking=applySettings(singing,switchScene(singing,'chat'));
+  assert.deepEqual(talking.layers,{});
+  assert.equal(talking.lyrics,false);
+  check(talking,'music',[20,244,427,81]);
+  check(talking,'cards',[20,341,427,505]);
+  for(const c of [talking,singing]){
+    assert.equal(c.scene,'game');
+    assert.ok(c.cards&&!c.chat&&!c.showGame&&!c.gallery);
+    assert.deepEqual([c.cardDuration,c.cardLimit,c.cardAnchor,c.cardStyle.radius],[10,6,'tl',15]);
+    assert.equal(c.widgetStyles.clock.fontSize,55);
+    for(const id of ['cards','music','lyrics'])assert.equal(widgetBlur(c,id),20);
+  }
+  for(const c of [game,singing,talking]){
+    assert.deepEqual([...mediaRefs(c)],[]);
+    assert.equal(c.timerStart,0);
+    assert.equal(c.galleryEpoch,0);
+  }
+  assert.deepEqual(applySettings(talking,switchScene(talking,'game')),game);
   assert.deepEqual(applySettings(singing,switchScene(singing,'game')),game);
+});
+test('legacy books keep every custom scene, active settings and numeric bindings',()=>{
+  const old=openStudio();
+  old.sceneBook=old.sceneBook.filter(e=>e.id!=='chat');
+  old.sceneBook[0].name='游戏直播';old.sceneBook[1].name='唱歌直播';
+  old.widgetFX.chat.blur=9;
+  old.sceneBook[1].config.widgetFX.music.blur=31;
+  for(let i=1;i<=24;i++)old.sceneBook.push({id:'scene-'+i,name:'Saved '+i,config:sceneSnapshot({title:'Saved '+i})});
+  const before=structuredClone(old);
+  let c=openStudio(old);
+  assert.deepEqual(old,before);
+  assert.equal(customScenes(c).length,24);
+  assert.equal(c.widgetFX.chat.blur,9);
+  assert.equal(c.sceneBook[1].config.widgetFX.music.blur,31);
+  assert.deepEqual(c.sceneBook[2].config,sceneTemplate('chat'));
+  assert.deepEqual(Array.from('01239',k=>sceneForKey(c,k)),['chat','game','sing','scene-1','scene-7']);
+  assert.equal(sceneForKey(openStudio(),'3'),undefined);
+  assert.throws(()=>addScene(c,'Extra'));
+  c=applySettings(c,switchScene(c,'scene-24'));
+  assert.equal(c.title,'Saved 24');
+  for(const id of ['chat','sing','game']){
+    const next=applySettings(c,applyTemplate(c,id));
+    assert.equal(next.currentScene,'scene-24');
+    assert.equal(next.title,'Saved 24');
+    assert.deepEqual(next.sceneBook,c.sceneBook);
+    assert.deepEqual(next.widgets,sceneTemplate(id).widgets);
+    assert.deepEqual(applySettings(next,applyTemplate(next,id)),next);
+    c=next;
+  }
+  const legacyActive=structuredClone(c);
+  legacyActive.sceneBook=legacyActive.sceneBook.filter(e=>e.id!=='chat');
+  assert.deepEqual(openStudio(legacyActive),c);
 });
 test('upgrade only the legacy singing preset clock, even when the scene is inactive',()=>{
   const old=openStudio();
   delete old.sceneBookVersion;
   const sing=old.sceneBook.find(e=>e.id==='sing').config;
+  sing.widgetStyles.clock={alpha:0};
   sing.widgetFX.clock={blur:19};
   const migrated=openStudio(old);
   const current=applySettings(migrated,switchScene(migrated,'sing'));
@@ -89,7 +148,7 @@ test('custom scenes are independent, rename safely, and can be removed with fall
   assert.equal(c.title,'Original');
   assert.equal(c.currentScene,'game');
   assert.equal(c.blocked,'private');
-  assert.equal(c.sceneBook.length,2);
+  assert.equal(c.sceneBook.length,3);
 });
 test('scene import reads data only, drops nested projects, moderation settings and studio assets',()=>{
   const base=openStudio();

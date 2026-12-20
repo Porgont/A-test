@@ -317,14 +317,21 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   function add(kind,options={}){
     const c=get();
     if(Object.hasOwn(widgetTypes,kind)){
-      if(!widgetOn(c,kind)&&(kind!=='game'||c.scene==='game'))return toggle(kind);
+      if(!widgetOn(c,kind))return toggle(kind);
+      if(kind==='game'){
+        if(isHidden(c,kind))commit(layerFlagPatch(c,kind,'hidden',false));
+        return select(kind,true,true);
+      }
       const initial=kind==='title'?{title:c[scenes[c.scene].field]}:kind==='nameTag'?{streamer:c.streamer}:
         kind==='avatar'?{avatar:c.avatar,avatarFile:c.avatarFile}:kind==='gallery'?{galleryItems:c.galleryItems,imageCrops:c.imageCrops}: {};
       options={options:initial};
     }
     const {id,patch}=createLayer(c,kind,options);
     const view={...c,...patch},r=widgetRect(view,id,stage.g);
-    const occupied=Object.entries(bounds()).filter(([key])=>layerKind(c,key)===kind).map(([,b])=>b);
+    // Clocks and timers use the same automatic rectangle. Keep a new copy
+    // clear of both kinds without changing any existing layer's placement.
+    const avoid=kind==='clock'||kind==='timer'?['clock','timer']:[kind];
+    const occupied=Object.entries(bounds()).filter(([key])=>avoid.includes(layerKind(c,key))).map(([,b])=>b);
     if(occupied.length){
       const placed=placeNear(view,id,stage.g,r,occupied);
       if(placed.x!==r.x||placed.y!==r.y)patch.widgets[id]=widgetValue(placed,stage.g,layerDepth(view,id));
@@ -458,9 +465,10 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const xs=[...rulers.values('x'),0,g.w/2,g.w],ys=[...rulers.values('y'),0,g.h/2,g.h];
     const add=r=>{xs.push(r.x,r.x+r.w,r.x+r.w/2);ys.push(r.y,r.y+r.h,r.y+r.h/2)};
     const batch=multi&&marked.has(id)&&edge==='move'?movingBoxes():null;
-    if(layerKind(get(),id)!=='game'&&!batch?.game)add(get().scene==='game'&&get().showGame&&!isHidden(get(),'game')?g.game:g.space);
+    if(layerKind(get(),id)!=='game'&&!batch?.game)add(get().showGame&&!isHidden(get(),'game')?g.game:g.space);
     for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el&&!batch?.[other.dataset.widget]&&!isHidden(get(),other.dataset.widget))add(rotatedBox(read(other),poseAt(get(),other.dataset.widget).turn));
     const copy=!!(e.altKey&&edge==='move'&&!transform.active);
+    if(copy&&(id==='game'||batch?.game))return report(Error('每个布局只能放一个透明画布。'));
     drag={id,el,pose,edge,base,batch,px:e.clientX,py:e.clientY,pointer:e.pointerId,k:s.k,xs,ys,copy,ghosts:[]};
     if(edge==='turn'){
       const p=anchorOf(base,pose);

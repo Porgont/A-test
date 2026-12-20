@@ -29,3 +29,7 @@ Bottom-left: nostalgic seaside railway crossing at sunset, luminous peach and pi
 Bottom-right: a gorgeous starry indigo night sky above a bay, shooting stars, a small glowing crescent moon on the right and a lighthouse beam over tiny coastal town lights, cobalt and purple colors.
 No typography, no graphics, no text anywhere, no characters or people, no border or panels overlapping. Exactly 4 separate landscape scenes.
 ```
+
+## 卡片底板
+
+「冰川信笺」「樱花邮票」「薄荷汽水」「星轨」均为本项目绘制的内置矢量底板，随网页与本地版提供，可免费用于直播画面和录播。用户上传的底板独立保存，导出含素材的备份前请检查分享范围。
