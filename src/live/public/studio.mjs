@@ -249,7 +249,7 @@ function paint(render=false){
   $('#stage').classList.toggle('checker',!demo);
   $('#preview').classList.toggle('vertical-output',g.w/g.h<1.28);
   $('#demo').checked=demo;
-  $('#demo').title=demo?'仅在控制台叠加示例画面与空闲时的示例数据，关闭可看正式输出':'正在查看与 OBS/B站直播姬 一致的画面，棋盘格表示透明';
+  $('#demo').title=demo?'开启后演示示例画面和消息。空卡片仅用于定位，不会出现在直播中':'棋盘格表示透明。空卡片只在控制台显示，点新窗口图标查看实际输出';
   if(voice.reader.blocked!==c.blocked)voice.reader.filter(c.blocked);
   stage.set(c,demo);output?.set(c,false);
   // The upload shortcut belongs only to the editor's example view.

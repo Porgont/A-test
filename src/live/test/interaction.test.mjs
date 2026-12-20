@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {normalize,applySettings,copyLayout,liveRect,geometry,layerStack,outputLink,outputParts,scenes,cardLooks,cleanCard,cleanLyricsStyle,cleanWidgetStyle,widgetLooks,widgetFontFamily,lyricLines,lyricIndexAt,parseLrc,widgetBlur} from '../public/core.mjs';
 import {mediaRefs} from '../public/files.mjs';
 import {reserveLane,LiveEffects,cardPalette} from '../public/stream.mjs';
+import {emptyCard} from '../public/cardstyle.mjs';
 import {publicMessage,fromEvent,messageForScreen,Bili} from '../lib/bili.mjs';
 const face='https://i0.hdslb.com/bfs/face/aa.jpg';
 
@@ -198,4 +199,30 @@ test('per-widget typography, surface styles and presets are sanitized, sparse an
   assert.equal(applySettings(away,copyLayout(away,'game')).widgetStyles.clock.fontSize,44);
   const bad=cleanWidgetStyle({font:'bad',fontName:'a";<script>',weight:123,fontSize:999,lineHeight:9,letterSpacing:80,rowGap:100,alpha:-50,radius:200,border:99,fill:'url(x)',color:'#abc',outline:50,textShadow:99});
   assert.deepEqual(bad,{fontName:'ascript',fontSize:120,lineHeight:2.4,letterSpacing:24,rowGap:32,radius:48,border:8,outline:8,textShadow:24});
+});
+
+test('empty cards identify the layer without creating messages or changing saved scenes',()=>{
+  const c=normalize({alerts:true,cards:true,cardStyle:{radius:9,tint:'#9147ff',pictureSide:'right'},
+    alertStyles:{gift:{radius:26}},layerState:{alerts:{name:'礼物 <A> & B'}}});
+  const before=structuredClone(c),chat=emptyCard(c,'cards'),alert=emptyCard(c,'alerts');
+  assert.match(chat,/弹幕卡片/);assert.match(chat,/--slot-radius:9em/);assert.match(chat,/#9147ff/);
+  assert.match(chat,/order:1/);assert.match(alert,/--slot-radius:26em/);
+  assert.match(alert,/礼物 &lt;A&gt; &amp; B/);
+  for(const guide of [alert,chat]){
+    assert.match(guide,/仅预览/);
+    assert.doesNotMatch(guide,/event-card|data-event|data-sample|data-id|ev-progress|<img/);
+  }
+  assert.deepEqual(c,before);
+});
+test('independent placeholders follow enabled alert types, copies and language',()=>{
+  const c=normalize({language:'en',alerts:true,cards:true,layers:{
+    'alerts-2':{kind:'alerts',options:{alertStyles:{follow:{radius:7}},alertOptions:{gift:{on:false},guard:{on:false},sc:{on:false}}}},
+    'cards-2':{kind:'cards',options:{cardStyle:{radius:0}}}
+  }});
+  const second=emptyCard(c,'alerts-2');
+  assert.match(second,/Alerts 2/);assert.match(second,/Preview only/);assert.match(second,/compact/);assert.match(second,/--slot-radius:7em/);
+  assert.doesNotMatch(emptyCard(c,'alerts'),/compact/);
+  assert.match(emptyCard(c,'cards-2'),/Chat cards 2/);assert.match(emptyCard(c,'cards-2'),/--slot-radius:0em/);
+  for(const option of Object.values(c.alertOptions))option.on=false;
+  assert.match(emptyCard(c,'alerts'),/Alerts/);
 });

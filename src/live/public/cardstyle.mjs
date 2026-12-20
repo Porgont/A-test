@@ -1,11 +1,28 @@
 // Card-specific fields share the same draft, preview and Apply button as the
 // other effects. The selected alert kind and guard rank are editor state only.
-import {eventNames} from './core.mjs';
+import {esc,eventNames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
 import {trialEvent,createEventCard,cardPalette} from './stream.mjs';
 import {icon} from './icons.mjs';
 
 const segments=(rows,selected,key)=>`<div class="segments inner-tabs ev-${key}">${Object.entries(rows).map(([id,label])=>
   `<button type="button" data-${key}="${id}" aria-pressed="${id===String(selected)}">${label}</button>`).join('')}</div>`;
+// Only the layout editor calls this. A placeholder never becomes a chat row
+// or participates in the alert queue, its sounds, or expiry timers.
+export function emptyCard(c,id){
+  const kind=layerKind(c,id),chat=kind==='cards',view=instanceConfig(c,id),en=c.language==='en';
+  const type=chat?'message':Object.keys(eventNames).find(k=>view.alertOptions[k].on)||'gift';
+  const style=chat?view.cardStyle:view.alertStyles[type];
+  const label=en?(chat?'Chat cards':'Alerts'):widgetTypes[kind].label;
+  const name=c.layerState?.[id]?.name||(c.layers[id]?label+' '+id.split('-')[1]:label);
+  const tip=en?'Editor only. Hidden when a card appears.':'空卡片只在控制台显示，有消息时自动隐藏';
+  return `<div class="empty-card${type==='follow'?' compact':''}" title="${tip}"
+    style="--slot-radius:${style.radius}em;--slot-tint:${style.tint||'var(--a)'}">
+    <span class="slot-icon"${style.pictureSide==='right'?' style="order:1"':''}>${icon(widgetTypes[kind].icon)}</span>
+    <span class="slot-body"><b dir="auto">${esc(name)}</b><i></i></span>
+    <span class="slot-note">${icon('eye')}${en?'Preview only':'仅预览'}</span>
+  </div>`;
+}
+
 export function cardExample(type,rank,night){
   const message=type==='message';
   return `<div class="ev-view">

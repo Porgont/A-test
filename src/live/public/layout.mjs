@@ -8,6 +8,7 @@ import {poseAt,rotatedBox,resizeTurned,wrapAngle,anchorOf,copyAt} from './precis
 import {makeRulers} from './rulers.mjs';
 import {transformPanel} from './transform.mjs';
 import {installTypeInspector} from './typography.mjs';
+import {emptyCard} from './cardstyle.mjs';
 
 const $=q=>document.querySelector(q);
 const posStyle=r=>`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
@@ -160,6 +161,14 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       if(!editing||layerKind(c,id)!=='avatar'||isHidden(c,id)||current(id)||instanceConfig(c,id).avatar!=='obs')continue;
       const r=widgetRect(c,id,stage.g)||stage.g.avatar;
       stage.el.insertAdjacentHTML('beforeend',`<div class="obs-outline" data-widget="${id}" style="${posStyle(r)};z-index:${layerDepth(c,id)}">外部形象</div>`);
+    }
+    // Keep the card's scale and anchor, but leave the live list truly empty.
+    // CSS tracks the first arrival and the last removal, even on timer expiry.
+    for(const list of stage.el.querySelectorAll(':is(.event-stack,.message-stack) > .event-cards:only-child')){
+      const slot=list.cloneNode(false);
+      slot.className='card-slot';
+      slot.innerHTML=emptyCard(c,list.parentElement.dataset.widget);
+      list.after(slot);
     }
     for(const el of stage.el.querySelectorAll('[data-widget]'))el.classList.toggle('layer-locked',isLocked(c,el.dataset.widget));
     const item=selected&&current(selected);
