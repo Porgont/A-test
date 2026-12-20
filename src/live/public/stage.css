@@ -25,8 +25,8 @@ body.obs .stage-host{position:fixed;inset:0}
  border:2em solid color-mix(in srgb,white 74%,transparent);box-shadow:0 5em 20em #244f9422;backdrop-filter:blur(var(--blur)) saturate(128%)}
 .live-stage.night .glass-stage{border-color:#bcd8ff66}
 .live-stage .diamond{display:block;position:absolute;background:currentColor;width:34em;height:34em;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
-.live-stage .view-port{box-shadow:0 0 0 5em #ffffffef,0 0 0 7em color-mix(in srgb,var(--b) 80%,white),0 8em 22em #104a9928}
-.live-stage.night .view-port{box-shadow:0 0 0 4em var(--b),0 0 0 7em #13255d}
+.live-stage .view-port{box-shadow:0 0 0 5em #ffffffef,0 0 0 7em color-mix(in srgb,var(--b) 80%,white),var(--game-shadow,0 8em 22em #104a9928)}
+.live-stage.night .view-port{box-shadow:0 0 0 4em var(--b),0 0 0 7em #13255d,var(--game-shadow,0 0 transparent)}
 .live-stage .frame-corner{position:absolute;display:block;color:var(--a);width:57em;height:57em;border-left:5em solid;border-top:5em solid}
 .live-stage .frame-corner .diamond{background:white;left:-20em;top:-20em;width:36em;height:36em}
 .live-stage .frame-corner .diamond:after{content:"";position:absolute;inset:7em;background:var(--a);clip-path:inherit}
@@ -129,7 +129,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .actor .a4{right:1%;top:19%;transform:scale(.58);background:var(--m)}
 .live-stage .avatar-photo{position:absolute;z-index:1;transform-origin:50% 20%;transform:translateX(-50%) scale(var(--z)) scaleX(var(--mirror))}
 .live-stage .avatar-photo img{display:block;width:100%;height:auto;position:relative}
-.live-stage .hero-face img{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) drop-shadow(0 7em 10em #31569b35)}
+.live-stage .hero-face img{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) var(--portrait-shadow,drop-shadow(0 7em 10em #31569b35))}
 .live-stage .custom-face img{height:100%;object-fit:contain;object-position:center bottom}
 .live-stage .actor-name{width:100%;position:absolute;z-index:3;display:flex;justify-content:center;bottom:3.5%;white-space:nowrap;
  font-size:calc(var(--aq) * var(--u))}
@@ -238,7 +238,7 @@ body.obs .stage-host{position:fixed;inset:0}
 /* Keep layout and crop geometry on the original element while a filtered image is shown. */
 .raster-ready{visibility:hidden}
 .art-raster{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto}
-.live-stage .hero-face .art-raster{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) drop-shadow(0 7em 10em #31569b35)}
+.live-stage .hero-face .art-raster{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) var(--portrait-shadow,drop-shadow(0 7em 10em #31569b35))}
 /* Free layers. Absolute positioning does not change automatic game geometry. */
 .live-stage .user-layer{display:flex;align-items:center;overflow:hidden;isolation:isolate}
 .live-stage .user-layer.layer-glass{isolation:auto}
@@ -382,3 +382,21 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .rank-item strong{font-size:21em;font-weight:750;white-space:nowrap;color:var(--ex-accent)}
 .live-stage .rank-item small{font-size:.77em}
 .live-stage .rank-empty{text-align:center;font-size:18em;opacity:.72;padding:.7em 0}
+
+/* The cover and groove highlights turn together. Preserve the crop transform
+   on the image and pause playback in place when the player is paused. */
+.live-stage .album-art.spinning-cover{
+  border-radius:50%;isolation:isolate;container-type:size;
+  background:repeating-radial-gradient(circle,#0e173533 0 2.6%,#ffffff21 2.9% 3.3%),
+    conic-gradient(from 32deg,#0b1124,#465c7a 14%,#13182d 22%,#060b17 46%,#61748c 62%,#121831 72%,#0b1124);
+  box-shadow:0 3em 12em #132b5740,inset 0 0 0 2em #17213699;
+  animation:disc-turn var(--period,12s) linear infinite paused;
+}
+.live-stage .song-playing .spinning-cover{animation-play-state:running}
+.live-stage .spinning-cover>:is(.vinyl,.cover,.silk,.atlas,img[data-artwork],canvas){
+  inset:17%;border-radius:50%;width:66%;height:66%;box-shadow:0 0 0 1.5em #ffffff6e
+}
+.live-stage .spinning-cover .vinyl:before{display:none}
+.live-stage .spinning-cover:after{content:"";position:absolute;left:46.5%;top:46.5%;height:7%;width:7%;background:#131828;border-radius:50%;box-shadow:0 0 0 1.5em #ffffff84}
+@media(prefers-reduced-motion:reduce){.live-stage .album-art.spinning-cover{animation:none}}
+.live-stage :is(.layer-text,.layer-countdown)[style*="--word-shadow"]>span{text-shadow:var(--word-shadow)!important}

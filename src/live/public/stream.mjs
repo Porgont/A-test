@@ -1,4 +1,5 @@
-import {esc,clamp,chatProfile,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {instanceConfig,esc,clamp,chatProfile,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {projectionCSS} from './shadows.mjs';
 import {icon} from './icons.mjs';
 
 // Every line travels at the same velocity. Only open the lane after the tail
@@ -11,6 +12,7 @@ export function reserveLane(ready,now,width,speed,gap){
   return {lane,delay:at-now};
 }
 const trialRows={
+  message:{user:'微风邮局',text:'晚上好！今天唱哪首歌？'},
   gift:{user:'云层小岛',gift:'小花花',count:3,text:'送出 小花花 × 3'},
   guard:{user:'薄荷汽水',profile:{guard:3},text:'开通了舰长'},
   sc:{user:'春日来信',price:30,text:'今天的直播也很开心，期待下一次见面！'},
@@ -19,17 +21,24 @@ const trialRows={
 function pictureFor(p){
   return `<img alt="" referrerpolicy="no-referrer" decoding="async" src="${esc(p.face)}">`;
 }
-export function trialEvent(type,rank=3){
-  const data={type,...trialRows[type]};
+const trialRowsEN={
+  message:{user:'Breezy Mail',text:'Evening! What are you singing today?'},
+  gift:{user:'Cloud Island',gift:'Flower',count:3,text:'sent a flower × 3'},
+  guard:{user:'Mint Soda',profile:{guard:3},text:'became a Captain'},
+  sc:{user:'Spring Letter',price:30,text:'Love the stream. See you next time!'},
+  follow:{user:'Little Fish',text:'followed the stream'}
+};
+export function trialEvent(type,rank=3,language='zh'){
+  const en=language==='en',data={type,...(en?trialRowsEN:trialRows)[type]};
   if(type==='guard'){
-    data.profile={guard:rank};data.text='开通了'+['','总督','提督','舰长'][rank];
+    data.profile={guard:rank};data.text=en?'became '+['','a Governor','an Admiral','a Captain'][rank]:'开通了'+['','总督','提督','舰长'][rank];
   }
   return data;
 }
 export function cardPalette(c,type,rank=3){
   const s=c.alertStyles[type],skin=skins[c.skin];
   const tint=(type==='guard'&&s['rank'+rank])||s.tint||
-    {gift:'#186ace',guard:['','#b67108','#8247d0','#1472d3'][rank],sc:'#c74567',follow:'#d45184'}[type];
+    {message:'#3977df',gift:'#186ace',guard:['','#b67108','#8247d0','#1472d3'][rank],sc:'#c74567',follow:'#d45184'}[type];
   const highlight=c.skin==='night'&&!s.fill?'color-mix(in srgb,'+tint+',white 58%)':tint;
   return {tint,fill:s.fill||skin.paper,edge:s.edge||'#ffffff',nameInk:s.nameInk||skin.ink,
     textInk:s.textInk||(type==='guard'?highlight:skin.ink),valueInk:s.valueInk||highlight};
@@ -40,7 +49,11 @@ export function styleEventCard(el,c){
   const bg=`color-mix(in srgb,${p.fill} ${s.alpha}%,transparent)`;
   const tint=`color-mix(in srgb,${p.tint} 16%,${p.fill})`;
   const wash=`color-mix(in srgb,${tint} ${s.alpha}%,transparent)`;
-  const blur=s.blur>=0?s.blur:widgetBlur(c,'alerts');
+  const effect=c.cardEffects?.[type]||c.widgetFX?.alerts;
+  // Mixed chat cards may inherit their effects from another alert layer.
+  const sharedBlur=c.cardEffects?(effect?.blur??11):widgetBlur(c,'alerts');
+  const blur=s.blur>=0?s.blur:sharedBlur;
+  if(c.cardEffects)el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':'none';
   const family=s.font==='local'&&s.fontName?`"${s.fontName}",${cardFonts.system[1]}`:cardFonts[s.font][1];
   const mark=el.querySelector('strong')?.textContent||'';
   const valueSize=Math.min(s.valueSize,Math.floor(260/Math.max(1,mark.length)));
@@ -57,6 +70,8 @@ export function styleEventCard(el,c){
     background:s.washed?`linear-gradient(113deg,${wash},${bg} 64%,${wash})`:bg,
     backdropFilter:blur?'blur('+blur+'em)':'none',webkitBackdropFilter:blur?'blur('+blur+'em)':'none',
     boxShadow:s.shadow?`0 ${s.shadow/3}em ${s.shadow}em ${s.shadowInk}33`:'none'});
+  if(effect?.dropShadow)el.style.boxShadow=projectionCSS(effect.dropShadow,c.cardUnit||1);
+  if(effect?.typeShadow)el.style.setProperty('--ev-shade',projectionCSS(effect.typeShadow,c.cardUnit||1,true));
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
@@ -68,13 +83,13 @@ export function createEventCard(c,row,manual=false,count=row.count||1){
   el.className=`event-card ev-${type}${type==='guard'?' rank-'+(p.guard||3):''}`;
   el.dataset.event=type;el.dataset.rank=p.guard||3;
   if(row.id)el.dataset.id=row.id;
-  const glyph={gift:'gift',guard:'crown',sc:'chat',follow:'heart'}[type];
+  const glyph={message:'chat',gift:'gift',guard:'crown',sc:'chat',follow:'heart'}[type];
   const face=c.showUser&&c.showFaces&&p.face&&c.alertStyles[type].picture==='auto'?pictureFor(p):'';
-  const who=c.showUser?row.user:'观众';
-  const info=type==='gift'?'送出 '+row.gift:row.text;
+  const en=c.language==='en',who=c.showUser?row.user:en?'Viewer':'观众';
+  const info=type==='gift'?(en?'Sent ':'送出 ')+row.gift:row.text;
   const mark=type==='gift'?'× '+count:type==='sc'&&row.price?'¥'+row.price:'';
   el.innerHTML=`<div class="ev-icon">${icon(glyph)}${face}</div>
-    <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${manual?'<small>预览</small>':''}${type==='sc'?'<small class="ev-badge">醒目留言</small>':''}</div>
+    <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
     <div class="ev-caption"><span>${esc(info)}</span></div></div>
     ${mark?`<strong>${esc(mark)}</strong>`:''}${type==='sc'?'<i class="ev-seconds"></i>':''}
     <div class="ev-progress"></div>`;
@@ -110,13 +125,13 @@ export class LiveEffects {
   mount(root,c,g,visible){
     const roll=visible('rolling')&&root.querySelector('.roll-region');
     const stack=visible('alerts')&&root.querySelector('.event-stack');
-    const shared=[c.scene,c.blocked,c.showUser,c.showFaces,c.showMedals,c.showTitles,g.u];
+    const shared=[c.language,c.scene,c.blocked,c.showUser,c.showFaces,c.showMedals,c.showTitles,g.u];
     const rk=roll&&JSON.stringify([...shared,roll.clientWidth,roll.clientHeight,c.rollSpeed,c.rollSize,c.rollStroke,
       c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollMedals,c.rollGifts]);
     const ak=stack&&JSON.stringify([...shared,c.alertOptions]);
     if(this.rk!==rk||!roll)this.clearRoll();
     if(this.ak!==ak||!stack)this.clearAlerts();
-    this.rk=rk;this.ak=ak;this.c=c;this.g=g;
+    this.rk=rk;this.ak=ak;this.c={...c,cardUnit:g.u};this.g=g;
     if(roll){
       this.track??=document.createElement('div');this.track.className='roll-track';roll.prepend(this.track);
       const font=Math.min(g.u*c.rollSize,roll.clientHeight/1.34);
@@ -139,7 +154,7 @@ export class LiveEffects {
         alignItems:c.alertAnchor.endsWith('r')?'flex-end':'flex-start'});
       this.maxCards=clamp(Math.floor((stack.clientHeight/scale+c.alertGap)/(98+c.alertGap)),1,c.alertLimit);
       this.trim();
-      for(const el of this.cards.children)styleEventCard(el,c);
+      for(const el of this.cards.children)styleEventCard(el,this.c);
     }
   }
   clearRoll(){
@@ -147,7 +162,7 @@ export class LiveEffects {
   }
   clearAlerts(){
     if(this.cards)for(const el of [...this.cards.children])dropCard(el);
-    this.cards=null;
+    this.cards=null;this.nextTrial=0;this.trialIndex=0;
   }
   destroy(){
     this.clearRoll();this.clearAlerts();this.ctx?.close().catch(()=>{});
@@ -171,7 +186,26 @@ export class LiveEffects {
       if(!interaction||this.c?.rollGifts)this.fly(row);
     }
   }
+  sampleAlert(example){
+    if(!this.cards)return;
+    const items=[...this.cards.children];
+    if(!example){
+      for(const el of items)if(el.hasAttribute('data-sample'))dropCard(el);
+      this.nextTrial=0;return;
+    }
+    if(items.some(e=>!e.hasAttribute('data-sample'))||performance.now()<this.nextTrial)return;
+    const types=['gift','guard','sc','follow'].filter(type=>this.c.alertOptions[type].on);
+    if(!types.length)return;
+    const n=this.trialIndex||0,count=items.length?1:this.maxCards;
+    for(let i=0;i<count;i++){
+      const type=types[(n+i)%types.length];
+      this.alert(trialEvent(type,3,this.c.language),false,true);
+    }
+    this.trialIndex=n+count;
+    this.nextTrial=performance.now()+Math.min(3750,Math.min(...types.map(type=>this.c.alertOptions[type].seconds))*850);
+  }
   idle(example,examples){
+    this.sampleAlert(example);
     if(!this.track)return;
     if(!example){
       if(this.demoAt){
@@ -198,7 +232,8 @@ export class LiveEffects {
     const face=c.showUser&&c.showFaces&&c.rollFaces&&p.face?pictureFor(p):'';
     const badge=c.showUser&&c.showMedals&&c.rollMedals&&p.medal?`<i>${esc(p.medal)}${p.level?' '+p.level:''}</i>`:'';
     const name=c.showUser&&c.rollNames?`<b>${esc(row.user)} · </b>`:'';
-    if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color=row.color;
+    if(c.widgetStyles?.rolling?.color)el.style.color=c.widgetStyles.rolling.color;
+    else if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color=row.color;
     el.innerHTML=face+badge+name+`<span>${esc(row.text)}</span>`;
     const img=el.querySelector('img');if(img)img.onerror=()=>img.remove();
     track.append(el);
@@ -213,7 +248,7 @@ export class LiveEffects {
   }
   preview(type,rank=3){
     if(!this.cards||!Object.hasOwn(trialRows,type))return;
-    this.alert(trialEvent(type,rank),true);
+    this.alert(trialEvent(type,rank,this.c.language),true);
   }
   trim(){
     const cards=this.cards;
@@ -222,9 +257,10 @@ export class LiveEffects {
       dropCard(oldest);
     }
   }
-  alert(row,manual=false){
+  alert(row,manual=false,sample=false){
     const {cards,c}=this,type=row.type;
     if(!cards||!c.alertOptions[type]?.on)return;
+    if(!sample)for(const node of cards.querySelectorAll('[data-sample]'))dropCard(node);
     const opts=c.alertOptions[type],now=performance.now();
     const {profile:p={}}=chatProfile(row.profile);
     const key=type==='gift'&&!/[*＊]|^观众$|匿名|神秘人/.test(row.user)?
@@ -233,6 +269,7 @@ export class LiveEffects {
     const count=(row.count||1)+(old?.count||0);
     if(old)dropCard(old);
     const el=createEventCard(c,row,manual,count);
+    if(sample)el.dataset.sample='';
     el.combo=key;el.count=count;el.received=now;
     if(type==='sc'){
       const last=cards.querySelector('.ev-sc');if(last)dropCard(last);
@@ -261,6 +298,79 @@ export class LiveEffects {
       el.timer=setTimeout(expire,seconds?Math.min(left,1000):left);
     };
     expire();
-    eventChime(this.soundOwner||this,opts.sound,c.alertVolume,manual);
+    if(!sample)eventChime(this.soundOwner||this,opts.sound,c.alertVolume,manual);
+  }
+}
+// Cards are a persistent view of chat history, separate from notification sounds,
+// gift combo tracking and SC pinning. A style link only reads appearance.
+export function messageStyle(c){
+  const source=c.cardSource!=='alerts'&&c.layers?.[c.cardSource]?.kind==='alerts'?instanceConfig(c,c.cardSource):c;
+  const alertStyles={message:c.cardStyle};
+  for(const key of Object.keys(eventNames))alertStyles[key]=c.cardInteractions==='alerts'?source.alertStyles[key]:c.cardStyle;
+  const cardEffects={message:c.widgetFX?.cards||{}};
+  for(const key of Object.keys(eventNames))cardEffects[key]=c.cardInteractions==='alerts'?source.widgetFX?.alerts||{}:cardEffects.message;
+  return {...c,alertStyles,cardEffects,widgetFX:{...c.widgetFX,alerts:c.widgetFX?.cards}};
+}
+const includeEvent={gift:'cardGift',sc:'cardSc',guard:'cardGuard',follow:'cardFollow'};
+export class CardFeed{
+  mount(node,c,g){
+    this.node=node;if(!node)return;
+    this.c={...messageStyle(c),cardUnit:g.u};
+    this.list=document.createElement('div');this.list.className='event-cards';node.append(this.list);
+    const scale=Math.min(node.clientWidth/540,node.clientHeight/98);
+    Object.assign(this.list.style,{fontSize:scale+'px',gap:c.cardGap+'em',
+      justifyContent:c.cardAnchor[0]==='b'?'flex-end':'flex-start',alignItems:c.cardAnchor[1]==='r'?'flex-end':'flex-start'});
+    this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(98+c.cardGap)),1,c.cardLimit);
+    this.key='';
+  }
+  draw(rows,now,example,examples){
+    if(!this.node)return;
+    const c=this.c,ms=c.cardDuration*1000;
+    const items=rows.filter(r=>r.id&&(!ms||!r.ts||now-r.ts<ms)&&
+      (!Object.hasOwn(eventNames,r.type)||(c.cardInteractions!=='off'&&c[includeEvent[r.type]]))).slice(-this.limit);
+    if(example&&!items.length){
+      const offset=Math.floor(now/4200);
+      const kinds=Object.keys(eventNames).filter(type=>c.cardInteractions!=='off'&&c[includeEvent[type]]);
+      for(let i=offset-this.limit+1;i<=offset;i++){
+        const [user,text,,profile]=examples[i%examples.length];
+        const event=kinds.length&&i%3===0?trialEvent(kinds[Math.floor(i/3)%kinds.length],3,c.language):null;
+        items.push({id:'sample-'+i,sample:true,ts:now,...(event||{user,text,profile})});
+      }
+    }
+    const key=JSON.stringify(items.map(r=>r.id));
+    if(this.key===key)return;
+    this.key=key;
+    const current=new Map([...this.list.children].map(node=>[node.dataset.id,node]));
+    const keep=new Set(items.map(r=>String(r.id)));
+    for(const [id,node] of current)if(!keep.has(id))node.remove();
+    const minimal=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for(const row of items){
+      if(current.has(String(row.id)))continue;
+      const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
+      const el=createEventCard(c,{...row,type});
+      if(row.sample)el.dataset.sample='';
+      this.list.append(el);
+      if(!minimal&&c.cardMotion!=='none'){
+        const transform=c.cardMotion==='pop'?'scale(.88)':c.cardMotion==='slide'?'translateY(20%)':'none';
+        el.animate([{transform,opacity:0},{transform:'none',opacity:1}],{duration:270,easing:'cubic-bezier(.2,.85,.27,1)'});
+      }
+      const left=ms?clamp(ms-(now-(row.ts||now)),0,ms):0;
+      const bar=el.querySelector('.ev-progress'),seconds=el.querySelector('.ev-seconds');
+      if(ms&&left>0){
+        bar.animate([{transform:`scaleX(${left/ms})`},{transform:'scaleX(0)'}],{duration:left,fill:'forwards'});
+        if(seconds)seconds.dataset.expires=now+left;
+      }else{bar.hidden=true;if(seconds)seconds.hidden=true}
+      const caption=el.querySelector('.ev-caption'),span=caption.firstElementChild;
+      const over=span.offsetWidth-caption.clientWidth;
+      if(!minimal&&over>0)span.animate([{transform:'none'},{transform:`translateX(-${over}px)`}],
+        {duration:ms?Math.max(350,left*.76):Math.max(3500,over*26),delay:ms?left*.1:750,iterations:ms?1:Infinity,direction:'alternate',fill:'both'});
+    }
+  }
+  tick(now){
+    if(!this.node)return;
+    for(const el of this.list.querySelectorAll('[data-expires]')){
+      const s=Math.max(0,Math.ceil((+el.dataset.expires-now)/1000))+'s';
+      if(el.textContent!==s)el.textContent=s;
+    }
   }
 }

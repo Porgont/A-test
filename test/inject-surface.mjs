@@ -65,6 +65,12 @@ function block(html, token, value, markup = false) {
   return html.slice(0,start) + content + html.slice(end + close.length);
 }
 
+const english=JSON.parse(source("english.json"));
+export function localization(page){
+  const lexicon=JSON.stringify({...english.shared,...english[page]}).replaceAll("<","\\u003c");
+  return ["globalThis.caEnglish="+lexicon+";",source("phrases.js"),source("live/public/language.js")].join("\n");
+}
+
 export function withSurface(raw, page) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   let html = raw.replace(/\r\n/g,"\n");
@@ -133,7 +139,7 @@ export function withSurface(raw, page) {
   if(keyboard)sheet.push("math-keyboard.css");
   if(page==="plane")sheet.push("plane-curves.css");
   html = block(html, "SITE_STYLE", [...sheet,"navigation.css","reorder.css"].map(source).concat(displayStyle,legalStyle,updatesStyle).join("\n"));
-  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js"),displayScript,legalScript,updatesScript];
+  const scripts=[source("site.js"),source("catalog.js"),source("reorder.js"),displayScript,legalScript,updatesScript,localization(page)];
   if(keyboard)scripts.push(source("math-keyboard.js").replace("__MATH_SYMBOLS__",()=>source("math-symbols.js")));
   html=block(html,"SITE_MOTION",scripts.join("\n"));
   return html.replace(/\r\n?/g,"\n").replace(/\n/g,eol);

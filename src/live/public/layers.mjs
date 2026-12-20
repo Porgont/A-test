@@ -25,7 +25,7 @@ export function layerInfo(c,id){
   return v.lock?'等比缩放':'自由缩放';
 }
 const sections=[
-  ['直播互动',['chat','rolling','alerts','ranking']],
+  ['直播互动',['chat','cards','rolling','alerts','ranking']],
   ['图片与视频',['image','gif','video','gallery','avatar','game']],
   ['音乐',['music','lyrics','spectrum','vinyl']],
   ['时间',['clock','countdown','pomodoro']],
@@ -42,7 +42,7 @@ export function filterLibrary(value){
   for(const group of lib.querySelectorAll('details')){
     let has=false;
     for(const item of group.querySelectorAll('.lib-option')){
-      item.hidden=!item.dataset.terms.includes(term);
+      item.hidden=!(item.dataset.terms+' '+item.textContent.toLowerCase()).includes(term);
       if(!item.hidden){has=true;matches++}
     }
     if(term&&group.dataset.open===undefined)group.dataset.open=String(group.open);
@@ -86,7 +86,7 @@ function groupPanel(c){
       <button class="btn linklike" type="button" data-act="groupShelf">${icon('layers',16)}组合预设 · ${c.groupPresets.length}</button>
     </div>
     ${c.groups.map(g=>`<div class="group-tag">
-      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}">${icon('group',15)}<span>${esc(g.name)}</span><small>${g.items.length} 层</small></button>
+      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}">${icon('group',15)}<span translate="no">${esc(g.name)}</span><small>${g.items.length} 层</small></button>
       <button class="btn tool" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名组" aria-label="重命名组">${icon('pen',15)}</button>
       <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
     </div>`).join('')}
@@ -113,7 +113,7 @@ export function layerRows(c){
       <button type="button" class="mark-part" data-act="markLayer" data-item="${id}" aria-label="多选${name}" aria-pressed="false">${icon('check',14)}</button>
       <button type="button" class="choose-part" data-act="pickWidget" data-item="${id}" aria-label="选择${name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${locked?'已锁定位置和顺序':name+' · 长按拖动调整顺序'}">
         <span class="sort-grip">${grip}</span><span class="layer-icon">${preview}</span>
-        <span class="part-caption"><b>${name}</b><small>${esc(hint)}</small></span>
+        <span class="part-caption"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${name}</b><small ${v?.kind==='text'?'translate="no"':''}>${esc(hint)}</small></span>
       </button>
       ${action('hideWidget',hidden?'eyeOff':'eye',hidden?'显示':'隐藏','aria-pressed="'+hidden+'"')}
       ${action('lockWidget',locked?'lock':'unlock',locked?'解锁':'锁定','aria-pressed="'+locked+'"')}
@@ -135,7 +135,9 @@ export function layerRows(c){
       <label class="library-search">${icon('search',17)}<input type="search" id="searchLayers" maxlength="48" value="${esc(query)}" placeholder="搜索组件，如 音乐、GIF" aria-label="搜索组件"></label>
       <div class="library-items">${libraryItems(c,active)}</div>
       <p class="note no-matches" hidden>没有匹配的组件，请试试其他关键词。</p>
-    </div>`;
+    </div>
+    <button type="button" class="btn secondary full global-look" data-act="globalLook">${icon('adjust',18)}全局设置</button>
+    <p class="note">勾选多个图层，统一修改颜色、圆角、模糊和投影。</p>`;
 }
 function color(prop,label,v){
   return `<label class="layer-color">${label}<input type="color" data-layer-prop="${prop}" value="${v[prop]}" aria-label="${label}"></label>`;
@@ -266,7 +268,22 @@ function extraInspector(v,id){
   return '';
 }
 
+function cardControls(c){
+  const pick=(k,label,choices)=>`<label class="ws-select"><span>${label}</span><div class="select-box"><select data-setting="${k}">${choices.map(([value,name])=>`<option value="${value}" ${value===c[k]?'selected':''}>${esc(name)}</option>`).join('')}</select>${icon('v',14)}</div></label>`;
+  const alerts=['alerts',...Object.keys(c.layers).filter(id=>c.layers[id].kind==='alerts')];
+  const flags={cardGift:'礼物',cardGuard:'上舰',cardSc:'醒目留言',cardFollow:'关注'};
+  return `<button type="button" class="btn secondary full" data-act="cardStyle">${icon('palette',17)}自定义卡片外观</button>
+    ${pick('cardInteractions','互动消息',[['off','只显示普通弹幕'],['same','与普通弹幕同款'],['alerts','跟随互动提醒外观']])}
+    ${c.cardInteractions==='alerts'?pick('cardSource','跟随的组件',alerts.map(id=>[id,layerName(c,id)])):''}
+    ${c.cardInteractions==='off'?'':`<div class="ws-pair">${Object.entries(flags).map(([k,name])=>`<label class="layer-check"><input type="checkbox" data-setting="${k}" ${c[k]?'checked':''}>${name}</label>`).join('')}</div>
+      <p class="note">可独立接收互动消息。跟随外观时使用对应提醒的卡片样式，不会重复播放提示音。</p>`}
+    <div class="ws-pair">${pick('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']])}
+    ${pick('cardMotion','入场动画',[['slide','滑入'],['fade','淡入'],['pop','弹出'],['none','无动画']])}</div>
+    ${[['cardLimit','最多显示',1,16,' 张'],['cardDuration','停留时间',0,120,' 秒'],['cardGap','卡片间距',0,36,' px']].map(([k,label,min,max,unit])=>`<label class="layer-slide">${label}<input aria-label="${label}" type="range" min="${min}" max="${max}" value="${c[k]}" data-setting="${k}" data-unit="${unit}" style="--fill:${(c[k]-min)*100/(max-min)}%"><output id="${k}-val">${c[k]}${unit}</output></label>`).join('')}
+    <p class="note">停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。</p>`;
+}
 function detail(v,id,now,c,styleTab){
+  if(id==='cards')return cardControls(c);
   if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
   if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>'+widgetStylePanel(c,id,styleTab);
   if(id==='lyrics'){
@@ -292,9 +309,11 @@ function detail(v,id,now,c,styleTab){
       <p class="note">默认无底。勾选颜色底或调高下方「背景」高斯模糊可加上底板与磨砂效果。</p>`;
   }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
-  if(id==='clock')return `<div class="segments inner-tabs ws-tabs"><button type="button" data-key="clockMode" data-val="wall" aria-pressed="${c.clockMode==='wall'}">本地时钟</button><button type="button" data-key="clockMode" data-val="elapsed" aria-pressed="${c.clockMode==='elapsed'}">正计时</button></div>
+  if(id==='clock')return `<label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label><div class="segments inner-tabs ws-tabs"><button type="button" data-key="clockMode" data-val="wall" aria-pressed="${c.clockMode==='wall'}">本地时钟</button><button type="button" data-key="clockMode" data-val="elapsed" aria-pressed="${c.clockMode==='elapsed'}">正计时</button></div>
     ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+widgetStylePanel(c,id,styleTab);
   if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
+    ${c.album?`<div class="segments inner-tabs ws-tabs"><button type="button" data-key="albumStyle" data-val="square" aria-pressed="${c.albumStyle==='square'}">方形封面</button><button type="button" data-key="albumStyle" data-val="vinyl" aria-pressed="${c.albumStyle==='vinyl'}">旋转唱片</button></div>
+      ${c.albumStyle==='vinyl'?`<label class="layer-slide">每圈时长<input type="range" min="3" max="60" data-setting="albumPeriod" data-unit=" 秒" value="${c.albumPeriod}" style="--fill:${(c.albumPeriod-3)/57*100}%"><output id="albumPeriod-val">${c.albumPeriod} 秒</output></label>`:''}`:''}
     <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`+widgetStylePanel(c,id,styleTab);
   if(id==='title'||id==='nameTag'){
     const field=id==='title'?scenes[c.scene].field:'streamer';
@@ -338,7 +357,7 @@ export function effectSliders(c,id){
   return `<div class="widget-filter"><div class="parts-heading"><b>高斯模糊</b><button type="button" class="btn linklike" data-act="clearFX" data-item="${id}">${icon('undo',15)}恢复默认</button></div>
     ${c.layers[id]?.kind==='glass'?'':knob('blur','背景',widgetBlur(c,id),80)}
     ${knob('soften','内容',effect.soften||0,48)}
-    <p class="note">${layerKind(c,id)==='rolling'?'背景模糊只跟随每条文字移动。':layerKind(c,id)==='alerts'?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
+    <p class="note">${layerKind(c,id)==='rolling'?'背景模糊只跟随每条文字移动。':['cards','alerts'].includes(layerKind(c,id))?'按卡片模糊。单独设过模糊的卡片优先使用自己的值。':''}背景仅作用于网页内的下层画面。内容模糊会柔化组件本身。</p></div>`;
 }
 const alignItems=[['left','靠左'],['center','水平居中'],['right','靠右'],['top','靠上'],['middle','垂直居中'],['bottom','靠下']];
 function alignment(c,id){
@@ -353,13 +372,16 @@ export function layerInspector(c,id,now,styleTab='words'){
   const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
   const locked=isLocked(c,id),hidden=isHidden(c,id);
   const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,styleTab);
-  return `<div class="parts-heading"><b>${esc(layerName(c,id))}</b>
+  return `<div class="parts-heading"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${esc(layerName(c,id))}</b>
     <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
+    <button type="button" class="btn secondary full projection-open" data-act="layerEffects" data-item="${id}">${icon('palette',16)}图层样式与投影${c.widgetFX[id]?.typeShadow||c.widgetFX[id]?.dropShadow?' · 已设置':''}</button>
+    ${c.widgetFX[id]?.typeShadow||c.widgetFX[id]?.dropShadow?'<p class="note">精细投影优先。要启用下方的基础阴影，请在「图层样式与投影」中将对应投影恢复默认。</p>':''}
     ${content}
     ${kind==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
+
     ${effectSliders(c,id)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
       `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>

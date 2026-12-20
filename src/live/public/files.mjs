@@ -1,5 +1,6 @@
 import {fileId,maxVideoBytes} from './widgets.mjs';
-import {normalize,geometry,resolution,isHidden} from './core.mjs';
+import {openStudio} from './scenes.mjs';
+import {normalize,geometry,resolution,isHidden,sceneSnapshot} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 const fileURL=file=>new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result);r.onerror=no;r.readAsDataURL(file)});
 export async function upload(blob,api,onDimensions){
@@ -50,10 +51,12 @@ export async function decodeFile(file){
   return lyrics;
 }
 export function mediaRefs(config){
-  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}));
+  const scenes=[config,...Object.values(config.sceneLayouts||{}),...(config.sceneBook||[]).flatMap(e=>e.config?[e.config]:[])];
+  const layers=scenes.flatMap(scene=>Object.values(scene.layers||{}));
   for(const preset of config.groupPresets||[])for(const {data} of preset.items)layers.push(data);
+  const files=scenes.flatMap(s=>[s.avatarFile,s.customBg,...(s.galleryItems||[]),...Object.values(s.imageSlots||{})]);
   const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]);
-  return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...ids].filter(x=>fileId.test(x)))];
+  return [...new Set([...files,...ids].filter(x=>fileId.test(x)))];
 }
 function requireMedia(path){
   if(globalThis.__puguaResources&&path.startsWith('/media/')&&!globalThis.__puguaResources[path]){
@@ -62,8 +65,9 @@ function requireMedia(path){
   }
   return mediaURL(path);
 }
-export async function backup(c){
-  const data={app:'HoshiLive',version:1,config:c,media:{}};
+export async function backup(c,name=''){
+  if(name)c=sceneSnapshot(c);
+  const data={app:name?'PuguaScene':'HoshiLive',version:1,config:c,media:{},...(name?{name}:{})};
   let bytes=0;
   for(const id of mediaRefs(c)){
     const r=await fetch(requireMedia('/media/'+id));
@@ -74,7 +78,8 @@ export async function backup(c){
   }
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
-  a.download='蒲瓜弹幕姬-'+new Date().toISOString().slice(0,10)+'.json';a.href=url;a.click();
+  const suffix=name?name.replace(/[\\/:*?"<>|]/g,'-'):new Date().toISOString().slice(0,10);
+  a.download='蒲瓜弹幕姬-'+suffix+'.json';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function restore(file,api,confirmAction,setConfig){
@@ -82,26 +87,55 @@ export async function restore(file,api,confirmAction,setConfig){
   let data;
   try{data=JSON.parse(await file.text())}catch{throw Error('无法解析 JSON 文件')}
   if(data.app!=='HoshiLive'||data.version!==1||!data.config)throw Error('请选择蒲瓜弹幕姬的配置文件');
-  const next=normalize(data.config);
+  const next=openStudio(data.config);
   confirmAction('导入配置','将切换到备份的布局、文案和素材。导入后可以撤销。','确认导入',async()=>{
+    await restoreMedia(next,data.media,api);
+    setConfig(next);
+  });
+}
+async function restoreMedia(next,media,api){
     for(const id of mediaRefs(next)){
-      const encoded=data.media?.[id];
+      const encoded=media?.[id];
       if(typeof encoded!=='string'||!/^data:(?:image\/(?:png|jpeg|gif|webp)|video\/(?:mp4|webm));base64,/.test(encoded))throw Error('备份中的媒体文件不完整');
       const bytes=Uint8Array.from(atob(encoded.split(',')[1]),x=>x.charCodeAt(0));
       const blob=new Blob([bytes],{type:encoded.slice(5,encoded.indexOf(';'))});
       const uploaded=blob.type.startsWith('video/')?(await uploadClip(blob,'video',api)).file:await upload(blob,api);
       if(uploaded!==id)throw Error('素材校验未通过，配置未切换');
     }
-    setConfig(next);
-  });
 }
-
-
+// Accept our own offline HTML export as a data container. Never execute or
+// inject the uploaded document. Only the two terminal JSON literals are read.
+export function parseSceneFile(text){
+  let data;
+  if(text.trimStart().startsWith('<')){
+    const part=(start,end)=>{
+      const from=text.lastIndexOf(start),to=text.indexOf(end,from+start.length);
+      if(from<0||to<0)throw Error();
+      return JSON.parse(text.slice(from+start.length,to));
+    };
+    try{
+      const config=part('exportedScene.set(normalize(','),false);');
+      const files=part('globalThis.__hoshiFiles=',';\nconst exportedScene=');
+      data={config,media:Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('/media/')).map(([k,v])=>[k.slice(7),v]))};
+    }catch{throw Error('请选择由蒲瓜弹幕姬导出的独立 HTML 或场景 JSON。')}
+  }else{
+    try{data=JSON.parse(text)}catch{throw Error('无法解析 JSON 文件')}
+    if(!['PuguaScene','HoshiLive'].includes(data?.app)||data.version!==1)throw Error('请选择蒲瓜弹幕姬的场景文件。');
+  }
+  if(!data.config||typeof data.config!=='object'||!Object.hasOwn(data.config,'scene')||!Object.hasOwn(data.config,'canvas'))
+    throw Error('未找到完整的场景配置。');
+  return {name:typeof data.name==='string'?data.name:'',config:sceneSnapshot(data.config),media:data.media};
+}
+export async function importScene(file){
+  if(file.size>210*1024*1024)throw Error('配置文件过大');
+  const {name,config,media}=parseSceneFile((await file.text()).replaceAll('\r\n','\n'));
+  return {config,name:name||file.name.replace(/\.[^.]+$/,''),install:api=>restoreMedia(config,media,api)};
+}
 
 // Produce a self-contained, network-free HTML scene using the same renderer as live output.
 // Only the selected scene's referenced files are included. There is no service URL or chat history.
 export function standaloneConfig(settings){
-  const conf=normalize(settings),{blocked,sceneLayouts,appearancePresets,groupPresets,groups,...cfg}=conf;
+  const conf=normalize(settings),{blocked,sceneLayouts,sceneBook,currentScene,appearancePresets,groupPresets,groups,...cfg}=conf;
   // A standalone source cannot edit or unhide layers. Backups, in contrast,
   // retain every source file, including hidden copies and inactive scenes.
   for(const flags of Object.values(cfg.layerState))delete flags.name;
@@ -138,8 +172,8 @@ export async function standalone(settings){
     if(size>120*1024**2)throw Error('独立 HTML 的素材超过 120 MB，请减少图片或视频');
     return fileURL(blob);
   };
-  const [widgets,core,icons,resample,stream,extras,stage,css]=await Promise.all(['widgets.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
-  const sources=[widgets,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
+  const [shadows,widgets,core,icons,resample,stream,extras,stage,css]=await Promise.all(['shadows.mjs','widgets.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
+  const sources=[shadows,widgets,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
   if(cfg.avatar==='default'||Object.values(cfg.layers).some(v=>v.kind==='avatar'&&v.options.avatar==='default')){
     assets['/art/hoshi.png']=await embed('/art/hoshi.png');
   }

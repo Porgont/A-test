@@ -1,7 +1,8 @@
-import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {defaults,scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
-import {LiveEffects} from './stream.mjs';
+import {CardFeed,LiveEffects} from './stream.mjs';
 import {extraTypes} from './widgets.mjs';
 import {ExtraPlayback,extraMarkup,styleExtra} from './extras.mjs';
 
@@ -15,6 +16,15 @@ const examples=[
   ['小鱼干','这个画面好治愈',1],
   ['白桃乌龙','一起去旅行吧～',2]
 ];
+const examplesEN=[
+  ['Mint Soda','Good evening everyone!',0,{admin:true}],
+  ['Cloud Island','What a beautiful coast!',1,{medal:'Pugua',level:12}],
+  ['Spring Letter','Another great day!',2],
+  ['Honey Bear','I want to take that train.',4,{guard:3}],
+  ['Blueberry','I love this song ♡',3],['Rain','Next stop, summer!',0],
+  ['Little Fish','This scene is so peaceful.',1],['Peach Tea','Let’s go together!',2]
+];
+const lyricsEN=['A breeze across the sea','Follow the coast into the blue','White clouds ride the train','Bring the summer home','Sunset in the window','Waves and our heartbeats','Write a wish beneath the stars','Together on our next trip'];
 const demoLines=['海风轻轻吹过，有你在的夏天','沿着海岸线，向蓝色的远方','列车载着白云，停在海的那边','把风装进口袋，带回一个夏天'];
 const demoLyricLines=[
   {at:0,word:'海风轻轻吹过，有你在的夏天',sub:''},
@@ -26,6 +36,7 @@ const demoLyricLines=[
   {at:24,word:'星光亮起时候，把愿望写进信笺',sub:''},
   {at:28,word:'下一次的出发，依然并肩向前',sub:''}
 ];
+const lyricLinesEN=lyricsEN.map((word,i)=>({at:i*4,word,sub:''}));
 const demoTrack={title:'夏日来信',artist:'蒲瓜电台',source:'example',duration:216,playing:true,position:0,stamp:0};
 // Stored media IDs are independent of the hosting path. Scene exports only read their own embedded files.
 // Missing browser-only assets must never turn into network requests for content hashes.
@@ -91,8 +102,8 @@ function chatAuthor(c,r,style){
     `<span class="user-face dm-face">${fallback}<img referrerpolicy="no-referrer" alt="" decoding="async" src="${esc(p.face)}"></span>`:fallback;
   const badges=[];
   if(c.showTitles){
-    const role=p.guard?['','总督','提督','舰长'][p.guard]:'';
-    if(p.admin)badges.push('<i class="dm-tag mod">房管</i>');
+    const role=p.guard?(c.language==='en'?['','Governor','Admiral','Captain']:['','总督','提督','舰长'])[p.guard]:'';
+    if(p.admin)badges.push('<i class="dm-tag mod">'+(c.language==='en'?'Mod':'房管')+'</i>');
     if(role)badges.push(`<i class="dm-tag guard">${role}</i>`);
     if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
   }
@@ -103,20 +114,24 @@ function chat(c,g){
   if((!g.hasSide&&!c.widgets?.chat)||!c.chat)return '';
   const unit=clamp(g.chat.w/(g.u*430),.76,1.12);
   return `<section class="chat glass-stage" style="${box(g.chat)};--cu:${unit};--chat-font:${c.chatSize*unit*g.u}px">
-    <div class="chat-head"><div class="bubble-mark">${icon('chat',38)}</div><b>直播弹幕</b><small>CHAT</small>
+    <div class="chat-head"><div class="bubble-mark">${icon('chat',38)}</div>${c.language==='en'?'<b>Live chat</b>':'<b>直播弹幕</b><small>CHAT</small>'}
       ${c.decor?pinStar:''}</div>
     <div class="stream-messages"></div>
   </section>`;
+}
+function streamTitle(c){
+  const title=titleOf(c);
+  return c.language==='en'&&title===defaults.title?'Summer Train · Along the Coast':title;
 }
 function header(c,g){
   const mini=g.top.w/g.u<1120;
   if(c.liveBadge===false&&c.showTitle===false&&!c.clock&&(!c.nameTag||!c.streamer))return '';
   return `<header class="show-header ${mini?'narrow':''}" style="${box(g.top)}">
     ${c.liveBadge===false?'':`<div class="live-flag"><i></i>${c.scene==='end'?'END':'LIVE'}</div>`}
-    ${c.showTitle===false?'':`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(titleOf(c))}</strong></div>`}
+    ${c.showTitle===false?'':`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(streamTitle(c))}</strong></div>`}
     ${c.nameTag&&c.streamer?`<div class="header-name">${c.decor?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor?icon('stars',24):''}</div>`:''}
     ${c.decor?`<div class="skyline"><i class="diamond"></i><em></em><em></em><em></em></div>`:'<div style="flex:1"></div>'}
-    ${c.clock?`<div class="show-clock">${icon('clock',31)}<b>00:00:00</b></div>`:''}
+    ${c.clock?`<div class="show-clock">${c.clockIcon===false?'':icon('clock',31)}<b>00:00:00</b></div>`:''}
   </header>`;
 }
 function footer(c,g){
@@ -124,7 +139,7 @@ function footer(c,g){
   const gallery=c.gallery&&c.galleryItems.length;
   return `<footer class="show-footer ${g.foot.w/g.u<1160?'compact-foot':''}" style="${box(g.foot)}">
     ${c.music?`<div class="now-playing glass-stage">
-       ${c.album?`<div class="album-art">${slotArt(c,'cover')}<img alt="" class="cover" hidden></div>`:''}
+       ${c.album?`<div class="album-art${c.albumStyle==='vinyl'?' spinning-cover':''}" style="--period:${c.albumPeriod}s">${slotArt(c,'cover')}<img alt="" class="cover" hidden></div>`:''}
        <div class="music-detail">
          <div class="track-meta">${icon('note',29)}<strong class="song"></strong><span class="by"></span><div class="equal">${waveform()}</div></div>
          ${c.lyric?'<div class="lyric"></div>':''}
@@ -140,7 +155,7 @@ function sceneContent(c,g,example) {
   return `<div class="wait-scene wait-${c.scene}" style="${box(g.space)};--wu:${Math.min(g.space.w/1400,g.space.h/800)}px">
     ${slotArt(c,c.scene)}
     <div class="wait-copy"><div class="wait-kicker">${icon('stars',36)}${s.en}</div>
-      <div class="wait-title">${esc(titleOf(c))}</div>
+      <div class="wait-title">${esc(streamTitle(c))}</div>
       ${c.scene==='away'&&c.breakUntil?'<b class="countdown"></b>':''}
       <span class="wait-sig">${esc(c.streamer)}</span>
     </div>
@@ -209,6 +224,7 @@ function stageMarkup(c,g,example,partial,visible) {
     ${visible('music')||visible('gallery')?footer(c,g):''}
     ${visible('avatar')?avatar(c,g,example):''}
     ${c.rolling&&visible('rolling')?'<section class="roll-region"><div class="roll-hole" hidden></div></section>':''}
+    ${c.cards&&visible('cards')?'<section class="message-stack"></section>':''}
     ${c.alerts&&visible('alerts')?'<section class="event-stack"></section>':''}
     ${c.lyrics&&visible('lyrics')?'<section class="lyric-wall"><div class="lyric-viewport"><div class="lyric-track"></div></div></section>':''}
     ${Object.entries(c.layers||{}).filter(([id])=>visible(id)&&!isInstance(c,id)).map(([id,v])=>layerMarkup(id,v)).join('')}`;
@@ -226,6 +242,7 @@ function instanceElement(id,kind,c,g,example){
     lyrics:()=>'<section class="lyric-wall"><div class="lyric-viewport"><div class="lyric-track"></div></div></section>',
     rolling:()=>'<section class="roll-region"><div class="roll-hole" hidden></div></section>',
     alerts:()=>'<section class="event-stack"></section>',
+    cards:()=>'<section class="message-stack"></section>',
     game:()=>`<div class="view-port game-window">${c.decor?[0,1,2,3].map(corner).join(''):''}</div>`
   };
   host.innerHTML=builders[kind]?builders[kind]():header(source,g);
@@ -322,7 +339,7 @@ function applyWidgetFX(item,id,c,g){
   const soften=fx.soften?'blur('+fx.soften*g.u+'px)':'none';
   // Apply to the moving text / notification itself. Never frost a whole
   // transparent track or an empty notification area.
-  if(id==='rolling'||id==='alerts'){
+  if(id==='rolling'||id==='alerts'||id==='cards'){
     if(id==='rolling')item.style.setProperty('--fly-glass',blur);
     item.style.setProperty('--content-filter',soften);
     return;
@@ -418,14 +435,29 @@ export class Stage {
   now(){return Date.now()+this.delta}
   fit(){
     if(!this.g)return;
-    const scale=Math.min(this.container.clientWidth/this.g.w,this.container.clientHeight/this.g.h);
-    this.el.style.transform=`translate(-50%,-50%) scale(${scale})`;
+    const w=this.container.clientWidth,h=this.container.clientHeight,{w:sw,h:sh,u}=this.g;
+    let scale=Math.min(w/sw,h/sh),dx=0,dy=0;
+    // Only the style preview sets focusPart. Offset geometry is independent
+    // of the previous zoom and works with a parent group or an automatic layout.
+    const focus=this.focusPart&&this.get(`[data-widget="${this.focusPart}"]`);
+    if(focus&&focus.offsetWidth&&focus.offsetHeight&&getComputedStyle(focus).visibility!=='hidden'){
+      const box=focus.getBoundingClientRect(),stage=this.el.getBoundingClientRect();
+      const k=stage.width/sw||1,margin=64*u;
+      const closer=Math.min(w/(box.width/k+2*margin),h/(box.height/k+2*margin));
+      if(closer>scale){
+        scale=closer;
+        const maxX=Math.max(0,(sw-w/scale)/2),maxY=Math.max(0,(sh-h/scale)/2);
+        dx=clamp(sw/2-(box.left+box.width/2-stage.left)/k,-maxX,maxX);
+        dy=clamp(sh/2-(box.top+box.height/2-stage.top)/k,-maxY,maxY);
+      }
+    }
+    this.el.style.transform=`translate(-50%,-50%) scale(${scale}) translate(${dx}px,${dy}px)`;
     for(const img of this.el.querySelectorAll('img[data-artwork]'))refineArtwork(img,55);
   }
   set(c,example=false){
     const key=JSON.stringify([c,example]);if(key===this.key)return;
     this.key=key;
-    this.c=c;this.example=example;
+    this.c=c;this.el.lang=c.language==='en'?'en':'zh-CN';this.example=example;
     const g=this.g=geometry(c), skin=skins[c.skin];
     this.el.className='live-stage'+(c.effects?' animate':'')+(c.skin==='night'?' night':'')+(g.portrait?' vertical':'')+(c.decor?' decorated':'');
     this.el.style.cssText=`width:${g.w}px;height:${g.h}px;font-size:${g.u}px;--u:${g.u}px;--ink:${skin.ink};--back:${skin.bg};--paper:${skin.paper};--a:${c.accent||skin.accent};--b:${skin.accent2};--m:${skin.soft};--glass:${c.glass}%;--blur:${c.blur*g.u}px;`;
@@ -443,12 +475,13 @@ export class Stage {
       const item=this.get(widgetTypes[id]?.selector||`[data-widget="${id}"]`);
       if(!item)continue;
       item.dataset.widget=id;
-      const z=10+order.length-i,r=['rolling','alerts','lyrics'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
+      const z=10+order.length-i,r=['rolling','alerts','lyrics','cards'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
       if(r)positionWidget(item,id,r,g,c,z);
       else item.style.zIndex=String(z);
       if(!this.visible(id)){item.dataset.muted='';item.style.visibility='hidden'}
       applyWidgetFX(item,id,c,g);
       applyWidgetStyle(item,id,c,g);
+      applyProjection(item,layerKind(c,id),c.widgetFX?.[id],g.u);
     }
     if(this.parts){
       for(const child of this.el.children)child.style.visibility='hidden';
@@ -465,7 +498,8 @@ export class Stage {
       this.el.append(item);
       positionWidget(item,id,widgetRect(c,id,g),g,c,10+order.length-i);
       applyWidgetFX(item,kind,view,g);applyWidgetStyle(item,kind,view,g);
-      if(['alerts','rolling','lyrics','clock','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
+      applyProjection(item,kind,view.widgetFX?.[kind],g.u);
+      if(['alerts','cards','rolling','lyrics','clock','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
     }
     refreshApertures(this.el,g);
     bind('main','',this.el,c);
@@ -500,6 +534,7 @@ export class Stage {
 class WidgetPlayback{
   constructor(stage,kind){
     this.stage=stage;this.kind=kind;
+    this.feed=new CardFeed();
     this.effects=new LiveEffects(stage.sound.audio);
     this.effects.soundOwner=stage.sound;
     this.effects.receive(stage.state.messages||[],true);
@@ -515,7 +550,8 @@ class WidgetPlayback{
     return this.el.querySelector(selector+':not([data-instance],[data-instance] *)');
   }
   mount(el,c,g){
-    this.el=el;this.c=c;this.g=g;
+    this.el=el;this.c=c;this.g=g;this.examples=c.language==='en'?examplesEN:examples;
+    this.feed.mount(this.visible('cards')&&c.cards&&this.get('.message-stack'),c,g);
     this.effects.mount(this,c,g,id=>this.visible(id)&&c[id]);
     this.countdowns=this.kind?[]:Array.from(el.querySelectorAll('.layer-countdown'),item=>[item.firstElementChild,c.layers[item.dataset.widget]]);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;this.lyricKey='';this.lyricIdx=-2;this.wallLines=[];this.currentPos=0;
@@ -537,6 +573,8 @@ class WidgetPlayback{
   }
   // Scope every query to the currently rendered instance.
   renderMessages(){
+    const examples=this.examples;
+    this.feed.draw(this.state.messages||[],this.now(),this.example&&(!this.state.bili||this.state.bili.mode==='idle'),examples);
     if(!this.visible('chat'))return;
     const panel=this.get('.stream-messages');if(!panel)return;
     const c=this.c,now=this.now();
@@ -577,13 +615,14 @@ class WidgetPlayback{
   renderMusic(){
     const showBar=this.visible('music'),showWall=this.c.lyrics&&this.visible('lyrics');
     if(!showBar&&!showWall)return;
-    const t=this.state.music?.track||(this.example?demoTrack:null);
+    const en=this.c.language==='en';
+    const t=this.state.music?.track||(this.example?en?{...demoTrack,title:'Summer Letters',artist:'Pugua Radio'}:demoTrack:null);
     this.track=t;this.lines=t?parseLrc(t.lyrics||''):[];
-    const parsed=t?.source==='example'?demoLyricLines:lyricLines(this.lines);
+    const parsed=t?.source==='example'?(en?lyricLinesEN:demoLyricLines):lyricLines(this.lines);
     this.wallLines=parsed.length&&parsed[0].at>1.5&&t?.source!=='example'?[{at:0,word:'',sub:'',intro:true},...parsed]:parsed;
     const el=showBar?this.get('.now-playing'):null;
     if(el){
-      this.get('.song').textContent=t?.title||this.c.idleText||'';
+      this.get('.song').textContent=t?.title||(en&&this.c.idleText==='暂无播放'?'Nothing playing':this.c.idleText)||'';
       this.get('.by').textContent=t?.artist||'';
       const cover=this.get('.cover');
       if(cover){
@@ -592,6 +631,7 @@ class WidgetPlayback{
         else cover.removeAttribute('src');
       }
       el.classList.toggle('silent',!t);
+      el.classList.toggle('song-playing',!!t?.playing);
       this.scrollOverflow(this.get('.song'));
       this.scrollOverflow(this.get('.by'));
     }
@@ -689,7 +729,7 @@ class WidgetPlayback{
       const active=t?.playing&&(!t.duration||pos<t.duration);
       panel.classList.toggle('playing',!!active);
       const lyric=this.get('.lyric');
-      const text=ex?demoLines[Math.floor(pos/8)%demoLines.length]:lyricAt(this.lines,pos+this.c.offset);
+      const text=ex?(this.c.language==='en'?lyricsEN:demoLines)[Math.floor(pos/8)%demoLines.length]:lyricAt(this.lines,pos+this.c.offset);
       if(lyric&&lyric.textContent!==text){lyric.textContent=text;lyric.classList.toggle('long',text.length>20);this.scrollOverflow(lyric,1.6)}
       const cur=this.get('.timeline small'),label=t?fmt(pos)+(t.duration?' / '+fmt(t.duration):''):'';
       if(cur.textContent!==label)cur.textContent=label;
@@ -713,7 +753,7 @@ class WidgetPlayback{
   }
   tick(){
     if(!this.c)return;
-    this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),examples);
+    this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),this.examples);
     const now=this.now(),clock=this.get('.show-clock b');
     for(const [el,v] of this.countdowns||[]){
       const display=fmt(Math.ceil(remainingMs(v,now)/1000));
@@ -729,7 +769,8 @@ class WidgetPlayback{
       }
       const left=this.get('.countdown');
       if(left)left.textContent=fmt(Math.ceil(Math.max(0,this.c.breakUntil-now)/1000));
-      if(this.example||this.c.expire)this.renderMessages();
+      if(this.example||this.c.expire||this.feed.node)this.renderMessages();
+      this.feed.tick(now);
       if(this.visible('gallery'))this.slide();
     }
     if((this.c.music&&this.visible('music'))||(this.c.lyrics&&this.visible('lyrics')))this.positionMusic();

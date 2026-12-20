@@ -29,6 +29,7 @@ check("公告保留全部历史版本，按版本和日期倒排",()=>{
   for(const entry of releases){
     const {version:v,date,title,notes}=entry;
     assert.ok(title.trim()&&notes.length&&notes.every(s=>s.trim()));
+    assert.ok(Array.isArray(entry.en)&&entry.en.length===notes.length+1&&entry.en.every(s=>s.trim()),'缺少英文公告 '+v);
     assert.equal(new Date(date).toISOString().slice(0,10),date);
     assert.ok(!versions.has(v),"重复记录 "+v);
     versions.add(v);

@@ -118,7 +118,7 @@ html:has(#ice-background[open]){overflow:hidden}
 @media(max-width:360px){
   .site .masthead .site-brand h1{font-size:13px}
   .site .masthead .view-options{gap:0}
-  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:29px;min-width:29px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle){width:29px;min-width:29px}
 }
 @media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition=browser] .bar{gap:19px}}
 @media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition=browser] .bar{gap:10px}}

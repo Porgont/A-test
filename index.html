@@ -631,6 +631,43 @@ html:has(#mathNav){scroll-padding-top:134px}
 }
 
 .site #toolDirectory .tool-symbol .live-icon{width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+/* Fit English labels without hiding destinations on narrow screens. */
+.site .masthead .lang-toggle{font:700 13px/1 system-ui;letter-spacing:.01em}
+html:lang(en) .site .site-brand h1{font-size:clamp(16px,1.33vw,20px)}
+html:lang(en) .site .masthead #nav{display:flex;flex-wrap:nowrap;justify-content:space-between;min-width:0;overflow-x:auto;scrollbar-width:none}
+html:lang(en) .site .masthead,html:lang(en) .portal-page .card,html:lang(en) .site-footer{font-family:"Segoe UI",system-ui,sans-serif}
+html:lang(en) .site>nav.tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+html:lang(en) .site>nav.tabs>:is(a,.on){flex:1 0 auto;padding-inline:8px}
+html:lang(en) .site #aids{display:flex;flex-wrap:wrap}
+html:lang(en) .site #aids>button{flex:1 1 auto;padding-inline:7px}
+html:lang(en) .site .site-brand h1{white-space:normal}
+html:lang(en) .site .site-brand .brand-root{white-space:normal}
+html:lang(en) .site .masthead #nav>:is(a,.on){flex:1 1 auto;padding-inline:5px;white-space:nowrap}
+html:lang(en) .site .masthead #nav .tag{display:none}
+html:lang(en) .site #toolDirectory a{overflow-wrap:anywhere}
+html:lang(en) .site .math-nav{flex-wrap:wrap}
+html:lang(en) .site :is(button,label,h2,h3,.card){overflow-wrap:break-word;word-break:normal}
+html:lang(en) .site :is(button,label){line-height:1.35}
+@media(min-width:921px) and (max-width:1230px){
+  html:lang(en) .site .masthead #nav>:is(a,.on){padding-inline:2px;font-size:12px}
+  html:lang(en) .site .site-brand h1 .brand-section{display:block}
+  html:lang(en) .site .masthead .catalog>summary span{display:none}
+  html:lang(en) .site .site-brand h1 .brand-root{font-size:13px}
+}
+@media(max-width:640px){
+  html:lang(en) .site .masthead #nav{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+  html:lang(en) .site .masthead #nav>:is(a,.on){padding-inline:11px;flex-shrink:0}
+  html:lang(en) .site .site-brand h1{font-size:14px;line-height:1.12;text-wrap:balance}
+  html:lang(en) .site .masthead .site-brand{min-width:0}
+  html:lang(en) .site .masthead .site-brand .brand-root{letter-spacing:-.2px}
+  html:lang(en) .site .site-brand h1 .brand-root{font-size:12px}
+}
+@media(max-width:386px){
+  .site .masthead .site-brand h1{white-space:normal;overflow-wrap:break-word}
+  .site .masthead .site-brand .logo{display:none}
+  html:lang(en) .site .site-brand h1 .brand-root{font-size:11px}
+}@media(max-width:410px){html:lang(en) .site .masthead .site-brand .logo{display:none}.site .site-brand h1{white-space:normal;line-height:1.15}}
+@media(max-width:350px){.site .masthead .site-brand h1{font-size:12px}.site .masthead .site-brand{min-width:0}}
 /* 支持调整顺序的入口保留原有点击和页面滚动。 */
 .site [data-sort]:not([data-sort=rows])>:is(a,button),.site [data-grip]{
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
@@ -749,12 +786,12 @@ html:has(#mathNav){scroll-padding-top:134px}
 :root[data-edition=browser]{--radius:16px;--control-radius:8px;--corner:8px}
 :root[data-corners=square]{--radius:0px;--control-radius:0px;--corner:0px}
 .site .view-options{display:flex;align-items:center;gap:4px}
-.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle),.mast-actions :is(.corner-toggle,.wallpaper-toggle){
   display:grid;place-items:center;width:36px;min-width:36px;height:38px;margin:0;padding:0;
   color:inherit;background:none;border:0;box-shadow:none;cursor:pointer;
   border-radius:var(--control-radius);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
-.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle):hover,.mast-actions :is(.corner-toggle,.wallpaper-toggle):hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .mast-actions :is(.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px;color:var(--sub,#436390)}
 :root[data-edition=browser] .glass{border-radius:var(--radius)}
 :root[data-edition=browser] :is(.scene,.inner-tabs,.inner-tabs button,.status-box,.playbox,.background-tile,.edition-note,.layer-row,.tool,.preset,.edition-name){border-radius:var(--control-radius)}
@@ -762,18 +799,18 @@ html:has(#mathNav){scroll-padding-top:134px}
 :root[data-edition=browser] .copy-group .btn{border-radius:0}
 @media(prefers-reduced-motion:no-preference){
   :is(.corner-toggle,.wallpaper-toggle) rect{transition:rx .25s ease}
-  :is(.appearance,.corner-toggle,.wallpaper-toggle):active svg{transform:scale(.84)}
-  :is(.appearance,.corner-toggle,.wallpaper-toggle) svg{transition:transform .2s ease}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle):active svg{transform:scale(.84)}
+  :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle) svg{transition:transform .2s ease}
   .site :is(.masthead,.card,.panel,.pick,.logo),.mast-actions :is(.corner-toggle,.wallpaper-toggle){transition-property:background-color,border-color,box-shadow,border-radius,transform;transition-duration:.25s}
 }
 @media(max-width:1260px){
   .site .masthead{column-gap:9px}
   .site .view-options{gap:3px}
-  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:32px;min-width:32px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle){width:32px;min-width:32px}
 }
 @media(max-width:485px){
   .site .masthead .view-options{gap:1px}
-  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){min-width:32px;height:42px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle){min-width:32px;height:42px}
 }
 @media(max-width:500px){
   .mast-actions :is(.corner-toggle,.wallpaper-toggle){min-width:30px;width:30px}
@@ -898,7 +935,7 @@ html:has(#ice-background[open]){overflow:hidden}
 @media(max-width:360px){
   .site .masthead .site-brand h1{font-size:13px}
   .site .masthead .view-options{gap:0}
-  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle){width:29px;min-width:29px}
+  .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle){width:29px;min-width:29px}
 }
 @media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition=browser] .bar{gap:19px}}
 @media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition=browser] .bar{gap:10px}}
@@ -1187,6 +1224,7 @@ html:has(#ca-updates[open]){overflow:hidden}
       </div>
     </details>
     <div class="view-options">
+    <button type="button" class="lang-toggle" title="Switch to English" aria-label="Switch to English" lang="en">EN</button>
     <button type="button" class="appearance" id="appearance" aria-label="切换到深色模式" title="切换到深色模式">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="mode-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="mode-night" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg>
     </button>
@@ -1208,12 +1246,12 @@ html:has(#ca-updates[open]){overflow:hidden}
   <div class="site-footer"><footer class="foot box-foot">
     <span class="ver"><!-- SITE_NEWS_BUTTON -->
 <button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5"/></svg>更新公告</button>
-<!-- /SITE_NEWS_BUTTON -->V3.20　更新于 2026-12-20 15:38</span>
+<!-- /SITE_NEWS_BUTTON -->V3.21　更新于 2026-12-20 23:13</span>
   </footer><div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>
 <!-- SITE_NEWS -->
 <dialog id="ca-updates" aria-labelledby="ca-news-title">
   <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 49 条</span>
+    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 50 条</span>
     <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="ca-find">
@@ -1221,201 +1259,205 @@ html:has(#ca-updates[open]){overflow:hidden}
     <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li class="ca-item" data-release-id="3.20" aria-current="true">
-    <div class="ca-stamp"><strong>V3.20</strong><span>当前版本</span><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>蒲瓜弹幕姬新增视频、GIF、音乐可视化和组合预设</h3><p>在「场景编辑 → 组件」打开组件库，可选 23 种组件。支持分类搜索、星标收藏、图层改名、多选对齐、编组移动和跨场景组合预设。</p><p>新增视频、GIF 动图、装饰边框和番茄钟。可控制播放、设置流光效果、安排专注与休息。</p><p>新增旋转唱片和音频频谱，可选择麦克风或共享声音。使用音频频谱时请保持控制台打开。</p><p>互动排行榜可分别统计本场弹幕条数和礼物件数。排行榜与新组件都支持独立输出。</p><p>本地版控制台页脚新增更新公告和版本号，可离线搜索历史版本。</p>
+    <ol><li class="ca-item" data-release-id="3.21" aria-current="true">
+    <div class="ca-stamp"><strong>V3.21</strong><span>当前版本</span><time>2026-12-20</time></div>
+    <h3 data-en="Custom scenes, chat cards and shadow controls">自定义场景、弹幕卡片与图层投影</h3><p data-en="Gaming and Singing are built-in presets. Save, rename, import, export and switch custom scenes. Earlier layouts are kept.">内置游戏直播、唱歌直播两套预设。可以另存、重命名、导入、导出和切换多个自定义场景，保留已有布局。</p><p data-en="Demo mode includes sample alerts. Chat cards can mix chat and interactions or borrow an alert layer’s design.">示例画面加入互动提醒。新增「弹幕卡片」，可混排普通弹幕和互动消息，也可跟随指定互动提醒的外观。</p><p data-en="Now playing can spin album art. The clock icon can be hidden. Adjust text and layer shadows by angle, distance, spread, size, opacity and color.">正在播放可将专辑封面显示为旋转唱片，时钟图标可以隐藏。文字和组件投影可调光源角度、距离、扩展、大小、不透明度和颜色。</p><p data-en="Use Global settings to style selected layers at once. Undo and redo from the preview. Moving a component keeps its inspector in view.">组件列表下方新增「全局设置」，勾选图层后可批量改外观。布局预览右上角可撤销和重做，拖动组件时管理区跟随选中项。</p><p data-en="Switch the Toolbox and Pugua Live between English and Chinese. Desktop users can open the Toolbox from the footer.">工具箱和蒲瓜弹幕姬可切换中英文。本地版页脚可直接进入 Conium Acid 的工具箱。</p>
+  </li>
+<li class="ca-item" data-release-id="3.20">
+    <div class="ca-stamp"><strong>V3.20</strong><time>2026-12-20</time></div>
+    <h3 data-en="Video, GIFs, audio visuals and group presets">蒲瓜弹幕姬新增视频、GIF、音乐可视化和组合预设</h3><p data-en="Find 23 components in Edit scene → Layers. Search, favorite, rename, align and group them. Save groups for other scenes.">在「场景编辑 → 组件」打开组件库，可选 23 种组件。支持分类搜索、星标收藏、图层改名、多选对齐、编组移动和跨场景组合预设。</p><p data-en="Added video, animated GIFs, decorative frames and Pomodoro timers with playback, lighting and focus controls.">新增视频、GIF 动图、装饰边框和番茄钟。可控制播放、设置流光效果、安排专注与休息。</p><p data-en="Vinyl and audio spectrum support the current track, a microphone or shared audio. Keep the studio open for audio spectrum.">新增旋转唱片和音频频谱，可选择麦克风或共享声音。使用音频频谱时请保持控制台打开。</p><p data-en="Rank chat and gift totals separately. The new layers work in separate outputs.">互动排行榜可分别统计本场弹幕条数和礼物件数。排行榜与新组件都支持独立输出。</p><p data-en="Desktop release notes are searchable offline in the footer.">本地版控制台页脚新增更新公告和版本号，可离线搜索历史版本。</p>
   </li>
 <li class="ca-item" data-release-id="3.19">
-    <div class="ca-stamp"><strong>V3.19</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>蒲瓜弹幕姬新增组件库、图层对齐与弹幕朗读</h3><p>在「场景编辑 → 组件」可重复添加全部 16 类组件。每一层都能独立隐藏、锁定、复制和调整顺序，分离输出可按编号选择。</p><p>新增画布与图层对齐、吸附辅助线、智能排列和同类组件共用的外观预设。默认布局让歌词与互动提醒错开，保留已手动摆放的位置。</p><p>滚动弹幕改名为「全屏弹幕」，与「弹幕列表」「互动提醒」独立设置。到「弹幕连接 → 弹幕朗读」可用本地语音朗读新消息，支持试听、消息模板和防刷屏。</p><p>本地版的更新检查可识别后续修订版本。</p>
+    <div class="ca-stamp"><strong>V3.19</strong><time>2026-12-20</time></div>
+    <h3 data-en="Layer library, alignment and chat speech">蒲瓜弹幕姬新增组件库、图层对齐与弹幕朗读</h3><p data-en="Add multiple copies of all 16 layer types. Hide, lock, duplicate and reorder each layer. Select numbered copies for separate outputs.">在「场景编辑 → 组件」可重复添加全部 16 类组件。每一层都能独立隐藏、锁定、复制和调整顺序，分离输出可按编号选择。</p><p data-en="Align to the canvas or other layers with snapping, smart arrangement and style presets. Existing positions are kept.">新增画布与图层对齐、吸附辅助线、智能排列和同类组件共用的外观预设。默认布局让歌词与互动提醒错开，保留已手动摆放的位置。</p><p data-en="Full-screen chat, the chat list and alerts have separate controls. Live chat includes local speech, voice tests, templates and filtering.">滚动弹幕改名为「全屏弹幕」，与「弹幕列表」「互动提醒」独立设置。到「弹幕连接 → 弹幕朗读」可用本地语音朗读新消息，支持试听、消息模板和防刷屏。</p><p data-en="Desktop update checks recognize patch releases.">本地版的更新检查可识别后续修订版本。</p>
   </li>
 <li class="ca-item" data-release-id="3.18">
-    <div class="ca-stamp"><strong>V3.18</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>收口组件专属设置与重复外观入口</h3><p>将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p>将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。</p><p>在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。</p>
+    <div class="ca-stamp"><strong>V3.18</strong><time>2026-12-20</time></div>
+    <h3 data-en="Simpler component settings">收口组件专属设置与重复外观入口</h3><p data-en="Moved chat size, stroke, opacity and blur settings to their components in Edit scene → Layers.">将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。</p><p data-en="Clock mode, cover art, lyrics, idle text and avatar source now live with their layers.">将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。</p><p data-en="Style settings list layers that override global values and offer a single reset. Removed duplicate controls.">在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。</p>
   </li>
 <li class="ca-item" data-release-id="3.17">
-    <div class="ca-stamp"><strong>V3.17</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>移除弹幕显示设置中的重复字号项</h3><p>移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。</p>
+    <div class="ca-stamp"><strong>V3.17</strong><time>2026-12-20</time></div>
+    <h3 data-en="One place for chat size">移除弹幕显示设置中的重复字号项</h3><p data-en="Adjust text size and typography for live chat in the layer inspector.">移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。</p>
   </li>
 <li class="ca-item" data-release-id="3.16">
-    <div class="ca-stamp"><strong>V3.16</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>组件管理支持字体、排版与底板深度自定义</h3><p>直播弹幕、主播名牌、时钟与计时器、直播标题、正在播放、直播状态、滚动歌词等组件可在「组件」中调整字号、字体（含本地字体）、字重、行间距、字间距、消息/句间距、颜色、文字描边与阴影。</p><p>新增「底板外观」面板与一键预设（跟随主题、冰蓝玻璃、午夜、素白、无底板），支持按组件单独设置底板颜色、不透明度、圆角、边框与阴影，各场景独立保存。</p><p>自定义文字和倒计时图层同步支持字体、行间距、字间距与可选底板外观。</p>
+    <div class="ca-stamp"><strong>V3.16</strong><time>2026-12-20</time></div>
+    <h3 data-en="Typography and panel design">组件管理支持字体、排版与底板深度自定义</h3><p data-en="Set fonts, including local typefaces, weights, sizes and spacing for chat, titles, clocks, songs, lyrics and other labels.">直播弹幕、主播名牌、时钟与计时器、直播标题、正在播放、直播状态、滚动歌词等组件可在「组件」中调整字号、字体（含本地字体）、字重、行间距、字间距、消息/句间距、颜色、文字描边与阴影。</p><p data-en="Panel presets and controls cover fill, opacity, corners, borders and shadows per layer.">新增「底板外观」面板与一键预设（跟随主题、冰蓝玻璃、午夜、素白、无底板），支持按组件单独设置底板颜色、不透明度、圆角、边框与阴影，各场景独立保存。</p><p data-en="Custom text and countdowns also support spacing, fonts and optional panels.">自定义文字和倒计时图层同步支持字体、行间距、字间距与可选底板外观。</p>
   </li>
 <li class="ca-item" data-release-id="3.15">
-    <div class="ca-stamp"><strong>V3.15</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>新增滚动歌词组件</h3><p>蒲瓜弹幕姬「场景编辑 → 组件」新增「滚动歌词」组件，当前歌词高亮放大并逐行波浪上滚，支持双语同时间戳歌词与间奏律动。</p><p>默认无底透明显示，可在组件管理中开启颜色底、调节底色不透明度、圆角、背景/内容高斯模糊、高亮色、字号、对齐方式和文字阴影，并支持独立分离输出。</p>
+    <div class="ca-stamp"><strong>V3.15</strong><time>2026-12-20</time></div>
+    <h3 data-en="Scrolling lyrics">新增滚动歌词组件</h3><p data-en="Added scrolling lyrics with a larger current line, bilingual timestamps and instrumental breaks.">蒲瓜弹幕姬「场景编辑 → 组件」新增「滚动歌词」组件，当前歌词高亮放大并逐行波浪上滚，支持双语同时间戳歌词与间奏律动。</p><p data-en="Use transparency or a colored panel. Customize blur, corners, highlight, alignment, size and text shadow. Separate output is supported.">默认无底透明显示，可在组件管理中开启颜色底、调节底色不透明度、圆角、背景/内容高斯模糊、高亮色、字号、对齐方式和文字阴影，并支持独立分离输出。</p>
   </li>
 <li class="ca-item" data-release-id="3.14">
-    <div class="ca-stamp"><strong>V3.14</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>单击组件直接编辑并定位右侧管理区</h3><p>在蒲瓜弹幕姬预览画布中单击任意组件即可进入编辑模式，不再需要先点「编辑布局」或长按。</p><p>选中组件后，右侧面板会自动切换到「场景设置 → 组件」并滚动到对应组件的设置项。</p>
+    <div class="ca-stamp"><strong>V3.14</strong><time>2026-12-20</time></div>
+    <h3 data-en="Click to edit">单击组件直接编辑并定位右侧管理区</h3><p data-en="Select a preview component to edit immediately.">在蒲瓜弹幕姬预览画布中单击任意组件即可进入编辑模式，不再需要先点「编辑布局」或长按。</p><p data-en="The inspector opens the selected component in the Layers tab.">选中组件后，右侧面板会自动切换到「场景设置 → 组件」并滚动到对应组件的设置项。</p>
   </li>
 <li class="ca-item" data-release-id="3.13">
-    <div class="ca-stamp"><strong>V3.13</strong><time datetime="2026-12-20">2026-12-20</time></div>
-    <h3>滚动弹幕、互动提醒与独立场景</h3><p>「弹幕连接」新增滚动弹幕和互动提醒。可调整弹幕速度、密度和留空区域，分别试播礼物、上舰、醒目留言和关注。两项默认关闭。</p><p>滚动弹幕和互动提醒可以独立添加、移动和缩放。每个组件可分别调节高斯模糊，四类提醒的底色、文字、头像和进度条也能单独设计。</p><p>本地版点「复制链接」旁的箭头，可以单独输出弹幕、互动提醒、音乐与歌词、时钟与倒计时，也能组合多个图层。原链接继续显示完整画面。</p><p>游戏、杂谈、离开和结束分别保存布局，可在「场景编辑 → 布局」复制其他场景。更新本地版后，旧布局会保留。</p>
+    <div class="ca-stamp"><strong>V3.13</strong><time>2026-12-20</time></div>
+    <h3 data-en="Moving chat, alerts and separate scenes">滚动弹幕、互动提醒与独立场景</h3><p data-en="Added scrolling chat and interaction alerts with speed, density, safe areas and previews for gifts, memberships, Super Chats and follows.">「弹幕连接」新增滚动弹幕和互动提醒。可调整弹幕速度、密度和留空区域，分别试播礼物、上舰、醒目留言和关注。两项默认关闭。</p><p data-en="Move and resize both independently. Customize blur and set each alert type’s fill, text, avatar and progress bar.">滚动弹幕和互动提醒可以独立添加、移动和缩放。每个组件可分别调节高斯模糊，四类提醒的底色、文字、头像和进度条也能单独设计。</p><p data-en="Desktop users can export separate sources for chat, alerts, music, lyrics and timers. The original link still provides the full scene.">本地版点「复制链接」旁的箭头，可以单独输出弹幕、互动提醒、音乐与歌词、时钟与倒计时，也能组合多个图层。原链接继续显示完整画面。</p><p data-en="Gaming, chat, break and end scenes save layouts separately and can copy from each other. Upgrades preserve older layouts.">游戏、杂谈、离开和结束分别保存布局，可在「场景编辑 → 布局」复制其他场景。更新本地版后，旧布局会保留。</p>
   </li>
 <li class="ca-item" data-release-id="3.12">
-    <div class="ca-stamp"><strong>V3.12</strong><time datetime="2026-12-19">2026-12-19</time></div>
-    <h3>实时弹幕、观众头像与更新公告</h3><p>房间号模式改用 B 站提供的访客实时连接，未开播时每分钟检查一次。可选择显示头像、房管与大航海头衔、粉丝牌和等级。</p><p>网页转发教程新增文件夹示意图和浏览器分步说明。更新扩展时，请加载新版解压目录中的 app/browser-bridge 文件夹。</p><p>从页脚打开「更新公告」，按版本或功能查找历次变化。</p>
+    <div class="ca-stamp"><strong>V3.12</strong><time>2026-12-19</time></div>
+    <h3 data-en="Live messages, avatars and update history">实时弹幕、观众头像与更新公告</h3><p data-en="Room ID uses Bilibili’s guest connection and checks offline rooms every minute. Avatar, moderator, membership and medal details are optional.">房间号模式改用 B 站提供的访客实时连接，未开播时每分钟检查一次。可选择显示头像、房管与大航海头衔、粉丝牌和等级。</p><p data-en="The relay guide illustrates browser setup and how to select app/browser-bridge from the newly extracted version.">网页转发教程新增文件夹示意图和浏览器分步说明。更新扩展时，请加载新版解压目录中的 app/browser-bridge 文件夹。</p><p data-en="Search the footer’s release history by version or feature.">从页脚打开「更新公告」，按版本或功能查找历次变化。</p>
   </li>
 <li class="ca-item" data-release-id="3.11">
-    <div class="ca-stamp"><strong>V3.11</strong><time datetime="2026-12-19">2026-12-19</time></div>
-    <h3>直播间长短号自动匹配</h3><p>房间号模式能识别 B 站确认过的长号和短号。直播间网址自动跳转时，仍可继续查找聊天区。</p>
+    <div class="ca-stamp"><strong>V3.11</strong><time>2026-12-19</time></div>
+    <h3 data-en="Short and long room IDs">直播间长短号自动匹配</h3><p data-en="Recognize verified short and long Bilibili room IDs and locate chat after a redirect.">房间号模式能识别 B 站确认过的长号和短号。直播间网址自动跳转时，仍可继续查找聊天区。</p>
   </li>
 <li class="ca-item" data-release-id="3.10">
-    <div class="ca-stamp"><strong>V3.10</strong><time datetime="2026-12-19">2026-12-19</time></div>
-    <h3>弹幕接收与跨标签页转发</h3><p>房间号模式优先接收实时弹幕，连接受限时可通过独立浏览器读取公开聊天区。新弹幕和历史记录分开计数。</p><p>转发扩展可以从其他标签页选择直播间，也能识别内嵌聊天列表。YSM 工具箱换用蓝色立方体图标。</p>
+    <div class="ca-stamp"><strong>V3.10</strong><time>2026-12-19</time></div>
+    <h3 data-en="Chat reception and relay across tabs">弹幕接收与跨标签页转发</h3><p data-en="Prefer live chat, with a separate browser as fallback. Count new and historical messages separately.">房间号模式优先接收实时弹幕，连接受限时可通过独立浏览器读取公开聊天区。新弹幕和历史记录分开计数。</p><p data-en="The extension can select another tab and read embedded chat. YSM Tools has a blue cube icon.">转发扩展可以从其他标签页选择直播间，也能识别内嵌聊天列表。YSM 工具箱换用蓝色立方体图标。</p>
   </li>
 <li class="ca-item" data-release-id="3.9">
-    <div class="ca-stamp"><strong>V3.9</strong><time datetime="2026-12-18">2026-12-18</time></div>
-    <h3>背景更清晰，深浅色一键切换</h3><p>减轻玻璃面板的背景模糊。点顶栏的太阳或月亮图标即可切换浅色和深色。</p>
+    <div class="ca-stamp"><strong>V3.9</strong><time>2026-12-18</time></div>
+    <h3 data-en="Clearer glass and quicker theme changes">背景更清晰，深浅色一键切换</h3><p data-en="Reduced blur. Use the sun or moon in the header to switch light and dark modes.">减轻玻璃面板的背景模糊。点顶栏的太阳或月亮图标即可切换浅色和深色。</p>
   </li>
 <li class="ca-item" data-release-id="3.8">
-    <div class="ca-stamp"><strong>V3.8</strong><time datetime="2026-12-18">2026-12-18</time></div>
-    <h3>ICE 动态背景与深色模式</h3><p>保留冰蓝浅色，加入深色模式。可以换上自己的背景图片，也可以在圆角和直角之间切换。</p><p>调整首页工具的默认排序。页脚新增使用许可和第三方开源声明。</p>
+    <div class="ca-stamp"><strong>V3.8</strong><time>2026-12-18</time></div>
+    <h3 data-en="ICE background and dark mode">ICE 动态背景与深色模式</h3><p data-en="Choose light or dark, use a custom background and switch between square and rounded corners.">保留冰蓝浅色，加入深色模式。可以换上自己的背景图片，也可以在圆角和直角之间切换。</p><p data-en="Updated the default home order and added license and third-party notices.">调整首页工具的默认排序。页脚新增使用许可和第三方开源声明。</p>
   </li>
 <li class="ca-item" data-release-id="3.7">
-    <div class="ca-stamp"><strong>V3.7</strong><time datetime="2026-12-17">2026-12-17</time></div>
-    <h3>游戏画面也能拖动</h3><p>把游戏画面加入弹幕姬的图层列表，支持移动和等比缩放。选择预设可以恢复右侧栏、左侧栏或纯画面的默认布局。</p>
+    <div class="ca-stamp"><strong>V3.7</strong><time>2026-12-17</time></div>
+    <h3 data-en="Move game capture">游戏画面也能拖动</h3><p data-en="Move and scale the game layer proportionally. Restore sidebar and clean-feed layouts with presets.">把游戏画面加入弹幕姬的图层列表，支持移动和等比缩放。选择预设可以恢复右侧栏、左侧栏或纯画面的默认布局。</p>
   </li>
 <li class="ca-item" data-release-id="3.6">
-    <div class="ca-stamp"><strong>V3.6</strong><time datetime="2026-12-17">2026-12-17</time></div>
-    <h3>精简本地控制台</h3><p>移除蒲瓜弹幕姬本地版左上角的返回首页按钮。网页编辑器保留返回工具箱的入口。</p>
+    <div class="ca-stamp"><strong>V3.6</strong><time>2026-12-17</time></div>
+    <h3 data-en="Simpler desktop studio">精简本地控制台</h3><p data-en="Removed the upper-left Home button from desktop. The web editor keeps it.">移除蒲瓜弹幕姬本地版左上角的返回首页按钮。网页编辑器保留返回工具箱的入口。</p>
   </li>
 <li class="ca-item" data-release-id="3.5">
-    <div class="ca-stamp"><strong>V3.5</strong><time datetime="2026-12-17">2026-12-17</time></div>
-    <h3>YSM 工具箱入口</h3><p>从首页或「全部工具」前往 Asu 的 YSM 工具箱。蒲瓜弹幕姬本地版统一使用系统默认浏览器打开控制台。</p>
+    <div class="ca-stamp"><strong>V3.5</strong><time>2026-12-17</time></div>
+    <h3 data-en="YSM Tools">YSM 工具箱入口</h3><p data-en="Open Asu’s YSM Tools from Home or All tools. Pugua Live desktop opens the default browser.">从首页或「全部工具」前往 Asu 的 YSM 工具箱。蒲瓜弹幕姬本地版统一使用系统默认浏览器打开控制台。</p>
   </li>
 <li class="ca-item" data-release-id="3.4">
-    <div class="ca-stamp"><strong>V3.4</strong><time datetime="2026-12-17">2026-12-17</time></div>
-    <h3>弹幕姬免安装启动与自动切歌</h3><p>本地版内置运行环境，解压后可直接启动。当时可选独立窗口或浏览器，V3.5 起统一用浏览器。</p><p>开始歌曲识别后，切歌会自动重新匹配歌词和封面。</p>
+    <div class="ca-stamp"><strong>V3.4</strong><time>2026-12-17</time></div>
+    <h3 data-en="Portable app and track changes">弹幕姬免安装启动与自动切歌</h3><p data-en="The desktop bundle now includes its runtime. It originally offered a window or browser. V3.5 made browser mode standard.">本地版内置运行环境，解压后可直接启动。当时可选独立窗口或浏览器，V3.5 起统一用浏览器。</p><p data-en="Track changes refresh cover art and lyrics automatically.">开始歌曲识别后，切歌会自动重新匹配歌词和封面。</p>
   </li>
 <li class="ca-item" data-release-id="3.3">
-    <div class="ca-stamp"><strong>V3.3</strong><time datetime="2026-12-16">2026-12-16</time></div>
-    <h3>本地版下载进度与重试</h3><p>下载弹幕姬时显示进度，失败的分段可以重试，下载完成后校验文件。补齐工具箱各页面的浏览器标签图标。</p>
+    <div class="ca-stamp"><strong>V3.3</strong><time>2026-12-16</time></div>
+    <h3 data-en="Download progress and retries">本地版下载进度与重试</h3><p data-en="Added progress, retries and file checks to desktop downloads. Added tab icons across the Toolbox.">下载弹幕姬时显示进度，失败的分段可以重试，下载完成后校验文件。补齐工具箱各页面的浏览器标签图标。</p>
   </li>
 <li class="ca-item" data-release-id="3.2">
-    <div class="ca-stamp"><strong>V3.2</strong><time datetime="2026-12-16">2026-12-16</time></div>
-    <h3>蒲瓜弹幕姬加入工具箱</h3><p>网页上可以编排直播场景、调整图层顺序，添加倒计时、文字、透明图片和毛玻璃矩形。</p><p>下载本地版后可接收直播弹幕、同步歌词，并将画面接入 OBS 或 B 站直播姬。</p>
+    <div class="ca-stamp"><strong>V3.2</strong><time>2026-12-16</time></div>
+    <h3 data-en="Pugua Live joins the Toolbox">蒲瓜弹幕姬加入工具箱</h3><p data-en="Arrange scenes and layers on the web. Add countdowns, text, transparent images and frosted panels.">网页上可以编排直播场景、调整图层顺序，添加倒计时、文字、透明图片和毛玻璃矩形。</p><p data-en="Use desktop for live chat, synchronized lyrics and OBS or Bilibili Live sources.">下载本地版后可接收直播弹幕、同步歌词，并将画面接入 OBS 或 B 站直播姬。</p>
   </li>
 <li class="ca-item" data-release-id="3.1">
-    <div class="ca-stamp"><strong>V3.1</strong><time datetime="2026-12-16">2026-12-16</time></div>
-    <h3>解方程、数列与平面几何</h3><p>解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。</p><p>更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。</p>
+    <div class="ca-stamp"><strong>V3.1</strong><time>2026-12-16</time></div>
+    <h3 data-en="Equations, sequences and plane geometry">解方程、数列与平面几何</h3><p data-en="Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.">解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。</p><p data-en="Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math.">更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。</p>
   </li>
 <li class="ca-item" data-release-id="3.0">
-    <div class="ca-stamp"><strong>V3.0</strong><time datetime="2026-12-14">2026-12-14</time></div>
-    <h3>从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p>新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。</p><p>数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。</p>
+    <div class="ca-stamp"><strong>V3.0</strong><time>2026-12-14</time></div>
+    <h3 data-en="From Pugua Calculator to Conium Acid's Toolbox">从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p data-en="Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.">新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。</p><p data-en="Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks.">数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。</p>
   </li>
 <li class="ca-item" data-release-id="2.23">
-    <div class="ca-stamp"><strong>V2.23</strong><time datetime="2026-12-14">2026-12-14</time></div>
-    <h3>计算器页面统一改版</h3><p>统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。</p>
+    <div class="ca-stamp"><strong>V2.23</strong><time>2026-12-14</time></div>
+    <h3 data-en="Unified calculator design">计算器页面统一改版</h3><p data-en="Updated navigation, frosted panels, illustrations, transitions, narrow layouts and 3D sampling.">统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。</p>
   </li>
 <li class="ca-item" data-release-id="2.22">
-    <div class="ca-stamp"><strong>V2.22</strong><time datetime="2026-12-14">2026-12-14</time></div>
-    <h3>积分输入和图像同屏</h3><p>重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。</p>
+    <div class="ca-stamp"><strong>V2.22</strong><time>2026-12-14</time></div>
+    <h3 data-en="Integrals in one view">积分输入和图像同屏</h3><p data-en="Reduced scrolling between the input, result and plot.">重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。</p>
   </li>
 <li class="ca-item" data-release-id="2.21">
-    <div class="ca-stamp"><strong>V2.21</strong><time datetime="2026-12-10">2026-12-10</time></div>
-    <h3>微积分结果跟随输入更新</h3><p>修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。</p>
+    <div class="ca-stamp"><strong>V2.21</strong><time>2026-12-10</time></div>
+    <h3 data-en="Calculus follows edits">微积分结果跟随输入更新</h3><p data-en="Refresh calculation status as expressions change. Adjusted spacing and outlines.">修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。</p>
   </li>
 <li class="ca-item" data-release-id="2.20">
-    <div class="ca-stamp"><strong>V2.20</strong><time datetime="2026-12-10">2026-12-10</time></div>
-    <h3>页面切换更简洁</h3><p>更新默认主题，简化工具之间的过渡动效。</p>
+    <div class="ca-stamp"><strong>V2.20</strong><time>2026-12-10</time></div>
+    <h3 data-en="Simpler transitions">页面切换更简洁</h3><p data-en="Refreshed the default theme and transitions between tools.">更新默认主题，简化工具之间的过渡动效。</p>
   </li>
 <li class="ca-item" data-release-id="2.19">
-    <div class="ca-stamp"><strong>V2.19</strong><time datetime="2026-12-10">2026-12-10</time></div>
-    <h3>不定积分增加推导过程</h3><p>积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。</p>
+    <div class="ca-stamp"><strong>V2.19</strong><time>2026-12-10</time></div>
+    <h3 data-en="Antiderivative steps">不定积分增加推导过程</h3><p data-en="Follow the integration steps beside the original expression and result. Updated the desktop layout.">积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。</p>
   </li>
 <li class="ca-item" data-release-id="2.18">
-    <div class="ca-stamp"><strong>V2.18</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>调整页脚计数器大小</h3><p>分别调整电脑端和手机端的访问计数器显示尺寸。</p>
+    <div class="ca-stamp"><strong>V2.18</strong><time>2026-10-17</time></div>
+    <h3 data-en="Visitor counter sizes">调整页脚计数器大小</h3><p data-en="Adjusted desktop and mobile counter sizes separately.">分别调整电脑端和手机端的访问计数器显示尺寸。</p>
   </li>
 <li class="ca-item" data-release-id="2.17">
-    <div class="ca-stamp"><strong>V2.17</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>扩展桌面工作区</h3><p>加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。</p>
+    <div class="ca-stamp"><strong>V2.17</strong><time>2026-10-17</time></div>
+    <h3 data-en="Wider workspaces">扩展桌面工作区</h3><p data-en="Widened Home and Graphs and adjusted columns, headers and navigation on large screens.">加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。</p>
   </li>
 <li class="ca-item" data-release-id="2.16">
-    <div class="ca-stamp"><strong>V2.16</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>校准隐式曲线性能检查</h3><p>调整图像绘制的测试时间上限，减少启用过渡动画时的误报。</p>
+    <div class="ca-stamp"><strong>V2.16</strong><time>2026-10-17</time></div>
+    <h3 data-en="Implicit graph performance">校准隐式曲线性能检查</h3><p data-en="Adjusted test timing to account for page transitions.">调整图像绘制的测试时间上限，减少启用过渡动画时的误报。</p>
   </li>
 <li class="ca-item" data-release-id="2.15">
-    <div class="ca-stamp"><strong>V2.15</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>加入访问计数器</h3><p>在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。</p>
+    <div class="ca-stamp"><strong>V2.15</strong><time>2026-10-17</time></div>
+    <h3 data-en="Visit counters">加入访问计数器</h3><p data-en="Displayed visit counts and explained their scope and local calculations.">在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。</p>
   </li>
 <li class="ca-item" data-release-id="2.14">
-    <div class="ca-stamp"><strong>V2.14</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>内置中文字体</h3><p>将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。</p>
+    <div class="ca-stamp"><strong>V2.14</strong><time>2026-10-17</time></div>
+    <h3 data-en="Bundled Chinese fonts">内置中文字体</h3><p data-en="Included common Chinese glyphs from Noto Sans SC for devices without a local font.">将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。</p>
   </li>
 <li class="ca-item" data-release-id="2.13">
-    <div class="ca-stamp"><strong>V2.13</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>优化中文排版</h3><p>优先使用设备已安装的中文字体，调整标题字重和字号。</p>
+    <div class="ca-stamp"><strong>V2.13</strong><time>2026-10-17</time></div>
+    <h3 data-en="Chinese typography">优化中文排版</h3><p data-en="Prefer installed Chinese fonts and adjust heading size and weight.">优先使用设备已安装的中文字体，调整标题字重和字号。</p>
   </li>
 <li class="ca-item" data-release-id="2.12">
-    <div class="ca-stamp"><strong>V2.12</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>磨砂导航和键盘焦点</h3><p>优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。</p>
+    <div class="ca-stamp"><strong>V2.12</strong><time>2026-10-17</time></div>
+    <h3 data-en="Frosted navigation and keyboard focus">磨砂导航和键盘焦点</h3><p data-en="Improved sticky navigation, card shadows, controls, scrollbars and focus visibility.">优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。</p>
   </li>
 <li class="ca-item" data-release-id="2.11">
-    <div class="ca-stamp"><strong>V2.11</strong><time datetime="2026-10-17">2026-10-17</time></div>
-    <h3>加入页面过渡与按压反馈</h3><p>为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。</p>
+    <div class="ca-stamp"><strong>V2.11</strong><time>2026-10-17</time></div>
+    <h3 data-en="Transitions and press feedback">加入页面过渡与按压反馈</h3><p data-en="Added motion for pages, results, button presses and themes with reduced-motion support.">为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。</p>
   </li>
 <li class="ca-item" data-release-id="2.10">
-    <div class="ca-stamp"><strong>V2.10</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>首页卡片自适应排列</h3><p>根据可用宽度切换卡片列数，修复工具入口超出页面的问题。</p>
+    <div class="ca-stamp"><strong>V2.10</strong><time>2026-10-16</time></div>
+    <h3 data-en="Responsive Home">首页卡片自适应排列</h3><p data-en="Card columns now fit the available width.">根据可用宽度切换卡片列数，修复工具入口超出页面的问题。</p>
   </li>
 <li class="ca-item" data-release-id="2.9">
-    <div class="ca-stamp"><strong>V2.9</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>修复旧主题的控件显示</h3><p>补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。</p>
+    <div class="ca-stamp"><strong>V2.9</strong><time>2026-10-16</time></div>
+    <h3 data-en="Legacy theme fixes">修复旧主题的控件显示</h3><p data-en="Corrected field, button and focus colors for the Ark theme.">补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。</p>
   </li>
 <li class="ca-item" data-release-id="2.8">
-    <div class="ca-stamp"><strong>V2.8</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>完善隐式曲线绘制</h3><p>函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。</p>
+    <div class="ca-stamp"><strong>V2.8</strong><time>2026-10-16</time></div>
+    <h3 data-en="Implicit curves">完善隐式曲线绘制</h3><p data-en="Improved implicit graphing and the active navigation marker.">函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。</p>
   </li>
 <li class="ca-item" data-release-id="2.7">
-    <div class="ca-stamp"><strong>V2.7</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>修正方程图像的比例</h3><p>调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。</p>
+    <div class="ca-stamp"><strong>V2.7</strong><time>2026-10-16</time></div>
+    <h3 data-en="Equation plot proportions">修正方程图像的比例</h3><p data-en="Adjusted equations for different canvas ratios and made Ark the default at that time.">调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。</p>
   </li>
 <li class="ca-item" data-release-id="2.6">
-    <div class="ca-stamp"><strong>V2.6</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>矩阵乘方与正交化</h3><p>线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。</p>
+    <div class="ca-stamp"><strong>V2.6</strong><time>2026-10-16</time></div>
+    <h3 data-en="Matrix powers and orthogonalization">矩阵乘方与正交化</h3><p data-en="Added matrix powers, Gram–Schmidt and equation plots.">线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。</p>
   </li>
 <li class="ca-item" data-release-id="2.5">
-    <div class="ca-stamp"><strong>V2.5</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>调整方舟主题</h3><p>采用浅色底、黄色标记和直角控件，更新当时的方舟主题。</p>
+    <div class="ca-stamp"><strong>V2.5</strong><time>2026-10-16</time></div>
+    <h3 data-en="Ark theme refresh">调整方舟主题</h3><p data-en="Introduced light surfaces, yellow highlights and square controls.">采用浅色底、黄色标记和直角控件，更新当时的方舟主题。</p>
   </li>
 <li class="ca-item" data-release-id="2.4">
-    <div class="ca-stamp"><strong>V2.4</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>无穷区间上的反常积分</h3><p>支持积分上限或下限为无穷的情形，改进端点极限的数值估计。</p>
+    <div class="ca-stamp"><strong>V2.4</strong><time>2026-10-16</time></div>
+    <h3 data-en="Improper integrals over infinite intervals">无穷区间上的反常积分</h3><p data-en="Supported infinite bounds and improved endpoint estimates.">支持积分上限或下限为无穷的情形，改进端点极限的数值估计。</p>
   </li>
 <li class="ca-item" data-release-id="2.3">
-    <div class="ca-stamp"><strong>V2.3</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>增加三种界面主题</h3><p>加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。</p>
+    <div class="ca-stamp"><strong>V2.3</strong><time>2026-10-16</time></div>
+    <h3 data-en="Three themes">增加三种界面主题</h3><p data-en="Added Ark, Neon and Terminal. Light and dark modes superseded them in V3.8.">加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。</p>
   </li>
 <li class="ca-item" data-release-id="2.2">
-    <div class="ca-stamp"><strong>V2.2</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>手机矩阵键盘与图像清空</h3><p>手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。</p>
+    <div class="ca-stamp"><strong>V2.2</strong><time>2026-10-16</time></div>
+    <h3 data-en="Mobile matrix input and graph clearing">手机矩阵键盘与图像清空</h3><p data-en="Added numeric input, highlighted reduced row echelon form, one-click graph clearing and clearer probability notation.">手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。</p>
   </li>
 <li class="ca-item" data-release-id="2.1">
-    <div class="ca-stamp"><strong>V2.1</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>判断反常积分是否收敛</h3><p>遇到积分区间中的奇点时，区分收敛和发散的情况。</p>
+    <div class="ca-stamp"><strong>V2.1</strong><time>2026-10-16</time></div>
+    <h3 data-en="Improper integral convergence">判断反常积分是否收敛</h3><p data-en="Distinguish convergence and divergence at singularities.">遇到积分区间中的奇点时，区分收敛和发散的情况。</p>
   </li>
 <li class="ca-item" data-release-id="2.0">
-    <div class="ca-stamp"><strong>V2.0</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>加入函数图像与概率分布</h3><p>上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。</p><p>定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。</p>
+    <div class="ca-stamp"><strong>V2.0</strong><time>2026-10-16</time></div>
+    <h3 data-en="Graphs and probability">加入函数图像与概率分布</h3><p data-en="Added graphing, distributions, symbolic matrix entries and direct solutions of augmented systems.">上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。</p><p data-en="Added exact definite integrals, bounds involving π and e, trigonometric input and derivative plots.">定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。</p>
   </li>
 <li class="ca-item" data-release-id="1.2">
-    <div class="ca-stamp"><strong>V1.2</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>示例公式显示上标</h3><p>示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。</p>
+    <div class="ca-stamp"><strong>V1.2</strong><time>2026-10-16</time></div>
+    <h3 data-en="Powers in examples">示例公式显示上标</h3><p data-en="Example buttons display superscripts and insert parseable expressions.">示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。</p>
   </li>
 <li class="ca-item" data-release-id="1.1">
-    <div class="ca-stamp"><strong>V1.1</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>让示例公式更易读</h3><p>示例按钮改用易读的数学符号，点选后自动填入输入框。</p>
+    <div class="ca-stamp"><strong>V1.1</strong><time>2026-10-16</time></div>
+    <h3 data-en="Readable examples">让示例公式更易读</h3><p data-en="Select an example to insert its expression automatically.">示例按钮改用易读的数学符号，点选后自动填入输入框。</p>
   </li>
 <li class="ca-item" data-release-id="1.0">
-    <div class="ca-stamp"><strong>V1.0</strong><time datetime="2026-10-16">2026-10-16</time></div>
-    <h3>首页开始记录版本</h3><p>在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。</p>
+    <div class="ca-stamp"><strong>V1.0</strong><time>2026-10-16</time></div>
+    <h3 data-en="Home version information">首页开始记录版本</h3><p data-en="Show the calculator version, update time and current page.">在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。</p>
   </li>
 <li class="ca-item" data-release-id="early">
-    <div class="ca-stamp"><strong>早期开发</strong><time datetime="2026-10-15">2026-10-15</time></div>
-    <h3>蒲瓜的计算器初版</h3><p>从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。</p>
+    <div class="ca-stamp"><strong>早期开发</strong><time>2026-10-15</time></div>
+    <h3 data-en="Pugua Calculator begins">蒲瓜的计算器初版</h3><p data-en="Matrix operations and linear transformations included row steps, general solutions and a symbol keyboard. Calculus later split into limits, derivatives and integrals.">从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。</p>
   </li></ol>
     <div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div>
   </div>
@@ -1704,6 +1746,19 @@ html:has(#ca-updates[open]){overflow:hidden}
   if(typeof window==="undefined"||!window.document||!document.querySelector)return;
   const catalog=document.getElementById("catalog");
   if(!catalog||!catalog.querySelector)return;
+  // The translated row can scroll on small screens. Keep the active tab
+  // visible without changing the page's vertical scroll or stealing focus.
+  const nav=document.getElementById("nav");
+  function revealTab(){
+    const active=nav?.querySelector(".on,[aria-current=page]");
+    if(!active||nav.clientWidth>=nav.scrollWidth)return;
+    const box=nav.getBoundingClientRect(),mark=active.getBoundingClientRect();
+    if(mark.left<box.left||mark.right>box.right)
+      nav.scrollLeft+=(mark.left+mark.right-box.left-box.right)/2;
+  }
+  document.addEventListener("ca-language",revealTab);
+  window.addEventListener("pageshow",revealTab);
+  if(nav&&window.ResizeObserver)new ResizeObserver(revealTab).observe(nav);
   const math=document.getElementById("mathTools");
   if(math){
     const toggle=math.querySelector("summary"),list=math.querySelector("nav");
@@ -1733,7 +1788,7 @@ html:has(#ca-updates[open]){overflow:hidden}
     directory.classList.toggle("searching",!!key);
     let visible=0;
     for(const link of items){
-      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      link.hidden=key?!normalize(link.dataset.terms+" "+link.textContent).includes(key):link.hasAttribute("data-detail");
       if(!link.hidden)visible++;
     }
     for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");
@@ -2385,7 +2440,7 @@ function createWallpaperControl(){
     let visible=0;
     for(const row of records){
       row.item.hidden=!(series==="all"||series===row.series)||
-        !(exact?row.version===exact[1]:row.text.includes(value));
+        !(exact?row.version===exact[1]:row.text.includes(value)||normalize(row.item.textContent).includes(value));
       if(!row.item.hidden)visible++;
     }
     for(const f of filters)f.setAttribute("aria-pressed",String(f.dataset.series===series));
@@ -2429,6 +2484,178 @@ function createWallpaperControl(){
   }
   fromLink();
   window.addEventListener("hashchange",fromLink);
+})();
+globalThis.caEnglish={"Conium Acid 的工具箱":"Conium Acid's Toolbox","首页":"Home","当前":"Current","计算":"Math","图片":"Images","视频":"Video","转换":"Convert","二维码":"QR","资源包":"Packs","清单":"Manifest","全部工具":"All tools","数学计算":"Math tools","还原":"Reset","空间几何":"3D geometry","矩阵计算器":"Matrix calculator","线性变换":"Linear transformations","极限":"Limits","微分":"Derivatives","积分":"Integrals","函数图像":"Function graphs","概率":"Probability","解方程":"Equation solver","数列计算器":"Sequences","平面几何":"Plane geometry","直线与平面":"Line and plane","两个平面":"Two planes","两条直线":"Two lines","指定二面角":"Oriented dihedral angle","向量运算":"Vector operations","基底与向量分解":"Basis and coordinates","两点距离与分点":"Distance and section points","法向量与平面方程":"Plane and normal vector","点到直线":"Point to line","点到平面":"Point to plane","三棱锥体积":"Tetrahedron volume","球与平面":"Sphere and plane","特征值":"Eigenvalues","特征向量":"Eigenvectors","矩阵对角化":"Diagonalization","相似判断":"Matrix similarity","二元二次方程组":"Quadratic system in two variables","一元高次方程":"Polynomial in one variable","三元三次方程组":"Cubic system in three variables","线性方程组":"Linear system","通项公式":"Explicit formula","递推公式":"Recurrence","解析式作图":"Equations","圆的方程":"Circle equation","椭圆":"Ellipse","抛物线":"Parabola","双曲线":"Hyperbola","三角形与四心":"Triangles and their four centers","多边形":"Polygon","直线与圆":"Line and circle","两圆关系":"Two circles","空白画布":"Blank canvas","媒体与文件":"Media & files","图片处理":"Image tools","视频处理":"Video tools","蒲瓜弹幕姬":"Pugua Live","格式转换":"File converter","弹幕连接":"Live chat","音乐同步":"Music sync","形象与图集":"Avatar & gallery","OBS/B站直播姬 接入":"Set up OBS / Bilibili Live","音频提取":"Extract audio","PDF 转 Word":"PDF to Word","JSON 与 CSV":"JSON and CSV","Base64 编解码":"Base64 encoder and decoder","Markdown 与 HTML":"Markdown and HTML","图片格式转换":"Convert images","字幕转换":"Convert subtitles","进制转换":"Number bases","日常生成":"Generators","二维码生成器":"QR code generator","UUID 生成器":"UUID generator","资源包检测与转换":"Pack checker","manifest.json 生成器":"Manifest generator","YSM 工具箱":"YSM Tools","没有找到匹配的工具，请换个关键词。":"No tools found. Try a different search.","更新公告":"Updates","使用许可":"License","第三方开源声明":"Third-party notices","V1.0 · 2026 年 12 月 18 日生效":"V1.0 · Effective December 18, 2026","Conium Acid 工具箱使用许可协议":"Conium Acid's Toolbox License · English translation for reference","本协议仅适用于 Conium Acid 有权许可的工具箱原创代码、界面和文档。":"This agreement covers only the original Toolbox code, interface and documentation that Conium Acid has the right to license.","日常使用与商用产出":"Everyday use and commercial output","你可以免费下载、安装和使用官方版本，用于学习、教学、研究和日常工作。使用蒲瓜弹幕姬直播时，可以获得收益，也可以正常展示工具自带的界面和默认场景。":"You may download, install and use the official version free of charge for study, teaching, research and everyday work. You may earn revenue while streaming with Pugua Live and display its built-in interface and default scenes in normal use.","你对输入内容保留原有权利。只要你拥有相应权利，就可以把计算结果、图表和处理后的图片、音视频用于商业项目，无需标注工具箱名称。导出文件若包含工具代码或内置素材，这些部分仍受各自许可约束。":"You retain your existing rights to your inputs. If you have the necessary rights, you may use calculations, charts and processed images, audio and video in commercial projects without crediting the Toolbox. Any tool code or built-in assets included in exported files remain subject to their respective licenses.","修改与分享":"Changes and sharing","你可以为非商业目的修改和自行部署工具箱，也可以免费分享有实质改动的非商业版本。分享时须保留本协议和原有版权声明，在显著位置说明改动、注明来源，并标明这是非官方版本。署名示例如下。":"You may modify and self-host the Toolbox for noncommercial purposes. You may share substantially modified, noncommercial versions at no charge. Keep this license and the original copyright notices, clearly describe your changes, credit the source and mark the version as unofficial. Suggested credit follows.","基于 Conium Acid 的工具箱修改 ·":"Adapted from Conium Acid's Toolbox ·","需要另行授权的用途":"Uses that require separate permission","整站复制上线、换名镜像或转售工具、源码、安装包，须事先取得书面许可。将工具或改版用于收费服务、作为付费产品的一部分提供，或靠部署工具站赚取广告收入，也须另行授权。分享官方链接不受限制。":"Prior written permission is required to publish a full copy of the site, mirror it under another name, or resell tools, source code or installers. Separate permission is also required to offer the tools or modified versions as a paid service or part of a paid product, or to earn advertising revenue from hosting a tools site. You may freely share official links.","咨询授权可前往项目的 GitHub Issues，简述用途和范围。请勿公开个人信息或密钥。提交咨询本身不代表获得授权。":"For licensing inquiries, describe the intended use and scope in GitHub Issues. Keep personal information and keys private. Submitting a request does not grant permission.","名称与素材":"Names and artwork","请勿冒充官方或暗示获得背书。除正常使用和必要的来源标注外，本协议不授权单独提取、分发或将 Conium Acid、蒲瓜的名称、标志、角色形象和内置美术用作自己的品牌或商品。私人立绘不在授权范围内。":"Do not impersonate the official project or imply endorsement. Beyond normal use and necessary attribution, this license does not grant permission to separately extract or distribute the names, logos, characters or built-in artwork of Conium Acid or Pugua, or to use them as your own branding or merchandise. Private character art is excluded.","第三方权利":"Third-party rights","第三方软件、字体和素材按各自许可使用，本协议不限制这些许可已授予的权利。请自行确认上传、使用和传播的音乐、图片等内容已经获得必要授权，并遵守相关平台规则。":"Third-party software, fonts and assets are governed by their respective licenses. This agreement does not limit the rights they grant. Make sure you have the rights to upload, use and distribute music, images and other content. Follow the rules of the relevant platforms.","本协议不影响你依法享有的权利，也不限制 GitHub 服务条款允许的查看、复刻（Fork）公开仓库等操作。未明确授予的权利由相应权利人保留。":"This agreement does not affect your statutory rights or actions permitted under GitHub's terms, such as viewing and forking public repositories. All rights not expressly granted remain with their respective owners.","结果与责任":"Results and liability","工具按现状提供。重要计算请独立复核，处理文件前请保留原件。在适用法律允许的范围内，不保证工具持续可用或所有结果准确。本协议不排除依法不得免除的责任。":"The tools are provided as is. Independently verify important results and keep original files before processing. To the extent permitted by law, continued availability and accuracy of every result are not guaranteed. This agreement does not exclude any liability that cannot legally be waived.","下载使用许可":"Download original license","授权咨询":"Licensing inquiries","组件与许可 · 2026 年 12 月 18 日更新":"Components & licenses · Updated December 18, 2026","以下是工具箱使用的主要第三方组件。原作者保留各自权利，使用和再分发以相应许可原文为准。下列链接会在新标签页打开。":"These are the main third-party components used by the Toolbox. The original authors retain their rights. The original licenses govern use and redistribution. Links open in a new tab.","视频与音频":"Video and audio","视频专业转码使用 @ffmpeg/core 0.12.10 单线程内核，编译时启用了 --enable-gpl、libx264 和 libx265。@ffmpeg/ffmpeg 0.12.15 的 Worker 采用 MIT 许可，内核及其链接的库各有许可要求。":"Advanced transcoding uses the single-threaded @ffmpeg/core 0.12.10 build with --enable-gpl, libx264 and libx265 enabled. The @ffmpeg/ffmpeg 0.12.15 worker is MIT-licensed. The core and its linked libraries have their own license terms.","再分发时请注意内核及编解码库的许可要求，包括提供对应源码和构建脚本。下方链接用于识别项目，不能替代对应源码。":"Observe license requirements for the core and codecs when redistributing, including those for corresponding source and build scripts. The links below identify the projects and do not replace corresponding source.","内核":"Core","封装库":"Wrapper","FFmpeg 许可":"FFmpeg license","读取视频轨道和编码信息。使用 mp4box 0.5.2，作者为 Telecom ParisTech/TSI/MM/GPAC 的 Cyril Concolato 等。":"Video tracks and codec metadata are read using mp4box 0.5.2 by Cyril Concolato and others at Telecom ParisTech/TSI/MM/GPAC.","项目主页":"Project site","MP3 编码使用 @breezystack/lamejs 1.2.7，软件包标注 LGPL-3.0，基于 Alex Zhukov 等开发的 lamejs 和 LAME。原包所附的授权问答也一并保留。":"MP3 encoding uses @breezystack/lamejs 1.2.7, marked LGPL-3.0 and based on lamejs by Alex Zhukov and others and on LAME. The original licensing FAQ is retained.","文档与文本":"Documents and text","PDF 转 Word 时提取文本。使用 Mozilla 及贡献者的 pdfjs-dist 6.4.299，包括主模块和 Worker。":"PDF to Word uses pdfjs-dist 6.4.299 by Mozilla and contributors to extract text, including the main module and worker.","生成 Word 文档。使用 Dolan 及贡献者的 docx 9.5.1。项目将解码器中的四个替换字符改写为等价的 Unicode 转义。":"Word documents are generated with docx 9.5.1 by Dolan and contributors. Four replacement characters in the decoder were rewritten as equivalent Unicode escapes.","将 Markdown 转为 HTML。使用 Christopher Jeffrey 及贡献者的 marked 18.1.1，随附文件还包含上游项目的声明。":"Markdown to HTML uses marked 18.1.1 by Christopher Jeffrey and contributors. The included files also contain upstream notices.","将 HTML 转为 Markdown。使用 Dom Christie 的 turndown 7.2.0。":"HTML to Markdown uses turndown 7.2.0 by Dom Christie.","文件、二维码与字体":"Files, QR codes and fonts","LGPL-2.1-or-later · unRAR 限制":"LGPL-2.1-or-later · unRAR restrictions","资源包解压使用 7z-wasm 1.2.0，基于 Igor Pavlov 的 7-Zip 24.09。7zz.umd.js 和 7zz.wasm 还受 unRAR 条款约束。再分发时还需遵守有关对应源码和构建材料的要求。":"Packs are extracted using 7z-wasm 1.2.0, based on Igor Pavlov's 7-Zip 24.09. The unRAR terms also apply to 7zz.umd.js and 7zz.wasm. When redistributing, follow the requirements for corresponding source and build materials.","二维码生成使用 Kazuhiko Arase 的 qrcode-generator 1.4.4。QR Code 是 DENSO WAVE INCORPORATED 的注册商标。":"QR codes use qrcode-generator 1.4.4 by Kazuhiko Arase. QR Code is a registered trademark of DENSO WAVE INCORPORATED.","工具箱的 Pugua Sans 为 Noto Sans SC 的子集，字体文件为 pugua-sans.woff2。文件标明 © 2014–2021 Adobe，保留字体名称为 Source。":"Pugua Sans (pugua-sans.woff2) is a subset of Noto Sans SC. The font identifies © 2014–2021 Adobe, with the reserved name Source.","字体项目":"Font project","许可原文":"Original license","直播与外部服务":"Live streaming and external services","MIT 及随附许可":"MIT and bundled licenses","蒲瓜弹幕姬 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。":"Pugua Live for Windows includes Node.js 24.24.0. Full notices for the runtime and dependencies are in PuguaLive/app/runtime/Node-LICENSE.txt in the archive.","外部服务与链接":"External services and links","各自的使用条款":"Provider terms","访问计数、YSM 工具箱外链、直播平台及音乐服务由各自提供方运营。链接和服务接入不代表获得对方的品牌、音乐、歌词、封面或其他内容的授权。":"The visit counter, linked YSM Tools, streaming platforms and music services are operated by their respective providers. Linking to a service or integrating it does not grant rights to its brand, music, lyrics, covers or other content.","下载许可原文汇编":"Download original notices","网站背景":"Site background","上传图片":"Upload image","更换图片":"Replace image","移除图片":"Remove image","图片仅保存在当前浏览器。选择 ICE 可恢复动态背景。":"Images stay in this browser. Select ICE to restore the animated background.","工具箱首页":"Toolbox home","工具箱主导航":"Main navigation","展开全部工具":"Show all tools","搜索全部工具":"Search all tools","搜索工具或功能，如法向量、PDF、UUID":"Search tools or features, e.g. normal vector, PDF, UUID","收起全部工具":"Hide all tools","还原数学计算的顺序":"Reset math tool order","还原媒体与文件的顺序":"Reset media and file order","还原日常生成的顺序":"Reset generator order","还原资源包的顺序":"Reset pack tool order","切换到深色模式":"Switch to dark mode","切换为直角":"Use square corners","更换背景":"Change background","许可与项目":"License and project","许可与声明":"License and notices","文档":"Documents","关闭许可与声明":"Close license and notices","使用许可正文":"License text","第三方开源声明正文":"Third-party notices","关闭背景设置":"Close background settings","计算器":"Calculator","计算概览":"Overview","展开数学工具":"Show math tools","收起数学工具":"Hide math tools","矩阵运算":"Matrices","概率分布":"Distributions","数列":"Sequences","访问量计数器暂不可用":"Visit counter unavailable","计算器导航":"Calculator navigation","页面访问量":"Page views","随机":"Random","清空":"Clear","数学键盘":"Math keyboard","加法":"Addition","减法":"Subtract","乘法":"Multiply","数乘":"Scale","转置":"Transpose","秩":"Rank","迹":"Trace","方程组":"System","结果":"Result","小数":"Decimal","复制结果":"Copy result","自动旋转":"Auto-rotate","重置视角":"Reset view","原点":"The origin","几何":"Geometry","矩阵":"Matrix","变换":"Transform","图像":"Graph","回车":"Enter","插入数学符号":"Insert math symbol","退格":"Backspace","页面切换":"Switch pages","自定义":"Custom","点":"Point","坐标轴":"Axes","求解":"Solve","已知条件":"Condition","平行":"Parallel","垂直":"Perpendicular","目标值":"Target","从":"From","到":"To","直线":"Line","图选":"Pick","平面":"Plane","角度":"Angle","交点":"Intersection","放大":"Zoom in","缩小":"Zoom out","函数":"Function","函数示例":"Examples","输入说明":"Input guide","导数曲线":"Derivative","自动取景":"Auto fit","运算设置":"Calculation settings","运算类型":"Operation","输入辅助":"Math input","页尾导航":"Footer navigation","阶数":"Order","下限":"Lower limit","上限":"Upper limit","重置":"Reset","密度":"Resolution","二项":"Binomial","泊松":"Poisson","正态":"Normal","参数":"Parameters","计算结果":"Results","点击代入":"Click to load","还原顺序":"Restore order","重根":"Repeated root","计算过程":"Calculation steps","各项":"Terms","第":"Page","页码":"Page number","新建":"New","移动":"Move","打点":"Point","连线":"Connect","画圆":"Circle","适应":"Fit","点名":"Labels","吸附":"Snap","整数":"Integer","自由":"Free","闭合":"Close path","结束":"Finish","线段":"Segment","圆":"Circle","至":"to","添加":"Add","换行":"New line","选点":"Pick point","无":"None","重心":"Centroid","垂心":"Orthocenter","内心":"Incenter","外心":"Circumcenter","求":"Find","撤销":"Undo","重做":"Redo","输出格式":"Output format","下载结果":"Download results","仅在本机处理，不上传文件或输入内容。":"Your files and input stay on your device.","预设":"Presets","原样":"Original","编码":"Codec","码率":"Bitrate","诊断":"Diagnostics","状态":"Status","容器":"Container","帧率":"Frame rate","音频":"Audio","中止":"Stop","原始":"Original","声道":"Channels","输入":"Input","输出":"Output","原文":"Plain text","工具选项":"Tool options","内容":"Content","尺寸":"Size","小":"Small","中":"Medium","大":"Large","预览":"Preview","数量":"Quantity","类型":"Type","与":"and","格式":"Format","切换到浅色模式":"Switch to light mode","切换为圆角":"Use rounded corners","更新于":"Updated","切换至英文":"Switch to English","当前版本":"Current version","按版本筛选":"Filter by version","搜索版本或功能":"Search versions or features","关闭更新公告":"Close release notes","全部":"All","更早":"Earlier","历次更新":"Release history","早期开发":"Early builds","没有匹配的更新":"No updates found","查看全部更新":"View all updates","减少一行":"Remove a row","增加一行":"Add a row","减少一列":"Remove a column","增加一列":"Add a column","填入单位矩阵":"Identity matrix","填入零矩阵":"Zero matrix","随机填充":"Random fill","网格：关":"Grid off","所成角":"Angle","面":"Plane","线":"Line","连接":"Connect","移除面":"Remove plane","移除线":"Remove line","删除点":"Delete point","向量":"Vector","的法向量":"normal vector","平面内取两个不共线的向量":"Choose two non-collinear vectors in the plane","设平面":"For plane","设":"Let","它与两个向量的数量积都为":"its dot product with each vector is","用第二式乘":"Multiply equation 2 by","减去第一式乘":"subtract equation 1 times","消去":"eliminate","得":"giving","取":"Take","解得":"solving gives","代回①得":"substituting into ① gives","所以可取":"so choose","代入":"Substitute into","左边分别为":"the left sides are","数量积非零，两个向量的坐标不成比例，因此斜交":"The dot product is nonzero and the vectors are not proportional, so the intersection is oblique","线面角是直线与法向量锐夹角的余角":"The line–plane angle complements the acute angle with the normal","所以":"so","将":"Substitute","交点为":"the intersection is","复制成功":"Copied","完成":"Done","断开连接":"Disconnect","长按拖动调整顺序":"Hold and drag to reorder","下载":"Download","关闭":"Close","搜索":"Search","收藏":"Favorite","取消":"Cancel","确定":"OK","已复制":"Copied","默认":"Default","保留":"Keep","移除":"Remove","删除":"Delete","上传":"Upload","保存":"Save","重命名":"Rename","清除":"Clear","编辑":"Edit","未设置":"Unset","名称":"Name","示例":"Example","重试":"Retry","已保存":"Saved","正在加载…":"Loading…","加载中…":"Loading…","停止":"Stop","隐藏":"Hide","显示":"Show","继续":"Resume","重新开始":"Restart","设置":"Settings","自由缩放":"Free resize","等比缩放":"Keep ratio","文字颜色":"Text color","请选择":"Select","颜色":"Color","导入失败":"Import failed","无法复制，请手动复制":"Copy unavailable. Please copy manually.","管理":"Manage","已启用":"On","返回首页":"Home","返回 Conium Acid 的工具箱首页":"Back to Conium Acid's Toolbox","进入 Conium Acid 的工具箱 ↗":"Open Conium Acid's Toolbox ↗","数学工具":"Math tools","例如":"e.g.","方程":"Equation","曲线":"Curve","顶点":"Vertex","已生成":"Ready","数值":"Value","行为包":"Behavior pack","已切换":"Switched","面积":"Area","周长":"Perimeter","当":"When","时":"then","或":"or","且":"and","求导":"Differentiate","求值":"Evaluate","文件大小":"File size","清空输入":"Clear input","正在处理…":"Processing…","换一批":"New batch","复制":"Copy","网格":"Grid","清除全部":"Clear all","除法":"Divide","实根":"Real roots","单击":"Click","没有实数解":"No real solutions","二次":"Quadratic","精确":"Exact","近似":"Approx.","通项":"Explicit","递推":"Recurrence","控件":"Controls","端点":"Endpoint","区间":"Interval","方向":"Direction","长度":"Length","根":"Root","的":"of","解":"Solution","重置顺序":"Reset order","空":"Empty","最大值":"Maximum","最小值":"Minimum","无解":"No solution","求和":"Sum","平均值":"Mean","下载图片":"Download image","宽度":"Width","高度":"Height","试一试":"Try it","生成":"Generate","原图":"Original","单位":"Unit","常数":"Constant","全屏":"Full screen","缩放":"Zoom","复位":"Reset","透明":"Transparent","支持":"Supports","变量":"Variable","平方根":"Square root","退出全屏":"Exit full screen","方程、数列、几何、矩阵与微积分等 11 项":"11 tools for equations, sequences, geometry, matrices and calculus","直播边框、实时弹幕与同步歌词":"Stream overlays, live chat and synced lyrics","前往 Asu 的 YSM 模型工具":"Open Asu's YSM model tools","批量缩放、压缩、透明背景转白底":"Resize and compress images in batches, or add a white background","查看参数、裁切画面、调整码率与转码":"Inspect, crop, set the bitrate and transcode","文字或链接生成二维码，可下载 PNG":"Turn text or a link into a PNG","音频提取、PDF 转 Word 等 8 项转换":"8 converters including audio extraction and PDF to Word","批量生成 UUID v4，支持一键复制":"Generate UUID v4 in batches and copy them in one click","检查目录和文件名，批量改名打包":"Check folders and filenames, rename files and rebuild packs","生成资源包或行为包清单":"Create resource and behavior pack manifests","数学计算器":"Math calculator","长按卡片调整顺序":"Hold and drag to reorder cards","恢复默认顺序":"Reset order"};
+// Variable parts of calculation steps and form labels.
+(function(){
+  const numbers='〇一二三四五六七八九十';
+  const number=w=>/^\d+$/.test(w)?w:numbers.indexOf(w);
+  // Step templates are scoped to the current calculator. Match literal
+  // separators in order and leave the expressions between them intact.
+  const templates=Object.entries(globalThis.caEnglish||{}).filter(([k])=>k.includes('{1}'))
+    .map(([k,v])=>[k.split(/\{\d+\}/),v]).sort(([a],[b])=>b.join('').length-a.join('').length);
+  function step(word,strings){
+    outer:for(const [parts,out] of templates){
+      const tail=parts.at(-1);
+      if(!word.startsWith(parts[0])||!word.endsWith(tail))continue;
+      let at=parts[0].length;
+      const values=[''];
+      for(let i=1;i<parts.length;i++){
+        const to=i===parts.length-1?word.length-tail.length:word.indexOf(parts[i],at);
+        if(to<=at)continue outer;
+        const value=word.slice(at,to);
+        const label=strings[value]||value.replace(/第 (\d+) 行除以 /g,'Divide R$1 by ')
+          .replace(/交换第 (\d+) 行与第 (\d+) 行/g,'Swap R$1 and R$2')
+          .replace(/两向量垂直/g,'Perpendicular vectors').replace(/两向量共线/g,'Collinear vectors')
+          .replace(/[、，]/g,', ').replace(/。/g,'. ');
+        if(/[\u3400-\u9fff]/.test(label))continue outer;
+        values.push(label);
+        at=to+parts[i].length;
+      }
+      return out.replace(/\{(\d+)\}/g,(_,i)=>values[i]);
+    }
+  }
+  globalThis.caPhrases=[(word,t,s)=>{
+    const sentence=step(word,s);
+    if(sentence)return sentence;
+    let m;
+    if(m=word.match(/^矩阵 (.+?)，(.+)$/))return 'Matrix '+m[1]+', '+t(m[2]).toLowerCase();
+    if(m=word.match(/^矩阵 (.+?) 第(\d+)行第(\d+)列$/))return 'Matrix '+m[1]+', row '+m[2]+', column '+m[3];
+    if(m=word.match(/^向量 (.+?) 第(\d+)项$/))return 'Vector '+m[1]+', entry '+m[2];
+    if(m=word.match(/^已建 (\d+) 条线、(\d+) 个面$/))return m[1]+' edges · '+m[2]+' faces';
+    if(m=word.match(/^(连接|直线|平面|线段) 第 (\d+) 点$/))return t(m[1])+' point '+m[2];
+    if(m=word.match(/^(.+) 的 (横坐标|纵坐标|x|y|z)$/))return m[1]+' '+t(m[2]);
+    if(m=word.match(/^(.+) 的数值$/))return 'Value of '+m[1];
+    if(m=word.match(/^(设平面 )?(.+) 的法向量$/))return (m[1]?'Find a normal to plane ':'Normal to ')+m[2];
+    if(m=word.match(/^拖动参数 (.+)$/))return 'Drag parameter '+m[1];
+    if(m=word.match(/^参数 (.+) 的值$/))return 'Value of '+m[1];
+    if(m=word.match(/^平面内取两个不共线的向量 (.+?)、(.+?)。设 (.+?)，它与两个向量的数量积都为 (.+?)。$/))return 'Take non-collinear vectors '+m[1]+' and '+m[2]+' in this plane. Choose '+m[3]+' with both dot products equal to '+m[4]+'.';
+    if(m=word.match(/^取 (.+?)，解得 (.+?)。代回①得 (.+?)，所以可取 (.+?)。代入①、②，左边分别为 (.+?)、(.+?)。$/))return 'Set '+m[1]+' and solve for '+m[2]+'. Equation ① gives '+m[3]+', so choose '+m[4]+'. The left sides of ① and ② evaluate to '+m[5]+' and '+m[6]+'.';
+    if(m=word.match(/^(.+?)。数量积非零，两个向量的坐标不成比例，因此斜交。$/))return m[1]+'. The dot product is nonzero and the vectors are not proportional. The intersection is oblique.';
+    if(m=word.match(/^线面角是直线与法向量锐夹角的余角。(.+?)，所以 (.+?)。$/))return 'The line–plane angle complements the acute angle between the line and the normal. '+m[1]+', so '+m[2]+'.';
+    if(m=word.match(/^(移除面|移除线|删除点|移除|直线|平面|面|线|所成角|点名|参数|方程|顶点|系数|例如|输入|曲线|向量)\s*([^\u3400-\u9fff\s].*)$/))return t(m[1])+' '+t(m[2]);
+    if(m=word.match(/^(.+)（(函数|方程|曲线)）$/))return m[1]+' ('+t(m[2]).toLowerCase()+')';
+    if(m=word.match(/^视角 水平 (.+?) \/ 俯仰 (.+?) 缩放 (.+?) 网格 (.+?) z 显示范围 ([^（]+)(?:（z 方向放大 (.+?) 便于观察）)?$/))return 'Yaw '+m[1]+' / pitch '+m[2]+' · Zoom '+m[3]+' · Grid '+m[4]+' · z range '+m[5]+(m[6]?' (z scale '+m[6]+')':'');
+    if(m=word.match(/^(.+)元 · (\d+) 次 · (\d+) 式$/))return number(m[1])+' variables · degree '+m[2]+' · '+m[3]+' equations';
+    if(m=word.match(/^(\d+) 组实数解$/))return m[1]+' real solution'+(m[1]==='1'?'':'s');
+    if(m=word.match(/^非实复根（(\d+) 个不同的根）$/))return 'Non-real roots ('+m[1]+' distinct)';
+    if(m=word.match(/^按 (.+?) 的顺序消元。用各式的首项相消，再用已有等式约去重复项，得到等价的多项式组。(.+)$/))return 'Eliminate '+m[1].replaceAll('、',', ')+' in order. Cancel leading terms and reduce with the existing equations to obtain an equivalent system.'+m[2];
+    if(m=word.match(/^将每组候选代回 (\d+) 条原式。保留 (\d+) 组解。按有理数、二次根式或代数数进行精确检验。$/))return 'Substitute each solution into the '+m[1]+' equations. '+m[2]+' solutions pass exact checks using rationals, quadratic radicals or algebraic numbers.';
+    if(m=word.match(/^(移动|移除)?第 (\d+) 条方程$/))return (m[1]?t(m[1])+' equation ':'Equation ')+m[2];
+    if(m=word.match(/^第 ([\d –]+) 项(.*)$/))return (m[1].includes('–')?'Terms ':'Term ')+m[1]+m[2];
+    if(m=word.match(/^前 (\d+) 项(和|积)$/))return (m[2]==='和'?'Sum':'Product')+' to '+m[1];
+    if(m=word.match(/^在 (.+?) 中取 n = (\d+)，得 (.+)。$/))return 'Substitute n = '+m[2]+' into '+m[1]+' to get '+m[3]+'.';
+    if(m=word.match(/^(.*)。前 (\d+) 项(和|积)为 (.+?)，再(加|乘)第 (\d+) 项，得到 (.+)。$/))return m[1]+'. '+(m[3]==='和'?'The sum':'The product')+' up to term '+m[2]+' is '+m[4]+'. '+(m[5]==='加'?'Add':'Multiply by')+' term '+m[6]+' to get '+m[7]+'.';
+    if(m=word.match(/^\/ (\d+) 页$/))return '/ '+m[1];
+    if(m=word.match(/^(\d+) 点 · (\d+) 线段 · (\d+) 圆$/))return m[1]+' points · '+m[2]+' segments · '+m[3]+' circles';
+    if(m=word.match(/^面积 (.+?) 周长 (.+)$/))return 'Area '+m[1]+' · Perimeter '+m[2];
+    if(m=word.match(/^最长边的平方减去另两边的平方和，得到 (.+?)。用底乘高的一半，(.+)。$/))return 'The square of the longest side minus the sum of the other two squares is '+m[1]+'. Half the base times the height gives '+m[2]+'.';
+    if(m=word.match(/^由 (.+?)，展开、相减消去二次项。解两条中垂线方程得 (.+?)，半径为 (.+)。$/))return 'Expand '+m[1]+' and subtract to eliminate quadratic terms. Solve the two perpendicular bisectors to get '+m[2]+' with radius '+m[3]+'.';
+    if(m=word.match(/^最长宽高分别为 (\d+) 和 (\d+) 像素。保持比例，只缩小，不放大。$/))return 'Up to '+m[1]+' × '+m[2]+' px. Keeps the original proportions and never upscales.';
+    if(m=word.match(/^已生成 · (.+?) 模块 · 容错 (.+)$/))return 'Ready · '+m[1]+' modules · Level '+m[2];
+    if(m=word.match(/^已生成 (\d+) 个 UUID，点「复制全部」复制到剪贴板$/))return m[1]+' UUIDs generated. Click Copy all to use them.';
+    if(m=word.match(/^(\d+) 个$/))return m[1];
+    if(m=word.match(/^已生成 · (.+?) · 版本 (.+)$/))return 'Ready · '+t(m[1])+' · Version '+m[2];
+    if(/[\u3400-\u9fff]/.test(word)){
+      // Preserve mathematical notation. Apply a partial template only when every word is known.
+      const result=word.replace(/[\u3400-\u9fff]+/g,k=>s[k]?' '+s[k]+' ':k);
+      if(!/[\u3400-\u9fff]/.test(result))return result.replace(/[、，]/g,', ').replace(/。/g,'. ').replace(/ +([,.])/g,'$1').replace(/ +/g,' ').trim();
+    }
+  }];
+})();
+// Translate UI strings only. User input, files, media, formulas and live output
+// keep their original data. The overlay renders its own labels from the scene.
+(function(){
+  'use strict';
+  if(typeof window==='undefined'||!window.MutationObserver||!window.document?.createTreeWalker)return;
+  const root=document.documentElement, key='conium.language.v1', strings=globalThis.caEnglish||{}, rules=globalThis.caPhrases||[];
+  const stored=new WeakMap(), fields=['aria-label','aria-description','title','placeholder','alt'];
+  const skip='script,style,textarea,pre,noscript,code,[contenteditable=true],[translate=no],.live-stage,.lang-toggle,.song-info,.song-result,.file-name,.filepath,.equation-raw';
+  const han=/[\u3400-\u9fff]/;
+  let en=false,preference;
+  try{preference=localStorage.getItem(key)}catch{}
+  function translate(raw){
+    if(!raw||!han.test(raw)||raw.length>3000)return raw;
+    const word=raw.trim().replace(/\s+/g,' ');
+    if(strings[word])return raw.replace(raw.trim(),()=>strings[word]);
+    if(/^共 \d+ 条$/.test(word))return word.match(/\d+/)[0]+' releases';
+    if(word.includes('更新于 '))return raw.replace('更新于','Updated');
+    for(const run of rules){
+      const result=run(word,translate,strings);
+      if(result&&result!==word)return raw.replace(raw.trim(),()=>result);
+    }
+    return raw;
+  }
+  function edit(node,prop,value){
+    const last=stored.get(node)?.[prop];
+    if(!value||en&&last?.result===value)return;
+    const result=en?(prop==='text'&&node.parentElement?.dataset.en||translate(value)):last?.result===value?last.value:value;
+    if(result===value)return;
+    if(en){
+      if(!stored.has(node))stored.set(node,{});
+      stored.get(node)[prop]={value,result};
+    }else delete stored.get(node)[prop];
+    if(prop==='text'){
+      const option=node.parentElement;
+      // Implicit option values must continue to submit the original data.
+      if(option?.tagName==='OPTION'&&!option.hasAttribute('value'))option.value=option.value;
+      node.data=result;
+    }else node.setAttribute(prop,result);
+  }
+  function visit(n){
+    if(n.nodeType===3){
+      if((!en||han.test(n.data))&&!n.parentElement?.closest(skip))edit(n,'text',n.data);
+      return;
+    }
+    if(n.nodeType!==1||n.closest(skip))return;
+    for(const f of fields)if(n.hasAttribute(f))edit(n,f,n.getAttribute(f));
+  }
+  function scan(node){
+    if(!node.isConnected)return;
+    visit(node);
+    if(node.nodeType!==1||node.closest(skip))return;
+    const walk=document.createTreeWalker(node,5,{acceptNode(n){
+      if(n.nodeType===3)return !en||han.test(n.data)?1:2;
+      return n.matches(skip)?2:1;
+    }});
+    for(let n;n=walk.nextNode();)visit(n);
+  }
+  function buttons(){
+    for(const b of document.querySelectorAll('.lang-toggle')){
+      const text=en?'中':'EN', label=en?'切换至中文':'Switch to English';
+      if(b.textContent!==text)b.textContent=text;
+      b.title=label;b.setAttribute('aria-label',label);b.lang=en?'zh-CN':'en';
+    }
+  }
+  const observer=new MutationObserver(records=>{
+    let newSwitch=false;
+    for(const r of records){
+      if(r.type==='childList'){
+        for(const n of r.addedNodes){
+          if(n.nodeType===1&&(n.matches('.lang-toggle')||n.querySelector('.lang-toggle')))newSwitch=true;
+          if(en)scan(n);
+        }
+      }else if(en)visit(r.target);
+    }
+    if(newSwitch)buttons();
+  });
+  function set(locale,save=true){
+    const code=locale==='en'?'en':'zh';
+    if(save){preference=code;try{localStorage.setItem(key,code)}catch{}}
+    observer.disconnect();
+    const changed=en!==(code==='en');
+    en=code==='en';root.lang=en?'en':'zh-CN';
+    if(en||changed)scan(root);
+    buttons();
+    if(en)observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:fields});
+    if(changed)document.dispatchEvent(new CustomEvent('ca-language',{detail:code}));
+  }
+  globalThis.CALanguage={set,translate,buttons,get current(){return en?'en':'zh'},get preferred(){return preference}};
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('.lang-toggle'))set(en?'zh':'en');
+  });
+  window.addEventListener('storage',e=>{if(e.key===key){preference=e.newValue;set(e.newValue,false)}});
+  set(preference,false);
 })();
 /* /SITE_MOTION */
 </script>

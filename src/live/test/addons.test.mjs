@@ -29,7 +29,7 @@ test('new layers stay opt-in, appear once in the library and accept independent 
     assert.deepEqual(c.layers[copy],c.layers[layer]);
   }
   assert.deepEqual(normalize(JSON.parse(JSON.stringify(c))),c);
-  assert.equal(layerRows(c).match(/data-act="addLayer"/g).length,23);
+  assert.equal(layerRows(c).match(/data-act="addLayer"/g).length,24);
 });
 test('movie and GIF references, durations, aspect ratio and styles are validated',()=>{
   for(const [k,bad] of [['gif',id+'.webm'],['video',id+'.png'],['video','https://example.test/v.mp4'],['gif','../'+id+'.gif']])

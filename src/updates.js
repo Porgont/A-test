@@ -20,7 +20,7 @@
     let visible=0;
     for(const row of records){
       row.item.hidden=!(series==="all"||series===row.series)||
-        !(exact?row.version===exact[1]:row.text.includes(value));
+        !(exact?row.version===exact[1]:row.text.includes(value)||normalize(row.item.textContent).includes(value));
       if(!row.item.hidden)visible++;
     }
     for(const f of filters)f.setAttribute("aria-pressed",String(f.dataset.series===series));

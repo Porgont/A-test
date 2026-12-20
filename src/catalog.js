@@ -2,6 +2,19 @@
   if(typeof window==="undefined"||!window.document||!document.querySelector)return;
   const catalog=document.getElementById("catalog");
   if(!catalog||!catalog.querySelector)return;
+  // The translated row can scroll on small screens. Keep the active tab
+  // visible without changing the page's vertical scroll or stealing focus.
+  const nav=document.getElementById("nav");
+  function revealTab(){
+    const active=nav?.querySelector(".on,[aria-current=page]");
+    if(!active||nav.clientWidth>=nav.scrollWidth)return;
+    const box=nav.getBoundingClientRect(),mark=active.getBoundingClientRect();
+    if(mark.left<box.left||mark.right>box.right)
+      nav.scrollLeft+=(mark.left+mark.right-box.left-box.right)/2;
+  }
+  document.addEventListener("ca-language",revealTab);
+  window.addEventListener("pageshow",revealTab);
+  if(nav&&window.ResizeObserver)new ResizeObserver(revealTab).observe(nav);
   const math=document.getElementById("mathTools");
   if(math){
     const toggle=math.querySelector("summary"),list=math.querySelector("nav");
@@ -31,7 +44,7 @@
     directory.classList.toggle("searching",!!key);
     let visible=0;
     for(const link of items){
-      link.hidden=key?!normalize(link.dataset.terms).includes(key):link.hasAttribute("data-detail");
+      link.hidden=key?!normalize(link.dataset.terms+" "+link.textContent).includes(key):link.hasAttribute("data-detail");
       if(!link.hidden)visible++;
     }
     for(const group of directory.children)group.hidden=!group.querySelector("a:not([hidden])");

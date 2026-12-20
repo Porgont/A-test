@@ -10,10 +10,14 @@ const strip=(keys,selected,attr,cls='')=>`<div class="segments ${cls}">${Object.
 // Keep the working copy private until Apply. The preview uses the overlay's
 // actual renderer, independent of the live message queue and notification sounds.
 export function cardStudio(c,kind,rank,dialog,commit){
-  const styles=structuredClone(c.alertStyles);
+  const message=kind==='message';
+  const types=message?{message:'弹幕卡片'}:eventNames;
+  const styles=structuredClone(message?{message:c.cardStyle}:c.alertStyles);
+  if(message)c={...c,widgetFX:{...c.widgetFX,alerts:c.widgetFX?.cards}};
+  const fx=c.widgetFX?.alerts;
   const preview={...c,alertStyles:styles};
   let section='surface',night=c.skin==='night';
-  dialog('互动提醒 · 卡片外观','<div id="cardEditor"></div>','card-dialog');
+  dialog(message?'弹幕卡片 · 卡片外观':'互动提醒 · 卡片外观','<div id="cardEditor"></div>','card-dialog');
   const root=document.getElementById('cardEditor');
   const find=selector=>root.querySelector(selector);
   const current=()=>styles[kind];
@@ -64,13 +68,17 @@ export function cardStudio(c,kind,rank,dialog,commit){
     box.classList.toggle('dark-view',night);
     const stack=box.querySelector('.event-cards');
     stack.replaceChildren();
-    const others=['sc','guard','gift','follow'].filter(id=>id!==kind);
+    const others=message?['message','message']:['sc','guard','gift','follow'].filter(id=>id!==kind);
     for(const id of [kind,...others.slice(0,2)]){
-      const row=trialEvent(id,rank);
+      const row=trialEvent(id,rank,c.language);
+      if(message&&stack.childElementCount){
+        const i=stack.childElementCount;
+        row.user=i===1?'青空':'薄荷汽水';row.text=i===1?'好喜欢这首歌！':'刚好赶上开播～';
+      }
       if(id==='sc')row.text='今晚直播好开心！';
       const card=createEventCard(preview,row);
       if(id==='sc')card.querySelector('.ev-seconds').textContent=c.alertOptions.sc.seconds+'s';
-      card.querySelector('.ev-progress').style.transform='scaleX('+({gift:.58,sc:.82,guard:.96,follow:.4}[id])+')';
+      card.querySelector('.ev-progress').style.transform='scaleX('+({message:.65,gift:.58,sc:.82,guard:.96,follow:.4}[id])+')';
       stack.append(card);
     }
     for(const b of root.querySelectorAll('[data-look]')){
@@ -81,23 +89,28 @@ export function cardStudio(c,kind,rank,dialog,commit){
   function draw(){
     root.innerHTML=`<div class="ev-design">
       <div class="ev-view">
-        ${strip(eventNames,kind,'kind','ev-kinds')}
+        ${message?'':strip(types,kind,'kind','ev-kinds')}
         <div class="event-examples" style="--content-filter:${c.widgetFX?.alerts?.soften?'blur('+c.widgetFX.alerts.soften+'em)':'none'}">
-          <div class="ev-scene-label">${eventNames[kind]}预览<button type="button" class="btn tool" data-sky title="切换预览底色" aria-label="切换预览底色">${icon(night?'sun':'moon',16)}</button></div>
+          <div class="ev-scene-label">${types[kind]}预览<button type="button" class="btn tool" data-sky title="切换预览底色" aria-label="切换预览底色">${icon(night?'sun':'moon',16)}</button></div>
           <div class="event-cards"></div>
         </div>
         ${kind==='guard'?strip({3:'舰长',2:'提督',1:'总督'},String(rank),'rank','ev-ranks'):''}
         <div class="ev-presets">${Object.entries(lookNames).map(([k,v])=>button(`data-look="${k}"`,`<i>${icon('gift',14)}<span></span></i>${v}`)).join('')}</div>
-        <p class="note">第一张是正在编辑的卡片。可分别调整四类提醒，保存后一起生效。</p>
+        <p class="note">${message?'预览普通弹幕。互动消息可单独选择跟随互动提醒的外观。':'第一张是正在编辑的卡片。可分别调整四类提醒，保存后一起生效。'}</p>
       </div>
-      <div class="ev-options">${strip(sectionNames,section,'section','ev-sections')}<div class="ev-fields">${fields()}</div></div>
+      <div class="ev-options">${strip(sectionNames,section,'section','ev-sections')}<div class="ev-fields">${fx?.dropShadow||fx?.typeShadow?'<p class="note">精细投影优先。要启用下方的基础阴影，请在「图层样式与投影」中将对应投影恢复默认。</p>':''}${fields()}</div></div>
     </div>
     <div class="ev-actions">
-      <button type="button" class="btn linklike" data-duplicate>${icon('copy',15)}应用到全部类型</button>
+      <button type="button" class="btn linklike" data-duplicate ${message?'hidden':''}>${icon('copy',15)}应用到全部类型</button>
       <span role="status" class="note" id="cardStatus"></span>
       <button type="button" class="btn secondary" data-act="close">取消</button>
       <button type="button" class="btn primary" data-apply>保存外观</button>
     </div>`;
+    for(const input of root.querySelectorAll('[data-style]')){
+      const k=input.dataset.style;
+      if((k==='shadow'&&fx?.dropShadow)||(k==='textShadow'&&fx?.typeShadow)||
+        (k==='shadowInk'&&fx?.dropShadow&&fx.typeShadow))input.disabled=true;
+    }
     sample();
   }
   function updateFields(){
@@ -114,7 +127,7 @@ export function cardStudio(c,kind,rank,dialog,commit){
     else if(d.auto){current()[d.auto]=cardLooks.frost[d.auto];updateFields()}
     else if(b.hasAttribute('data-sky')){night=!night;b.innerHTML=icon(night?'sun':'moon',16);sample()}
     else if(b.hasAttribute('data-duplicate')){
-      for(const id of Object.keys(eventNames))styles[id]={...current()};
+      for(const id of Object.keys(types))styles[id]={...current()};
       sample();find('#cardStatus').textContent='已复制到四类提醒，保存后生效';
     }else if(b.hasAttribute('data-apply')){
       try{commit(styles,kind,rank);root.closest('dialog').close()}

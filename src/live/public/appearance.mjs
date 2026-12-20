@@ -1,0 +1,264 @@
+import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur} from './core.mjs';
+import {shadowSamples} from './shadows.mjs';
+import {icon} from './icons.mjs';
+import {Stage} from './stage.mjs';
+import {layerName} from './layers.mjs';
+
+const panels=['chat','title','nameTag','music','clock','liveBadge','text','countdown','lyrics','alerts','cards','ranking','pomodoro'];
+const cards=['alerts','cards'];
+const extras=['ranking','pomodoro'];
+const captions=['text','countdown'];
+const media=['video','gif'];
+const compatibility={
+  fill:[...panels,'glass'],alpha:[...panels,'glass'],color:[...panels,'rolling'],
+  radius:[...panels,'glass','gallery','image','video','gif','border'],
+  border:[...panels.filter(id=>!extras.includes(id)),'gallery','glass'],
+  borderColor:[...panels.filter(id=>!extras.includes(id)),'gallery','glass'],
+  blur:id=>id!=='game',soften:id=>id!=='game',
+  typeShadow:[...panels,'rolling'],dropShadow:id=>id!=='rolling'
+};
+export function supportsStyle(kind,key){
+  const rule=compatibility[key];
+  return Array.isArray(rule)?rule.includes(kind):!!rule?.(kind);
+}
+const found=(from,key)=>Object.hasOwn(from,key);
+function mapped(from,mapping){
+  return Object.fromEntries(Object.entries(mapping).filter(([key])=>found(from,key)).map(([key,k])=>[k,from[key]]));
+}
+// Only touch fields that the user checked. In particular a black text color
+// must not reset a gradient fill, an outline or an independent font size.
+export function appearancePatch(c,ids,props){
+  const view={...c,layers:{...c.layers},widgetStyles:{...c.widgetStyles},widgetFX:{...c.widgetFX}};
+  const patch={};
+  for(const id of layerStack(c).filter(key=>ids.includes(key))){
+    const kind=layerKind(c,id),cfg=instanceConfig(c,id),layer=view.layers[id];
+    const changes=Object.fromEntries(Object.entries(props).filter(([k])=>supportsStyle(kind,k)));
+    const style={...view.widgetStyles[id]},fx={...view.widgetFX[id]};
+    const options={};
+    function applyLayer(values){
+      if(!Object.keys(values).length)return;
+      view.layers[id]={...view.layers[id],...values};patch.layers=view.layers;
+    }
+    for(const k of ['typeShadow','dropShadow','soften','blur']){
+      if(!found(changes,k))continue;
+      if(k==='blur'&&kind==='glass')applyLayer({blur:changes.blur});
+      else{
+        if(changes[k]===null)delete fx[k];else fx[k]=changes[k];
+        view.widgetFX[id]=fx;patch.widgetFX=view.widgetFX;
+      }
+    }
+    const surface=mapped(changes,{fill:'fill',alpha:'alpha',border:'border',borderColor:'borderColor',radius:'radius',color:'color'});
+    if(cards.includes(kind)){
+      const cardChanges=mapped(changes,{fill:'fill',alpha:'alpha',color:'textInk',border:'border',borderColor:'edge',radius:'radius'});
+      if(found(changes,'color'))cardChanges.nameInk=changes.color;
+      if(found(changes,'blur'))cardChanges.blur=-1;
+      if(kind==='cards')options.cardStyle={...cfg.cardStyle,...cardChanges};
+      else options.alertStyles=Object.fromEntries(Object.entries(cfg.alertStyles).map(([key,s])=>[key,{...s,...cardChanges}]));
+    }else{
+      if(extras.includes(kind)||media.includes(kind)||kind==='border'){
+        applyLayer(mapped(changes,{fill:'tone',alpha:'opacity',color:'ink',radius:'radius'}));
+      }else if(kind==='lyrics'){
+        options.lyricsStyle={...cfg.lyricsStyle,...mapped(changes,{fill:'bgColor',alpha:'bgOpacity',color:'color',radius:'radius'})};
+        if(changes.color)options.lyricsStyle.activeColor=changes.color;
+        Object.assign(style,mapped(changes,{border:'border',borderColor:'borderColor'}));
+      }else if(kind==='glass'){
+        applyLayer(mapped(changes,{fill:'color',alpha:'opacity'}));
+        Object.assign(style,mapped(changes,{radius:'radius',border:'border',borderColor:'borderColor'}));
+      }else if(captions.includes(kind)){
+        if(changes.color){applyLayer({color:changes.color});delete surface.color}
+        Object.assign(style,surface);
+      }else Object.assign(style,surface);
+      if(JSON.stringify(style)!==JSON.stringify(c.widgetStyles[id]||{})){
+        view.widgetStyles[id]=style;patch.widgetStyles=view.widgetStyles;
+      }
+    }
+    if(Object.keys(options).length){
+      const next=instancePatch(view,id,options);Object.assign(view,next);Object.assign(patch,next);
+    }
+  }
+  return patch;
+}
+const numeric=(key,label,value,min,max,unit=' px')=>`<label class="fx-range">
+  <span>${label}</span><input type="range" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}">
+  <input type="number" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}数值"><small>${unit}</small></label>`;
+const colorBox=(key,label,value)=>`<label class="fx-color"><span>${label}</span><input type="color" value="${value}" data-field="${key}">
+  <input type="text" spellcheck="false" maxlength="7" value="${value.toUpperCase()}" aria-label="${label}色值" data-hex-value="${key}"></label>`;
+const opt=(key,body)=>`<div class="fx-row" data-property="${key}"><input type="checkbox" data-include="${key}" aria-label="应用此项">${body}<small data-total></small></div>`;
+function appearanceFields(c,id){
+  const v=instanceConfig(c,id),k=layerKind(c,id),l=c.layers[id],s=c.widgetStyles[id]||{};
+  const card=k==='alerts'?v.alertStyles.gift:k==='cards'?v.cardStyle:{};
+  const lyrics=k==='lyrics'?v.lyricsStyle:{};
+  const skin=skins[c.skin];
+  return [
+    opt('fill',colorBox('fill','底板颜色',lyrics.bgColor||card.fill||s.fill||(k==='glass'&&l.color)||l?.tone||skin.paper)),
+    opt('alpha',numeric('alpha','底板不透明度',lyrics.bgOpacity??card.alpha??s.alpha??l?.opacity??c.glass,0,100,'%')),
+    opt('radius',numeric('radius','圆角',lyrics.radius??card.radius??s.radius??l?.radius??12,0,48)),
+    opt('blur',numeric('blur','背景模糊',widgetBlur(c,id),0,80)),
+    opt('soften',numeric('soften','内容模糊',c.widgetFX[id]?.soften||0,0,48)),
+    opt('color',colorBox('color','文字颜色',lyrics.color||card.textInk||s.color||l?.ink||l?.color||skin.ink)),
+    opt('border',numeric('border','边框宽度',card.border??s.border??2,0,6)),
+    opt('borderColor',colorBox('borderColor','边框颜色',card.edge||s.borderColor||'#ffffff'))
+  ].join('');
+}
+const names={surface:'底板与文字',dropShadow:'组件投影',typeShadow:'文字投影'};
+function shadowFields(key,s){
+  return `<section data-pane="${key}" data-property="${key}" hidden>
+    <div class="fx-actions"><label class="layer-check"><input type="checkbox" data-include="${key}">应用此项</label>
+      <small data-total></small><button type="button" class="btn linklike" data-look-reset>恢复默认</button></div>
+    <div class="fx-samples">${Object.entries({soft:'柔和',crisp:'硬边',halo:'光晕',off:'关闭投影'}).map(([k,v])=>`<button type="button" class="btn secondary" data-sample-key="${k}">${v}</button>`).join('')}</div>
+    ${colorBox('color','阴影颜色',s.color)}
+    ${numeric('opacity','不透明度',s.opacity,0,100,'%')}
+    <div class="fx-direction"><div class="fx-dial" aria-hidden="true"><i></i></div>${numeric('angle','光源角度',s.angle,0,360,'°')}</div>
+    ${numeric('distance','距离',s.distance,0,120)}
+    ${numeric('spread','扩展',s.spread,0,100,'%')}
+    ${numeric('size','大小',s.size,0,100)}
+    <p class="note">拖动圆盘改变光源方向。扩展控制阴影实边的比例，大小控制覆盖范围。恢复默认会重新使用组件原有的阴影。</p>
+  </section>`;
+}
+
+export function editAppearance(c,start,{get,commit,dialog,multi=false}){
+  const ids=layerStack(c),id=start[0]||ids[0];
+  if(!id)throw Error('请先添加组件。');
+  const kind=layerKind(c,id),fx=c.widgetFX[id]||{};
+  const tabs=Object.keys(names).filter(k=>multi||(k==='surface'?kind!=='game':supportsStyle(kind,k)));
+  const controls=ids.map(k=>`<label class="layer-check" title="${esc(layerName(c,k))}"><input type="checkbox" data-target="${k}" ${start.includes(k)?'checked':''}>${icon((c.layers[k]?.kind||k)==='music'?'note':'layers',14)}<span>${esc(layerName(c,k))}</span></label>`).join('');
+  dialog(multi?'全局设置':'图层样式 · '+esc(layerName(c,id)),`<div id="fx-editor">
+    <div class="fx-scene">
+      <div id="fx-preview" class="stage-host" aria-hidden="true"></div>
+      <div class="fx-actions fx-view-tools">
+        <button class="btn linklike" type="button" data-zoom-part aria-pressed="${!multi}">放大选中组件</button>
+        <button class="btn linklike" type="button" data-compare-look aria-pressed="false">查看修改前</button>
+      </div>
+      ${multi?`<div class="fx-actions"><b id="fx-selected"></b><button class="btn linklike" type="button" data-select-all>全选</button>
+      <button class="btn linklike" type="button" data-select-none>清空选择</button></div>
+      <div class="fx-choices">${controls}</div>`:''}
+      <p class="note">预览只在这里显示。确认后将勾选的项目应用到所选图层，可以一次撤销。</p>
+    </div>
+    <div class="fx-options">
+      <div class="segments inner-tabs fx-tabs">${tabs.map(k=>`<button type="button" data-fx-page="${k}">${names[k]}</button>`).join('')}</div>
+      <section data-pane="surface">${appearanceFields(c,id)}</section>
+      ${shadowFields('dropShadow',fx.dropShadow||shadowSamples.soft)}
+      ${shadowFields('typeShadow',fx.typeShadow||{...shadowSamples.crisp,distance:2,size:5,angle:90,spread:0})}
+      <p class="note fx-warning" role="status"></p>
+    </div>
+    <div class="fx-footer"><button type="button" class="btn secondary" data-act="close">取消</button>
+      <button type="button" class="btn primary" data-apply-fx>应用设置</button></div>
+  </div>`,'fx-dialog');
+  const root=document.getElementById('fx-editor'),modal=root.closest('dialog');
+  const all=q=>[...root.querySelectorAll(q)],one=q=>root.querySelector(q);
+  const selected=()=>multi?all('[data-target]:checked').map(input=>input.dataset.target):[id];
+  const preview=new Stage(one('#fx-preview'));
+  const switches=all('[data-include]'),targetList=all('[data-target]');
+  const page=k=>{
+    for(const button of all('[data-fx-page]'))button.setAttribute('aria-pressed',String(button.dataset.fxPage===k));
+    for(const pane of all('[data-pane]'))pane.hidden=pane.dataset.pane!==k;
+  };
+  page(multi?'surface':tabs.includes('typeShadow')&&['rolling','text','countdown','lyrics'].includes(kind)?'typeShadow':'dropShadow');
+  let raf=0,closeup=!multi,before=false;
+  const zoom=one('[data-zoom-part]'),compare=one('[data-compare-look]');
+  const read=el=>el.type==='color'?el.value:Number(el.value);
+  function collect(){
+    const props={};
+    for(const input of switches){
+      if(input.disabled||!input.checked)continue;
+      const prop=input.dataset.include,container=input.closest('[data-property]');
+      const values=Object.fromEntries([...container.querySelectorAll('[data-field]')].map(el=>[el.dataset.field,read(el)]));
+      props[prop]=found(values,prop)?values[prop]:container.dataset.reset?null:values;
+    }
+    return props;
+  }
+  function refresh(){
+    const ids=selected();
+    zoom.disabled=ids.length!==1;
+    zoom.setAttribute('aria-pressed',String(closeup&&ids.length===1));
+    compare.setAttribute('aria-pressed',String(before));
+    compare.textContent=before?'返回修改后':'查看修改前';
+    if(multi)one('#fx-selected').textContent='已选 '+ids.length+' / '+targetList.length;
+    for(const toggle of switches){
+      const key=toggle.dataset.include,area=toggle.closest('[data-property]');
+      const count=ids.filter(k=>supportsStyle(layerKind(c,k),key)).length;
+      toggle.disabled=!count;
+      const hint=area.querySelector('[data-total]');
+      hint.textContent=multi?String(count)+' 层':'';
+      area.classList.toggle('fx-muted',count===0);
+      for(const input of area.querySelectorAll('input:not([data-include]),button'))input.disabled=!count;
+      if(area.classList.contains('fx-row'))area.hidden=!multi&&!count;
+      if(area.dataset.pane){
+        const button=one('[data-fx-page="'+key+'"]');
+        if(button)button.classList.toggle('marked',toggle.checked&&!toggle.disabled);
+      }
+    }
+    for(const el of all('[type=range]')){
+      el.style.setProperty('--fill',100*(+el.value-el.min)/(el.max-el.min)+'%');
+      if(el.dataset.field==='angle')el.closest('.fx-direction').querySelector('i').style.transform='rotate('+-el.value+'deg)';
+    }
+    const props=collect();
+    one('[data-apply-fx]').disabled=!ids.length||!Object.keys(props).length;
+    const reset=all('[data-reset] [data-include]:checked').length;
+    one('.fx-warning').textContent=!ids.length?'请勾选要修改的图层。':reset?'已勾选恢复默认的投影设置。':multi?'每项右侧为支持该设置的图层数。':'修改数值后会自动勾选。';
+    cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(()=>{
+      preview.focusPart=closeup&&ids.length===1?ids[0]:'';
+      preview.set(before?c:applySettings(c,appearancePatch(c,ids,props)),true);
+      preview.fit();
+    });
+  }
+  function update(control,value){
+    before=false;
+    const box=control.closest('[data-property]');
+    const key=control.dataset.field||control.dataset.hexValue;
+    for(const el of box.querySelectorAll('[data-field="'+key+'"],[data-hex-value="'+key+'"]'))el.value=value;
+    box.querySelector('[data-include]').checked=true;
+    delete box.dataset.reset;
+  }
+  root.addEventListener('input',e=>{
+    const el=e.target;
+    if(el.dataset.hexValue){
+      const hex=el.value.replace(/^#/,'');
+      if(!/^[0-9a-f]{6}$/i.test(hex))return;
+      update(el,'#'+hex);
+    }else if(el.dataset.field){
+      if(el.type==='number'&&!el.value)return;
+      const n=el.type==='color'?el.value:Math.round(Math.max(+el.min,Math.min(+el.max,+el.value)));
+      update(el,n);
+    }
+    refresh();
+  });
+  root.addEventListener('change',e=>{
+    const el=e.target;
+    if(el.dataset.hexValue||el.type==='number'){
+      const ctrl=el.closest('[data-property]').querySelector(el.dataset.hexValue?'input[type=color]':'input[type=range][data-field="'+el.dataset.field+'"]');
+      el.value=ctrl.value;
+    }
+  });
+  for(const dial of all('.fx-dial')){
+    const set=event=>{
+      const bounds=dial.getBoundingClientRect();
+      const angle=Math.atan2(bounds.top+bounds.height/2-event.clientY,event.clientX-bounds.left-bounds.width/2);
+      const slider=dial.parentElement.querySelector('[type=range]');
+      if(!slider.disabled){update(slider,(Math.round(angle*180/Math.PI)+360)%360);refresh()}
+    };
+    dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);set(e)};
+    dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))set(e)};
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||b.disabled||b.dataset.act)return;
+    const d=b.dataset,box=b.closest('[data-property]');
+    if(d.fxPage)return page(d.fxPage);
+    if(b===zoom)closeup=!closeup;
+    if(b===compare)before=!before;
+    if('selectAll'in d||'selectNone'in d)for(const el of targetList)el.checked='selectAll'in d;
+    if(d.sampleKey)for(const [k,v] of Object.entries(shadowSamples[d.sampleKey]))update(box.querySelector('[data-field="'+k+'"]'),v);
+    if('lookReset'in d){before=false;box.querySelector('[data-include]').checked=true;box.dataset.reset='yes'}
+    if('applyFx'in d){
+      try{
+        if(c!==get())throw Error('场景已有变更，请重新打开设置。');
+        commit(appearancePatch(c,selected(),collect()));modal.close();
+      }catch(err){one('.fx-warning').textContent=err.message}
+      return;
+    }
+    refresh();
+  });
+  modal.addEventListener('close',()=>{cancelAnimationFrame(raf);preview.destroy()},{once:true});
+  refresh();
+}

@@ -12,7 +12,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['widgets','core','icons','resample','stream','extras','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
+const scripts=['shadows','widgets','core','scenes','icons','resample','stream','extras','stage','crop','layers','layout','ui','appearance','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
@@ -21,9 +21,9 @@ export const appFiles=[
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
   ...['bili','room-page','music','device','connector','news'].map(f=>'lib/'+f+'.mjs'),
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
-  ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
+  ...['index.html','launch.js','english.js','language.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes'].map(f=>'test/'+f+'.test.mjs')
 ];
 const newsFiles=['updates.css','updates.js','updates.json'];
 export const deliveryFiles=[
@@ -82,7 +82,7 @@ function bundledResources(){
   return files;
 }
 export function browserPage({offline=false,home='../index.html',version=''}={}){
-  const sources=Object.fromEntries(['widgets.mjs','core.mjs','icons.mjs','stream.mjs','extras.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
+  const sources=Object.fromEntries(['shadows.mjs','widgets.mjs','core.mjs','icons.mjs','stream.mjs','extras.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
   const resources=offline?bundledResources():{};
   const zip=offline?null:readFileSync(join(out,'PuguaLive.zip'));
   const integrity=zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'';
@@ -100,10 +100,12 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')
     .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'\n'+updatesStyle+'</style>')
     .replace('<script defer src="./launch.js"></script>','')
+    .replace('<script defer src="./english.js"></script>','')
+    .replace('<script defer src="./language.js"></script>','')
     .replace('</footer>',()=>updatesButton+'</footer>\n'+legalMarkup({live:true,offline})+'\n'+updatesDialog)
     .replaceAll('./art/pugua.png',resources['/art/pugua.png']||'./art/pugua.png')
     .replace('正在连接直播控制台…','正在打开本机草稿…')
-    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+script+setup+'\n</script>');
+    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+pub('english.js')+'\n'+pub('language.js')+'\n'+script+setup+'\n</script>');
   return src;
 }
 export function buildLive(ver){

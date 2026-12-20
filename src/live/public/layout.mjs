@@ -24,7 +24,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   let selected='',editing=false,drag=null,hold=null,styleTab='words',snapping=true;
   let multi=false,marked=new Set(),multiScene='';
   function mark(ids=[],active=true){
-    cancel();multi=active;marked=new Set(ids);multiScene=get().scene;
+    cancel();multi=active;marked=new Set(ids);multiScene=get().currentScene;
     selected='';editing=active;refresh();
   }
   function switchMark(id){
@@ -34,7 +34,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     mark([...marked]);
   }
   function drawMarked(c){
-    if(multi&&multiScene!==c.scene){multi=false;marked.clear()}
+    if(multi&&multiScene!==c.currentScene){multi=false;marked.clear()}
     for(const id of marked)if(!widgetOn(c,id))marked.delete(id);
     const list=$('.layer-list');
     list?.classList.toggle('multi-mode',multi);
@@ -66,7 +66,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     for(const [id,r] of Object.entries(boxes)){
       if(!isLocked(c,id)&&!isHidden(c,id))widgets[id]=widgetValue(r,stage.g,layerDepth(c,id));
     }
-    commit({widgets});refresh();
+    commit({widgets},{render:false});refresh();
   }
   function canvasPick(id){
     const group=get().groups.find(g=>g.items.includes(id));
@@ -98,6 +98,14 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(fields.dataset.id!==selected){
       fields.dataset.id=selected;
       fields.innerHTML=layerInspector(get(),selected,stage.now(),styleTab);
+      const fx=get().widgetFX[selected];
+      for(const input of fields.querySelectorAll('input,button')){
+        const d=input.dataset;
+        const prop=d.wsProp||d.wsHex||d.prop;
+        const text=['textShadow','textShadowColor'].includes(prop)||d.lyricsProp==='shadow'||['shadow','shadowColor'].includes(d.layerProp);
+        const panel=['shadow','shadowColor'].includes(prop);
+        if(text&&fx?.typeShadow||panel&&fx?.dropShadow)input.disabled=true;
+      }
       refreshAudio();
     }
     for(const input of fields.querySelectorAll('[data-dim]'))if(input!==document.activeElement||drag)input.value=r[input.dataset.dim];
@@ -175,7 +183,10 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(isLocked(c,id)||isHidden(c,id))return;
     const patch={widgets:{...c.widgets,[id]:widgetValue(fitWidget(id,r,g,'',c),g,newZ)}};
     if(id==='game'&&!c.layerOrder.length)patch.layerOrder=layerStack(c,true);
-    commit(patch);
+    // A geometry change must not detach the inspector or reset its scroll.
+    commit(patch,{render:false});
+    const caption=document.querySelector(`[data-card="${id}"] .part-caption small`);
+    if(caption&&!c.groups.some(group=>group.items.includes(id)))caption.textContent=layerInfo(get(),id);
     refresh();
   }
   function reorder(id,to,keyboard=false){
@@ -197,19 +208,17 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const card=fields.previousElementSibling;
     if(!card)return;
     const controls=$('#controls');
-    if(innerWidth>930&&controls){
-      let top=0;
-      for(let n=card;n&&n!==controls;n=n.offsetParent)top+=n.offsetTop;
-      const bottom=top+(fields.offsetTop-card.offsetTop)+fields.offsetHeight;
-      const view=controls.clientHeight,cur=controls.scrollTop,pad=10;
-      let target=cur;
-      if(bottom-top+pad*2<=view){
-        if(top-pad<cur)target=Math.max(0,top-pad);
-        else if(bottom+pad>cur+view)target=Math.max(0,bottom+pad-view);
-      }else target=Math.max(0,top-pad);
-      if(Math.abs(target-cur)>1){
-        const behavior=smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant';
-        controls.scrollTo({top:target,behavior});
+    if(controls&&getComputedStyle(controls).overflowY!=='visible'){
+      // offsetParent can skip #controls entirely during a tab transition.
+      // Compare in one coordinate system, relative to the scrollport.
+      const view=controls.getBoundingClientRect(),head=card.getBoundingClientRect();
+      const foot=fields.getBoundingClientRect(),pad=10;
+      const top=head.top-view.top,bottom=foot.bottom-view.top;
+      let delta=0;
+      if(fromCanvas||top<pad||foot.bottom-head.top>controls.clientHeight-2*pad)delta=top-pad;
+      else if(bottom>controls.clientHeight-pad)delta=bottom-controls.clientHeight+pad;
+      if(Math.abs(delta)>1){
+        controls.scrollBy({top:delta,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
       return;
     }
@@ -396,7 +405,8 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
         for(const k of ['fill','alpha','radius','border','borderColor','shadow','shadowColor','color','subColor','outline','outlineColor','textShadow','textShadowColor'])delete keep[k];
         const cleaned=cleanWidgetStyle(keep);
         if(Object.keys(cleaned).length)widgetStyles[selected]=cleaned;else delete widgetStyles[selected];
-        delete widgetFX[selected];
+        const {blur,...fx}=widgetFX[selected]||{};
+        if(Object.keys(fx).length)widgetFX[selected]=fx;else delete widgetFX[selected];
       }else{
         widgetStyles[selected]=cleanWidgetStyle({...cur,...preset});
         const blur={frost:20,midnight:18,clean:0,bare:0}[id];
@@ -450,7 +460,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(!handle&&(isLocked(get(),el.dataset.widget)||isHidden(get(),el.dataset.widget)))return;
     if(!handle&&el.dataset.widget===host.dataset.avatarTarget&&host.classList.contains('place-avatar')&&!editing)return;
     e.preventDefault();
-    if(handle){begin(e,selected,handle.dataset.handle);return}
+    if(handle){if(!$('#partFields'))select(selected,true,true);begin(e,selected,handle.dataset.handle);return}
     const id=el.dataset.widget;
     if(e.ctrlKey||e.metaKey){openParts();switchMark(id);return}
     if(editing||e.pointerType!=='touch'){canvasPick(id);begin(e,id,'move');return}

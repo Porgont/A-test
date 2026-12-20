@@ -6,11 +6,12 @@ export const updatesButton=`<button type="button" class="ca-news-open" aria-hasp
 export function releaseDialog(history,version){
   const index=history.findIndex(entry=>entry.version===version);
   const releases=index<0?[]:history.slice(index);
-  const entries=releases.map(({version:v,date,title,notes})=>{
+  const entries=releases.map(({version:v,date,title,notes,en=[]})=>{
+    const translation=i=>en[i]?' data-en="'+esc(en[i])+'"':'';
     const current=v===version;
     return `<li class="ca-item" data-release-id="${v?esc(v):"early"}"${current?' aria-current="true"':''}>
-    <div class="ca-stamp"><strong>${v?"V"+esc(v):"早期开发"}</strong>${current?"<span>当前版本</span>":""}<time datetime="${esc(date)}">${esc(date)}</time></div>
-    <h3>${esc(title)}</h3>${notes.map(text=>`<p>${esc(text)}</p>`).join("")}
+    <div class="ca-stamp"><strong>${v?"V"+esc(v):"早期开发"}</strong>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time></div>
+    <h3${translation(0)}>${esc(title)}</h3>${notes.map((text,i)=>`<p${translation(i+1)}>${esc(text)}</p>`).join("")}
   </li>`;
   });
   const series=[...new Set(releases.map(r=>Number(r.version?.split(".")[0])).filter(n=>n>1))];
@@ -36,5 +37,5 @@ export function desktopIndex(template,history,version){
   const stamp='<span class="studio-version">V'+esc(version)+'</span>';
   return template
     .replace('</head>','<link rel="stylesheet" href="./updates.css">\n<script defer src="./updates.js"></script>\n</head>')
-    .replace('</footer>',()=>'<div class="studio-history">'+updatesButton+stamp+'</div></footer>\n'+releaseDialog(history,version));
+    .replace('</footer>',()=>'<div class="studio-history"><a class="studio-home" href="https://cal.pugua.net/" target="_blank" rel="noopener noreferrer">进入 Conium Acid 的工具箱 ↗</a>'+updatesButton+stamp+'</div></footer>\n'+releaseDialog(history,version));
 }

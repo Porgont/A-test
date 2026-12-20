@@ -7,6 +7,14 @@ const phrases={
   chat:'{昵称}说，{弹幕内容}',sc:'醒目留言，{昵称}说，{弹幕内容}',
   gift:'感谢{昵称}送出的{数量}个{礼物}',guard:'感谢{昵称}开通{舰长等级}',follow:'感谢{昵称}的关注'
 };
+const enSpeech=()=>globalThis.CALanguage?.current==='en';
+const englishPhrases={
+  chat:'{name} says, {message}',sc:'Super Chat, {name} says, {message}',
+  gift:'Thank you {name} for {count} {gift}',guard:'Thank you {name} for joining as {rank}',follow:'Thank you {name} for following'
+};
+const englishFields={昵称:'name',弹幕内容:'message',礼物:'gift',数量:'count',舰长等级:'rank',金额:'amount'};
+const localPhrase=(kind,value)=>value===phrases[kind]||value===englishPhrases[kind]?
+  (enSpeech()?englishPhrases:phrases)[kind]:value;
 const fields={chat:['昵称','弹幕内容'],sc:['昵称','弹幕内容','金额'],gift:['昵称','礼物','数量'],guard:['昵称','舰长等级'],follow:['昵称']};
 const clean=value=>safeText(value,280).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/\s+/g,' ').trim();
 const key='pugua.live.speech.v1';
@@ -31,8 +39,10 @@ export function speechText(row,prefs,blocked=''){
   if(String(blocked).split(/[,，、\n]+/).some(s=>normalized(s)&&source.includes(normalized(s))))return '';
   const vars={'昵称':user||'观众','弹幕内容':text,'礼物':clean(row.gift)||'礼物','数量':String(row.count||1),
     '舰长等级':['','总督','提督','舰长'][row.profile?.guard]||text.replace(/^开通了?/,'')||'大航海','金额':row.price?row.price+'元':''};
-  let template=prefs.templates[kind];
-  if(!prefs.names)template=template.replace(/\{昵称\}(?:说[，,:：]?|的)?/g,'');
+  Object.assign(vars,{name:user||'Viewer',message:text,gift:clean(row.gift)||'gift',count:vars.数量,
+    rank:['','Governor','Admiral','Captain'][row.profile?.guard]||'member',amount:row.price?row.price+' yuan':''});
+  let template=localPhrase(kind,prefs.templates[kind]);
+  if(!prefs.names)template=template.replace(/\{昵称\}(?:说[，,:：]?|的)?|\{name\}(?: says[,:]?)?/g,'');
   const result=template.replace(/\{([^{}]+)\}/g,(_,k)=>Object.hasOwn(vars,k)?vars[k]:'');
   return clean(result).replace(/^[\s，,。!！:：]+/,'');
 }
@@ -45,7 +55,8 @@ export class MessageReader{
     this.current=null;this.error='';this.blocked='';
   }
   voices(){
-    return (this.engine?.getVoices?.()||[]).filter(v=>v.localService===true).sort((a,b)=>Number(/^zh/i.test(b.lang))-Number(/^zh/i.test(a.lang)));
+    const match=enSpeech()?/^en/i:/^zh/i;
+    return (this.engine?.getVoices?.()||[]).filter(v=>v.localService===true).sort((a,b)=>Number(match.test(b.lang))-Number(match.test(a.lang)));
   }
   start(){
     if(!this.voices().length||!this.Utterance){this.error='没有可用的本地语音，请在系统语言设置中添加中文语音，再重新打开控制台。';this.update();return false}
@@ -102,7 +113,7 @@ export class MessageReader{
     }
   }
   audition(type){
-    const row=type==='chat'?{type,user:'蒲瓜',text:'晚上好，欢迎来到直播间！'}:trialEvent(type,3);
+    const row=type==='chat'?enSpeech()?{type,user:'Pugua',text:'Welcome to the stream!'}:{type,user:'蒲瓜',text:'晚上好，欢迎来到直播间！'}:trialEvent(type,3,enSpeech()?'en':'zh');
     const text=speechText(row,{...this.prefs,length:220});
     if(!text){this.error='模板内容为空，请修改后再试听。';this.update();return}
     this.cancelLine();this.paused=false;
@@ -193,10 +204,15 @@ export function voiceControl(notify){
   }
   function template(){
     return `<label class="field"><span>${labels[selected]}朗读模板</span>
-      <textarea data-template="${selected}" aria-label="朗读模板" rows="2" maxlength="104" placeholder="${esc(phrases[selected])}">${esc(prefs.templates[selected])}</textarea></label>
-      <div class="voice-tokens">${fields[selected].map(name=>`<button type="button" data-token="${name}">{${name}}</button>`).join('')}
+      <textarea data-template="${selected}" aria-label="朗读模板" rows="2" maxlength="104" placeholder="${esc(localPhrase(selected,phrases[selected]))}">${esc(localPhrase(selected,prefs.templates[selected]))}</textarea></label>
+      <div class="voice-tokens">${fields[selected].map(name=>enSpeech()?englishFields[name]:name).map(name=>`<button type="button" data-token="${name}">{${name}}</button>`).join('')}
       <button type="button" data-say="reset">恢复默认</button></div>`;
   }
+  document.addEventListener('ca-language',()=>{
+    if(panel('#voiceTemplate'))panel('#voiceTemplate').innerHTML=template();
+    if(panel('[data-pref=voice]'))panel('[data-pref=voice]').innerHTML=selector();
+    refresh();
+  });
   function markup(draft){
     return `<section id="voicePanel">
       <div class="voice-state">

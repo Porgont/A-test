@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { displayStart, displayScript, displayStyle } from "./display.mjs";
 import { legalMarkup, legalStyle, legalScript } from "./legal.mjs";
 import { updatesButton, updatesDialog, updatesStyle, updatesScript } from "./updates.mjs";
+import { localization } from "./inject-surface.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -71,10 +72,16 @@ const display=[displayStart,displayScript,displayStyle],displayBytes=Buffer.byte
 check("共享背景与边角设置只有一份，总计不超过 26 KB",
   display.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&displayBytes<=26*1024,displayBytes+" B");
 const news=[updatesButton,updatesDialog,updatesStyle,updatesScript],newsBytes=Buffer.byteLength(news.join(""));
-check("公告入口、历史记录、样式和脚本各一份，总计不超过 32 KB",
-  news.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&newsBytes<=32*1024,newsBytes+" B");
-const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes-newsBytes)/1024)-orderBytes/1024;
-check("页面和引擎体积，工具目录、拖动、许可、公告和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
+// Bill English translations to the same shared language budget, including
+// the data-en attributes on release notes. All existing limits still apply.
+const newsEN=Buffer.byteLength((updatesDialog.match(/ data-en="[^"]*"/g)||[]).join(""));
+check("公告入口、历史记录、样式和脚本各一份，原文总计不超过 32 KB",
+  news.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&newsBytes-newsEN<=32*1024,(newsBytes-newsEN)+" B");
+const english=localization("graph"),englishBytes=Buffer.byteLength(english);
+check("图像页的中英文切换、词库和公告翻译各一份，总计不超过 56 KB",
+  count(page.replace(/\r\n?/g,"\n"),english)===1&&newsEN>0&&englishBytes+newsEN<=56*1024,(englishBytes+newsEN)+" B");
+const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes-newsBytes-englishBytes)/1024)-orderBytes/1024;
+check("页面和引擎体积，工具目录、拖动、许可、公告、语言和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
 
 /* ---------- 外观：标题、署名、皮肤 ---------- */
 check("工具箱品牌与页标题", page.indexOf("Conium Acid 的工具箱") >= 0 && page.indexOf("<h1>") >= 0);

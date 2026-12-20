@@ -1,4 +1,5 @@
 // Shared between the editor, the standalone browser source and the server.
+import {cleanProjection} from './shadows.mjs';
 import {extraTypes,cleanExtra,extraLookFields,isPictureLayer,isClip} from './widgets.mjs';
 export const scenes = {
   game:  {name:'游戏直播', art:0, icon:'game', en:'GAME ON', field:'title'},
@@ -143,13 +144,16 @@ export function widgetFontFamily(font,fontName){
   return cardFonts[font]?.[1]||cardFonts.system[1];
 }
 export const defaults = {
-  scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
+  language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
   rolling:false,...rollPresets.normal,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
+  cards:false,cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
+  cardInteractions:'alerts',cardSource:'alerts',cardGift:true,cardGuard:true,cardSc:true,cardFollow:true,
+  clockIcon:true,albumStyle:'square',albumPeriod:12,
   music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
@@ -172,6 +176,7 @@ export const widgetTypes={
   nameTag:{label:'主播名牌',icon:'spark',selector:'.header-name',limits:[105,28,1.65,25]},
   clock:  {label:'时钟与计时器',icon:'clock',selector:'.show-clock',limits:[110,25,2.1,12]},
   liveBadge:{label:'直播状态',icon:'signal',selector:'.live-flag',limits:[65,24,1.8,7]},
+  cards:{label:'弹幕卡片',icon:'chat',selector:'.message-stack',limits:[198,70,.15,9]},
   game:{label:'游戏画面',icon:'game',selector:'.view-port.game-window',flag:'showGame'}
 };
 // The order is independent from the automatic layout. The first row paints on top.
@@ -190,10 +195,11 @@ const instanceKeys={
   rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
   alerts:['alertOptions','alertStyles','alertGap','alertLimit','alertAnchor','alertVolume'],
   chat:['showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
-  music:['lyric','album','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
+  cards:['cardStyle','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
+  music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
   avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
-  clock:['clockMode','timerStart','timerHeld'],game:[],liveBadge:[]
+  clock:['clockMode','timerStart','timerHeld','clockIcon'],game:[],liveBadge:[]
 };
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
@@ -236,6 +242,9 @@ export function instancePatch(c,id,patch){
 }
 function cleanFX(fx,kind){
   const next={};
+  for(const key of ['dropShadow','typeShadow']){
+    const s=cleanProjection(fx?.[key]);if(s)next[key]=s;
+  }
   if(Number.isFinite(fx?.blur)&&kind!=='glass')next.blur=clamp(Math.round(fx.blur),0,80);
   if(Number.isFinite(fx?.soften)&&fx.soften>0)next.soften=clamp(Math.round(fx.soften),0,48);
   return next;
@@ -244,7 +253,8 @@ const presetFields={
   ...extraLookFields,
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric']
+  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon'],
+  cards:['cardStyle','cardGap','cardMotion']
 };
 presetFields.countdown=presetFields.text;
 export const maxLooks=40;
@@ -375,7 +385,7 @@ function initialLayerRect(c,id,g){
   if(Object.hasOwn(widgetTypes,v.kind)){
     const area=c.scene==='game'&&c.showGame?g.game:g.space;
     const sizes={title:[640,62],chat:[396,460],clock:[270,60],liveBadge:[138,50],nameTag:[318,62],
-      avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],
+      avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
       game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))],rolling:[1040,268]};
     const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
@@ -428,7 +438,7 @@ export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];
   if(Number.isFinite(effect?.blur))return effect.blur;
   const kind=layerKind(c,id);
-  if(kind==='alerts')return 11;
+  if(kind==='alerts'||kind==='cards')return 11;
   if(kind==='nameTag')return 8;
   if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
   if(['music','chat'].includes(kind)||(['clock','title'].includes(kind)&&(c.widgets?.[id]||c.layers?.[id])))return c.blur;
@@ -505,6 +515,7 @@ export function chatProfile(value){
 }
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
+  cardDuration:[0,120],cardLimit:[1,16],cardGap:[0,36],albumPeriod:[3,60],
   rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
   safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],alertVolume:[0,100],alertLimit:[1,5],alertGap:[0,36],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
@@ -512,7 +523,7 @@ const nums = {
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   zoom:[30,220],dx:[-90,90],dy:[-90,90],breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
-const choice = {alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
+const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardInteractions:['off','same','alerts'],cardMotion:['slide','pop','fade','none'],cardAnchor:['tl','tr','bl','br'],alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default'],clockMode:['wall','elapsed'],avatarLast:['default','file','obs'],
   canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
 function normalizeFields(c={},keys=null) {
@@ -520,7 +531,10 @@ function normalizeFields(c={},keys=null) {
   for(const k of Object.keys(out)){
     const v=c?.[k];
     if(v===undefined||v===null) continue;
-    if(k==='alertStyles'){
+    if(k==='cardStyle')out[k]=cleanCard(v);
+    else if(k==='cardSource'){
+      if(typeof v==='string'&&/^alerts(?:-[1-9]\d{0,3})?$/.test(v))out[k]=v;
+    }else if(k==='alertStyles'){
       for(const type of Object.keys(eventNames))out.alertStyles[type]=cleanCard(v[type]);
     }else if(k==='lyricsStyle'){
       out.lyricsStyle=cleanLyricsStyle(v);
@@ -623,18 +637,52 @@ function normalizeFields(c={},keys=null) {
 // Keep the current scene flat for existing renderers. Only the three inactive
 // layouts are stored here. A pre-3.13 file seeds all four from the original.
 const layoutKeys=[
+  'clockIcon','albumStyle','albumPeriod','cards',...instanceKeys.cards,
   'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
-function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
+export function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
+// The on-air scene stays flat. Each other entry holds one normalized snapshot,
+// never a second project, moderation rules or another scene library.
+export const maxCustomScenes=24;
+export const sceneTemplates={game:'游戏直播',sing:'唱歌直播'};
+const customKey=/^scene-[1-9]\d{0,3}$/;
+const sceneKeys=Object.keys(defaults).filter(k=>!['blocked','appearancePresets','groupPresets','language'].includes(k));
+export function sceneSnapshot(value){
+  const snapshot=fieldsOf(normalizeFields(fieldsOf(value,sceneKeys)),sceneKeys);
+  // The editor wallpaper, logo and preview thumbnails are private to the project.
+  for(const key of ['logo','wallpaper','thumbGame','thumbChat','thumbAway','thumbEnd']){
+    delete snapshot.imageSlots[key];delete snapshot.imageCrops[key];
+  }
+  return snapshot;
+}
+export function sceneKey(c){return c?.currentScene||c?.scene||'game'}
+export function sceneName(c){return c.sceneBook?.find(e=>e.id===c.currentScene)?.name||scenes[c.scene].name}
+function readSceneBook(out,c){
+  const book=[],seen=new Set(),custom=[];
+  for(const e of c.sceneBook.slice(0,maxCustomScenes+2)){
+    if(typeof e?.id!=='string'||seen.has(e.id)||(!customKey.test(e.id)&&!Object.hasOwn(sceneTemplates,e.id)))continue;
+    const name=sceneTemplates[e.id]||safeText(e.name,32).trim();
+    if(!name||e.id!==c.currentScene&&(!e.config||typeof e.config!=='object'))continue;
+    if(customKey.test(e.id)&&custom.length>=maxCustomScenes)continue;
+    const entry={id:e.id,name};
+    if(e.id!==c.currentScene)entry.config=sceneSnapshot(e.config);
+    (customKey.test(e.id)?custom:book).push(entry);seen.add(e.id);
+  }
+  if(!seen.has(c.currentScene)||!seen.has('game')||!seen.has('sing'))return;
+  out.currentScene=c.currentScene;
+  out.sceneBook=[...book.sort((a,b)=>a.id==='game'?-1:1),...custom];
+}
 export function normalize(c={}){
   const out=normalizeFields(c),saved=c?.sceneLayouts;
   out.sceneLayouts={};
+  if(Array.isArray(c?.sceneBook))readSceneBook(out,c);
   for(const name of Object.keys(scenes)){
-    if(name===out.scene)continue;
+    if(out.sceneBook&&!Object.hasOwn(saved||{},name))continue;
+    if(!out.sceneBook&&name===out.scene)continue;
     const value=saved?.[name];
     out.sceneLayouts[name]=value&&typeof value==='object'?
       takeLayout(normalizeFields({...takeLayout(value),scene:name,avatarFile:out.avatarFile})):
@@ -644,14 +692,14 @@ export function normalize(c={}){
 }
 export function applySettings(c,patch={}){
   const target=patch.scene;
-  if(target!==c.scene&&Object.hasOwn(scenes,target)&&!Object.hasOwn(patch,'sceneLayouts')){
+  if(!c.sceneBook&&target!==c.scene&&Object.hasOwn(scenes,target)&&!Object.hasOwn(patch,'sceneLayouts')){
     const stored={...c.sceneLayouts,[c.scene]:takeLayout(c)};
     return normalize({...c,...stored[target],...patch,sceneLayouts:stored});
   }
   // Old saved orders may end with the game frame. A newly added effect
   // must start above it, while re-enabling a manually sorted one keeps its place.
   if(!patch.layerOrder){
-    const fresh=['alerts','rolling','lyrics'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
+    const fresh=['alerts','rolling','lyrics','cards'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
     if(fresh.length)patch={...patch,layerOrder:[...fresh,...(c.layerOrder||[])]};
   }
   return normalize({...c,...patch});
@@ -712,7 +760,7 @@ function componentData(c,id){
 export function saveGroup(c,ids,name,boxes){
   const g=geometry(c),items=layerStack(c).filter(id=>ids.includes(id)).map(id=>{
     const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat','avatar'].includes(id)?g[id]:
-      ['alerts','rolling','lyrics'].includes(id)?liveRect(c,id,g):null);
+      ['alerts','rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
     if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
     return {data:componentData(c,id),box:widgetValue(r,g),name:c.layerState[id]?.name,
       style:c.widgetStyles[id],fx:c.widgetFX[id],hidden:isHidden(c,id),locked:isLocked(c,id)};
@@ -775,6 +823,10 @@ export function liveRect(c,id,g){
   const saved=widgetRect(c,id,g);
   if(saved)return saved;
   const area=c.scene==='game'&&c.showGame?g.game:g.space;
+  if(id==='cards'){
+    const w=Math.min(486*g.u,area.w*.84),h=Math.min(492*g.u,area.h*.82);
+    return fitWidget(id,rect(area.x+24*g.u,area.y+area.h-h-24*g.u,w,h),g,'',c);
+  }
   if(id==='rolling')return fitWidget(id,{...area,h:Math.round(area.h*c.rollArea/100)},g,'',c);
   // Place chat effects in the game area. Keep a shared bottom margin when
   // lyrics and notifications are both enabled. A saved rectangle always wins.

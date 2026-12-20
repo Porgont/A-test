@@ -1,10 +1,14 @@
 // 构建产物检查。各页独立加载，任何一个主题都不能借用其他主题的变量。
 import { readFileSync } from "node:fs";
-import { withSurface } from "./inject-surface.mjs";
+import { withSurface, localization } from "./inject-surface.mjs";
 
 import { registry,route,brand,math,sharedPages,standalone } from "./registry.mjs";
 const pages=sharedPages;
 function checkBackground(page,html){
+  const pageText=html.replace(/\r\n?/g,"\n");
+  check(page+" 中英文切换与本地偏好",
+    /<button [^>]*class="[^"]*\blang-toggle\b/.test(pageText)&&pageText.includes('conium.language.v1')&&
+    (page==="live"?pageText.includes("Pugua Live"):pageText.split(localization(page)).length===2));
   check(page+" 独立的网站背景选项",html.split('dialog.id="ice-background"').length===2&&
     html.includes('data-bg="ice"')&&html.includes('>ICE</span>')&&html.includes('id="ice-upload"')&&
     html.includes('aria-label="关闭背景设置"')&&html.includes('anchor.after(button,wallpaper)'));

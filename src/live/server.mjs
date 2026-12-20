@@ -9,7 +9,8 @@ import {desktopIndex} from './lib/news.mjs';
 import {Connector} from './lib/connector.mjs';
 import {DeviceHub,chatBatch} from './lib/device.mjs';
 import {InteractionBoard,fileId,maxVideoBytes} from './public/widgets.mjs';
-import {normalize,applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
+import {openStudio} from './public/scenes.mjs';
+import {applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
@@ -56,9 +57,9 @@ const keys=load(serverKeys,{reader:random(),relay:random()});
 if(!keys.stop){keys.stop=random();store(serverKeys,keys)}
 const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
-let config=normalize(load(file,{})),version=0, messages=[];
+let config=openStudio(load(file,{})),version=0, messages=[];
 const sanitize=cfg=>{
-  const {blocked,sceneLayouts,appearancePresets,groupPresets,groups,...rest}=cfg;
+  const {blocked,sceneLayouts,sceneBook,appearancePresets,groupPresets,groups,...rest}=cfg;
   rest.layerState=Object.fromEntries(Object.entries(rest.layerState).map(([id,{name,...flags}])=>[id,flags]));
   return rest;
 };

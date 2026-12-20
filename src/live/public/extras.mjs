@@ -36,29 +36,33 @@ export function styleExtra(el,v,g,r){
   }
 }
 
-function drawFocus(el,v,now){
+function drawFocus(el,v,now,en){
   const p=tomatoAt(v,now),accent=p.work?v.accent:v.restColor;
   const key=[p.label,p.index,Math.ceil(p.remaining/1000),Math.floor(p.earned/60000)].join();
   if(el._focusKey===key)return;
   el._focusKey=key;
   el.style.setProperty('--ex-accent',accent);
-  el.querySelector('b').textContent=p.label+(v.started?'':v.elapsed?' · 已暂停':' · 待开始');
-  el.querySelector('span').textContent=`第 ${p.index+1} / ${v.every} 轮`;
+  const label=en?(p.work?'Focus':p.label==='长休息'?'Long break':'Short break'):p.label;
+  el.querySelector('b').textContent=label+(v.started?'':v.elapsed?(en?' · Paused':' · 已暂停'):(en?' · Ready':' · 待开始'));
+  el.querySelector('span').textContent=en?`Round ${p.index+1} / ${v.every}`:`第 ${p.index+1} / ${v.every} 轮`;
   el.querySelector('strong').textContent=fmt(Math.ceil(p.remaining/1000));
   if(v.progress)el.querySelector('.focus-track i').style.transform=`scaleX(${p.passed/p.duration})`;
-  if(v.showDaily)el.querySelector('.focus-day').textContent=`今日专注  ${Math.floor(p.earned/60000)} 分钟`;
+  if(v.showDaily)el.querySelector('.focus-day').textContent=en?`Today  ${Math.floor(p.earned/60000)} min`:`今日专注  ${Math.floor(p.earned/60000)} 分钟`;
 }
 function drawRanking(el,v,stage){
   const real=stage.state.ranking?.[v.metric]||[],chat=v.metric==='chat';
   const sample=!real.length&&stage.example&&['idle','demo'].includes(stage.state.bili?.mode);
-  const rows=sample?['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨'].map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
+  const en=stage.c?.language==='en';
+  if(en)el.querySelector('header b').textContent=chat?'Top chatters':'Top gifters';
+  const rows=sample?(en?['Spring Letter','Mint Soda','Cloud Island','Blueberry','Rain']:['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨']).map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
   const top=rows.slice(0,v.limit);
-  el.querySelector('header span').textContent=sample?'示例':'本场';
+  el.querySelector('header span').textContent=en?(sample?'Demo':'This session'):sample?'示例':'本场';
   el.querySelector('.rank-list').innerHTML=top.map(({user,value},i)=>`<div class="rank-item">
     ${v.bars?`<i style="width:${Math.round(100*value/Math.max(1,top[0].value))}%"></i>`:''}
     <em>${String(i+1).padStart(2,'0')}</em>${v.showFace?userFace(i):''}<b>${esc(user)}</b>
-    <strong>${Number(value)}<small> ${chat?'条':'件'}</small></strong></div>`).join('')||
-    `<div class="rank-empty">等待本场第一${chat?'条弹幕':'份礼物'}</div>`;
+    <strong>${Number(value)}<small> ${en?(chat?'msgs':'gifts'):chat?'条':'件'}</small></strong></div>`).join('')||
+    (en?`<div class="rank-empty">Waiting for the first ${chat?'message':'gift'}</div>`:
+    `<div class="rank-empty">等待本场第一${chat?'条弹幕':'份礼物'}</div>`);
 }
 function drawDisc(el,v,stage,url){
   const t=stage.state.music?.track,slot=stage.c.imageSlots?.cover;
@@ -257,7 +261,7 @@ export class ExtraPlayback{
   tick(){
     const now=this.stage.now();
     for(const {el,v,clip} of this.items){
-      if(v.kind==='pomodoro')drawFocus(el,v,now);
+      if(v.kind==='pomodoro')drawFocus(el,v,now,this.stage.c?.language==='en');
       if(v.kind==='video')clip.sync(clipMs(v,now));
     }
   }

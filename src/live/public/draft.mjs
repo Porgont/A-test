@@ -1,5 +1,6 @@
 // Browser edition. No shared publisher, no requests to a local service or a music provider.
 import {setPortrait,normalize,applySettings,safeText} from './core.mjs';
+import {openStudio} from './scenes.mjs';
 import {Playback} from './playback.mjs';
 import {InteractionBoard} from './widgets.mjs';
 import {mediaRefs} from './files.mjs';
@@ -26,11 +27,11 @@ function imageDB(db,id,blob){
 export async function createDraft(){
   setPortrait(false);
   const memory=globalThis.__puguaResources??=Object.create(null);
-  let db,config=normalize(),revision=0,notify=()=>{},canSave=true,missing=0;
+  let db,config=openStudio(),revision=0,notify=()=>{},canSave=true,missing=0;
   try{db=await openImages()}catch{}
   try{
     const saved=localStorage.getItem(key);
-    if(saved)config=normalize(JSON.parse(saved));
+    if(saved)config=openStudio(JSON.parse(saved));
     else localStorage.setItem(key,JSON.stringify(config));
   }catch{canSave=false}
   const temporary=new Set();

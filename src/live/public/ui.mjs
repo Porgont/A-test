@@ -2,7 +2,7 @@ import {icon} from './icons.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels,slideSize} from './core.mjs';
 import {layerRows,layerName} from './layers.mjs';
-import {scenes,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
+import {scenes,sceneName,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
 export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
 export const tool=(act,ic,title,attrs='')=>btn(act,ic,'','tool',title,attrs);
@@ -34,6 +34,12 @@ function group(title,content,extra=''){
   return `<section class="group"><div class="group-title"><h3>${title}</h3>${extra}</div>${content}</section>`;
 }
 function layoutThumb(name){
+  if(name==='game'||name==='sing'){
+    const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
+      [[5,5,16,35],[24,5,26,35],[53,5,18,5],[53,12,18,15],[53,29,18,11]];
+    return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true"><rect x="1" y="1" width="74" height="43" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+    ${blocks.map(([x,y,w,h],i)=>`<rect opacity="${i===1?.26:i%2?.62:.9}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor"/>`).join('')}</svg>`;
+  }
   const left=name==='left',w=name==='solo'?65:47;
   return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true">
     <rect x="1" y="1" width="74" height="43" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -46,9 +52,11 @@ function layoutThumb(name){
 function layoutSection(c){
   const g=geometry(c);
   return `<div class="field">${label('预设')}
-   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
-   <p class="note">预设只重排当前场景的内置组件，保留自定义图层。画布尺寸和游戏比例由所有场景共用。</p></div>
-   <div class="scene-layout">${icon('layers',18)}<span>${scenes[c.scene].name} · 独立布局</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
+   <div class="layout-choices scene-templates">${[['game','游戏直播 · 默认'],['sing','唱歌直播']].map(([id,name])=>`<button data-act="applyTemplate" data-tab="${id}" aria-pressed="${c.currentScene===id&&c.layout==='right'&&c.lyrics&&!!c.widgets.lyrics}">${layoutThumb(id)}<span>${name}</span></button>`).join('')}</div>
+   <p class="note">应用预设会重置当前场景的画面和组件。用预览下方的「场景切换」可以保留各自的修改。</p>
+   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button ${value('layout',v)} aria-pressed="${v===c.layout&&!c.widgets.chat&&!c.widgets.lyrics}">${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
+   <p class="note">侧栏和纯画面只调整内置组件，保留自定义图层。每个场景独立保存尺寸和背景。</p></div>
+   <div class="scene-layout">${icon('layers',18)}<span title="${esc(sceneName(c))}">${esc(sceneName(c))}</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
    ${row(select('canvas','外框比例',canvases,c.canvas),select('gameRatio','游戏画面比例',ratios,c.gameRatio))}
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
    ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}
@@ -65,7 +73,7 @@ function layoutSection(c){
 }
 function backgroundSection(c){
   const file=c.imageSlots.frame,active=file&&c.frameMode!=='default';
-  return `<div class="field">${label('直播底图','<small class="dim">所有场景共用</small>')}
+  return `<div class="field">${label('直播底图','<small class="dim">当前场景</small>')}
     <div class="bg-choice">
       <button type="button" ${value('frameMode','default')} aria-pressed="${!active}"><span class="background-tile bg-original" style="--bg-tone:${skins[c.skin].bg}"></span>默认背景</button>
       <button type="button" ${file?value('frameMode','auto'):'data-act="uploadSlot" data-slot="frame"'} aria-pressed="${!!active}">
@@ -108,7 +116,7 @@ export function designPane(c,sub){
 
 function effectHead(id,name,c){
   return `<div class="effect-head"><div>${icon(id==='rolling'?'fly':'gift',20)}<b>${name}</b></div>
-    ${toggle(id,'在'+scenes[c.scene].name+'中显示',c)}
+    ${toggle(id,'在'+esc(sceneName(c))+'中显示',c)}
     <div class="effect-actions">${btn('placeEffect','scan','调整位置','linklike','在画面上移动和缩放',`data-tab="${id}" ${c[id]?'':'disabled'}`)}
     ${btn('outputs','layers','分离输出','linklike','单独预览或复制链接',`data-tab="${id}"`)}</div></div>`;
 }
@@ -273,7 +281,7 @@ export function mediaPane(c,sub,g,portrait){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
       ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
       <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若播放时也想显示自己的图片，请开启固定封面。</p>
-      <div class="media-list">${Object.entries(imageLabels).map(([id,name])=>`<div class="media-row slot-row">
+      <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
         <button class="media-thumb" data-act="uploadSlot" data-slot="${id}" title="更换${name}">${slotArt(c,id)||(id==='logo'?`<img src="${mediaURL('/art/pugua.png')}" alt="">`:icon('picture'))}</button>
         <span>${name}</span>
         ${c.imageSlots?.[id]?tool('cropSlot','scan','调整裁剪',`data-slot="${id}"`):''}
@@ -283,17 +291,28 @@ export function mediaPane(c,sub,g,portrait){
     body=`<div class="field">${label('控制台壁纸','<small class="dim">仅自己可见</small>')}
       <div class="bg-ops">${btn('uploadSlot','upload','上传壁纸','linklike','上传控制台壁纸','data-slot="wallpaper"')}
       ${c.imageSlots.wallpaper?btn('resetSlot','trash','恢复默认','linklike','移除控制台壁纸','data-slot="wallpaper"'):''}</div></div>
-      ${line}${label('场景主画面')}
-      <div class="background-tile">${slotArt(c,c.scene==='game'?'chat':c.scene)}</div>
-      ${btn('uploadScene','upload','上传场景背景','primary full')}
-      ${btn('coverPanel','images','分别替换各场景、封面与底图','secondary full')}
-      ${btn('resetBg','undo','恢复内置背景','secondary full')}
-      ${tip('直播底图请在「场景设置 → 样式」调整。此处背景适用于杂谈、离开和结束场景，游戏窗口始终保持透明。')}
-      ${textInput('chatTitle','自由杂谈',c)}${textInput('awayTitle','暂时离开',c)}${textInput('endTitle','直播结束',c)}`;
+      ${line}${label('直播底图')}
+      <div class="background-tile">${slotArt(c,c.scene==='game'?'frame':c.scene)}</div>
+      ${c.scene==='game'?btn('uploadSlot','upload','更换直播底图','primary full','更换直播底图','data-slot="frame"'):btn('uploadScene','upload','上传场景背景','primary full')}
+      ${btn('coverPanel','images','管理封面与底图','secondary full')}
+      ${c.scene==='game'?btn('resetSlot','undo','恢复默认背景','secondary full','恢复默认背景','data-slot="frame"'):btn('resetBg','undo','恢复内置背景','secondary full')}
+      ${tip('底图和封面随场景保存。游戏窗口会保持透明，方便在直播软件中叠加游戏画面。')}`;
   }
   return segments('mediaSub',[['avatar','形象'],['gallery','图集'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
+export function sceneButtons(c){
+  const custom=c.sceneBook.slice(2),selected=custom.find(e=>e.id===c.currentScene);
+  const scene=(id,name,glyph,bg,n,action='')=>`<button type="button" class="scene" ${action?`data-act="${action}"`:value('scene',id)} title="${esc(name)}${n?' · '+n:''}" aria-pressed="${c.currentScene===id}">
+    <div class="scene-art">${bg}</div><span class="scene-copy">${icon(glyph,21)}<span>${esc(name)}</span></span><i>${icon('check',14)}</i></button>`;
+  return scene('game','游戏直播','game',slotArt(c,'thumbGame'),1)+scene('sing','唱歌直播','note',art('art:1'),2)+
+    (custom.length?`<label class="scene custom-scene" data-active="${!!selected}"><div class="scene-art">${art('art:2')}</div>
+      <span class="scene-copy">${icon('layers',21)}<span ${selected?'translate="no"':''}>${selected?esc(selected.name):'自定义'}</span>${chevron()}</span>
+      <select id="quickScene" aria-label="切换自定义场景"><option disabled ${selected?'':'selected'}>自定义</option>
+      ${custom.map((e,i)=>`<option translate="no" value="${e.id}" ${e===selected?'selected':''}>${esc(e.name)}${i<7?' · '+(i+3):''}</option>`).join('')}
+      <option value="new">＋ 另存为新场景</option><option value="manage">管理自定义场景</option></select><i>${icon('check',14)}</i></label>`:
+    scene('custom','自定义','plus',art('art:2'),'','saveScene'));
+}
 export function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
@@ -304,9 +323,9 @@ export function shell(conn) {
    <div class="mast-actions">
     ${conn.device?'<button class="device-state" type="button" id="deviceIndicator" hidden data-act="devices"></button>':''}
     <div class="saved" id="saved" role="status">${icon(conn.draft?'check':'cloud',18)}<span>同步中</span></div>
-    <span class="bar-sep"></span>${tool('theme','moon','切换深浅外观') }${tool('help','help','OBS/B站直播姬 接入指南')}
+    <span class="bar-sep"></span><button type="button" class="tool lang-toggle" title="Switch to English" aria-label="Switch to English" lang="en">EN</button>${tool('theme','moon','切换深浅外观') }${tool('help','help','OBS/B站直播姬 接入指南')}
     ${conn.draft?`<div class="copy-group">${btn('obs','monitor','下载本地版','primary')}<button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
-    `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span>链接</span></button><button type="button" data-act="outputs" class="drop" title="分离输出与接入指南" aria-label="分离输出与接入指南">${chevron()}</button></div>`}
+    `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span> 链接</span></button><button type="button" data-act="outputs" class="drop" title="分离输出与接入指南" aria-label="分离输出与接入指南">${chevron()}</button></div>`}
    </div></div></header>
   <main class="desk">
    <section class="workspace">
@@ -314,6 +333,7 @@ export function shell(conn) {
       <div class="panel-title preview-title">
         <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
         <div class="preview-actions">
+          <span class="edit-history" role="group" aria-label="编辑历史">${tool('undo','back','撤销 (Ctrl + Z)')}${tool('redo','forward','重做 (Ctrl + Shift + Z)')}</span>
           ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
@@ -323,10 +343,12 @@ export function shell(conn) {
       <div class="measure"><div class="measure-info" id="gameMeasures"></div>${conn.draft?btn('standalone','download','导出 HTML','linklike','导出当前场景为独立 HTML'):btn('help','help','接入指南','linklike','OBS/B站直播姬 接入指南')}</div>
      </section>
      <section class="quick glass">
-       <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><div class="hotkeys">${icon('key',17)}<span>快捷键</span><kbd>1</kbd><span>–</span><kbd>4</kbd></div></div>
-       <div class="scene-options">${Object.entries(scenes).map(([id,s],i)=>`<button class="scene" data-key="scene" data-val="${id}" title="快捷键 ${i+1}" >
-         <div class="scene-art">${art('art:'+s.art)}</div><span class="scene-copy">${icon(s.icon,21)}${s.name}</span>
-         <i>${icon('check',14)}</i></button>`).join('')}</div>
+       <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><div class="scene-actions">
+         ${btn('saveScene','plus','另存为','linklike','将当前画面另存为新场景')}
+         ${btn('importScene','upload','导入','linklike','导入场景 JSON 或独立 HTML')}
+         ${btn('exportScene','download','导出','linklike','导出当前场景和素材')}
+         ${tool('manageScenes','adjust','管理自定义场景')}</div></div>
+       <div class="scene-options" id="sceneOptions"></div>
      </section>
      ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div><b>网页版</b><span>在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。</span></div>${btn('obs','','接入 OBS/B站直播姬','linklike')}</section>`:''}
    </section>
