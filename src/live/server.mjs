@@ -5,14 +5,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,randomInt,createHash,timingSafeEqual} from 'node:crypto';
+import {desktopIndex} from './lib/news.mjs';
 import {Connector} from './lib/connector.mjs';
 import {DeviceHub,chatBatch} from './lib/device.mjs';
-import {normalize,applySettings,outputParts,setPortrait,mediaId,safeText} from './public/core.mjs';
+import {InteractionBoard,fileId,maxVideoBytes} from './public/widgets.mjs';
+import {normalize,applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
+// Only the three packaged release assets are served. In the source tree
+// they sit alongside the other toolbox assets, one level above src/live.
+const releaseRoot=fs.existsSync(path.join(root,'updates.json'))?root:
+  path.basename(root)==='live'&&path.basename(path.dirname(root))==='src'?path.dirname(root):root;
+const release=load(path.join(releaseRoot,'version.json'),{}).version;
+const studioHTML=Buffer.from(desktopIndex(fs.readFileSync(path.join(web,'index.html'),'utf8'),
+  load(path.join(releaseRoot,'updates.json'),[]),release));
 const port=Number(process.env.PORT||17860);
 const portable=process.env.PUGUA_DESKTOP==='1'&&!process.env.HOSHI_ORIGIN;
 const published=process.env.HOSHI_ORIGIN?new URL(process.env.HOSHI_ORIGIN):null;
@@ -49,7 +58,8 @@ const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
 let config=normalize(load(file,{})),version=0, messages=[];
 const sanitize=cfg=>{
-  const {blocked,sceneLayouts,appearancePresets,...rest}=cfg;
+  const {blocked,sceneLayouts,appearancePresets,groupPresets,groups,...rest}=cfg;
+  rest.layerState=Object.fromEntries(Object.entries(rest.layerState).map(([id,{name,...flags}])=>[id,flags]));
   return rest;
 };
 const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean)
@@ -57,8 +67,13 @@ const blocked=(m)=>config.blocked.toLowerCase().split(/[,，、\n]+/).map(x=>x.t
 function cleanMessages(){
   return messages.filter(m=>!blocked(m)&&(!config.expire||m.ts>=Date.now()-1000*config.expire));
 }
+const board=new InteractionBoard();
+let lastRoom='',activeFeed='',feedAt=0;
+function resetBoard(){board.reset();send('ranking',board.snapshot())}
 function updateChat(rows) {
-  messages=(rows.length?messages.concat(rows.filter(m=>!blocked(m))):[]).slice(-32);
+  const accepted=rows.filter(m=>!blocked(m));
+  if(board.add(accepted))send('ranking',board.snapshot());
+  messages=(rows.length?messages.concat(accepted):[]).slice(-32);
   send('messages',cleanMessages());
 }
 function dispatch(res,event,value){
@@ -71,29 +86,34 @@ function send(event,value,onlyAdmin=false) {
 }
 const music=new Music(m=>send('music',m));
 const allowRoomBrowser=!external&&hasRoomBrowser();
-const bili=new Bili(info=>send('bili',info,true),updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null);
+const bili=new Bili(info=>{
+  if(info.room&&info.room!==lastRoom){lastRoom=info.room;resetBoard()}
+  send('bili',info,true);
+},updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null);
 const shared={keys,save:()=>store(serverKeys,keys),notify:info=>send('device',info,true)};
 const hub=external?new DeviceHub({...shared,music,bili}):null;
 const connector=external?null:new Connector(shared);
 const monitor=setInterval(()=>hub?.expire(),4000);
 monitor.unref();
 function snapshot(admin) {
-  return {config:admin?config:sanitize(config),version,messages:cleanMessages(),music:music.view(),now:Date.now(),
+  return {config:admin?config:sanitize(config),version,messages:cleanMessages(),ranking:board.snapshot(),music:music.view(),now:Date.now(),
     ...(admin?{bili:bili.info,desktop:process.platform==='win32'&&!external,publicMode:!!external}:{})};
 }
 function changeConfig(patch) {
   const changed=applySettings(config,patch);
   if(JSON.stringify(config)===JSON.stringify(changed))return;
   store(file,changed);
+  const refilter=changed.blocked!==config.blocked;
   config=changed;version++;
   for(const {res,admin} of peers)dispatch(res,'config',{version,config:admin?config:sanitize(config)});
   messages=messages.filter(m=>!blocked(m));send('messages',cleanMessages());
+  if(refilter){board.filter(blocked);send('ranking',board.snapshot())}
 }
 const heartbeat=setInterval(()=>send('clock',Date.now()),15000);
 heartbeat.unref();
 const maxUpload=12*1024*1024;
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.woff2':'font/woff2'};
+  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.woff2':'font/woff2'};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 async function read(req,limit=320000){
   if(+req.headers['content-length']>limit)throw fail('文件过大',413);
@@ -119,21 +139,40 @@ function download(req,res,filename,cache=false){
   if(!mime[ext]||!stat?.isFile())throw fail('文件不存在',404);
   const tag='"'+stat.size+'-'+Math.floor(stat.mtimeMs)+'"';
   const headers={'Content-Type':mime[ext],'Content-Length':stat.size,'Cache-Control':cache?'private, max-age=86400':'no-cache',ETag:tag};
-  if(req.headers['if-none-match']===tag){res.writeHead(304,{ETag:tag});res.end();return}
-  res.writeHead(200,headers);
+  const video=ext==='.mp4'||ext==='.webm';
+  if(video)headers['Accept-Ranges']='bytes';
+  const range=video&&req.headers.range;
+  if(!range&&req.headers['if-none-match']===tag){res.writeHead(304,{ETag:tag});res.end();return}
+  let start=0,end=stat.size-1;
+  if(range){
+    const parts=/^bytes=(\d*)-(\d*)$/.exec(range);
+    if(parts?.[1]){
+      start=Number(parts[1]);
+      if(parts[2])end=Math.min(end,Number(parts[2]));
+    }else if(parts?.[2])start=Math.max(0,stat.size-Number(parts[2]));
+    else start=stat.size;
+    if(!Number.isSafeInteger(start)||start>end){
+      res.writeHead(416,{'Content-Range':'bytes */'+stat.size});return res.end();
+    }
+    headers['Content-Length']=end-start+1;
+    headers['Content-Range']=`bytes ${start}-${end}/${stat.size}`;
+  }
+  res.writeHead(range?206:200,headers);
   if(req.method==='HEAD')return res.end();
-  fs.createReadStream(filename).on('error',()=>res.destroy()).pipe(res);
+  const stream=fs.createReadStream(filename,range?{start,end}:undefined);
+  res.once('close',()=>stream.destroy());stream.on('error',()=>res.destroy()).pipe(res);
 }
-function attach(buf){
+function attach(buf,video=false){
   const prefix=buf.subarray(0,12).toString('hex');
-  const ext=prefix.startsWith('89504e470d0a1a0a')?'png':prefix.startsWith('ffd8ff')?'jpg':
+  const ext=video?(prefix.startsWith('1a45dfa3')&&buf.subarray(0,512).includes('webm')?'webm':prefix.slice(8,16)==='66747970'?'mp4':''):
+    prefix.startsWith('89504e470d0a1a0a')?'png':prefix.startsWith('ffd8ff')?'jpg':
     /^47494638(?:37|39)61/.test(prefix)?'gif':/^52494646.{8}57454250/.test(prefix)?'webp':'';
-  if(!ext||buf.length<30)throw fail('仅支持 PNG、JPEG、WebP 和 GIF 图片');
+  if(!ext||buf.length<30)throw fail(video?'仅支持 MP4 和 WebM 视频':'仅支持 PNG、JPEG、WebP 和 GIF 图片');
   const id=createHash('sha256').update(buf).digest('hex').slice(0,32)+'.'+ext;
   if(!fs.existsSync(path.join(assets,id))){
-    const files=fs.readdirSync(assets).filter(x=>mediaId.test(x));
+    const files=fs.readdirSync(assets).filter(x=>fileId.test(x));
     if(files.length>=512||files.reduce((n,f)=>n+fs.statSync(path.join(assets,f)).size,0)+buf.length>768*1024*1024)
-      throw fail('素材目录已达上限，请备份后清理未用图片',413);
+      throw fail('素材目录已达上限，请备份后清理未用素材',413);
     fs.writeFileSync(path.join(assets,id),buf,{flag:'wx'});
   }
   return id;
@@ -167,7 +206,7 @@ async function route(req,res){
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com https://i0.hdslb.com/bfs/face/ https://i1.hdslb.com/bfs/face/ https://i2.hdslb.com/bfs/face/; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; media-src 'self' blob: data:; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com https://i0.hdslb.com/bfs/face/ https://i1.hdslb.com/bfs/face/ https://i2.hdslb.com/bfs/face/; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const ip=req.socket.remoteAddress?.replace(/^::ffff:/,'')||'',local=!external&&(ip==='127.0.0.1'||ip===req.socket.localAddress);
   const host=req.headers.host,origin=req.headers.origin;
   const allowed=['localhost','127.0.0.1',...localAddresses()].map(v=>v+(port===80?'':':'+port));
@@ -243,7 +282,7 @@ async function route(req,res){
   if(!post&&!p.startsWith('/api/')){
     const rel=p==='/'?'index.html':p==='/overlay'?'overlay.html':p.substring(1);
     if(/^media\//.test(rel)){
-      if(!reader||!mediaId.test(rel.slice(6)))throw fail('无权读取素材',403);
+      if(!reader||!fileId.test(rel.slice(6)))throw fail('无权读取素材',403);
       return download(req,res,path.join(assets,rel.slice(6)),true);
     }
     if(!/^(?:art\/)?[a-z0-9_-]+\.[a-z0-9]+$/i.test(rel))throw fail('页面不存在',404);
@@ -251,7 +290,12 @@ async function route(req,res){
       if(!reader)throw fail('请先配对',401);
       if(!portrait)throw fail('已关闭内置立绘',404);
     }
-    if(rel==='index.html'&&admin&&local)setCookie(res,'hoshiControl',session);
+    if(rel==='updates.css'||rel==='updates.js')return download(req,res,path.join(releaseRoot,rel));
+    if(rel==='index.html'){
+      if(admin&&local)setCookie(res,'hoshiControl',session);
+      res.writeHead(200,{'Content-Type':mime['.html'],'Content-Length':studioHTML.length,'Cache-Control':'no-cache'});
+      return res.end(req.method==='HEAD'?undefined:studioHTML);
+    }
     return download(req,res,path.join(web,rel),rel.startsWith('art/'));
   }
   const isEditor=url.searchParams.get('role')==='editor';
@@ -277,7 +321,10 @@ async function route(req,res){
       lanUrl:lan?lan+prefix+'/overlay?key='+keys.reader:'',viewers:[...peers].filter(c=>!c.admin).length});
   }
   if(!post)throw fail('没有这个接口',404);
-  if(p==='/api/upload')return json(res,{id:attach(await read(req,maxUpload))});
+  if(p==='/api/upload'){
+    const video=/^video\/(?:mp4|webm)$/i.test(req.headers['content-type']||'');
+    return json(res,{id:attach(await read(req,video?maxVideoBytes:maxUpload),video)});
+  }
   const body=await readJSON(req,p==='/api/config'?2*1024*1024:undefined);
   if(hub&&p==='/api/device/invite')return json(res,hub.issue(body));
   if(hub&&p==='/api/device/revoke'){hub.clear();return json(res,hub.summary())}
@@ -290,6 +337,20 @@ async function route(req,res){
     return json(res,connector.summary());
   }
   switch(p){
+    case '/api/ranking/reset':resetBoard();break;
+    case '/api/spectrum':{
+      // Transient display data only. The viewer has no capture permissions.
+      const {id,bands}=body,now=Date.now();
+      if(typeof id!=='string'||!/^[-\w]{8,64}$/.test(id)||!Array.isArray(bands)||
+        (bands.length!==0&&bands.length!==64)||bands.some(n=>!Number.isInteger(n)||n<0||n>255))
+        throw fail('频谱数据无效');
+      if(id!==activeFeed&&now-feedAt<3200)throw fail('另一台控制台正在提供频谱，请先断开它。',409);
+      if(!bands.length||now-feedAt>=32){
+        activeFeed=bands.length?id:'';feedAt=bands.length?now:0;
+        send('spectrum',bands);
+      }
+      break;
+    }
     case '/api/config':
       changeConfig(body.patch||{});
       return json(res,{config,version});
@@ -298,6 +359,7 @@ async function route(req,res){
       if(body.mode==='relay'&&external)hub.require('relay');
       if(body.mode==='relay'&&connector?.active&&keys.connector?.permissions.relay)
         throw fail('已选择将网页弹幕转发至远程服务，请先停止远程连接。');
+      if(body.mode!=='idle'){lastRoom='';resetBoard()}
       await bili.switchTo({...body,useRoomPage:local&&allowRoomBrowser&&body.useRoomPage===true},credentials(body));
       break;
     case '/api/chat/clear':bili.clear();break;

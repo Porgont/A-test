@@ -1,5 +1,13 @@
 // Small, consistent line icons. All paths are local and use the current theme.
 const shapes={
+  film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4M10.5 9.5l3.5 2.5-3.5 2.5Z"/>',
+  gif:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 9H7a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2v-3H8m4-3v6m3 0V9h4m-4 3h3"/>',
+  frame:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 10V7h3M17 10V7h-3M7 14v3h3m7-3v3h-3"/>',
+  podium:'<path d="M3 20h18M3 20v-9h6v9M9 20V5h6v15m0-7h6v7"/>',
+  disc:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3"/><path d="M5.8 11A6.6 6.6 0 0 1 11 5.8m7.2 7.2a6.6 6.6 0 0 1-5.2 5.2"/>',
+  tomato:'<path d="M12 7C4 3-1 14 7 20a10 10 0 0 0 10 0c8-6 3-17-5-13Zm0 0q-3-2-3-5m3 5q2-4 6-4M12 11v3l2 1"/>',
+  star:'<path d="M12 2.6l3 6.1 6.8 1-4.9 4.7 1.2 6.7-6.1-3.2-6.1 3.2 1.2-6.7-4.9-4.7 6.8-1z"/>',
+  group:'<rect x="7" y="7" width="10" height="10" rx="1"/><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/>',
   unlock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.9-1m-4 9v2"/>',
   eyeOff:'<path d="m3 3 18 18M10 5.3Q17 4 22 12q-1 2-3.5 4.3M6.1 6.5A21 21 0 0 0 2 12q6 9 14.7 5.9M10 10a3 3 0 0 0 4 4"/>',
   alignLeft:'<path d="M4 3v18"/><rect x="7" y="5" width="14" height="5" rx="1"/><rect x="7" y="14" width="9" height="5" rx="1"/>',

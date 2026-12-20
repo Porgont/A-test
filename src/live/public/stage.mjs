@@ -2,6 +2,8 @@ import {scenes,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
 import {LiveEffects} from './stream.mjs';
+import {extraTypes} from './widgets.mjs';
+import {ExtraPlayback,extraMarkup,styleExtra} from './extras.mjs';
 
 const examples=[
   ['薄荷汽水','晚上好呀！来啦～',0,{admin:true}],
@@ -148,7 +150,8 @@ const corner=index=>`<i class="frame-corner f${index}"><i class="diamond"></i></
 // Custom layers are rendered identically in the editor, browser source and exported file.
 function layerMarkup(id,v){
   let body='';
-  if(v.kind==='image'){
+  if(Object.hasOwn(extraTypes,v.kind))body=extraMarkup(v);
+  else if(v.kind==='image'){
     body=`<img data-artwork="${v.file}" src="${mediaURL('/media/'+v.file)}" alt="" style="object-fit:${v.lock?'contain':'fill'}">`;
   }else if(v.kind!=='glass'){
     body=`<span>${v.kind==='text'?esc(v.text):''}</span>`;
@@ -156,6 +159,7 @@ function layerMarkup(id,v){
   return `<div class="user-layer layer-${v.kind}" data-widget="${id}">${body}</div>`;
 }
 function styleLayer(el,v,g,r){
+  if(Object.hasOwn(extraTypes,v.kind))return styleExtra(el,v,g,r);
   if(v.kind==='glass'){
     const blur='blur('+(v.blur*g.u)+'px)';
     Object.assign(el.style,{background:'color-mix(in srgb,'+v.color+' '+v.opacity+'%,transparent)',backdropFilter:blur,webkitBackdropFilter:blur});
@@ -395,6 +399,7 @@ export class Stage {
     this.parts=outputParts(parts);
     this.players=new Map();this.sound={audio,lastTone:-Infinity};
     this.container=container;
+    this.extras=new ExtraPlayback(this,mediaURL,audio);
     this.el=document.createElement('div');this.el.className='live-stage';
     container.replaceChildren(this.el);
     this.el.addEventListener('load',e=>{if(e.target.dataset?.artwork)refineArtwork(e.target)},true);
@@ -466,15 +471,18 @@ export class Stage {
     bind('main','',this.el,c);
     for(const [id,player] of this.players)if(!next.has(id))player.effects.destroy();
     this.players=next;this.effects=next.get('main').effects;
+    this.extras.mount();
     this.fit();
   }
   effectsFor(id){return this.players.get(isInstance(this.c,id)?id:'main')?.effects}
-  tick(){for(const player of this.players.values())player.tick()}
+  tick(){for(const player of this.players.values())player.tick();this.extras.tick()}
   receive(event,value){
+    if(event==='spectrum')return this.extras.receive(event,value);
     if(event==='snapshot'){
       this.state=value;this.delta=value.now-Date.now();this.rowTime=Date.now();
     }else if(event==='clock'){this.delta=value-Date.now()}
     else this.state[event]=value;
+    this.extras.receive(event,value);
     for(const player of this.players.values()){
       if(event==='messages'||event==='snapshot')player.effects.receive(this.state.messages||[],event==='snapshot');
       if(['messages','snapshot','bili'].includes(event))player.renderMessages();
@@ -483,7 +491,7 @@ export class Stage {
   }
   destroy(){
     for(const player of this.players.values())player.effects.destroy();
-    this.players.clear();this.sound.ctx?.close().catch(()=>{});
+    this.extras.destroy();this.players.clear();this.sound.ctx?.close().catch(()=>{});
     this.observer.disconnect();clearInterval(this.ticker);window.removeEventListener('resize',this.onScale);
   }
 }
@@ -730,7 +738,7 @@ class WidgetPlayback{
 
 export function listen(role,onEvent,onStatus){
   const sse=new EventSource('./api/events?role='+role);
-  for(const k of ['snapshot','config','bili','music','messages','clock','device'])sse.addEventListener(k,e=>onEvent(k,JSON.parse(e.data)));
+  for(const k of ['snapshot','config','bili','music','messages','clock','device','ranking','spectrum'])sse.addEventListener(k,e=>onEvent(k,JSON.parse(e.data)));
   sse.onopen=()=>onStatus?.(true);
   sse.onerror=()=>onStatus?.(false);
   return sse;

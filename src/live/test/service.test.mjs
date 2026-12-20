@@ -48,7 +48,7 @@ async function harness(t,external=false,prefix=''){
     // Remove only known outputs created by this test process.
     const media=join(data,'media');
     if(existsSync(media)){
-      for(const f of readdirSync(media))if(/^[0-9a-f]{32}\.(?:png|jpg|webp|gif)$/.test(f))unlinkSync(join(media,f));
+      for(const f of readdirSync(media))if(/^[0-9a-f]{32}\.(?:png|jpg|webp|gif|mp4|webm)$/.test(f))unlinkSync(join(media,f));
       rmdirSync(media);
     }
     for(const f of ['private.json','config.json'])if(existsSync(join(data,f)))unlinkSync(join(data,f));
@@ -198,6 +198,8 @@ test('viewer cookie prevents local OBS from taking over the control panel',async
   assert.equal((await request('/api/state?role=viewer',undefined,viewer)).code,200);
   assert.equal((await request('/api/state?role=editor',undefined,viewer)).code,401);
   assert.equal((await request('/api/config',{patch:{}},viewer)).code,401);
+  assert.equal((await request('/api/spectrum',{id:'reader-1',bands:[]},viewer)).code,401);
+  assert.equal((await request('/api/ranking/reset',{},viewer)).code,401);
   assert.equal((await request('/api/link/start',{},viewer)).code,401);
   assert.equal((await request('/api/connections',undefined,viewer)).code,403);
 });
@@ -212,4 +214,62 @@ test('local editor can preview its OBS URL and still return to the editor after 
   assert.equal((await request('/api/state?role=viewer',undefined,owner)).code,200);
   await stop();await start();
   assert.equal((await request('/api/state?role=editor',undefined,owner)).code,200);
+});
+
+test('video requests support bounded byte ranges, and material types cannot be swapped by MIME',async t=>{
+  const {request,base}=await harness(t);
+  const video=Buffer.concat([Buffer.from('000000206674797069736f6d','hex'),Buffer.from('A'.repeat(128))]);
+  const post=(bytes,mime)=>request('/api/upload',bytes,{'Content-Type':mime});
+  assert.equal((await post(video,'image/png')).code,400);
+  assert.equal((await post(Buffer.from('B'.repeat(100)),'video/webm')).code,400);
+  const file=await post(video,'video/mp4');
+  assert.equal(file.code,200);assert.match(file.value.id,/^[a-f0-9]{32}\.mp4$/);
+  const url=base+'/media/'+file.value.id;
+  const head=await fetch(url,{method:'HEAD'});
+  assert.equal(head.status,200);assert.equal(head.headers.get('accept-ranges'),'bytes');
+  assert.equal(head.headers.get('content-type'),'video/mp4');
+  assert.equal(Number(head.headers.get('content-length')),video.length);
+  for(const [value,start,end] of [['0-11',0,11],['132-',132,139],['-32',108,139],['12-999',12,139]]){
+    const res=await fetch(url,{headers:{Range:'bytes='+value}});
+    assert.equal(res.status,206);
+    assert.equal(res.headers.get('content-range'),'bytes '+start+'-'+end+'/'+video.length);
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()),video.subarray(start,end+1));
+  }
+  for(const value of ['-0','400-','22-1','-','0-1,5-8']){
+    assert.equal((await fetch(url,{headers:{Range:'bytes='+value}})).status,416);
+  }
+});
+test('spectrum data is transient, only an editor can publish, and ranking ignores test messages',async t=>{
+  const {request}=await harness(t);
+  const bands=Array(64).fill(230),feed=(id,list=bands)=>request('/api/spectrum',{id,bands:list});
+  assert.equal((await feed('invalid')).code,400);
+  assert.equal((await feed('owner-123',[0,1,2])).code,400);
+  assert.equal((await feed('owner-123',Array(64).fill(-5))).code,400);
+  assert.equal((await feed('owner-123')).code,200);
+  assert.equal((await feed('owner-456')).code,409);
+  assert.equal((await feed('owner-123',[])).code,200);
+  assert.equal((await feed('owner-456')).code,200);
+  await request('/api/config',{patch:{layerState:{game:{name:'private label',locked:true}}}});
+  await request('/api/chat/send',{user:'主播',text:'样式测试'});
+  const viewer=(await request('/api/state')).value;
+  assert.deepEqual(viewer.ranking,{chat:[],gift:[]});
+  assert.deepEqual(viewer.config.layerState.game,{locked:true});
+  assert.equal(viewer.config.groupPresets,undefined);
+  assert.equal(viewer.spectrum,undefined);
+  assert.equal((await request('/api/ranking/reset',{})).code,200);
+});
+
+test('the local editor has a versioned offline history without a startup dialog or viewer UI',async t=>{
+  const {request}=await harness(t);
+  const home=(await request('/')).value;
+  const version=home.match(/class="studio-version">V([\d.]+)<\/span>/)?.[1];
+  assert.ok(version);
+  assert.equal(home.split('class="ca-news-open"').length,2);
+  assert.ok(home.includes('data-release-id="'+version+'" aria-current="true"'));
+  assert.ok(home.includes('data-release-id="early"'));
+  assert.doesNotMatch(home,/<dialog[^>]+\sopen[\s=>]/);
+  assert.ok(home.includes('src="./updates.js"')&&home.includes('href="./updates.css"'));
+  assert.match((await request('/updates.js')).value,/ca-news-query|ca-news-scroll/);
+  assert.match((await request('/updates.css')).value,/#ca-updates/);
+  assert.doesNotMatch((await request('/overlay')).value,/ca-news-open|ca-updates|updates\.js|updates\.css/);
 });

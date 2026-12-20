@@ -17,9 +17,10 @@ const copy=(c,id)=>applySettings(c,copyComponent(c,id).patch);
 const flag=(c,id,key,value=true)=>applySettings(c,layerFlagPatch(c,id,key,value));
 const on=()=>normalize({alerts:true,rolling:true,lyrics:true});
 
-test('the library still offers all 16 components after adding and duplicating every type',()=>{
+test('the library still offers all component types after adding and duplicating every type',()=>{
   let c=on();
-  for(const kind of Object.keys(layerTypes))c=add(c,kind,kind==='image'?{file:png}:{});
+  const media={image:png,gif:png.replace('.png','.gif'),video:png.replace('.png','.webm')};
+  for(const kind of Object.keys(layerTypes))c=add(c,kind,media[kind]?{file:media[kind]}:{});
   const available=c=>Array.from(layerRows(c).matchAll(/data-act="addLayer"[^>]*data-item="([^"]+)"/g),m=>m[1]);
   const expected=[...Object.keys(widgetTypes),...Object.keys(layerTypes)].sort();
   assert.deepEqual(available(c).sort(),expected);
@@ -31,8 +32,10 @@ test('the library still offers all 16 components after adding and duplicating ev
     assert.equal(layerKind(c,id),kind);
     assert.ok(widgetRect(c,id).w>0&&widgetRect(c,id).h>0);
     assert.ok(widgetOn(c,source));
-    c=copy(c,id);
-    assert.equal(layerStack(c)[0],kind+'-3');
+    // Verify copies of copies independently so the larger library still fits the scene cap.
+    const third=copy(c,id);
+    assert.equal(layerStack(third)[0],kind+'-3');
+    assert.deepEqual(normalize(JSON.parse(JSON.stringify(third))),third);
   }
   assert.deepEqual(available(c).sort(),expected);
   assert.deepEqual(normalize(JSON.parse(JSON.stringify(c))),c);

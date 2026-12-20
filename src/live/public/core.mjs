@@ -1,4 +1,5 @@
 // Shared between the editor, the standalone browser source and the server.
+import {extraTypes,cleanExtra,extraLookFields,isPictureLayer,isClip} from './widgets.mjs';
 export const scenes = {
   game:  {name:'游戏直播', art:0, icon:'game', en:'GAME ON', field:'title'},
   chat:  {name:'自由杂谈', art:1, icon:'coffee', en:'JUST CHATTING', field:'chatTitle'},
@@ -153,7 +154,7 @@ export const defaults = {
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerState:{},appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -176,6 +177,7 @@ export const widgetTypes={
 // The order is independent from the automatic layout. The first row paints on top.
 // Older scenes with only widgets[id].z are read in that same visual order.
 export const layerTypes={
+  ...extraTypes,
   countdown:{label:'倒计时',icon:'timer',hint:'设置时长，开始或暂停',limits:[56,24,.3,60]},
   text:{label:'文字',icon:'text',hint:'自定义文字、描边和阴影',limits:[28,18,.03,100]},
   glass:{label:'毛玻璃矩形',icon:'rectangle',hint:'模糊下方的网页图层',limits:[14,14,.002,500]},
@@ -239,6 +241,7 @@ function cleanFX(fx,kind){
   return next;
 }
 const presetFields={
+  ...extraLookFields,
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
   alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric']
@@ -250,6 +253,7 @@ function cleanLook(v){
   if(!name||typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
   const keys=presetFields[kind]||[],raw=fieldsOf(v.values,keys);
   const values=kind==='image'?{opacity:imageOpacity(raw.opacity)}:
+    Object.hasOwn(extraTypes,kind)?cleanExtra(kind,raw,true):
     Object.hasOwn(layerTypes,kind)?cleanLayer(kind+'-1',raw):normalizeFields(raw,keys);
   return {kind,name,style:cleanWidgetStyle(v.style),fx:cleanFX(v.fx,kind),values:fieldsOf(values,keys)};
 }
@@ -275,6 +279,7 @@ function cleanLayer(id,v){
   const kind=id.match(extraKey)?.[1];
   if(!kind||!v||typeof v!=='object')return;
   if(Object.hasOwn(widgetTypes,kind))return {kind,options:cleanOptions(kind,v.options)};
+  if(Object.hasOwn(extraTypes,kind))return cleanExtra(kind,v);
   const bool=(k,d)=>typeof v[k]==='boolean'?v[k]:d;
   const num=(k,d,l,h)=>Number.isFinite(v[k])?clamp(Math.round(v[k]),l,h):d;
   const color=(k,d)=>typeof v[k]==='string'&&/^#[a-f0-9]{6}$/i.test(v[k])?v[k]:d;
@@ -343,9 +348,10 @@ export function createLayer(c,kind,options={}){
 // the source, including image proportions, timer deadlines and layer flags.
 export function copyComponent(c,source,sourceRect){
   if(!widgetOn(c,source))throw Error('请先选择画面中的组件');
-  const kind=layerKind(c,source),original=c.layers[source];
-  const values=original||{options:{...fieldsOf(c,instanceKeys[kind]),...(kind==='title'?{title:titleOf(c)}:{})}};
-  const {id,patch}=createLayer(c,kind,structuredClone(values)),g=geometry(c);
+  const kind=layerKind(c,source);
+  const {id,patch}=createLayer(c,kind,componentData(c,source)),g=geometry(c);
+  const name=c.layerState[source]?.name;
+  if(name)patch.layerState={...c.layerState,[id]:{name:name.slice(0,24)+' 副本'}};
   const base=sourceRect||widgetRect(c,source,g)||initialLayerRect({...c,...patch},id,g);
   const offset=Math.max(8,Math.round(32*g.u)),next={...base};
   next.x+=base.x+base.w+offset>g.w?-offset:offset;
@@ -375,13 +381,14 @@ function initialLayerRect(c,id,g){
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
     return rect(area.x+(area.w-w)/2+shift,area.y+(area.h-h)/2+shift,w,h);
   }
-  let [w,h]=({countdown:[470,130],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
+  const area=c.scene==='game'&&c.showGame?g.game:g.space;
+  if(v.kind==='border'&&id==='border-1')return {...area};
+  let [w,h]=extraTypes[v.kind]?.size||({countdown:[470,130],text:[590,116],glass:[650,240],image:[430,380]})[v.kind];
   w*=u;h*=u;
-  if(v.kind==='image'){w=Math.min(w,h*v.aspect);h=w/v.aspect}
+  if(isPictureLayer(v.kind)){w=Math.min(w,h*v.aspect);h=w/v.aspect}
   const shift=((Number(id.split('-')[1])-1)%7)*36*u;
-  const area=g.game||{x:0,y:0,w:g.w,h:g.h};
-  const x=area.x+area.w*(v.kind==='image'?.21:.5);
-  const y=area.y+area.h*({countdown:.28,text:.51,glass:.76,image:.51})[v.kind];
+  const x=area.x+area.w*({image:.21,vinyl:.17,pomodoro:.47,ranking:.808}[v.kind]??.5);
+  const y=area.y+area.h*({countdown:.28,text:.51,glass:.76,image:.51,vinyl:.42,pomodoro:.42,ranking:.42,spectrum:.825}[v.kind]??.5);
   return rect(x-w/2+shift,y-h/2+shift,Math.max(1,w),Math.max(1,h));
 }
 // Resize the bounding box about the opposite corner. A side handle controls only
@@ -441,7 +448,8 @@ export function widgetOn(c,id){
 export function fitWidget(id,r,g,edge='',c={}){
   if(layerKind(c,id)==='game')return fitImage(r,g,gameAspect(c),edge);
   const extra=c.layers?.[id];
-  if(extra?.kind==='image'&&extra.lock)return fitImage(r,g,extra.aspect,edge);
+  if(extra?.kind==='vinyl')return fitImage(r,g,1,edge);
+  if(isPictureLayer(extra?.kind)&&extra.lock)return fitImage(r,g,extra.aspect,edge);
   const [minW,minH,low,high]=widgetInfo(c,id).limits;
   const right=r.x+r.w,bottom=r.y+r.h,west=edge.includes('w'),north=edge.includes('n');
   const mw=Math.ceil(minW*g.u),mh=Math.ceil(minH*g.u);
@@ -544,7 +552,18 @@ function normalizeFields(c={},keys=null) {
         const flags={};
         if(v[id]?.hidden===true)flags.hidden=true;
         if(v[id]?.locked===true)flags.locked=true;
-        if(flags.hidden||flags.locked)out.layerState[id]=flags;
+        const name=safeText(v[id]?.name,28).trim();
+        if(name)flags.name=name;
+        if(Object.keys(flags).length)out.layerState[id]=flags;
+      }
+    }else if(k==='groups'){
+      out.groups=cleanGroups(v,out);
+    }else if(k==='groupPresets'){
+      let remaining=96;
+      if(Array.isArray(v))for(const candidate of v.slice(0,20)){
+        if(!candidate?.items?.length||candidate.items.length>remaining)continue;
+        const p=cleanGroupLook(candidate);if(!p)continue;
+        remaining-=p.items.length;out.groupPresets.push(p);
       }
     }else if(k==='appearancePresets'){
       if(Array.isArray(v))out.appearancePresets=v.slice(0,maxLooks).map(cleanLook).filter(Boolean);
@@ -606,7 +625,7 @@ function normalizeFields(c={},keys=null) {
 const layoutKeys=[
   'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
-  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
+  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
@@ -640,6 +659,105 @@ export function applySettings(c,patch={}){
 export function copyLayout(c,source){
   if(!Object.hasOwn(scenes,source)||!c.sceneLayouts?.[source])throw Error('请选择另一个场景');
   return structuredClone(c.sceneLayouts[source]);
+}
+// Membership is scene-local. A layer can belong to one group. Saved groups
+// carry normalized copies, so restoring one never references another scene.
+function cleanGroups(value,c){
+  const groups=[],used=new Set(),names=new Set();
+  if(!Array.isArray(value))return groups;
+  for(const g of value.slice(0,32)){
+    if(typeof g?.id!=='string'||!/^set-[1-9]\d{0,3}$/.test(g.id)||names.has(g.id)||!Array.isArray(g.items))continue;
+    const items=[...new Set(g.items.slice(0,64))].filter(id=>typeof id==='string'&&!used.has(id)&&
+      (Object.hasOwn(widgetTypes,id)||Object.hasOwn(c.layers,id)));
+    if(items.length<2)continue;
+    items.forEach(id=>used.add(id));names.add(g.id);
+    groups.push({id:g.id,name:safeText(g.name,28).trim()||'图层组',items});
+  }
+  return groups;
+}
+function cleanGroupLook(p){
+  const name=safeText(p?.name,28).trim();
+  if(!name||!Array.isArray(p.items)||p.items.length<2||p.items.length>maxLayers)return;
+  const items=[];
+  for(const entry of p.items){
+    const kind=entry?.data?.kind,box=entry?.box;
+    if(typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
+    const data=cleanLayer(kind+'-2',entry.data);
+    if(!data||!box||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0)return;
+    // Timers, live audio and clip playback never resume at stale timestamps.
+    if(kind==='clock')Object.assign(data.options,{timerStart:0,timerHeld:0});
+    if(kind==='countdown')Object.assign(data,{remaining:data.duration*1000,deadline:0});
+    if(kind==='pomodoro')Object.assign(data,{started:0,elapsed:0,earned:0,savedDay:0});
+    if(isClip(kind))Object.assign(data,{epoch:0,offset:0});
+    const area={x:clamp(box.x,0,1),y:clamp(box.y,0,1),w:clamp(box.w,0,1),h:clamp(box.h,0,1)};
+    items.push({data,box:area,name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
+      fx:cleanFX(entry.fx,kind),hidden:entry.hidden===true,locked:entry.locked===true});
+  }
+  return {name,items};
+}
+export function combineGroup(c,ids,name){
+  const items=layerStack(c).filter(id=>ids.includes(id));
+  if(items.length<2)throw Error('请至少选择两个图层。');
+  const groups=c.groups.map(g=>({...g,items:g.items.filter(id=>!items.includes(id))})).filter(g=>g.items.length>1);
+  let n=1;while(c.groups.some(g=>g.id==='set-'+n))n++;
+  groups.push({id:'set-'+n,name:safeText(name,28).trim()||'组合 '+n,items});
+  return {groups};
+}
+function componentData(c,id){
+  if(c.layers[id])return structuredClone(c.layers[id]);
+  const options=fieldsOf(c,instanceKeys[id]);
+  if(id==='title')options.title=titleOf(c);
+  return {kind:id,options:structuredClone(options)};
+}
+export function saveGroup(c,ids,name,boxes){
+  const g=geometry(c),items=layerStack(c).filter(id=>ids.includes(id)).map(id=>{
+    const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat','avatar'].includes(id)?g[id]:
+      ['alerts','rolling','lyrics'].includes(id)?liveRect(c,id,g):null);
+    if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
+    return {data:componentData(c,id),box:widgetValue(r,g),name:c.layerState[id]?.name,
+      style:c.widgetStyles[id],fx:c.widgetFX[id],hidden:isHidden(c,id),locked:isLocked(c,id)};
+  });
+  if(items.length<2||items.length>maxLayers)throw Error('请选中 2 至 48 个图层。');
+  const preset=cleanGroupLook({name,items});
+  if(!preset)throw Error('请填写组合预设名称。');
+  if(c.groupPresets.some(p=>p.name===preset.name))throw Error('已有同名组合预设。');
+  if(c.groupPresets.length>=20||c.groupPresets.reduce((n,p)=>n+p.items.length,items.length)>96)
+    throw Error('组合预设已满，请先删除不需要的预设。');
+  return {groupPresets:[...c.groupPresets,preset]};
+}
+export function addGroup(c,index,now){
+  const preset=c.groupPresets[index];
+  if(!preset)throw Error('组合预设不存在。');
+  if(Object.keys(c.layers).length+preset.items.length>maxLayers)throw Error('此场景可添加的图层数量不足。');
+  const view={...c},ids=[];
+  for(const key of ['layerState','widgetStyles','widgetFX'])view[key]={...c[key]};
+  for(const entry of [...preset.items].reverse()){
+    const data=structuredClone(entry.data);
+    if(isClip(data.kind))data.epoch=now;
+    const {id,patch}=createLayer(view,data.kind,data);
+    Object.assign(view,patch);ids.unshift(id);
+    view.widgets[id]={...entry.box,z:layerDepth(view,id)};
+    view.layerState[id]={name:entry.name,locked:entry.locked,hidden:entry.hidden};
+    view.widgetStyles[id]=entry.style;view.widgetFX[id]=entry.fx;
+  }
+  const groups=combineGroup(view,ids,preset.name).groups;
+  return {ids,patch:{...fieldsOf(view,['layers','widgets','layerOrder','layerState','widgetStyles','widgetFX']),groups}};
+}
+export function batchPlacement(c,ids,boxes,edge,anchor,g=geometry(c)){
+  const widgets={...c.widgets};
+  for(const id of ids){
+    if(!boxes[id]||isLocked(c,id)||isHidden(c,id))continue;
+    const r=alignedRect(boxes[id],anchor,edge);
+    widgets[id]=widgetValue(fitWidget(id,r,g,'',c),g,layerDepth(c,id));
+  }
+  return {widgets};
+}
+export function translateBoxes(boxes,g,dx,dy){
+  const entries=Object.entries(boxes);
+  if(!entries.length)return {};
+  const x=clamp(Math.round(dx),Math.max(...entries.map(([,r])=>-r.x)),Math.min(...entries.map(([,r])=>g.w-r.x-r.w)));
+  const y=clamp(Math.round(dy),Math.max(...entries.map(([,r])=>-r.y)),Math.min(...entries.map(([,r])=>g.h-r.y-r.h)));
+  return Object.fromEntries(entries.map(([id,r])=>[id,{...r,x:r.x+x,y:r.y+y}]));
 }
 // null selects a full output. An invalid explicit selection must stay blank.
 export function outputParts(value){
@@ -712,8 +830,8 @@ export function arrangePatch(c,boxes,g=geometry(c)){
   const widgets={...c.widgets},fixed=[],movable=[];
   for(const id of layerStack(c)){
     const r=boxes[id];
-    if(!r||isHidden(c,id))continue;
-    if(isLocked(c,id))fixed.push(r);
+    if(!r||isHidden(c,id)||layerKind(c,id)==='border')continue;
+    if(isLocked(c,id)||c.groups.some(g=>g.items.includes(id)))fixed.push(r);
     else if(c.layers[id]||id!=='game'&&c.widgets[id]||['alerts','rolling','lyrics'].includes(id))movable.push(id);
     else fixed.push(r);
   }

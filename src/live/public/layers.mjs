@@ -1,10 +1,11 @@
 import {esc,fmt,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,widgetBlur,cardFonts,skins,defaultWidgetStyle,widgetLooks,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
+import {isClip,extraTypes} from './widgets.mjs';
 const grip=icon('grip',18);
 export function layerName(c,id){
   const layer=c.layers[id],label=widgetInfo(c,id).label;
-  return layer?label+' '+id.split('-')[1]:label;
+  return c.layerState?.[id]?.name||(layer?label+' '+id.split('-')[1]:label);
 }
 export function layerInfo(c,id){
   const v=c.layers[id];
@@ -12,19 +13,104 @@ export function layerInfo(c,id){
   if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
   if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
   if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
+  if(v.kind==='spectrum')return {bars:'柱状',wave:'波形',ring:'环形'}[v.shape]+' · '+v.bars+' 个频段';
+  if(v.kind==='vinyl')return v.always?'始终旋转':'跟随播放';
+  if(v.kind==='pomodoro')return (v.started?'进行中':'待机')+' · '+v.focus+' / '+v.rest+' 分';
+  if(v.kind==='border')return {flow:'流光',breathe:'呼吸灯',solid:'纯色',gradient:'渐变'}[v.style]+' · '+v.thickness+' px';
+  if(v.kind==='ranking')return (v.metric==='chat'?'弹幕榜':'礼物榜')+' · 前 '+v.limit+' 名';
+  if(isClip(v.kind))return (v.playing?'播放':'暂停')+' · '+v.speed+'%'+(v.loop?' · 循环':'');
   if(v.kind==='text')return v.text.trim().replace(/\s+/g,' ')||'空白文字';
   if(v.kind==='countdown')return fmt(v.duration);
   if(v.kind==='glass')return v.blur+' px · '+v.opacity+'%';
   return v.lock?'等比缩放':'自由缩放';
 }
+const sections=[
+  ['直播互动',['chat','rolling','alerts','ranking']],
+  ['图片与视频',['image','gif','video','gallery','avatar','game']],
+  ['音乐',['music','lyrics','spectrum','vinyl']],
+  ['时间',['clock','countdown','pomodoro']],
+  ['文字与装饰',['text','border','glass','title','nameTag','liveBadge']]
+];
+const stars=new Set();
+try{for(const id of JSON.parse(localStorage.getItem('pugua.favoriteLayers')||'[]'))stars.add(id)}catch{}
+let query='';
+export function filterLibrary(value){
+  const lib=document.getElementById('layerLibrary');if(!lib)return;
+  query=value.slice(0,48);
+  const term=query.trim().toLowerCase();
+  let matches=0;
+  for(const group of lib.querySelectorAll('details')){
+    let has=false;
+    for(const item of group.querySelectorAll('.lib-option')){
+      item.hidden=!item.dataset.terms.includes(term);
+      if(!item.hidden){has=true;matches++}
+    }
+    if(term&&group.dataset.open===undefined)group.dataset.open=String(group.open);
+    if(term)group.open=has;
+    else if(group.dataset.open!==undefined){group.open=group.dataset.open==='true';delete group.dataset.open}
+    group.hidden=!has;
+  }
+  lib.querySelector('.no-matches').hidden=!!matches;
+}
+export function starComponent(c,id){
+  if(stars.has(id))stars.delete(id);else stars.add(id);
+  try{localStorage.setItem('pugua.favoriteLayers',JSON.stringify([...stars]))}catch{}
+  const lib=document.getElementById('layerLibrary');
+  if(!lib)return;
+  lib.querySelector('.library-items').innerHTML=libraryItems(c,layerStack(c));
+  filterLibrary(query);
+  const b=lib.querySelector(`[data-act=starLayer][data-item="${id}"]`);
+  b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest'});
+}
+function libraryItems(c,active){
+  const favorite=sections.flatMap(([,ids])=>ids).filter(id=>stars.has(id));
+  return [['常用',favorite],...sections.map(([k,ids])=>[k,ids.filter(id=>!stars.has(id))])].map(([k,ids])=>ids.length?`<details open>
+    <summary>${icon('v',15)}${k}<small>${ids.length}</small></summary>
+    <div class="lib-grid">${ids.map(id=>{
+      const v=layerTypes[id],type=v||widgetTypes[id],pinned=stars.has(id);
+      const count=active.filter(key=>layerKind(c,key)===id).length;
+      const hint=v?.hint||'加入一个独立的'+type.label;
+      const tag=(sections.find(([,ids])=>ids.includes(id))?.[0]||'')+' '+k;
+      return `<div class="lib-option" data-terms="${(tag+' '+id+' '+type.label+' '+hint).toLowerCase()}">
+        <button type="button" class="add-layer" data-act="addLayer" data-item="${id}" aria-label="添加${type.label}" title="${hint}">
+          <span class="layer-icon">${icon(type.icon,18)}</span><b>${type.label}</b>${count?`<small>×${count}</small>`:''}
+        </button>
+        <button type="button" class="lib-star" data-act="starLayer" data-item="${id}" aria-pressed="${pinned}" title="${pinned?'取消收藏':'收藏到常用'}" aria-label="${pinned?'取消收藏':'收藏'}${type.label}">${icon('star',15)}</button>
+      </div>`;
+    }).join('')}</div></details>`:'').join('');
+}
+function groupPanel(c){
+  return `<div class="group-panel">
+    <div class="group-heading">
+      <button class="btn linklike" type="button" data-act="multiLayer" aria-pressed="false">${icon('group',16)}多选</button>
+      <button class="btn linklike" type="button" data-act="groupShelf">${icon('layers',16)}组合预设 · ${c.groupPresets.length}</button>
+    </div>
+    ${c.groups.map(g=>`<div class="group-tag">
+      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}">${icon('group',15)}<span>${esc(g.name)}</span><small>${g.items.length} 层</small></button>
+      <button class="btn tool" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名组" aria-label="重命名组">${icon('pen',15)}</button>
+      <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
+    </div>`).join('')}
+    <div class="batch-fields" hidden>
+      <div class="group-heading"><b id="batchCount"></b>
+        <button class="btn linklike" type="button" data-act="makeGroup">编组</button>
+        <button class="btn linklike" type="button" data-act="saveGroup">存为预设</button>
+        <button class="btn linklike" type="button" data-act="multiDone">完成</button>
+      </div>
+      <div class="align-actions">${alignItems.map(([edge,name])=>`<button type="button" data-act="batchAlign" data-edge="${edge}" title="${name}" aria-label="多选${name}">${icon('align'+edge[0].toUpperCase()+edge.slice(1),18)}</button>`).join('')}</div>
+      <p class="note">按第一个选中的图层对齐。拖动画面里的选中项可一起移动，锁定或隐藏的图层留在原位。</p>
+    </div></div>`;
+}
+
 export function layerRows(c){
-  const active=layerStack(c),items=[...Object.keys(layerTypes),...Object.keys(widgetTypes)];
+  const active=layerStack(c);
   const list=active.map(id=>{
-    const name=layerName(c,id),v=c.layers[id],hidden=isHidden(c,id),locked=isLocked(c,id);
+    const name=esc(layerName(c,id)),v=c.layers[id],hidden=isHidden(c,id),locked=isLocked(c,id);
     const preview=v?.kind==='image'?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:icon(widgetInfo(c,id).icon,19);
-    const hint=[hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
+    const group=c.groups.find(g=>g.items.includes(id));
+    const hint=[group?.name,hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
     const action=(act,ic,txt,attrs='')=>`<button type="button" class="btn tool" data-act="${act}" data-item="${id}" title="${txt}" aria-label="${txt}${name}" ${attrs}>${icon(ic,16)}</button>`;
     return `<div class="part-card in-use" data-card="${id}" role="listitem" data-locked="${locked}" data-hidden="${hidden}">
+      <button type="button" class="mark-part" data-act="markLayer" data-item="${id}" aria-label="多选${name}" aria-pressed="false">${icon('check',14)}</button>
       <button type="button" class="choose-part" data-act="pickWidget" data-item="${id}" aria-label="选择${name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${locked?'已锁定位置和顺序':name+' · 长按拖动调整顺序'}">
         <span class="sort-grip">${grip}</span><span class="layer-icon">${preview}</span>
         <span class="part-caption"><b>${name}</b><small>${esc(hint)}</small></span>
@@ -38,20 +124,17 @@ export function layerRows(c){
   return `<div class="parts-heading layer-head"><b>当前图层 <small>${active.length}</small></b>
     <button class="btn linklike" type="button" data-act="smartArrange" title="移动未锁定的浮动组件，尽量避免重叠">${icon('scan',16)}智能排列</button>
     <button class="btn linklike" type="button" data-act="showLibrary">${icon('plus',16)}组件库</button></div>
-    <p class="note part-tip">长按调整前后顺序。锁定后可改外观，位置和大小保持不变。</p>
+    <p class="note part-tip">长按调整顺序，多选后可编组。锁定位置后仍可改外观。</p>
+    ${groupPanel(c)}
     <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请从组件库添加一个组件。</p>'}</div>
     <div id="partFields" hidden></div>
     <div class="parts-heading layer-prefs"><label class="layer-check" title="拖动时按住 Alt 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
       <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
     <div class="component-library" id="layerLibrary">
-      <div class="parts-heading"><b>组件库</b><small>点击添加，可重复使用</small></div>
-      ${items.map(id=>{
-        const v=layerTypes[id],type=v||widgetTypes[id];
-        const count=active.filter(key=>layerKind(c,key)===id).length;
-        return `<button type="button" class="add-layer" data-act="addLayer" data-item="${id}" aria-label="添加${type.label}" title="${v?.hint||'加入一个独立的'+type.label}">
-          <span class="layer-icon">${icon(type.icon,18)}</span><b>${type.label}</b>${count?`<small>×${count}</small>`:''}${icon('plus',15)}
-        </button>`;
-      }).join('')}
+      <div class="parts-heading"><b>组件库</b><small>点组件添加，点星标收藏</small></div>
+      <label class="library-search">${icon('search',17)}<input type="search" id="searchLayers" maxlength="48" value="${esc(query)}" placeholder="搜索组件，如 音乐、GIF" aria-label="搜索组件"></label>
+      <div class="library-items">${libraryItems(c,active)}</div>
+      <p class="note no-matches" hidden>没有匹配的组件，请试试其他关键词。</p>
     </div>`;
 }
 function color(prop,label,v){
@@ -137,7 +220,54 @@ function widgetStylePanel(c,id,styleTab='words'){
   const body=activeTab==='words'?wsTypography(c,id,meta):wsSurface(c,id,true);
   return `<div class="ws-block"><div class="parts-heading"><b>外观与排版</b><button type="button" class="btn linklike" data-act="wsReset" data-item="${id}"${hasCustom?'':' hidden'}>${icon('undo',14)}恢复默认</button></div>${tabs}${body}</div>`;
 }
+function extraInspector(v,id){
+  const select=(prop,label,opts)=>`<label class="ws-select"><span>${label}</span><div class="select-box"><select data-layer-prop="${prop}" aria-label="${label}">${Object.entries(opts).map(([k,name])=>`<option value="${k}" ${v[prop]===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>`;
+  const row=body=>`<div class="parts-heading extra-row">${body}</div>`;
+  const button=(act,key,label,shape)=>`<button type="button" class="btn secondary" data-act="${act}" data-item="${key}">${icon(shape,16)}<span>${label}</span></button>`;
+  const clip=isClip(v.kind),card=['ranking','pomodoro'].includes(v.kind);
+  const opacity=slider('opacity',card?'底板不透明度':'不透明度',v,0,100,'%');
+  const hues=row(color('tone',card?'底色':'主色',v)+color('accent',card?'强调色':'辅色',v)+(card?color('ink','文字',v):''));
+  const round=slider('radius','圆角',v,0,card?80:160);
+  const glow=slider('glow','光晕',v,0,56);
+  const num=(key,label,lo,hi)=>`<label>${label}<input type="number" min="${lo}" max="${hi}" step="1" data-layer-prop="${key}" aria-label="${label}" value="${v[key]}"></label>`;
+  if(clip){
+    const video=v.kind==='video',can=video||!!globalThis.ImageDecoder;
+    return `<div class="extra-buttons">
+      ${button('replaceLayer',id,video?'更换视频':'更换 GIF','upload')}
+      ${can?button('clipAction','toggle',v.playing?'暂停':'播放',v.playing?'pause':'play')+button('clipAction','restart','从头播放','undo'):''}</div>`+
+      (can?row(check('loop','循环播放',v)+check('lock','等比缩放',v))+slider('speed','播放速度',v,25,300,'%'):
+        check('lock','等比缩放',v)+'<p class="note">当前浏览器使用原生 GIF 播放，暂停、循环和调速需要支持逐帧解码的浏览器。</p>')+
+      (video?slider('volume','输出音量',v,0,100,'%')+'<p class="note">预览默认静音。音量用于本地版直播输出，透明视频建议使用 WebM。</p>':'')+
+      select('fit','填充方式',{contain:'完整显示',cover:'铺满并裁剪',fill:'拉伸填满'})+round+opacity;
+  }
+  if(v.kind==='border')return button('fitTarget',id,'贴合上方选定的参考区域','scan')+
+    select('style','边框样式',{flow:'流光',gradient:'渐变',breathe:'呼吸灯',solid:'纯色'})+hues+
+    slider('thickness','线宽',v,1,80)+round+glow+slider('speed','动画周期',v,1,30,' 秒')+opacity;
+  if(v.kind==='vinyl')return row(check('always','始终旋转',v)+check('arm','显示唱臂',v))+
+    '<p class="note">默认跟随正在播放的歌曲和封面。也可在「素材」里指定封面。</p>'+
+    slider('speed','每圈用时',v,3,60,' 秒')+slider('labelSize','封面直径',v,20,96,'%')+hues+glow+opacity;
+  if(v.kind==='spectrum')return `<div class="sound-picker"><b>声音来源</b><div class="extra-buttons">
+    ${button('spectrumSource','system','共享声音','monitor')}${button('spectrumSource','mic','麦克风','voice')}
+    ${button('spectrumSource','stop','断开','close')}</div><p class="note" data-audio-status></p>
+    <p class="note">共享时勾选「共享音频」。声音只在浏览器分析，所有频谱共用同一音源。直播时保持控制台打开。</p></div>`+
+    select('shape','频谱形状',{bars:'柱状',wave:'波形',ring:'环形'})+row(check('mirror','镜像显示',v))+
+    slider('bars','频段数',v,8,64,'')+slider('gain','灵敏度',v,20,300,'%')+hues+glow+opacity;
+  if(v.kind==='ranking')return select('metric','排名依据',{chat:'弹幕条数',gift:'礼物件数'})+
+    slider('limit','显示人数',v,1,10,' 人')+row(check('bars','显示占比条',v)+check('showFace','显示装饰头像',v))+
+    hues+round+opacity+
+    '<p class="note">按昵称统计连接后收到的新消息。醒目留言计入弹幕，礼物按件数累计。重新发起连接或重启服务后清零。</p>'+
+    button('clearRanking',id,'清空本场两个榜单','undo');
+  if(v.kind==='pomodoro')return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}
+    ${button('tomatoAction','skip','下一阶段','next')}${button('tomatoAction','reset','复位','undo')}</div>
+    <div class="focus-settings">${num('focus','专注（分）',1,180)}${num('rest','短休（分）',1,90)}
+    ${num('longRest','长休（分）',1,120)}${num('every','每几轮长休',2,12)}</div>
+    <p class="note">专注和休息自动交替。修改时长会重新开始当前阶段，复位保留今天已经专注的时间。</p>`+
+    row(check('showDaily','今日专注',v)+check('progress','进度条',v))+hues+row(color('restColor','休息强调色',v))+round+opacity;
+  return '';
+}
+
 function detail(v,id,now,c,styleTab){
+  if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
   if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>'+widgetStylePanel(c,id,styleTab);
   if(id==='lyrics'){
     const s=c.lyricsStyle,hasBg=s.bgOpacity>0,ws={...defaultWidgetStyle,...(c.widgetStyles?.lyrics||{})};
@@ -204,7 +334,7 @@ function detail(v,id,now,c,styleTab){
 }
 export function effectSliders(c,id){
   const effect=c.widgetFX[id]||{};
-  const knob=(prop,label,n,max)=>`<label class="layer-slide">${label}<input type="range" min="0" max="${max}" value="${n}" data-effect="${prop}" data-owner="${id}" aria-label="${layerName(c,id)}${label}" style="--fill:${n*100/max}%"><output>${n} px</output></label>`;
+  const knob=(prop,label,n,max)=>`<label class="layer-slide">${label}<input type="range" min="0" max="${max}" value="${n}" data-effect="${prop}" data-owner="${id}" aria-label="${esc(layerName(c,id))}${label}" style="--fill:${n*100/max}%"><output>${n} px</output></label>`;
   return `<div class="widget-filter"><div class="parts-heading"><b>高斯模糊</b><button type="button" class="btn linklike" data-act="clearFX" data-item="${id}">${icon('undo',15)}恢复默认</button></div>
     ${c.layers[id]?.kind==='glass'?'':knob('blur','背景',widgetBlur(c,id),80)}
     ${knob('soften','内容',effect.soften||0,48)}
@@ -215,7 +345,7 @@ function alignment(c,id){
   const targets=layerStack(c).filter(key=>key!==id&&!isHidden(c,key));
   return `<div class="align-tools">
     <label class="align-base"><span>对齐到</span><div class="select-box"><select id="alignBase" aria-label="对齐参考">
-    <option value="canvas">整个画布</option>${targets.map(key=>`<option value="${key}">${layerName(c,key)}</option>`).join('')}</select>${icon('v',14)}</div></label>
+    <option value="canvas">整个画布</option>${targets.map(key=>`<option value="${key}">${esc(layerName(c,key))}</option>`).join('')}</select>${icon('v',14)}</div></label>
     <div class="align-actions">${alignItems.map(([edge,name])=>`<button type="button" data-act="alignWidget" data-edge="${edge}" title="${name}" aria-label="${name}">${icon('align'+edge[0].toUpperCase()+edge.slice(1),18)}</button>`).join('')}</div>
     <p class="note overlap-note" hidden></p></div>`;
 }
@@ -223,7 +353,8 @@ export function layerInspector(c,id,now,styleTab='words'){
   const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
   const locked=isLocked(c,id),hidden=isHidden(c,id);
   const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,styleTab);
-  return `<div class="parts-heading"><b>${layerName(c,id)}</b>
+  return `<div class="parts-heading"><b>${esc(layerName(c,id))}</b>
+    <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}

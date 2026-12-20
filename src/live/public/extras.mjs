@@ -1,0 +1,269 @@
+import {tomatoAt,clipMs,isClip,extraTypes} from './widgets.mjs';
+import {esc,fmt,progress} from './core.mjs';
+import {icon,userFace} from './icons.mjs';
+
+export function extraMarkup(v){
+  if(v.kind==='border')return `<div class="frame-light frame-${v.style}"></div><i class="frame-hit top"></i><i class="frame-hit bottom"></i><i class="frame-hit left"></i><i class="frame-hit right"></i>`;
+  if(v.kind==='spectrum')return '<canvas aria-hidden="true"></canvas>';
+  if(v.kind==='vinyl')return `<div class="disc-plate"><div class="disc-label">${icon('note',42)}<img hidden alt=""></div></div>${v.arm?'<i class="disc-arm"></i>':''}`;
+  if(v.kind==='pomodoro')return `<div class="focus-stage">
+    <div class="focus-line">${icon('tomato',24)}<b></b><span></span></div>
+    <strong></strong>${v.progress?'<div class="focus-track"><i></i></div>':''}
+    ${v.showDaily?'<div class="focus-day"></div>':''}</div>`;
+  if(v.kind==='ranking')return `<div class="rank-stage"><header>${icon('podium',24)}
+    <b>${v.metric==='chat'?'弹幕榜':'礼物榜'}</b><span></span></header><div class="rank-list"></div></div>`;
+  return '';
+}
+export function styleExtra(el,v,g,r){
+  const s=el.style,u=g.u;
+  const prop=(name,value)=>s.setProperty('--ex-'+name,String(value));
+  prop('tone',v.tone);prop('accent',v.accent);
+  prop('glow',(v.glow||0)*u+'px');prop('dur',(v.speed||1)+'s');
+  if(v.kind==='ranking'||v.kind==='pomodoro'){
+    s.background=`color-mix(in srgb,${v.tone} ${v.opacity}%,transparent)`;
+    s.color=v.ink;
+    const h=v.kind==='ranking'?80+v.limit*59:205-(v.showDaily?0:28)-(v.progress?0:13);
+    s.fontSize=Math.min(r.w/366,r.h/h)+'px';
+  }else s.opacity=String(v.opacity/100);
+  if(v.kind==='vinyl')prop('label',v.labelSize+'%');
+  if(v.kind==='border')prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');
+  if(Number.isFinite(v.radius))s.borderRadius=v.radius*u+'px';
+  if(isClip(v))prop('fit',v.fit);
+  if(v.kind==='spectrum'){
+    // Bound the backing store even for a full-screen 4K layer.
+    const canvas=el.querySelector('canvas'),scale=Math.min(1,2048/r.w,1536/r.h);
+    canvas.width=Math.max(1,Math.round(r.w*scale));canvas.height=Math.max(1,Math.round(r.h*scale));
+  }
+}
+
+function drawFocus(el,v,now){
+  const p=tomatoAt(v,now),accent=p.work?v.accent:v.restColor;
+  const key=[p.label,p.index,Math.ceil(p.remaining/1000),Math.floor(p.earned/60000)].join();
+  if(el._focusKey===key)return;
+  el._focusKey=key;
+  el.style.setProperty('--ex-accent',accent);
+  el.querySelector('b').textContent=p.label+(v.started?'':v.elapsed?' · 已暂停':' · 待开始');
+  el.querySelector('span').textContent=`第 ${p.index+1} / ${v.every} 轮`;
+  el.querySelector('strong').textContent=fmt(Math.ceil(p.remaining/1000));
+  if(v.progress)el.querySelector('.focus-track i').style.transform=`scaleX(${p.passed/p.duration})`;
+  if(v.showDaily)el.querySelector('.focus-day').textContent=`今日专注  ${Math.floor(p.earned/60000)} 分钟`;
+}
+function drawRanking(el,v,stage){
+  const real=stage.state.ranking?.[v.metric]||[],chat=v.metric==='chat';
+  const sample=!real.length&&stage.example&&['idle','demo'].includes(stage.state.bili?.mode);
+  const rows=sample?['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨'].map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
+  const top=rows.slice(0,v.limit);
+  el.querySelector('header span').textContent=sample?'示例':'本场';
+  el.querySelector('.rank-list').innerHTML=top.map(({user,value},i)=>`<div class="rank-item">
+    ${v.bars?`<i style="width:${Math.round(100*value/Math.max(1,top[0].value))}%"></i>`:''}
+    <em>${String(i+1).padStart(2,'0')}</em>${v.showFace?userFace(i):''}<b>${esc(user)}</b>
+    <strong>${Number(value)}<small> ${chat?'条':'件'}</small></strong></div>`).join('')||
+    `<div class="rank-empty">等待本场第一${chat?'条弹幕':'份礼物'}</div>`;
+}
+function drawDisc(el,v,stage,url){
+  const t=stage.state.music?.track,slot=stage.c.imageSlots?.cover;
+  const src=(!stage.c.pinCover&&t?.cover)||(slot&&url('/media/'+slot))||'';
+  const img=el.querySelector('img');
+  if(src&&img.getAttribute('src')!==src){
+    img.hidden=true;img.onload=()=>img.hidden=false;img.onerror=()=>img.hidden=true;img.src=src;
+  }else if(!src){img.removeAttribute('src');img.hidden=true}
+  const active=t?t.playing&&(!t.duration||progress(t,stage.now())<t.duration):stage.example;
+  el.classList.toggle('spinning',!!(v.always||active));
+}
+
+// Keep a single decoded GIF frame in memory. The first pass indexes timings,
+// subsequent seeks (including pause, resume or joining mid-loop) use that index.
+class AnimatedLayer{
+  constructor(url){
+    this.url=url;this.node=document.createElement('canvas');this.abort=new AbortController();
+    this.ends=[];this.index=-1;this.at=0;
+    this.open().catch(()=>this.native());
+  }
+  async open(){
+    if(!globalThis.ImageDecoder||!await ImageDecoder.isTypeSupported('image/gif'))return this.native();
+    let data;
+    if(this.url.startsWith('data:image/gif;base64,')){
+      const raw=atob(this.url.slice(this.url.indexOf(',')+1));
+      data=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
+    }else{
+      const response=await fetch(this.url,{signal:this.abort.signal});
+      if(!response.ok)throw Error('GIF 读取失败');
+      data=await response.arrayBuffer();
+    }
+    if(this.closed)return;
+    const decoder=this.decoder=new ImageDecoder({data,type:'image/gif',preferAnimation:true});
+    await decoder.tracks.ready;
+    this.count=decoder.tracks.selectedTrack?.frameCount||1;
+    this.seek(this.at);
+  }
+  native(){
+    if(this.closed)return;
+    this.decoder?.close();this.decoder=null;
+    const image=new Image();image.alt='';image.src=this.url;
+    this.node.replaceWith(image);this.node=image;this.fallback=true;
+    image.dataset.nativeGif='';
+  }
+  seek(at){
+    this.at=at;
+    if(this.closed||!this.decoder||!this.count||this.pending)return;
+    const complete=this.ends.length===this.count;
+    if(complete&&this.v?.loop)at=at%this.ends.at(-1);
+    let idx=this.ends.findIndex(end=>end>at);
+    if(idx<0)idx=complete?this.count-1:this.ends.length;
+    if(idx===this.index)return;
+    this.pending=true;
+    this.decoder.decode({frameIndex:idx}).then(({image})=>{
+      try{
+        if(this.closed)return;
+        const c=this.node;
+        if(c.width!==image.displayWidth||c.height!==image.displayHeight){
+          c.width=image.displayWidth;c.height=image.displayHeight;
+        }
+        const ctx=c.getContext('2d');
+        ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(image,0,0);
+        if(this.ends.length===idx)this.ends.push((this.ends[idx-1]||0)+Math.max(16,(image.duration||100000)/1000));
+        this.index=idx;
+      }finally{image.close()}
+    }).catch(()=>this.native()).finally(()=>{this.pending=false});
+  }
+  close(){this.closed=true;this.abort.abort();this.decoder?.close();this.node.remove()}
+}
+class MotionLayer{
+  constructor(url,audio){
+    this.url=url;this.audio=audio;
+    const node=this.node=document.createElement('video');
+    node.playsInline=true;node.preload='auto';node.muted=true;node.src=url;
+    node.onloadedmetadata=()=>this.sync(this.at||0);
+    node.onerror=()=>{node.dataset.failed=''};
+  }
+  sync(at){
+    const n=this.node,v=this.v;
+    this.at=at;
+    if(!v||!n.duration)return;
+    const time=at/1000,ended=!v.loop&&time>=n.duration;
+    const expected=v.loop?time%n.duration:Math.min(time,Math.max(0,n.duration-.025));
+    n.loop=v.loop;n.muted=!this.audio||!v.volume;n.volume=v.volume/100;
+    if(n.playbackRate!==v.speed/100)n.playbackRate=v.speed/100;
+    if(!n.seeking&&Math.abs(n.currentTime-expected)>(n.paused ? .03 : .38))n.currentTime=expected;
+    if(!v.playing||ended){n.pause();return}
+    if(n.paused&&!this.pending){
+      this.pending=true;
+      n.play().catch(()=>{if(!this.closed)n.dataset.blocked=''}).finally(()=>{this.pending=false});
+    }
+  }
+  close(){
+    this.closed=true;
+    this.node.onloadedmetadata=null;this.node.onerror=null;this.node.pause();
+    this.node.removeAttribute('src');this.node.load();this.node.remove();
+  }
+}
+
+function paintSpectrum(entry,bands,demo,stamp){
+  const {v,el}=entry,canvas=el.querySelector('canvas'),ctx=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height,n=v.bars,ring=v.shape==='ring',wave=v.shape==='wave';
+  if(!entry.level)entry.level=new Float32Array(n);
+  const level=entry.level;
+  let peak=0;
+  for(let i=0;i<n;i++){
+    const j=Math.round(i*63/(n-1));
+    const mock=.12+.29*(1+Math.sin(i*.49+stamp*.003))*(.58+.42*Math.sin(i*.13-stamp*.007));
+    const a=Math.min(1,(bands?(bands[j]||0)/255:demo?mock:0)*v.gain/100);
+    level[i]=Math.max(a,level[i]*.83);peak=Math.max(peak,level[i]);
+  }
+  if(peak<.002&&entry.silent)return;
+  entry.silent=peak<.002;
+  ctx.clearRect(0,0,w,h);
+  const color=ctx.createLinearGradient(0,0,w,ring?h:0);
+  color.addColorStop(0,v.tone);color.addColorStop(1,v.accent);
+  ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineCap='round';
+  ctx.shadowColor=v.tone;ctx.shadowBlur=Math.min(v.glow,24);
+  const step=w/n,unit=Math.min(w,h),bar=Math.max(1,step*.57);
+  if(ring){
+    ctx.lineWidth=Math.max(1,unit*1.18/n);ctx.beginPath();
+    for(let i=0;i<n;i++){
+      const angle=i*Math.PI*2/n-Math.PI/2,x=Math.cos(angle),y=Math.sin(angle);
+      const inner=unit*(.27-(v.mirror ? .08*level[i] : 0)),outer=unit*(.282+.135*level[i]);
+      ctx.moveTo(w/2+x*inner,h/2+y*inner);ctx.lineTo(w/2+x*outer,h/2+y*outer);
+    }
+    ctx.stroke();
+  }else if(wave){
+    ctx.lineWidth=Math.max(2,Math.min(h*.035,9));
+    for(const side of v.mirror?[1,-1]:[1]){
+      ctx.beginPath();ctx.moveTo(0,h*.5);
+      for(let i=0;i<n;i++){
+        const y=h*(.5-side*level[i]*.45*(v.mirror?1:i%2?1:-1));
+        ctx.quadraticCurveTo(i*step,y,(i+.5)*step,y);
+      }
+      ctx.lineTo(w,h*.5);ctx.stroke();
+    }
+  }else{
+    ctx.beginPath();ctx.lineWidth=Math.min(bar,h*.12);
+    for(let i=0;i<n;i++){
+      const size=level[i]*(h-ctx.lineWidth)*.94,x=(i+.5)*step;
+      const base=v.mirror?(h+size)/2:h-ctx.lineWidth*.6;
+      ctx.moveTo(x,base);ctx.lineTo(x,base-size-.01);
+    }
+    ctx.stroke();
+  }
+}
+
+export class ExtraPlayback{
+  constructor(stage,url,audio){
+    this.stage=stage;this.url=url;this.audio=audio;this.items=[];
+    this.next=()=>this.frame();
+  }
+  mount(){
+    const stage=this.stage,old=new Map(this.items.map(e=>[e.id,e]));
+    this.items=[];
+    for(const [id,v] of Object.entries(stage.c.layers||{})){
+      if(!Object.hasOwn(extraTypes,v.kind)||!stage.visible(id))continue;
+      const el=stage.get(`[data-widget="${id}"]`);
+      if(!el)continue;
+      const entry={id,el,v};
+      if(isClip(v.kind)){
+        const url=this.url('/media/'+v.file),prev=old.get(id)?.clip;
+        if(prev?.url===url){entry.clip=prev;old.delete(id)}
+        else entry.clip=v.kind==='gif'?new AnimatedLayer(url):new MotionLayer(url,this.audio);
+        entry.clip.v=v;
+        el.append(entry.clip.node);
+      }
+      this.items.push(entry);
+    }
+    for(const e of old.values())e.clip?.close();
+    this.receive('snapshot');this.tick();
+    if(this.frameId)cancelAnimationFrame(this.frameId);
+    if(this.items.some(e=>['spectrum','gif'].includes(e.v.kind)))this.frame();
+  }
+  receive(type,value){
+    if(type==='spectrum'){
+      this.bands=value?.length?value:null;this.until=performance.now()+900;return;
+    }
+    for(const {v,el} of this.items){
+      if(v.kind==='ranking'&&['snapshot','ranking','bili'].includes(type))drawRanking(el,v,this.stage);
+      if(v.kind==='vinyl'&&['snapshot','music'].includes(type))drawDisc(el,v,this.stage,this.url);
+    }
+  }
+  frame(){
+    this.frameId=requestAnimationFrame(this.next);
+    const stamp=performance.now(),now=this.stage.now();
+    const bands=stamp<this.until?this.bands:null,paint=!this.last||stamp-this.last>=32;
+    for(const e of this.items){
+      if(e.v.kind==='gif')e.clip.seek(clipMs(e.v,now));
+      if(e.v.kind==='spectrum'&&paint)paintSpectrum(e,bands,this.stage.example,stamp);
+    }
+    if(paint)this.last=stamp;
+  }
+  tick(){
+    const now=this.stage.now();
+    for(const {el,v,clip} of this.items){
+      if(v.kind==='pomodoro')drawFocus(el,v,now);
+      if(v.kind==='video')clip.sync(clipMs(v,now));
+    }
+  }
+  destroy(){
+    if(this.frameId)cancelAnimationFrame(this.frameId);
+    for(const e of this.items)e.clip?.close();
+    this.items=[];
+  }
+}

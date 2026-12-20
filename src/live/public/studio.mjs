@@ -1,16 +1,17 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
-import {setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {spectrumControl} from './capture.mjs';
+import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,copyLayout,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
-import {layerName} from './layers.mjs';
+import {layerName,filterLibrary,starComponent} from './layers.mjs';
 import {cardStudio} from './cardstyle.mjs';
 import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip,shell,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
-import {backup,restore,upload,decodeFile,standalone} from './files.mjs';
+import {backup,restore,upload,uploadClip,decodeFile,standalone} from './files.mjs';
 
 const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
 const val=id=>document.getElementById(id)?.value?.trim()??'';
@@ -82,6 +83,10 @@ function toast(text,error=false){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,error?4400:2600);
 }
 const voice=voiceControl(toast);
+const spectrum=spectrumControl(async(id,bands)=>{
+  if(!draft)return api('spectrum',{id,bands});
+  stage?.receive('spectrum',bands);output?.receive('spectrum',bands);
+},toast);
 const report=e=>{
   const msg=e.message||'操作未完成，请重试';
   if(modal.open&&$('#dialogError')){put('#dialogError',msg);$('#dialogError').classList.remove('ok');$('#dialogError').hidden=false}
@@ -212,7 +217,7 @@ function showGameMeasures(selected){
     return;
   }
   const r=widgetRect(c,id,stage.g)||stage.g.game;
-  html('#gameMeasures',`${icon('scan',17)}<span>${layerName(c,id)}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`);
+  html('#gameMeasures',`${icon('scan',17)}<span>${esc(layerName(c,id))}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制游戏源位置和大小')}`);
 }
 function paint(render=false){
   const g=geometry(c);
@@ -285,7 +290,7 @@ function chooseTarget(el,kind){
   const current=ownerFor(kind);
   el.querySelector('.panel-body')?.insertAdjacentHTML('afterbegin',`<label class="owner-picker">
     <span>正在设置</span><div class="select-box"><select aria-label="正在设置的图层" id="layerTarget">
-    ${options.map(id=>`<option value="${id}" ${current===id?'selected':''}>${layerName(c,id)}${!widgetOn(c,id)?' · 未添加':isHidden(c,id)?' · 已隐藏':''}</option>`).join('')}
+    ${options.map(id=>`<option value="${id}" ${current===id?'selected':''}>${esc(layerName(c,id))}${!widgetOn(c,id)?' · 未添加':isHidden(c,id)?' · 已隐藏':''}</option>`).join('')}
     </select>${icon('v',15)}</div></label>`);
 }
 function editOwner(id,patch,opts={}){
@@ -315,12 +320,51 @@ function setField(el,key,value,opts){
   }
   editOwner(id,{[key]:value},opts);
 }
+let nameRequest;
+function nameDialog(act,id){
+  const ids=designer.marked,group=c.groups.find(g=>g.id===id);
+  if((act==='makeGroup'||act==='saveGroup')&&ids.length<2)throw Error('请至少选择两个图层。');
+  if(act==='renameGroup'&&!group)throw Error('该组合已移除。');
+  const initial=act==='renameLayer'?c.layerState[id]?.name||'':group?.name||'';
+  const title={renameLayer:'重命名图层',renameGroup:'重命名组合',makeGroup:'将所选图层编组',saveGroup:'保存为组合预设'}[act];
+  const hint={renameLayer:'留空可恢复默认名称。名称只显示在控制台里。',renameGroup:'组合名称显示在图层列表上方。',
+    makeGroup:'拖动任一成员即可一起移动。仍可以点图层列表，单独编辑某个组件。已在其他组的成员会移到新组。',
+    saveGroup:'保存选中图层的内容、位置和外观，四个场景都可使用。重新添加时，计时从头开始。'}[act];
+  nameRequest={act,id,ids,scene:c.scene};
+  dialog(title,`<p class="note">${hint}</p><div class="inline-form">
+    <input id="componentName" type="text" maxlength="28" value="${esc(initial)}" aria-label="名称" placeholder="输入名称" autocomplete="off">
+    ${btn('acceptName','check','保存','primary')}</div>`);
+  $('#componentName').select();
+}
+function acceptName(){
+  const {act,id,ids,scene}=nameRequest,name=val('componentName');
+  if(scene!==c.scene)throw Error('场景已切换，请重新选择。');
+  if(act!=='renameLayer'&&!name)throw Error('请填写名称。');
+  if(act==='renameLayer'){
+    if(!widgetOn(c,id))throw Error('该图层已移除。');
+    setConfig({layerState:{...c.layerState,[id]:{...c.layerState[id],name}}});
+  }else if(act==='renameGroup')setConfig({groups:c.groups.map(g=>g.id===id?{...g,name}:g)});
+  else if(act==='makeGroup')setConfig(combineGroup(c,ids,name));
+  else if(act==='saveGroup')setConfig(saveGroup(c,ids,name,designer.bounds(true)));
+  modal.close();
+  if(act==='saveGroup')toast('已保存组合预设「'+name+'」');
+}
+function groupShelf(){
+  const row=(p,i)=>`<div class="look-row"><span class="layer-icon">${icon('group',18)}</span>
+    <strong>${esc(p.name)} · ${p.items.length} 层</strong>
+    ${btn('insertGroup','plus','添加','linklike','添加到当前场景','data-i="'+i+'"')}
+    ${tool('deleteGroupPreset','trash','删除组合预设','data-i="'+i+'"')}</div>`;
+  dialog('组合预设',`<div class="looks-editor"><p class="note">多选图层后点「存为预设」。每次添加都是独立的一组，可以自由调整。</p>
+    <div class="look-list">${c.groupPresets.map(row).join('')||'<p class="note">还没有保存过组合预设。</p>'}</div></div>`);
+  modal.dataset.shelf=JSON.stringify(c.groupPresets.map(p=>p.name));
+}
+
 function panelLook(id){
   const kind=layerKind(c,id),items=c.appearancePresets.map((item,i)=>({item,i})).filter(row=>row.item.kind===kind);
   const row=({item,i})=>`<div class="look-row"><span class="look-swatch" style="--tint:${item.style.fill||item.values.color||item.values.lyricsStyle?.activeColor||item.style.color||'var(--blue)'}"></span>
     <strong>${esc(item.name)}</strong>${btn('useLook','check','应用','linklike','应用此预设','data-i="'+i+'" data-item="'+id+'"')}
     ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}</div>`;
-  dialog('外观预设 · '+layerName(c,id),`<div class="looks-editor">
+  dialog('外观预设 · '+esc(layerName(c,id)),`<div class="looks-editor">
     <p class="note">仅保存外观，可在四个场景中用于同类组件。文字、素材、计时进度和位置保持原样。</p>
     <div class="inline-form"><input type="text" id="lookName" aria-label="新预设名称" maxlength="32" autocomplete="off" placeholder="给这个外观起个名字">
     ${btn('saveLook','plus','保存','primary','保存当前外观','data-item="'+id+'"')}</div>
@@ -473,7 +517,7 @@ async function returnHome(e){
   await Promise.race([done(),new Promise(resolve=>{timer=setTimeout(resolve,2500)})]);
   clearTimeout(timer);
   if(sending||Object.keys(pending).length||draft&&!conn.canSave){
-    return confirmAction('仍有未保存的更改','离开后可能丢失刚才的设置或图片。可以取消返回，在「…」中导出 JSON 备份。','仍然返回',go);
+    return confirmAction('仍有未保存的更改','离开后可能丢失刚才的设置或素材。可以取消返回，在「…」中导出 JSON 备份。','仍然返回',go);
   }
   go();
 }
@@ -501,7 +545,7 @@ async function boot(){
       tab='design';designSub='parts';paint();drawControls(true);
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
-    },showGameMeasures);
+    },showGameMeasures,spectrum.refresh);
     enablePlacement();
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
@@ -554,7 +598,7 @@ async function copy(text,success='已复制'){
   }
 }
 function params(label,r){
- return `<div class="reading"><span>${label}</span><b>${r.w} × ${r.h}</b><span> X ${r.x}　 Y ${r.y}</span></div>`;
+ return `<div class="reading"><span>${esc(label)}</span><b>${r.w} × ${r.h}</b><span> X ${r.x}　 Y ${r.y}</span></div>`;
 }
 function softwareHelp(g){
   return `<div class="source-options">
@@ -580,11 +624,11 @@ function showBundleProgress(){
 function consoleOptions(){
   if(!conn?.portable)return '';
   return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
-      <p>关闭浏览器不会停止直播。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
+      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。双击任务栏右下角的蒲瓜图标可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],
-  ['alerts','互动提醒','gift',['alerts']],['music','音乐与歌词','note',['music','lyrics']],['time','时钟与倒计时','timer',['clock','countdown']],
+  ['alerts','互动与榜单','gift',['alerts','ranking']],['music','音乐与歌词','note',['music','lyrics','vinyl','spectrum']],['time','时钟与计时','timer',['clock','countdown','pomodoro']],
   ['custom','自选组件','layers',[]]
 ];
 function outputSelected(){
@@ -592,7 +636,8 @@ function outputSelected(){
   if(preset?.[0]==='custom')return all('#outputChecks input:checked').map(el=>el.value);
   const ids=preset?.[3];
   if(!ids)return null;
-  return [...new Set([...ids,...Object.keys(c.layers).filter(id=>isInstance(c,id)&&ids.includes(layerKind(c,id)))])];
+  return [...new Set([...ids.filter(key=>!['ranking','vinyl','spectrum','pomodoro'].includes(key)),
+    ...Object.keys(c.layers).filter(id=>ids.includes(layerKind(c,id))&&layerKind(c,id)!=='countdown')])];
 }
 function refreshOutput(key){
   modal.dataset.output=key;
@@ -644,12 +689,12 @@ function browserGuide(upgrade=false){
       <div>${icon('monitor',20)}<b>本地版 · 开播用</b><p>在直播电脑上运行，接收真实弹幕、同步歌词，给 OBS/B站直播姬提供实时画面。</p></div>
     </div>
     ${guideStep(1,upgrade?'下载更新包':'把画面带到直播电脑',`
-      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上四个场景的布局和原图，下载后请自己保管</label>
+      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上四个场景、预设和素材，下载后请自己保管</label>
       ${btn('bundle','download','下载本地版','primary full')}
-      <p class="note">Windows x64 免安装，约 41 MB，另加所选图片。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
+      <p class="note">Windows x64 免安装，约 41 MB，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
     ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
       <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
-      <p>启动后会自动用系统默认浏览器打开本地控制台。关闭标签页不会影响直播。</p>
+      <p>启动后会自动用系统默认浏览器打开本地控制台。使用音频频谱或弹幕朗读时，请保持控制台打开。</p>
       <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
     ${guideStep(3,'在本地版复制链接，粘贴到直播软件',`
       <p>点本地版右上角「复制链接」。请使用复制出的画面链接，别复制本页地址。</p>
@@ -661,10 +706,10 @@ function browserGuide(upgrade=false){
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
       <p>服务会留在系统托盘。双击右下角蒲瓜图标即可重新打开。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
-      <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原图，请妥善保管。</p>
-      ${btn('export','download','导出配置与图片','linklike')}</details>
+      <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原始素材，请妥善保管。</p>
+      ${btn('export','download','导出配置与素材','linklike')}</details>
     <details class="guide-extra"><summary>只想使用固定画面，不需要实时弹幕？</summary>
-      <p>导出 HTML 后，在 OBS 添加「浏览器」，勾选「本地文件」并选择它。图层、时钟和图集会保留，新弹幕、歌曲和之后的修改不会同步。</p>
+      <p>导出 HTML 后，在 OBS 添加「浏览器」，勾选「本地文件」并选择它。会保留当前图层、GIF、静音视频和计时。新弹幕、榜单数据、声音频谱和歌曲不会同步。</p>
       ${btn('standalone','download','导出独立 HTML','linklike')}</details>`,'wide start-guide');
   showBundleProgress();
 }
@@ -704,7 +749,7 @@ function configDialog(){
     ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
     ${conn.local||conn.publicMode?btn('devices','link',conn.publicMode?'管理直播电脑':'连接自建服务','secondary full'):''}
     ${btn('reset','undo','恢复默认布局和组件','secondary full')}
-  </div>${tip('JSON 备份可重新导入。独立 HTML 可用作 OBS 本地文件，保留当前场景、时钟和轮播图，不接收实时弹幕、播放器和控制台更新。两种文件都不保存密钥或聊天记录。')}`);
+  </div>${tip('JSON 备份可重新导入。独立 HTML 可用作 OBS 本地文件，保留当前场景、计时、图片、GIF 和静音视频，不接收实时弹幕、榜单数据、频谱、播放器和控制台更新。两种文件都不保存密钥或聊天记录。')}`);
 }
 function confirmAction(title,detail,label,fn){
   finishDialog=fn;
@@ -804,6 +849,13 @@ async function uploadFiles(id,files){
     const owner=tab==='media'?ownerFor('avatar'):'avatar';
     const avatarFile=await upload(files[0],api);
     editOwner(owner,{avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
+  }else if(id==='selectVideo'||id==='selectGif'){
+    const kind=id==='selectVideo'?'video':'gif',existing=replaceLayer,scene=c.scene;
+    replaceLayer='';
+    const data=await uploadClip(files[0],kind,api);
+    if(scene!==c.scene||existing&&c.layers[existing]?.kind!==kind)throw Error('场景已切换或原图层已移除，请重新选择文件。');
+    if(existing)designer.update(existing,{...data,epoch:stage.now(),playing:true,offset:0});
+    else designer.add(kind,{...data,epoch:stage.now()});
   }else if(id==='selectLayer'){
     const existing=replaceLayer;replaceLayer='';
     let aspect=1;
@@ -879,10 +931,34 @@ async function buttonAction(b){
     return editOwner(controlOwner(b),{[key]:chosen});
   }
   switch(act){
+    case 'starLayer':return starComponent(c,b.dataset.item);
+    case 'renameLayer':case 'makeGroup':case 'renameGroup':case 'saveGroup':return nameDialog(act,b.dataset.item);
+    case 'acceptName':return acceptName();
+    case 'groupShelf':return groupShelf();
+    case 'insertGroup':case 'deleteGroupPreset':{
+      const preset=c.groupPresets[i];
+      if(!preset||modal.dataset.shelf!==JSON.stringify(c.groupPresets.map(p=>p.name)))throw Error('组合预设已变化，请重新打开。');
+      if(act==='deleteGroupPreset')return confirmAction('删除组合预设？','已添加的「'+preset.name+'」图层不会被删除。','删除',()=>{
+        setConfig({groupPresets:c.groupPresets.filter(p=>p.name!==preset.name)});groupShelf();
+      });
+      const group=addGroup(c,i,stage.now());
+      modal.close();setConfig(group.patch);designer.mark(group.ids);toast('已添加 '+group.ids.length+' 个图层，可一起拖动');return;
+    }
+    case 'ungroup':{
+      setConfig({groups:c.groups.filter(g=>g.id!==b.dataset.item)});designer.mark([],false);return;
+    }
+    case 'multiLayer':case 'multiDone':case 'markLayer':case 'selectGroup':
+    case 'fitTarget':case 'clipAction':case 'tomatoAction':return designer.action(act,b.dataset.item);
+    case 'batchAlign':return designer.action(act,b.dataset.edge);
+    case 'spectrumSource':return spectrum.start(b.dataset.item);
+    case 'clearRanking':return confirmAction('清空本场排行榜？','所有弹幕榜和礼物榜将从下一条新消息重新统计，已收到的聊天记录会保留。','清空',async()=>{
+      await api('ranking/reset',{});toast('已清空本场排行榜');
+    });
     case 'showLibrary':{
       const library=$('#layerLibrary');if(!library)return;
       library.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
-      library.querySelector('button')?.focus({preventScroll:true});return;
+      if(matchMedia('(pointer:fine)').matches)library.querySelector('input')?.focus({preventScroll:true});
+      return;
     }
     case 'smartArrange':{
       const n=designer.action(act);
@@ -955,10 +1031,13 @@ async function buttonAction(b){
     }
     case 'effectSettings':
       targets[next==='style'?'chat':next]=designer.selected;chatSub=next;navigate('danmu');return;
-    case 'addLayer':
-      if(b.dataset.item!=='image')return designer.add(b.dataset.item);
-      replaceLayer='';return selectFile('selectLayer');
-    case 'replaceLayer':replaceLayer=b.dataset.item;return selectFile('selectLayer');
+    case 'addLayer':case 'replaceLayer':{
+      const kind=act==='addLayer'?b.dataset.item:c.layers[b.dataset.item]?.kind;
+      const field={image:'selectLayer',video:'selectVideo',gif:'selectGif'}[kind];
+      if(!field)return designer.add(kind);
+      replaceLayer=act==='addLayer'?'':b.dataset.item;
+      return selectFile(field);
+    }
     case 'alignLayer':case 'alignLyrics':return designer.action(act,b.dataset.align);
     case 'wsTab':return designer.action(act,b.dataset.tab);
     case 'wsLook':return designer.action(act,b.dataset.look);
@@ -1150,10 +1229,12 @@ async function buttonAction(b){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act],[data-key]');
   if(!b||b.disabled)return;
+  if(b.dataset.act==='pickWidget'&&(e.ctrlKey||e.metaKey))return designer.action('markLayer',b.dataset.item);
   buttonAction(b).catch(report);
 });
 document.addEventListener('input',e=>{
   const el=e.target, k=el.dataset.setting;
+  if(el.id==='searchLayers')return filterLibrary(el.value);
   if(el.dataset.effect){
     const id=el.dataset.owner,prop=el.dataset.effect,value=Number(el.value);
     rangeFill(el);el.closest('label').querySelector('output').textContent=value+' px';
@@ -1205,6 +1286,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
   if(e.isComposing||$('#cropbox').open||!c)return;
   if(modal.open){
+    if(e.key==='Enter'&&e.target.id==='componentName'){e.preventDefault();$('#modal [data-act=acceptName]')?.click()}
     if(e.key==='Enter'&&e.target.id==='lookName'){e.preventDefault();$('#modal [data-act=saveLook]')?.click()}
     return;
   }

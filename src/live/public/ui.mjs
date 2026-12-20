@@ -332,6 +332,7 @@ export function shell(conn) {
    </section>
    <aside class="inspector glass">
     <div class="panel-title"><h2 id="panelTitle"></h2><div class="tools">
+      <button type="button" class="btn tool" id="stopSpectrum" data-act="spectrumSource" data-item="stop" title="断开声音" aria-label="断开声音" hidden>${icon('mixer',18)}</button>
       <button type="button" class="btn tool" data-say="stop" title="停止弹幕朗读" aria-label="停止弹幕朗读" hidden>${icon('voice',18)}</button>
       ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
     </div>

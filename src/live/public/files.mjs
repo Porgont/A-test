@@ -1,4 +1,5 @@
-import {normalize,mediaId,geometry,resolution,isHidden} from './core.mjs';
+import {fileId,maxVideoBytes} from './widgets.mjs';
+import {normalize,geometry,resolution,isHidden} from './core.mjs';
 import {mediaURL} from './stage.mjs';
 const fileURL=file=>new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result);r.onerror=no;r.readAsDataURL(file)});
 export async function upload(blob,api,onDimensions){
@@ -10,6 +11,37 @@ export async function upload(blob,api,onDimensions){
   finally{URL.revokeObjectURL(url)}
   return (await api('upload',blob,true)).id;
 }
+export async function uploadClip(blob,kind,api){
+  if(kind==='gif'){
+    const header=await blob.slice(0,6).text();
+    if(!/^GIF8[79]a$/.test(header))throw Error('请选择 GIF 动图。');
+    let aspect;
+    const file=await upload(blob.slice(0,blob.size,'image/gif'),api,(w,h)=>aspect=w/h);
+    return {file,aspect};
+  }
+  if(blob.size>maxVideoBytes)throw Error('单个视频不能超过 96 MB，可先用工具箱的视频处理压缩。');
+  const header=new Uint8Array(await blob.slice(0,512).arrayBuffer());
+  const sample=String.fromCharCode(...header);
+  const type=sample.slice(4,8)==='ftyp'?'video/mp4':
+    sample.startsWith('\x1a\x45\xdf\xa3')&&sample.includes('webm')?'video/webm':'';
+  if(!type)throw Error('请选择 MP4 或 WebM 视频。');
+  const clip=blob.slice(0,blob.size,type),video=document.createElement('video');
+  video.muted=true;video.playsInline=true;video.preload='auto';
+  const url=URL.createObjectURL(clip);
+  try{
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('读取视频超时，请缩短片段后重试。')),16000);
+      video.onerror=()=>{clearTimeout(timer);reject(Error('无法解码此视频，可先转为 H.264 MP4 或 VP9 WebM。'))};
+      video.onloadeddata=()=>{clearTimeout(timer);resolve()};
+      video.src=url;
+    });
+    const w=video.videoWidth,h=video.videoHeight;
+    if(!w||!h||w*h>33554432)throw Error('视频尺寸无效或超过 8K。');
+    return {file:(await api('upload',clip,true)).id,aspect:w/h};
+  }finally{
+    video.onerror=video.onloadeddata=null;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
+  }
+}
 export async function decodeFile(file){
   if(file.size>200000)throw Error('歌词文件过大');
   const raw=await file.arrayBuffer();
@@ -18,12 +50,15 @@ export async function decodeFile(file){
   return lyrics;
 }
 export function mediaRefs(config){
-  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}).flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]));
-  return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...layers].filter(x=>mediaId.test(x)))];
+  const layers=[config,...Object.values(config.sceneLayouts||{})].flatMap(scene=>Object.values(scene.layers||{}));
+  for(const preset of config.groupPresets||[])for(const {data} of preset.items)layers.push(data);
+  const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]);
+  return [...new Set([config.avatarFile,config.customBg,...config.galleryItems,...Object.values(config.imageSlots||{}),...ids].filter(x=>fileId.test(x)))];
 }
 function requireMedia(path){
   if(globalThis.__puguaResources&&path.startsWith('/media/')&&!globalThis.__puguaResources[path]){
-    throw Error('草稿中的原图已丢失，请重新上传图片或恢复完整的 JSON 备份。');
+    const missing=/\.(?:webm|mp4)$/.test(path)?'视频':'原图';
+    throw Error('草稿中的'+missing+'已丢失，请重新上传或恢复完整的 JSON 备份。');
   }
   return mediaURL(path);
 }
@@ -32,9 +67,9 @@ export async function backup(c){
   let bytes=0;
   for(const id of mediaRefs(c)){
     const r=await fetch(requireMedia('/media/'+id));
-    if(!r.ok)throw Error('有图片已不存在，请重新上传后导出');
+    if(!r.ok)throw Error('有素材已不存在，请重新上传后导出');
     const file=await r.blob();bytes+=file.size;
-    if(bytes>150*1024*1024)throw Error(globalThis.__puguaResources?'素材合计大于 150 MB，请减少图片再导出。':'素材合计大于 150 MB，请直接备份项目 data 目录');
+    if(bytes>150*1024*1024)throw Error(globalThis.__puguaResources?'素材合计大于 150 MB，请减少素材再导出。':'素材合计大于 150 MB，请直接备份项目 data 目录');
     data.media[id]=await fileURL(file);
   }
   const a=document.createElement('a');
@@ -51,10 +86,11 @@ export async function restore(file,api,confirmAction,setConfig){
   confirmAction('导入配置','将切换到备份的布局、文案和素材。导入后可以撤销。','确认导入',async()=>{
     for(const id of mediaRefs(next)){
       const encoded=data.media?.[id];
-      if(typeof encoded!=='string'||!/^data:image\/(?:png|jpeg|gif|webp);base64,/.test(encoded))throw Error('备份中的图片不完整');
+      if(typeof encoded!=='string'||!/^data:(?:image\/(?:png|jpeg|gif|webp)|video\/(?:mp4|webm));base64,/.test(encoded))throw Error('备份中的媒体文件不完整');
       const bytes=Uint8Array.from(atob(encoded.split(',')[1]),x=>x.charCodeAt(0));
-      const uploaded=await upload(new Blob([bytes],{type:encoded.slice(5,encoded.indexOf(';'))}),api);
-      if(uploaded!==id)throw Error('图片校验未通过，配置未切换');
+      const blob=new Blob([bytes],{type:encoded.slice(5,encoded.indexOf(';'))});
+      const uploaded=blob.type.startsWith('video/')?(await uploadClip(blob,'video',api)).file:await upload(blob,api);
+      if(uploaded!==id)throw Error('素材校验未通过，配置未切换');
     }
     setConfig(next);
   });
@@ -65,9 +101,10 @@ export async function restore(file,api,confirmAction,setConfig){
 // Produce a self-contained, network-free HTML scene using the same renderer as live output.
 // Only the selected scene's referenced files are included. There is no service URL or chat history.
 export function standaloneConfig(settings){
-  const conf=normalize(settings),{blocked,sceneLayouts,appearancePresets,...cfg}=conf;
+  const conf=normalize(settings),{blocked,sceneLayouts,appearancePresets,groupPresets,groups,...cfg}=conf;
   // A standalone source cannot edit or unhide layers. Backups, in contrast,
   // retain every source file, including hidden copies and inactive scenes.
+  for(const flags of Object.values(cfg.layerState))delete flags.name;
   for(const [id,layer] of Object.entries(cfg.layers)){
     if(isHidden(cfg,id)){delete cfg.layers[id];continue}
     if(layer.kind==='avatar'&&layer.options.avatar!=='file')layer.options.avatarFile='';
@@ -79,7 +116,7 @@ export function standaloneConfig(settings){
   else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);
   if(cfg.frameMode!=='default')used.add('frame');
-  if(cfg.album&&cfg.music&&!isHidden(cfg,'music')||Object.values(cfg.layers).some(v=>v.kind==='music'&&v.options.album))used.add('cover');
+  if(cfg.album&&cfg.music&&!isHidden(cfg,'music')||Object.values(cfg.layers).some(v=>v.kind==='vinyl'||v.kind==='music'&&v.options.album))used.add('cover');
   cfg.imageSlots=Object.fromEntries(Object.entries(cfg.imageSlots).filter(([name])=>used.has(name)));
   cfg.imageCrops=Object.fromEntries(Object.entries(cfg.imageCrops).filter(([name])=>used.has(name)||cfg.galleryItems.includes(name)));
   return cfg;
@@ -98,11 +135,11 @@ export async function standalone(settings){
   const embed=async path=>{
     const blob=await (await read(path)).blob();
     size+=blob.size;
-    if(size>120*1024**2)throw Error('独立 HTML 使用的图片超过 120 MB，请减少图集数量');
+    if(size>120*1024**2)throw Error('独立 HTML 的素材超过 120 MB，请减少图片或视频');
     return fileURL(blob);
   };
-  const [core,icons,resample,stream,stage,css]=await Promise.all(['core.mjs','icons.mjs','resample.mjs','stream.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
-  const sources=[core,icons,resample,stream,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
+  const [widgets,core,icons,resample,stream,extras,stage,css]=await Promise.all(['widgets.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
+  const sources=[widgets,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
   if(cfg.avatar==='default'||Object.values(cfg.layers).some(v=>v.kind==='avatar'&&v.options.avatar==='default')){
     assets['/art/hoshi.png']=await embed('/art/hoshi.png');
   }
@@ -113,7 +150,7 @@ export async function standalone(settings){
   const {w,h}=resolution(cfg);
   const html=`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'none'; base-uri 'none'">
 <title>蒲瓜 · ${w} × ${h} · 本地场景</title><style>${styles}</style></head>
 <body class="obs"><main class="stage-host" id="overlay"></main>
 <script type="module">

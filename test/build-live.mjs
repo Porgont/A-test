@@ -12,27 +12,29 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['core','icons','resample','stream','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','speech','studio'];
+const scripts=['widgets','core','icons','resample','stream','extras','stage','crop','layers','layout','ui','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
 export const appFiles=[
   'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
-  ...['bili','room-page','music','device','connector'].map(f=>'lib/'+f+'.mjs'),
+  ...['bili','room-page','music','device','connector','news'].map(f=>'lib/'+f+'.mjs'),
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers','interaction','components'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons'].map(f=>'test/'+f+'.test.mjs')
 ];
+const newsFiles=['updates.css','updates.js','updates.json'];
 export const deliveryFiles=[
-  ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...appFiles.map(f=>'app/'+f)
+  ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...newsFiles.map(f=>'app/'+f),...appFiles.map(f=>'app/'+f)
 ];
 export function liveZip(){
   const files=desktopFiles();
   const instructions=read('desktop/Readme.txt').replace(/\n/g,'\r\n');
   files.push({path:'使用说明.txt',bytes:Buffer.from('\uFEFF'+instructions)},
     {path:'app/version.json',bytes:Buffer.from(read('../version.json'))});
+  for(const name of newsFiles)files.push({path:'app/'+name,bytes:Buffer.from(read('../'+name))});
   for(const name of appFiles){
     let bytes=readFileSync(join(source,name));
     if(!name.endsWith('.png')){
@@ -80,7 +82,7 @@ function bundledResources(){
   return files;
 }
 export function browserPage({offline=false,home='../index.html',version=''}={}){
-  const sources=Object.fromEntries(['core.mjs','icons.mjs','stream.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
+  const sources=Object.fromEntries(['widgets.mjs','core.mjs','icons.mjs','stream.mjs','extras.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
   const resources=offline?bundledResources():{};
   const zip=offline?null:readFileSync(join(out,'PuguaLive.zip'));
   const integrity=zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'';
