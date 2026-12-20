@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalize,applySettings,geometry,widgetTypes,layerTypes,layerStack,layerKind,widgetOn,isLocked,isHidden,
-  createLayer,copyComponent,instanceConfig,instancePatch,layerFlagPatch,widgetRect,widgetValue,layoutPreset,
+  createLayer,copyComponent,instanceConfig,instancePatch,layerFlagPatch,widgetRect,widgetValue,
   outputParts,outputLink,liveRect,intersection,alignedRect,arrangePatch,saveLook,useLook,scenes,maxLayers
 } from '../public/core.mjs';
 import {layerRows} from '../public/layers.mjs';
@@ -72,9 +72,15 @@ test('scene changes restore each layer, its flags, order and position without ov
   assert.deepEqual(c.widgets,old.widgets);
   assert.deepEqual(c.layerOrder,old.layerOrder);
   c=flag(flag(copy(c,'chat'),'chat-2','hidden'),'chat','locked');
-  const before=structuredClone(c),preset=applySettings(c,layoutPreset(c,'left'));
-  assert.deepEqual(preset.widgets.chat,c.widgets.chat);
-  assert.deepEqual(layerStack(preset),layerStack(c));
+  const before=structuredClone(c);
+  for(const layout of ['right','left','solo']){
+    const restored=normalize({...before,layout});
+    assert.equal(restored.layout,layout);
+    assert.deepEqual(restored.widgets,c.widgets);
+    assert.deepEqual(restored.layerState,c.layerState);
+    assert.deepEqual(layerStack(restored,true),layerStack(c,true));
+    assert.deepEqual(layerStack(restored),layout==='solo'?layerStack(c).filter(id=>id!=='avatar'):layerStack(c));
+  }
   c=applySettings(c,{scene:'away'});
   assert.equal(c.layers['chat-2'],undefined);
   assert.ok(!isLocked(c,'chat'));

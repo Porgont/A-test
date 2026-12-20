@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -1100,10 +1100,6 @@ async function buttonAction(b){
   if(key){
     if(key==='scene')return scenePick(option);
     const chosen=typeof defaults[key]==='number'?Number(option):option;
-    if(key==='layout'){
-      designer.finish();setConfig(layoutPreset(c,chosen),{label:'画面预设'});
-      toast('已应用'+({right:'右侧栏',left:'左侧栏',solo:'纯画面'})[chosen]+'预设');return;
-    }
     if(key==='skin')return setConfig({skin:chosen,accent:''});
     if(key==='avatar')return editOwner(controlOwner(b),{avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
     return editOwner(controlOwner(b),{[key]:chosen});

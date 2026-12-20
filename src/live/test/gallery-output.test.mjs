@@ -11,6 +11,18 @@ import {copyAt} from '../public/precision.mjs';
 import {EditHistory} from '../public/timeline.mjs';
 import {parseSceneFile,standaloneConfig} from '../public/files.mjs';
 
+test('the layout tab shows only three scene templates, even for layouts saved in older releases',()=>{
+  for(const layout of ['right','left','solo']){
+    const c=normalize({layout}),html=designPane(c,'layout');
+    assert.deepEqual([...html.matchAll(/data-act="applyTemplate" data-tab="([^"]+)"/g)].map(m=>m[1]),['game','sing','chat']);
+    assert.equal(html.match(/class="layout-thumb"/g).length,3);
+    assert.doesNotMatch(html,/data-key="layout"|右侧栏|左侧栏|纯画面/);
+    assert.match(html,/data-act="copyScene"/);
+    assert.match(html,/data-setting="canvas"/);
+    assert.equal(c.layout,layout);
+  }
+});
+
 test('global settings lead the layer panel and media keeps only artwork, images and backgrounds',()=>{
   const c=normalize({}),panel=designPane(c,'parts');
   assert.equal(panel.match(/data-act="globalLook"/g).length,1);

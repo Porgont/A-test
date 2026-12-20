@@ -523,18 +523,6 @@ export function gameAspect(c){
   const [w,h]=c.gameRatio==='custom'?[c.gameW,c.gameH]:(c.gameRatio||'16:9').split(':').map(Number);
   return clamp(w/h,.125,8);
 }
-// Presets reflow the built-in regions. Preserve user-created layers and their artwork.
-export function layoutPreset(c,layout){
-  const widgets=Object.fromEntries(Object.entries(c.widgets).filter(([id])=>c.layers[id]||isLocked(c,id)));
-  const extras=layerStack(c,true).filter(id=>c.layers[id]);
-  const avatar=c.avatar==='none'?c.avatarLast:c.avatar;
-  const order=layerStack(c,true);
-  const layerOrder=order.some(id=>isLocked(c,id))?order:extras.length?[...extras,...Object.keys(widgetTypes)]:[];
-  return {layout,widgets,layerOrder,
-    sideSize:defaults.sideSize,padding:defaults.padding,showGame:true,chat:true,
-    avatar:avatar==='none'?defaults.avatar:avatar,music:true,gallery:true,
-    showTitle:true,nameTag:true,clock:true,liveBadge:true};
-}
 // Single and batch inspectors read the same automatic panel defaults.
 function titleOverPicture(c,id){
   if(layerKind(c,id)!=='title')return false;

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { withSurface } from "./inject-surface.mjs";
 import { buildLicenseTexts } from "./legal.mjs";
 import { buildTools } from "./build-tools.mjs";
+import { releaseFormat } from "./release-version.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -19,7 +20,7 @@ for (const need of ['href="algebra.html"', 'href="transform.html"', 'href="space
 }
 
 const ver = JSON.parse(readFileSync(join(root, "src", "version.json"), "utf8"));
-if (!/^\d+\.\d+$/.test(ver.version)) { console.error("FAIL: src/version.json 的 version 应该形如 1.0，实际 " + ver.version); process.exit(2); }
+if (!releaseFormat.test(ver.version)) { console.error("FAIL: src/version.json 的 version 应该形如 1.0 或 1.0.1，实际 " + ver.version); process.exit(2); }
 if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(ver.updated)) { console.error("FAIL: updated 应该形如 2026-10-16 02:05，实际 " + ver.updated); process.exit(2); }
 
 const out = withSurface(html.replace("__VERSION__", ver.version).replace("__UPDATED__", ver.updated), "calculator");

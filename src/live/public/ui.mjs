@@ -37,29 +37,17 @@ function group(title,content,extra=''){
   return `<section class="group"><div class="group-title"><h3>${title}</h3>${extra}</div>${content}</section>`;
 }
 function layoutThumb(name){
-  if(Object.hasOwn(sceneTemplates,name)){
-    const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
-      name==='sing'?[[5,8,15,15],[23,8,29,32],[5,25,15,15],[55,5,16,3],[55,12,16,3],[55,17,16,22]]:
-      [[5,12,15,3],[23,8,29,32],[5,17,15,18],[55,5,16,3]];
-    return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true"><rect x="1" y="1" width="74" height="43" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+  const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
+    name==='sing'?[[5,8,15,15],[23,8,29,32],[5,25,15,15],[55,5,16,3],[55,12,16,3],[55,17,16,22]]:
+    [[5,12,15,3],[23,8,29,32],[5,17,15,18],[55,5,16,3]];
+  return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true"><rect x="1" y="1" width="74" height="43" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
     ${blocks.map(([x,y,w,h],i)=>`<rect opacity="${i===1?.26:i%2?.62:.9}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor"/>`).join('')}</svg>`;
-  }
-  const left=name==='left',w=name==='solo'?65:47;
-  return `<svg viewBox="0 0 76 45" class="layout-thumb" aria-hidden="true">
-    <rect x="1" y="1" width="74" height="43" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
-    <rect opacity=".8" x="${left?23:5}" y="5" width="${w}" height="3" rx="1" fill="currentColor"/>
-    <rect opacity=".32" x="${left?23:5}" y="11" width="${w}" height="22" rx="1" fill="currentColor"/>
-    <rect opacity=".72" x="${left?23:5}" y="36" width="${w}" height="4" rx="1" fill="currentColor"/>
-    ${name==='solo'?'':`<rect x="${left?5:55}" y="5" width="15" height="20" fill="currentColor" rx="1"/><rect opacity=".62" x="${left?5:55}" y="28" width="15" height="12" fill="currentColor" rx="1"/>`}
-  </svg>`;
 }
 function layoutSection(c){
   const g=geometry(c);
   return `<div class="field">${label('预设')}
    <div class="layout-choices scene-templates ca-scene-presets">${Object.entries(sceneTemplates).map(([id,name])=>`<button type="button" data-act="applyTemplate" data-tab="${id}">${layoutThumb(id)}<span>${name}</span></button>`).join('')}</div>
-   <p class="note">点击套用 1920 × 1080 预设，替换当前场景的组件和背景，保留昵称与标题。可撤销。要保留各自的修改，请用预览下方的「场景切换」。</p>
-   <div class="layout-choices">${[['right','右侧栏'],['left','左侧栏'],['solo','纯画面']].map(([v,name])=>`<button type="button" ${value('layout',v)}>${layoutThumb(v)}<span>${name}</span></button>`).join('')}</div>
-   <p class="note">侧栏和纯画面只调整内置组件，保留自定义图层。每个场景独立保存尺寸和背景。</p></div>
+   <p class="note">点击套用 1920 × 1080 预设，替换当前场景的组件和背景，保留昵称与标题。可撤销。要保留各自的修改，请用预览下方的「场景切换」。</p></div>
    <div class="scene-layout">${icon('layers',18)}<span ${c.currentScene?.startsWith('scene-')?'translate="no"':''} title="${esc(sceneName(c))}">${esc(sceneName(c))}</span>${btn('copyScene','copy','复制其他场景','linklike')}</div>
    ${row(select('canvas','外框比例',canvases,c.canvas),canvasRatio(c))}
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
@@ -106,13 +94,9 @@ function skinSection(c){
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里的下层画面会保持清晰。')}
   `;
 }
-function partsSection(c) {
-  return `${layerRows(c)}
-    ${c.layout==='solo'?tip('纯画面默认收起侧栏。可以在组件库中单独加入弹幕和形象。'):''}`;
-}
 export function designPane(c,sub){
   return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
-   `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):partsSection(c)}</div>`;
+   `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):layerRows(c)}</div>`;
 }
 
 function effectHead(id,name,c){
@@ -198,8 +182,7 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){
       ${mode==='public'?btn('useRelay','link','改用网页转发','secondary full','改用网页转发','hidden'):''}
       ${line}
       ${group('弹幕测试',`<div class="inline-form">${input('testText','','发一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"') }${btn('sendTest','','发送','secondary')}</div><p class="note">${conn.draft?'只在当前浏览器预览，不会发送到 B 站。':'会显示在 OBS/B站直播姬 画面里，不会发送到 B 站。'}</p>`,btn('clearChat','trash','清屏','linklike'))}
-      ${toggle('chat','显示弹幕列表',c)}
-      ${c.layout==='solo'?tip('纯画面模式已收起侧栏，可在场景编辑中选择左右侧栏。'):''}`;
+      ${c.layout==='solo'&&!c.widgets.chat?tip('请在「场景编辑 → 组件」中添加「弹幕列表」。'):toggle('chat','显示弹幕列表',c)}`;
   }
   return segments('chatSub',[['connect','数据来源'],['style','显示设置'],['rolling','全屏弹幕'],['alerts','互动提醒'],['speech','弹幕朗读']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
 }
@@ -257,7 +240,7 @@ export function mediaPane(c,sub,g,portrait){
       <button class="avatar-choice" data-act="uploadAvatar" aria-pressed="${c.avatar==='file'}"><span>${c.avatarFile?art(c.avatarFile,'contain'):icon('upload',24)}</span><span>上传立绘</span></button>
     </div>
     ${c.avatarFile&&c.avatar!=='file'?btn('useFile','picture','使用上次上传的立绘','secondary full'):''}
-    ${c.layout==='solo'?tip('当前为纯画面布局，启用侧栏后才能显示形象。'):''}
+    ${c.layout==='solo'&&!c.widgets.avatar?tip('请在「场景编辑 → 组件」中添加「虚拟形象」。'):''}
     ${c.avatar==='obs'&&(g.hasSide||c.widgets.avatar)?`<p class="slot-dim">X ${g.avatar.x}　Y ${g.avatar.y}　 ${g.avatar.w} × ${g.avatar.h}</p>${tip('此处保留边框底色。把 VTube Studio 或摄像机源放在浏览器源上方即可。')}`:''}
     ${normal?`<p class="note">在预览里拖动立绘可调整位置，双击恢复居中。</p>${range('zoom','形象缩放',c,30,220,'%') }${range('dx','水平位置',c,-90,90,'%') }${range('dy','垂直位置',c,-90,90,'%')}
     ${toggle('mirrored','水平翻转',c)}`:''}
