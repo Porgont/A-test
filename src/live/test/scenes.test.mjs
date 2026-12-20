@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,geometry,sceneSnapshot,instanceConfig,widgetRect,widgetBlur,createLayer,copyComponent,saveLook,useLook} from '../public/core.mjs';
+import {beginLook,shadowValue} from '../public/stylemodel.mjs';
+import {normalize,applySettings,layerStack,layerDepth,geometry,sceneSnapshot,instanceConfig,widgetRect,widgetBlur,createLayer,copyComponent,saveLook,useLook} from '../public/core.mjs';
 import {addScene,openStudio,removeScene,renameScene,applyTemplate,switchScene,sceneTemplate,suggestName,customScenes,sceneForKey} from '../public/scenes.mjs';
 import {parseSceneFile,mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {appearancePatch,supportsStyle} from '../public/appearance.mjs';
@@ -12,7 +13,9 @@ test('fresh projects match three independent 1080p layouts, without media or act
   const game=openStudio();
   assert.deepEqual(game.sceneBook.map(x=>[x.id,x.name]),[['game','游戏'],['sing','唱歌'],['chat','聊天']]);
   assert.equal(game.currentScene,'game');
-  assert.ok(game.rolling&&game.alerts&&game.lyrics);
+  assert.ok(game.alerts&&game.lyrics);
+  assert.equal(game.rolling,false);
+  assert.ok(!game.layerOrder.includes('rolling'));
   const check=(c,id,expected)=>{
     const {x,y,w,h}=c.widgets[id];
     assert.deepEqual([x*1920,y*1080,w*1920,h*1080].map(Math.round),expected);
@@ -56,6 +59,31 @@ test('fresh projects match three independent 1080p layouts, without media or act
   }
   assert.deepEqual(applySettings(talking,switchScene(talking,'game')),game);
   assert.deepEqual(applySettings(singing,switchScene(singing,'game')),game);
+});
+test('frosted preset layers share a projection, without changing lyric text shadows or previous layouts',()=>{
+  for(const id of ['game','sing','chat']){
+    const c=applySettings(openStudio(),applyTemplate(openStudio(),id));
+    for(const key of new Set([...layerStack(c),...Object.keys(c.widgetFX)])){
+      if(!widgetBlur(c,key))continue;
+      for(const type of key==='alerts'?Object.keys(c.alertStyles):['gift']){
+        assert.deepEqual(shadowValue(beginLook(c,key,type),'dropShadow'),shadowSamples.soft,id+' '+key+' '+type);
+      }
+    }
+    if(c.cards)for(const s of Object.values(messageStyle(c).alertStyles)){
+      assert.deepEqual(s.dropShadow,shadowSamples.soft);
+    }
+    assert.equal(c.lyricsStyle.shadow,id==='game'?12:1);
+    assert.equal(c.widgetStyles.lyrics?.shadow,undefined);
+    assert.equal(c.widgetFX.clock,undefined);
+  }
+  const custom=applySettings(openStudio(),{rolling:true,widgetFX:{music:{blur:9,dropShadow:shadowSamples.crisp}}});
+  assert.ok(layerDepth(custom,'rolling')>layerDepth(custom,'game'));
+  assert.deepEqual(openStudio(structuredClone(custom)),custom);
+  const fresh=applySettings(custom,applyTemplate(custom,'game'));
+  assert.equal(fresh.rolling,false);
+  assert.ok(!layerStack(fresh).includes('rolling'));
+  assert.ok(layerStack(applySettings(fresh,{rolling:true})).includes('rolling'));
+  assert.deepEqual(custom.widgetFX.music.dropShadow,shadowSamples.crisp);
 });
 test('legacy books keep every custom scene, active settings and numeric bindings',()=>{
   const old=openStudio();
@@ -213,7 +241,7 @@ test('layer and type shadows clamp values, keep light direction and scale with o
   assert.match(projectionCSS({...shadow,angle:0,spread:0},1,true),/^-5px 0px 20px /);
 });
 test('bulk edits only change checked properties, honor layer types, and survive looks and copies',()=>{
-  let c=openStudio();
+  let c=applySettings(openStudio(),{rolling:true});
   const copy=copyComponent(c,'chat',widgetRect(c,'chat',geometry(c)));
   c=applySettings(c,copy.patch);
   const added=createLayer(c,'text',{text:'Hi'});

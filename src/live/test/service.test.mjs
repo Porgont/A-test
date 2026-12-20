@@ -4,7 +4,7 @@ import {fork} from 'node:child_process';
 import http from 'node:http';
 import net from 'node:net';
 import {once} from 'node:events';
-import {mkdtempSync,readdirSync,unlinkSync,rmdirSync,existsSync} from 'node:fs';
+import {mkdtempSync,readdirSync,unlinkSync,rmdirSync,existsSync,writeFileSync,readFileSync} from 'node:fs';
 import {join,resolve,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -55,8 +55,57 @@ async function harness(t,external=false,prefix=''){
     rmdirSync(data);
   });
   await start();
-  return {base,request,start,stop};
+  return {base,request,start,stop,data};
 }
+test('saving and uploading recover a missing portable folder in either order, without changing viewer links',async t=>{
+  const {data,request,stop,start}=await harness(t);
+  const media=join(data,'media'),file=join(data,'config.json');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI12P4z8DwHwAFgAI/ScLztAAAAABJRU5ErkJggg==','base64');
+  const upload=()=>request('/api/upload',png,{'Content-Type':'image/png'});
+  const link=async()=> (await request('/api/connections')).value.url;
+  const original=await link();
+  const clearFixture=()=>{
+    assert.ok(data.startsWith(join(resolve(process.env.HOSHI_TEST_TMP||tmpdir()),'hoshi-tests-')));
+    unlinkSync(join(data,'private.json'));unlinkSync(file);rmdirSync(media);rmdirSync(data);
+  };
+  const edit=title=>request('/api/config',{patch:{title}});
+  await edit('First');
+  clearFixture();
+  const saved=await edit('Second');
+  assert.equal(saved.code,200);
+  assert.equal(JSON.parse(readFileSync(file,'utf8')).title,'Second');
+  assert.ok(existsSync(media));
+  clearFixture();
+  const picture=await upload();
+  assert.equal(picture.code,200);
+  const path=join(media,picture.value.id);
+  assert.deepEqual(readFileSync(path),png);
+  assert.equal(JSON.parse(readFileSync(file,'utf8')).title,'Second');
+  // Old versions could leave a truncated file; do not treat it as a valid duplicate.
+  writeFileSync(path,png.subarray(0,16));
+  assert.equal((await upload()).value.id,picture.value.id);
+  assert.deepEqual(readFileSync(path),png);
+  await stop();await start();
+  assert.ok(await link()===original);
+  assert.equal((await request('/api/state?role=editor')).value.config.title,'Second');
+  assert.equal((await request('/media/'+picture.value.id)).code,200);
+  unlinkSync(path);rmdirSync(media);
+  writeFileSync(media,'keep');
+  try{
+    const result=await upload();
+    assert.equal(result.code,503);
+    assert.match(result.value.error,/data/);
+    assert.ok(!result.value.error.includes(data));
+    assert.equal(readFileSync(media,'utf8'),'keep');
+    assert.equal((await edit('Still editable')).code,200);
+  }finally{unlinkSync(media)}
+  assert.equal((await upload()).code,200);
+  assert.deepEqual(readFileSync(path),png);
+  unlinkSync(file);
+  const retry=await edit('Still editable');
+  assert.equal(JSON.parse(readFileSync(file,'utf8')).title,'Still editable');
+  assert.equal(retry.value.version,1);
+});
 test('local state, SSE updates, files, filtering, separation of viewer state and persistent config',async t=>{
   const {base,request,start,stop}=await harness(t);
   assert.equal((await request('/')).code,200);

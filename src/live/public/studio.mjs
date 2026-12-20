@@ -139,7 +139,7 @@ let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub
 const roomDrafts={public:null,relay:null};
 let alertKind='gift',trialRank=3;
 let replayRecent=true,useRoomPage=true;
-let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
+let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob,syncError='';
 let designer;
 let pendingSlot='',replaceLayer='',pendingGallery=null,decorKey='';
 const edits=new EditHistory();
@@ -153,7 +153,7 @@ function status(){
   if(!$('#saved'))return;
   const el=$('#saved');el.classList.toggle('warn',!connected||!!tries||!!draft&&!conn?.canSave);el.classList.toggle('busy',!!busy);
   put('#saved span',state);
-  el.title=draft?(conn?.canSave?'草稿已保存在此浏览器':'当前浏览器无法完整保存草稿，离开前请导出 JSON。'):state==='已同步'?'配置已保存，已连接的浏览器源会自动更新':state;
+  el.title=draft?(conn?.canSave?'草稿已保存在此浏览器':'当前浏览器无法完整保存草稿，离开前请导出 JSON。'):state==='已同步'?'配置已保存，已连接的浏览器源会自动更新':syncError||state;
 }
 function sync(){
   if(sending)return saveJob;
@@ -168,12 +168,14 @@ async function savePending(){
     const res=await api('config',{patch:sending});
     if(draft&&previouslySaved&&!conn.canSave)toast('草稿未完整保存，离开前请先导出 JSON。',true);
     if(res.version>=version){serverConfig=res.config;version=res.version}
-    sending=null;tries=0;reconcile();
+    sending=null;tries=0;syncError='';reconcile();
     if(Object.keys(pending).length)syncTimer=setTimeout(sync,40);
   }catch(e){
     pending={...sending,...pending};sending=null;tries++;
     if(e.status===401){connected=false;pair();return}
-    if(tries===1)toast('配置暂未同步，正在重试。',true);
+    const reason=e.status===503||e.status===507?e.message:'配置暂未同步，正在重试。';
+    if(tries===1||reason!==syncError)toast(reason,true);
+    syncError=reason;
     syncTimer=setTimeout(sync,Math.min(12000,1000*tries));
   }finally{status()}
 }

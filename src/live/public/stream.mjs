@@ -104,8 +104,10 @@ export function styleEventCard(el,c){
     background:s.washed?`linear-gradient(113deg,${wash},${bg} 64%,${wash})`:bg,
     backdropFilter:blur?'blur('+blur+'em)':'none',webkitBackdropFilter:blur?'blur('+blur+'em)':'none',
     boxShadow:s.shadow?`0 ${s.shadow/3}em ${s.shadow}em ${s.shadowInk}33`:'none'});
-  const drop=s.dropShadow||effect?.dropShadow;
-  if(drop)el.style.boxShadow=projectionCSS(drop,c.cardUnit||1);
+  // The layer shadow uses canvas pixels like other panels. Only typography
+  // follows the card's local scale. Standalone style previews have no stage.
+  const drop=s.dropShadow||effect?.dropShadow,unit=c.stageUnit||c.cardUnit||1;
+  if(drop)el.style.boxShadow=projectionCSS(drop,unit);
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
@@ -113,7 +115,7 @@ export function styleEventCard(el,c){
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
   const plate=plateAt(type==='message'?c.cardPlates:c.alertPlates,el.platePosition,el.plateSeed);
   paintPlate(el,plate,plate&&plateSource(plate.file,c.skin==='night'));
-  if(plate&&drop)alphaShadow(el,drop,c.cardUnit||1,el);
+  if(plate&&drop)alphaShadow(el,drop,unit,el);
 }
 export function createEventCard(c,row,manual=false,count=row.count||1,position=platePosition(row,c,!!c.cardEffects)){
   const type=row.type,{profile:p={}}=chatProfile(row.profile),el=document.createElement('section');
@@ -169,7 +171,7 @@ export class LiveEffects {
     const ak=stack&&JSON.stringify([...shared,c.alertOptions]);
     if(this.rk!==rk||!roll)this.clearRoll();
     if(this.ak!==ak||!stack)this.clearAlerts();
-    this.rk=rk;this.ak=ak;this.c={...c,cardUnit:g.u};this.g=g;
+    this.rk=rk;this.ak=ak;this.c={...c,cardUnit:g.u,stageUnit:g.u};this.g=g;
     if(roll){
       this.track??=document.createElement('div');this.track.className='roll-track';roll.prepend(this.track);
       const font=Math.min(g.u*c.rollSize,roll.clientHeight/1.34);
@@ -357,7 +359,7 @@ export class CardFeed{
     this.node=node;if(!node)return;
     this.list=document.createElement('div');this.list.className='event-cards';node.append(this.list);
     const scale=Math.min(node.clientWidth/540,node.clientHeight/98);
-    this.c={...messageStyle(c),cardUnit:scale||g.u};
+    this.c={...messageStyle(c),cardUnit:scale||g.u,stageUnit:g.u};
     Object.assign(this.list.style,{fontSize:scale+'px',gap:c.cardGap+'em',
       justifyContent:c.cardAnchor[0]==='b'?'flex-end':'flex-start',alignItems:c.cardAnchor[1]==='r'?'flex-end':'flex-start'});
     this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(98+c.cardGap)),1,c.cardLimit);

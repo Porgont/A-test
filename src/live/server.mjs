@@ -48,11 +48,17 @@ function load(name,initial){
     return initial;
   }
 }
-function store(name,value) {
-  const tmp=name+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(value,null,2),{mode:0o600});
-  fs.renameSync(tmp,name);
+function writeComplete(name,bytes){
+  const tmp=name+'.'+randomBytes(8).toString('hex')+'.tmp';
+  try{
+    fs.writeFileSync(tmp,bytes,{mode:0o600,flag:'wx'});
+    fs.renameSync(tmp,name);
+  }catch(e){
+    if(e.code!=='EEXIST')try{fs.unlinkSync(tmp)}catch{}
+    throw e;
+  }
 }
+function store(name,value){writeComplete(name,JSON.stringify(value,null,2))}
 const serverKeys=path.join(data,'private.json');
 const keys=load(serverKeys,{reader:random(),relay:random()});
 if(!keys.stop){keys.stop=random();store(serverKeys,keys)}
@@ -95,7 +101,7 @@ const bili=new Bili(info=>{
   if(info.room&&info.room!==lastRoom){lastRoom=info.room;resetBoard()}
   send('bili',info,true);
 },updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null);
-const shared={keys,save:()=>store(serverKeys,keys),notify:info=>send('device',info,true)};
+const shared={keys,save:()=>{fs.mkdirSync(data,{recursive:true});store(serverKeys,keys)},notify:info=>send('device',info,true)};
 const hub=external?new DeviceHub({...shared,music,bili}):null;
 const connector=external?null:new Connector(shared);
 const monitor=setInterval(()=>hub?.expire(),4000);
@@ -104,10 +110,28 @@ function snapshot(admin) {
   return {config:admin?config:sanitize(config),version,messages:cleanMessages(),ranking:board.snapshot(),music:music.view(),now:Date.now(),
     ...(admin?{bili:bili.info,desktop:process.platform==='win32'&&!external,publicMode:!!external}:{})};
 }
+// Portable folders can be moved while the tray service is still running.
+// Recreate missing files from memory without rotating live links or replacing
+// an existing setup. A broken media folder must not block ordinary edits.
+function saveData(write,media=false){
+  try{
+    if(media||!fs.existsSync(data))fs.mkdirSync(assets,{recursive:true});
+    if(!fs.existsSync(serverKeys))store(serverKeys,keys);
+    if(media&&!fs.existsSync(file))store(file,config);
+    return write();
+  }catch(e){
+    if(!e.code)throw e;
+    if(['ENOSPC','EDQUOT'].includes(e.code))throw fail('磁盘空间不足，请清理空间后重试。',507);
+    if(['EACCES','EPERM','EROFS','EBUSY'].includes(e.code))throw fail('无法写入 data 文件夹，请检查写入权限或文件占用。',503);
+    if(['ENOTDIR','EISDIR','EEXIST','ENOENT'].includes(e.code))throw fail('请检查 data 和 data/media 是否都是可用的文件夹。',503);
+    throw fail('保存失败，请检查数据文件夹所在的磁盘是否可用。',503);
+  }
+}
 function changeConfig(patch) {
   const changed=applySettings(config,patch);
-  if(JSON.stringify(config)===JSON.stringify(changed))return;
-  store(file,changed);
+  const same=JSON.stringify(config)===JSON.stringify(changed);
+  saveData(()=>{if(!same||!fs.existsSync(file))store(file,changed)});
+  if(same)return;
   const refilter=changed.blocked!==config.blocked;
   config=changed;version++;
   for(const {res,admin} of peers)dispatch(res,'config',{version,config:admin?config:sanitize(config)});
@@ -174,13 +198,16 @@ function attach(buf,video=false){
     /^47494638(?:37|39)61/.test(prefix)?'gif':/^52494646.{8}57454250/.test(prefix)?'webp':'';
   if(!ext||buf.length<30)throw fail(video?'仅支持 MP4 和 WebM 视频':'仅支持 PNG、JPEG、WebP 和 GIF 图片');
   const id=createHash('sha256').update(buf).digest('hex').slice(0,32)+'.'+ext;
-  if(!fs.existsSync(path.join(assets,id))){
-    const files=fs.readdirSync(assets).filter(x=>fileId.test(x));
+  const filename=path.join(assets,id);
+  return saveData(()=>{
+    const existing=fs.statSync(filename,{throwIfNoEntry:false});
+    if(existing?.isFile()&&existing.size===buf.length)return id;
+    const files=fs.readdirSync(assets).filter(x=>x!==id&&fileId.test(x));
     if(files.length>=512||files.reduce((n,f)=>n+fs.statSync(path.join(assets,f)).size,0)+buf.length>768*1024*1024)
       throw fail('素材目录已达上限，请备份后清理未用素材',413);
-    fs.writeFileSync(path.join(assets,id),buf,{flag:'wx'});
-  }
-  return id;
+    writeComplete(filename,buf);
+    return id;
+  },true);
 }
 const equal=(a,b)=>{
   const x=Buffer.from(String(a??'')),y=Buffer.from(String(b??''));return x.length===y.length&&timingSafeEqual(x,y);

@@ -28,7 +28,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     </div><div class="float-tools" hidden><strong></strong>${actions}</div>`;
   host.append(layer);
   const frame=layer.querySelector('.selection'),bar=layer.querySelector('.float-tools');
-  let selected='',editing=false,drag=null,hold=null,snapping=true;
+  let selected='',canvasPicked=false,editing=false,drag=null,hold=null,snapping=true;
   let multi=false,marked=new Set(),multiScene='';
   const rulers=makeRulers(host,get,commit,dialog,report);
   const transform=transformPanel(stage,get,commit,d=>{
@@ -100,7 +100,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const group=get().groups.find(g=>g.items.includes(id));
     if(multi&&marked.has(id))return;
     if(group){openParts();mark(group.items);return}
-    select(id,true,true);
+    select(id,true,true,true);
   }
   const current=id=>stage.get(`[data-widget="${id}"]`);
   function surface(){
@@ -135,6 +135,9 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const s=surface(),x=s.x+r.x*s.k,y=s.y+r.y*s.k,w=r.w*s.k,h=r.h*s.k;
     const pose=transform.active?.pose||poseAt(get(),selected);
     frame.style.cssText=posStyle({x,y,w,h})+';rotate:'+pose.turn+'deg;--ox:'+(pose.pivot%3)*50+'%;--oy:'+Math.floor(pose.pivot/3)*50+'%';
+    // A canvas picked in the preview must not cover higher layers with its
+    // selection rectangle. Explicit list selection and transforms keep priority.
+    frame.classList.toggle('pass-canvas',selected==='game'&&canvasPicked&&!transform.active);
     frame.classList.toggle('turn-ready',!!transform.active&&!transform.active.game);
     const topHandle=anchorOf(r,{turn:pose.turn,pivot:1});
     const tx=s.x+topHandle.x*s.k,ty=s.y+topHandle.y*s.k;
@@ -212,7 +215,8 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   function finish(){
     cancel();resetDraft();multi=false;marked.clear();selected='';editing=false;refresh();
   }
-  function select(id,open=false,reveal=false){
+  function select(id,open=false,reveal=false,fromCanvas=false){
+    canvasPicked=fromCanvas;
     resetDraft();multi=false;marked.clear();editing=true;selected=id;
     const switched=open?openParts():false;
     refresh();

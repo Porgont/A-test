@@ -498,6 +498,8 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
 .layout-tools{position:absolute;inset:0;z-index:10;pointer-events:none;user-select:none}
 .layout-tools .selection{position:absolute;pointer-events:auto;touch-action:none;cursor:move;
   outline:1px solid #fff;box-shadow:inset 0 0 0 2px #2974ff,0 1px 7px #103f9230;background:#3482ff0a}
+.layout-tools .selection.pass-canvas{pointer-events:none}
+.layout-tools .selection.pass-canvas>i{pointer-events:auto}
 .layout-tools .selection>i{position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);touch-action:none;display:grid;place-items:center}
 .layout-tools .selection>i:after{content:"";width:9px;height:9px;border-radius:2px;background:white;box-shadow:0 0 0 1.6px #226ffa,0 2px 5px #12376645}
 .selection [data-handle^=n]{top:1px}
@@ -780,7 +782,8 @@ body.preview-only{background:transparent}
 }
 
 /* Live effects are transparent. Only the editor draws outlines and drag tabs. */
-#stage [data-widget].roll-region,#stage [data-widget].event-stack{pointer-events:none}
+/* The entire rolling track is draggable in the editor, including gaps between messages. */
+#stage [data-widget].event-stack{pointer-events:none}
 #stage [data-widget] :is(.fly-line,.event-card){pointer-events:auto;cursor:grab;touch-action:none}
 #stage.show-roll-zone .roll-region,#stage.show-alert-zone .event-stack{outline:3em dashed #3187ff;outline-offset:-3em;background:#4f8fff0e}
 #stage:is(.show-roll-zone,.arranging) .roll-region::after,#stage:is(.show-alert-zone,.arranging) .event-stack::after{

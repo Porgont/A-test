@@ -10,8 +10,10 @@ export function releaseDialog(history,version){
     const translation=i=>en[i]?' data-en="'+esc(en[i])+'"':'';
     const current=v===version;
     const stamp=`<div><b>${v?"V"+esc(v):"早期开发"}</b>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time></div>`;
-    const body=notes.map((text,i)=>`<p${translation(i+1)}>${esc(text)}</p>`).join("");
-    return `<li data-release-id="${v?esc(v):"early"}"${current?' aria-current="true"':''}>${stamp}<h3${translation(0)}>${esc(title)}</h3>${body}</li>`;
+    // HTML closes adjacent paragraphs and list items implicitly. Keep the full
+    // bilingual history compact on pages that embed it for offline use.
+    const body=notes.map((text,i)=>`<p${translation(i+1)}>${esc(text)}`).join("");
+    return `<li data-release-id="${v?esc(v):"early"}"${current?' aria-current="true"':''}>${stamp}<h3${translation(0)}>${esc(title)}</h3>${body}`;
   });
   const series=[...new Set(releases.map(r=>Number(r.version?.split(".")[0])).filter(n=>n>1))];
   const filters=[["all","全部"],...series.map(n=>[String(n),"V"+n+".x"]),["early","更早"]];
@@ -25,7 +27,7 @@ export function releaseDialog(history,version){
     <div class="ca-filters" role="group" aria-label="按版本筛选">${filters.map(([id,name])=>`<button type="button" data-series="${id}" aria-pressed="${id==="all"}">${name}</button>`).join("")}</div>
   </div></div>
   <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol>${entries.join("\n")}</ol>
+    <ol>${entries.join("")}</ol>
     <div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div>
   </div>
 </dialog>`;

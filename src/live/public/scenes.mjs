@@ -1,26 +1,37 @@
 import {normalize,sceneSnapshot,sceneName,sceneTemplates,maxCustomScenes,safeText,scenes,takeLayout,eventNames} from './core.mjs';
+import {shadowSamples} from './shadows.mjs';
 
 // Whitelist only design values from the three reference exports. Never ship
 // personal text, files, active timers or handles to the original project.
 const boxes=spec=>Object.fromEntries(Object.entries(spec).map(([id,[x,y,w,h,z]])=>[id,{x:x/1920,y:y/1080,w:w/1920,h:h/1080,z}]));
-const blur=(amount,...ids)=>Object.fromEntries(ids.map(id=>[id,{blur:amount}]));
+// Card shadows belong to each card, not to the transparent stack.
+const projected=style=>({...style,dropShadow:{...shadowSamples.soft}});
+const projectedAlerts=style=>Object.fromEntries(Object.keys(eventNames).map(type=>[type,projected(style)]));
+function frosted(blur,...ids){
+  // The name tag has its own built-in 8 px blur.
+  const effects={nameTag:projected()};
+  for(const id of ids)effects[id]=id==='alerts'||id==='cards'?{blur}:projected({blur});
+  return effects;
+}
 const portrait={
   showGame:false,avatar:'obs',gallery:false,galleryItems:[],chat:false,
-  cards:true,cardStyle:{radius:15},cardDuration:10,cardLimit:6,cardAnchor:'tl',
+  // Mixed cards use alert styles for gifts even when Alerts is not in the layout.
+  alertStyles:projectedAlerts(),
+  cards:true,cardStyle:projected({radius:15}),cardDuration:10,cardLimit:6,cardAnchor:'tl',
   lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:15,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
-  widgetStyles:{lyrics:{shadow:11,lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
+  widgetStyles:{lyrics:{lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
 };
 const portraitBoxes={alerts:[1369,724,540,322,22],gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
   avatar:[484,111,896,943,16],clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
 const portraitOrder=['alerts','rolling','lyrics','music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game'];
 const layouts={
   game:{
-    rolling:true,alerts:true,avatar:'none',lyrics:true,
-    alertStyles:Object.fromEntries(Object.keys(eventNames).map(type=>[type,{radius:15}])),
+    alerts:true,avatar:'none',lyrics:true,
+    alertStyles:projectedAlerts({radius:15}),
     lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:15,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
-    layerOrder:['lyrics','gallery','music','chat','alerts','rolling','avatar','title','nameTag','clock','liveBadge','game'],
+    layerOrder:['lyrics','gallery','music','chat','alerts','avatar','title','nameTag','clock','liveBadge','game'],
     widgets:boxes({alerts:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
-    widgetFX:blur(21,'alerts','lyrics','music','gallery','chat'),
+    widgetFX:frosted(21,'alerts','lyrics','music','gallery','chat'),
     widgetStyles:{music:{radius:15},gallery:{radius:15},chat:{radius:15,fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
   },
   sing:{
@@ -28,13 +39,13 @@ const layouts={
     layers:{'ranking-1':{kind:'ranking',tone:'#eff7ff',ink:'#17345e',accent:'#2565ea',opacity:90,radius:15,metric:'gift',limit:7,bars:true,showFace:true}},
     layerOrder:['cards','ranking-1',...portraitOrder],
     widgets:boxes({...portraitBoxes,lyrics:[1411,343,498,641,20],music:[1411,225,498,98,19],cards:[20,105,427,435,24],'ranking-1':[22,571,425,459,23]}),
-    widgetFX:blur(20,'lyrics','music','cards','ranking-1')
+    widgetFX:frosted(20,'lyrics','music','cards','ranking-1')
   },
   chat:{
     ...portrait,
     layerOrder:['cards',...portraitOrder],
     widgets:boxes({...portraitBoxes,lyrics:[1411,345,498,641,20],music:[20,244,427,81,19],cards:[20,341,427,505,23]}),
-    widgetFX:blur(20,'lyrics','music','cards')
+    widgetFX:frosted(20,'lyrics','music','cards')
   }
 };
 export function sceneTemplate(id){
