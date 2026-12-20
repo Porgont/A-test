@@ -6,7 +6,9 @@ import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
 import {layerName,filterLibrary,starComponent} from './layers.mjs';
-import {editAppearance} from './appearance.mjs';
+import {editAppearance,copyStyle,pasteStyle} from './appearance.mjs';
+import {EditHistory,showHistory} from './timeline.mjs';
+import {openKeys} from './shortcuts.mjs';
 import {cardStudio} from './cardstyle.mjs';
 import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
@@ -137,7 +139,8 @@ let replayRecent=true,useRoomPage=true;
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob;
 let designer;
 let pendingSlot='',replaceLayer='',replacement=-1,decorKey='';
-let undo=[],redo=[],lastStep={},songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='';
+const edits=new EditHistory();
+let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=-1,importedLyrics='';
 const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 const changed=(a,b)=>Object.keys(b).filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b[k]));
 const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
@@ -175,7 +178,7 @@ function reconcile(){
   const n=normalize({...serverConfig,...sending,...pending});
   if(changed(c,n).length){c=n;paint(true)}
 }
-function setConfig(patch,{render=true,merge='',history=true}={}){
+function setConfig(patch,{render=true,merge='',history=true,label=''}={}){
   if(!('galleryEpoch' in patch)&&('galleryItems' in patch||'galleryPause' in patch||'seconds' in patch)){
     const idx=slideIndex(c,stage.now());
     const kept=patch.galleryItems?.indexOf(c.galleryItems[idx]);
@@ -189,21 +192,34 @@ function setConfig(patch,{render=true,merge='',history=true}={}){
   const next=applySettings(c,patch),keys=changed(c,next);
   if(!keys.length)return;
   if(new Blob([JSON.stringify(next)]).size>1900*1024)throw Error('场景数据已满，请先导出并删除不用的场景或预设。');
-  if(history){
-    const now=Date.now();
-    if(!merge||lastStep.key!==merge||now-lastStep.time>850){
-      undo.push(c);if(undo.length>60)undo.shift();
-    }
-    redo=[];lastStep={key:merge,time:now};
-  }
+  if(history)edits.push(c,next,keys,{label,merge});
   c=next;Object.assign(pending,pick(c,keys));
   paint(render);status();clearTimeout(syncTimer);syncTimer=setTimeout(sync,merge?140:15);
 }
-function step(back){
-  const stack=back?undo:redo;
-  if(!stack.length)return;
-  (back?redo:undo).push(c);lastStep={};
-  const next=stack.pop();if(next.currentScene!==c.currentScene)designer.finish();setConfig({...next,language:c.language},{history:false});
+function restoreStep(index){
+  const next=edits.jump(index,c);if(!next)return;
+  if(next.currentScene!==c.currentScene)designer.finish();
+  setConfig(next,{history:false});
+  paintHistory();
+}
+function step(back){restoreStep(edits.at+(back?-1:1))}
+function paintHistory(){
+  for(const b of all('[data-act="undo"]'))b.disabled=!edits.canUndo;
+  for(const b of all('[data-act="redo"]'))b.disabled=!edits.canRedo;
+}
+function styleAction(copy){
+  if(copy){
+    copiedLook=copyStyle(c,designer.selected);
+    $('#studio').classList.add('has-copied-style');
+    paintStyleActions();toast('样式已复制，请选择其他图层粘贴。');return;
+  }
+  const ids=designer.marked.length?designer.marked:[designer.selected];
+  const {patch,count}=pasteStyle(c,ids,copiedLook);
+  setConfig(patch,{label:'粘贴样式'});
+  toast(count===ids.length?'已粘贴图层样式。':'已粘贴可共用的样式，跳过不兼容的图层。');
+}
+function paintStyleActions(){
+  for(const b of all('[data-act="pasteStyle"]'))b.disabled=!copiedLook;
 }
 function scenePick(id){
   if(id&&id!==c.currentScene){designer?.finish();setConfig(switchScene(c,id))}
@@ -260,8 +276,7 @@ function paint(render=false){
   put('#viewSize',g.w+' × '+g.h);
 
   for(const e of all('nav button'))e.setAttribute('aria-current',e.dataset.tab===tab?'page':'false');
-  for(const b of all('[data-act="undo"]'))b.disabled=!undo.length;
-  for(const b of all('[data-act="redo"]'))b.disabled=!redo.length;
+  paintHistory();
   if(render)drawControls();else designer?.refresh();
 }
 // The active layer is scoped to this control panel. Outputs only receive
@@ -533,7 +548,7 @@ async function boot(){
     conn=await api('connections');
     setPortrait(conn.portrait);
     document.documentElement.classList.toggle('has-portrait',!!conn.portrait);
-    c=serverConfig=normalize(init.config);version=init.version;music=init.music;bili=init.bili;
+    c=serverConfig=normalize(init.config);edits.reset(c);version=init.version;music=init.music;bili=init.bili;
     if(bili.mode!=='idle')biliMode=bili.mode;
     if(music.mode!=='manual')platform=music.mode;
     if(conn.draft)musicSub='manual';
@@ -552,7 +567,7 @@ async function boot(){
       tab='design';designSub='parts';paint();drawControls(true);
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
-    },showGameMeasures,spectrum.refresh);
+    },showGameMeasures,spectrum.refresh,{dialog,report});
     enablePlacement();
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
@@ -578,6 +593,7 @@ async function boot(){
       const target=location.hash.slice(1);
       if(target==='update'&&draft)browserGuide(true);
       else if(target==='obs')guide().catch(report);
+      else if(target==='shortcuts')openKeys(dialog);
       else if(['design','music','danmu','media'].includes(target))navigate(target);
     }
     routeToTab();window.addEventListener('hashchange',routeToTab);
@@ -796,6 +812,7 @@ async function guide(){
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
     ${btn('outputs','layers',draft?'预览分离输出':'分离输出','secondary full')}
+    ${btn('shortcuts','keymap','快捷键与手势','secondary full')}
     ${btn('export','download','导出配置与自定义素材','secondary full')}
     ${btn('import','upload','从 JSON 恢复配置','secondary full')}
     ${btn('standalone','monitor','导出当前场景为独立 HTML','secondary full')}
@@ -984,10 +1001,12 @@ async function buttonAction(b){
     return editOwner(controlOwner(b),{[key]:chosen});
   }
   switch(act){
-    case 'globalLook':case 'layerEffects':{
+    case 'freeTransform':case 'rulers':case 'guideMenu':case 'guideToggle':return designer.action(act);
+    case 'clockTheme':return designer.action(act,next);
+    case 'clockShadow':case 'globalLook':case 'layerEffects':{
       const multi=act==='globalLook';
-      return editAppearance(c,multi?(designer.marked.length?designer.marked:designer.selected?[designer.selected]:[]):[b.dataset.item],{
-        multi,get:()=>c,dialog,commit:patch=>{setConfig(patch);toast('已应用图层样式，可撤销')}
+      return editAppearance(c,multi?(designer.marked.length?designer.marked:designer.selected?[designer.selected]:[]):[b.dataset.item||designer.selected],{
+        multi,initial:act==='clockShadow'?'typeShadow':'',get:()=>c,dialog,commit:patch=>{setConfig(patch,{label:multi?'批量修改外观':'图层样式与投影'});toast('已应用图层样式，可撤销')}
       });
     }
     case 'starLayer':return starComponent(c,b.dataset.item);
@@ -1172,6 +1191,9 @@ async function buttonAction(b){
     }
     case 'gotoMedia':if(next){mediaSub=next;targets[next]=designer.selected}return navigate('media');
     case 'toPreview':return $('#preview').scrollIntoView({behavior:'smooth',block:'start'});
+    case 'shortcuts':return openKeys(dialog);
+    case 'historyPanel':return showHistory(edits,dialog,restoreStep);
+    case 'copyStyle':case 'pasteStyle':return styleAction(act==='copyStyle');
     case 'undo':return step(true);
     case 'redo':return step(false);
     case 'resetColor':return setConfig({accent:''});
@@ -1319,6 +1341,9 @@ async function buttonAction(b){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act],[data-key]');
   if(!b||b.disabled)return;
+  if(designer?.transforming&&!modal.open&&b.dataset.act!=='shortcuts'&&b.dataset.act!=='expand'){
+    toast('请先应用或取消自由变换。');return;
+  }
   if(b.dataset.act==='pickWidget'&&(e.ctrlKey||e.metaKey))return designer.action('markLayer',b.dataset.item);
   buttonAction(b).catch(report);
 });
@@ -1382,7 +1407,7 @@ document.addEventListener('change',e=>{
   }
 });
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||$('#cropbox').open||!c)return;
+  if(e.isComposing||e.defaultPrevented||$('#cropbox').open||!c||document.querySelector('dialog[open]:not(#modal)'))return;
   if(modal.open){
     if(e.key==='Enter'&&e.target.id==='sceneName'){e.preventDefault();$('#modal [data-act=confirmScene]')?.click()}
     if(e.key==='Enter'&&e.target.id==='componentName'){e.preventDefault();$('#modal [data-act=acceptName]')?.click()}
@@ -1393,15 +1418,24 @@ document.addEventListener('keydown',e=>{
     if(designer?.key(e)){e.preventDefault();return}
   }catch(err){e.preventDefault();report(err);return}
   if(e.key==='Escape'&&$('#preview').classList.contains('expanded')){expand();return}
-  if(e.target.matches('input,textarea,select,[contenteditable]')){
+  if(e.target.closest('input,textarea,select,[contenteditable]')){
     const act={query:'search',testText:'sendTest',room:'connect',calibrate:'calibrate'}[e.target.id];
     if(e.key==='Enter'&&act){e.preventDefault();$('[data-act="'+act+'"]')?.click()}
     return;
   }
+  const key=e.metaKey&&e.altKey&&/^Key[CV]$/.test(e.code)?e.code.slice(-1).toLowerCase():e.key.toLowerCase();
   if(e.metaKey||e.ctrlKey){
-    const key=e.key.toLowerCase();
-    if(key==='z'||key==='y'){e.preventDefault();step(key==='z'&&!e.shiftKey)}
-  }else if(!e.altKey&&!e.shiftKey&&/^[1-9]$/.test(e.key))scenePick(c.sceneBook[Number(e.key)-1]?.id);
+    if(!e.altKey&&(key==='z'||key==='y')){e.preventDefault();step(key==='z'&&!e.shiftKey)}
+    else if(designer?.editing&&e.altKey&&!e.shiftKey&&['c','v'].includes(key)){
+      e.preventDefault();if(!e.repeat)try{styleAction(key==='c')}catch(err){report(err)}
+    }
+  }else if(!e.altKey){
+    const act=(key==='?'||key==='？'||e.shiftKey&&e.code==='Slash')?'shortcuts':!e.shiftKey&&({t:'freeTransform',r:'rulers',g:'guideToggle',h:'historyPanel'})[key];
+    if(act){
+      e.preventDefault();
+      if(!e.repeat)buttonAction({dataset:{act}}).catch(report);
+    }else if(!e.repeat&&!e.shiftKey&&/^[1-9]$/.test(e.key))scenePick(c.sceneBook[Number(e.key)-1]?.id);
+  }
 });
 document.addEventListener('dragstart',e=>{
   const row=e.target.closest('.media-row');

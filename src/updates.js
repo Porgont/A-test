@@ -8,7 +8,7 @@
   const filters=[...box.querySelectorAll("[data-series]")],empty=box.querySelector(".ca-news-empty");
   const count=box.querySelector("#ca-news-count"),dismiss=box.querySelector(".ca-news-close");
   const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
-  const records=[...box.querySelectorAll(".ca-item")].map(item=>{
+  const records=[...box.querySelectorAll("[data-release-id]")].map(item=>{
     const version=item.dataset.releaseId,major=version.split(".")[0];
     return {item,version,series:major==="1"?"early":major,text:normalize(item.textContent)};
   });

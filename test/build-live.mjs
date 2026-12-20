@@ -12,7 +12,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['shadows','widgets','core','scenes','icons','resample','stream','extras','stage','crop','layers','layout','ui','appearance','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
+const scripts=['shadows','widgets','core','scenes','icons','resample','stream','extras','stage','crop','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
@@ -21,9 +21,9 @@ export const appFiles=[
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
   ...['bili','room-page','music','device','connector','news'].map(f=>'lib/'+f+'.mjs'),
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
-  ...['index.html','launch.js','english.js','language.js','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
+  ...['index.html','launch.js','english.js','language.js','shortcuts.css','shortcuts.html','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes','editing'].map(f=>'test/'+f+'.test.mjs')
 ];
 const newsFiles=['updates.css','updates.js','updates.json'];
 export const deliveryFiles=[
@@ -99,6 +99,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('直播控制台</title>','Conium Acid 的工具箱</title>')
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')
     .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'\n'+updatesStyle+'</style>')
+    .replace('<link rel="stylesheet" href="./shortcuts.css">',()=>'<style>'+pub('shortcuts.css')+'</style>')
     .replace('<script defer src="./launch.js"></script>','')
     .replace('<script defer src="./english.js"></script>','')
     .replace('<script defer src="./language.js"></script>','')
@@ -107,6 +108,12 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('正在连接直播控制台…','正在打开本机草稿…')
     .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+pub('english.js')+'\n'+pub('language.js')+'\n'+script+setup+'\n</script>');
   return src;
+}
+export function shortcutPage(){
+  return pub('shortcuts.html')
+    .replace('<body class="key-page">','<body class="key-page" data-site>')
+    .replace('<link rel="stylesheet" href="./shortcuts.css">',()=>'<style>'+pub('shortcuts.css')+'</style>')
+    .replace('<script type="module" src="./shortcuts.mjs"></script>',()=>'<script type="module">'+pub('shortcuts.mjs')+'</script>');
 }
 export function buildLive(ver){
   mkdirSync(join(out,'art'),{recursive:true});
@@ -117,6 +124,7 @@ export function buildLive(ver){
   const cache=join(root,'assets/offline');
   mkdirSync(cache,{recursive:true});
   writeFileSync(join(cache,'pugua-live.js'),'Object.assign(globalThis.__puguaResources,'+literal(bundledResources())+');\n');
+  writeFileSync(join(out,'shortcuts.html'),shortcutPage());
   writeFileSync(join(out,'index.html'),browserPage({version:ver.version}));
   console.log('wrote live/index.html and public desktop bundle');
 }

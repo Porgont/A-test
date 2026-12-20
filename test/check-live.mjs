@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {browserPage,liveZip,appFiles,deliveryFiles} from './build-live.mjs';
+import {browserPage,liveZip,appFiles,deliveryFiles,shortcutPage} from './build-live.mjs';
 import {desktopFiles,launcherName} from './desktop-files.mjs';
 import {imageLabels,geometry,normalize,setPortrait} from '../src/live/public/core.mjs';
 import {mediaURL} from '../src/live/public/stage.mjs';
@@ -119,7 +119,8 @@ await check('静态目录与白名单完全一致',()=>{
     return f.isDirectory()?walk(path):[path];
   });
   const art=['coast','pugua','seasons'].map(n=>'art/'+n+'.png');
-  assert.deepEqual(walk('live').sort(),['index.html','resample.mjs','PuguaLive.zip','version.json',...art].map(n=>'live/'+n).sort());
+  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs','PuguaLive.zip','version.json',...art].map(n=>'live/'+n).sort());
+  assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
   assert(read('live/resample.mjs')===read('src/live/public/resample.mjs'));
 });

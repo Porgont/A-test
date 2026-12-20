@@ -59,7 +59,7 @@ const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
 let config=openStudio(load(file,{})),version=0, messages=[];
 const sanitize=cfg=>{
-  const {blocked,sceneLayouts,sceneBook,appearancePresets,groupPresets,groups,...rest}=cfg;
+  const {blocked,sceneLayouts,sceneBook,appearancePresets,groupPresets,groups,layoutGuides,...rest}=cfg;
   rest.layerState=Object.fromEntries(Object.entries(rest.layerState).map(([id,{name,...flags}])=>[id,flags]));
   return rest;
 };

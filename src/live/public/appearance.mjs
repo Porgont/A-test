@@ -1,4 +1,4 @@
-import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur} from './core.mjs';
+import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur,layerLook,applyLook} from './core.mjs';
 import {shadowSamples} from './shadows.mjs';
 import {icon} from './icons.mjs';
 import {Stage} from './stage.mjs';
@@ -78,6 +78,56 @@ export function appearancePatch(c,ids,props){
   }
   return patch;
 }
+// Keep a private, appearance-only snapshot. The system clipboard and
+// scene contents (files, timers, names and positions) never enter a paste.
+export function copyStyle(c,id){
+  if(!layerStack(c).includes(id))throw Error('请先选择一个图层。');
+  return structuredClone(layerLook(c,id,layerName(c,id)));
+}
+function commonStyle(look){
+  const {kind:k,style:s,values:v,fx}=look;
+  const out={...mapped(s,{fill:'fill',alpha:'alpha',radius:'radius',color:'color',border:'border',borderColor:'borderColor'}),...fx};
+  if(captions.includes(k))out.color=v.color;
+  if(k==='glass')Object.assign(out,{fill:v.color,alpha:v.opacity,blur:v.blur});
+  if(k==='lyrics')Object.assign(out,mapped(v.lyricsStyle,{bgColor:'fill',bgOpacity:'alpha',radius:'radius',color:'color'}));
+  if(cards.includes(k))Object.assign(out,mapped(k==='cards'?v.cardStyle:v.alertStyles.gift,
+    {fill:'fill',alpha:'alpha',radius:'radius',textInk:'color',border:'border',edge:'borderColor'}));
+  if(extras.includes(k))Object.assign(out,mapped(v,{tone:'fill',opacity:'alpha',ink:'color',radius:'radius'}));
+  if(media.includes(k)||k==='border')out.radius=v.radius;
+  return Object.fromEntries(Object.entries(out).filter(([key,value])=>value!==undefined&&supportsStyle(k,key)));
+}
+export function pasteStyle(c,ids,look){
+  if(!look)throw Error('请先复制图层样式。');
+  const view={...c},patch={},shared=commonStyle(look);
+  const targets=layerStack(c).filter(id=>ids.includes(id));
+  if(!targets.length)throw Error('请选择要粘贴的图层。');
+  let count=0;
+  for(const id of targets){
+    const k=layerKind(c,id);
+    let diff;
+    if(k===look.kind||captions.includes(k)&&captions.includes(look.kind)||media.includes(k)&&media.includes(look.kind)){
+      diff=applyLook(view,id,{...look,kind:k});
+    }else{
+      diff=appearancePatch(view,[id],shared);
+      // Text attributes transfer separately from surface properties.
+      if(['clock','title','nameTag','music','liveBadge','chat','rolling'].includes(k)&&supportsStyle(look.kind,'color')){
+        const text=mapped(look.style,{font:'font',fontName:'fontName',weight:'weight',fontSize:'fontSize',lineHeight:'lineHeight',
+          letterSpacing:'letterSpacing',outline:'outline',outlineColor:'outlineColor',textShadow:'textShadow',textShadowColor:'textShadowColor'});
+        if(captions.includes(look.kind)){
+          Object.assign(text,mapped(look.values,{stroke:'outline',strokeColor:'outlineColor',shadow:'textShadow',shadowColor:'textShadowColor',
+            font:'font',fontName:'fontName',fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}));
+        }
+        if(Object.keys(text).length){
+          const styles=diff.widgetStyles||{...view.widgetStyles};
+          styles[id]={...styles[id],...text};diff.widgetStyles=styles;
+        }
+      }
+    }
+    if(Object.keys(diff).length){Object.assign(view,diff);Object.assign(patch,diff);count++}
+  }
+  if(!count)throw Error('这些图层没有可共用的样式。');
+  return {patch,count};
+}
 const numeric=(key,label,value,min,max,unit=' px')=>`<label class="fx-range">
   <span>${label}</span><input type="range" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}">
   <input type="number" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}数值"><small>${unit}</small></label>`;
@@ -116,7 +166,7 @@ function shadowFields(key,s){
   </section>`;
 }
 
-export function editAppearance(c,start,{get,commit,dialog,multi=false}){
+export function editAppearance(c,start,{get,commit,dialog,multi=false,initial=''}){
   const ids=layerStack(c),id=start[0]||ids[0];
   if(!id)throw Error('请先添加组件。');
   const kind=layerKind(c,id),fx=c.widgetFX[id]||{};
@@ -153,7 +203,7 @@ export function editAppearance(c,start,{get,commit,dialog,multi=false}){
     for(const button of all('[data-fx-page]'))button.setAttribute('aria-pressed',String(button.dataset.fxPage===k));
     for(const pane of all('[data-pane]'))pane.hidden=pane.dataset.pane!==k;
   };
-  page(multi?'surface':tabs.includes('typeShadow')&&['rolling','text','countdown','lyrics'].includes(kind)?'typeShadow':'dropShadow');
+  page(tabs.includes(initial)?initial:multi?'surface':tabs.includes('typeShadow')&&['rolling','text','countdown','lyrics','clock'].includes(kind)?'typeShadow':'dropShadow');
   let raf=0,closeup=!multi,before=false;
   const zoom=one('[data-zoom-part]'),compare=one('[data-compare-look]');
   const read=el=>el.type==='color'?el.value:Number(el.value);

@@ -4,27 +4,52 @@ import {filterLibrary,layerInspector,layerInfo,layerName,installLayerSorting} fr
 import {positionWidget} from './stage.mjs';
 import {refineArtwork} from './resample.mjs';
 import {icon} from './icons.mjs';
+import {poseAt,rotatedBox,resizeTurned,wrapAngle,anchorOf,copyAt} from './precision.mjs';
+import {makeRulers} from './rulers.mjs';
+import {transformPanel} from './transform.mjs';
 
 const $=q=>document.querySelector(q);
 const posStyle=r=>`left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
 const tool=(action,img,title)=>`<button type="button" data-act="${action}" title="${title}" aria-label="${title}">${icon(img,16)}</button>`;
-const actions=`${tool('raiseWidget','layers','置于顶层')}${tool('resetWidget','undo','恢复自动位置')}${tool('removeWidget','trash','移除组件')}${tool('doneWidget','check','完成编辑')}`;
+const actions=`${tool('freeTransform','xform','自由变换 (T)')}${tool('raiseWidget','layers','置于顶层')}${tool('resetWidget','undo','恢复自动位置')}${tool('removeWidget','trash','移除组件')}${tool('doneWidget','check','完成编辑')}`;
 
 // This layer sits outside the scaled OBS canvas. Handles retain their size at 720p and 4K.
-export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{}){
+export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{},{dialog,report}={}){
   const host=stage.container;
   const layer=document.createElement('div');
   layer.className='layout-tools';
   layer.innerHTML=`<div class="axis x" hidden></div><div class="axis y" hidden></div>
     <div class="selection" data-handle="move" hidden>
+      <em data-handle="turn" title="拖动旋转，按住 Shift 每次旋转 15°">${icon('undo',13)}</em><s class="origin-pin"></s>
       ${['nw','n','ne','e','se','s','sw','w'].map(edge=>`<i data-handle="${edge}"></i>`).join('')}
     </div><div class="float-tools" hidden><strong></strong>${actions}</div>`;
   host.append(layer);
   const frame=layer.querySelector('.selection'),bar=layer.querySelector('.float-tools');
   let selected='',editing=false,drag=null,hold=null,styleTab='words',snapping=true;
   let multi=false,marked=new Set(),multiScene='';
+  const rulers=makeRulers(host,get,commit,dialog,report);
+  const transform=transformPanel(stage,get,commit,d=>{
+    const el=current(d.id);if(!el)return;
+    stage.key='';
+    positionWidget(el,d.id,d.box,stage.g,get(),layerDepth(get(),d.id));
+    el.style.rotate=d.pose.turn?d.pose.turn+'deg':'';
+    if(d.game)gameMeasures(d.box);
+    outline(d.box);
+  },refresh,report);
+  function resetDraft(){
+    rulers.cancel();if(transform.active)transform.done();
+  }
+  function enableTransform(){
+    const el=selected&&current(selected);
+    if(!el||isLocked(get(),selected)||isHidden(get(),selected))throw Error('请先选中一个可移动的图层。');
+    if(!drag&&!transform.active)transform.begin(selected,read(el));
+  }
+  const deltaFor=e=>{
+    const step=e.shiftKey?10:1;
+    return {ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key];
+  };
   function mark(ids=[],active=true){
-    cancel();multi=active;marked=new Set(ids);multiScene=get().currentScene;
+    cancel();resetDraft();multi=active;marked=new Set(ids);multiScene=get().currentScene;
     selected='';editing=active;refresh();
   }
   function switchMark(id){
@@ -43,7 +68,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(panel){
       panel.hidden=!multi;
       panel.querySelector('#batchCount').textContent='已选 '+marked.size+' 层';
-      for(const b of panel.querySelectorAll('button:not([data-act=multiDone])'))b.disabled=marked.size<2;
+      for(const b of panel.querySelectorAll('button:not([data-act=multiDone])'))b.disabled=b.dataset.act==='pasteStyle'?!marked.size||!$('#studio').classList.contains('has-copied-style'):marked.size<2;
     }
     for(const b of document.querySelectorAll('.mark-part')){
       const on=multi&&marked.has(b.dataset.item);
@@ -66,7 +91,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     for(const [id,r] of Object.entries(boxes)){
       if(!isLocked(c,id)&&!isHidden(c,id))widgets[id]=widgetValue(r,stage.g,layerDepth(c,id));
     }
-    commit({widgets},{render:false});refresh();
+    commit({widgets},{render:false,label:'移动多选图层'});refresh();
   }
   function canvasPick(id){
     const group=get().groups.find(g=>g.items.includes(id));
@@ -86,6 +111,11 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   }
   function read(el){
     const {left,top,k}=surface(),r=el.getBoundingClientRect();
+    if(el.style.rotate&&el.style.rotate!=='0deg'){
+      // Rotation changes the screen bounding box, never the layout size.
+      const w=el.offsetWidth,h=el.offsetHeight;
+      return rect((r.left+r.width/2-left)/k-w/2,(r.top+r.height/2-top)/k-h/2,w,h);
+    }
     return rect((r.left-left)/k,(r.top-top)/k,r.width/k,r.height/k);
   }
   function setFields(r){
@@ -98,6 +128,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(fields.dataset.id!==selected){
       fields.dataset.id=selected;
       fields.innerHTML=layerInspector(get(),selected,stage.now(),styleTab);
+      fields.querySelector('[data-act=pasteStyle]').disabled=!$('#studio').classList.contains('has-copied-style');
       const fx=get().widgetFX[selected];
       for(const input of fields.querySelectorAll('input,button')){
         const d=input.dataset;
@@ -112,7 +143,12 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   }
   function outline(r){
     const s=surface(),x=s.x+r.x*s.k,y=s.y+r.y*s.k,w=r.w*s.k,h=r.h*s.k;
-    frame.style.cssText=posStyle({x,y,w,h});
+    const pose=transform.active?.pose||poseAt(get(),selected);
+    frame.style.cssText=posStyle({x,y,w,h})+';rotate:'+pose.turn+'deg;--ox:'+(pose.pivot%3)*50+'%;--oy:'+Math.floor(pose.pivot/3)*50+'%';
+    frame.classList.toggle('turn-ready',!!transform.active&&!transform.active.game);
+    const topHandle=anchorOf(r,{turn:pose.turn,pivot:1});
+    const tx=s.x+topHandle.x*s.k,ty=s.y+topHandle.y*s.k;
+    frame.classList.toggle('turn-inset',ty<36||tx<36||tx>host.clientWidth-36||ty>host.clientHeight-36);
     frame.classList.toggle('tiny',h<35||w<55);
     bar.querySelector('strong').textContent=r.w+' × '+r.h;
     bar.style.left=clamp(x+w/2-bar.offsetWidth/2,3,Math.max(3,host.clientWidth-bar.offsetWidth-3))+'px';
@@ -122,11 +158,13 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   }
   function refresh(){
     const c=get();if(!c||!stage.g)return;
+    if(transform.active&&(transform.active.source!==c||transform.active.id!==selected))transform.done(false,false);
     drawMarked(c);
     const toggle=$('[data-act=arrange]');
     toggle.setAttribute('aria-pressed',String(editing));
     toggle.querySelector('span').textContent=editing?'完成布局':'编辑布局';
     host.classList.toggle('arranging',editing);
+    rulers.refresh(editing,stage.g);
     const snapBox=$('#snapLayers');if(snapBox)snapBox.checked=snapping;
     for(const slot of stage.el.querySelectorAll('.obs-outline'))if(!editing)slot.remove();
     for(const id of layerStack(c)){
@@ -142,10 +180,12 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       card.querySelector('.choose-part')?.setAttribute('aria-expanded',String(card.dataset.card===selected));
     }
     frame.hidden=bar.hidden=!selected||!item||isLocked(c,selected)||isHidden(c,selected);
-    if(!frame.hidden)outline(drag?.last||read(item));
+    bar.hidden=frame.hidden||!!transform.active;
+    const t=$('.editing-buttons [data-act=freeTransform]');if(t)t.disabled=frame.hidden;
+    if(!frame.hidden)outline(transform.active?.box||drag?.last||read(item));
     else if(selected)setFields(item?read(item):widgetRect(c,selected,stage.g)||rect(0,0,0,0));
     else setFields(null);
-    if(!drag){noteOverlap();showGameMeasures(selected)}
+    if(!drag&&!transform.active){noteOverlap();showGameMeasures(selected)}
   }
   function guides(x=null,y=null){
     for(const [dir,value] of [['x',x],['y',y]]){
@@ -163,17 +203,19 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(hold)clearTimeout(hold.timer);
     hold=null;
     const d=drag;drag=null;
-    if(d?.last&&d.el.isConnected){
+    for(const ghost of d?.ghosts||[])ghost.remove();
+    if(d?.last&&transform.active)transform.change(d.base,d.pose);
+    else if(d?.last&&d.el.isConnected){
       stage.key='';stage.set(get(),stage.example);
       if(layerKind(get(),d.id)==='game')showGameMeasures(selected);
     }
     host.classList.remove('dragging-part');guides();
   }
   function finish(){
-    cancel();multi=false;marked.clear();selected='';editing=false;refresh();
+    cancel();resetDraft();multi=false;marked.clear();selected='';editing=false;refresh();
   }
   function select(id,open=false,reveal=false){
-    multi=false;marked.clear();editing=true;selected=id;
+    resetDraft();multi=false;marked.clear();editing=true;selected=id;
     const switched=open?openParts():false;
     refresh();
     if(reveal&&id)showFields(!switched,true);
@@ -184,7 +226,9 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const patch={widgets:{...c.widgets,[id]:widgetValue(fitWidget(id,r,g,'',c),g,newZ)}};
     if(id==='game'&&!c.layerOrder.length)patch.layerOrder=layerStack(c,true);
     // A geometry change must not detach the inspector or reset its scroll.
-    commit(patch,{render:false});
+    const original=widgetRect(c,id,g);
+    const resized=original&&(original.w!==r.w||original.h!==r.h);
+    commit(patch,{render:false,label:resized?'缩放组件':'移动组件'});
     const caption=document.querySelector(`[data-card="${id}"] .part-caption small`);
     if(caption&&!c.groups.some(group=>group.items.includes(id)))caption.textContent=layerInfo(get(),id);
     refresh();
@@ -349,6 +393,12 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(!on){select(id);showFields()}else refresh();
   }
   function action(act,id){
+    if(act==='freeTransform')return enableTransform();
+    if(['rulers','guideToggle','guideMenu'].includes(act)){
+      if(!editing)select('',true);
+      if(act==='guideToggle'&&!get().layoutGuides.length)return rulers.action('guideMenu');
+      return rulers.action(act);
+    }
     if(act==='multiLayer'||act==='multiDone')return mark(act==='multiLayer'&&selected?[selected]:[],act==='multiLayer'&&!multi);
     if(act==='markLayer'||act==='pickWidget'&&multi)return switchMark(id);
     if(act==='selectGroup'){
@@ -376,6 +426,21 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(act==='alignLyrics'&&layerKind(get(),selected)==='lyrics'){
       setLyrics({align:id},'lyrics-align');
       for(const b of document.querySelectorAll('#partFields [data-act=alignLyrics]'))b.setAttribute('aria-pressed',String(b.dataset.align===id));
+      return;
+    }
+    if(act==='clockTheme'&&selected&&layerKind(get(),selected)==='clock'){
+      const c=get(),style={...c.widgetStyles[selected]},currentFace=instanceConfig(c,selected).clockFace;
+      const presets={
+        ice:['#1853cc','#35cdfc',117,'#4cceff',36,9],
+        dusk:['#9534ca','#ff784c',110,'#ff6e8f',26,12],
+        neon:['#f1fbff','#75f6ff',180,'#008bff',94,10]
+      };
+      const face={...defaults.clockFace,blink:currentFace.blink},values=presets[id];
+      if(values){
+        const [color,end,angle,glow,power,blur]=values;
+        style.color=color;Object.assign(face,{gradient:true,end,angle,glow,power,blur});
+      }else delete style.color;
+      commit({...instancePatch(c,selected,{clockFace:face}),widgetStyles:{...c.widgetStyles,[selected]:style}},{label:'时钟数字效果'});
       return;
     }
     if(act==='wsTab'){
@@ -428,15 +493,20 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     }
     if(act==='resetWidgets'){
       const c=get(),widgets=Object.fromEntries(Object.entries(c.widgets).filter(([key])=>isLocked(c,key)));
-      finish();commit({widgets,layerOrder:layerStack(c).some(key=>isLocked(c,key))?c.layerOrder:[]});return;
+      const layerState={...c.layerState};
+      for(const [id,flags] of Object.entries(layerState))if(!flags.locked){
+        const {turn,pivot,...saved}=flags;layerState[id]=saved;
+      }
+      finish();commit({widgets,layerState,layerOrder:layerStack(c).some(key=>isLocked(c,key))?c.layerOrder:[]});return;
     }
     if(!selected||isLocked(get(),selected))return;
     const item=current(selected);
     if(!item)return;
     if(act==='removeWidget')return toggle(selected);
     if(act==='resetWidget'){
-      const widgets={...get().widgets};delete widgets[selected];
-      commit({widgets});refresh();return;
+      const widgets={...get().widgets},flags={...get().layerState[selected]};delete widgets[selected];
+      delete flags.turn;delete flags.pivot;
+      commit({widgets,layerState:{...get().layerState,[selected]:flags}});refresh();return;
     }
     const order=layerStack(get()),at=order.indexOf(selected);
     const targets={raiseWidget:0,lowerWidget:order.length-1,upWidget:at-1,downWidget:at+1};
@@ -444,23 +514,37 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   }
   function begin(e,id,edge){
     const el=current(id);if(!el||isLocked(get(),id)||isHidden(get(),id))return;
-    const g=stage.g,base=read(el),s=surface(),xs=[0,g.w/2,g.w],ys=[0,g.h/2,g.h];
+    const g=stage.g,base=transform.active?.box||read(el),s=surface();
+    const pose=transform.active?.pose||poseAt(get(),id);
+    const xs=[...rulers.values('x'),0,g.w/2,g.w],ys=[...rulers.values('y'),0,g.h/2,g.h];
     const add=r=>{xs.push(r.x,r.x+r.w,r.x+r.w/2);ys.push(r.y,r.y+r.h,r.y+r.h/2)};
     const batch=multi&&marked.has(id)&&edge==='move'?movingBoxes():null;
     if(layerKind(get(),id)!=='game'&&!batch?.game)add(get().scene==='game'&&get().showGame&&!isHidden(get(),'game')?g.game:g.space);
-    for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el&&!batch?.[other.dataset.widget]&&!isHidden(get(),other.dataset.widget))add(read(other));
-    drag={id,el,edge,base,batch,px:e.clientX,py:e.clientY,pointer:e.pointerId,k:s.k,xs,ys};
+    for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el&&!batch?.[other.dataset.widget]&&!isHidden(get(),other.dataset.widget))add(rotatedBox(read(other),poseAt(get(),other.dataset.widget).turn));
+    const copy=!!(e.altKey&&edge==='move'&&!transform.active);
+    drag={id,el,pose,edge,base,batch,px:e.clientX,py:e.clientY,pointer:e.pointerId,k:s.k,xs,ys,copy,ghosts:[]};
+    if(edge==='turn'){
+      const p=anchorOf(base,pose);
+      drag.cx=s.left+p.x*s.k;drag.cy=s.top+p.y*s.k;
+      drag.from=Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx);
+    }
     host.classList.add('dragging-part');
     if(!host.hasPointerCapture(e.pointerId))host.setPointerCapture(e.pointerId);
   }
   host.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0||e.target.closest('.float-tools'))return;
     const handle=e.target.closest('[data-handle]'),el=e.target.closest('[data-widget]');
+    if(transform.active&&!handle)return;
     if(!handle&&!el){if(multi)mark([],false);else if(editing){selected='';refresh()}return}
     if(!handle&&(isLocked(get(),el.dataset.widget)||isHidden(get(),el.dataset.widget)))return;
     if(!handle&&el.dataset.widget===host.dataset.avatarTarget&&host.classList.contains('place-avatar')&&!editing)return;
     e.preventDefault();
-    if(handle){if(!$('#partFields'))select(selected,true,true);begin(e,selected,handle.dataset.handle);return}
+    if(e.target.ownerDocument.activeElement?.matches('input,textarea,select,[contenteditable]'))e.target.ownerDocument.activeElement.blur();
+    if(handle){
+      if((e.ctrlKey||e.metaKey)&&!transform.active&&handle.dataset.handle==='move'){openParts();switchMark(selected);return}
+      if(!$('#partFields')&&!transform.active)select(selected,true,true);
+      begin(e,selected,handle.dataset.handle);return;
+    }
     const id=el.dataset.widget;
     if(e.ctrlKey||e.metaKey){openParts();switchMark(id);return}
     if(editing||e.pointerType!=='touch'){canvasPick(id);begin(e,id,'move');return}
@@ -476,21 +560,48 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     for(const edge of edges)for(const at of list)if(Math.abs(edge-at)<Math.abs(d)){d=at-edge;line=at}
     return [line===null?0:d,line];
   }
+  function dragNode(d,id){
+    const source=current(id);if(!d.copy)return source;
+    const ghost=d.ghosts.find(node=>node.dataset.cloneOf===id);
+    if(ghost)return ghost;
+    const copy=source.cloneNode(true);
+    copy.dataset.cloneOf=id;copy.removeAttribute('data-widget');copy.inert=true;
+    copy.classList.add('clone-ghost');copy.classList.remove('batch-marked');
+    copy.setAttribute('aria-hidden','true');
+    for(const node of copy.querySelectorAll('[id]'))node.removeAttribute('id');
+    for(const video of copy.querySelectorAll('video')){video.muted=true;video.autoplay=false;video.preload='none'}
+    stage.el.append(copy);d.ghosts.push(copy);
+    return copy;
+  }
   host.addEventListener('pointermove',e=>{
     if(hold&&hold.pointer===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){
       clearTimeout(hold.timer);hold=null;
     }
     const d=drag;if(!d||d.pointer!==e.pointerId||!d.el.isConnected)return;
     const dx=(e.clientX-d.px)/d.k,dy=(e.clientY-d.py)/d.k;
-    if(!d.last&&Math.abs(dx)+Math.abs(dy)<1)return;
-    const b=d.base,edge=d.edge,move=edge==='move',tol=!snapping||e.altKey?0:6/d.k;
+    if(!d.last&&Math.hypot(dx,dy)*d.k<(d.copy?3:1))return;
+    const b=d.base,edge=d.edge,move=edge==='move',tol=!snapping||e.shiftKey?0:6/d.k;
+    if(edge==='turn'){
+      const diff=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)-d.from;
+      const degrees=d.pose.turn+diff*180/Math.PI;
+      transform.rotate(e.shiftKey?Math.round(degrees/15)*15:wrapAngle(degrees),b,d.pose);
+      d.last=transform.active.box;
+      return;
+    }
+    if(d.pose.turn&&!move){
+      d.last=resizeTurned(get(),d.id,stage.g,b,d.pose.turn,edge,dx,dy);
+      if(transform.active)transform.change(d.last);
+      else {positionWidget(d.el,d.id,d.last,stage.g,get(),10001);outline(d.last)}
+      return;
+    }
     let l=b.x,t=b.y,r=l+b.w,bottom=t+b.h;
     if(move||edge.includes('w'))l+=dx;
     if(move||edge.includes('e'))r+=dx;
     if(move||edge.includes('n'))t+=dy;
     if(move||edge.includes('s'))bottom+=dy;
-    const [ax,gx]=snap(d.xs,move?[l,r,(l+r)/2]:edge.includes('w')?[l]:edge.includes('e')?[r]:[],tol);
-    const [ay,gy]=snap(d.ys,move?[t,bottom,(t+bottom)/2]:edge.includes('n')?[t]:edge.includes('s')?[bottom]:[],tol);
+    const visible=rotatedBox({x:l,y:t,w:r-l,h:bottom-t},d.pose.turn);
+    const [ax,gx]=snap(d.xs,move?[visible.x,visible.x+visible.w,(l+r)/2]:edge.includes('w')?[l]:edge.includes('e')?[r]:[],tol);
+    const [ay,gy]=snap(d.ys,move?[visible.y,visible.y+visible.h,(t+bottom)/2]:edge.includes('n')?[t]:edge.includes('s')?[bottom]:[],tol);
     if(move||edge.includes('w'))l+=ax;
     if(move||edge.includes('e'))r+=ax;
     if(move||edge.includes('n'))t+=ay;
@@ -498,14 +609,15 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(d.batch){
       d.moved=translateBoxes(d.batch,stage.g,l-b.x,t-b.y);d.last=d.moved[d.id];
       for(const [key,r] of Object.entries(d.moved)){
-        const el=current(key);
-        if(el)positionWidget(el,key,r,stage.g,get(),layerDepth(get(),key));
+        const el=dragNode(d,key);
+        if(el)positionWidget(el,key,r,stage.g,get(),d.copy?10001:layerDepth(get(),key));
       }
       guides(gx,gy);return;
     }
     const next=fitWidget(d.id,{x:l,y:t,w:r-l,h:bottom-t},stage.g,move?'':edge,get());
     d.last=next;
-    positionWidget(d.el,d.id,next,stage.g,get(),10001);
+    if(transform.active){transform.change(next);guides(gx,gy);return}
+    positionWidget(dragNode(d,d.id),d.id,next,stage.g,get(),10001);
     if(!move)for(const img of d.el.querySelectorAll('img[data-artwork]'))refineArtwork(img,85);
     if(layerKind(get(),d.id)==='game')gameMeasures(next);
     outline(next);guides(gx,gy);
@@ -518,10 +630,18 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const d=drag;if(!d||d.pointer!==e.pointerId)return;
     if(e.type!=='pointerup'||!d.el.isConnected){cancel();refresh();return}
     drag=null;guides();host.classList.remove('dragging-part');
-    if(d.last){
-      d.el.style.zIndex=String(layerDepth(get(),d.id));
-      if(d.moved)saveBoxes(d.moved);else save(d.id,d.last);
+    if(!d.last||transform.active)return;
+    if(d.copy){
+      for(const ghost of d.ghosts)ghost.remove();
+      try{
+        const {ids,patch}=copyAt(get(),d.moved||{[d.id]:d.last},stage.g);
+        commit(patch,{label:'拖动复制'});
+        if(ids.length>1)mark(ids);else select(ids[0],true,true);
+      }catch(err){report(err);refresh()}
+      return;
     }
+    d.el.style.zIndex=String(layerDepth(get(),d.id));
+    if(d.moved)saveBoxes(d.moved);else save(d.id,d.last);
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(name,release);
   window.addEventListener('blur',()=>{cancel();refresh()});
@@ -553,6 +673,19 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       setLyrics(patch,'lyrics-'+lprop);
       return;
     }
+    const field=input.dataset.clockFace;
+    if(field&&selected&&layerKind(get(),selected)==='clock'){
+      const face=instanceConfig(get(),selected).clockFace;
+      const value=input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value;
+      if(!Object.hasOwn(face,field)||face[field]===value)return;
+      if(input.type==='range'){
+        input.style.setProperty('--fill',(value/input.max*100)+'%');
+        input.closest('label').querySelector('output').textContent=value+input.dataset.unit;
+      }
+      commit(instancePatch(get(),selected,{clockFace:{...face,[field]:value}}),
+        {render:input.type==='checkbox',label:'时钟数字效果',merge:input.type==='checkbox'?'':selected+'-face-'+field});
+      return;
+    }
     const wsHex=input.dataset.wsHex;
     if(wsHex&&selected&&e.type==='change'){
       let hex=input.value.trim().replace(/^#/,'');
@@ -577,8 +710,9 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
         input.style.setProperty('--fill',(value-input.min)*100/(Number(input.max)-Number(input.min))+'%');
       }
       if(input.type==='color'){
-        const hexInput=input.parentElement?.querySelector('[data-ws-hex]');
-        if(hexInput)hexInput.value=value.toUpperCase();
+        for(const picker of document.querySelectorAll('#partFields [data-ws-prop="'+wsProp+'"],#partFields [data-ws-hex="'+wsProp+'"]')){
+          if(picker!==input)picker.value=value.toUpperCase();
+        }
       }
       const next=cleanWidgetStyle({...(get().widgetStyles?.[selected]||{}),[wsProp]:value});
       const widgetStyles={...get().widgetStyles};
@@ -639,7 +773,27 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const item=current(selected);if(item)e.target.value=read(item)[dim];
   });
   function key(e){
-    if(!editing||e.target.matches('input,textarea,select,[contenteditable]'))return false;
+    if(e.defaultPrevented||e.isComposing)return false;
+    if(drag||rulers.dragging){
+      if(e.key==='Escape'){cancel();rulers.cancel();refresh()}
+      return true;
+    }
+    if(transform.active){
+      const rack=e.target.closest('.transform-bar');
+      if(e.key==='Escape'){transform.done();return true}
+      if(e.key==='Enter'&&!(rack&&e.target.closest('button'))){
+        if(rack)e.target.blur();
+        transform.done(true);return true;
+      }
+      if(rack&&e.target.matches('input'))return false;
+      if(rack&&e.target.matches('button')&&['Enter',' '].includes(e.key))return false;
+      const delta=deltaFor(e);
+      if(delta&&!e.metaKey&&!e.ctrlKey&&!e.altKey)transform.move(...delta);
+      else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z')transform.done();
+      else if(e.key==='?'||e.key==='Tab')return false;
+      return true;
+    }
+    if(!editing||e.target.closest('input,textarea,select,[contenteditable]'))return false;
     if(e.key==='Escape'){finish();return true}
     if(e.target.matches('button')&&['Enter',' '].includes(e.key))return false;
     if(multi&&!drag&&marked.size&&!e.metaKey&&!e.ctrlKey){
@@ -648,7 +802,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     }
     const el=selected&&current(selected);
     if(!selected||drag)return false;
-    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='d'){duplicate(selected);return true}
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='d'){if(!e.repeat)duplicate(selected);return true}
     if(!el||e.metaKey||e.ctrlKey||isLocked(get(),selected)||isHidden(get(),selected))return false;
     if(['Delete','Backspace'].includes(e.key)){toggle(selected);return true}
     const step=e.shiftKey?10:1,delta={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]}[e.key];
@@ -656,5 +810,6 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const r=read(el);save(selected,{...r,x:r.x+delta[0],y:r.y+delta[1]});return true;
   }
   new ResizeObserver(()=>{if(!drag)refresh()}).observe(host);
-  return {refresh,finish,action,key,add,update,updateCountdownButton,mark,bounds,get marked(){return [...marked]},get editing(){return editing},get selected(){return selected}};
+  return {refresh,finish,action,key,add,update,updateCountdownButton,mark,bounds,
+    get transforming(){return !!transform.active},get marked(){return [...marked]},get editing(){return editing},get selected(){return selected}};
 }

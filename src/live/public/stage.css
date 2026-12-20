@@ -400,3 +400,14 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .spinning-cover:after{content:"";position:absolute;left:46.5%;top:46.5%;height:7%;width:7%;background:#131828;border-radius:50%;box-shadow:0 0 0 1.5em #ffffff84}
 @media(prefers-reduced-motion:reduce){.live-stage .album-art.spinning-cover{animation:none}}
 .live-stage :is(.layer-text,.layer-countdown)[style*="--word-shadow"]>span{text-shadow:var(--word-shadow)!important}
+
+/* The numbers stay selectable as a single time value. The second coat is
+   purely visual, so neither a glow nor a shadow tints the clock icon. */
+.live-stage .show-clock b>span{position:relative;display:inline-block;white-space:pre;filter:var(--clock-halo,none)}
+.live-stage .show-clock b.clock-gradient>span{-webkit-text-fill-color:transparent}
+.live-stage .show-clock b.clock-gradient>span::after{content:attr(data-digits);position:absolute;inset:0;
+  background:var(--clock-ramp);-webkit-background-clip:text;background-clip:text;text-shadow:none;-webkit-text-stroke:0;pointer-events:none}
+@keyframes pg-clock-pulse{0%,36%,100%{opacity:1}53%,83%{opacity:.12}}
+@media(prefers-reduced-motion:no-preference){
+  .live-stage .show-clock b.pulse-colons>span:nth-child(even){animation:pg-clock-pulse 1s ease-in-out infinite}
+}

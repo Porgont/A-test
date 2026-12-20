@@ -286,8 +286,35 @@ function refreshApertures(root,g){
     if(node)node.style.clipPath=holes.length?`path(evenodd,'${aperturePath(area,holes)}')`:'none';
   }
 }
+// Keep the stroke, directional shadow and independent glow on separate
+// paint layers. Colons keep their advance when fading, even in local fonts.
+function styleClock(b,c,g){
+  if(!b)return;
+  const f=c.clockFace;
+  if(!f?.gradient&&!f?.power&&!f?.blink)return;
+  b.classList.toggle('clock-gradient',f.gradient);
+  if(f.gradient)b.style.setProperty('--clock-ramp',`linear-gradient(${f.angle}deg, var(--ws-color,var(--ink)), ${f.end})`);
+  if(f.power)b.style.setProperty('--clock-halo',`drop-shadow(0 0 ${f.blur*g.u}px ${f.glow}${Math.round(f.power*2.55).toString(16).padStart(2,'0')})`);
+  if(f.blink&&c.effects&&(c.clockMode==='wall'||c.timerStart))b.classList.add('pulse-colons');
+}
+function setClockDigits(b,text){
+  if(!b.classList.contains('pulse-colons')&&!b.classList.contains('clock-gradient')&&!b.style.getPropertyValue('--clock-halo')){
+    if(b.textContent!==text)b.textContent=text;
+    return;
+  }
+  const parts=b.classList.contains('pulse-colons')?text.split(/(:)/):[text];
+  if(b.childElementCount!==parts.length){
+    b.replaceChildren(...parts.map(()=>b.ownerDocument.createElement('span')));
+  }
+  parts.forEach((part,i)=>{
+    const span=b.children[i];if(span.dataset.digits===part)return;
+    span.dataset.digits=span.textContent=part;
+  });
+}
 // Move the real widget out of its automatic row. OBS and the editor use this same routine.
 export function positionWidget(el,id,r,g,c,z=10){
+  const turn=c.layerState?.[id]?.turn;
+  el.style.rotate=turn?turn+'deg':'';
   if(isInstance(c,id)){c=instanceConfig(c,id);id=layerKind(c,id)}
   const root=el.closest('.live-stage');
   if(el.parentElement!==root){
@@ -455,7 +482,9 @@ export class Stage {
     for(const img of this.el.querySelectorAll('img[data-artwork]'))refineArtwork(img,55);
   }
   set(c,example=false){
-    const key=JSON.stringify([c,example]);if(key===this.key)return;
+    // Ruler changes are editor-only. Keep playback and alert animations alive.
+    const {layoutGuides,...visibleState}=c;
+    const key=JSON.stringify([visibleState,example]);if(key===this.key){this.c=c;return}
     this.key=key;
     this.c=c;this.el.lang=c.language==='en'?'en':'zh-CN';this.example=example;
     const g=this.g=geometry(c), skin=skins[c.skin];
@@ -477,7 +506,7 @@ export class Stage {
       item.dataset.widget=id;
       const z=10+order.length-i,r=['rolling','alerts','lyrics','cards'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
       if(r)positionWidget(item,id,r,g,c,z);
-      else item.style.zIndex=String(z);
+      else {item.style.zIndex=String(z);if(c.layerState?.[id]?.turn)item.style.rotate=c.layerState[id].turn+'deg'}
       if(!this.visible(id)){item.dataset.muted='';item.style.visibility='hidden'}
       applyWidgetFX(item,id,c,g);
       applyWidgetStyle(item,id,c,g);
@@ -554,6 +583,7 @@ class WidgetPlayback{
     this.feed.mount(this.visible('cards')&&c.cards&&this.get('.message-stack'),c,g);
     this.effects.mount(this,c,g,id=>this.visible(id)&&c[id]);
     this.countdowns=this.kind?[]:Array.from(el.querySelectorAll('.layer-countdown'),item=>[item.firstElementChild,c.layers[item.dataset.widget]]);
+    styleClock(this.get('.show-clock b'),c,g);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;this.lyricKey='';this.lyricIdx=-2;this.wallLines=[];this.currentPos=0;
     this.renderMessages();this.renderMusic();this.tick();
     this.scrollOverflow(this.get('.show-title strong'));
@@ -764,8 +794,8 @@ class WidgetPlayback{
       this.second=sec;
       if(clock){
         const elapsed=fmt((this.c.timerHeld||0)+(this.c.timerStart?Math.max(0,now-this.c.timerStart)/1000:0));
-        clock.textContent=this.c.clockMode==='elapsed'?(elapsed.length===5?'00:'+elapsed:elapsed):
-          new Date(now).toLocaleTimeString('zh-CN',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        setClockDigits(clock,this.c.clockMode==='elapsed'?(elapsed.length===5?'00:'+elapsed:elapsed):
+          new Date(now).toLocaleTimeString('zh-CN',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
       }
       const left=this.get('.countdown');
       if(left)left.textContent=fmt(Math.ceil(Math.max(0,this.c.breakUntil-now)/1000));

@@ -1,5 +1,11 @@
 // Small, consistent line icons. All paths are local and use the current theme.
 const shapes={
+  paste:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1" fill="var(--input,white)"/><path d="M9 12h6M9 16h4"/>',
+  logbook:'<path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6M12 7v5l3 2"/>',
+  keymap:'<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/>',
+  xform:'<path d="M7 5h10M7 19h10M5 7v10M19 7v10M9 15l6-6"/><path d="M3 3h4v4H3zM17 3h4v4h-4zM17 17h4v4h-4zM3 17h4v4H3z"/>',
+  rulers:'<path d="M3 3h18v6H9v12H3zM7 3v3M11 3v2M15 3v3M3 11h3M3 15h2M3 18h3"/>',
+  guides:'<path d="M7 2v20M17 2v20M2 8h20M2 16h20" stroke-dasharray="3 2"/>',
   film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4M17 9h4m-4 6h4M10.5 9.5l3.5 2.5-3.5 2.5Z"/>',
   gif:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 9H7a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2v-3H8m4-3v6m3 0V9h4m-4 3h3"/>',
   frame:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 10V7h3M17 10V7h-3M7 14v3h3m7-3v3h-3"/>',

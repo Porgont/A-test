@@ -153,12 +153,12 @@ export const defaults = {
   alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
   cards:false,cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
   cardInteractions:'alerts',cardSource:'alerts',cardGift:true,cardGuard:true,cardSc:true,cardFollow:true,
-  clockIcon:true,albumStyle:'square',albumPeriod:12,
+  clockIcon:true,clockFace:{gradient:false,end:'#6dd9ff',angle:115,glow:'#328cff',power:0,blur:12,blink:false},albumStyle:'square',albumPeriod:12,
   music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
   avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
+  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,clockMode:'wall',timerStart:0,timerHeld:0,avatarLast:'default'
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(available){
@@ -199,7 +199,7 @@ const instanceKeys={
   music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
   avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
-  clock:['clockMode','timerStart','timerHeld','clockIcon'],game:[],liveBadge:[]
+  clock:['clockMode','timerStart','timerHeld','clockIcon','clockFace'],game:[],liveBadge:[]
 };
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
@@ -207,6 +207,28 @@ export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
+// Coordinates are fractions of the output canvas. The controller's own
+// ruler visibility is a local preference, never part of a scene.
+export const maxGuides=64;
+export function cleanGuides(input){
+  if(!Array.isArray(input))return [];
+  const out=[];
+  for(const item of input.slice(0,maxGuides)){
+    if(!item||!['x','y'].includes(item.axis)||!Number.isFinite(item.position))continue;
+    const position=clamp(item.position,0,1);
+    if(!out.some(g=>g.axis===item.axis&&Math.abs(g.position-position)<1e-7))out.push({axis:item.axis,position});
+  }
+  return out;
+}
+export function cleanPose(input,kind){
+  const out={};
+  if(kind!=='game'&&Number.isFinite(input?.turn)){
+    const turn=Math.round(clamp(input.turn,-180,180)*10)/10;
+    if(turn)out.turn=turn;
+  }
+  if(Number.isInteger(input?.pivot)&&input.pivot!==4&&input.pivot>=0&&input.pivot<=8)out.pivot=input.pivot;
+  return out;
+}
 export function layerFlagPatch(c,id,prop,value){
   const layerState={...c.layerState},flags={...layerState[id]};
   if(value)flags[prop]=true;else delete flags[prop];
@@ -253,7 +275,7 @@ const presetFields={
   ...extraLookFields,
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon'],
+  alerts:['alertStyles','alertGap'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],
   cards:['cardStyle','cardGap','cardMotion']
 };
 presetFields.countdown=presetFields.text;
@@ -267,9 +289,13 @@ function cleanLook(v){
     Object.hasOwn(layerTypes,kind)?cleanLayer(kind+'-1',raw):normalizeFields(raw,keys);
   return {kind,name,style:cleanWidgetStyle(v.style),fx:cleanFX(v.fx,kind),values:fieldsOf(values,keys)};
 }
-export function saveLook(c,id,name){
+export function layerLook(c,id,name='外观'){
   const kind=layerKind(c,id),data=Object.hasOwn(widgetTypes,kind)?instanceConfig(c,id):c.layers[id];
   const look=cleanLook({kind,name,style:c.widgetStyles[id],fx:c.widgetFX[id],values:data});
+  return look;
+}
+export function saveLook(c,id,name){
+  const look=layerLook(c,id,name),kind=layerKind(c,id);
   if(!look)throw Error('请输入预设名称');
   const looks=[...c.appearancePresets];
   if(looks.some(v=>v.kind===kind&&v.name===look.name))throw Error('已有同名预设，请换一个名称');
@@ -277,7 +303,9 @@ export function saveLook(c,id,name){
   return {appearancePresets:[...looks,look]};
 }
 export function useLook(c,id,index){
-  const look=c.appearancePresets[index];
+  return applyLook(c,id,c.appearancePresets[index]);
+}
+export function applyLook(c,id,look){
   if(!look||look.kind!==layerKind(c,id))throw Error('请选择相同类型的外观预设');
   const {values,style,fx}=structuredClone(look);
   const patch=Object.hasOwn(widgetTypes,look.kind)?instancePatch(c,id,values):
@@ -360,8 +388,9 @@ export function copyComponent(c,source,sourceRect){
   if(!widgetOn(c,source))throw Error('请先选择画面中的组件');
   const kind=layerKind(c,source);
   const {id,patch}=createLayer(c,kind,componentData(c,source)),g=geometry(c);
-  const name=c.layerState[source]?.name;
-  if(name)patch.layerState={...c.layerState,[id]:{name:name.slice(0,24)+' 副本'}};
+  const name=c.layerState[source]?.name,pose=cleanPose(c.layerState[source],kind);
+  if(name)pose.name=name.slice(0,24)+' 副本';
+  if(Object.keys(pose).length)patch.layerState={...c.layerState,[id]:pose};
   const base=sourceRect||widgetRect(c,source,g)||initialLayerRect({...c,...patch},id,g);
   const offset=Math.max(8,Math.round(32*g.u)),next={...base};
   next.x+=base.x+base.w+offset>g.w?-offset:offset;
@@ -531,7 +560,11 @@ function normalizeFields(c={},keys=null) {
   for(const k of Object.keys(out)){
     const v=c?.[k];
     if(v===undefined||v===null) continue;
-    if(k==='cardStyle')out[k]=cleanCard(v);
+    if(k==='clockFace'){
+      for(const field of ['gradient','blink'])if(typeof v[field]==='boolean')out[k][field]=v[field];
+      for(const field of ['glow','end'])if(typeof v[field]==='string'&&/^#[a-f0-9]{6}$/i.test(v[field]))out[k][field]=v[field];
+      for(const [field,max] of [['angle',360],['power',100],['blur',48]])if(Number.isFinite(v[field]))out[k][field]=clamp(Math.round(v[field]),0,max);
+    }else if(k==='cardStyle')out[k]=cleanCard(v);
     else if(k==='cardSource'){
       if(typeof v==='string'&&/^alerts(?:-[1-9]\d{0,3})?$/.test(v))out[k]=v;
     }else if(k==='alertStyles'){
@@ -561,9 +594,10 @@ function normalizeFields(c={},keys=null) {
         const layer=cleanLayer(id,item);
         if(layer)out.layers[id]=layer;
       }
-    }else if(k==='layerState'){
+    }else if(k==='layoutGuides')out[k]=cleanGuides(v);
+    else if(k==='layerState'){
       for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
-        const flags={};
+        const flags=cleanPose(v[id],layerKind(out,id));
         if(v[id]?.hidden===true)flags.hidden=true;
         if(v[id]?.locked===true)flags.locked=true;
         const name=safeText(v[id]?.name,28).trim();
@@ -637,7 +671,7 @@ function normalizeFields(c={},keys=null) {
 // Keep the current scene flat for existing renderers. Only the three inactive
 // layouts are stored here. A pre-3.13 file seeds all four from the original.
 const layoutKeys=[
-  'clockIcon','albumStyle','albumPeriod','cards',...instanceKeys.cards,
+  'layoutGuides','clockIcon','clockFace','albumStyle','albumPeriod','cards',...instanceKeys.cards,
   'layout','padding','sideSize','showGame','showTitle','nameTag','liveBadge','clock','clockMode',
   'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
@@ -738,7 +772,7 @@ function cleanGroupLook(p){
     if(kind==='pomodoro')Object.assign(data,{started:0,elapsed:0,earned:0,savedDay:0});
     if(isClip(kind))Object.assign(data,{epoch:0,offset:0});
     const area={x:clamp(box.x,0,1),y:clamp(box.y,0,1),w:clamp(box.w,0,1),h:clamp(box.h,0,1)};
-    items.push({data,box:area,name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
+    items.push({data,box:area,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
       fx:cleanFX(entry.fx,kind),hidden:entry.hidden===true,locked:entry.locked===true});
   }
   return {name,items};
@@ -762,7 +796,7 @@ export function saveGroup(c,ids,name,boxes){
     const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat','avatar'].includes(id)?g[id]:
       ['alerts','rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
     if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
-    return {data:componentData(c,id),box:widgetValue(r,g),name:c.layerState[id]?.name,
+    return {data:componentData(c,id),box:widgetValue(r,g),...cleanPose(c.layerState[id],layerKind(c,id)),name:c.layerState[id]?.name,
       style:c.widgetStyles[id],fx:c.widgetFX[id],hidden:isHidden(c,id),locked:isLocked(c,id)};
   });
   if(items.length<2||items.length>maxLayers)throw Error('请选中 2 至 48 个图层。');
@@ -785,7 +819,7 @@ export function addGroup(c,index,now){
     const {id,patch}=createLayer(view,data.kind,data);
     Object.assign(view,patch);ids.unshift(id);
     view.widgets[id]={...entry.box,z:layerDepth(view,id)};
-    view.layerState[id]={name:entry.name,locked:entry.locked,hidden:entry.hidden};
+    view.layerState[id]={...cleanPose(entry,entry.data.kind),name:entry.name,locked:entry.locked,hidden:entry.hidden};
     view.widgetStyles[id]=entry.style;view.widgetFX[id]=entry.fx;
   }
   const groups=combineGroup(view,ids,preset.name).groups;

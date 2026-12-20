@@ -91,6 +91,7 @@ function groupPanel(c){
       <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
     </div>`).join('')}
     <div class="batch-fields" hidden>
+      <button type="button" class="btn secondary full" data-act="pasteStyle">${icon('paste',16)}粘贴样式</button>
       <div class="group-heading"><b id="batchCount"></b>
         <button class="btn linklike" type="button" data-act="makeGroup">编组</button>
         <button class="btn linklike" type="button" data-act="saveGroup">存为预设</button>
@@ -128,7 +129,7 @@ export function layerRows(c){
     ${groupPanel(c)}
     <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请从组件库添加一个组件。</p>'}</div>
     <div id="partFields" hidden></div>
-    <div class="parts-heading layer-prefs"><label class="layer-check" title="拖动时按住 Alt 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
+    <div class="parts-heading layer-prefs"><label class="layer-check" title="移动时按住 Shift 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
       <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
     <div class="component-library" id="layerLibrary">
       <div class="parts-heading"><b>组件库</b><small>点组件添加，点星标收藏</small></div>
@@ -209,6 +210,18 @@ function wsSurface(c,id,withPresets=true){
     ${wsRange('border','边框宽度',border,0,8,1,' px')}
     ${wsRange('shadow','卡片阴影',shadow,0,48,1,' px')}
     <div class="ws-colors single">${wsColor('shadowColor','阴影颜色',s.shadowColor,'#07224e',s.shadowColor!=='#07224e')}</div>`;
+}
+function clockEffects(c){
+  const f=c.clockFace,base=c.widgetStyles.clock?.color||skins[c.skin].ink;
+  const slider=(key,label,max,unit)=>`<label class="layer-slide"><span>${label}</span><input type="range" data-clock-face="${key}" min="0" max="${max}" value="${f[key]}" style="--fill:${f[key]*100/max}%" data-unit="${unit}" aria-label="${label}"><output>${f[key]}${unit}</output></label>`;
+  const toggle=(key,label)=>`<label class="layer-check"><input type="checkbox" data-clock-face="${key}" ${f[key]?'checked':''}>${label}</label>`;
+  const color=(key,label,value)=>`<label class="time-swatch">${label}<input type="color" ${key==='color'?'data-ws-prop="color"':'data-clock-face="'+key+'"'} value="${value}" aria-label="${label}"></label>`;
+  return `<section class="clock-effects"><div class="parts-heading"><b>数字效果</b><button type="button" class="btn linklike" data-act="clockShadow">${icon('palette',15)}文字投影</button></div>
+    <div class="clock-swatches">${[['plain','原色'],['ice','冰川'],['dusk','晚霞'],['neon','霓虹']].map(([k,label])=>`<button type="button" data-act="clockTheme" data-tab="${k}"><i aria-hidden="true">08</i>${label}</button>`).join('')}</div>
+    <div class="clock-row">${toggle('gradient','渐变文字')}${toggle('blink','冒号闪烁')}</div>
+    <div class="clock-row">${color('color','数字色',base)}${f.gradient?color('end','渐变终点',f.end):''}${color('glow','发光色',f.glow)}</div>
+    ${f.gradient?slider('angle','渐变角度',360,'°'):''}${slider('power','外发光强度',100,'%')}${slider('blur','发光范围',48,' px')}
+    ${f.blink&&!c.effects?'<p class="note">打开场景动效后冒号才会闪烁。</p>':''}</section>`;
 }
 function widgetStylePanel(c,id,styleTab='words'){
   const meta=wsMeta[id],layer=c.layers?.[id];
@@ -310,7 +323,7 @@ function detail(v,id,now,c,styleTab){
   }
   if(id==='game')return '<p class="note">拖动画面可移动，拉动边框或修改宽、高会等比缩放。比例可在「布局」里更改。请同步调整 OBS/B站直播姬的游戏源。</p>';
   if(id==='clock')return `<label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label><div class="segments inner-tabs ws-tabs"><button type="button" data-key="clockMode" data-val="wall" aria-pressed="${c.clockMode==='wall'}">本地时钟</button><button type="button" data-key="clockMode" data-val="elapsed" aria-pressed="${c.clockMode==='elapsed'}">正计时</button></div>
-    ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+widgetStylePanel(c,id,styleTab);
+    ${c.clockMode==='elapsed'?`<div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`:''}`+clockEffects(c)+widgetStylePanel(c,id,styleTab);
   if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
     ${c.album?`<div class="segments inner-tabs ws-tabs"><button type="button" data-key="albumStyle" data-val="square" aria-pressed="${c.albumStyle==='square'}">方形封面</button><button type="button" data-key="albumStyle" data-val="vinyl" aria-pressed="${c.albumStyle==='vinyl'}">旋转唱片</button></div>
       ${c.albumStyle==='vinyl'?`<label class="layer-slide">每圈时长<input type="range" min="3" max="60" data-setting="albumPeriod" data-unit=" 秒" value="${c.albumPeriod}" style="--fill:${(c.albumPeriod-3)/57*100}%"><output id="albumPeriod-val">${c.albumPeriod} 秒</output></label>`:''}`:''}
@@ -377,8 +390,13 @@ export function layerInspector(c,id,now,styleTab='words'){
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
+    ${hidden||locked?'':`<button type="button" class="btn secondary full free-transform" data-act="freeTransform" title="自由变换 (T)">${icon('xform',16)}自由变换<kbd>T</kbd></button>`}
     <button type="button" class="btn secondary full projection-open" data-act="layerEffects" data-item="${id}">${icon('palette',16)}图层样式与投影${c.widgetFX[id]?.typeShadow||c.widgetFX[id]?.dropShadow?' · 已设置':''}</button>
     ${c.widgetFX[id]?.typeShadow||c.widgetFX[id]?.dropShadow?'<p class="note">精细投影优先。要启用下方的基础阴影，请在「图层样式与投影」中将对应投影恢复默认。</p>':''}
+    <div class="style-transfer">
+      <button type="button" class="btn secondary" data-act="copyStyle" title="复制样式 (Ctrl + Alt + C)">${icon('copy',15)}复制样式</button>
+      <button type="button" class="btn secondary" data-act="pasteStyle" title="粘贴样式 (Ctrl + Alt + V)">${icon('paste',15)}粘贴样式</button>
+    </div>
     ${content}
     ${kind==='alerts'?'<button type="button" class="btn secondary full" data-act="cardStyle">'+icon('palette',17)+'自定义卡片外观</button>':''}
 
@@ -477,7 +495,7 @@ export function installLayerSorting(reorder){
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&drag){end(false);e.stopImmediatePropagation();e.preventDefault();return}
     const card=e.target.closest('.layer-list [data-card]');
-    if(!card||!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+    if(!card||!e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.closest('input,textarea,select,[contenteditable]')||!['ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();e.stopImmediatePropagation();
     const items=rows(),to=items.indexOf(card)+(e.key==='ArrowUp'?-1:1);
     if(to>=0&&to<items.length)reorder(card.dataset.card,to,true);

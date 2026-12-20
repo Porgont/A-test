@@ -67,17 +67,17 @@ html:has(#ca-updates[open]){overflow:hidden}
 }
 #ca-updates .ca-news-scroll:focus-visible{outline:2px solid var(--news-blue);outline-offset:-3px}
 #ca-updates ol{list-style:none}
-#ca-updates .ca-item{position:relative;list-style:none;padding:21px 0 3px 25px}
-#ca-updates .ca-item::after{
+#ca-updates [data-release-id]{position:relative;list-style:none;padding:21px 0 3px 25px}
+#ca-updates [data-release-id]::after{
   content:"";position:absolute;left:5px;top:33px;height:100%;width:1px;background:var(--line);
 }
-#ca-updates .ca-item:not(:has(~.ca-item:not([hidden])))::after{display:none}
-#ca-updates .ca-item::before{
+#ca-updates [data-release-id]:not(:has(~[data-release-id]:not([hidden])))::after{display:none}
+#ca-updates [data-release-id]::before{
   content:"";display:block;position:absolute;left:1px;top:28px;width:9px;height:9px;border-radius:50%;
   background:var(--news-paper);border:2px solid color-mix(in srgb,var(--news-blue) 54%,var(--news-paper));
   box-sizing:border-box;z-index:1;box-shadow:0 0 0 4px var(--news-paper);
 }
-#ca-updates .ca-item[aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
+#ca-updates [data-release-id][aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
 #ca-updates .ca-stamp{font-size:13px;gap:9px;font-variant-numeric:tabular-nums;color:var(--news-sub);line-height:22px}
 #ca-updates .ca-stamp strong{font-size:15px;font-weight:690;color:var(--news-blue)}
 #ca-updates .ca-stamp span{font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}
@@ -94,7 +94,7 @@ html:has(#ca-updates[open]){overflow:hidden}
   #ca-updates .ca-find label,#ca-updates .ca-filters{flex:none;width:100%}
   #ca-updates .ca-find input{font-size:16px}
   #ca-updates .ca-filters button{flex:1;padding:0;height:38px}
-  #ca-updates .ca-item{padding-left:20px}
+  #ca-updates [data-release-id]{padding-left:20px}
   #ca-updates h3{font-size:16px}
   #ca-updates .ca-stamp time{font-size:12px}
   .site .ver .ca-news-open{margin-right:9px}

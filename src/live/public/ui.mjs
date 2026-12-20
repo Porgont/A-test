@@ -1,4 +1,5 @@
 import {icon} from './icons.mjs';
+import {transformBar} from './transform.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels,slideSize} from './core.mjs';
 import {layerRows,layerName} from './layers.mjs';
@@ -101,7 +102,7 @@ function skinSection(c){
     ${range('blur','高斯模糊',c,0,45,' px')}
     ${overridden.length?`<div class="note">以下组件已单独设置底板或模糊，优先使用各自设置：${esc(overridden.map(id=>layerName(c,id)).join('、'))}。 ${btn('resetGlobalOverrides','undo','全部恢复跟随全局','linklike')}</div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
-    ${toggle('effects','图集过渡与动态音波',c)}
+    ${toggle('effects','图集过渡、音波与时钟动效',c)}
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里单独添加的游戏画面会保持清晰。')}
   `;
 }
@@ -333,14 +334,21 @@ export function shell(conn) {
       <div class="panel-title preview-title">
         <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
         <div class="preview-actions">
-          <span class="edit-history" role="group" aria-label="编辑历史">${tool('undo','back','撤销 (Ctrl + Z)')}${tool('redo','forward','重做 (Ctrl + Shift + Z)')}</span>
+          <span class="edit-history" role="group" aria-label="编辑历史">${tool('undo','back','撤销 (Ctrl + Z)')}${tool('redo','forward','重做 (Ctrl + Shift + Z)')}${tool('historyPanel','logbook','历史记录 (H)')}</span>
           ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
         </div>
       </div>
       <div class="view-wrap"><div id="stage" class="stage-host"></div></div>
-      <div class="measure"><div class="measure-info" id="gameMeasures"></div>${conn.draft?btn('standalone','download','导出 HTML','linklike','导出当前场景为独立 HTML'):btn('help','help','接入指南','linklike','OBS/B站直播姬 接入指南')}</div>
+      ${transformBar()}
+      <div class="measure"><div class="measure-info" id="gameMeasures"></div>
+        <div class="editing-buttons">
+          ${tool('freeTransform','xform','自由变换 (T)')}
+          ${tool('rulers','rulers','显示或隐藏标尺 (R)')}
+          ${tool('guideMenu','guides','标尺与参考线')}
+        </div>
+        <div class="measure-actions">${btn('shortcuts','keymap','快捷键','linklike','快捷键 (?)')}${conn.draft?btn('standalone','download','导出 HTML','linklike','导出当前场景为独立 HTML'):btn('help','help','接入指南','linklike','OBS/B站直播姬 接入指南')}</div></div>
      </section>
      <section class="quick glass">
        <div class="panel-title"><h2>${icon('layers',21)}场景切换</h2><div class="scene-actions">
@@ -356,7 +364,7 @@ export function shell(conn) {
     <div class="panel-title"><h2 id="panelTitle"></h2><div class="tools">
       <button type="button" class="btn tool" id="stopSpectrum" data-act="spectrumSource" data-item="stop" title="断开声音" aria-label="断开声音" hidden>${icon('mixer',18)}</button>
       <button type="button" class="btn tool" data-say="stop" title="停止弹幕朗读" aria-label="停止弹幕朗读" hidden>${icon('voice',18)}</button>
-      ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
+      ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }${tool('historyPanel','logbook','历史记录 (H)')}<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
     </div>
     <div id="controls"></div>
    </aside>
