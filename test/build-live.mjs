@@ -12,7 +12,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
-const scripts=['shadows','widgets','core','scenes','icons','resample','stream','extras','stage','crop','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','cardstyle','speech','capture','studio'];
+const scripts=['shadows','widgets','core','scenes','icons','resample','stream','extras','stage','crop','stylemodel','styleinputs','cardstyle','typography','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','layerstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
@@ -23,7 +23,7 @@ export const appFiles=[
   ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','english.js','language.js','shortcuts.css','shortcuts.html','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
-  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes','editing'].map(f=>'test/'+f+'.test.mjs')
+  ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes','editing','styles'].map(f=>'test/'+f+'.test.mjs')
 ];
 const newsFiles=['updates.css','updates.js','updates.json'];
 export const deliveryFiles=[

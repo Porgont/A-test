@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize,geometry,applySettings,copyComponent,createLayer,layerStack,combineGroup,widgetRect,cleanPose,cleanGuides,
-  instanceConfig,saveGroup,addGroup,saveLook,useLook,sceneSnapshot,rect} from '../public/core.mjs';
+  instanceConfig,saveGroup,addGroup,saveLook,useLook,sceneSnapshot,rect,widgetBlur,widgetSurface} from '../public/core.mjs';
 import {openStudio,switchScene,addScene} from '../public/scenes.mjs';
 import {copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {anchorOf,pivotBox,rotatedBox,resizeTurned,transformPatch,wrapAngle,poseAt,copyAt} from '../public/precision.mjs';
@@ -10,6 +10,8 @@ import {EditHistory} from '../public/timeline.mjs';
 import {shortcutEntries,shortcutGroups} from '../public/shortcuts.mjs';
 import {standaloneConfig} from '../public/files.mjs';
 import {layerInspector} from '../public/layers.mjs';
+import {beginLook,effectSections} from '../public/stylemodel.mjs';
+import {layerFields} from '../public/layerstyle.mjs';
 
 const styledFace={gradient:true,end:'#df9265',angle:36,glow:'#1753fb',power:76,blur:21,blink:true};
 const turn={turn:26.5,pivot:7},box=rect(640,390,320,120);
@@ -21,7 +23,36 @@ test('older scenes opt out of clock effects, turns and guides by default',()=>{
   assert.deepEqual(c.layoutGuides,[]);
   assert.deepEqual(poseAt(c,'clock'),{turn:0,pivot:4});
   assert.deepEqual([c.clockFace.gradient,c.clockFace.power,c.clockFace.blink],[false,0,false]);
-  assert.match(layerInspector(c,'clock',0),/clockShadow/);
+  assert.match(layerInspector(c,'clock',0),/data-act="layerEffects"/);
+  assert.equal(effectSections('clock').typeShadow,'文字投影');
+  assert.match(layerFields(beginLook(c,'clock'),'typeShadow'),/data-field="angle"/);
+});
+test('moving, scaling or copying clocks never inherits blur or a panel from the theme',()=>{
+  let c=normalize({blur:44,glass:90,clockFace:styledFace,clockMode:'elapsed'});
+  assert.equal(widgetBlur(c,'clock'),0);
+  c=move(c,'clock',rect(210,285,620,135),turn);
+  c=applySettings(c,copyComponent(c,'clock').patch);
+  c=add(c,'clock');
+  for(const id of ['clock','clock-2','clock-3']){
+    assert.equal(widgetBlur(c,id),0);
+    assert.deepEqual(widgetSurface(c,id),{alpha:0,border:0,radius:0});
+    assert.doesNotMatch(layerInspector(c,id,0),/data-effect="blur"/);
+    assert.match(layerFields(beginLook(c,id),'blur'),/value="0" data-field="fx.blur"/);
+    assert.equal(widgetBlur(standaloneConfig(c),id),0);
+  }
+  assert.equal(c.clockFace.blur,styledFace.blur);
+  assert.equal(widgetBlur(move(c,'title',box,turn),'title'),44);
+});
+test('a clock can still opt into its own background and keep it through edits and export',()=>{
+  let c=normalize({widgetFX:{clock:{blur:26}},widgetStyles:{clock:{alpha:65,fill:'#2468ab',radius:8}}});
+  c=move(c,'clock',box,turn);
+  c=applySettings(c,copyComponent(c,'clock').patch);
+  c=applySettings(c,{widgetFX:{...c.widgetFX,clock:{blur:0}}});
+  const out=standaloneConfig(c);
+  assert.equal(widgetBlur(out,'clock'),0);
+  assert.equal(widgetBlur(out,'clock-2'),26);
+  assert.equal(widgetSurface(out,'clock-2').alpha,65);
+  assert.equal(widgetSurface(out,'clock-2').fill,'#2468ab');
 });
 test('face inputs and pose properties are strictly bounded',()=>{
   const c=normalize({clockFace:{gradient:1,end:'url(bad)',angle:700,glow:'#abcd',power:200,blur:-8,blink:'yes',media:'no'},
@@ -146,7 +177,8 @@ test('scene switching retains guides and effects, output excludes editor-only se
   c=applySettings(c,switchScene(c,'game'));
   assert.deepEqual(sceneSnapshot(c),source);
   const output=standaloneConfig(c);
-  assert.equal(output.layoutGuides,undefined);assert.deepEqual(output.layerState.clock,turn);
+  assert.equal(output.layoutGuides,undefined);assert.equal(output.sceneBookVersion,undefined);
+  assert.deepEqual(output.layerState.clock,turn);
   assert.deepEqual(output.clockFace,styledFace);
 });
 test('history merges related continuous changes and restores directly across scenes',()=>{

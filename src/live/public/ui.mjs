@@ -3,6 +3,7 @@ import {transformBar} from './transform.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels,slideSize} from './core.mjs';
 import {layerRows,layerName} from './layers.mjs';
+import {sceneOverrides} from './stylemodel.mjs';
 import {scenes,sceneName,skins,canvases,ratios,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
 export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','形象与图集']};
 export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
@@ -85,12 +86,7 @@ function backgroundSection(c){
   </div>`;
 }
 function skinSection(c){
-  const overridden=Object.keys({...c.widgetFX,...c.widgetStyles}).filter(id=>{
-    const fx=c.widgetFX?.[id],ws=c.widgetStyles?.[id];
-    const hasBlur=fx&&Number.isFinite(fx.blur);
-    const hasSurface=ws&&Boolean(ws.fill||ws.borderColor||Number.isFinite(ws.alpha)&&ws.alpha>=0||Number.isFinite(ws.radius)&&ws.radius>=0||Number.isFinite(ws.border)&&ws.border>=0||Number.isFinite(ws.shadow)&&ws.shadow>=0);
-    return hasBlur||hasSurface;
-  });
+  const overridden=sceneOverrides(c);
   return `<div class="field">${label('边框主题')}<div class="skins">${Object.entries(skins).map(([id,s])=>
     `<button ${value('skin',id)} aria-label="${s.name}" title="${s.name}" aria-pressed="${id===c.skin}">
       <i style="--sw:${s.accent};--sh:${s.bg}">${id===c.skin?icon('check'):''}</i><span>${s.name}</span></button>`).join('')}</div></div>
@@ -98,9 +94,10 @@ function skinSection(c){
     <div class="toggle-line"><span>自定义强调色</span><div class="flex">
       <label class="color-pick"><input aria-label="强调色" type="color" data-setting="accent" value="${c.accent||skins[c.skin].accent}"><code>${(c.accent||skins[c.skin].accent).toUpperCase()}</code></label>
       ${tool('resetColor','undo','恢复主题色')}</div></div>
-    ${line}${range('glass','卡片不透明度',c,20,100,'%') }
-    ${range('blur','高斯模糊',c,0,45,' px')}
-    ${overridden.length?`<div class="note">以下组件已单独设置底板或模糊，优先使用各自设置：${esc(overridden.map(id=>layerName(c,id)).join('、'))}。 ${btn('resetGlobalOverrides','undo','全部恢复跟随全局','linklike')}</div>`:''}
+    ${line}${range('glass','默认底板不透明度',c,20,100,'%')}
+    ${range('blur','默认背景模糊',c,0,45,' px')}
+    <p class="note">适用于弹幕列表、正在播放和移出顶栏的直播标题。其他图层可在「文字与图层效果」中单独设置。</p>
+    ${overridden.length?`<div class="note"><span>以下图层已单独设置不透明度或背景模糊。</span> ${overridden.map(id=>`<span${c.layerState[id]?.name?' translate="no"':''}>${esc(layerName(c,id))}</span>`).join(c.language==='en'?', ':'、')} ${btn('resetGlobalOverrides','undo','恢复跟随场景','linklike')}</div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
     ${toggle('effects','图集过渡、音波与时钟动效',c)}
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里单独添加的游戏画面会保持清晰。')}
@@ -118,7 +115,7 @@ export function designPane(c,sub){
 function effectHead(id,name,c){
   return `<div class="effect-head"><div>${icon(id==='rolling'?'fly':'gift',20)}<b>${name}</b></div>
     ${toggle(id,'在'+esc(sceneName(c))+'中显示',c)}
-    <div class="effect-actions">${btn('placeEffect','scan','调整位置','linklike','在画面上移动和缩放',`data-tab="${id}" ${c[id]?'':'disabled'}`)}
+    <div class="effect-actions">${btn('placeEffect','scan','组件管理','linklike','调整位置和文字排版',`data-tab="${id}" ${c[id]?'':'disabled'}`)}
     ${btn('outputs','layers','分离输出','linklike','单独预览或复制链接',`data-tab="${id}"`)}</div></div>`;
 }
 function rollSection(c){
@@ -129,11 +126,11 @@ function rollSection(c){
     btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',c.rolling?'':'disabled'))+
     range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
     (c.widgets.rolling?btn('rollReset','undo','恢复跟随主画面','secondary full'):range('rollArea','主画面顶部范围',c,10,100,'%'))+
-    line+toggle('rollColor','保留弹幕原色',c)+
+    line+
     toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
     (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
     toggle('rollGifts','同时滚动礼物等互动消息',c)+
-    '<p class="note">文字大小、字体、描边、不透明度和高斯模糊请在「场景编辑 → 组件 → 全屏弹幕」中调节。</p>'+line+
+    '<p class="note">请在「组件管理」中调整字体、字号和弹幕原色。描边、不透明度和高斯模糊在「文字与图层效果」中。</p>'+line+
     toggle('rollSafe','留出不显示弹幕的区域',c)+
     (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于全屏弹幕区域，虚线只在编辑时可见。</p>`+
     row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
@@ -144,7 +141,7 @@ function alertSection(c,kind,rank){
   const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-event-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
   return effectHead('alerts','互动提醒',c)+
     segments('alertKind',Object.entries(eventNames),kind,true,'event-tabs')+
-    btn('cardStyle','palette','自定义卡片外观','secondary full card-style-entry')+
+    btn('cardStyle','palette','文字与图层效果','primary full projection-open')+
     `<label class="toggle-line"><span>接收${name}提醒</span><span class="switch"><input type="checkbox" role="switch" data-event-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
     row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="2" max="30" step="1" data-event-option="seconds" value="${opt.seconds}"></label>`,
     choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
@@ -154,8 +151,8 @@ function alertSection(c,kind,rank){
     `<p class="note">${c.alerts&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'请先开启本场景的互动提醒和当前类型，才能试播。'}${kind==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':kind==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
     line+range('alertVolume','各类提醒音量',c,0,100,'%')+
     select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
-    range('alertLimit','最多同时显示',c,1,5,' 张')+range('alertGap','卡片间距',c,0,36,' px')+
-    '<p class="note">卡片过多时优先显示醒目留言。拖高组件可容纳更多卡片，高斯模糊请在「场景编辑 → 组件 → 互动提醒」或上方「自定义卡片外观」里调节。</p>'+
+    range('alertLimit','最多同时显示',c,1,5,' 张')+
+    '<p class="note">卡片过多时优先显示醒目留言。请在「组件管理」中调整排版、图标、显示信息和卡片间距。</p>'+
     tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
 }
 export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,geometry,sceneSnapshot,instanceConfig,widgetRect,createLayer,copyComponent,saveLook,useLook} from '../public/core.mjs';
+import {normalize,applySettings,geometry,sceneSnapshot,instanceConfig,widgetRect,widgetBlur,createLayer,copyComponent,saveLook,useLook} from '../public/core.mjs';
 import {addScene,openStudio,removeScene,renameScene,applyTemplate,switchScene,sceneTemplate,suggestName} from '../public/scenes.mjs';
 import {parseSceneFile,mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {appearancePatch,supportsStyle} from '../public/appearance.mjs';
@@ -26,9 +26,32 @@ test('fresh projects match the two 1080p designs and offer only two built-in sce
   assert.equal(singing.avatar,'obs');
   assert.equal(singing.layers['ranking-1'].metric,'gift');
   assert.equal(singing.widgetStyles.clock.alpha,0);
+  assert.equal(widgetBlur(singing,'clock'),0);
   check(singing,'avatar',[484,111,896,943]);
   check(singing,'chat',[29,112,422,919]);
   assert.deepEqual(applySettings(singing,switchScene(singing,'game')),game);
+});
+test('upgrade only the legacy singing preset clock, even when the scene is inactive',()=>{
+  const old=openStudio();
+  delete old.sceneBookVersion;
+  const sing=old.sceneBook.find(e=>e.id==='sing').config;
+  sing.widgetFX.clock={blur:19};
+  const migrated=openStudio(old);
+  const current=applySettings(migrated,switchScene(migrated,'sing'));
+  assert.equal(widgetBlur(current,'clock'),0);
+  assert.equal(sing.widgetFX.clock.blur,19);
+  const active={...current,widgetFX:sing.widgetFX};
+  delete active.sceneBookVersion;
+  assert.equal(widgetBlur(openStudio(active),'clock'),0);
+  // Changing a preset intentionally to 19 px in the new version survives a restart.
+  const edited=applySettings(current,{widgetFX:sing.widgetFX});
+  assert.equal(widgetBlur(openStudio(edited),'clock'),19);
+  assert.equal(widgetBlur(openStudio({...active,widgetFX:{clock:{blur:16}}}),'clock'),16);
+  assert.equal(widgetBlur(openStudio({...active,widgetStyles:{clock:{alpha:42}}}),'clock'),19);
+  assert.equal(widgetBlur(openStudio({...active,widgets:{clock:{...active.widgets.clock,x:.3}}}),'clock'),19);
+  const custom=applySettings(edited,addScene(edited,'My own scene'));
+  delete custom.sceneBookVersion;
+  assert.equal(widgetBlur(openStudio(custom),'clock'),19);
 });
 test('saved projects keep an older on-air layout, settings and media across round trips',()=>{
   const old=normalize({scene:'away',awayTitle:'Old',streamer:'Host',height:1440,blocked:'private'});

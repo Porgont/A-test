@@ -1,15 +1,16 @@
 import {createDraft,downloadStudio} from './draft.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,cleanWidgetStyle,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,geometry,layoutPreset,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,rollPresets,widgetOn,layerStack,outputLink,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
 import {layerName,filterLibrary,starComponent} from './layers.mjs';
-import {editAppearance,copyStyle,pasteStyle} from './appearance.mjs';
+import {editBulkAppearance,copyStyle,pasteStyle} from './appearance.mjs';
 import {EditHistory,showHistory} from './timeline.mjs';
 import {openKeys} from './shortcuts.mjs';
-import {cardStudio} from './cardstyle.mjs';
+import {editLayerStyle} from './layerstyle.mjs';
+import {inheritSceneGlass} from './stylemodel.mjs';
 import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
 import {createLayoutEditor} from './layout.mjs';
@@ -567,7 +568,7 @@ async function boot(){
       tab='design';designSub='parts';paint();drawControls(true);
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
-    },showGameMeasures,spectrum.refresh,{dialog,report});
+    },showGameMeasures,spectrum.refresh,{dialog,report,getKind:()=>alertKind,setKind:kind=>{alertKind=kind}});
     enablePlacement();
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
@@ -1002,12 +1003,21 @@ async function buttonAction(b){
   }
   switch(act){
     case 'freeTransform':case 'rulers':case 'guideMenu':case 'guideToggle':return designer.action(act);
-    case 'clockTheme':return designer.action(act,next);
-    case 'clockShadow':case 'globalLook':case 'layerEffects':{
-      const multi=act==='globalLook';
-      return editAppearance(c,multi?(designer.marked.length?designer.marked:designer.selected?[designer.selected]:[]):[b.dataset.item||designer.selected],{
-        multi,initial:act==='clockShadow'?'typeShadow':'',get:()=>c,dialog,commit:patch=>{setConfig(patch,{label:multi?'批量修改外观':'图层样式与投影'});toast('已应用图层样式，可撤销')}
-      });
+    case 'globalLook':{
+      const ids=designer.marked.length?designer.marked:designer.selected?[designer.selected]:[];
+      return editBulkAppearance(c,ids,{get:()=>c,dialog,commit:patch=>{
+        setConfig(patch,{label:'批量修改外观'});toast('已批量修改外观，可撤销');
+      }});
+    }
+    case 'cardStyle':case 'layerEffects':{
+      const id=act==='cardStyle'?controlOwner(b)||'alerts':b.dataset.item||designer.selected;
+      return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,commit:(patch,type,rank)=>{
+        if(layerKind(c,id)==='alerts'){alertKind=type;trialRank=rank}
+        const previous=c;
+        setConfig(patch,{label:'文字与图层效果'});
+        if(previous===c)drawControls();
+        else toast('已应用文字与图层效果，可撤销');
+      }});
     }
     case 'starLayer':return starComponent(c,b.dataset.item);
     case 'renameLayer':case 'makeGroup':case 'renameGroup':case 'saveGroup':return nameDialog(act,b.dataset.item);
@@ -1058,24 +1068,6 @@ async function buttonAction(b){
         toast('已删除预设，可撤销');
       });
       setConfig(useLook(c,id,i));modal.close();toast('已应用「'+look.name+'」');return;
-    }
-    case 'cardStyle':{
-      const scene=c.currentScene,id=controlOwner(b)||'alerts';
-      const cards=layerKind(c,id)==='cards';
-      return cardStudio(instanceConfig(c,id),cards?'message':alertKind,trialRank,dialog,(styles,kind,rank)=>{
-        if(scene!==c.currentScene||layerKind(c,id)!==(cards?'cards':'alerts'))throw Error('场景已切换，请重新打开卡片外观。');
-        if(cards)editOwner(id,{cardStyle:styles.message});
-        else{alertKind=kind;trialRank=rank;editOwner(id,{alertStyles:styles})}
-        toast('已保存「'+layerName(c,id)+'」的卡片外观');
-      });
-    }
-    case 'clearFX':{
-      const widgetFX={...c.widgetFX},id=b.dataset.item,fx={...widgetFX[id]};
-      delete fx.blur;delete fx.soften;
-      if(Object.keys(fx).length)widgetFX[id]=fx;else delete widgetFX[id];
-      if(c.widgetFX[b.dataset.item])setConfig({widgetFX});
-      else drawControls();
-      return;
     }
     case 'outputs':return outputDialog(next,next&&next===activeKind()?ownerFor(next):'');
     case 'outputMode':return refreshOutput(next);
@@ -1146,11 +1138,6 @@ async function buttonAction(b){
       replaceLayer=act==='addLayer'?'':b.dataset.item;
       return selectFile(field);
     }
-    case 'alignLayer':case 'alignLyrics':return designer.action(act,b.dataset.align);
-    case 'wsTab':return designer.action(act,b.dataset.tab);
-    case 'wsLook':return designer.action(act,b.dataset.look);
-    case 'wsAuto':return designer.action(act,b.dataset.prop);
-    case 'wsReset':return designer.action(act,b.dataset.item);
     case 'resetCountdown':case 'runCountdown':case 'upWidget':case 'downWidget':
     case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':
@@ -1198,19 +1185,8 @@ async function buttonAction(b){
     case 'redo':return step(false);
     case 'resetColor':return setConfig({accent:''});
     case 'resetGlobalOverrides':{
-      const widgetStyles={},widgetFX={};
-      for(const [id,st] of Object.entries(c.widgetStyles||{})){
-        const next={...st};
-        for(const k of ['fill','alpha','radius','border','borderColor','shadow','shadowColor'])delete next[k];
-        const cleaned=cleanWidgetStyle(next);
-        if(Object.keys(cleaned).length)widgetStyles[id]=cleaned;
-      }
-      for(const [id,fx] of Object.entries(c.widgetFX||{})){
-        const {blur,...rest}=fx;
-        if(Object.keys(rest).length)widgetFX[id]=rest;
-      }
-      setConfig({widgetStyles,widgetFX});
-      toast('已恢复全部组件底板和背景模糊跟随全局');return;
+      setConfig(inheritSceneGlass(c),{label:'恢复跟随场景'});
+      toast('底板不透明度和背景模糊已恢复跟随场景');return;
     }
     case 'count':return setConfig({breakUntil:stage.now()+60000*c.breakMinutes});
     case 'more':return configDialog();
@@ -1350,12 +1326,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const el=e.target, k=el.dataset.setting;
   if(el.id==='searchLayers')return filterLibrary(el.value);
-  if(el.dataset.effect){
-    const id=el.dataset.owner,prop=el.dataset.effect,value=Number(el.value);
-    rangeFill(el);el.closest('label').querySelector('output').textContent=value+' px';
-    setConfig({widgetFX:{...c.widgetFX,[id]:{...c.widgetFX[id],[prop]:value}}},{render:false,merge:id+'-'+prop});
-    return;
-  }
   if(el.id==='room'){roomDrafts[biliMode]=el.value;return}
   if(el.id==='history'){replayRecent=el.checked;return}
   if(el.id==='roomPage'){useRoomPage=el.checked;return}

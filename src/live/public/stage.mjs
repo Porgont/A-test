@@ -173,8 +173,8 @@ function layerMarkup(id,v){
   }
   return `<div class="user-layer layer-${v.kind}" data-widget="${id}">${body}</div>`;
 }
-function styleLayer(el,v,g,r){
-  if(Object.hasOwn(extraTypes,v.kind))return styleExtra(el,v,g,r);
+function styleLayer(el,v,g,r,style){
+  if(Object.hasOwn(extraTypes,v.kind))return styleExtra(el,v,g,r,style);
   if(v.kind==='glass'){
     const blur='blur('+(v.blur*g.u)+'px)';
     Object.assign(el.style,{background:'color-mix(in srgb,'+v.color+' '+v.opacity+'%,transparent)',backdropFilter:blur,webkitBackdropFilter:blur});
@@ -293,7 +293,7 @@ function styleClock(b,c,g){
   const f=c.clockFace;
   if(!f?.gradient&&!f?.power&&!f?.blink)return;
   b.classList.toggle('clock-gradient',f.gradient);
-  if(f.gradient)b.style.setProperty('--clock-ramp',`linear-gradient(${f.angle}deg, var(--ws-color,var(--ink)), ${f.end})`);
+  if(f.gradient)b.style.setProperty('--clock-ramp',`linear-gradient(${f.angle}deg, ${f.start||'var(--ws-color,var(--ink))'}, ${f.end})`);
   if(f.power)b.style.setProperty('--clock-halo',`drop-shadow(0 0 ${f.blur*g.u}px ${f.glow}${Math.round(f.power*2.55).toString(16).padStart(2,'0')})`);
   if(f.blink&&c.effects&&(c.clockMode==='wall'||c.timerStart))b.classList.add('pulse-colons');
 }
@@ -338,13 +338,13 @@ export function positionWidget(el,id,r,g,c,z=10){
     refreshApertures(root,g);
     return;
   }
-  if(c.layers?.[id]){styleLayer(el,c.layers[id],g,r);return}
+  if(c.layers?.[id]){styleLayer(el,c.layers[id],g,r,c.widgetStyles[id]);return}
   if(id==='lyrics'){styleLyricWall(el,c,g);el._layoutLyrics?.(true);return}
   const size={
     music:Math.min(h/144,w/(c.album?465:330)),title:Math.min(h/48,w/164),
     nameTag:Math.min(h/52,w/178),clock:Math.min(h/45,w/203),liveBadge:Math.min(h/1.85,w/5.7)
   }[id];
-  if(size)s.fontSize=size+'px';
+  if(size)s.fontSize=id==='liveBadge'?'var(--ws-fs,'+size+'px)':size+'px';
   if(id==='music')el.classList.toggle('short-player',w/h<5.7);
   if(id==='title'||id==='clock')el.classList.toggle('on-picture',y+h>g.top.h+2*g.u);
   if(id==='chat'){
@@ -362,6 +362,7 @@ export function positionWidget(el,id,r,g,c,z=10){
 function applyWidgetFX(item,id,c,g){
   const fx=c.widgetFX?.[id];
   if(!fx)return;
+  if(id==='liveBadge'&&fx.dropShadow)item.style.clipPath='none';
   const blur=fx.blur?'blur('+fx.blur*g.u+'px)':'none';
   const soften=fx.soften?'blur('+fx.soften*g.u+'px)':'none';
   // Apply to the moving text / notification itself. Never frost a whole
@@ -411,7 +412,10 @@ function applyWidgetStyle(item,id,c,g){
     }
     return;
   }
-  if(id==='rolling')return;
+  if(id==='rolling'){
+    if(s.outlineColor)st.setProperty('--fly-edge',s.outlineColor);
+    return;
+  }
   const hasSurface=Boolean(s.fill||s.borderColor||Number.isFinite(s.alpha)&&s.alpha>=0||Number.isFinite(s.radius)&&s.radius>=0||Number.isFinite(s.border)&&s.border>=0||Number.isFinite(s.shadow)&&s.shadow>=0);
   if(!hasSurface)return;
   item.classList.add('ws-surface');

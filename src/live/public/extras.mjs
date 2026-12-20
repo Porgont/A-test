@@ -14,7 +14,7 @@ export function extraMarkup(v){
     <b>${v.metric==='chat'?'弹幕榜':'礼物榜'}</b><span></span></header><div class="rank-list"></div></div>`;
   return '';
 }
-export function styleExtra(el,v,g,r){
+export function styleExtra(el,v,g,r,style={}){
   const s=el.style,u=g.u;
   const prop=(name,value)=>s.setProperty('--ex-'+name,String(value));
   prop('tone',v.tone);prop('accent',v.accent);
@@ -22,8 +22,17 @@ export function styleExtra(el,v,g,r){
   if(v.kind==='ranking'||v.kind==='pomodoro'){
     s.background=`color-mix(in srgb,${v.tone} ${v.opacity}%,transparent)`;
     s.color=v.ink;
-    const h=v.kind==='ranking'?80+v.limit*59:205-(v.showDaily?0:28)-(v.progress?0:13);
-    s.fontSize=Math.min(r.w/366,r.h/h)+'px';
+    // Fit the entire row stack or timer to its box, even at the largest
+    // font and spacing. Keep the original 366-unit layout at default settings.
+    const rank=v.kind==='ranking',size=style.fontSize||(rank?20:65),gap=style.rowGap??8;
+    const lh=style.lineHeight||(rank?1.2:1.34),ls=style.letterSpacing??(rank?0:-size*.02);
+    const row=Math.max(50,Math.ceil(size*lh)+10);
+    const h=rank?80+v.limit*(row+gap+1):205-(v.showDaily?0:28)-(v.progress?0:13)+Math.max(0,size*lh-87.1);
+    const width=Math.max(366,rank?72+size*8+Math.max(0,ls)*6:44+size*4.5+Math.max(0,ls)*8);
+    const unit=Math.min(r.w/width,r.h/h);
+    s.fontSize=unit+'px';
+    prop('type',size+'em');prop('tracking',ls*unit+'px');
+    if(rank){prop('row',row+'em');prop('gap',gap+'em')}
   }else s.opacity=String(v.opacity/100);
   if(v.kind==='vinyl')prop('label',v.labelSize+'%');
   if(v.kind==='border')prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');

@@ -1,21 +1,23 @@
-import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur,layerLook,applyLook} from './core.mjs';
+import {layerStack,layerKind,esc,applySettings,instanceConfig,instancePatch,skins,widgetBlur,widgetSurface,layerLook,applyLook,textWidgets} from './core.mjs';
 import {shadowSamples} from './shadows.mjs';
 import {icon} from './icons.mjs';
+import {numeric,colorBox} from './styleinputs.mjs';
+import {beginLook,lookPatch,shadowValue} from './stylemodel.mjs';
 import {Stage} from './stage.mjs';
 import {layerName} from './layers.mjs';
 
-const panels=['chat','title','nameTag','music','clock','liveBadge','text','countdown','lyrics','alerts','cards','ranking','pomodoro'];
+const panels=textWidgets.filter(k=>k!=='rolling');
 const cards=['alerts','cards'];
 const extras=['ranking','pomodoro'];
 const captions=['text','countdown'];
 const media=['video','gif'];
 const compatibility={
-  fill:[...panels,'glass'],alpha:[...panels,'glass'],color:[...panels,'rolling'],
+  fill:[...panels,'glass','gallery'],alpha:[...panels,'glass','gallery'],color:textWidgets,
   radius:[...panels,'glass','gallery','image','video','gif','border'],
   border:[...panels.filter(id=>!extras.includes(id)),'gallery','glass'],
   borderColor:[...panels.filter(id=>!extras.includes(id)),'gallery','glass'],
-  blur:id=>id!=='game',soften:id=>id!=='game',
-  typeShadow:[...panels,'rolling'],dropShadow:id=>id!=='rolling'
+  blur:()=>true,soften:()=>true,
+  typeShadow:textWidgets,dropShadow:id=>id!=='rolling'
 };
 export function supportsStyle(kind,key){
   const rule=compatibility[key];
@@ -52,8 +54,14 @@ export function appearancePatch(c,ids,props){
       const cardChanges=mapped(changes,{fill:'fill',alpha:'alpha',color:'textInk',border:'border',borderColor:'edge',radius:'radius'});
       if(found(changes,'color'))cardChanges.nameInk=changes.color;
       if(found(changes,'blur'))cardChanges.blur=-1;
-      if(kind==='cards')options.cardStyle={...cfg.cardStyle,...cardChanges};
-      else options.alertStyles=Object.fromEntries(Object.entries(cfg.alertStyles).map(([key,s])=>[key,{...s,...cardChanges}]));
+      // A checked batch shadow replaces that one override on every card.
+      const updateCard=s=>{
+        const value={...s,...cardChanges};
+        for(const key of ['typeShadow','dropShadow'])if(found(changes,key))delete value[key];
+        return value;
+      };
+      if(kind==='cards')options.cardStyle=updateCard(cfg.cardStyle);
+      else options.alertStyles=Object.fromEntries(Object.entries(cfg.alertStyles).map(([key,s])=>[key,updateCard(s)]));
     }else{
       if(extras.includes(kind)||media.includes(kind)||kind==='border'){
         applyLayer(mapped(changes,{fill:'tone',alpha:'opacity',color:'ink',radius:'radius'}));
@@ -68,6 +76,7 @@ export function appearancePatch(c,ids,props){
         if(changes.color){applyLayer({color:changes.color});delete surface.color}
         Object.assign(style,surface);
       }else Object.assign(style,surface);
+      if(kind==='rolling'&&changes.color)options.rollColor=false;
       if(JSON.stringify(style)!==JSON.stringify(c.widgetStyles[id]||{})){
         view.widgetStyles[id]=style;patch.widgetStyles=view.widgetStyles;
       }
@@ -90,11 +99,49 @@ function commonStyle(look){
   if(captions.includes(k))out.color=v.color;
   if(k==='glass')Object.assign(out,{fill:v.color,alpha:v.opacity,blur:v.blur});
   if(k==='lyrics')Object.assign(out,mapped(v.lyricsStyle,{bgColor:'fill',bgOpacity:'alpha',radius:'radius',color:'color'}));
-  if(cards.includes(k))Object.assign(out,mapped(k==='cards'?v.cardStyle:v.alertStyles.gift,
-    {fill:'fill',alpha:'alpha',radius:'radius',textInk:'color',border:'border',edge:'borderColor'}));
+  if(cards.includes(k)){
+    const card=k==='cards'?v.cardStyle:v.alertStyles.gift;
+    Object.assign(out,mapped(card,{fill:'fill',alpha:'alpha',radius:'radius',textInk:'color',border:'border',edge:'borderColor',dropShadow:'dropShadow',typeShadow:'typeShadow'}));
+    if(card.blur>=0)out.blur=card.blur;
+  }
+  // Native and old scalar shadows must replace a directional target as well.
+  const source={k,s,v,ly:v.lyricsStyle,fx};
+  if(!out.typeShadow&&(captions.includes(k)||k==='lyrics'||found(s,'textShadow')))out.typeShadow=shadowValue(source,'typeShadow');
+  if(!out.dropShadow&&found(s,'shadow'))out.dropShadow=shadowValue(source,'dropShadow');
   if(extras.includes(k))Object.assign(out,mapped(v,{tone:'fill',opacity:'alpha',ink:'color',radius:'radius'}));
   if(media.includes(k)||k==='border')out.radius=v.radius;
   return Object.fromEntries(Object.entries(out).filter(([key,value])=>value!==undefined&&supportsStyle(k,key)));
+}
+function transferType(view,id,look,diff){
+  const k=layerKind(view,id);
+  if(!textWidgets.includes(k)||!textWidgets.includes(look.kind)||cards.includes(k)||cards.includes(look.kind))return;
+  // Some renderers keep size and stroke on their native layer. Write each
+  // setting only once to the field the component inspector actually reads.
+  const text=mapped(look.style,{font:'font',fontName:'fontName',weight:'weight',fontSize:'fontSize',lineHeight:'lineHeight',
+    letterSpacing:'letterSpacing',outline:'outline',outlineColor:'outlineColor'});
+  const src=look.values;
+  if(captions.includes(look.kind)){
+    Object.assign(text,mapped(src,{stroke:'outline',strokeColor:'outlineColor',font:'font',fontName:'fontName',
+      fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}),{weight:src.bold?700:400});
+  }
+  if(look.kind==='rolling')Object.assign(text,{fontSize:src.rollSize,outline:src.rollStroke});
+  if(look.kind==='lyrics')text.fontSize=src.lyricsStyle.fontSize;
+  if(!Object.keys(text).length)return;
+  const ctx=beginLook({...view,...diff},id);
+  if(captions.includes(k)){
+    Object.assign(ctx.v,mapped(text,{outline:'stroke',outlineColor:'strokeColor',font:'font',fontName:'fontName',
+      fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}));
+    if(text.weight)ctx.v.bold=text.weight>=600;
+  }else{
+    if(k==='rolling'){
+      Object.assign(ctx.v,mapped(text,{fontSize:'rollSize',outline:'rollStroke'}));
+      delete text.fontSize;delete text.outline;
+    }
+    if(k==='lyrics'&&text.fontSize){ctx.ly.fontSize=text.fontSize;delete text.fontSize}
+    Object.assign(ctx.s,text);
+  }
+  const result=lookPatch(ctx);
+  if(Object.keys(diff).length||JSON.stringify(ctx.look)!==JSON.stringify(layerLook(view,id)))Object.assign(diff,result);
 }
 export function pasteStyle(c,ids,look){
   if(!look)throw Error('请先复制图层样式。');
@@ -109,43 +156,26 @@ export function pasteStyle(c,ids,look){
       diff=applyLook(view,id,{...look,kind:k});
     }else{
       diff=appearancePatch(view,[id],shared);
-      // Text attributes transfer separately from surface properties.
-      if(['clock','title','nameTag','music','liveBadge','chat','rolling'].includes(k)&&supportsStyle(look.kind,'color')){
-        const text=mapped(look.style,{font:'font',fontName:'fontName',weight:'weight',fontSize:'fontSize',lineHeight:'lineHeight',
-          letterSpacing:'letterSpacing',outline:'outline',outlineColor:'outlineColor',textShadow:'textShadow',textShadowColor:'textShadowColor'});
-        if(captions.includes(look.kind)){
-          Object.assign(text,mapped(look.values,{stroke:'outline',strokeColor:'outlineColor',shadow:'textShadow',shadowColor:'textShadowColor',
-            font:'font',fontName:'fontName',fontSize:'fontSize',lineHeight:'lineHeight',letterSpacing:'letterSpacing'}));
-        }
-        if(Object.keys(text).length){
-          const styles=diff.widgetStyles||{...view.widgetStyles};
-          styles[id]={...styles[id],...text};diff.widgetStyles=styles;
-        }
-      }
+      transferType(view,id,look,diff);
     }
     if(Object.keys(diff).length){Object.assign(view,diff);Object.assign(patch,diff);count++}
   }
   if(!count)throw Error('这些图层没有可共用的样式。');
   return {patch,count};
 }
-const numeric=(key,label,value,min,max,unit=' px')=>`<label class="fx-range">
-  <span>${label}</span><input type="range" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}">
-  <input type="number" min="${min}" max="${max}" value="${value}" data-field="${key}" aria-label="${label}数值"><small>${unit}</small></label>`;
-const colorBox=(key,label,value)=>`<label class="fx-color"><span>${label}</span><input type="color" value="${value}" data-field="${key}">
-  <input type="text" spellcheck="false" maxlength="7" value="${value.toUpperCase()}" aria-label="${label}色值" data-hex-value="${key}"></label>`;
 const opt=(key,body)=>`<div class="fx-row" data-property="${key}"><input type="checkbox" data-include="${key}" aria-label="应用此项">${body}<small data-total></small></div>`;
 function appearanceFields(c,id){
-  const v=instanceConfig(c,id),k=layerKind(c,id),l=c.layers[id],s=c.widgetStyles[id]||{};
+  const v=instanceConfig(c,id),k=layerKind(c,id),l=c.layers[id],s=widgetSurface(c,id);
   const card=k==='alerts'?v.alertStyles.gift:k==='cards'?v.cardStyle:{};
   const lyrics=k==='lyrics'?v.lyricsStyle:{};
   const skin=skins[c.skin];
   return [
     opt('fill',colorBox('fill','底板颜色',lyrics.bgColor||card.fill||s.fill||(k==='glass'&&l.color)||l?.tone||skin.paper)),
-    opt('alpha',numeric('alpha','底板不透明度',lyrics.bgOpacity??card.alpha??s.alpha??l?.opacity??c.glass,0,100,'%')),
+    opt('alpha',numeric('alpha','底板不透明度',lyrics.bgOpacity??card.alpha??l?.opacity??s.alpha??c.glass,0,100,'%')),
     opt('radius',numeric('radius','圆角',lyrics.radius??card.radius??s.radius??l?.radius??12,0,48)),
-    opt('blur',numeric('blur','背景模糊',widgetBlur(c,id),0,80)),
+    opt('blur',numeric('blur','背景模糊',card.blur>=0?card.blur:widgetBlur(c,id),0,80)),
     opt('soften',numeric('soften','内容模糊',c.widgetFX[id]?.soften||0,0,48)),
-    opt('color',colorBox('color','文字颜色',lyrics.color||card.textInk||s.color||l?.ink||l?.color||skin.ink)),
+    opt('color',colorBox('color','文字颜色',lyrics.color||card.textInk||s.color||l?.ink||l?.color||(['rolling','liveBadge'].includes(k)?'#ffffff':skin.ink))),
     opt('border',numeric('border','边框宽度',card.border??s.border??2,0,6)),
     opt('borderColor',colorBox('borderColor','边框颜色',card.edge||s.borderColor||'#ffffff'))
   ].join('');
@@ -155,33 +185,35 @@ function shadowFields(key,s){
   return `<section data-pane="${key}" data-property="${key}" hidden>
     <div class="fx-actions"><label class="layer-check"><input type="checkbox" data-include="${key}">应用此项</label>
       <small data-total></small><button type="button" class="btn linklike" data-look-reset>恢复默认</button></div>
-    <div class="fx-samples">${Object.entries({soft:'柔和',crisp:'硬边',halo:'光晕',off:'关闭投影'}).map(([k,v])=>`<button type="button" class="btn secondary" data-sample-key="${k}">${v}</button>`).join('')}</div>
+    ${projectionControls(s)}
+    <p class="note">拖动圆盘改变光源方向。扩展控制阴影实边的比例，大小控制覆盖范围。</p>
+  </section>`;
+}
+export function projectionControls(s){
+  return `<div class="fx-samples">${Object.entries({soft:'柔和',crisp:'硬边',halo:'光晕',off:'关闭投影'}).map(([k,v])=>`<button type="button" class="btn secondary" data-sample-key="${k}">${v}</button>`).join('')}</div>
     ${colorBox('color','阴影颜色',s.color)}
     ${numeric('opacity','不透明度',s.opacity,0,100,'%')}
     <div class="fx-direction"><div class="fx-dial" aria-hidden="true"><i></i></div>${numeric('angle','光源角度',s.angle,0,360,'°')}</div>
     ${numeric('distance','距离',s.distance,0,120)}
     ${numeric('spread','扩展',s.spread,0,100,'%')}
-    ${numeric('size','大小',s.size,0,100)}
-    <p class="note">拖动圆盘改变光源方向。扩展控制阴影实边的比例，大小控制覆盖范围。恢复默认会重新使用组件原有的阴影。</p>
-  </section>`;
+    ${numeric('size','大小',s.size,0,100)}`;
 }
 
-export function editAppearance(c,start,{get,commit,dialog,multi=false,initial=''}){
+export function editBulkAppearance(c,start,{get,commit,dialog}){
   const ids=layerStack(c),id=start[0]||ids[0];
   if(!id)throw Error('请先添加组件。');
-  const kind=layerKind(c,id),fx=c.widgetFX[id]||{};
-  const tabs=Object.keys(names).filter(k=>multi||(k==='surface'?kind!=='game':supportsStyle(kind,k)));
+  const fx=c.widgetFX[id]||{},tabs=Object.keys(names);
   const controls=ids.map(k=>`<label class="layer-check" title="${esc(layerName(c,k))}"><input type="checkbox" data-target="${k}" ${start.includes(k)?'checked':''}>${icon((c.layers[k]?.kind||k)==='music'?'note':'layers',14)}<span>${esc(layerName(c,k))}</span></label>`).join('');
-  dialog(multi?'全局设置':'图层样式 · '+esc(layerName(c,id)),`<div id="fx-editor">
+  dialog('全局设置',`<div id="fx-editor">
     <div class="fx-scene">
       <div id="fx-preview" class="stage-host" aria-hidden="true"></div>
       <div class="fx-actions fx-view-tools">
-        <button class="btn linklike" type="button" data-zoom-part aria-pressed="${!multi}">放大选中组件</button>
+        <button class="btn linklike" type="button" data-zoom-part aria-pressed="false">放大选中组件</button>
         <button class="btn linklike" type="button" data-compare-look aria-pressed="false">查看修改前</button>
       </div>
-      ${multi?`<div class="fx-actions"><b id="fx-selected"></b><button class="btn linklike" type="button" data-select-all>全选</button>
+      <div class="fx-actions"><b id="fx-selected"></b><button class="btn linklike" type="button" data-select-all>全选</button>
       <button class="btn linklike" type="button" data-select-none>清空选择</button></div>
-      <div class="fx-choices">${controls}</div>`:''}
+      <div class="fx-choices">${controls}</div>
       <p class="note">预览只在这里显示。确认后将勾选的项目应用到所选图层，可以一次撤销。</p>
     </div>
     <div class="fx-options">
@@ -196,15 +228,15 @@ export function editAppearance(c,start,{get,commit,dialog,multi=false,initial=''
   </div>`,'fx-dialog');
   const root=document.getElementById('fx-editor'),modal=root.closest('dialog');
   const all=q=>[...root.querySelectorAll(q)],one=q=>root.querySelector(q);
-  const selected=()=>multi?all('[data-target]:checked').map(input=>input.dataset.target):[id];
+  const selected=()=>all('[data-target]:checked').map(input=>input.dataset.target);
   const preview=new Stage(one('#fx-preview'));
   const switches=all('[data-include]'),targetList=all('[data-target]');
   const page=k=>{
     for(const button of all('[data-fx-page]'))button.setAttribute('aria-pressed',String(button.dataset.fxPage===k));
     for(const pane of all('[data-pane]'))pane.hidden=pane.dataset.pane!==k;
   };
-  page(tabs.includes(initial)?initial:multi?'surface':tabs.includes('typeShadow')&&['rolling','text','countdown','lyrics','clock'].includes(kind)?'typeShadow':'dropShadow');
-  let raf=0,closeup=!multi,before=false;
+  page('surface');
+  let raf=0,closeup=false,before=false;
   const zoom=one('[data-zoom-part]'),compare=one('[data-compare-look]');
   const read=el=>el.type==='color'?el.value:Number(el.value);
   function collect(){
@@ -223,16 +255,15 @@ export function editAppearance(c,start,{get,commit,dialog,multi=false,initial=''
     zoom.setAttribute('aria-pressed',String(closeup&&ids.length===1));
     compare.setAttribute('aria-pressed',String(before));
     compare.textContent=before?'返回修改后':'查看修改前';
-    if(multi)one('#fx-selected').textContent='已选 '+ids.length+' / '+targetList.length;
+    one('#fx-selected').textContent='已选 '+ids.length+' / '+targetList.length;
     for(const toggle of switches){
       const key=toggle.dataset.include,area=toggle.closest('[data-property]');
       const count=ids.filter(k=>supportsStyle(layerKind(c,k),key)).length;
       toggle.disabled=!count;
       const hint=area.querySelector('[data-total]');
-      hint.textContent=multi?String(count)+' 层':'';
+      hint.textContent=String(count)+' 层';
       area.classList.toggle('fx-muted',count===0);
       for(const input of area.querySelectorAll('input:not([data-include]),button'))input.disabled=!count;
-      if(area.classList.contains('fx-row'))area.hidden=!multi&&!count;
       if(area.dataset.pane){
         const button=one('[data-fx-page="'+key+'"]');
         if(button)button.classList.toggle('marked',toggle.checked&&!toggle.disabled);
@@ -245,7 +276,7 @@ export function editAppearance(c,start,{get,commit,dialog,multi=false,initial=''
     const props=collect();
     one('[data-apply-fx]').disabled=!ids.length||!Object.keys(props).length;
     const reset=all('[data-reset] [data-include]:checked').length;
-    one('.fx-warning').textContent=!ids.length?'请勾选要修改的图层。':reset?'已勾选恢复默认的投影设置。':multi?'每项右侧为支持该设置的图层数。':'修改数值后会自动勾选。';
+    one('.fx-warning').textContent=!ids.length?'请勾选要修改的图层。':reset?'已勾选恢复默认的投影设置。':'每项右侧为支持该设置的图层数。';
     cancelAnimationFrame(raf);
     raf=requestAnimationFrame(()=>{
       preview.focusPart=closeup&&ids.length===1?ids[0]:'';

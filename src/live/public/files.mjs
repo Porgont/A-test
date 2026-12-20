@@ -135,7 +135,7 @@ export async function importScene(file){
 // Produce a self-contained, network-free HTML scene using the same renderer as live output.
 // Only the selected scene's referenced files are included. There is no service URL or chat history.
 export function standaloneConfig(settings){
-  const conf=normalize(settings),{blocked,sceneLayouts,sceneBook,currentScene,appearancePresets,groupPresets,groups,layoutGuides,...cfg}=conf;
+  const conf=normalize(settings),{blocked,sceneLayouts,sceneBook,sceneBookVersion,currentScene,appearancePresets,groupPresets,groups,layoutGuides,...cfg}=conf;
   // A standalone source cannot edit or unhide layers. Backups, in contrast,
   // retain every source file, including hidden copies and inactive scenes.
   for(const flags of Object.values(cfg.layerState))delete flags.name;

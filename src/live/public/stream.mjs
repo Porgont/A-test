@@ -63,6 +63,7 @@ export function styleEventCard(el,c){
     '--ev-shade':s.textShadow?`0 .07em ${s.textShadow/24}em ${s.shadowInk}`:'none',
     '--ev-outline':s.outline?`${s.outline/24}em ${s.outlineInk}`:'0 transparent',
     '--ev-ornament':s.ornament&&s.alpha>0?'block':'none','--ev-rank':String(s.weight),
+    '--ev-ls':s.letterSpacing+'em','--ev-gap':s.rowGap+'em',
     '--ev-fs':s.nameSize+'em','--ev-size':s.textSize+'em','--ev-count':valueSize+'em'
   };
   for(const [key,value] of Object.entries(vars))el.style.setProperty(key,value);
@@ -70,8 +71,9 @@ export function styleEventCard(el,c){
     background:s.washed?`linear-gradient(113deg,${wash},${bg} 64%,${wash})`:bg,
     backdropFilter:blur?'blur('+blur+'em)':'none',webkitBackdropFilter:blur?'blur('+blur+'em)':'none',
     boxShadow:s.shadow?`0 ${s.shadow/3}em ${s.shadow}em ${s.shadowInk}33`:'none'});
-  if(effect?.dropShadow)el.style.boxShadow=projectionCSS(effect.dropShadow,c.cardUnit||1);
-  if(effect?.typeShadow)el.style.setProperty('--ev-shade',projectionCSS(effect.typeShadow,c.cardUnit||1,true));
+  const drop=s.dropShadow||effect?.dropShadow,text=s.typeShadow||effect?.typeShadow;
+  if(drop)el.style.boxShadow=projectionCSS(drop,c.cardUnit||1);
+  if(text)el.style.setProperty('--ev-shade',projectionCSS(text,c.cardUnit||1,true));
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
@@ -232,8 +234,7 @@ export class LiveEffects {
     const face=c.showUser&&c.showFaces&&c.rollFaces&&p.face?pictureFor(p):'';
     const badge=c.showUser&&c.showMedals&&c.rollMedals&&p.medal?`<i>${esc(p.medal)}${p.level?' '+p.level:''}</i>`:'';
     const name=c.showUser&&c.rollNames?`<b>${esc(row.user)} · </b>`:'';
-    if(c.widgetStyles?.rolling?.color)el.style.color=c.widgetStyles.rolling.color;
-    else if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color=row.color;
+    if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color='var(--ws-color,'+row.color+')';
     el.innerHTML=face+badge+name+`<span>${esc(row.text)}</span>`;
     const img=el.querySelector('img');if(img)img.onerror=()=>img.remove();
     track.append(el);

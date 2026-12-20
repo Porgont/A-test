@@ -18,9 +18,9 @@ export const skins = {
 };
 export const eventNames={gift:'礼物',guard:'上舰',sc:'醒目留言',follow:'关注'};
 export const rollPresets={
-  quiet:{rollSpeed:145,rollSize:28,rollDensity:3,rollArea:25},
-  normal:{rollSpeed:205,rollSize:33,rollDensity:6,rollArea:45},
-  lively:{rollSpeed:285,rollSize:37,rollDensity:9,rollArea:75}
+  quiet:{rollSpeed:145,rollDensity:3,rollArea:25},
+  normal:{rollSpeed:205,rollDensity:6,rollArea:45},
+  lively:{rollSpeed:285,rollDensity:9,rollArea:75}
 };
 const initialEvents=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{
   on:true,seconds:{gift:5,guard:9,sc:12,follow:4}[type],motion:type==='guard'?'pop':'slide',sound:'off'
@@ -36,7 +36,7 @@ export const cardFonts={
 const frostedCard={
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
   alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
-  font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,outline:0,textShadow:0,
+  font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
   picture:'auto',iconSize:64,square:false,pictureSide:'left',showName:true,showValue:true,showBadge:true,
   showSeconds:true,showProgress:true,progressSize:4
 };
@@ -50,15 +50,20 @@ export const cardLooks={
     outline:3,textShadow:6,washed:false,ornament:false,picture:'off',showProgress:false}
 };
 const cardNums={alpha:[0,100],radius:[0,50],border:[0,6],blur:[-1,80],shadow:[0,48],nameSize:[18,32],textSize:[16,29],
-  valueSize:[18,42],outline:[0,6],textShadow:[0,16],iconSize:[32,78],progressSize:[1,10]};
+  valueSize:[18,42],rowGap:[0,12],outline:[0,6],textShadow:[0,16],iconSize:[32,78],progressSize:[1,10]};
 const cardChoices={font:Object.keys(cardFonts),weight:[400,500,600,700,750,900],picture:['auto','icon','off'],pictureSide:['left','right']};
 export function cleanCard(input){
   const card={...frostedCard};
   if(!input||typeof input!=='object')return card;
-  for(const k of Object.keys(card)){
+  for(const key of ['typeShadow','dropShadow']){
+    const shadow=cleanProjection(input[key]);if(shadow)card[key]=shadow;
+  }
+  for(const k of Object.keys(frostedCard)){
     const v=input[k];
     if(cardNums[k]){
       if(Number.isFinite(v))card[k]=clamp(Math.round(v),...cardNums[k]);
+    }else if(k==='letterSpacing'){
+      if(Number.isFinite(v))card[k]=Math.round(clamp(v,-4,24)*2)/2;
     }else if(cardChoices[k]){
       if(cardChoices[k].includes(v))card[k]=v;
     }else if(k==='fontName')card[k]=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
@@ -148,7 +153,7 @@ export const defaults = {
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
-  rolling:false,...rollPresets.normal,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
+  rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   alerts:false,alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
   cards:false,cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
@@ -204,6 +209,7 @@ const instanceKeys={
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
 export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
+export const textWidgets=['chat','title','nameTag','music','clock','liveBadge','text','countdown','lyrics','alerts','cards','ranking','pomodoro','rolling'];
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
@@ -280,7 +286,7 @@ const presetFields={
 };
 presetFields.countdown=presetFields.text;
 export const maxLooks=40;
-function cleanLook(v){
+export function cleanLook(v){
   const kind=v?.kind,name=safeText(v?.name,32).trim();
   if(!name||typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
   const keys=presetFields[kind]||[],raw=fieldsOf(v.values,keys);
@@ -463,6 +469,20 @@ export function layoutPreset(c,layout){
     avatar:avatar==='none'?defaults.avatar:avatar,music:true,gallery:true,
     showTitle:true,nameTag:true,clock:true,liveBadge:true};
 }
+// Single and batch inspectors read the same automatic panel defaults.
+function titleOverPicture(c,id){
+  if(layerKind(c,id)!=='title')return false;
+  const g=geometry(c),r=widgetRect(c,id,g);
+  return !!r&&r.y+r.h>g.top.h+2*g.u;
+}
+export function widgetSurface(c,id){
+  const s=c.widgetStyles?.[id]||{},k=layerKind(c,id);
+  if(!['clock','music','title','chat','gallery','nameTag','liveBadge','text','countdown','lyrics','glass','image'].includes(k))return s;
+  const filled=k==='music'||k==='chat'||titleOverPicture(c,id);
+  const alpha=s.alpha??(s.fill||filled?c.glass:k==='nameTag'?90:k==='gallery'||k==='liveBadge'?100:0);
+  const border=s.border??(s.borderColor?2:alpha===0?0:k==='gallery'?4:filled||k==='nameTag'?2:0);
+  return {alpha,border,radius:0,...s};
+}
 export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];
   if(Number.isFinite(effect?.blur))return effect.blur;
@@ -470,7 +490,7 @@ export function widgetBlur(c,id){
   if(kind==='alerts'||kind==='cards')return 11;
   if(kind==='nameTag')return 8;
   if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
-  if(['music','chat'].includes(kind)||(['clock','title'].includes(kind)&&(c.widgets?.[id]||c.layers?.[id])))return c.blur;
+  if(['music','chat'].includes(kind)||titleOverPicture(c,id))return c.blur;
   return 0;
 }
 export function widgetOn(c,id){
@@ -562,7 +582,7 @@ function normalizeFields(c={},keys=null) {
     if(v===undefined||v===null) continue;
     if(k==='clockFace'){
       for(const field of ['gradient','blink'])if(typeof v[field]==='boolean')out[k][field]=v[field];
-      for(const field of ['glow','end'])if(typeof v[field]==='string'&&/^#[a-f0-9]{6}$/i.test(v[field]))out[k][field]=v[field];
+      for(const field of ['glow','end','start'])if(typeof v[field]==='string'&&/^#[a-f0-9]{6}$/i.test(v[field]))out[k][field]=v[field];
       for(const [field,max] of [['angle',360],['power',100],['blur',48]])if(Number.isFinite(v[field]))out[k][field]=clamp(Math.round(v[field]),0,max);
     }else if(k==='cardStyle')out[k]=cleanCard(v);
     else if(k==='cardSource'){
@@ -708,6 +728,7 @@ function readSceneBook(out,c){
   }
   if(!seen.has(c.currentScene)||!seen.has('game')||!seen.has('sing'))return;
   out.currentScene=c.currentScene;
+  out.sceneBookVersion=2;
   out.sceneBook=[...book.sort((a,b)=>a.id==='game'?-1:1),...custom];
 }
 export function normalize(c={}){

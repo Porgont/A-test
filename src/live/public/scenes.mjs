@@ -19,7 +19,7 @@ const layouts={
     widgets:boxes({alerts:[1369,724,540,322,22],lyrics:[1411,221,498,474,20],music:[1411,112,498,98,19],
       gallery:[109,379,367,144,18],chat:[29,112,422,919,17],avatar:[484,111,896,943,16],clock:[1411,16,498,89,13],
       game:[19,87,1440,810,11],'ranking-1':[1411,713,498,341,23]}),
-    widgetFX:{lyrics:{blur:12},clock:{blur:19}},
+    widgetFX:{lyrics:{blur:12}},
     widgetStyles:{lyrics:{shadow:11,lineHeight:1.2},music:{radius:20},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0}}
   }
 };
@@ -39,7 +39,18 @@ function withEditor(c,snapshot){
 export function openStudio(raw){
   if(!raw||typeof raw!=='object'||!Object.keys(raw).length)raw=sceneTemplate('game');
   const c=normalize(raw);
-  if(c.sceneBook)return c;
+  if(c.sceneBook){
+    // Older projects stored the singing preset even when it was never opened.
+    // Match only its original clock. Versioned books can explicitly choose 19 px.
+    if(raw.sceneBookVersion==null){
+      const sing=sceneById(c,'sing'),fx=sing.widgetFX.clock,style=sing.widgetStyles.clock;
+      if(fx?.blur===19&&Object.keys(fx).length===1&&style?.alpha===0&&Object.keys(style).length===1&&
+          Object.entries(layouts.sing.widgets.clock).every(([key,value])=>sing.widgets.clock?.[key]===value)){
+        delete sing.widgetFX.clock;
+      }
+    }
+    return c;
+  }
   // An older project may have been left in a waiting scene. Keep it on air,
   // and make the previous game layout available without discarding any files.
   const game=c.scene==='game',currentScene=game?'game':'scene-1';
