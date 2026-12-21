@@ -319,4 +319,7 @@ test('custom CSS mode sanitizes unsafe rules, scopes output, follows parts and s
   const insp=layerInspector(c,'cards',start);
   assert.match(insp,/data-setting="cardGap"/);
   assert.match(insp,/data-act="widgetCSS"/);
+  assert.match(layerInspector(c,'music',start),/data-setting="pinCover"/);
+  const withVinyl=add(c,'vinyl');
+  assert.match(layerInspector(withVinyl,'vinyl-1',start),/data-setting="pinCover"/);
 });

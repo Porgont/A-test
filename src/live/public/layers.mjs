@@ -153,7 +153,7 @@ function slider(prop,label,v,low,high,unit=' px'){
 function check(prop,label,v,disabled=false){
   return `<label class="layer-check"><input type="checkbox" data-layer-prop="${prop}" ${v[prop]?'checked':''} ${disabled?'disabled':''}>${label}</label>`;
 }
-function extraInspector(v,id){
+function extraInspector(v,id,c){
   const select=(prop,label,opts)=>`<label class="ws-select"><span>${label}</span><div class="select-box"><select data-layer-prop="${prop}" aria-label="${label}">${Object.entries(opts).map(([k,name])=>`<option value="${k}" ${v[prop]===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>`;
   const row=body=>`<div class="parts-heading extra-row">${body}</div>`;
   const button=(act,key,label,shape)=>`<button type="button" class="btn secondary" data-act="${act}" data-item="${key}">${icon(shape,16)}<span>${label}</span></button>`;
@@ -173,7 +173,8 @@ function extraInspector(v,id){
     select('style','边框样式',{flow:'流光',gradient:'渐变',breathe:'呼吸灯',solid:'纯色'})+
     slider('speed','动画周期',v,1,30,' 秒');
   if(v.kind==='vinyl')return row(check('always','始终旋转',v)+check('arm','显示唱臂',v))+
-    '<p class="note">默认跟随正在播放的歌曲和封面。也可在「素材管理」里指定封面。</p>'+
+    toggle('pinCover','固定封面，不跟随歌曲切换',c)+
+    '<p class="note">默认跟随正在播放的歌曲和封面。开启固定封面后，使用「素材管理」中的默认专辑封面。</p>'+
     slider('speed','每圈用时',v,3,60,' 秒')+slider('labelSize','封面直径',v,20,96,'%');
   if(v.kind==='spectrum')return `<div class="sound-picker"><b>声音来源</b><div class="extra-buttons">
     ${button('spectrumSource','system','共享声音','monitor')}${button('spectrumSource','mic','麦克风','voice')}
@@ -308,7 +309,7 @@ function galleryInspector(c,now){
 }
 function detail(v,id,now,c,owner,type,rank){
   if(id==='cards')return cardSection(c,type,rank,owner);
-  if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
+  if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id,c);
   if(id==='rolling')return rollSection(c,owner);
   if(id==='lyrics')return select('lyricsMode','显示内容',[['both','双语 / 全部'],['main','仅主歌词'],['sub','仅副歌词 / 翻译']],c.lyricsMode)+
     toggle('lyricsHideIdle','无歌词时隐藏',c)+
@@ -327,7 +328,8 @@ function detail(v,id,now,c,owner,type,rank){
     <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="musicArtist" ${c.musicArtist?'checked':''}>显示歌手</label><label class="layer-check"><input type="checkbox" data-setting="musicWave" ${c.musicWave?'checked':''}>显示音浪</label></div>
     <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="musicProgress" ${c.musicProgress?'checked':''}>显示进度条</label><label class="layer-check"><input type="checkbox" data-setting="musicHideIdle" ${c.musicHideIdle?'checked':''}>无播放时隐藏</label></div>
     ${c.album?`<div class="segments inner-tabs ws-tabs"><button type="button" data-key="albumStyle" data-val="square" aria-pressed="${c.albumStyle==='square'}">方形封面</button><button type="button" data-key="albumStyle" data-val="vinyl" aria-pressed="${c.albumStyle==='vinyl'}">旋转唱片</button></div>
-      ${c.albumStyle==='vinyl'?`<label class="layer-slide">每圈时长<input type="range" min="3" max="60" data-setting="albumPeriod" data-unit=" 秒" value="${c.albumPeriod}" style="--fill:${(c.albumPeriod-3)/57*100}%"><output id="albumPeriod-val">${c.albumPeriod} 秒</output></label>`:''}`:''}
+      ${c.albumStyle==='vinyl'?`<label class="layer-slide">每圈时长<input type="range" min="3" max="60" data-setting="albumPeriod" data-unit=" 秒" value="${c.albumPeriod}" style="--fill:${(c.albumPeriod-3)/57*100}%"><output id="albumPeriod-val">${c.albumPeriod} 秒</output></label>`:''}
+      ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}`:''}
     <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`;
   if(id==='title'||id==='nameTag'){
     const field=id==='title'?scenes[c.scene].field:'streamer';

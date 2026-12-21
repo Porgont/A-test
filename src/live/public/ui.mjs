@@ -210,8 +210,7 @@ export function mediaPane(c,sub){
   let body='';
   if(sub!=='background'){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
-      ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
-      <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若播放时也想显示自己的图片，请开启固定封面。</p>
+      <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若想固定使用默认专辑封面，请在「歌曲卡片」或「旋转唱片」组件管理中开启。</p>
       <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end','chatIcon'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
         <button class="media-thumb" data-act="uploadSlot" data-slot="${id}" title="更换${name}">${slotArt(c,id)||(id==='logo'?`<img src="${mediaURL('/art/pugua.png')}" alt="">`:icon('picture'))}</button>
         <span>${name}</span>

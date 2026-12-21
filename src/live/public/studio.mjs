@@ -362,7 +362,7 @@ function editOwner(id,patch,opts={}){
 }
 function setField(el,key,value,opts){
   const id=controlOwner(el);
-  if(key==='blocked')return setConfig({[key]:value},opts);
+  if(key==='blocked'||key==='pinCover')return setConfig({[key]:value},opts);
   if(id&&key==='streamer'&&!value.trim())return;
   editOwner(id,{[key]:value},opts);
 }
