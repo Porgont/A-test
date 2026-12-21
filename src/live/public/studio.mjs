@@ -6,7 +6,7 @@ import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
-import {layerName,filterLibrary,starComponent} from './layers.mjs';
+import {layerName,filterLibrary,starComponent,markLayerSeen} from './layers.mjs';
 import {editBulkAppearance,copyStyle,pasteStyle} from './appearance.mjs';
 import {EditHistory,showHistory} from './timeline.mjs';
 import {openKeys} from './shortcuts.mjs';
@@ -291,6 +291,8 @@ function applyPreviewPause(){
     toggleBtn.innerHTML=icon(previewPaused?'play':'pause',16)+'<span>'+(previewPaused?'恢复预览':'暂停预览')+'</span>';
     toggleBtn.title=previewPaused?'恢复控制台预览':'暂停控制台预览以降低直播占用（不影响 OBS/直播姬输出）';
   }
+  const sb=$('#sbPreview');
+  if(sb){sb.textContent=previewPaused?'预览已暂停':'预览运行中';sb.classList.toggle('is-paused',previewPaused)}
 }
 function paint(render=false){
   const g=geometry(c);
@@ -407,14 +409,23 @@ function groupShelf(){
 
 function panelLook(id){
   const kind=layerKind(c,id),items=c.appearancePresets.map((item,i)=>({item,i})).filter(row=>clockLookFor(row.item,kind));
-  const row=({item,i})=>`<div class="look-row"><span class="look-swatch" style="--tint:${item.style.fill||item.values.color||item.values.lyricsStyle?.activeColor||item.style.color||'var(--blue)'}"></span>
-    <strong translate="no">${esc(item.name)}</strong>${btn('useLook','check','应用','linklike','应用此预设','data-i="'+i+'" data-item="'+id+'"')}
-    ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}</div>`;
+  const card=({item,i})=>{
+    const fill=item.style.fill||item.values.tone||item.values.cardStyles?.message?.fill||item.values.lyricsStyle?.bgColor||'#f5fbff';
+    const accent=item.style.subColor||item.values.accent||item.values.color||item.values.lyricsStyle?.activeColor||item.style.color||'var(--blue)';
+    const border=item.style.borderColor||accent;
+    return `<div class="look-card">
+      <button type="button" class="look-card-apply" data-act="useLook" data-i="${i}" data-item="${id}" title="应用此预设">
+        <span class="look-card-thumb" style="--lk-fill:${esc(fill)};--lk-accent:${esc(accent)};--lk-border:${esc(border)}"><i></i><em></em></span>
+        <strong translate="no">${esc(item.name)}</strong>
+      </button>
+      ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}
+    </div>`;
+  };
   dialog('外观预设 · '+esc(layerName(c,id)),`<div class="looks-editor">
     <p class="note">仅保存外观，可在所有场景中用于同类组件。文字、素材、计时进度和位置保持原样。</p>
     <div class="inline-form"><input type="text" id="lookName" aria-label="新预设名称" maxlength="32" autocomplete="off" placeholder="给这个外观起个名字">
     ${btn('saveLook','plus','保存','primary','保存当前外观','data-item="'+id+'"')}</div>
-    <div class="look-list">${items.map(row).join('')||'<p class="note">还没有保存过这种组件的外观。</p>'}</div></div>`);
+    <div class="look-grid">${items.map(card).join('')||'<p class="note">还没有保存过这种组件的外观。</p>'}</div></div>`);
   modal.dataset.lookScene=c.currentScene;
 }
 function drawControls(reset=false){
@@ -520,6 +531,15 @@ function showConnection(){
     put('#supplementNote',note+(room&&bili.supplement?' · 补收 '+(bili.supplementCount||0)+' 条':''));
   }
   $('[data-act="disconnect"]').disabled=bili.mode==='idle';
+  const sbConn=$('#sbConn');
+  if(sbConn){
+    sbConn.dataset.state=bili.state||'idle';
+    const b=sbConn.querySelector('b');
+    if(b)b.textContent=(names[bili.state]||'未连接')+(bili.room?' · '+bili.room:'');
+  }
+  put('#sbCount','新弹幕 '+(bili.received||0)+' 条');
+  const sbSup=$('#sbSup');
+  if(sbSup){sbSup.hidden=!bili.supplement;if(bili.supplement)sbSup.textContent='补收 '+(bili.supplementCount||0)+' 条'}
 }
 function showTrack(){
   if(music.track)importedLyrics='';
@@ -987,7 +1007,7 @@ function relayDialog(start=false,forRoom=''){
     ${guideStep(3,'选择 browser-bridge 文件夹',`
       <p>在弹出的窗口里，回到第 1 步找到的 <b>PuguaLive</b> 文件夹。双击 <b>app</b>，单击选中 <b>browser-bridge</b>，点右下角「选择文件夹」。</p>
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
-      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.3 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
+      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.4 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
     ${forRoom===null?btn('returnRoom','','已装好，返回房间号','primary full'):btn('relayStart','','已装好，去复制转发码','primary full')}`;
   if(forRoom===null)return dialog('安装网页补收扩展',install,'wide start-guide relay-guide');
@@ -1058,12 +1078,22 @@ async function applyLyrics(value){
   else importedLyrics=value;
   modal.close();toast(target!==null?'歌词已更新':'歌词已暂存，手动计时时生效');
 }
-let pendingPlate;
+let pendingPlate,pendingChime;
 const plateTools={
   get:()=>c,edit:editOwner,save:file=>upload(file,api),
   choose:target=>{pendingPlate=target;selectFile('selectPlate')}
 };
 async function uploadFiles(id,files){
+  if(id==='selectAudio'){
+    const target=pendingChime;pendingChime=null;
+    if(!target||!files[0])return;
+    if(draft)throw Error('自定义提示音上传仅在本地版可用。');
+    if(files[0].size>2*1024*1024)throw Error('音频文件不能超过 2 MB。');
+    const res=await api('upload-audio',files[0],true);
+    const options=instanceConfig(c,target.owner).cardOptions;
+    editOwner(target.owner,{cardOptions:{...options,[target.kind]:{...options[target.kind],sound:'custom',chimeFile:res.id}}});
+    toast('已上传自定义提示音');return;
+  }
   if(id==='selectPlate'){
     const target=pendingPlate;pendingPlate=null;
     return addPlateFiles(target,files,plateTools);
@@ -1330,8 +1360,26 @@ async function buttonAction(b){
       target.focus({preventScroll:true});
       target.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});return;
     }
+    case 'mobileView':{
+      const desk=$('.desk'),mode=b.dataset.item==='inspector'?'inspector':'preview';
+      if(!desk)return;
+      desk.dataset.mobileView=mode;
+      for(const btnEl of all('.mobile-view-tabs button'))btnEl.setAttribute('aria-pressed',String(btnEl.dataset.item===mode));
+      return;
+    }
+    case 'uploadChime':{
+      if(draft)throw Error('自定义提示音上传仅在本地版可用。');
+      pendingChime={owner:controlOwner(b),kind:alertKind};
+      return selectFile('selectAudio');
+    }
+    case 'clearChime':{
+      const id=controlOwner(b),options=instanceConfig(c,id).cardOptions;
+      editOwner(id,{cardOptions:{...options,[alertKind]:{...options[alertKind],sound:'off',chimeFile:''}}});
+      toast('已清除自定义提示音');return;
+    }
     case 'addLayer':case 'replaceLayer':{
       const kind=act==='addLayer'?b.dataset.item:c.layers[b.dataset.item]?.kind;
+      if(act==='addLayer')markLayerSeen(kind);
       const field={image:'selectLayer',video:'selectVideo',gif:'selectGif'}[kind];
       if(!field)return designer.add(kind);
       replaceLayer=act==='addLayer'?'':b.dataset.item;

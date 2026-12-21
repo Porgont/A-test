@@ -52,6 +52,11 @@ async function harness(t,external=false,prefix=''){
       rmdirSync(media);
     }
     for(const f of ['private.json','config.json'])if(existsSync(join(data,f)))unlinkSync(join(data,f));
+    const backups=join(data,'backups');
+    if(existsSync(backups)){
+      for(const f of readdirSync(backups))if(/^config-\d{4}-\d{2}-\d{2}\.json$/.test(f))unlinkSync(join(backups,f));
+      rmdirSync(backups);
+    }
     rmdirSync(data);
   });
   await start();
@@ -66,7 +71,13 @@ test('saving and uploading recover a missing portable folder in either order, wi
   const original=await link();
   const clearFixture=()=>{
     assert.ok(data.startsWith(join(resolve(process.env.HOSHI_TEST_TMP||tmpdir()),'hoshi-tests-')));
-    unlinkSync(join(data,'private.json'));unlinkSync(file);rmdirSync(media);rmdirSync(data);
+    unlinkSync(join(data,'private.json'));unlinkSync(file);rmdirSync(media);
+    const backups=join(data,'backups');
+    if(existsSync(backups)){
+      for(const f of readdirSync(backups))if(/^config-\d{4}-\d{2}-\d{2}\.json$/.test(f))unlinkSync(join(backups,f));
+      rmdirSync(backups);
+    }
+    rmdirSync(data);
   };
   const edit=title=>request('/api/config',{patch:{title}});
   await edit('First');

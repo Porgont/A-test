@@ -604,6 +604,7 @@ export function slideSize(c,g=geometry(c)){
   const width=g.foot.w*(c.music?.255:1)-8*g.u;
   return {w:Math.max(1,Math.round(width)),h:Math.max(1,Math.round(136*g.u))};
 }
+export const audioId = /^[a-f0-9]{32}\.(?:mp3|wav|ogg|webm)$/;
 export const mediaId = /^[a-f0-9]{32}\.(?:png|jpg|gif|webp)$/;
 export const builtin = /^art:[0-3]$/;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
@@ -759,7 +760,8 @@ function cleanCardOptions(v){
     if(typeof item.on==='boolean')def.on=item.on;
     if(Number.isFinite(item.seconds))def.seconds=clamp(Math.round(item.seconds),0,120);
     if(['slide','pop','fade','none'].includes(item.motion))def.motion=item.motion;
-    if(['off','light','bell','rise'].includes(item.sound))def.sound=item.sound;
+    if(['off','light','bell','rise','custom'].includes(item.sound))def.sound=item.sound;
+    if(typeof item.chimeFile==='string'&&audioId.test(item.chimeFile))def.chimeFile=item.chimeFile;
   }
   return out;
 }
@@ -1137,6 +1139,11 @@ function normalizeFields(c={},keys=null) {
 }
 // Keep the current scene flat for existing renderers. Only the three inactive
 // layouts are stored here. A pre-3.13 file seeds all four from the original.
+export const widgetSchema=Object.freeze({
+  widgets:Object.freeze(Object.keys(widgetTypes)),
+  layers:Object.freeze(Object.keys(layerTypes)),
+  instanceKeys:Object.freeze(Object.fromEntries(Object.entries(instanceKeys).map(([k,v])=>[k,Object.freeze([...v])])))
+});
 const layoutKeys=[
   'layoutGuides',...instanceKeys.clock,'timer',...instanceKeys.timer,'albumStyle','albumPeriod','cards',...instanceKeys.cards,
   'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','titleIcon','nameTag','nameDecor','liveBadge',...instanceKeys.liveBadge,'clock',

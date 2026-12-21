@@ -37,7 +37,7 @@ if(external&&(!external.startsWith('https://')||String(process.env.HOSHI_PASSWOR
   throw new Error('外网模式需要 HTTPS 的 HOSHI_ORIGIN 和至少 16 位 HOSHI_PASSWORD');
 const data=path.resolve(process.env.HOSHI_DATA||path.join(root,'data'));
 if(data===web||data.startsWith(web+path.sep))throw Error('数据目录必须放在网页目录以外');
-const assets=path.join(data,'media'),file=path.join(data,'config.json');
+const assets=path.join(data,'media'),backups=path.join(data,'backups'),file=path.join(data,'config.json');
 fs.mkdirSync(assets,{recursive:true});
 const random=()=>randomBytes(24).toString('hex');
 const localUrl='http://127.0.0.1:'+port+prefix;
@@ -64,6 +64,22 @@ if(!keys.stop){keys.stop=random();store(serverKeys,keys)}
 const pin=process.env.HOSHI_PASSWORD||String(randomInt(100000,1000000));
 const session=random(), peers=new Set();
 let config=openStudio(load(file,{})),version=0, messages=[];
+let lastBackupDay='';
+function backupConfig(force=false){
+  try{
+    const day=new Date().toISOString().slice(0,10);
+    const target=path.join(backups,'config-'+day+'.json');
+    if(!force&&lastBackupDay===day&&fs.existsSync(target))return;
+    fs.mkdirSync(backups,{recursive:true});
+    if(force||!fs.existsSync(target))store(target,config);
+    lastBackupDay=day;
+    const files=fs.readdirSync(backups).filter(f=>/^config-.+\.json$/.test(f)).sort();
+    for(const old of files.slice(0,Math.max(0,files.length-10))){
+      try{fs.unlinkSync(path.join(backups,old))}catch{}
+    }
+  }catch{}
+}
+backupConfig();
 const sanitize=cfg=>{
   const {blocked,sceneLayouts,sceneBook,appearancePresets,groupPresets,groups,layoutGuides,...rest}=cfg;
   rest.layerState=Object.fromEntries(Object.entries(rest.layerState).map(([id,{name,...flags}])=>[id,flags]));
@@ -145,6 +161,7 @@ function changeConfig(patch) {
   if(same)return;
   const refilter=changed.blocked!==config.blocked;
   config=changed;version++;
+  backupConfig();
   for(const {res,admin} of peers)dispatch(res,'config',{version,config:admin?config:sanitize(config)});
   messages=messages.filter(m=>!blocked(m));send('messages',cleanMessages());
   if(refilter){board.filter(blocked);send('ranking',board.snapshot())}
@@ -152,8 +169,10 @@ function changeConfig(patch) {
 const heartbeat=setInterval(()=>send('clock',Date.now()),15000);
 heartbeat.unref();
 const maxUpload=12*1024*1024;
+const maxAudioBytes=2*1024*1024;
+const audioFileId=/^[a-f0-9]{32}\.(?:mp3|wav|ogg|webm)$/;
 const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8',
-  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.woff2':'font/woff2'};
+  '.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.woff2':'font/woff2'};
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 async function read(req,limit=320000){
   if(+req.headers['content-length']>limit)throw fail('文件过大',413);
@@ -213,7 +232,27 @@ function attach(buf,video=false){
   return saveData(()=>{
     const existing=fs.statSync(filename,{throwIfNoEntry:false});
     if(existing?.isFile()&&existing.size===buf.length)return id;
-    const files=fs.readdirSync(assets).filter(x=>x!==id&&fileId.test(x));
+    const files=fs.readdirSync(assets).filter(x=>x!==id&&(fileId.test(x)||audioFileId.test(x)));
+    if(files.length>=512||files.reduce((n,f)=>n+fs.statSync(path.join(assets,f)).size,0)+buf.length>768*1024*1024)
+      throw fail('素材目录已达上限，请备份后清理未用素材',413);
+    writeComplete(filename,buf);
+    return id;
+  },true);
+}
+function attachAudio(buf){
+  const prefix=buf.subarray(0,12).toString('hex');
+  const ext=
+    prefix.startsWith('494433')||/^ff(?:fb|f3|f2|fa)/.test(prefix)?'mp3':
+    /^52494646.{8}57415645/.test(prefix)?'wav':
+    prefix.startsWith('4f676753')?'ogg':
+    prefix.startsWith('1a45dfa3')&&buf.subarray(0,512).includes('webm')?'webm':'';
+  if(!ext||buf.length<12)throw fail('仅支持 MP3、WAV、OGG 和 WebM 音频');
+  const id=createHash('sha256').update(buf).digest('hex').slice(0,32)+'.'+ext;
+  const filename=path.join(assets,id);
+  return saveData(()=>{
+    const existing=fs.statSync(filename,{throwIfNoEntry:false});
+    if(existing?.isFile()&&existing.size===buf.length)return id;
+    const files=fs.readdirSync(assets).filter(x=>x!==id&&(fileId.test(x)||audioFileId.test(x)));
     if(files.length>=512||files.reduce((n,f)=>n+fs.statSync(path.join(assets,f)).size,0)+buf.length>768*1024*1024)
       throw fail('素材目录已达上限，请备份后清理未用素材',413);
     writeComplete(filename,buf);
@@ -328,8 +367,9 @@ async function route(req,res){
   if(!post&&!p.startsWith('/api/')){
     const rel=p==='/'?'index.html':p==='/overlay'?'overlay.html':p.substring(1);
     if(/^media\//.test(rel)){
-      if(!reader||!fileId.test(rel.slice(6)))throw fail('无权读取素材',403);
-      return download(req,res,path.join(assets,rel.slice(6)),true);
+      const mediaId=rel.slice(6);
+      if(!reader||(!fileId.test(mediaId)&&!audioFileId.test(mediaId)))throw fail('无权读取素材',403);
+      return download(req,res,path.join(assets,mediaId),true);
     }
     if(!/^(?:art\/)?[a-z0-9_-]+\.[a-z0-9]+$/i.test(rel))throw fail('页面不存在',404);
     if(rel.toLowerCase()==='art/hoshi.png'){
@@ -370,6 +410,9 @@ async function route(req,res){
   if(p==='/api/upload'){
     const video=/^video\/(?:mp4|webm)$/i.test(req.headers['content-type']||'');
     return json(res,{id:attach(await read(req,video?maxVideoBytes:maxUpload),video)});
+  }
+  if(p==='/api/upload-audio'){
+    return json(res,{id:attachAudio(await read(req,maxAudioBytes))});
   }
   const body=await readJSON(req,p==='/api/config'?2*1024*1024:undefined);
   if(hub&&p==='/api/device/invite')return json(res,hub.issue(body));

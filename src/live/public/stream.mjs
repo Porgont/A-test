@@ -202,15 +202,25 @@ export function createEventCard(c,row,manual=false,count=row.count||1,position=p
   bindChatImages(el);
   styleEventCard(el,c);return el;
 }
-function eventChime(owner,sound,volume,manual){
-  if(sound==='off'||(!manual&&!owner.audio)||!volume||!globalThis.AudioContext)return;
+function eventChime(owner,sound,volume,manual,chimeFile=''){
+  if(sound==='off'||(!manual&&!owner.audio)||!volume)return;
   const now=performance.now();
   if(!manual&&now-owner.lastTone<550)return;
   owner.lastTone=now;
+  if(sound==='custom'&&chimeFile&&globalThis.Audio){
+    try{
+      const clip=new Audio('./media/'+chimeFile);
+      clip.volume=Math.min(1,Math.max(0,volume/100));
+      clip.play().catch(()=>{});
+    }catch{}
+    return;
+  }
+  if(!globalThis.AudioContext)return;
   try{
     const ctx=owner.ctx??=new AudioContext();
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     const notes={light:[784],bell:[659,988],rise:[523,659,784,1046]}[sound];
+    if(!notes)return;
     notes.forEach((freq,i)=>{
       const osc=ctx.createOscillator(),amp=ctx.createGain(),t=ctx.currentTime+i*.105;
       osc.frequency.value=freq;
@@ -355,7 +365,7 @@ export class CardFeed {
       if(seed||row.history||!this.node||!c)continue;
       const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
       const opt=c.cardOptions?.[type];
-      if(opt?.on&&opt.sound!=='off')eventChime(this.soundOwner||this,opt.sound,c.cardVolume,false);
+      if(opt?.on&&opt.sound!=='off')eventChime(this.soundOwner||this,opt.sound,c.cardVolume,false,opt.chimeFile);
     }
   }
   preview(type,rank=3){
@@ -373,7 +383,7 @@ export class CardFeed {
     }else{
       this.manual.push({...row,combo:key,count:row.count||1,revision:0,expires:now+(opt.seconds||6)*1000});
     }
-    eventChime(this.soundOwner||this,opt.sound,c.cardVolume,true);
+    eventChime(this.soundOwner||this,opt.sound,c.cardVolume,true,opt.chimeFile);
     this.draw(this.lastRows||[],now,false,[]);
   }
   draw(rows,now,example,examples){

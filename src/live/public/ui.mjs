@@ -60,7 +60,7 @@ function skinSection(c){
     ${line}${range('glass','默认底板不透明度',c,20,100,'%')}
     ${range('blur','默认背景模糊',c,0,45,' px')}
     <p class="note">适用于弹幕列表、歌曲卡片和移出顶栏的直播标题。其他图层可在「文字与图层效果」中单独设置。</p>
-    ${overridden.length?`<div class="note"><span>以下图层已单独设置不透明度或背景模糊。</span> ${overridden.map(id=>`<span${c.layerState[id]?.name?' translate="no"':''}>${esc(layerName(c,id))}</span>`).join(c.language==='en'?', ':'、')} ${btn('resetGlobalOverrides','undo','恢复跟随场景','linklike')}</div>`:''}
+    ${overridden.length?`<div class="override-banner"><em class="override-badge">已覆盖</em><div><span>以下图层已单独设置不透明度或背景模糊：</span> ${overridden.map(id=>`<span${c.layerState[id]?.name?' translate="no"':''}>${esc(layerName(c,id))}</span>`).join(c.language==='en'?', ':'、')} ${btn('resetGlobalOverrides','undo','恢复跟随场景','linklike')}</div></div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
     ${toggle('effects','图集过渡、音波与时钟动效',c)}
     ${line}<button type="button" class="btn secondary full css-entry" data-act="openCSS">${icon('pen',16)}<span>自定义 CSS</span>${c.customCSS?'<small>已设置</small>':''}</button>
@@ -80,8 +80,8 @@ function layerShortcut(c,kind,id){
 }
 const sourceNotes={
   public:['房间号','填房间号就能用，免登录、免装扩展。可接收实时弹幕、B 站头像和平台推送的礼物等互动。','访客昵称可能打码，弹幕可能不全。近期记录有延迟，也可能为空。'],
-  relay:['网页转发','想看完整昵称和表情图，优先选这个。扩展 1.3.3 可同时读取当前直播页新弹幕的公开头像，无须 Cookie。','要装扩展并保持直播页打开。仅覆盖开启转发后新到达的消息头像，礼物、上舰等不转发。'],
-  supplement:['网页补收','从网页聊天区补上房间号漏收的弹幕，保留实时头像和礼物等互动。扩展 1.3.3 还可读取当前页新弹幕的公开头像并按编号合并。','要装扩展并保持直播页打开。两边都没收到的消息无法补回。'],
+  relay:['网页转发','想看完整昵称和表情图，优先选这个。扩展 1.3.4 可同时读取当前直播页新弹幕的公开头像，无须 Cookie。','要装扩展并保持直播页打开。仅覆盖开启转发后新到达的消息头像，礼物、上舰等不转发。'],
+  supplement:['网页补收','从网页聊天区补上房间号漏收的弹幕，保留实时头像和礼物等互动。扩展 1.3.4 还可读取当前页新弹幕的公开头像并按编号合并。','要装扩展并保持直播页打开。两边都没收到的消息无法补回。'],
   open:['开放平台','适合主播本人。授权后可直接收弹幕、礼物、上舰和醒目留言，无需打开直播页。','需要项目、开发密钥和主播身份码。昵称、头像和表情以授权结果为准。'],
   recent:['近期记录（自动补收）','房间号模式自动查询近期弹幕，补充实时连接漏掉的消息。','有延迟，只能补到列表里还有的弹幕。部分房间的列表为空。'],
   page:['独立浏览器（备用）','实时连接失败时，临时用 Edge 或 Chrome 读取公开聊天，无需扩展。','只能读到访客可见的弹幕。不会使用你的登录状态，昵称可能打码。']
@@ -211,7 +211,7 @@ export function mediaPane(c,sub){
   if(sub!=='background'){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
       <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若想固定使用默认专辑封面，请在「歌曲卡片」或「旋转唱片」组件管理中开启。</p>
-      <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end','chatIcon'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
+      <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end','chatIcon','frame','wallpaper'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
         <button class="media-thumb" data-act="uploadSlot" data-slot="${id}" title="更换${name}">${slotArt(c,id)||(id==='logo'?`<img src="${mediaURL('/art/pugua.png')}" alt="">`:icon('picture'))}</button>
         <span>${name}</span>
         ${c.imageSlots?.[id]?tool('cropSlot','scan','调整裁剪',`data-slot="${id}"`):''}
@@ -263,7 +263,11 @@ export function shell(conn) {
     ${conn.draft?`<div class="copy-group">${btn('obs','monitor','下载本地版','primary')}<button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
     `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span> 链接</span></button><button type="button" data-act="outputs" class="drop" title="分离输出与接入指南" aria-label="分离输出与接入指南">${chevron()}</button></div>`}
    </div></div></header>
-  <main class="desk">
+  <div class="mobile-view-tabs" role="tablist" aria-label="移动端视图切换">
+    <button type="button" data-act="mobileView" data-item="preview" aria-pressed="true">${icon('monitor',16)}<span>预览</span></button>
+    <button type="button" data-act="mobileView" data-item="inspector" aria-pressed="false">${icon('adjust',16)}<span>设置</span></button>
+  </div>
+  <main class="desk" data-mobile-view="preview">
    <section class="workspace">
      <section id="preview" class="preview glass">
       <div class="panel-title preview-title">
@@ -305,5 +309,12 @@ export function shell(conn) {
     </div>
     <div id="controls"></div>
    </aside>
-  </main>`;
+  </main>
+  <div class="live-status-bar" id="liveStatusBar" role="status" aria-live="polite">
+    <span class="sb-item" id="sbConn"><i></i><b>未连接</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item" id="sbCount">新弹幕 0 条</span>
+    <span class="sb-item" id="sbSup" hidden>补收 0 条</span>
+    <span class="sb-item sb-right" id="sbPreview">预览运行中</span>
+  </div>`;
 }

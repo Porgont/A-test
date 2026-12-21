@@ -38,6 +38,31 @@ const sections=[
 ];
 const stars=new Set();
 try{for(const id of JSON.parse(localStorage.getItem('pugua.favoriteLayers')||'[]'))stars.add(id)}catch{}
+const newItems=new Set(['cards','ranking','chat']);
+const seenNew=new Set();
+try{for(const id of JSON.parse(localStorage.getItem('pugua.seenNew')||'[]'))seenNew.add(id)}catch{}
+export function markLayerSeen(id){
+  if(!newItems.has(id)||seenNew.has(id))return;
+  seenNew.add(id);
+  try{localStorage.setItem('pugua.seenNew',JSON.stringify([...seenNew]))}catch{}
+}
+function libThumb(id){
+  const map={
+    chat:'<rect x="6" y="7" width="36" height="6" rx="3" fill="currentColor" opacity=".8"/><rect x="6" y="17" width="28" height="6" rx="3" fill="currentColor" opacity=".5"/><rect x="6" y="27" width="34" height="6" rx="3" fill="currentColor" opacity=".32"/>',
+    cards:'<rect x="6" y="8" width="36" height="10" rx="5" fill="currentColor" opacity=".75"/><rect x="6" y="22" width="30" height="10" rx="5" fill="currentColor" opacity=".42"/>',
+    rolling:'<rect x="4" y="9" width="22" height="4" rx="2" fill="currentColor" opacity=".75"/><rect x="18" y="18" width="24" height="4" rx="2" fill="currentColor" opacity=".5"/><rect x="8" y="27" width="20" height="4" rx="2" fill="currentColor" opacity=".75"/>',
+    ranking:'<rect x="6" y="20" width="9" height="12" rx="2" fill="currentColor" opacity=".45"/><rect x="19" y="10" width="10" height="22" rx="2" fill="currentColor" opacity=".85"/><rect x="33" y="16" width="9" height="16" rx="2" fill="currentColor" opacity=".6"/>',
+    border:'<rect x="6" y="8" width="36" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="3" opacity=".85"/>',
+    spectrum:'<rect x="8" y="18" width="4" height="12" rx="2" fill="currentColor"/><rect x="15" y="10" width="4" height="20" rx="2" fill="currentColor" opacity=".85"/><rect x="22" y="14" width="4" height="16" rx="2" fill="currentColor" opacity=".7"/><rect x="29" y="8" width="4" height="22" rx="2" fill="currentColor"/><rect x="36" y="17" width="4" height="13" rx="2" fill="currentColor" opacity=".75"/>',
+    vinyl:'<circle cx="24" cy="20" r="13" fill="none" stroke="currentColor" stroke-width="5" opacity=".7"/><circle cx="24" cy="20" r="4" fill="currentColor"/>',
+    lyrics:'<rect x="10" y="9" width="28" height="4" rx="2" fill="currentColor" opacity=".32"/><rect x="6" y="17" width="36" height="6" rx="3" fill="currentColor" opacity=".9"/><rect x="10" y="27" width="26" height="4" rx="2" fill="currentColor" opacity=".32"/>',
+    music:'<rect x="6" y="10" width="14" height="20" rx="4" fill="currentColor" opacity=".75"/><rect x="24" y="12" width="18" height="5" rx="2.5" fill="currentColor" opacity=".85"/><rect x="24" y="22" width="14" height="4" rx="2" fill="currentColor" opacity=".4"/>',
+    pomodoro:'<circle cx="24" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><path d="M24 8a12 12 0 0 1 11 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    clock:'<rect x="6" y="13" width="36" height="14" rx="5" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.5"/><circle cx="17" cy="20" r="2.2" fill="currentColor"/><circle cx="31" cy="20" r="2.2" fill="currentColor"/>',
+    gallery:'<rect x="6" y="8" width="36" height="20" rx="4" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="32" r="2" fill="currentColor"/><circle cx="25" cy="32" r="2" fill="currentColor" opacity=".4"/><circle cx="31" cy="32" r="2" fill="currentColor" opacity=".4"/>'
+  };
+  return `<svg class="lib-thumb-svg" viewBox="0 0 48 40" aria-hidden="true">${map[id]||'<rect x="8" y="10" width="32" height="20" rx="5" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.5"/>'}</svg>`;
+}
 let query='';
 export function filterLibrary(value){
   const lib=document.getElementById('layerLibrary');if(!lib)return;
@@ -77,11 +102,13 @@ function libraryItems(c,active){
       const existing=id==='game'&&count;
       const hint=existing?(isHidden(c,id)?'显示透明画布':'定位到已有的透明画布'):type.hint||'加入一个独立的'+type.label;
       const tag=(sections.find(([,ids])=>ids.includes(id))?.[0]||'')+' '+k;
+      const badge=newItems.has(id)&&!seenNew.has(id)?'<em class="new-badge">新</em>':'';
       return `<div class="lib-option" data-terms="${(tag+' '+id+' '+type.label+' '+hint).toLowerCase()}">
         <button type="button" class="add-layer" data-act="addLayer" data-item="${id}" aria-label="${existing?hint:'添加'+type.label}" title="${hint}">
-          <span class="layer-icon">${icon(type.icon,18)}</span><b>${type.label}</b>${count?`<small>${existing?(isHidden(c,id)?'显示':'定位'):'×'+count}</small>`:''}
+          <span class="layer-icon">${icon(type.icon,18)}</span><b>${type.label}</b>${badge}${count?`<small>${existing?(isHidden(c,id)?'显示':'定位'):'×'+count}</small>`:''}
         </button>
         <button type="button" class="lib-star" data-act="starLayer" data-item="${id}" aria-pressed="${pinned}" title="${pinned?'取消收藏':'收藏到常用'}" aria-label="${pinned?'取消收藏':'收藏'}${type.label}">${icon('star',15)}</button>
+        <div class="lib-preview" aria-hidden="true">${libThumb(id)}<span>${type.label}</span></div>
       </div>`;
     }).join('')}</div></details>`:'').join('');
 }
@@ -209,12 +236,15 @@ function extraInspector(v,id,c){
 }
 
 // Each inspector is attached to the selected instance, including copies.
-function identities(c,keys){
+function identities(c,keys,titled=true){
   const labels=['显示昵称','显示 B 站头像','显示房管、大航海等头衔','显示粉丝牌和等级'];
-  return '<div class="parts-heading"><b>观众信息</b></div>'+keys.map((k,i)=>toggle(k,labels[i],c)).join('');
+  return (titled?'<div class="parts-heading"><b>观众信息</b></div>':'')+keys.map((k,i)=>toggle(k,labels[i],c)).join('');
+}
+function fold(title,body,open=false){
+  return `<details class="inspector-group"${open?' open':''}><summary>${icon('v',15)}<b>${title}</b></summary><div class="inspector-group-body">${body}</div></details>`;
 }
 function chatSection(c){
-  return identities(c,['showUser','showFaces','showTitles','showMedals'])+
+  const viewers=identities(c,['showUser','showFaces','showTitles','showMedals'],false)+
     (c.showFaces?toggle('showIcons','缺少头像时显示备用图标',c):'')+
     (c.showFaces&&c.showIcons?`<div class="media-row slot-row chat-fallback">
       <button type="button" class="media-thumb" data-act="uploadSlot" data-slot="chatIcon" title="更换备用头像">${slotArt(c,'chatIcon')||icon('picture')}</button>
@@ -223,13 +253,9 @@ function chatSection(c){
       ${tool('uploadSlot','upload','更换备用头像','data-slot="chatIcon"')}
       ${tool('resetSlot','undo','重置备用头像','data-slot="chatIcon" '+(c.imageSlots.chatIcon?'':'disabled'))}
     </div>`:'')+
-    (c.showMedals?range('chatMinMedal','粉丝牌最低等级',c,0,999,' 级'):'')+
-    (c.showFaces?'<p class="note">没有头像或图片加载失败时，默认只显示文字。打开备用图标后可上传自己的图片。</p>':'')+
-    toggle('showGift','列表显示礼物、上舰和关注',c)+
-    select('chatOrder','消息排序',[['bottom','最新在底部'],['top','最新在顶部']],c.chatOrder)+
-    select('chatFaceShape','头像形状',[['circle','圆形'],['rounded','圆角方形'],['square','方形']],c.chatFaceShape)+
+    (c.showFaces?'<p class="note">没有头像或图片加载失败时，默认只显示文字。打开备用图标后可上传自己的图片。</p>':'');
+  const look=select('chatFaceShape','头像形状',[['circle','圆形'],['rounded','圆角方形'],['square','方形']],c.chatFaceShape)+
     toggle('chatTagPill','胶囊形头衔与粉丝牌',c)+
-    line+
     select('chatRowStyle','消息样式',[['flat','普通列表'],['bubble','独立气泡']],c.chatRowStyle)+
     (c.chatRowStyle==='bubble'?`<div class="chat-bubble-fields">
       <div class="parts-heading"><span>气泡底色</span><div class="extra-buttons"><input type="color" data-setting="chatRowBg" aria-label="气泡底色" value="${c.chatRowBg||(c.skin==='night'?'#1a2f56':'#ffffff')}"><button type="button" class="btn linklike" data-act="resetChatRowBg" ${c.chatRowBg?'':'disabled'}>默认</button></div></div>
@@ -237,9 +263,13 @@ function chatSection(c){
       ${range('chatRowRadius','气泡圆角',c,0,32,' px')}
       ${range('chatRowGap','气泡间距',c,0,28,' px')}
       <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="chatRowBorder" ${c.chatRowBorder?'checked':''}>气泡描边</label><label class="layer-check"><input type="checkbox" data-setting="chatRowShadow" ${c.chatRowShadow?'checked':''}>气泡阴影</label></div>
-    </div>`:'')+
+    </div>`:'');
+  const rules=(c.showMedals?range('chatMinMedal','粉丝牌最低等级',c,0,999,' 级'):'')+
+    toggle('showGift','列表显示礼物、上舰和关注',c)+
+    select('chatOrder','消息排序',[['bottom','最新在底部'],['top','最新在顶部']],c.chatOrder)+
     range('maxLines','最多显示',c,1,16,' 条')+
-      select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
+    select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
+  return fold('观众信息',viewers,true)+fold('气泡与头像外观',look,false)+fold('排序与过滤',rules,false);
 }
 function rollSection(c,id){
   const manual=!!c.widgets[id];
@@ -264,27 +294,29 @@ function cardSection(c,kind,rank,id){
   const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-card-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
   const filters=Object.entries(cardNames).map(([type,text])=>
     `<label class="layer-check"><input type="checkbox" data-card-on="${type}" ${c.cardOptions[type].on?'checked':''}>${text}</label>`).join('');
-  return `<div class="parts-heading"><b>显示的消息类型</b></div>
+  const main=`<div class="parts-heading"><b>显示的消息类型</b></div>
     <div class="ws-pair card-filters">${filters}</div>
     <p class="note">可同时勾选多类消息，切换下方标签分别调整每种消息的停留时间、动画、提示音和外观。</p>`+
     segments('alertKind',Object.entries(cardNames),active,true,'event-tabs')+
     `<label class="toggle-line"><span>显示${name}</span><span class="switch"><input type="checkbox" role="switch" data-card-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
     row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="0" max="120" step="1" data-card-option="seconds" value="${opt.seconds}"></label>`,
     choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
-    choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
     (active==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
     btn('previewAlert','play','试播'+name,'secondary full','仅在编辑器内试播',!isHidden(c,id)&&opt.on?'':'disabled')+
-    `<p class="note">停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。${!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请显示此图层，并勾选当前消息类型。'}${active==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':active==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
-    line+range('cardVolume','提示音音量',c,0,100,'%')+
+    `<p class="note">停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。${!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请显示此图层，并勾选当前消息类型。'}${active==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':active==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`;
+  const stackAndSound=choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶'],['custom','自定义音频']])+
+    (opt.sound==='custom'?`<div class="extra-buttons">${btn('uploadChime','upload',opt.chimeFile?'更换音频':'上传音频','secondary','上传本地 MP3/WAV/OGG/WebM（≤2 MB）')}${opt.chimeFile?btn('clearChime','trash','清除音频','linklike'):''}</div><p class="note">${opt.chimeFile?'已绑定自定义提示音（'+esc(opt.chimeFile.slice(0,8))+'…）。':'请上传不超过 2 MB 的音频文件（仅本地版生效）。'}</p>`:'')+
+    range('cardVolume','提示音音量',c,0,100,'%')+
     select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
     range('cardLimit','最多同时显示',c,1,16,' 张')+
-    range('cardGap','卡片间距',c,0,36,' px')+
-    row(number('cardMinPrice','SC 最低金额 (¥)',c,0,10000),number('cardMinGift','礼物最少数量',c,1,10000))+
+    range('cardGap','卡片间距',c,0,36,' px');
+  const filtersAndText=row(number('cardMinPrice','SC 最低金额 (¥)',c,0,10000),number('cardMinGift','礼物最少数量',c,1,10000))+
     `<label class="ws-input"><span>礼物动词</span><input type="text" maxlength="16" data-setting="giftVerb" value="${esc(c.giftVerb||'')}" placeholder="送出"></label>`+
     `<label class="ws-input"><span>上舰动词</span><input type="text" maxlength="16" data-setting="guardVerb" value="${esc(c.guardVerb||'')}" placeholder="开通了"></label>`+
     `<label class="ws-input"><span>关注提示语</span><input type="text" maxlength="32" data-setting="followText" value="${esc(c.followText||'')}" placeholder="关注了直播间"></label>`+
     '<p class="note">卡片过多时优先保留醒目留言。下方可调整所选消息类型的排版、图标和显示信息。</p>'+
     tip('实时连接或开放平台收到互动事件时才会显示礼物、上舰等互动。网页转发和独立浏览器仅提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
+  return fold('消息类型与规则',main,true)+fold('堆叠与提示音',stackAndSound,false)+fold('门槛与文案',filtersAndText,false);
 }
 // Both locations edit the same scene settings. Only one inspector is mounted at a time.
 export function canvasRatio(c){
@@ -352,9 +384,9 @@ function detail(v,id,now,c,owner,type,rank){
     const check=(k,label)=>`<label class="layer-check"><input type="checkbox" data-setting="${k}" ${c[k]?'checked':''}>${label}</label>`;
     const field=(k,label,limit)=>`<label class="ws-input"><span>${label}</span><input type="text" maxlength="${limit}" data-setting="${k}" value="${esc(c[k])}" placeholder="留空不显示"></label>`;
     return check('chatHeader','显示顶部标题栏')+(c.chatHeader?
-      `<div class="chat-header-fields">${field('chatHeading','主标题',40)}${field('chatSubtitle','副标题',20)}
+      fold('标题栏设置',`<div class="chat-header-fields">${field('chatHeading','主标题',40)}${field('chatSubtitle','副标题',20)}
         <div class="ws-pair">${check('chatBubble','左侧气泡图标')}${check('chatStar','右侧星星装饰')}</div>
-        ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`:'')+
+        ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`,false):'')+
       chatSection(c);
   }
   if(!v)return '';

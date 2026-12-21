@@ -2,7 +2,7 @@
   "manifest_version":3,
   "name":"蒲瓜 · B 站弹幕转发",
   "description":"点击后，将指定 B 站直播间网页中的新弹幕及当前页面公开头像转给本机的蒲瓜牌直播工具。无需 Cookie。",
-  "version":"1.3.3",
+  "version":"1.3.4",
   "minimum_chrome_version":"102",
   "permissions":["activeTab","scripting","storage"],
   "host_permissions":["http://127.0.0.1/*"],

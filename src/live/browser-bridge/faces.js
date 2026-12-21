@@ -31,7 +31,7 @@
     const id=cleanId(extra.id_str)||cleanId(meta[15]?.id_str);
     if(!id)return;
     const out={id};
-    const face=cleanFace(base.face)||cleanFace(user?.face);
+    const face=cleanFace(base.face)||cleanFace(base.uface)||cleanFace(user?.face)||cleanFace(user?.uface);
     if(face)out.face=face;
     const medal=user?.medal;
     const worn=medal?.is_lighted!==undefined||medal?.name;

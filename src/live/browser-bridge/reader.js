@@ -133,10 +133,13 @@ function createRoomReader(deliver){
     const s=current;if(!s)return;
     current=null;
     clearInterval(s.tick);clearTimeout(s.timer);clearTimeout(s.scan);
-    for(const observer of s.docs.values())observer.disconnect();
+    for(const [doc,observer] of s.docs){
+      observer.disconnect();
+      doc.removeEventListener('__pugua_face_data',s.onFace);
+      doc.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:false}));
+    }
+    s.docs.clear();
     document.removeEventListener('load',s.frame,true);
-    document.removeEventListener('__pugua_face_data',s.onFace);
-    document.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:false}));
     s.faces.clear();
   }
   function schedule(s,delay=250){
@@ -216,6 +219,8 @@ function createRoomReader(deliver){
       attributeFilter:['data-uname','data-danmaku','data-username','data-msg-id','data-danmaku-id','data-id_str','data-id-str',
         'data-is-mystery','data-medal-name','data-medal-level','data-face','data-uface','data-avatar','data-src','data-original','src','alt','title']});
     s.docs.set(doc,observer);
+    doc.addEventListener('__pugua_face_data',s.onFace);
+    doc.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:true}));
   }
   function scan(s,initial=false){
     const active=new Set([document]);
@@ -227,7 +232,12 @@ function createRoomReader(deliver){
         active.add(doc);
       }catch{ /* Cross-origin frames are outside the selected page. */ }
     }
-    for(const [doc,obs] of s.docs)if(!active.has(doc)){obs.disconnect();s.docs.delete(doc)}
+    for(const [doc,obs] of s.docs)if(!active.has(doc)){
+      obs.disconnect();
+      doc.removeEventListener('__pugua_face_data',s.onFace);
+      doc.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:false}));
+      s.docs.delete(doc);
+    }
     for(const doc of active)watch(s,doc,initial);
     return [...s.docs.keys()].some(doc=>!!doc.querySelector(list+',.danmaku-item,[data-danmaku][data-uname]'));
   }
@@ -257,8 +267,6 @@ function createRoomReader(deliver){
     stop();
     const s=current={docs:new Map(),seen:new WeakMap(),changed:new Set(),pending:[],faces:new Map(),skipped:0,session:m.session,history:m.history===true};
     s.onFace=e=>{if(s===current)keepFace(s,e.detail)};
-    document.addEventListener('__pugua_face_data',s.onFace);
-    document.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:true}));
     scan(s,true);
     s.frame=e=>{if(e.target?.tagName==='IFRAME'&&s===current){scan(s,true);schedule(s)}};
     document.addEventListener('load',s.frame,true);
