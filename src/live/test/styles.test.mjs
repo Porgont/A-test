@@ -10,7 +10,7 @@ import {shadowSamples,cleanTypeGlow,defaultTypeGlow,glowSamples,typeGlowCSS,glow
 import {appearancePatch,copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {standaloneConfig} from '../public/files.mjs';
 
-const base=normalize({streamer:'Studio',timer:true,nameTag:true,avatar:'obs',cards:true,lyrics:true,rolling:true,alerts:true});
+const base=normalize({streamer:'Studio',timer:true,nameTag:true,cards:true,lyrics:true,rolling:true,alerts:true});
 const add=(c,kind,options={})=>applySettings(c,createLayer(c,kind,options).patch);
 const snapshot=ctx=>applySettings(ctx.c,lookPatch(ctx));
 function example(kind){
@@ -36,7 +36,7 @@ const required={
   video:['','v.opacity v.radius'],gif:['','v.opacity v.radius'],
   vinyl:['',layerArt],spectrum:['',layerArt],border:['',layerArt+' v.radius v.thickness'],
   ranking:[shared+' s.fontSize s.rowGap v.ink v.accent','v.opacity v.tone v.radius'],pomodoro:[shared+' s.fontSize v.ink v.accent v.restColor','v.opacity v.tone v.radius'],
-  avatar:['',''],game:['','']
+  game:['','']
 };
 function checkFields(html,names){
   for(const name of names.split(' ').filter(Boolean))assert.ok(html.includes('data-field="'+name+'"'),'missing '+name);

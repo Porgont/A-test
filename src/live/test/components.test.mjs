@@ -79,7 +79,7 @@ test('scene changes restore each layer, its flags, order and position without ov
     assert.deepEqual(restored.widgets,c.widgets);
     assert.deepEqual(restored.layerState,c.layerState);
     assert.deepEqual(layerStack(restored,true),layerStack(c,true));
-    assert.deepEqual(layerStack(restored),layout==='solo'?layerStack(c).filter(id=>id!=='avatar'):layerStack(c));
+    assert.deepEqual(layerStack(restored),layerStack(c));
   }
   c=applySettings(c,{scene:'away'});
   assert.equal(c.layers['chat-2'],undefined);
@@ -137,19 +137,18 @@ test('untrusted backups cannot invent layer types or inject foreign preset value
   assert.throws(()=>createLayer(full,'text'));
 });
 
-test('backups find unique media in hidden and inactive copies of avatars, galleries and images',()=>{
-  let c=add(on(),'avatar',{options:{avatar:'file',avatarFile:png}});
+test('backups find unique media in hidden and inactive copies of galleries and images',()=>{
+  let c=add(on(),'image',{file:png});
   c=add(c,'gallery',{options:{galleryItems:[webp,png]}});
-  c=flag(c,'avatar-2','hidden');
+  c=flag(c,'image-1','hidden');
   c=applySettings(c,{scene:'end'});
   assert.deepEqual(mediaRefs(c).sort(),[png,webp].sort());
 });
 
-test('standalone HTML keeps art used by a copy but omits hidden layers, unused avatar files and presets',()=>{
+test('standalone HTML keeps art used by a copy but omits hidden layers, unused frames and presets',()=>{
   const unused='b'.repeat(32)+'.png',hidden='a'.repeat(32)+'.png';
-  let c=normalize({music:false,avatar:'none',galleryItems:[hidden],imageSlots:{cover:png}});
+  let c=normalize({music:false,frameMode:'none',galleryItems:[hidden],imageSlots:{cover:png,frame:unused}});
   c=add(c,'music',{options:{album:true}});
-  c=add(c,'avatar',{options:{avatar:'obs',avatarFile:unused}});
   c=add(c,'gallery',{options:{galleryItems:[webp]}});
   c=add(c,'image',{file:hidden});
   c=flag(flag(c,'image-1','hidden'),'gallery','hidden');
@@ -158,6 +157,24 @@ test('standalone HTML keeps art used by a copy but omits hidden layers, unused a
   assert.deepEqual(mediaRefs(playback).sort(),[png,webp].sort());
   assert.ok(!playback.layers['image-1']&&!playback.appearancePresets);
   assert.deepEqual(mediaRefs(c).sort(),[unused,hidden,png,webp].sort());
+});
+
+test('legacy backups with removed avatar component and group presets import safely',()=>{
+  const legacy=normalize({
+    avatar:'file',avatarFile:png,avatarLast:'obs',zoom:120,dx:10,dy:-5,mirrored:true,
+    layerOrder:['avatar','chat','game'],
+    layers:{'avatar-2':{kind:'avatar',options:{avatar:'obs',avatarFile:png}}},
+    groupPresets:[{name:'旧组合',items:[
+      {data:{kind:'avatar',options:{avatar:'obs'}},box:{x:.1,y:.1,w:.2,h:.2}},
+      {data:{kind:'text',options:{text:'标题'}},box:{x:.2,y:.2,w:.3,h:.1}},
+      {data:{kind:'clock',options:{}},box:{x:.3,y:.3,w:.2,h:.1}}
+    ]}]
+  });
+  assert.equal('avatar' in legacy,false);
+  assert.equal(legacy.layers['avatar-2'],undefined);
+  assert.equal(legacy.layerOrder.includes('avatar'),false);
+  assert.equal(legacy.groupPresets.length,1);
+  assert.deepEqual(legacy.groupPresets[0].items.map(x=>x.data.kind),['text','clock']);
 });
 
 test('all six alignments preserve size and the unrelated coordinate',()=>{
@@ -190,7 +207,7 @@ test('smart arrangement leaves hidden and locked layers in place',()=>{
 });
 
 test('custom output selects only the requested numbered layers and keeps invalid requests blank',()=>{
-  const ids=['chat-2','game','avatar-2','title-2','lyrics-3','countdown-1'];
+  const ids=['chat-2','game','title-2','lyrics-3','countdown-1'];
   assert.deepEqual(outputParts('game-3,game,game-2'),['game']);
   const url=new URL(outputLink('https://example.invalid/source',ids));
   assert.deepEqual(outputParts(url.searchParams.get('parts')),ids);

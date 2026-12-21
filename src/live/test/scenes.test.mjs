@@ -28,14 +28,12 @@ test('fresh projects match three independent 1080p layouts, without media or act
   for(const style of [...Object.values(game.alertStyles),game.lyricsStyle,...Object.values(game.widgetStyles)])assert.equal(style.radius,15);
   const singing=applySettings(game,switchScene(game,'sing'));
   assert.equal(singing.showGame,false);
-  assert.equal(singing.avatar,'obs');
   assert.equal(singing.layers['ranking-1'].metric,'gift');
   assert.equal(singing.layers['ranking-1'].limit,7);
   assert.equal(singing.layers['ranking-1'].radius,15);
   assert.equal(widgetBlur(singing,'ranking-1'),20);
   assert.equal(singing.widgetStyles.clock.alpha,0);
   assert.equal(widgetBlur(singing,'clock'),0);
-  check(singing,'avatar',[484,111,896,943]);
   check(singing,'cards',[20,105,427,435]);
   check(singing,'ranking-1',[22,571,425,459]);
   check(singing,'lyrics',[1411,343,498,641]);
@@ -48,7 +46,7 @@ test('fresh projects match three independent 1080p layouts, without media or act
   for(const c of [talking,singing]){
     assert.equal(c.scene,'game');
     assert.ok(c.cards&&!c.chat&&!c.showGame&&!c.gallery);
-    assert.deepEqual([c.cardDuration,c.cardLimit,c.cardAnchor,c.cardStyle.radius],[10,6,'tl',15]);
+    assert.deepEqual([c.cardDuration,c.cardLimit,c.cardAnchor,c.cardStyle.radius],[0,6,'tl',15]);
     assert.equal(c.widgetStyles.clock.fontSize,55);
     for(const id of ['cards','music','lyrics'])assert.equal(widgetBlur(c,id),20);
   }

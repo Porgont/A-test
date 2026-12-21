@@ -14,22 +14,22 @@ function frosted(blur,...ids){
   return effects;
 }
 const portrait={
-  showGame:false,avatar:'obs',gallery:false,galleryItems:[],chat:false,
+  showGame:false,gallery:false,galleryItems:[],chat:false,
   // Mixed cards use alert styles for gifts even when Alerts is not in the layout.
   alertStyles:projectedAlerts(),
-  cards:true,cardStyle:projected({radius:15}),cardDuration:10,cardLimit:6,cardAnchor:'tl',
+  cards:true,cardStyle:projected({radius:15}),cardDuration:0,cardLimit:6,cardAnchor:'tl',
   lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:15,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
   widgetStyles:{lyrics:{lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
 };
 const portraitBoxes={alerts:[1369,724,540,322,22],gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
-  avatar:[484,111,896,943,16],clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
-const portraitOrder=['alerts','rolling','lyrics','music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game'];
+  clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
+const portraitOrder=['alerts','rolling','lyrics','music','gallery','chat','title','nameTag','clock','liveBadge','game'];
 const layouts={
   game:{
-    alerts:true,avatar:'none',lyrics:true,
+    alerts:true,lyrics:true,
     alertStyles:projectedAlerts({radius:15}),
     lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:15,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
-    layerOrder:['lyrics','gallery','music','chat','alerts','avatar','title','nameTag','clock','liveBadge','game'],
+    layerOrder:['lyrics','gallery','music','chat','alerts','title','nameTag','clock','liveBadge','game'],
     widgets:boxes({alerts:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
     widgetFX:frosted(21,'alerts','lyrics','music','gallery','chat'),
     widgetStyles:{music:{radius:15},gallery:{radius:15},chat:{radius:15,fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
@@ -50,7 +50,7 @@ const layouts={
 };
 export function sceneTemplate(id){
   if(!Object.hasOwn(layouts,id))throw Error('找不到这个预设。');
-  return sceneSnapshot({maxLines:16,avatarLast:'obs',...layouts[id]});
+  return sceneSnapshot({maxLines:16,...layouts[id]});
 }
 const builtIn=id=>({id,name:sceneTemplates[id],config:sceneTemplate(id)});
 export const customScenes=c=>c.sceneBook.filter(e=>e.id.startsWith('scene-'));
@@ -145,5 +145,5 @@ export function applyTemplate(c,id){
 }
 export function copySceneDesign(c,id){
   const source=sceneById(c,id);
-  return {...structuredClone(takeLayout(source)),galleryItems:source.galleryItems,avatarFile:source.avatarFile};
+  return {...structuredClone(takeLayout(source)),galleryItems:source.galleryItems};
 }

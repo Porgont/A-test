@@ -31,18 +31,20 @@ test('global settings lead the layer panel and media keeps only artwork, images 
   assert.equal(panel.match(/data-act="globalLook"/g).length,1);
   assert.match(panel,/<div class="panel-body">\s*<button [^>]*data-act="globalLook"/);
   assert.doesNotMatch(tabs.media[1],/图集/);
-  for(const sub of ['avatar','images','background']){
-    const media=mediaPane(c,sub,geometry(c),false);
-    assert.deepEqual(Array.from(media.matchAll(/data-act="mediaSub" data-tab="(\w+)"/g),m=>m[1]),['avatar','images','background']);
-    assert.doesNotMatch(media,/data-act="(?:uploadImages|cropGallery|resetGallery)"/);
-    assert.match(media,new RegExp('data-act="'+(sub==='avatar'?'uploadAvatar':'uploadSlot')+'"'));
+  for(const sub of ['images','background']){
+    const media=mediaPane(c,sub);
+    assert.deepEqual(Array.from(media.matchAll(/data-act="mediaSub" data-tab="(\w+)"/g),m=>m[1]),['images','background']);
+    assert.doesNotMatch(media,/data-act="(?:uploadImages|cropGallery|resetGallery|uploadAvatar)"/);
+    assert.match(media,/data-act="uploadSlot"/);
   }
+  const design=designPane(c,'style');
+  assert.match(design,/data-key="frameMode" data-val="none"/);
 });
 
 test('only the layer manager owns adding, removing and showing scene components',()=>{
-  const c=normalize({chat:true,rolling:true,alerts:true,avatar:'obs',showGame:false,layerState:{rolling:{hidden:true},alerts:{hidden:true},avatar:{hidden:true}}});
+  const c=normalize({chat:true,rolling:true,alerts:true,showGame:false,layerState:{rolling:{hidden:true},alerts:{hidden:true}}});
   const manager=designPane(c,'parts');
-  for(const id of ['chat','rolling','alerts','avatar']){
+  for(const id of ['chat','rolling','alerts']){
     assert.ok(manager.includes('data-act="hideWidget" data-item="'+id+'"'));
     assert.ok(manager.includes('data-act="toggleWidget" data-item="'+id+'"'));
   }
@@ -61,10 +63,6 @@ test('only the layer manager owns adding, removing and showing scene components'
   const panel=layerInspector(copy,instance.id,0);
   assert.doesNotMatch(panel,/已隐藏|data-act="previewRoll"[^>]*disabled/);
   assert.match(panel,/data-act="rollPreset"/);
-  const hidden=mediaPane(c,'avatar',geometry(c),false);
-  assert.match(hidden,/已隐藏/);assert.doesNotMatch(hidden,/hideAvatar|显示形象|隐藏形象/);
-  const removed=normalize({avatar:'none'});
-  assert.doesNotMatch(mediaPane(removed,'avatar',geometry(removed),false),/data-act="uploadAvatar"|data-key="avatar"/);
   assert.doesNotMatch(designPane(c,'layout'),/data-act="showCanvas"/);
   assert.match(layerInspector(c,'alerts',0),/data-event-option="on"/);
   assert.match(layerInspector(c,'chat',0),/data-setting="showUser"/);

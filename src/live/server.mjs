@@ -11,7 +11,7 @@ import {DeviceHub,chatBatch} from './lib/device.mjs';
 import {InteractionBoard,fileId,maxVideoBytes} from './public/widgets.mjs';
 import {openStudio} from './public/scenes.mjs';
 import {PlateCounter} from './public/plates.mjs';
-import {applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
+import {applySettings,outputParts,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
 import {Bili,messageForScreen,roomHostPortrait} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
@@ -32,7 +32,6 @@ const external=published?.origin||'';
 const prefix=(process.env.PUBLIC_BASE_PATH??published?.pathname??'').replace(/\/$/,'');
 if(!/^(?:\/[A-Za-z0-9_-]+)*$/.test(prefix))throw Error('对外路径应为空或 /live 这样的子路径');
 const portrait=!external&&fs.existsSync(path.join(web,'art','hoshi.png'));
-setPortrait(portrait);
 const listen=process.env.HOSHI_HOST||(external?'127.0.0.1':'0.0.0.0');
 if(external&&(!external.startsWith('https://')||String(process.env.HOSHI_PASSWORD||'').length<16))
   throw new Error('外网模式需要 HTTPS 的 HOSHI_ORIGIN 和至少 16 位 HOSHI_PASSWORD');

@@ -159,12 +159,6 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     host.classList.toggle('arranging',editing);
     rulers.refresh(editing,stage.g);
     const snapBox=$('#snapLayers');if(snapBox)snapBox.checked=snapping;
-    for(const slot of stage.el.querySelectorAll('.obs-outline'))if(!editing)slot.remove();
-    for(const id of layerStack(c)){
-      if(!editing||layerKind(c,id)!=='avatar'||isHidden(c,id)||current(id)||instanceConfig(c,id).avatar!=='obs')continue;
-      const r=widgetRect(c,id,stage.g)||stage.g.avatar;
-      stage.el.insertAdjacentHTML('beforeend',`<div class="obs-outline" data-widget="${id}" style="${posStyle(r)};z-index:${layerDepth(c,id)}">${c.language==='en'?'External avatar':'外部形象'}</div>`);
-    }
     // Keep the card's scale and anchor, but leave the live list truly empty.
     // CSS tracks the first arrival and the last removal, even on timer expiry.
     for(const list of stage.el.querySelectorAll(':is(.event-stack,.message-stack) > .event-cards:only-child')){
@@ -327,7 +321,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
         return select(kind,true,true);
       }
       const initial=kind==='title'?{title:c[scenes[c.scene].field]}:kind==='nameTag'?{streamer:c.streamer}:
-        kind==='avatar'?{avatar:c.avatar,avatarFile:c.avatarFile}:kind==='gallery'?{galleryItems:c.galleryItems,imageCrops:c.imageCrops}: {};
+        kind==='gallery'?{galleryItems:c.galleryItems,imageCrops:c.imageCrops}: {};
       options={options:initial};
     }
     const {id,patch}=createLayer(c,kind,options);
@@ -384,17 +378,14 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       commit({...patch,layers,widgets,layerOrder:c.layerOrder.filter(key=>key!==id)});
       refresh();return;
     }
-    if(id==='avatar'){
-      if(on)patch.avatarLast=c.avatar;
-      patch.avatar=on?'none':c.avatar==='none'?c.avatarLast:c.avatar;
-    }else patch[widgetTypes[id].flag||id]=!on;
+    patch[widgetTypes[id].flag||id]=!on;
     if(!on){
       if(id==='gallery'&&!c.galleryItems.length)patch.galleryItems=defaults.galleryItems;
       if(id==='nameTag'&&!c.streamer)patch.streamer='主播';
       if(id==='title'&&!c.title&&c.scene==='game')patch.title='直播标题';
-      if(c.layout==='solo'&&['avatar','chat'].includes(id)&&!c.widgets[id]){
+      if(c.layout==='solo'&&id==='chat'&&!c.widgets[id]){
         const g=stage.g,w=365*g.u,h=440*g.u;
-        patch.widgets={...c.widgets,[id]:widgetValue(rect(g.w-w-g.p,id==='chat'?g.top.h:g.h-h-g.p,w,h),g,layerDepth(c,id))};
+        patch.widgets={...c.widgets,[id]:widgetValue(rect(g.w-w-g.p,g.top.h,w,h),g,layerDepth(c,id))};
       }
     }
     if(selected===id)selected='';
@@ -488,7 +479,6 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(transform.active&&!handle)return;
     if(!handle&&!el){if(multi)mark([],false);else if(editing){selected='';refresh()}return}
     if(!handle&&(isLocked(get(),el.dataset.widget)||isHidden(get(),el.dataset.widget)))return;
-    if(!handle&&el.dataset.widget===host.dataset.avatarTarget&&host.classList.contains('place-avatar')&&!editing)return;
     e.preventDefault();
     if(e.target.ownerDocument.activeElement?.matches('input,textarea,select,[contenteditable]'))e.target.ownerDocument.activeElement.blur();
     if(handle){

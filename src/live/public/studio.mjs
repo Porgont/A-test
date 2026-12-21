@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -136,7 +136,7 @@ if(browserMode){
   window.addEventListener('pageshow',event=>{if(event.persisted)showEditorMode(editorMode())});
 }
 let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',connected=false;
-let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='avatar';
+let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='images';
 const roomDrafts={public:null,relay:null};
 let alertKind='gift',trialRank=3;
 let replayRecent=true,useRoomPage=true;
@@ -265,7 +265,7 @@ function scenePick(id){
 }
 function sourceLayers(kind){
   return [kind,...Object.keys(c.layers).filter(id=>layerKind(c,id)===kind)]
-    .filter(id=>widgetOn(c,id)&&!isHidden(c,id)&&(kind!=='avatar'||instanceConfig(c,id).avatar==='obs'));
+    .filter(id=>widgetOn(c,id)&&!isHidden(c,id));
 }
 function showGameMeasures(){
   const id=sourceLayers('game')[0];
@@ -290,16 +290,6 @@ function paint(render=false){
   $('#demo').title=demo?'开启后演示示例画面和消息。空卡片仅用于定位，不会出现在直播中':'棋盘格表示透明。空卡片只在控制台显示，点新窗口图标查看实际输出';
   if(voice.reader.blocked!==c.blocked)voice.reader.filter(c.blocked);
   stage.set(c,demo);output?.set(c,false);
-  // The upload shortcut belongs only to the editor's example view.
-  if(draft&&demo&&!isHidden(c,'avatar')&&g.hasSide&&c.avatar==='obs'&&!Object.keys(c.layers).length&&!Object.keys(c.widgets).length&&!stage.get('.avatar-hint')){
-    const a=g.avatar;
-    const hint=document.createElement('button');
-    hint.type='button';hint.className='avatar-hint';hint.dataset.act='uploadAvatar';
-    hint.innerHTML=icon('person',34)+(c.language==='en'?'Upload artwork':'上传立绘');
-    hint.style.left=(a.x+a.w/2)+'px';hint.style.top=(a.y+a.h/2)+'px';
-    hint.style.fontSize=Math.min(30*g.u,a.w/7,a.h/6)+'px';
-    stage.el.append(hint);
-  }
   if(changeScene){
     motion($('#stage .wait-scene, #stage .sample-video'),[{opacity:.58,scale:'1.012'},{opacity:1,scale:'1'}],255);
     motion($('#stage .wait-copy'),[{opacity:0,translate:'0 7%'},{opacity:1,translate:'0 0'}],310);
@@ -331,7 +321,7 @@ function ownerFor(kind){
   return widgetOn(c,kind)?kind:layerStack(c).find(key=>layerKind(c,key)===kind)||kind;
 }
 function activeKind(){
-  if(tab==='media'&&mediaSub==='avatar')return mediaSub;
+  return '';
 }
 function controlOwner(el){
   return el?.closest('#partFields')?.dataset.id||ownerFor(activeKind());
@@ -347,7 +337,6 @@ function chooseTarget(el,kind){
     </select>${icon('v',15)}</div></label>`);
 }
 function editOwner(id,patch,opts={}){
-  if('avatar' in patch&&(!widgetOn(c,id)||layerKind(c,id)!=='avatar'))return;
   if(!id||!isInstance(c,id))return setConfig(patch,opts);
   const view=instanceConfig(c,id),kind=layerKind(c,id);
   if(kind==='title'&&scenes[c.scene].field in patch)patch={title:patch[scenes[c.scene].field]};
@@ -424,8 +413,6 @@ function drawControls(reset=false){
   const changedTab=el.dataset.page!==tab;
   el.dataset.page=tab;
   const kind=activeKind(),id=ownerFor(kind),view=instanceConfig(c,id);
-  $('#stage').dataset.avatarTarget=kind==='avatar'?id:'';
-  $('#stage').classList.toggle('place-avatar',kind==='avatar'&&widgetOn(c,id)&&!isHidden(c,id)&&!isLocked(c,id)&&['default','file'].includes(view.avatar));
   html('#panelTitle',icon(entry[0],21)+entry[1]);
   if(tab==='design')el.innerHTML=designPane(c,designSub);
   if(tab==='danmu'){
@@ -436,7 +423,7 @@ function drawControls(reset=false){
     if($('#roomPage'))$('#roomPage').checked=useRoomPage;
   }
   if(tab==='music')el.innerHTML=musicPane(c,musicSub,platform,music,conn);
-  if(tab==='media')el.innerHTML=mediaPane(view,mediaSub,geometry(view),conn.portrait,id||undefined);
+  if(tab==='media')el.innerHTML=mediaPane(c,mediaSub);
   chooseTarget(el,kind);
   if(tab==='music')showTrack();
   if(tab==='danmu')showConnection();
@@ -626,8 +613,6 @@ async function boot(){
     if(browserMode)draft=await createDraft();
     const init=await api('state?role=editor');
     conn=await api('connections');
-    setPortrait(conn.portrait);
-    document.documentElement.classList.toggle('has-portrait',!!conn.portrait);
     c=serverConfig=normalize(init.config);edits.reset(c);version=init.version;music=init.music;bili=init.bili;
     if(bili.mode!=='idle')biliMode=bili.mode;
     if(music.mode!=='manual')platform=music.mode;
@@ -648,7 +633,6 @@ async function boot(){
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
     },showGameMeasures,spectrum.refresh,{dialog,report,getKind:()=>alertKind,getRank:()=>trialRank});
-    enablePlacement();
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
     paint(true);
@@ -767,7 +751,7 @@ function refreshOutput(key){
 }
 function outputDialog(mode='full',owner=''){
   const {w,h}=geometry(c);
-  const custom=layerStack(c,true).filter(id=>!(layerKind(c,id)==='avatar'&&instanceConfig(c,id).avatar==='obs'));
+  const custom=layerStack(c,true);
   dialog('分离输出',`<div class="part-header"><b>${esc(sceneName(c))}</b><span class="mono">${w} × ${h}</span></div>
     <div class="output-modes">${outputModes.map(([id,name,glyph])=>`<button class="output-mode" type="button" data-act="outputMode" data-tab="${id}">${icon(glyph,20)}<span>${name}</span></button>`).join('')}</div>
     <div id="outputChecks" hidden>${custom.map(id=>`<label><input type="checkbox" value="${id}"><span>${esc(layerName(c,id))}${isHidden(c,id)?' · 已隐藏':widgetOn(c,id)?'':' · 未添加'}</span></label>`).join('')}</div>
@@ -879,7 +863,7 @@ function browserGuide(upgrade=false){
 async function guide(){
   if(draft)return browserGuide();
   conn=await api('connections');
-  const g=geometry(c),games=sourceLayers('game'),avatars=sourceLayers('avatar');
+  const g=geometry(c),games=sourceLayers('game');
   dialog('接入 OBS/B站直播姬',`
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
@@ -889,9 +873,8 @@ async function guide(){
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
       <div class="stat-cell">${params('网页',{x:0,y:0,w:g.w,h:g.h})}
-      ${games.map(id=>params(layerName(c,id),widgetRect(c,id,g)||g.game)).join('')}
-      ${avatars.map(id=>params(layerName(c,id).replace('虚拟形象','外部形象'),widgetRect(c,id,g)||g.avatar)).join('')}</div>
-      <p>${avatars.length?'外部虚拟形象放在最上面。':''}改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
+      ${games.map(id=>params(layerName(c,id),widgetRect(c,id,g)||g.game)).join('')}</div>
+      <p>改标题、切场景会实时更新。修改分辨率后，请同步调整直播软件里的网页宽高。</p>
       <p>${games.length?'关闭「示例画面」查看透明画布。棋盘格区域会露出下层画面。可在预览下方复制位置和大小。':'当前场景没有可见的透明画布。可在「场景编辑 → 组件」中显示或添加透明画布。'}</p>
       <div class="dialog-actions">${btn('pop','pop','预览正式画面','secondary') }<span class="note">已连接 ${conn.viewers} 个画面</span></div>`)}
     ${consoleOptions()}
@@ -1034,13 +1017,7 @@ async function uploadFiles(id,files){
   }
   else if(id==='selectPreset')return editSceneName('',await importScene(files[0]));
   else if(id==='selectConfig')return restore(files[0],api,confirmAction,project=>{designer.finish();setConfig({...project,language:c.language})});
-  else if(id==='selectAvatar'){
-    const owner=ownerFor('avatar'),scene=c.currentScene;
-    if(!widgetOn(c,owner))throw Error('请在「场景编辑 → 组件」中添加「虚拟形象」。');
-    const avatarFile=await upload(files[0],api);
-    if(scene!==c.currentScene||!widgetOn(c,owner))throw Error('场景已切换或原图层已移除，请重新选择文件。');
-    editOwner(owner,{avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
-  }else if(id==='selectVideo'||id==='selectGif'){
+  else if(id==='selectVideo'||id==='selectGif'){
     const kind=id==='selectVideo'?'video':'gif',existing=replaceLayer,scene=c.currentScene;
     replaceLayer='';
     const data=await uploadClip(files[0],kind,api);
@@ -1147,7 +1124,6 @@ async function buttonAction(b){
     if(key==='scene')return scenePick(option);
     const chosen=typeof defaults[key]==='number'?Number(option):option;
     if(key==='skin')return setConfig({skin:chosen,accent:''});
-    if(key==='avatar')return editOwner(controlOwner(b),{avatar:chosen,zoom:100,dx:0,dy:0,mirrored:false});
     return editOwner(controlOwner(b),{[key]:chosen});
   }
   switch(act){
@@ -1453,9 +1429,6 @@ async function buttonAction(b){
       setConfig({offset},{render:false,merge:'offset'});
       put('#offsetValue',c.offset.toFixed(1)+' s');return;
     }
-    case 'uploadAvatar':return selectFile('selectAvatar');
-    case 'useFile':return editOwner(ownerFor('avatar'),{avatar:'file',dx:0,dy:0,zoom:100});
-    case 'centerAvatar':return editOwner(ownerFor('avatar'),{zoom:100,dx:0,dy:0,mirrored:false});
     case 'uploadImages':case 'replaceGallery':{
       const add=act==='uploadImages';
       pendingGallery=galleryTarget(b,add?-1:i);
@@ -1552,7 +1525,7 @@ document.addEventListener('change',e=>{
     setField(el,k,readSetting(el),{render:rebuild,merge:rebuild?'':k});
     if(el.type==='number')el.value=instanceConfig(c,owner)[k];
     if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();
-    if(k==='avatar'||k==='gameRatio'||k==='canvas'||k==='useArt')drawControls();
+    if(k==='gameRatio'||k==='canvas'||k==='useArt')drawControls();
   }
 });
 document.addEventListener('keydown',e=>{
@@ -1606,47 +1579,3 @@ document.addEventListener('drop',e=>{
 document.addEventListener('dragend',()=>{dragged=null});
 window.addEventListener('pagehide',()=>{if(Object.keys(pending).length)sync()});
 boot();
-
-
-// Move the portrait without rerendering the entire OBS layout during a pointer gesture.
-function enablePlacement(){
-  const host=$('#stage');
-  let drag;
-  const percentage=(d,size,initial)=>clamp(Math.round(initial+100*d/size),-90,90);
-  host.addEventListener('pointerdown',e=>{
-    if(designer?.editing||!host.classList.contains('place-avatar')||e.button!==0||!e.isPrimary)return;
-    const actor=e.target.closest('.actor:not(.obs-hint)');
-    if(!actor||actor.dataset.widget!==host.dataset.avatarTarget)return;
-    const photo=actor.querySelector('.avatar-photo');
-    if(!photo)return;
-    const {width,height}=actor.getBoundingClientRect();
-    const id=actor.dataset.widget,view=instanceConfig(c,id),g=geometry(view);
-    drag={id,photo,x:e.clientX,y:e.clientY,w:width,h:height,aw:g.avatar.w,ah:g.avatar.h,ix:view.dx,iy:view.dy,dx:view.dx,dy:view.dy};
-    host.setPointerCapture(e.pointerId);
-    host.classList.add('moving');
-  });
-  host.addEventListener('pointermove',e=>{
-    if(!drag||!e.isPrimary)return;
-    const d=drag;
-    d.dx=percentage(e.clientX-d.x,d.w,d.ix);
-    d.dy=percentage(e.clientY-d.y,d.h,d.iy);
-    d.photo.style.translate=((d.dx-d.ix)*d.aw/100)+'px '+((d.dy-d.iy)*d.ah/100)+'px';
-    for(const k of ['dx','dy']){
-      const input=$('[data-setting="'+k+'"]');if(!input)continue;
-      input.value=d[k];rangeFill(input);put('#'+k+'-val',d[k]+'%');
-    }
-  });
-  const release=e=>{
-    if(!drag)return;
-    const previous=drag;drag=null;
-    if(host.hasPointerCapture(e.pointerId))host.releasePointerCapture(e.pointerId);
-    host.classList.remove('moving');
-    previous.photo.style.translate='';
-    if(e.type==='pointerup'&&previous.photo.isConnected)editOwner(previous.id,{dx:previous.dx,dy:previous.dy});
-    else drawControls();
-  };
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(type,release);
-  host.addEventListener('dblclick',e=>{
-    if(!designer?.editing&&host.classList.contains('place-avatar')&&(e.target.closest('.actor')||e.target===host))editOwner(ownerFor('avatar'),{dx:0,dy:0});
-  });
-}

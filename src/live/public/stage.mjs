@@ -73,20 +73,6 @@ export function slotArt(c,slot){
 function waveform() {
   return '<div class="waveform">'+[9,18,27,13,23,36,17,28,13,20,9,15,28,17,10].map((v,i)=>`<i style="height:${v}em;animation-delay:-${(i%7)*.21}s"></i>`).join('')+'</div>';
 }
-function avatar(c,g,example) {
-  if((!g.hasSide&&!c.widgets?.avatar)||c.avatar==='none')return '';
-  const area=g.avatar,def=c.avatar==='default';
-  if(c.avatar==='obs')return '';
-  const width=def?Math.min(area.w*2.46,area.h*2.23):area.w;
-  const dx=c.dx*.01*area.w,dy=c.dy*.01*area.h;
-  const ax=area.w/2+dx,ay=(def?(-width*.112+area.h*.02):0)+dy;
-  return `<div class="actor ${def?'hero-face':'custom-face'}" style="${box(area)};--z:${c.zoom/100};--mirror:${c.mirrored?-1:1};--aq:${Math.min(area.w/425,area.h/460)/g.u}">
-    ${c.decor?`<div class="actor-glow"></div><i class="diamond a1"></i><i class="diamond a2"></i><i class="diamond a3"></i><i class="diamond a4"></i>`:''}
-    <div class="avatar-photo" style="width:${width}px;left:${ax}px;top:${ay}px;height:${def?'auto':area.h+'px'}">
-      <img data-artwork="${def?'portrait':c.avatarFile}" src="${mediaURL(def?'/art/hoshi.png':'/media/'+c.avatarFile)}" alt="">
-    </div>
-  </div>`;
-}
 function chatAuthor(c,r,style){
   const {profile:p={}}=chatProfile(r.profile);
   const fallback=c.showFaces&&c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):'';
@@ -235,8 +221,8 @@ function stageMarkup(c,g,example,partial,visible) {
   const transparent=c.showGame!==false&&visible('game');
   const aperture=transparent?g.game:g.space;
   const showCorners=c.decor&&(!transparent||c.gameBorder!==false&&!c.gameRadius);
-  const hasFrame=c.frameMode!=='default'&&c.imageSlots?.frame;
-  const background=partial?'':`<div class="stage-back">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>
+  const hasFrame=c.frameMode==='auto'&&c.imageSlots?.frame;
+  const background=partial?'':`${c.frameMode==='none'?'':`<div class="stage-back">${hasFrame?slotArt(c,'frame'):''}${!hasFrame&&c.decor?'<div class="rays"></div><div class="paper-orbit"></div>':''}</div>`}
     ${sceneContent(c,g)}
     ${example&&transparent?`<div class="sample-video" data-preview="game" style="${box(g.game)}">${slotArt(c,'preview')}</div>`:''}`;
   const frame=partial?transparent:c.scene!=='game'||transparent;
@@ -245,7 +231,6 @@ function stageMarkup(c,g,example,partial,visible) {
     ${['clock','timer','title','nameTag','liveBadge'].some(visible)?header(c,g):''}
     ${visible('chat')?chat(c,g):''}
     ${visible('music')||visible('gallery')?footer(c,g):''}
-    ${visible('avatar')?avatar(c,g,example):''}
     ${c.rolling&&visible('rolling')?'<section class="roll-region"><div class="roll-hole" hidden></div></section>':''}
     ${c.cards&&visible('cards')?'<section class="message-stack"></section>':''}
     ${c.alerts&&visible('alerts')?'<section class="event-stack"></section>':''}
@@ -258,9 +243,9 @@ function instanceElement(id,kind,c,g,example){
   const host=document.createElement('template');
   const source={...c,widgets:{...c.widgets,[kind]:true}};
   const area=widgetRect(c,id,g);
-  const size={...g,chat:area,avatar:area};
+  const size={...g,chat:area};
   const builders={
-    chat:()=>chat(source,size),avatar:()=>avatar(source,size,example),
+    chat:()=>chat(source,size),
     music:()=>footer({...source,gallery:false},g),gallery:()=>footer({...source,music:false},g),
     lyrics:()=>'<section class="lyric-wall"><div class="lyric-viewport"><div class="lyric-track"></div></div></section>',
     rolling:()=>'<section class="roll-region"><div class="roll-hole" hidden></div></section>',
@@ -362,13 +347,6 @@ export function positionWidget(el,id,r,g,c,z=10){
   if(id==='chat'){
     const unit=clamp(Math.min(w/400,h/230),.46*g.u,1.45*g.u);
     s.fontSize=unit+'px';s.setProperty('--cu','1');s.setProperty('--chat-font',c.chatSize*unit+'px');
-  }
-  if(id==='avatar'){
-    const image=el.querySelector('.avatar-photo'),def=c.avatar==='default';
-    const width=def?Math.min(w*2.46,h*2.23):w;
-    if(image)Object.assign(image.style,{width:width+'px',height:def?'auto':h+'px',
-      left:(w/2+c.dx*.01*w)+'px',top:((def?-width*.112+h*.02:0)+c.dy*.01*h)+'px'});
-    s.setProperty('--aq',String(Math.min(w/425,h/460)/g.u));
   }
 }
 function applyWidgetFX(item,id,c,g){

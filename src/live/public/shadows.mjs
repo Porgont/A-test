@@ -123,8 +123,7 @@ export function applyProjection(item,kind,fx,u){
     item.style.filter=blur&&blur!=='none'?'var(--frame-glow) '+blur:'var(--frame-glow)';
   }
   if(fx.dropShadow){
-    if(['image','video','gif','avatar','vinyl','spectrum','border'].includes(kind)){
-      if(kind==='avatar')item.style.setProperty('--portrait-shadow','drop-shadow(0 0 0 transparent)');
+    if(['image','video','gif','vinyl','spectrum','border'].includes(kind)){
       alphaShadow(item,fx.dropShadow,u);
     }else if(kind==='game'){
       // Its two frames are structural decorations, independent of the shadow.

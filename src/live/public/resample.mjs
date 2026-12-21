@@ -128,7 +128,7 @@ export function localArtwork(img,file){
 function stillArtwork(img){
   const id=img.dataset.artwork;
   if(id.endsWith('.gif'))return false;
-  if(id.endsWith('.jpg')||id==='portrait')return true;
+  if(id.endsWith('.jpg'))return true;
   if(!stillFiles.has(id)){
     // APNG and animated WebP keep their native animation.
     const check=async()=>{

@@ -31,17 +31,15 @@ test('aperture stays in bounds and avoids sidebar across independent ratios, UHD
   }
   const separate=(a,b)=>a.x>=b.x+b.w||a.y>=b.y+b.h||b.x>=a.x+a.w||b.y>=a.y+a.h;
   for(const canvas of canvases)for(const gameRatio of ratios)for(const height of [720,1080,1440,2160])
-  for(const layout of ['right','left','solo'])for(const chat of [true,false])for(const avatar of ['default','none','obs'])
+  for(const layout of ['right','left','solo'])for(const chat of [true,false])
   for(const music of [true,false]){
-    const c={...defaults,canvas,gameRatio,height,layout,chat,avatar,music,gallery:music,padding:music?40:8,sideSize:music?32:17};
+    const c={...defaults,canvas,gameRatio,height,layout,chat,music,gallery:music,padding:music?40:8,sideSize:music?32:17};
     const g=geometry(c);within(g.game,g);within(g.top,g);
     const [a,b]=(gameRatio==='custom'?'16:9':gameRatio).split(':').map(Number);
     assert.ok(Math.abs(g.game.w*b-g.game.h*a)<=Math.max(a,b));
     assert.ok(separate(g.top,g.game));
     if(music){within(g.foot,g);assert.ok(separate(g.foot,g.game))}
     if(g.hasSide&&chat){within(g.chat,g);assert.ok(separate(g.chat,g.game))}
-    if(g.hasSide&&avatar!=='none'){within(g.avatar,g);assert.ok(separate(g.avatar,g.game))}
-    if(g.hasSide&&chat&&avatar!=='none')assert.ok(separate(g.avatar,g.chat));
   }
 });
 test('empty gallery and hidden music reclaim the footer',()=>{
@@ -49,9 +47,9 @@ test('empty gallery and hidden music reclaim the footer',()=>{
   assert.equal(blank.foot.h,0);
 });
 test('configuration and displayed text are constrained to the supported schema',()=>{
-  const c=normalize({skin:'bad',height:360,zoom:-10,unknown:'test',title:'a'.repeat(130),glass:999,chat:'true',avatar:'file',avatarFile:'../bad.jpg',
+  const c=normalize({skin:'bad',height:360,frameMode:'none',unknown:'test',title:'a'.repeat(130),glass:999,chat:'true',
     galleryItems:['art:2','art:2','../secret','/img/photo','javascript:test','<svg>'],accent:'red;}'});
-  assert.equal(c.height,1080);assert.equal(c.skin,'ice');assert.equal(c.zoom,30);assert.equal(c.avatar,'default');
+  assert.equal(c.height,1080);assert.equal(c.skin,'ice');assert.equal(c.frameMode,'none');
   assert.equal(c.title.length,80);assert.equal(c.glass,100);assert.deepEqual(c.galleryItems,['art:2']);
   assert.ok(!('unknown'in c));assert.equal(c.accent,'');
   assert.equal(esc('<b>" &'), '&lt;b&gt;&quot; &amp;');

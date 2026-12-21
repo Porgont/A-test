@@ -7,7 +7,7 @@ const add=(c,type,props)=>normalize({...c,...createLayer(c,type,props).patch});
 const png='0123456789abcdef0123456789abcdef.png';
 test('legacy layers preserve their first-run geometry and new broadcast layers are opt-in',()=>{
   const c=normalize();
-  assert.deepEqual(layerStack(c),['music','gallery','chat','avatar','title','nameTag','clock','liveBadge','game']);
+  assert.deepEqual(layerStack(c),['music','gallery','chat','title','nameTag','clock','liveBadge','game']);
   assert.deepEqual(layerStack(normalize({rolling:true,alerts:true,lyrics:true,cards:true,timer:true})),Object.keys(widgetTypes));
   assert.deepEqual(geometry(c).game,{x:20,y:87,w:1440,h:810});
   const old=normalize({widgets:{music:{x:.1,y:.2,w:.35,h:.2,z:1},chat:{x:.4,y:.3,w:.4,h:.4,z:99}}});

@@ -122,28 +122,6 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage.night .chat-row b{color:var(--ws-sub,var(--from-night,#c9ddff))}
 .live-stage.animate .fresh{animation:popIn .35s ease-out both}
 @keyframes popIn{from{opacity:0;transform:translateY(.52em)}to{opacity:1;transform:none}}
-.live-stage .actor{overflow:clip;isolation:isolate}
-.live-stage .actor.hero-face{overflow:visible;clip-path:inset(-6em -19em -24em -15em)}
-.live-stage .actor-glow{position:absolute;width:88%;aspect-ratio:1;border-radius:50%;top:22%;left:6%;background:radial-gradient(ellipse,#ffffffba,transparent 73%)}
-.live-stage .actor .diamond{width:calc(48em * var(--aq));height:calc(48em * var(--aq));color:white}
-.live-stage .actor .a1{left:5%;top:19%;transform:scale(.7)}
-.live-stage .actor .a2{left:13%;top:10%;background:var(--a);transform:scale(.56)}
-.live-stage .actor .a3{right:6%;top:11%}
-.live-stage .actor .a4{right:1%;top:19%;transform:scale(.58);background:var(--m)}
-.live-stage .avatar-photo{position:absolute;z-index:1;transform-origin:50% 20%;transform:translateX(-50%) scale(var(--z)) scaleX(var(--mirror))}
-.live-stage .avatar-photo img{display:block;width:100%;height:auto;position:relative}
-.live-stage .hero-face img{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) var(--portrait-shadow,drop-shadow(0 7em 10em #31569b35))}
-.live-stage .custom-face img{height:100%;object-fit:contain;object-position:center bottom}
-.live-stage .actor-name{width:100%;position:absolute;z-index:3;display:flex;justify-content:center;bottom:3.5%;white-space:nowrap;
- font-size:calc(var(--aq) * var(--u))}
-.live-stage .actor-name>div{display:flex;align-items:center;gap:14em;width:max-content;max-width:92%;padding:9em 22em;position:relative;box-shadow:0 5em 9em #1638722e;
- background:linear-gradient(110deg,var(--paper),var(--name-end));border:3em solid white;outline:2em solid var(--b);backdrop-filter:blur(8em)}
-.live-stage .actor-name .bow{width:60em;height:45em;color:var(--ink);flex:none;align-self:flex-start;transform:rotate(-13deg);margin:-18em -4em 0 -40em}
-.live-stage .actor-name b{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:31em;letter-spacing:.03em;font-weight:750}
-.live-stage .actor-name .ico{color:var(--a);width:26em;height:26em}
-.live-stage .obs-hint{display:grid;align-content:center;justify-items:center;gap:9em;color:var(--a);border:3em dashed currentColor;background:var(--hint-bg)}
-.live-stage .obs-hint .ico{width:70em;height:70em}
-.live-stage .obs-hint b{font-size:32em}.live-stage .obs-hint span{font-size:24em}
 .live-stage .show-footer{display:flex;gap:19em}
 .live-stage .now-playing{flex:1;display:flex;align-items:center;min-width:0;gap:26em;padding:13em 26em 13em 14em;overflow:hidden}
 .live-stage .album-art{height:100%;flex:none;aspect-ratio:1;overflow:hidden;position:relative;box-shadow:0 4em 12em #153e852e}
@@ -234,12 +212,10 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .placed.chat .chat-head .pin-star{max-width:13%}
 .live-stage .placed.chat .chat-head small{flex-shrink:1;overflow:hidden}
 .live-stage .show-header:not(:has(.live-flag,.show-title,.show-clock,.header-name)){display:none}
-.live-stage .placed.actor.hero-face{clip-path:inset(0)}
 .live-stage .placed.photo-strip .paging{pointer-events:none}
 /* Keep layout and crop geometry on the original element while a filtered image is shown. */
 .raster-ready{visibility:hidden}
 .art-raster{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto}
-.live-stage .hero-face .art-raster{left:-2.3%;filter:drop-shadow(2em 0 1em white) drop-shadow(-2em 0 1em white) drop-shadow(0 -2em 1em white) var(--portrait-shadow,drop-shadow(0 7em 10em #31569b35))}
 /* Free layers. Absolute positioning does not change automatic game geometry. */
 .live-stage .user-layer{display:flex;align-items:center;overflow:hidden;isolation:isolate}
 .live-stage .user-layer.layer-glass{isolation:auto}

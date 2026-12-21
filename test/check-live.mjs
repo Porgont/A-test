@@ -8,7 +8,7 @@ import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {browserPage,liveZip,appFiles,deliveryFiles,shortcutPage} from './build-live.mjs';
 import {desktopFiles,launcherName} from './desktop-files.mjs';
-import {imageLabels,geometry,normalize,setPortrait} from '../src/live/public/core.mjs';
+import {imageLabels,geometry,normalize} from '../src/live/public/core.mjs';
 import {mediaURL} from '../src/live/public/stage.mjs';
 import {mediaRefs,backup} from '../src/live/public/files.mjs';
 import {route,chinese} from './registry.mjs';
@@ -90,10 +90,9 @@ await check('离线网页包含图片、程序与相对首页',()=>{
   for(const name of ['pugua','coast','seasons','relay-devmode','relay-puzzle','relay-menu'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
   assert(!offline.includes('src="../assets/offline/'));
 });
-await check('禁用私人立绘与图片丢失时禁止请求',async()=>{
-  setPortrait(false);
-  const c=normalize({avatar:'default',avatarLast:'default'});
-  assert.equal(c.avatar,'obs');assert.equal(c.avatarLast,'obs');
+await check('旧立绘配置安全忽略与图片丢失时禁止请求',async()=>{
+  const c=normalize({avatar:'default',avatarLast:'default',frameMode:'none'});
+  assert.equal('avatar' in c,false);assert.equal(c.frameMode,'none');
   assert.equal(Object.keys(imageLabels).length,13);
   const id='a'.repeat(32)+'.png',cfg=normalize({avatarFile:id,imageSlots:{cover:id},galleryItems:[id,'art:0']});
   assert.deepEqual(mediaRefs(cfg),[id]);

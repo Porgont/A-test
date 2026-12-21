@@ -180,20 +180,17 @@ export const defaults = {
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   alerts:false,alertPlates:{...plateDefaults,items:[]},alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
-  cards:false,cardPlates:{...plateDefaults,items:[]},cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
+  cards:false,cardPlates:{...plateDefaults,items:[]},cardStyle:frostedCard,cardDuration:0,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
   cardInteractions:'alerts',cardSource:'alerts',cardGift:true,cardGuard:true,cardSc:true,cardFollow:true,
   clockIcon:true,clockFace:{...defaultDigits},albumStyle:'square',albumPeriod:12,
   timer:false,timerIcon:true,timerFace:{...defaultDigits},timerFromClock:false,timerStart:0,timerHeld:0,
   music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
-  avatar:'default', avatarFile:'', zoom:100, dx:0, dy:0, mirrored:false,
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true,avatarLast:'default'
+  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
-export function setPortrait(available){
-  defaults.avatar=defaults.avatarLast=available?'default':'obs';
-}
+export function setPortrait(){}
 export const widgetTypes={
   alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
   rolling:{label:'全屏弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
@@ -201,7 +198,6 @@ export const widgetTypes={
   music:  {label:'歌曲卡片',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
   gallery:{label:'滚动图集',icon:'images',selector:'.photo-strip',limits:[112,60,.24,25]},
   chat:   {label:'弹幕列表',icon:'chat',selector:'.chat',limits:[196,144,.14,5]},
-  avatar: {label:'虚拟形象',icon:'person',selector:'.actor',limits:[108,120,.2,4]},
   title:  {label:'直播标题',icon:'text',selector:'.show-title',flag:'showTitle',limits:[115,28,1.8,48]},
   nameTag:{label:'主播名牌',icon:'spark',selector:'.header-name',limits:[105,28,1.65,25]},
   clock:  {label:'时钟',icon:'clock',selector:'.show-clock:not(.show-timer)',limits:[110,25,2.1,12]},
@@ -229,7 +225,6 @@ const instanceKeys={
   chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
   cards:['cardStyle','cardPlates','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
   music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
-  avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
   clock:['clockIcon','clockFace'],timer:['timerStart','timerHeld','timerIcon','timerFace','timerFromClock'],game:['gameRatio','gameW','gameH','gameBorder','gameRadius'],liveBadge:[]
 };
@@ -275,19 +270,18 @@ function cleanOptions(kind,value){
   // Whitelist before normalizing, so nesting a layer cannot recurse.
   const src=fieldsOf(value,keys);
   if(kind==='chat')for(const key of ['imageSlots','imageCrops'])src[key]=fieldsOf(src[key],['chatIcon']);
-  if(kind==='avatar'&&src.avatar==='none')src.avatar='obs';
   return fieldsOf(normalizeFields(src,keys),keys);
 }
 export function instanceConfig(c,id){
   if(!isInstance(c,id))return c;
   const {kind,options}=c.layers[id];
   const view={...c,...options};
-  if(kind!=='avatar')view[widgetTypes[kind].flag||kind]=true;
+  view[widgetTypes[kind].flag||kind]=true;
   if(kind==='title')view[scenes[c.scene].field]=options.title;
   for(const prop of ['widgetFX','widgetStyles','widgets']){
     view[prop]={...c[prop],[kind]:c[prop]?.[id]};
   }
-  if((kind==='gallery'||kind==='avatar')&&!view.widgets[kind]){
+  if(kind==='gallery'&&!view.widgets[kind]){
     const g=geometry(c);view.widgets[kind]=widgetValue(widgetRect(c,id,g),g);
   }
   return view;
@@ -496,7 +490,7 @@ function initialLayerRect(c,id,g){
     // original. Only a saved manual rectangle takes precedence.
     if(v.kind==='rolling')return rollingRect(area,v.options.rollArea);
     const sizes={title:[640,62],chat:[396,460],clock:[270,60],timer:[270,60],liveBadge:[138,50],nameTag:[318,62],
-      avatar:[360,428],gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
+      gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
       game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))]};
     const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
@@ -560,9 +554,9 @@ export function widgetBlur(c,id){
 export function widgetOn(c,id){
   if(id==='game')return c.showGame!==false;
   if(!Object.hasOwn(widgetTypes,id))return !!c.layers&&Object.hasOwn(c.layers,id);
-  if(id==='avatar'||id==='chat'){
+  if(id==='chat'){
     if(c.layout==='solo'&&!c.widgets?.[id])return false;
-    return id==='avatar'?c.avatar!=='none':c.chat;
+    return c.chat;
   }
   if(id==='gallery')return c.gallery&&c.galleryItems.length>0;
   if(id==='nameTag')return c.nameTag&&!!c.streamer;
@@ -654,11 +648,11 @@ const nums = {
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
   customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],gameRadius:[0,540],sideSize:[17,32],padding:[8,40],glass:[20,100],
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
-  zoom:[30,220],dx:[-90,90],dy:[-90,90],breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
+  breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
 const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardInteractions:['off','same','alerts'],cardMotion:['slide','pop','fade','none'],cardAnchor:['tl','tr','bl','br'],alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
-  frameMode:['auto','default'],avatarLast:['default','file','obs'],
-  canvas:canvases,gameRatio:ratios,avatar:['default','file','obs','none'],fit:['cover','contain']};
+  frameMode:['auto','default','none'],
+  canvas:canvases,gameRatio:ratios,fit:['cover','contain']};
 const validCardSource=(c,id)=>c.layers[id]?.kind==='alerts'?id:'alerts';
 // Older layouts allowed numbered copies of the transparent window. Keep
 // the original when visible. Otherwise promote the top visible copy, along
@@ -847,7 +841,7 @@ function normalizeFields(c={},keys=null) {
       if(Number.isFinite(Number(v)))out[k]=clamp(Math.round(v*scale)/scale,...nums[k]);
     }else if(k==='accent'){
       if(typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))out[k]=v;
-    }else if(k==='avatarFile'||k==='customBg'){
+    }else if(k==='customBg'){
       if(typeof v==='string'&&mediaId.test(v))out[k]=v;
     }else if(k==='chatHeading'||k==='chatSubtitle'){
       if(typeof v==='string')out[k]=[...safeText(v,96).replace(/[\r\n\t]+/g,' ')].slice(0,k==='chatHeading'?40:20).join('');
@@ -863,12 +857,6 @@ function normalizeFields(c={},keys=null) {
   if(keys&&keys.includes('safeX')){
     out.safeW=Math.min(out.safeW,100-out.safeX);
     out.safeH=Math.min(out.safeH,100-out.safeY);
-  }
-  if(keys&&!keys.includes('avatar'))return out;
-  if(out.avatar==='file'&&!out.avatarFile)out.avatar=defaults.avatar;
-  if(defaults.avatar!=='default'){
-    if(out.avatar==='default')out.avatar='obs';
-    if(out.avatarLast==='default')out.avatarLast='obs';
   }
   if(keys)return out;
   if(c&&c.chatHeader===undefined)migrateViewerInfo(out,c);
@@ -891,7 +879,7 @@ function normalizeFields(c={},keys=null) {
 const layoutKeys=[
   'layoutGuides',...instanceKeys.clock,'timer',...instanceKeys.timer,'albumStyle','albumPeriod','cards',...instanceKeys.cards,
   'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','nameTag','liveBadge','clock',
-  'avatar','avatarLast','zoom','dx','dy','mirrored','chat',...instanceKeys.chat,
+  'chat',...instanceKeys.chat,
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
@@ -944,7 +932,7 @@ export function normalize(c={}){
     // running timer across them. Prefer a newer scene's own timestamps.
     const elapsed=value?.clockMode==='elapsed'?fieldsOf(out,['timerStart','timerHeld']):{};
     out.sceneLayouts[name]=value&&typeof value==='object'?
-      takeLayout(normalizeFields({...fieldsOf(out,['gameRatio','gameW','gameH']),...elapsed,...fieldsOf(value,layoutKeys),clockMode:value.clockMode,scene:name,avatarFile:out.avatarFile})):
+      takeLayout(normalizeFields({...fieldsOf(out,['gameRatio','gameW','gameH']),...elapsed,...fieldsOf(value,layoutKeys),clockMode:value.clockMode,scene:name})):
       structuredClone({...takeLayout(out),showGame:name==='game'&&out.showGame});
   }
   return out;
@@ -989,6 +977,7 @@ function cleanGroupLook(p){
   for(const [index,entry] of p.items.entries()){
     const elapsed=entry?.data?.kind==='clock'&&entry.data.options?.clockMode==='elapsed';
     const kind=elapsed?'timer':entry?.data?.kind,box=entry?.box;
+    if(kind==='avatar')continue;
     if(kind==='game'&&items.some(item=>item.data.kind==='game'))continue;
     indexes.set(index,items.length);
     if(typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
@@ -1026,7 +1015,7 @@ function componentData(c,id){
 export function saveGroup(c,ids,name,boxes){
   const g=geometry(c),members=layerStack(c).filter(id=>ids.includes(id));
   const items=members.map(id=>{
-    const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat','avatar'].includes(id)?g[id]:
+    const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat'].includes(id)?g[id]:
       ['alerts','rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
     if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
     // Instance numbers belong to a scene. Store internal links by position.
@@ -1221,31 +1210,26 @@ export function geometry(c) {
   const {w,h}=resolution(c), short=Math.min(w,h),u=short/1080;
   const p=Math.round(c.padding*u), gap=Math.max(1,Math.round(18*u)),header=Math.round(86*u);
   const footer=(c.music||c.gallery&&c.galleryItems.length)?Math.round(144*u):0;
-  const hasSide=(c.chat||c.avatar!=='none')&&c.layout!=='solo';
+  const hasSide=c.chat&&c.layout!=='solo';
   const portrait=w/h<1.15, left=c.layout==='left';
   // Round the main column on the 1080p design grid before scaling the result.
   // This keeps the 720p, 1080p, 1440p and 2160p versions of the default game view proportional.
   const mainWidth=Math.round(Math.round(w/u*(1-c.sideSize/100)-2*c.padding-18)*u);
   const sw=hasSide&&!portrait?w-2*p-gap-mainWidth:0;
-  let space, chat, avatar, top, foot;
-  const parts = c.chat && c.avatar!=='none';
+  let space, chat, top, foot;
   if(portrait){
-    // Reserve room under the video for the live chat and the avatar in vertical scenes.
+    // Reserve room under the video for the live chat in vertical scenes.
     const panel=hasSide?Math.round(h*(w/h<0.8?.38:.32)):0;
     const rowY=h-panel-p;
-    const chatW=parts?Math.round((w-2*p-gap)*.56):w-2*p, avaW=parts?w-2*p-gap-chatW:w-2*p;
-    chat=rect(left?w-p-chatW:p,rowY,chatW,panel);
-    avatar=rect(left?p:w-p-avaW,rowY,avaW,panel);
+    chat=rect(p,rowY,w-2*p,panel);
     top=rect(p,0,w-2*p,header);
     foot=rect(p,rowY-(panel?gap:0)-footer,w-2*p,footer);
   }else{
     const x=p+(hasSide&&left?sw+gap:0), mw=w-2*p-(hasSide?sw+gap:0);
     top=rect(x,0,mw,header);
     foot=rect(x,h-p-footer,mw,footer);
-    const sx=left?p:w-p-sw, ch=parts?Math.round((h-2*p)*.51):h-2*p;
-    chat=rect(sx,p,sw,ch);
-    const avY=parts?chat.y+chat.h+gap:p;
-    avatar=rect(sx,avY,sw,h-p-avY);
+    const sx=left?p:w-p-sw;
+    chat=rect(sx,p,sw,h-2*p);
   }
   space=rect(top.x,header,top.w,foot.y-header-(footer?gap:0));
   const pair=c.gameRatio==='custom'?[c.gameW,c.gameH]:c.gameRatio.split(':').map(Number);
@@ -1253,8 +1237,7 @@ export function geometry(c) {
   const canvas={w,h,u};
   const game=widgetRect(c,'game',canvas)||fitBox(space,gameAspect(c),r>=.125&&r<=8?pair:null);
   chat=widgetRect(c,'chat',canvas)||chat;
-  avatar=widgetRect(c,'avatar',canvas)||avatar;
-  return {w,h,u,portrait,hasSide,game,chat,top,foot,avatar,space,gap,p};
+  return {w,h,u,portrait,hasSide,game,chat,top,foot,space,gap,p};
 }
 export const fmt=s=>{
   const total=Math.max(0,Math.floor(s||0)), pad=n=>String(n).padStart(2,'0');

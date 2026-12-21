@@ -54,8 +54,8 @@ export function mediaRefs(config){
   const scenes=[config,...Object.values(config.sceneLayouts||{}),...(config.sceneBook||[]).flatMap(e=>e.config?[e.config]:[])];
   const layers=scenes.flatMap(scene=>Object.values(scene.layers||{}));
   for(const preset of config.groupPresets||[])for(const {data} of preset.items)layers.push(data);
-  const files=scenes.flatMap(s=>[s.avatarFile,s.customBg,...(s.galleryItems||[]),...Object.values(s.imageSlots||{})]);
-  const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,v.options?.imageSlots?.chatIcon,...(v.options?.galleryItems||[])]);
+  const files=scenes.flatMap(s=>[s.customBg,...(s.galleryItems||[]),...Object.values(s.imageSlots||{})]);
+  const ids=layers.flatMap(v=>[v.file,v.options?.imageSlots?.chatIcon,...(v.options?.galleryItems||[])]);
   // Backups keep inactive lists as well, so switching a plate back on still
   // works after importing a scene, a copied layer or a group preset.
   for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
@@ -150,10 +150,7 @@ export function standaloneConfig(settings){
     if(isHidden(cfg,id)){delete cfg.layers[id];continue}
     // The offline scene has no viewer messages, even in duplicate chat lists.
     if(layer.kind==='chat'){delete layer.options.imageSlots;delete layer.options.imageCrops}
-    if(layer.kind==='avatar'&&layer.options.avatar!=='file')layer.options.avatarFile='';
   }
-  if(isHidden(cfg,'avatar')||!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';
-  if(cfg.avatar!=='file')cfg.avatarFile='';
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
   // Offline HTML has no editor. Avoid including an inactive private image list.
   const followed=new Set(),views=[cfg,...Object.values(cfg.layers).filter(v=>v.kind==='cards').map(v=>v.options)];
@@ -167,7 +164,7 @@ export function standaloneConfig(settings){
   if(!cfg.gallery)cfg.galleryItems=[];
   else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);
-  if(cfg.frameMode!=='default')used.add('frame');
+  if(cfg.frameMode==='auto')used.add('frame');
   if(cfg.album&&cfg.music&&!isHidden(cfg,'music')||Object.values(cfg.layers).some(v=>v.kind==='vinyl'||v.kind==='music'&&v.options.album))used.add('cover');
   cfg.imageSlots=Object.fromEntries(Object.entries(cfg.imageSlots).filter(([name])=>used.has(name)));
   cfg.imageCrops=Object.fromEntries(Object.entries(cfg.imageCrops).filter(([name])=>used.has(name)||cfg.galleryItems.includes(name)));
@@ -192,9 +189,6 @@ export async function standalone(settings){
   };
   const [shadows,widgets,plates,core,icons,resample,stream,extras,stage,css]=await Promise.all(['shadows.mjs','widgets.mjs','plates.mjs','core.mjs','icons.mjs','resample.mjs','stream.mjs','extras.mjs','stage.mjs','stage.css'].map(async name=>(await read('/'+name)).text()));
   const sources=[shadows,widgets,plates,core,icons,resample,stream,extras,stage].map(s=>s.replace(/^import\s.+;[ \t]*$/gm,'').replace(/^export\s+/gm,'')).join('\n');
-  if(cfg.avatar==='default'||Object.values(cfg.layers).some(v=>v.kind==='avatar'&&v.options.avatar==='default')){
-    assets['/art/hoshi.png']=await embed('/art/hoshi.png');
-  }
   for(const id of mediaRefs(cfg))assets['/media/'+id]=await embed('/media/'+id);
   const sheet=cfg.useArt?await embed('/art/seasons.png'):'';
   const styles=css.replaceAll('url(./art/coast.png)','none').replaceAll('url(./art/seasons.png)','url('+sheet+')');

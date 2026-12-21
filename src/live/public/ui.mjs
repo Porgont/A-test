@@ -33,18 +33,19 @@ function layoutSection(c){
    ${c.breakMinutes?btn('count','undo','重新开始计时','linklike'):''}</div>`:''}
    ${line}${range('padding','边框间距',c,8,40,' px')}
    ${g.hasSide&&!g.portrait?range('sideSize','侧栏宽度',c,17,32,'%'):''}
-   ${g.portrait?tip('竖向或方形画布会将弹幕和形象移到画面下方。'):''}`;
+   ${g.portrait?tip('竖向或方形画布会将弹幕移到画面下方。'):''}`;
 }
 function backgroundSection(c){
-  const file=c.imageSlots.frame,active=file&&c.frameMode!=='default';
+  const file=c.imageSlots.frame,mode=c.frameMode==='none'?'none':file&&c.frameMode!=='default'?'auto':'default';
   return `<div class="field">${label('直播底图','<small class="dim">当前场景</small>')}
     <div class="bg-choice">
-      <button type="button" ${value('frameMode','default')} aria-pressed="${!active}"><span class="background-tile bg-original" style="--bg-tone:${skins[c.skin].bg}"></span>默认背景</button>
-      <button type="button" ${file?value('frameMode','auto'):'data-act="uploadSlot" data-slot="frame"'} aria-pressed="${!!active}">
+      <button type="button" ${value('frameMode','default')} aria-pressed="${mode==='default'}"><span class="background-tile bg-original" style="--bg-tone:${skins[c.skin].bg}"></span>默认背景</button>
+      <button type="button" ${value('frameMode','none')} aria-pressed="${mode==='none'}"><span class="background-tile bg-none"></span>无背景</button>
+      <button type="button" ${file?value('frameMode','auto'):'data-act="uploadSlot" data-slot="frame"'} aria-pressed="${mode==='auto'}">
         <span class="background-tile">${file?slotArt(c,'frame'):icon('upload',22)}</span>${file?'我的背景':'上传背景'}</button>
     </div>
     ${file?`<div class="bg-ops">${btn('uploadSlot','upload','换图','linklike','更换背景','data-slot="frame"')}${btn('cropSlot','scan','裁剪','linklike','裁剪背景','data-slot="frame"')}${btn('resetSlot','trash','移除','linklike','移除背景','data-slot="frame"')}</div>`:''}
-    <p class="note">底图铺在所有组件下方。透明画布区域会露出直播软件里的下层画面。</p>
+    <p class="note">${mode==='none'?'不铺底图，整个画面背景完全透明。适合直接叠加在直播软件画面上方。':'底图铺在所有组件下方。透明画布区域会露出直播软件里的下层画面。'}</p>
   </div>`;
 }
 function skinSection(c){
@@ -203,25 +204,9 @@ export function musicPane(c,sub,platform,m,conn){
     ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
   </div>`;
 }
-export function mediaPane(c,sub,g,portrait,owner='avatar'){
+export function mediaPane(c,sub){
   let body='';
-  if(sub==='avatar'&&!widgetOn(c,owner)){
-    body=tip('请在「场景编辑 → 组件」中添加「虚拟形象」。')+layerShortcut(c,'avatar',owner);
-  }else if(sub==='avatar'){
-    const normal=c.avatar==='default'||c.avatar==='file';
-    body=`<div class="avatar-chooser${portrait?'':' personal'}">
-      ${portrait?`<button class="avatar-choice" ${value('avatar','default')} aria-pressed="${c.avatar==='default'}"><span class="avatar-preview"></span><span>角色立绘</span></button>`:''}
-      <button class="avatar-choice" ${value('avatar','obs')} aria-pressed="${c.avatar==='obs'}"><span class="obs-sample">${icon('person',46)}</span><span>外部形象占位</span></button>
-      <button class="avatar-choice" data-act="uploadAvatar" aria-pressed="${c.avatar==='file'}"><span>${c.avatarFile?art(c.avatarFile,'contain'):icon('upload',24)}</span><span>上传立绘</span></button>
-    </div>
-    ${c.avatarFile&&c.avatar!=='file'?btn('useFile','picture','使用上次上传的立绘','secondary full'):''}
-    ${isHidden(c,owner)?tip('已隐藏，可在组件管理中点击眼睛图标显示。'):''}
-    ${c.avatar==='obs'&&(g.hasSide||c.widgets.avatar)?`<p class="slot-dim">X ${g.avatar.x}　Y ${g.avatar.y}　 ${g.avatar.w} × ${g.avatar.h}</p>${tip('此处保留边框底色。把 VTube Studio 或摄像机源放在浏览器源上方即可。')}`:''}
-    ${normal?`<p class="note">在预览里拖动立绘可调整位置，双击恢复居中。</p>${range('zoom','形象缩放',c,30,220,'%') }${range('dx','水平位置',c,-90,90,'%') }${range('dy','垂直位置',c,-90,90,'%')}
-    ${toggle('mirrored','水平翻转',c)}`:''}
-    <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${layerShortcut(c,'avatar',owner)}</div>
-    <p class="note">支持 PNG、JPEG、WebP 和 GIF，每张最多 12 MB。透明立绘效果最佳。</p>`;
-  }else if(sub==='images'){
+  if(sub!=='background'){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
       ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
       <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若播放时也想显示自己的图片，请开启固定封面。</p>
@@ -242,7 +227,7 @@ export function mediaPane(c,sub,g,portrait,owner='avatar'){
       ${c.scene==='game'?btn('resetSlot','undo','恢复默认背景','secondary full','恢复默认背景','data-slot="frame"'):btn('resetBg','undo','恢复内置背景','secondary full')}
       ${tip('底图和封面随场景保存。透明画布区域会露出直播软件里的下层画面。')}`;
   }
-  return segments('mediaSub',[['avatar','形象'],['images','图片'],['background','背景']],sub,true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
+  return segments('mediaSub',[['images','图片'],['background','背景']],sub==='background'?'background':'images',true,'inner-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
 export function sceneButtons(c){

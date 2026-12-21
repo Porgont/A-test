@@ -13,10 +13,10 @@ export function layerName(c,id){
 }
 export function layerInfo(c,id){
   const v=c.layers[id];
-  if(isInstance(c,id))return v.kind==='avatar'&&v.options.avatar==='obs'?'外部占位':'独立图层';
+  if(isInstance(c,id))return '独立图层';
   if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
   if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
-  if(!v)return id==='avatar'&&c.avatar==='obs'?'外部占位':c.widgets[id]?'自由摆放':'自动布局';
+  if(!v)return c.widgets[id]?'自由摆放':'自动布局';
   if(v.kind==='spectrum')return {bars:'柱状',wave:'波形',ring:'环形'}[v.shape]+' · '+v.bars+' 个频段';
   if(v.kind==='songtitle')return '跟随音乐同步';
   if(v.kind==='vinyl')return v.always?'始终旋转':'跟随播放';
@@ -31,7 +31,7 @@ export function layerInfo(c,id){
 }
 const sections=[
   ['直播互动',['chat','cards','rolling','alerts','ranking']],
-  ['图片与视频',['image','gif','video','gallery','avatar','game']],
+  ['图片与视频',['image','gif','video','gallery','game']],
   ['音乐',['music','songtitle','lyrics','spectrum','vinyl']],
   ['时间',['clock','timer','countdown','pomodoro']],
   ['文字与装饰',['text','border','glass','title','nameTag','liveBadge']]
@@ -321,11 +321,6 @@ function detail(v,id,now,c,owner,type,rank){
         <div class="ws-pair">${check('chatBubble','左侧气泡图标')}${check('chatStar','右侧星星装饰')}</div>
         ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`:'')+
       chatSection(c);
-  }
-  if(id==='avatar'){
-    const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）']];
-    return `<label class="ws-select"><span>形象来源</span><div class="select-box"><select data-setting="avatar" aria-label="虚拟形象">${opts.map(([k,name])=>`<option value="${k}" ${c.avatar===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>
-      <button type="button" class="btn secondary full" data-act="gotoMedia" data-tab="avatar">${icon('images',16)}<span>上传形象或调整缩放</span></button>`;
   }
   if(!v)return '';
   if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v,isLocked(c,id))}<button type="button" class="btn linklike" ${isLocked(c,id)?'disabled':''} data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>

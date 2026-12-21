@@ -1,5 +1,5 @@
 // Browser edition. No shared publisher, no requests to a local service or a music provider.
-import {setPortrait,normalize,applySettings,safeText} from './core.mjs';
+import {normalize,applySettings,safeText} from './core.mjs';
 import {openStudio} from './scenes.mjs';
 import {Playback} from './playback.mjs';
 import {InteractionBoard} from './widgets.mjs';
@@ -26,7 +26,6 @@ function imageDB(db,id,blob){
   });
 }
 export async function createDraft(){
-  setPortrait(false);
   const memory=globalThis.__puguaResources??=Object.create(null);
   let db,config=openStudio(),revision=0,notify=()=>{},canSave=true,missing=0;
   try{db=await openImages()}catch{}
@@ -46,7 +45,7 @@ export async function createDraft(){
   }
   const music=new Playback(view=>notify('music',view));
   const bili={mode:'idle',state:'idle',room:'',note:'浏览器草稿'};
-  const access={draft:true,local:false,portrait:false,missing,canSave:canSave&&!missing};
+  const access={draft:true,local:false,missing,canSave:canSave&&!missing};
   let messages=[];
   const plateCounter=new PlateCounter();
   const board=new InteractionBoard();
