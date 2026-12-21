@@ -16,8 +16,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("蒲瓜弹幕姬")]
-[assembly: AssemblyDescription("蒲瓜弹幕姬 · 直播控制台")]
+[assembly: AssemblyTitle("蒲瓜牌直播工具")]
+[assembly: AssemblyDescription("蒲瓜牌直播工具 · 直播控制台")]
 [assembly: AssemblyProduct("Conium Acid 的工具箱")]
 [assembly: AssemblyCompany("Conium Acid")]
 [assembly: AssemblyCopyright("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra")]
@@ -26,7 +26,7 @@ using System.Windows.Forms;
 
 namespace PuguaLive {
     internal static class Program {
-        internal const string Name = "蒲瓜弹幕姬";
+        internal const string Name = "蒲瓜牌直播工具";
         internal const string Download = "https://cal.pugua.net/live/#update";
         internal const string Home = "https://cal.pugua.net/";
         internal static readonly string Root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
@@ -159,7 +159,7 @@ namespace PuguaLive {
             item.TargetPath = Program.Executable;
             item.Arguments = "--tray";
             item.WorkingDirectory = Program.Root;
-            item.Description = "登录 Windows 后启动蒲瓜弹幕姬，保留在系统托盘";
+            item.Description = "登录 Windows 后启动蒲瓜牌直播工具，保留在系统托盘";
             item.Save();
         }
     }

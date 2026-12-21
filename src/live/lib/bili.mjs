@@ -283,14 +283,28 @@ function preferVisible(owner,entry,row,exact){
 // Each occurrence may match at most once per source. Never collapse a run
 // of identical messages within a single feed, even with masked guest names.
 function roomFeed(owner,current){
-  const recent=[];
+  const recent=[],byId=new Map();
+  const rememberId=(id,entry,now)=>{
+    if(!id)return;
+    byId.delete(id);byId.set(id,entry);
+    if(byId.size>2048){
+      for(const [k,v] of byId){
+        if(now-v.at>60000||byId.size>2048)byId.delete(k);
+        else break;
+      }
+    }
+  };
   return (row,source,history=false)=>{
     if(!current()||!row?.text)return false;
     if(row.type&&row.type!=='chat')return owner.enqueue(row,history);
     const now=Date.now(),text=row.text.trim(),user=row.user||'观众';
     const id=/^(?:recent|live|dm):([^|]{1,96})$/.exec(row.key||'')?.[1];
     while(recent.length&&now-recent[0].at>15000)recent.shift();
-    const exact=id&&recent.find(r=>r.id===id&&!r.sources.has(source));
+    const known=id?byId.get(id):undefined;
+    if(known&&now-known.at>60000)byId.delete(id);
+    const liveKnown=known&&now-known.at<=60000?known:undefined;
+    if(liveKnown?.sources.has(source))return false;
+    const exact=liveKnown;
     // The guest browser and a signed-in relay may share the very same dm: key.
     if(!exact&&row.key&&owner.seen.has(row.key))return false;
     const same=exact||recent.find(r=>{
@@ -311,6 +325,7 @@ function roomFeed(owner,current){
     const entry={at:now,user,text,id,first:source,sources:new Set([source]),anonymous:row.anonymous};
     if(!owner.enqueue(row,history,entry,owner.info.room))return false;
     if(stable)owner.remember(stable);
+    rememberId(id,entry,now);
     recent.push(entry);
     if(recent.length>512)recent.shift();
     return true;

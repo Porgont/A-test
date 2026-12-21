@@ -48,7 +48,7 @@ namespace PuguaLive {
             service.Stopped += () => {
                 if (!closing && !dispatch.IsDisposed)
                     dispatch.BeginInvoke((Action)(() => {
-                        if (online && !closing) Fail("本地服务已停止，请重新打开蒲瓜弹幕姬。");
+                        if (online && !closing) Fail("本地服务已停止，请重新打开蒲瓜牌直播工具。");
                     }));
             };
             menu.Font = new Font("Microsoft YaHei UI", 9F);
@@ -78,7 +78,7 @@ namespace PuguaLive {
             });
             Item(tools.DropDown, "打开工具箱首页", () => Program.Shell(Program.Home));
             menu.Items.Add(new ToolStripSeparator());
-            Item(menu, "退出弹幕姬并停止服务", ExitThread);
+            Item(menu, "退出直播工具并停止服务", ExitThread);
             menu.Opening += (s,e) => RefreshMenu();
             RefreshMenu();
             tray = new NotifyIcon { Icon = logo, Text = Program.Name + " · 正在启动", ContextMenuStrip = menu, Visible = true };
@@ -112,7 +112,7 @@ namespace PuguaLive {
                 if (closing) return;
                 if (!ready) {
                     Fail(service.InUse ?
-                        "端口已被占用。请先退出其他文件夹的弹幕姬或双击旧版 stop.cmd，再重新启动。" :
+                        "端口已被占用。请先退出其他文件夹的直播工具或双击旧版 stop.cmd，再重新启动。" :
                         "本地服务没有启动。请完整解压，检查 app 文件夹和 data 文件夹的写入权限。");
                     return;
                 }

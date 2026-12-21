@@ -455,7 +455,7 @@ server.on('error',e=>{
 });
 server.listen(port,listen,()=>{
   if(portable)console.log('PUGUA_READY');
-  console.log('蒲瓜弹幕姬  '+(external?external+prefix:localUrl)+'/');
+  console.log('蒲瓜牌直播工具  '+(external?external+prefix:localUrl)+'/');
   if(!external&&listen!=='127.0.0.1')for(const ip of localAddresses())console.log('局域网  http://'+ip+':'+port+prefix+'/');
 });
 let closing=false;

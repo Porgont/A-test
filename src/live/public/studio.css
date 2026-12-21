@@ -806,7 +806,15 @@ div.source-options p{display:grid;grid-template-columns:74px 1fr}
 .relay-guide .guide-step b,.relay-guide kbd{white-space:nowrap}
 .start-guide .guide-extra code,.relay-guide .guide-step code{overflow-wrap:anywhere}
 .relay-guide #relayCopied[hidden]{display:none}
+.relay-shots{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:10px;align-items:start;margin-top:8px}
+.relay-shot{margin:8px 0 0;padding:6px;background:var(--inset);border:1px solid var(--line);border-radius:var(--corner);min-width:0}
+.relay-shots .relay-shot{margin-top:0}
+.relay-shot.single{max-width:360px}
+.relay-shot img{display:block;width:100%;max-width:100%;height:auto;background:#fff;border:1px solid #d7e0ee;border-radius:calc(var(--corner) - 2px)}
+.relay-shot figcaption{margin-top:6px;font-size:12px;line-height:1.45;color:var(--sub);overflow-wrap:anywhere}
 @media(max-width:500px){
+  .relay-shots{grid-template-columns:1fr}
+  .relay-shot.single{max-width:100%}
   .relay-guide.glass.wide{width:96vw;max-width:96vw}
   .relay-guide .dialog-body{padding:14px 12px 18px;gap:15px}
   .relay-guide .guide-step{grid-template-columns:22px minmax(0,1fr);gap:7px}

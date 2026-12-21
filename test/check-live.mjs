@@ -87,7 +87,7 @@ await check('离线网页包含图片、程序与相对首页',()=>{
   assert(offline.includes('data-home="'+home+'"'));
   assert(offline.includes('class="gate-home" href="'+home+'"'));
   assert(offline.includes('"\/PuguaLive.zip":"data:application/zip;base64,'+zip.toString('base64')+'"'));
-  for(const name of ['pugua','coast','seasons'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
+  for(const name of ['pugua','coast','seasons','relay-devmode','relay-puzzle','relay-menu'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
   assert(!offline.includes('src="../assets/offline/'));
 });
 await check('禁用私人立绘与图片丢失时禁止请求',async()=>{
@@ -118,7 +118,7 @@ await check('静态目录与白名单完全一致',()=>{
     assert(!f.isSymbolicLink());
     return f.isDirectory()?walk(path):[path];
   });
-  const art=['coast','pugua','seasons'].map(n=>'art/'+n+'.png');
+  const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu'].map(n=>'art/'+n+'.png');
   assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs','PuguaLive.zip','version.json',...art].map(n=>'live/'+n).sort());
   assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
@@ -129,8 +129,8 @@ await check('托盘启动系统默认浏览器控制台',()=>{
   assert(host.includes('BindBrowserClick(tray, OpenBrowser)')&&host.includes('icon.MouseClick +=')&&!host.includes('tray.MouseDoubleClick'));
   assert(host.includes('ContextMenuStrip = menu')&&host.includes('SystemInformation.DoubleClickTime'));
   assert(page.includes('左键单击右下角的蒲瓜图标')&&!page.includes('双击右下角蒲瓜图标'));
-  assert(host.includes('Program.Shell(service.Address)')&&host.includes('退出弹幕姬并停止服务'));
-  assert(page.includes('双击「蒲瓜弹幕姬.exe」')&&page.includes('系统默认浏览器')&&!page.includes('WebView2'));
+  assert(host.includes('Program.Shell(service.Address)')&&host.includes('退出直播工具并停止服务'));
+  assert(page.includes('双击「蒲瓜牌直播工具.exe」')&&page.includes('系统默认浏览器')&&!page.includes('WebView2'));
   assert.equal(read('live/version.json'),read('src/version.json'));
 });
 await check('从已发布压缩包独立恢复 x64 启动器和固定版本的运行库',()=>{

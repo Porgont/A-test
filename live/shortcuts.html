@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#eaf3ff">
-<title>快捷键与手势 · 蒲瓜弹幕姬</title>
+<title>快捷键与手势 · 蒲瓜牌直播工具</title>
 <link rel="icon" href="./art/pugua.png">
 <style>.key-page{--base:#eef6ff;--blue:#1555d5;--sub:#3a5681;--text:#102c56;--dim:#4e688e;--stroke:#9ebee45e;--input:#ffffffd9;--inset:#dceafa;--blue-tint:#deebff;--active:#fff;--panel:linear-gradient(125deg,#ffffffed,#f8fcffce);--edge:#fffffff2;color:var(--text);font:14px/1.55 "Segoe UI",system-ui,"Microsoft YaHei UI",sans-serif;min-height:100vh;margin:0;background:radial-gradient(68% 52% at 14% 16%,#a6c7ff70,transparent),radial-gradient(80% 70% at 100% 29%,#8ddcfc69,transparent),linear-gradient(146deg,#eaf5ff,#f6fbff 66%,#e8effe);background-attachment:fixed}
 [data-mode=dark] .key-page{color-scheme:dark;--base:#111e36;--blue:#99c1ff;--sub:#ccddfa;--text:#e7f2ff;--dim:#abc3e8;--stroke:#a2c3ef45;--input:#0b1e3fc2;--inset:#223758;--blue-tint:#214173;--active:#294472;--panel:linear-gradient(125deg,#172d50ec,#101f3beb);--edge:#7fa9e342;background:radial-gradient(80% 60% at 15% 13%,#183870,transparent),radial-gradient(70% 80% at 100% 36%,#0e365a,transparent),#0b162e;background-attachment:fixed}
@@ -230,12 +230,12 @@ function standaloneKeys(root){
   function paint(){
     const tr=(cn,eng)=>en?eng:cn;
     document.documentElement.lang=tr('zh-CN','en');
-    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回弹幕姬','Back to editor');
+    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回直播工具','Back to editor');
     document.querySelector('.key-lang').textContent=tr('EN','中文');
     document.querySelector('.key-print').innerHTML=svg('print')+tr('打印','Print');
-    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜弹幕姬','Pugua Live');
+    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜牌直播工具','Pugua Live');
     document.querySelector('h1').textContent=tr('快捷键与手势','Shortcuts & gestures');
-    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜弹幕姬','Pugua Live');
+    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜牌直播工具','Pugua Live');
     mount(root,en,true);
   }
   document.querySelector('.key-lang').onclick=()=>{en=!en;paint()};
@@ -250,10 +250,10 @@ if(typeof document!=='undefined'){
 </head>
 <body class="key-page" data-site>
   <main>
-    <header><a href="./" class="key-home">返回弹幕姬</a>
+    <header><a href="./" class="key-home">返回直播工具</a>
       <button type="button" class="key-lang">EN</button><button type="button" class="key-print">打印</button>
     </header>
-    <div class="key-lead"><div><div class="key-brand">蒲瓜弹幕姬</div><h1>快捷键与手势</h1></div>
+    <div class="key-lead"><div><div class="key-brand">蒲瓜牌直播工具</div><h1>快捷键与手势</h1></div>
       <div class="key-art" aria-hidden="true"><i>Alt</i><i>T</i><i>R</i><i>?</i></div>
     </div>
     <div id="shortcutsPage"></div>

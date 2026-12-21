@@ -267,7 +267,7 @@ export function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
      ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
-     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜弹幕姬</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
+     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜牌直播工具</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
    </div>
    <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
    <div class="mast-actions">

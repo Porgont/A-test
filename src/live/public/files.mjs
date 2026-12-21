@@ -86,14 +86,14 @@ export async function backup(c,name=''){
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   const suffix=name?name.replace(/[\\/:*?"<>|]/g,'-'):new Date().toISOString().slice(0,10);
-  a.download='蒲瓜弹幕姬-'+suffix+'.json';a.href=url;a.click();
+  a.download='蒲瓜牌直播工具-'+suffix+'.json';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function restore(file,api,confirmAction,setConfig){
   if(file.size>210*1024*1024)throw Error('配置文件过大');
   let data;
   try{data=JSON.parse(await file.text())}catch{throw Error('无法解析 JSON 文件')}
-  if(data.app!=='HoshiLive'||data.version!==1||!data.config)throw Error('请选择蒲瓜弹幕姬的配置文件');
+  if(data.app!=='HoshiLive'||data.version!==1||!data.config)throw Error('请选择蒲瓜牌直播工具的配置文件');
   const next=openStudio(data.config);
   confirmAction('导入配置','将切换到备份的布局、文案和素材。导入后可以撤销。','确认导入',async()=>{
     await restoreMedia(next,data.media,api);
@@ -124,10 +124,10 @@ export function parseSceneFile(text){
       const config=part('exportedScene.set(normalize(','),false);');
       const files=part('globalThis.__hoshiFiles=',';\nconst exportedScene=');
       data={config,media:Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('/media/')).map(([k,v])=>[k.slice(7),v]))};
-    }catch{throw Error('请选择由蒲瓜弹幕姬导出的独立 HTML 或场景 JSON。')}
+    }catch{throw Error('请选择由蒲瓜牌直播工具导出的独立 HTML 或场景 JSON。')}
   }else{
     try{data=JSON.parse(text)}catch{throw Error('无法解析 JSON 文件')}
-    if(!['PuguaScene','HoshiLive'].includes(data?.app)||data.version!==1)throw Error('请选择蒲瓜弹幕姬的场景文件。');
+    if(!['PuguaScene','HoshiLive'].includes(data?.app)||data.version!==1)throw Error('请选择蒲瓜牌直播工具的场景文件。');
   }
   if(!data.config||typeof data.config!=='object'||!Object.hasOwn(data.config,'scene')||!Object.hasOwn(data.config,'canvas'))
     throw Error('未找到完整的场景配置。');
@@ -212,6 +212,6 @@ const exportedScene=new Stage(document.getElementById('overlay'));
 exportedScene.set(normalize(${safe(cfg)}),false);
 </script></body></html>`;
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  a.download='蒲瓜弹幕姬-'+cfg.scene+'-'+w+'x'+h+'.html';a.href=url;a.click();
+  a.download='蒲瓜牌直播工具-'+cfg.scene+'-'+w+'x'+h+'.html';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

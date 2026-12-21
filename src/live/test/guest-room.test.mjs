@@ -356,6 +356,24 @@ test('a healthy socket can be supplemented by recent chat without replaying hist
   assert.equal(b.info.historyCount,0);
 });
 
+test('high-traffic bursts preserve exact id_str portrait matching and block same-source duplicates beyond the short recent window',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true}),revisions=[];
+  b.onRevision=row=>revisions.push({...row});
+  await b.switchTo({mode:'public',room:'55'});const ws=sockets[0];ws.auth();b.setSupplement('97531',true);
+  const liveBurstId='f1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4ef01';
+  b.receivePublic({user:'林***',text:'带头像目标',key:'live:'+liveBurstId,profile:{face}},'live');
+  for(let i=0;i<900;i++)ws.receive(5,chatPacket('刷屏'+i,'burst-'+i));
+  await tick(150);
+  // Same-source retry after >800 items must not duplicate.
+  assert.equal(b.receivePublic({user:'林***',text:'带头像目标',key:'live:'+liveBurstId,profile:{face}},'live'),false);
+  // Cross-source relay arriving after >800 items must still merge visible name with live avatar.
+  assert.equal(b.relay({room:'97531',messages:[{key:'dm:'+liveBurstId,user:'林子',text:'带头像目标'}],chatReady:true}),0);
+  assert.equal(revisions.length,1);
+  assert.equal(revisions[0].user,'林子');
+  assert.equal(revisions[0].profile.face,face);
+  assert.equal(received.filter(r=>r.text==='带头像目标').length,1);
+});
+
 test('a late recent-list response cannot resurrect chat after broadcast end',async t=>{
   let release;
   const {b,sockets,calls,received,tick}=fixture(t,{live:true,history:()=>new Promise(resolve=>{release=resolve})});

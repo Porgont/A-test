@@ -104,7 +104,12 @@ function createRoomReader(deliver){
       const sig=row.user+'\n'+row.text,last=s.seen.get(node);
       if(last&&id&&last.id===id&&s.pending.includes(last.row)){
         // The page may fill in names and images in a second render pass.
-        Object.assign(last.row,row);last.sig=sig;
+        const profile=!row.anonymous&&(last.row.profile||row.profile)?{...last.row.profile,...row.profile}:undefined;
+        const emotes=row.emotes||last.row.emotes;
+        Object.assign(last.row,row);
+        if(profile)last.row.profile=profile;else delete last.row.profile;
+        if(emotes)last.row.emotes=emotes;
+        last.sig=sig;
         continue;
       }
       if(last&&last.sig===sig&&(!id||!last.id||last.id===id)){
@@ -151,7 +156,7 @@ function createRoomReader(deliver){
     });
     observer.observe(doc.body,{childList:true,subtree:true,characterData:true,attributes:true,
       attributeFilter:['data-uname','data-danmaku','data-username','data-msg-id','data-danmaku-id','data-id_str','data-id-str',
-        'data-face','data-uface','data-avatar','data-src','data-original','src','alt','title']});
+        'data-is-mystery','data-medal-name','data-medal-level','data-face','data-uface','data-avatar','data-src','data-original','src','alt','title']});
     s.docs.set(doc,observer);
   }
   function scan(s,initial=false){

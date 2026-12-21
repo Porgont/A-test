@@ -108,7 +108,7 @@ export function installTypeInspector(get,commit,getKind,report){
             box.querySelector('[data-field="v.rollColor"]').checked=false;
           }
         }
-        redraw=key.endsWith('.font')||key==='v.rollColor';
+        redraw=key.endsWith('.font')||key==='v.rollColor'||key==='card.picture';
       }
       commit(lookPatch(ctx),{render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'});
       if(redraw)box.innerHTML=typeContent(beginLook(get(),id,getKind()));

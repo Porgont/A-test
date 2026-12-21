@@ -17,7 +17,7 @@ export function sourceStamp(){
   }).join('\n'));
 }
 export const pinned=()=>JSON.parse(get('src/live/desktop/pins.json'));
-export const launcherName='蒲瓜弹幕姬.exe';
+export const launcherName='蒲瓜牌直播工具.exe';
 export const destination=name=>name==='Launcher.exe'?launcherName:'app/runtime/'+name;
 function fromZip(zip,name){
   const wanted='PuguaLive/'+destination(name);

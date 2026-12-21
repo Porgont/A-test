@@ -78,7 +78,7 @@ PDF 转 Word 时提取文本。使用 Mozilla 及贡献者的 pdfjs-dist 6.4.299
 
 ### Node.js | MIT 及随附许可
 
-蒲瓜弹幕姬 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。
+蒲瓜牌直播工具 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。
 
 [Node.js](https://nodejs.org/)
 

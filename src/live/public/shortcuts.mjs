@@ -118,12 +118,12 @@ function standaloneKeys(root){
   function paint(){
     const tr=(cn,eng)=>en?eng:cn;
     document.documentElement.lang=tr('zh-CN','en');
-    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回弹幕姬','Back to editor');
+    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回直播工具','Back to editor');
     document.querySelector('.key-lang').textContent=tr('EN','中文');
     document.querySelector('.key-print').innerHTML=svg('print')+tr('打印','Print');
-    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜弹幕姬','Pugua Live');
+    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜牌直播工具','Pugua Live');
     document.querySelector('h1').textContent=tr('快捷键与手势','Shortcuts & gestures');
-    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜弹幕姬','Pugua Live');
+    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜牌直播工具','Pugua Live');
     mount(root,en,true);
   }
   document.querySelector('.key-lang').onclick=()=>{en=!en;paint()};

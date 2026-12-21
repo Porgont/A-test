@@ -28,7 +28,7 @@ export function zipParts(files,base=null){
     parts.push(base.subarray(0,offset));dir.push(base.subarray(offset,end));
   }
   for(const {path,bytes,compressed} of files){
-    const nativeName=path==='PuguaLive/蒲瓜弹幕姬.exe'||path==='PuguaLive/使用说明.txt';
+    const nativeName=path==='PuguaLive/蒲瓜牌直播工具.exe'||path==='PuguaLive/使用说明.txt';
     if(!nativeName&&(!/^[a-z0-9._/-]+$/i.test(path)||path.startsWith('/')||path.includes('..')))throw Error('压缩包路径无效');
     const name=encoder.encode(path),payload=compressed||bytes;
     const common=[[4,20],[6,2048],[8,compressed?8:0],[12,33],[14,crc(bytes),4],[18,payload.length,4],[22,bytes.length,4],[26,name.length]];

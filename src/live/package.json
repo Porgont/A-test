@@ -2,7 +2,7 @@
   "name": "hoshi-live",
   "private": true,
   "type": "module",
-  "description": "蒲瓜弹幕姬 · B 站直播和 OBS 透明浏览器源",
+  "description": "蒲瓜牌直播工具 · B 站直播和 OBS 透明浏览器源",
   "version": "1.0.0",
   "engines": { "node": ">=24" },
   "scripts": {

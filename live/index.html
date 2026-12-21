@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.27.4" data-zip-bytes="43223283" data-zip-hash="6ee0030c41d39b29a36605ed777c69bbfcdb17f6cdc74a2a56d1b38888eb1131">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="3.28" data-zip-bytes="43252950" data-zip-hash="51c9cebd7c844c90c101ac5876850d829392d4772a0276c32293b14d700e3881">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#eaf3ff">
-<title>蒲瓜弹幕姬 · Conium Acid 的工具箱</title>
+<title>蒲瓜牌直播工具 · Conium Acid 的工具箱</title>
 <link rel="icon" href="./art/pugua.png">
 <style id="stageStyle">/* Stage typography uses 1em = 1 design px at 1080p. No viewport units on the canvas. */
 body.obs{margin:0;padding:0;overflow:hidden;background:transparent}
@@ -1298,7 +1298,15 @@ div.source-options p{display:grid;grid-template-columns:74px 1fr}
 .relay-guide .guide-step b,.relay-guide kbd{white-space:nowrap}
 .start-guide .guide-extra code,.relay-guide .guide-step code{overflow-wrap:anywhere}
 .relay-guide #relayCopied[hidden]{display:none}
+.relay-shots{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:10px;align-items:start;margin-top:8px}
+.relay-shot{margin:8px 0 0;padding:6px;background:var(--inset);border:1px solid var(--line);border-radius:var(--corner);min-width:0}
+.relay-shots .relay-shot{margin-top:0}
+.relay-shot.single{max-width:360px}
+.relay-shot img{display:block;width:100%;max-width:100%;height:auto;background:#fff;border:1px solid #d7e0ee;border-radius:calc(var(--corner) - 2px)}
+.relay-shot figcaption{margin-top:6px;font-size:12px;line-height:1.45;color:var(--sub);overflow-wrap:anywhere}
 @media(max-width:500px){
+  .relay-shots{grid-template-columns:1fr}
+  .relay-shot.single{max-width:100%}
   .relay-guide.glass.wide{width:96vw;max-width:96vw}
   .relay-guide .dialog-body{padding:14px 12px 18px;gap:15px}
   .relay-guide .guide-step{grid-template-columns:22px minmax(0,1fr);gap:7px}
@@ -2501,121 +2509,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   #ca-legal-dialog{background:var(--ca-paper);backdrop-filter:none;-webkit-backdrop-filter:none}
   #ca-legal-dialog::backdrop{background:#07162da6;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-/* 更新公告。组件独立于工具表单和出画页。 */
-.site .foot .ca-news-open,.studio-credit .ca-news-open,#ca-updates button{
-appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-min-width:0;min-height:0;width:auto;height:auto;margin:0;border:0;box-shadow:none;
-cursor:pointer;touch-action:manipulation;letter-spacing:0;line-height:1.4;
-color:var(--ink,var(--blue,#1456d0));background:transparent;font:inherit;font-weight:600;
-padding:0;white-space:nowrap;transform:none;border-radius:var(--control-radius,8px);
-}
-.site .foot .ca-news-open,.studio-credit .ca-news-open{font-size:13px;vertical-align:middle;position:relative}
-.site .ver .ca-news-open{margin-right:14px}
-.studio-credit .ca-news-open{margin-inline:12px}
-.ca-news-open::before{content:"";position:absolute;inset:-9px -5px}
-.ca-news-open svg,#ca-updates svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ca-news-open:hover{text-decoration:underline;text-underline-offset:4px}
-html:has(#ca-updates[open]){overflow:hidden}
-#ca-updates{
---news-text:var(--fg,var(--text,#142a4f));--news-sub:var(--muted,var(--sub,#455c80));
---news-blue:var(--ink,var(--blue,#1456d0));--news-paper:#fbfdff;--news-inset:clamp(18px,4vw,32px);
---news-tint:color-mix(in srgb,var(--news-blue) 8%,transparent);
-position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(700px,100% - 40px);max-width:none;
-height:min(748px,100vh - 60px);height:min(748px,100dvh - 60px);max-height:none;overflow:hidden;
-padding:0;border:1px solid var(--line,#b7cce5);border-radius:var(--radius,16px);
-color:var(--news-text);background:var(--news-paper);box-shadow:0 24px 94px -22px #04194365;
-text-align:left;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
-letter-spacing:normal;overflow-wrap:anywhere;
-}
-:root[data-skin=dark] #ca-updates,:root[data-theme=dark] #ca-updates{--news-paper:#101f38}
-#ca-updates[open]{display:flex;flex-direction:column}
-#ca-updates:not([open]),#ca-updates [hidden],.preview-only .ca-news-open{display:none!important}
-#ca-updates *{box-sizing:border-box}
-#ca-updates::backdrop{background:#081f4359;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-#ca-updates .ca-news-head{
-flex:none;padding:19px var(--news-inset) 18px;border-bottom:1px solid var(--line);
-background:linear-gradient(115deg,var(--news-tint),transparent);
-}
-#ca-updates :is(.ca-news-heading,.ca-find,.ca-filters,.ca-find label){display:flex;align-items:center}
-#ca-updates :is(h2,h3,p,ol,li,label){background:none;letter-spacing:normal;margin:0;border:0;padding:0;text-align:left;font:inherit;color:inherit}
-#ca-updates .ca-news-heading{gap:12px}
-#ca-updates h2{font-weight:700;font-size:22px;line-height:1.35}
-#ca-news-count{color:var(--news-sub);font-size:13px;font-variant-numeric:tabular-nums}
-#ca-updates .ca-news-close{margin-left:auto;margin-right:-6px;color:var(--news-text);width:38px;height:38px}
-#ca-updates .ca-news-close:hover{background:var(--news-tint)}
-#ca-updates .ca-find{gap:12px;margin-top:14px}
-#ca-updates .ca-find label{
-min-width:0;flex:1;gap:8px;padding:0 11px;height:39px;
-border:1px solid var(--line);border-radius:var(--control-radius,8px);color:var(--news-sub);
-background:var(--news-paper);cursor:text;
-}
-#ca-updates .ca-find svg{flex:none}
-#ca-updates .ca-find input{
-flex:1;width:100%;min-width:0;height:100%;border:0;box-shadow:none;outline:none;padding:0;
-margin:0;font:inherit;font-size:14px;color:var(--news-text);background:none;
-}
-#ca-updates .ca-find input::placeholder{color:var(--news-sub);opacity:.9}
-#ca-updates .ca-filters{padding:3px;background:var(--news-tint);border-radius:var(--control-radius,8px);gap:2px}
-#ca-updates .ca-filters button{padding:0 13px;height:33px;font-weight:550;font-size:13px;color:var(--news-sub)}
-#ca-updates .ca-filters button:hover{color:var(--news-blue)}
-#ca-updates .ca-filters button[aria-pressed=true]{
-color:var(--news-blue);background:var(--news-paper);box-shadow:0 1px 4px #04245c1c;font-weight:650;
-}
-.ca-news-open:focus-visible,#ca-updates button:focus-visible,#ca-updates .ca-find label:focus-within{
-outline:2px solid var(--ink,var(--blue,#1456d0));outline-offset:1px;
-}
-#ca-updates .ca-news-scroll{
-flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
-scrollbar-color:color-mix(in srgb,var(--news-blue) 30%,transparent) transparent;
-padding:0 var(--news-inset) max(14px,env(safe-area-inset-bottom));
-}
-#ca-updates .ca-news-scroll:focus-visible{outline:2px solid var(--news-blue);outline-offset:-3px}
-#ca-updates ol{list-style:none}
-#ca-updates li{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:9px;padding:21px 0 3px 25px;font-size:13px;line-height:22px;font-variant-numeric:tabular-nums}
-#ca-updates li::after{
-content:"";position:absolute;left:5px;top:33px;height:100%;width:1px;background:var(--line);
-}
-#ca-updates li:not(:has(~li:not([hidden])))::after{display:none}
-#ca-updates li::before{
-content:"";display:block;position:absolute;left:1px;top:28px;width:9px;height:9px;border-radius:50%;
-background:var(--news-paper);border:2px solid color-mix(in srgb,var(--news-blue) 54%,var(--news-paper));
-box-sizing:border-box;z-index:1;box-shadow:0 0 0 4px var(--news-paper);
-}
-#ca-updates li[aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
-#ca-updates li>b{font-size:15px;font-weight:690;color:var(--news-blue)}
-#ca-updates li>span{justify-self:start;font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}
-#ca-updates time{grid-column:3;color:var(--news-sub)}
-#ca-updates :is(h3,p){grid-column:1/-1}
-#ca-updates h3{font-size:17px;line-height:1.5;margin-top:6px;font-weight:670}
-#ca-updates p{font-size:14px;color:var(--news-sub);line-height:1.78;margin-top:5px}
-#ca-updates .ca-news-empty{display:grid;gap:12px;justify-items:center;padding-top:clamp(38px,12vh,120px)}
-#ca-updates .ca-news-empty button{min-height:38px;font-size:14px;padding:0 14px;background:var(--news-tint)}
-@media (max-width:600px){
-#ca-updates{width:100%;margin:auto 0 0;height:92vh;height:92dvh;border-bottom-left-radius:0;border-bottom-right-radius:0}
-#ca-updates .ca-news-head{padding-block:13px}
-#ca-updates h2{font-size:20px}
-#ca-updates .ca-find{align-items:stretch;flex-direction:column;gap:10px;margin-top:10px}
-#ca-updates .ca-find label,#ca-updates .ca-filters{flex:none;width:100%}
-#ca-updates .ca-find input{font-size:16px}
-#ca-updates .ca-filters button{flex:1;padding:0;height:38px}
-#ca-updates li{padding-left:20px}
-#ca-updates h3{font-size:16px}
-#ca-updates time{font-size:12px}
-.site .ver .ca-news-open{margin-right:9px}
-}
-@media (max-height:490px){
-#ca-updates{height:100vh;height:100dvh;width:100%;border-radius:0}
-#ca-updates .ca-news-head{padding-block:6px}
-#ca-updates .ca-find{margin-top:4px}
-}
-@media (prefers-reduced-motion:no-preference){
-#ca-updates[open]{animation:ca-news-enter .24s cubic-bezier(.16,.8,.25,1)}
-#ca-updates[open]::backdrop{animation:ca-news-veil .2s ease}
-#ca-updates button{transition:background-color .15s,color .15s}
-}
-@keyframes ca-news-enter{from{opacity:0;transform:translateY(15px) scale(.986)}}
-@keyframes ca-news-veil{from{opacity:0}}
-@media (prefers-reduced-transparency:reduce){#ca-updates::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}</style>
+.site .foot .ca-news-open,.studio-credit .ca-news-open,#ca-updates button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:0;width:auto;height:auto;margin:0;border:0;box-shadow:none;cursor:pointer;touch-action:manipulation;letter-spacing:0;line-height:1.4;color:var(--ink,var(--blue,#1456d0));background:transparent;font:inherit;font-weight:600;padding:0;white-space:nowrap;transform:none;border-radius:var(--control-radius,8px)}.site .foot .ca-news-open,.studio-credit .ca-news-open{font-size:13px;vertical-align:middle;position:relative}.site .ver .ca-news-open{margin-right:14px}.studio-credit .ca-news-open{margin-inline:12px}.ca-news-open::before{content:"";position:absolute;inset:-9px -5px}.ca-news-open svg,#ca-updates svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ca-news-open:hover{text-decoration:underline;text-underline-offset:4px}html:has(#ca-updates[open]){overflow:hidden}#ca-updates{--news-text:var(--fg,var(--text,#142a4f));--news-sub:var(--muted,var(--sub,#455c80));--news-blue:var(--ink,var(--blue,#1456d0));--news-paper:#fbfdff;--news-inset:clamp(18px,4vw,32px);--news-tint:color-mix(in srgb,var(--news-blue) 8%,transparent);position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(700px,100% - 40px);max-width:none;height:min(748px,100vh - 60px);height:min(748px,100dvh - 60px);max-height:none;overflow:hidden;padding:0;border:1px solid var(--line,#b7cce5);border-radius:var(--radius,16px);color:var(--news-text);background:var(--news-paper);box-shadow:0 24px 94px -22px #04194365;text-align:left;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;letter-spacing:normal;overflow-wrap:anywhere}:root[data-skin=dark] #ca-updates,:root[data-theme=dark] #ca-updates{--news-paper:#101f38}#ca-updates[open]{display:flex;flex-direction:column}#ca-updates:not([open]),#ca-updates [hidden],.preview-only .ca-news-open{display:none!important}#ca-updates *{box-sizing:border-box}#ca-updates::backdrop{background:#081f4359;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}#ca-updates .ca-news-head{flex:none;padding:19px var(--news-inset) 18px;border-bottom:1px solid var(--line);background:linear-gradient(115deg,var(--news-tint),transparent)}#ca-updates :is(.ca-news-heading,.ca-find,.ca-filters,.ca-find label){display:flex;align-items:center}#ca-updates :is(h2,h3,p,ol,li,label){background:none;letter-spacing:normal;margin:0;border:0;padding:0;text-align:left;font:inherit;color:inherit}#ca-updates .ca-news-heading{gap:12px}#ca-updates h2{font-weight:700;font-size:22px;line-height:1.35}#ca-news-count{color:var(--news-sub);font-size:13px;font-variant-numeric:tabular-nums}#ca-updates .ca-news-close{margin-left:auto;margin-right:-6px;color:var(--news-text);width:38px;height:38px}#ca-updates .ca-news-close:hover{background:var(--news-tint)}#ca-updates .ca-find{gap:12px;margin-top:14px}#ca-updates .ca-find label{min-width:0;flex:1;gap:8px;padding:0 11px;height:39px;border:1px solid var(--line);border-radius:var(--control-radius,8px);color:var(--news-sub);background:var(--news-paper);cursor:text}#ca-updates .ca-find svg{flex:none}#ca-updates .ca-find input{flex:1;width:100%;min-width:0;height:100%;border:0;box-shadow:none;outline:none;padding:0;margin:0;font:inherit;font-size:14px;color:var(--news-text);background:none}#ca-updates .ca-find input::placeholder{color:var(--news-sub);opacity:.9}#ca-updates .ca-filters{padding:3px;background:var(--news-tint);border-radius:var(--control-radius,8px);gap:2px}#ca-updates .ca-filters button{padding:0 13px;height:33px;font-weight:550;font-size:13px;color:var(--news-sub)}#ca-updates .ca-filters button:hover{color:var(--news-blue)}#ca-updates .ca-filters button[aria-pressed=true]{color:var(--news-blue);background:var(--news-paper);box-shadow:0 1px 4px #04245c1c;font-weight:650}.ca-news-open:focus-visible,#ca-updates button:focus-visible,#ca-updates .ca-find label:focus-within{outline:2px solid var(--ink,var(--blue,#1456d0));outline-offset:1px}#ca-updates .ca-news-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--news-blue) 30%,transparent) transparent;padding:0 var(--news-inset) max(14px,env(safe-area-inset-bottom))}#ca-updates .ca-news-scroll:focus-visible{outline:2px solid var(--news-blue);outline-offset:-3px}#ca-updates ol{list-style:none}#ca-updates li{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:9px;padding:21px 0 3px 25px;font-size:13px;line-height:22px;font-variant-numeric:tabular-nums}#ca-updates li::after{content:"";position:absolute;left:5px;top:33px;height:100%;width:1px;background:var(--line)}#ca-updates li:not(:has(~li:not([hidden])))::after{display:none}#ca-updates li::before{content:"";display:block;position:absolute;left:1px;top:28px;width:9px;height:9px;border-radius:50%;background:var(--news-paper);border:2px solid color-mix(in srgb,var(--news-blue) 54%,var(--news-paper));box-sizing:border-box;z-index:1;box-shadow:0 0 0 4px var(--news-paper)}#ca-updates li[aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}#ca-updates li>b{font-size:15px;font-weight:690;color:var(--news-blue)}#ca-updates li>span{justify-self:start;font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}#ca-updates time{grid-column:3;color:var(--news-sub)}#ca-updates :is(h3,p){grid-column:1/-1}#ca-updates h3{font-size:17px;line-height:1.5;margin-top:6px;font-weight:670}#ca-updates p{font-size:14px;color:var(--news-sub);line-height:1.78;margin-top:5px}#ca-updates .ca-news-empty{display:grid;gap:12px;justify-items:center;padding-top:clamp(38px,12vh,120px)}#ca-updates .ca-news-empty button{min-height:38px;font-size:14px;padding:0 14px;background:var(--news-tint)}@media (max-width:600px){#ca-updates{width:100%;margin:auto 0 0;height:92vh;height:92dvh;border-bottom-left-radius:0;border-bottom-right-radius:0}#ca-updates .ca-news-head{padding-block:13px}#ca-updates h2{font-size:20px}#ca-updates .ca-find{align-items:stretch;flex-direction:column;gap:10px;margin-top:10px}#ca-updates .ca-find label,#ca-updates .ca-filters{flex:none;width:100%}#ca-updates .ca-find input{font-size:16px}#ca-updates .ca-filters button{flex:1;padding:0;height:38px}#ca-updates li{padding-left:20px}#ca-updates h3{font-size:16px}#ca-updates time{font-size:12px}.site .ver .ca-news-open{margin-right:9px}}@media (max-height:490px){#ca-updates{height:100vh;height:100dvh;width:100%;border-radius:0}#ca-updates .ca-news-head{padding-block:6px}#ca-updates .ca-find{margin-top:4px}}@media (prefers-reduced-motion:no-preference){#ca-updates[open]{animation:ca-news-enter .24s cubic-bezier(.16,.8,.25,1)}#ca-updates[open]::backdrop{animation:ca-news-veil .2s ease}#ca-updates button{transition:background-color .15s,color .15s}}@keyframes ca-news-enter{from{opacity:0;transform:translateY(15px) scale(.986)}}@keyframes ca-news-veil{from{opacity:0}}@media (prefers-reduced-transparency:reduce){#ca-updates::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}</style>
 <style>.key-page{--base:#eef6ff;--blue:#1555d5;--sub:#3a5681;--text:#102c56;--dim:#4e688e;--stroke:#9ebee45e;--input:#ffffffd9;--inset:#dceafa;--blue-tint:#deebff;--active:#fff;--panel:linear-gradient(125deg,#ffffffed,#f8fcffce);--edge:#fffffff2;color:var(--text);font:14px/1.55 "Segoe UI",system-ui,"Microsoft YaHei UI",sans-serif;min-height:100vh;margin:0;background:radial-gradient(68% 52% at 14% 16%,#a6c7ff70,transparent),radial-gradient(80% 70% at 100% 29%,#8ddcfc69,transparent),linear-gradient(146deg,#eaf5ff,#f6fbff 66%,#e8effe);background-attachment:fixed}
 [data-mode=dark] .key-page{color-scheme:dark;--base:#111e36;--blue:#99c1ff;--sub:#ccddfa;--text:#e7f2ff;--dim:#abc3e8;--stroke:#a2c3ef45;--input:#0b1e3fc2;--inset:#223758;--blue-tint:#214173;--active:#294472;--panel:linear-gradient(125deg,#172d50ec,#101f3beb);--edge:#7fa9e342;background:radial-gradient(80% 60% at 15% 13%,#183870,transparent),radial-gradient(70% 80% at 100% 36%,#0e365a,transparent),#0b162e;background-attachment:fixed}
 .key-page *,.key-scope *{box-sizing:border-box}
@@ -2990,7 +2884,6 @@ function createWallpaperControl(){
     if(trigger?.isConnected)trigger.focus({preventScroll:true});
   });
 })();
-// 查看公告不会跳离当前工具，直接分享首页 #updates 也能打开同一份记录。
 (function(){
 "use strict";
 if(typeof window==="undefined"||!window.document?.querySelector)return;
@@ -3002,8 +2895,7 @@ const count=box.querySelector("#ca-news-count"),dismiss=box.querySelector(".ca-n
 const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/g,"");
 const records=[...box.querySelectorAll("[data-release-id]")].map(item=>{
 const version=item.dataset.releaseId,major=version.split(".")[0];
-return {item,version,series:major==="1"?"early":major,text:normalize(item.textContent)};
-});
+return {item,version,series:major==="1"?"early":major,text:normalize(item.textContent)};});
 let series="all",outside=false,focusTarget;
 function filter(next){
 series=next;
@@ -3013,50 +2905,41 @@ let visible=0;
 for(const row of records){
 row.item.hidden=!(series==="all"||series===row.series)||
 !(exact?row.version===exact[1]:row.text.includes(value)||normalize(row.item.textContent).includes(value));
-if(!row.item.hidden)visible++;
-}
+if(!row.item.hidden)visible++;}
 for(const f of filters)f.setAttribute("aria-pressed",String(f.dataset.series===series));
 empty.hidden=visible!==0;
 count.textContent="共 "+visible+" 条";
-view.scrollTop=0;
-}
+view.scrollTop=0;}
 function reset(){query.value="";filter("all")}
 function open(trigger){
 if(box.open)return;
 reset();focusTarget=trigger;
-box.showModal();dismiss.focus({preventScroll:true});
-}
+box.showModal();dismiss.focus({preventScroll:true});}
 button.addEventListener("click",()=>open(button));
 query.addEventListener("input",()=>filter(series));
 for(const f of filters)f.addEventListener("click",()=>filter(f.dataset.series));
 empty.querySelector("button").addEventListener("click",()=>{reset();filters[0].focus({preventScroll:true})});
 box.addEventListener("keydown",event=>{
 event.stopPropagation();
-if(event.key==="Escape"&&!event.isComposing){event.preventDefault();box.close()}
-});
+if(event.key==="Escape"&&!event.isComposing){event.preventDefault();box.close()}});
 dismiss.addEventListener("click",()=>box.close());
 function backdrop(event){
 if(event.target!==box)return false;
 const b=box.getBoundingClientRect();
-return event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom;
-}
+return event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom;}
 box.addEventListener("pointerdown",event=>{outside=backdrop(event)});
 box.addEventListener("click",event=>{
 event.stopPropagation();
 if(outside&&backdrop(event))box.close();
-outside=false;
-});
+outside=false;});
 box.addEventListener("close",()=>{
 outside=false;
 if(location.hash==="#updates")history.replaceState(history.state,"",location.pathname+location.search);
-if(focusTarget?.isConnected)focusTarget.focus({preventScroll:true});
-});
+if(focusTarget?.isConnected)focusTarget.focus({preventScroll:true});});
 function fromLink(){
-if(location.hash==="#updates")open(null);
-}
+if(location.hash==="#updates")open(null);}
 fromLink();
-window.addEventListener("hashchange",fromLink);
-})();
+window.addEventListener("hashchange",fromLink);})();
 globalThis.caEnglish={
   "自定义图片": "Custom image",
   "固定使用这张背景": "Use this background for every card",
@@ -3309,8 +3192,8 @@ globalThis.caEnglish={
   "放大选中组件":"Zoom to layer",
   "查看修改前":"Show original",
   "返回修改后":"Show changes",
-  "蒲瓜弹幕姬 · 直播控制台": "Pugua Live · Studio",
-  "蒲瓜弹幕姬": "Pugua Live",
+  "蒲瓜牌直播工具 · 直播控制台": "Pugua Live · Studio",
+  "蒲瓜牌直播工具": "Pugua Live",
   "正在连接直播控制台…": "Connecting to the studio…",
   "← 返回首页": "← Home",
   "本地版": "Desktop",
@@ -3860,7 +3743,7 @@ globalThis.caEnglish={
   "复制实时画面链接": "Copy live overlay link",
   "复制链接": "Copy link",
   "只需要弹幕、提醒或歌词？选择分离输出": "Only need chat, alerts or lyrics? Choose separate outputs.",
-  "链接只显示画面，请勿公开。关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让弹幕姬留在系统托盘。": "Keep this display-only link private. Closing the studio leaves the overlay active and stops speech. Leave Pugua Live in the system tray while streaming.",
+  "链接只显示画面，请勿公开。关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让直播工具留在系统托盘。": "Keep this display-only link private. Closing the studio leaves the overlay active and stops speech. Leave Pugua Live in the system tray while streaming.",
   "选择你使用的直播软件": "Choose your streaming app",
   "「来源」点 ＋，选「浏览器」。取消勾选「本地文件」，把链接粘贴到 URL。": "In Sources, click ＋ and choose Browser. Clear Local file and paste the link into URL.",
   "B站直播姬": "Bilibili Live",
@@ -3876,7 +3759,7 @@ globalThis.caEnglish={
   "关闭「示例画面」查看透明画布。棋盘格区域会露出下层画面。可在预览下方复制位置和大小。": "Turn off Demo to see the transparent canvas. The checkerboard marks where your underlying source shows through. Copy its position and size below the preview.",
   "预览正式画面": "Preview live output",
   "如何重新打开控制台或结束直播？": "How do I reopen the studio or end a stream?",
-  "关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。": "The service stays active after the browser closes. Audio spectrum and chat speech stop. Left-click the Pugua icon in the system tray to reopen. Right-click to quit and stop the service, start at login, check updates or allow LAN pairing.",
+  "关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出直播工具并停止服务」，也可设置开机启动、检查更新或允许局域网配对。": "The service stays active after the browser closes. Audio spectrum and chat speech stop. Left-click the Pugua icon in the system tray to reopen. Right-click to quit and stop the service, start at login, check updates or allow LAN pairing.",
   "连接自建服务（可选）": "Connect your own server (optional)",
   "实时画面链接": "Live overlay link",
   "数据来源": "Data source",
@@ -4173,7 +4056,7 @@ globalThis.caEnglish={
   "许可原文": "Original license",
   "直播与外部服务": "Live streaming and external services",
   "MIT 及随附许可": "MIT and bundled licenses",
-  "蒲瓜弹幕姬 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。": "Pugua Live for Windows includes Node.js 24.24.0. Full notices for the runtime and dependencies are in PuguaLive/app/runtime/Node-LICENSE.txt in the archive.",
+  "蒲瓜牌直播工具 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。": "Pugua Live for Windows includes Node.js 24.24.0. Full notices for the runtime and dependencies are in PuguaLive/app/runtime/Node-LICENSE.txt in the archive.",
   "外部服务与链接": "External services and links",
   "更新于": "Updated",
   "切换至英文": "Switch to English",
@@ -4426,7 +4309,7 @@ globalThis.caEnglish={
   "在新窗口查看无示例画面": "Open live output in a new window",
   "导出 HTML": "Export HTML",
   "在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。": "Arrange and preview layers here. Run the desktop app on your streaming PC for live chat and music sync.",
-  "蒲瓜弹幕姬 · Conium Acid 的工具箱": "Pugua Live · Conium Acid's Toolbox",
+  "蒲瓜牌直播工具 · Conium Acid 的工具箱": "Pugua Live · Conium Acid's Toolbox",
   "正在打开本机草稿…": "Opening local draft…",
   "未添加": "Not added",
   "开播用": "Live streaming",
@@ -4454,7 +4337,7 @@ globalThis.caEnglish={
   "已保存 24 个自定义场景，请先导出并移除不用的场景。": "You have 24 custom scenes. Export and remove an unused scene first.",
   "请选择自定义场景。": "Select a custom scene.",
   "请允许弹窗，或使用全屏预览。": "Allow pop-ups or use full screen.",
-  "蒲瓜弹幕姬 · 无示例预览": "Pugua Live · Output preview",
+  "蒲瓜牌直播工具 · 无示例预览": "Pugua Live · Output preview",
   "操作未完成，请重试": "Action incomplete. Try again.",
   "服务未响应，请检查本机服务是否正在运行": "No response. Check the local service.",
   "请求失败": "Request failed",
@@ -4511,7 +4394,7 @@ globalThis.caEnglish={
   "· 无系统进度，按切歌时间估算": "· Estimating from track change",
   "系统进度": "System progress",
   "计时器": "Timer",
-  "连接蒲瓜弹幕姬": "Connect Pugua Live",
+  "连接蒲瓜牌直播工具": "Connect Pugua Live",
   "在主机上打开「OBS/B站直播姬 接入指南」查看局域网配对码。自建站点请使用管理密码。": "Open the OBS / Bilibili Live guide on the host PC for the pairing code. On a self-hosted site, enter the admin password.",
   "配对码或管理密码": "Pairing code or admin password",
   "进入控制台": "Open studio",
@@ -4551,7 +4434,7 @@ globalThis.caEnglish={
   "把画面带到直播电脑": "Take this layout to your streaming PC",
   "带上所有场景、预设和素材，下载后请自己保管": "Include all scenes, presets and media. Keep this download private.",
   "Windows x64 免安装，约 41 MB，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。": "Portable Windows x64 app, about 41 MB plus your media. Web and desktop projects are saved separately. Later changes require another transfer.",
-  "解压，双击「蒲瓜弹幕姬.exe」": "Extract and double-click 蒲瓜弹幕姬.exe",
+  "解压，双击「蒲瓜牌直播工具.exe」": "Extract and double-click 蒲瓜牌直播工具.exe",
   "完整解压 ZIP，打开": "Extract all files. Open the",
   "文件夹。运行环境已随包附带，无需安装 Node.js。": "folder. Everything is included, even the Node.js runtime.",
   "启动后会自动用系统默认浏览器打开本地控制台。使用音频频谱或弹幕朗读时，请保持控制台打开。": "The local studio opens in your default browser. Keep it open for audio spectrum or chat speech.",
@@ -4562,11 +4445,11 @@ globalThis.caEnglish={
   "怎么接收弹幕？转发扩展在哪个文件夹？": "How do I connect chat and find the extension?",
   "打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。": "Open Live chat → Room ID on desktop. Enter the Bilibili room ID or link, click Connect and check the new message count. No extension is needed for this route.",
   "如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的": "Missing messages? Click Browser relay → Setup and relay code. The extension is in the extracted",
-  "里。从「蒲瓜弹幕姬.exe」旁的": "folder. Next to 蒲瓜弹幕姬.exe, open the",
+  "里。从「蒲瓜牌直播工具.exe」旁的": "folder. Next to 蒲瓜牌直播工具.exe, open the",
   "文件夹进去，选择整个": "folder and select the entire",
   "文件夹。": "folder.",
   "关闭浏览器后怎样重新打开？": "How do I reopen the studio?",
-  "服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。": "Left-click the Pugua icon in the system tray to reopen it. After streaming, right-click to quit Pugua Live and stop the service.",
+  "服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出直播工具并停止服务」。": "Left-click the Pugua icon in the system tray to reopen it. After streaming, right-click to quit Pugua Live and stop the service.",
   "已经有本地版，怎样更新布局？": "How do I transfer to an existing desktop version?",
   "在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原始素材，请妥善保管。": "Export JSON here and choose Scene settings → … → Restore from JSON on desktop. Keep backups containing your media private.",
   "导出配置与素材": "Export settings and media",
@@ -4574,7 +4457,7 @@ globalThis.caEnglish={
   "导出 HTML 后，在 OBS 添加「浏览器」，勾选「本地文件」并选择它。会保留当前图层、GIF、静音视频和计时。新弹幕、榜单数据、声音频谱和歌曲不会同步。": "Export the HTML file. In OBS add a Browser source, select Local file and open it. Layers, GIFs, muted videos and timers are included. Chat, rankings, spectrum and music updates require a live connection.",
   "导出独立 HTML": "Export standalone HTML",
   "链接只显示画面，请勿公开。": "Keep this display-only link private.",
-  "关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让弹幕姬留在系统托盘。": "Closing the studio stops chat speech. Keep Pugua Live in your system tray to stay in sync.",
+  "关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让直播工具留在系统托盘。": "Closing the studio stops chat speech. Keep Pugua Live in your system tray to stay in sync.",
   "直播时请保持服务运行。": "Keep the service running during your stream.",
   "直播时请保留启动窗口。": "Leave the launch window open while streaming.",
   "外部虚拟形象放在最上面。": "Place external avatars on top.",
@@ -4596,7 +4479,7 @@ globalThis.caEnglish={
   "或": "or",
   "。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。": ". Right-click the ZIP, choose Extract All, then Extract. If already extracted, open its folder.",
   "打开": "Open",
-  "，直到看到「蒲瓜弹幕姬.exe」。它旁边的": "until you see 蒲瓜弹幕姬.exe. The nearby",
+  "，直到看到「蒲瓜牌直播工具.exe」。它旁边的": "until you see 蒲瓜牌直播工具.exe. The nearby",
   "文件夹里就有": "folder contains",
   "解压后的 PuguaLive 文件夹，打开 app 后选择 browser-bridge": "Inside PuguaLive, open app and select browser-bridge",
   "选这个文件夹": "Choose this folder",
@@ -4609,6 +4492,12 @@ globalThis.caEnglish={
   "复制 Chrome 扩展管理地址": "Copy Chrome extensions address",
   "用": "In",
   "，打开「开发人员模式」，点「加载解压缩的扩展」。": ", turn on Developer mode and click Load unpacked.",
+  "Edge 扩展管理页左下角的开发人员模式开关已开启": "Developer mode toggle turned on in the bottom-left of Edge extensions page",
+  "Edge 示例：打开左下角的「开发人员模式」开关": "Edge example: turn on Developer mode at the bottom left",
+  "点击 Edge 地址栏旁的拼图形状扩展图标": "Click the puzzle-piece Extensions icon beside the Edge address bar",
+  "1. 点地址栏旁的拼图图标": "1. Click the puzzle icon by the address bar",
+  "在扩展列表中点击蒲瓜 · B 站弹幕转发": "Click 蒲瓜 · B 站弹幕转发 in the Extensions menu",
+  "2. 点「蒲瓜 · B 站弹幕转发」": "2. Click “蒲瓜 · B 站弹幕转发”",
   "，打开「开发者模式」，点「加载已解压的扩展程序」。": ", turn on Developer mode and click Load unpacked.",
   "选择 browser-bridge 文件夹": "Select the browser-bridge folder",
   "在弹出的窗口里，回到第 1 步找到的": "In the dialog, return to the",
@@ -4618,11 +4507,11 @@ globalThis.caEnglish={
   "如果提示找不到清单文件，请核对路径": "If the manifest is missing, check",
   "。在文件资源管理器中打开它，应能看到": ". In File Explorer you should see",
   "。浏览器要选整个文件夹。": ". Select the entire folder in the browser.",
-  "看到「蒲瓜 · B 站弹幕转发」1.3.1 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。": "Check that 蒲瓜 · B 站弹幕转发 version 1.3.1 is on. Refresh open room tabs and keep the extension folder in place.",
+  "看到「蒲瓜 · B 站弹幕转发」1.3.2 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。": "Check that 蒲瓜 · B 站弹幕转发 version 1.3.2 is on. Refresh open room tabs and keep the extension folder in place.",
   "已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。": "Disable older versions before loading the new folder.",
   "已装好，去复制转发码": "Installed, get my code",
   "在本地版开启接收": "Enable reception on the desktop",
-  "保持「蒲瓜弹幕姬.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。": "Leave 蒲瓜弹幕姬.exe running. Under Live chat → Browser relay the room ID is optional. Click below and wait for copy confirmation.",
+  "保持「蒲瓜牌直播工具.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。": "Leave 蒲瓜牌直播工具.exe running. Under Live chat → Browser relay the room ID is optional. Click below and wait for copy confirmation.",
   "转发码": "Relay code",
   "复制转发码": "Copy relay code",
   "接收并复制转发码": "Start and copy code",
@@ -4751,14 +4640,14 @@ globalThis.caEnglish={
   "素材合计大于 150 MB，请直接备份项目 data 目录": "Over 150 MB of media. Back up the project data directory directly.",
   "配置文件过大": "Settings file too large",
   "无法解析 JSON 文件": "Invalid JSON file",
-  "请选择蒲瓜弹幕姬的配置文件": "Choose a Pugua Live settings file.",
+  "请选择蒲瓜牌直播工具的配置文件": "Choose a Pugua Live settings file.",
   "导入配置": "Import settings",
   "将切换到备份的布局、文案和素材。导入后可以撤销。": "Restore the layout, text and media from this backup. You can undo this.",
   "确认导入": "Import",
   "备份中的媒体文件不完整": "Incomplete media in backup",
   "素材校验未通过，配置未切换": "Media verification failed. Settings kept.",
-  "请选择由蒲瓜弹幕姬导出的独立 HTML 或场景 JSON。": "Choose a standalone HTML or scene JSON exported from Pugua Live.",
-  "请选择蒲瓜弹幕姬的场景文件。": "Choose a Pugua Live scene file.",
+  "请选择由蒲瓜牌直播工具导出的独立 HTML 或场景 JSON。": "Choose a standalone HTML or scene JSON exported from Pugua Live.",
+  "请选择蒲瓜牌直播工具的场景文件。": "Choose a Pugua Live scene file.",
   "未找到完整的场景配置。": "No complete scene found.",
   "无法读取素材": "Cannot read media",
   "独立 HTML 的素材超过 120 MB，请减少图片或视频": "Standalone HTML media exceeds 120 MB. Reduce images or video.",
@@ -9942,7 +9831,7 @@ function installTypeInspector(get,commit,getKind,report){
             box.querySelector('[data-field="v.rollColor"]').checked=false;
           }
         }
-        redraw=key.endsWith('.font')||key==='v.rollColor';
+        redraw=key.endsWith('.font')||key==='v.rollColor'||key==='card.picture';
       }
       commit(lookPatch(ctx),{render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'});
       if(redraw)box.innerHTML=typeContent(beginLook(get(),id,getKind()));
@@ -11051,12 +10940,12 @@ function standaloneKeys(root){
   function paint(){
     const tr=(cn,eng)=>en?eng:cn;
     document.documentElement.lang=tr('zh-CN','en');
-    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回弹幕姬','Back to editor');
+    document.querySelector('.key-home').innerHTML=svg('back')+tr('返回直播工具','Back to editor');
     document.querySelector('.key-lang').textContent=tr('EN','中文');
     document.querySelector('.key-print').innerHTML=svg('print')+tr('打印','Print');
-    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜弹幕姬','Pugua Live');
+    document.querySelector('.key-brand').innerHTML=svg('keyboard')+tr('蒲瓜牌直播工具','Pugua Live');
     document.querySelector('h1').textContent=tr('快捷键与手势','Shortcuts & gestures');
-    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜弹幕姬','Pugua Live');
+    document.title=document.querySelector('h1').textContent+' · '+tr('蒲瓜牌直播工具','Pugua Live');
     mount(root,en,true);
   }
   document.querySelector('.key-lang').onclick=()=>{en=!en;paint()};
@@ -12035,7 +11924,7 @@ function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
      ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
-     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜弹幕姬</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
+     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜牌直播工具</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
    </div>
    <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
    <div class="mast-actions">
@@ -12598,14 +12487,14 @@ async function backup(c,name=''){
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   const suffix=name?name.replace(/[\\/:*?"<>|]/g,'-'):new Date().toISOString().slice(0,10);
-  a.download='蒲瓜弹幕姬-'+suffix+'.json';a.href=url;a.click();
+  a.download='蒲瓜牌直播工具-'+suffix+'.json';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function restore(file,api,confirmAction,setConfig){
   if(file.size>210*1024*1024)throw Error('配置文件过大');
   let data;
   try{data=JSON.parse(await file.text())}catch{throw Error('无法解析 JSON 文件')}
-  if(data.app!=='HoshiLive'||data.version!==1||!data.config)throw Error('请选择蒲瓜弹幕姬的配置文件');
+  if(data.app!=='HoshiLive'||data.version!==1||!data.config)throw Error('请选择蒲瓜牌直播工具的配置文件');
   const next=openStudio(data.config);
   confirmAction('导入配置','将切换到备份的布局、文案和素材。导入后可以撤销。','确认导入',async()=>{
     await restoreMedia(next,data.media,api);
@@ -12636,10 +12525,10 @@ function parseSceneFile(text){
       const config=part('exportedScene.set(normalize(','),false);');
       const files=part('globalThis.__hoshiFiles=',';\nconst exportedScene=');
       data={config,media:Object.fromEntries(Object.entries(files).filter(([k])=>k.startsWith('/media/')).map(([k,v])=>[k.slice(7),v]))};
-    }catch{throw Error('请选择由蒲瓜弹幕姬导出的独立 HTML 或场景 JSON。')}
+    }catch{throw Error('请选择由蒲瓜牌直播工具导出的独立 HTML 或场景 JSON。')}
   }else{
     try{data=JSON.parse(text)}catch{throw Error('无法解析 JSON 文件')}
-    if(!['PuguaScene','HoshiLive'].includes(data?.app)||data.version!==1)throw Error('请选择蒲瓜弹幕姬的场景文件。');
+    if(!['PuguaScene','HoshiLive'].includes(data?.app)||data.version!==1)throw Error('请选择蒲瓜牌直播工具的场景文件。');
   }
   if(!data.config||typeof data.config!=='object'||!Object.hasOwn(data.config,'scene')||!Object.hasOwn(data.config,'canvas'))
     throw Error('未找到完整的场景配置。');
@@ -12724,7 +12613,7 @@ const exportedScene=new Stage(document.getElementById('overlay'));
 exportedScene.set(normalize(${safe(cfg)}),false);
 <\/script></body></html>`;
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  a.download='蒲瓜弹幕姬-'+cfg.scene+'-'+w+'x'+h+'.html';a.href=url;a.click();
+  a.download='蒲瓜牌直播工具-'+cfg.scene+'-'+w+'x'+h+'.html';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
@@ -12761,7 +12650,7 @@ function zipParts(files,base=null){
     parts.push(base.subarray(0,offset));dir.push(base.subarray(offset,end));
   }
   for(const {path,bytes,compressed} of files){
-    const nativeName=path==='PuguaLive/蒲瓜弹幕姬.exe'||path==='PuguaLive/使用说明.txt';
+    const nativeName=path==='PuguaLive/蒲瓜牌直播工具.exe'||path==='PuguaLive/使用说明.txt';
     if(!nativeName&&(!/^[a-z0-9._/-]+$/i.test(path)||path.startsWith('/')||path.includes('..')))throw Error('压缩包路径无效');
     const name=encoder.encode(path),payload=compressed||bytes;
     const common=[[4,20],[6,2048],[8,compressed?8:0],[12,33],[14,crc(bytes),4],[18,payload.length,4],[22,bytes.length,4],[26,name.length]];
@@ -13827,7 +13716,7 @@ function popDraft(parts=null){
   if(!win)throw Error('请允许弹窗，或使用全屏预览。');
   win.opener=null;
   const doc=win.document;
-  doc.title='蒲瓜弹幕姬 · 无示例预览';
+  doc.title='蒲瓜牌直播工具 · 无示例预览';
   doc.documentElement.lang='zh-CN';
   const css=document.getElementById('stageStyle');
   doc.head.append(css.cloneNode(true));
@@ -14383,7 +14272,7 @@ function onEvent(k,v){
 }
 async function pair(){
   onlineStream?.close();$('#studio').hidden=true;$('#boot').hidden=false;
-  html('#boot',`<img src="./art/pugua.png" width="55" alt=""><h1>连接蒲瓜弹幕姬</h1>
+  html('#boot',`<img src="./art/pugua.png" width="55" alt=""><h1>连接蒲瓜牌直播工具</h1>
     <p>在主机上打开「OBS/B站直播姬 接入指南」查看局域网配对码。自建站点请使用管理密码。</p>
     <form id="pairForm"><input aria-label="配对码或管理密码" name="pin" type="password" placeholder="配对码或管理密码" required autocomplete="current-password"><button class="btn primary full" type="submit">进入控制台</button></form><a class="gate-home" href="https://cal.pugua.net/">← 返回首页</a>`);
   $('#pairForm').onsubmit=async e=>{
@@ -14521,7 +14410,7 @@ function showBundleProgress(){
 function consoleOptions(){
   if(!conn?.portable)return '';
   return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
-      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
+      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出直播工具并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['foreground','隐藏背景','eyeOff',['foreground']],
@@ -14643,7 +14532,7 @@ function browserGuide(upgrade=false){
       <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上所有场景、预设和素材，下载后请自己保管</label>
       ${btn('bundle','download','下载本地版','primary full')}
       <p class="note">Windows x64 免安装，约 41 MB，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
-    ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
+    ${guideStep(2,'解压，双击「蒲瓜牌直播工具.exe」',`
       <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
       <p>启动后会自动用系统默认浏览器打开本地控制台。使用音频频谱或弹幕朗读时，请保持控制台打开。</p>
       <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
@@ -14654,9 +14543,9 @@ function browserGuide(upgrade=false){
     <details class="guide-extra"><summary>怎么接收弹幕？转发扩展在哪个文件夹？</summary>
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
       <p>想同时保留礼物等互动和网页可见的昵称，在「房间号」页连接直播间，点「开启补收并复制转发码」。单独使用「网页转发」只同步所选网页聊天区的弹幕。</p>
-      <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜弹幕姬.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
+      <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜牌直播工具.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
-      <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
+      <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出直播工具并停止服务」。</p></details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
       <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原始素材，请妥善保管。</p>
       ${btn('export','download','导出配置与素材','linklike')}</details>
@@ -14673,7 +14562,7 @@ async function guide(){
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
       ${btn('outputs','layers','只需要弹幕、提醒或歌词？选择分离输出','linklike')}
-      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
+      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让直播工具留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
@@ -14717,10 +14606,10 @@ function relayDialog(start=false,forRoom=''){
   const install=`
     ${guideStep(1,'找到解压后的本地版',`
       <p>在「下载」里找到 <b>PuguaLive.zip</b> 或 <b>PuguaLive-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
-      <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜弹幕姬.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
+      <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜牌直播工具.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
       <div class="relay-tree" aria-label="解压后的 PuguaLive 文件夹，打开 app 后选择 browser-bridge">
         <div class="folder">PuguaLive</div>
-        <div class="child program">蒲瓜弹幕姬.exe</div>
+        <div class="child program">蒲瓜牌直播工具.exe</div>
         <div class="child folder">app</div>
         <div class="child folder selected">browser-bridge <strong>选这个文件夹</strong></div>
       </div>`)}
@@ -14730,24 +14619,29 @@ function relayDialog(start=false,forRoom=''){
         <div><b>Edge</b><code>edge://extensions/</code>${btn('copyEdge','copy','复制地址','linklike','复制 Edge 扩展管理地址')}</div>
         <div><b>Chrome</b><code>chrome://extensions/</code>${btn('copyChrome','copy','复制地址','linklike','复制 Chrome 扩展管理地址')}</div>
       </div>
-      <p>用 <b>Edge</b>，打开「开发人员模式」，点「加载解压缩的扩展」。<br>用 <b>Chrome</b>，打开「开发者模式」，点「加载已解压的扩展程序」。</p>`)}
+      <p>用 <b>Edge</b>，打开「开发人员模式」，点「加载解压缩的扩展」。<br>用 <b>Chrome</b>，打开「开发者模式」，点「加载已解压的扩展程序」。</p>
+      <figure class="relay-shot single"><img src="${mediaURL('/art/relay-devmode.png')}" alt="Edge 扩展管理页左下角的开发人员模式开关已开启" loading="lazy"><figcaption>Edge 示例：打开左下角的「开发人员模式」开关</figcaption></figure>`)}
     ${guideStep(3,'选择 browser-bridge 文件夹',`
       <p>在弹出的窗口里，回到第 1 步找到的 <b>PuguaLive</b> 文件夹。双击 <b>app</b>，单击选中 <b>browser-bridge</b>，点右下角「选择文件夹」。</p>
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
-      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.1 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
+      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.2 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
     ${forRoom===null?btn('returnRoom','','已装好，返回房间号','primary full'):btn('relayStart','','已装好，去复制转发码','primary full')}`;
   if(forRoom===null)return dialog('安装网页补收扩展',install,'wide start-guide relay-guide');
   const forward=`
     ${guideStep(1,'在本地版开启接收',`
       ${forRoom?`<p>保留当前连接，只补收同一房间的弹幕。请用浏览器打开房间 <b>${esc(forRoom)}</b>，确认聊天区有新消息。想显示全名，可先在网页上登录 B 站。</p>`:
-        '<p>保持「蒲瓜弹幕姬.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>'}
+        '<p>保持「蒲瓜牌直播工具.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>'}
       <div class="inline-form url-box"><input readonly type="password" autocomplete="off" aria-label="转发码" value="${esc(conn.port+':'+conn.relay)}">${btn('relayCopy','copy',forRoom?'开启补收并复制转发码':bili.mode==='relay'?'复制转发码':'接收并复制转发码','primary')}</div>
       <p id="relayCopied" role="status" hidden></p>
       <p class="note">转发码只粘贴到下方的蒲瓜扩展。不要发到直播间，也不要给其他人。</p>`)}
     ${guideStep(2,'在直播间打开蒲瓜扩展',`
       <p>在安装扩展的浏览器里打开 B 站直播间，确认右侧聊天列表能看到弹幕。点地址栏旁的拼图图标，在扩展列表中点「蒲瓜 · B 站弹幕转发」。</p>
-      <p>如果你在控制台标签页里打开了扩展，点「选择直播间」，按提示允许访问 B 站直播页，再从列表选中正确的房间号。</p>`)}
+      <p>如果你在控制台标签页里打开了扩展，点「选择直播间」，按提示允许访问 B 站直播页，再从列表选中正确的房间号。</p>
+      <div class="relay-shots">
+        <figure class="relay-shot"><img src="${mediaURL('/art/relay-puzzle.png')}" alt="点击 Edge 地址栏旁的拼图形状扩展图标" loading="lazy"><figcaption>1. 点地址栏旁的拼图图标</figcaption></figure>
+        <figure class="relay-shot"><img src="${mediaURL('/art/relay-menu.png')}" alt="在扩展列表中点击蒲瓜 · B 站弹幕转发" loading="lazy"><figcaption>2. 点「蒲瓜 · B 站弹幕转发」</figcaption></figure>
+      </div>`)}
     ${guideStep(3,'粘贴转发码，检查直播画面',`
       <p>点扩展里的「本机转发码」输入框，按 <kbd>Ctrl + V</kbd>。第一次试用可以勾选「同时转发当前列表里最近的 10 条弹幕」，再点「转发此房间」。</p>
       <p class="relay-done">在直播间看到一条新消息后，回到本地版。确认「新弹幕」计数增加，预览中的「直播弹幕」显示同一条消息。</p>
@@ -15441,7 +15335,7 @@ return {};
 </head>
 <body>
 <div class="ambient" aria-hidden="true"></div>
-<div id="boot" class="gate glass"><img src="./art/pugua.png" alt="" width="52"><h1>蒲瓜弹幕姬</h1><p id="bootStatus">正在打开本机草稿…</p><a class="gate-home" href="../index.html">← 返回首页</a></div>
+<div id="boot" class="gate glass"><img src="./art/pugua.png" alt="" width="52"><h1>蒲瓜牌直播工具</h1><p id="bootStatus">正在打开本机草稿…</p><a class="gate-home" href="../index.html">← 返回首页</a></div>
 <div id="studio" hidden></div>
 <footer class="studio-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra<button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5"/></svg>更新公告</button></footer>
 <div class="ca-legal">
@@ -15495,7 +15389,7 @@ return {};
 <p><a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener noreferrer">项目主页<span aria-hidden="true">↗</span></a></p></div></details>
 <details class="ca-package"><summary><strong>Noto Sans SC</strong><span>SIL OFL 1.1</span></summary><div><p>工具箱的 Pugua Sans 为 Noto Sans SC 的子集，字体文件为 pugua-sans.woff2。文件标明 © 2014–2021 Adobe，保留字体名称为 Source。</p>
 <p><a href="https://github.com/notofonts/noto-cjk" target="_blank" rel="noopener noreferrer">字体项目<span aria-hidden="true">↗</span></a> · <a href="https://openfontlicense.org/open-font-license-official-text/" target="_blank" rel="noopener noreferrer">许可原文<span aria-hidden="true">↗</span></a></p></div></details></section>
-<section class="ca-group"><h3>直播与外部服务</h3><details class="ca-package"><summary><strong>Node.js</strong><span>MIT 及随附许可</span></summary><div><p>蒲瓜弹幕姬 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。</p>
+<section class="ca-group"><h3>直播与外部服务</h3><details class="ca-package"><summary><strong>Node.js</strong><span>MIT 及随附许可</span></summary><div><p>蒲瓜牌直播工具 Windows 本地版内含 Node.js 24.24.0。运行环境及其依赖的完整随附声明位于压缩包内的 PuguaLive/app/runtime/Node-LICENSE.txt。</p>
 <p><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js<span aria-hidden="true">↗</span></a></p></div></details>
 <details class="ca-package"><summary><strong>外部服务与链接</strong><span>各自的使用条款</span></summary><div><p>访问计数、YSM 工具箱外链、直播平台及音乐服务由各自提供方运营。链接和服务接入不代表获得对方的品牌、音乐、歌词、封面或其他内容的授权。</p></div></details></section></div>
   <div class="ca-actions">
@@ -15505,20 +15399,7 @@ return {};
 </div>
   </dialog>
 </div>
-<dialog id="ca-updates" aria-labelledby="ca-news-title">
-  <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 60 条</span>
-    <button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-  </div>
-  <div class="ca-find">
-    <label><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="ca-news-query" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label>
-    <div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div>
-  </div></div>
-  <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol><li data-release-id="3.27.4" aria-current="true"><b>V3.27.4</b><span>当前版本</span><time>2026-12-21</time><h3 data-en="Chat avatars and badges">弹幕头像与头衔</h3><p data-en="Fixed stray emote labels on badges. Host messages can use the room avatar. Missing avatars are hidden by default. Pair Room ID with the browser supplement and extension 1.3.1.">修复头衔误标为表情，补全主播头像，缺图默认不占位。推荐房间号搭配网页补收，转发扩展更新至 1.3.1。<li data-release-id="3.27.3"><b>V3.27.3</b><time>2026-12-21</time><h3 data-en="LiveHime backgrounds and chat">直播姬背景与弹幕</h3><p data-en="Fix transparent backgrounds in LiveHime. Customize per-layer avatars, badges and chat headers. Follow the Room ID guide to catch missed chat with the browser supplement.">修复直播姬背景透明。组件可独立设置头像、头衔和列表标题，房间号页新增网页补收指引。<li data-release-id="3.27.2"><b>V3.27.2</b><time>2026-12-21</time><h3 data-en="More reliable chat and room emotes">减少弹幕漏收，显示直播间表情</h3><p data-en="Fixed losses during bursts of messages. Room ID checks recent chat and can fill gaps from the same room’s browser tab while keeping real-time events.">修复短时间大量弹幕挤掉前面消息的问题。房间号模式会尝试用近期记录补收，还可开启「网页补收」，保留原连接和互动。<p data-en="Chat lists, cards and rolling messages show room emotes or a labeled fallback. Full names appear when available from the source. Hidden names stay hidden.">弹幕列表、弹幕卡片、全屏弹幕支持直播间表情图。图片不可用时标明表情名称。完整昵称需要来源提供，网页隐藏的名字无法还原。<p data-en="Live chat now explains each source’s benefits and limits. For browser relay or supplement, disable the old extension, load app/browser-bridge (1.3.0) from the new package and refresh the room.">「弹幕连接」新增各来源的优势与局限。使用网页转发或补收时，请停用旧扩展，加载新版解压目录里的 app/browser-bridge（1.3.0）并刷新直播间。<li data-release-id="3.27.1"><b>V3.27.1</b><time>2026-12-21</time><h3 data-en="Simpler layout presets in Pugua Live">精简弹幕姬布局预设</h3><p data-en="Gaming, Singing and Chatting remain available. Saved scenes retain their layout.">保留游戏、唱歌和聊天三套预设。旧场景仍按原布局打开。<li data-release-id="3.27"><b>V3.27</b><time>2026-12-21</time><h3 data-en="Pugua Live sync, upload and drag fixes">修复弹幕姬同步、图片上传和重叠拖动</h3><p data-en="The local app recreates missing data folders and reports disk space or permission problems.">本地版保存目录缺失时会自动重建。磁盘空间或权限不足时会提示具体原因。<p data-en="Drag full-screen chat between messages without moving the transparent canvas. Add it from the library when needed in Gaming.">拖动全屏弹幕的空白处也能单独移动它。游戏预设移除全屏弹幕，仍可从组件库添加。<p data-en="Frosted layers share a soft shadow across Gaming, Singing and Chatting. Saved scenes stay unchanged.">游戏、唱歌、聊天预设统一毛玻璃组件的投影。已保存的场景保持原样。<li data-release-id="3.26"><b>V3.26</b><time>2026-12-21</time><h3 data-en="Image backgrounds and text glow in Pugua Live">弹幕姬新增透明卡片底板与文字外发光</h3><p data-en="Align transparent art with the text on chat cards and alerts. Pin, cycle or shuffle your own images or four free designs.">互动提醒和弹幕卡片可对着文字裁剪透明图片。内置四款免费底板，可固定、循环或随机使用。<p data-en="Updated Gaming and Singing, added Chatting. Switch between up to 24 custom scenes, create another or back up all scenes.">游戏、唱歌预设更新，新增聊天。可新建 24 个自定义场景，点名称切换，支持全部备份。<p data-en="Combine text glow and shadow. Typography now includes outline, bold, italics and three line styles.">文字外发光可与投影叠加。描边移到文字排版，新增粗体、斜体和三种划线。<p data-en="One transparent canvas per scene with shared ratio, border and corner settings. Clock and Timer are separate. Hide the backdrop in split output. Click the Windows tray icon once to open the studio.">每个场景一块透明画布，比例、边框和圆角同步。时钟与计时器拆分，分离输出可隐藏背景。单击托盘图标打开控制台。<p data-en="Now Playing is now Song card. Frosted Rectangle is now Rectangle. Edit galleries per layer and find global settings at the top.">「正在播放」更名「歌曲卡片」，「毛玻璃矩形」更名「矩形」。全局设置置顶，图集在组件中调整。<li data-release-id="3.25"><b>V3.25</b><time>2026-12-21</time><h3 data-en="Show just the current song title">弹幕姬可以单独显示歌名</h3><p data-en="Add Current song title from the Music section of the library. It follows track changes even with the player and lyrics hidden. Scroll, shrink or truncate long titles, or send just the title to a separate browser source.">在「组件库 → 音乐」添加「当前播放的歌名」。关闭播放器卡片和歌词也能跟随切歌。长歌名可滚动、缩小或省略，分离输出可只选歌名。<p data-en="Manual timing checks the artist and duration for songs with the same name. If the song changes during an edit, your lyrics cannot overwrite the new track. Records that follow playback stop spinning at the end.">手动切换同名歌曲时会核对歌手和时长。编辑歌词时切歌，旧歌词不会覆盖新歌。歌曲播完，跟随播放的唱片会停转。<p data-en="Chat and chat cards keep independent timeouts. Copying or saving a group preserves links between its chat cards and alerts. Full-screen chat copies now respect their display area.">弹幕列表和弹幕卡片各自计时。成组复制或保存组合时，弹幕卡片会记住同组的互动提醒。修复全屏弹幕副本的范围设置。<p data-en="Fixed video and GIF fit modes, spectrum glow intensity, combined border blur and glow, and player font sizes in narrow layouts.">修复视频和 GIF 的填充方式、频谱发光强度、边框模糊与发光叠加，以及窄画面里的播放器字号。<li data-release-id="3.24"><b>V3.24</b><time>2026-12-21</time><h3 data-en="Position empty chat cards and alerts before a stream">弹幕姬开播前可用空卡片定位</h3><p data-en="Turn off Demo to see a preview-only card for each empty alert or chat card layer. Press and hold to drag it.">关闭「示例画面」后，没有消息的「互动提醒」和「弹幕卡片」会各显示一张「仅预览」空卡片。长按即可拖动。<p data-en="The placeholder hides when a message arrives and returns when the last card disappears. It stays out of live output, individual browser sources and exported HTML.">收到消息后，空卡片自动隐藏。清屏或最后一条消息消失后再出现。正式画面、分离输出和导出的 HTML 都不会显示空卡片。<li data-release-id="3.23"><b>V3.23</b><time>2026-12-21</time><h3 data-en="Separate typography and layer effects">弹幕姬分开文字排版和图层效果</h3><p data-en="Edit font, size, spacing and alignment in Layer settings. Open Text &amp; layer effects to preview panels, strokes, Gaussian blur and shadows. Undo the applied effects in one step.">选中组件后，直接调字体、字号、间距和对齐。点蓝色「文字与图层效果」预览底板、描边、高斯模糊和投影，应用后可一次撤销。<p data-en="Clocks stay transparent by default when resized, moved or copied. Edit gradients and glow under Digit effects.">时钟默认透明，放大、移动或复制时不会自动加底。渐变和发光在「数字效果」中调整。<p data-en="Customize typography and effects for each alert type. Full-screen chat speed presets keep your text size.">互动提醒可按类型分别设置排版和效果。全屏弹幕的速度预设会保留字号。<li data-release-id="3.22"><b>V3.22</b><time>2026-12-21</time><h3 data-en="Shortcut guide, Free transform and clock effects">弹幕姬新增快捷键速查、自由变换和时钟文字效果</h3><p data-en="Click Shortcuts below the preview or press ? to search by action or key. Open the printable page for Windows and macOS layouts in Chinese and English.">在预览下方点「快捷键」或按 ?，按名称或组合键搜索操作。独立页面支持中英文、Windows 与 macOS 键位和打印。<p data-en="Select a layer and press T to adjust its anchor, position, scale or rotation. Enter applies and Esc cancels. Game windows keep their aspect ratio.">选中组件后按 T 进入自由变换，选择参考点，调整位置、缩放或角度。按 Enter 应用，Esc 取消。游戏画面继续等比缩放。<p data-en="Alt-drag to duplicate selected layers. Hold Shift while moving to suspend snapping. Press R for rulers, drag out a guide and press G to toggle guides.">按住 Alt 拖动可以复制单层或多选图层。临时暂停吸附改用 Shift。按 R 打开标尺，拖出参考线，按 G 显示或隐藏。<p data-en="H opens the last 60 edits. Ctrl + Alt + C copies a style and Ctrl + Alt + V applies it to the selected layers.">按 H 查看最近 60 步历史记录。按 Ctrl + Alt + C 复制样式，按 Ctrl + Alt + V 粘贴到所选图层。<p data-en="Clock &amp; timer now offers gradients, glow, blinking colons and a text shadow shortcut. Try Glacier, Sunset or Neon.">「时钟与计时器」增加渐变、外发光、冒号闪烁和文字投影入口。可以直接试用冰川、晚霞和霓虹三种效果。<li data-release-id="3.21"><b>V3.21</b><time>2026-12-20</time><h3 data-en="Custom scenes, chat cards and shadow controls">自定义场景、弹幕卡片与图层投影</h3><p data-en="Gaming and Singing are built-in presets. Save, rename, import, export and switch custom scenes. Earlier layouts are kept.">内置游戏直播、唱歌直播两套预设。可以另存、重命名、导入、导出和切换多个自定义场景，保留已有布局。<p data-en="Demo mode includes sample alerts. Chat cards can mix chat and interactions or borrow an alert layer’s design.">示例画面加入互动提醒。新增「弹幕卡片」，可混排普通弹幕和互动消息，也可跟随指定互动提醒的外观。<p data-en="Now playing can spin album art. The clock icon can be hidden. Adjust text and layer shadows by angle, distance, spread, size, opacity and color.">正在播放可将专辑封面显示为旋转唱片，时钟图标可以隐藏。文字和组件投影可调光源角度、距离、扩展、大小、不透明度和颜色。<p data-en="Use Global settings to style selected layers at once. Undo and redo from the preview. Moving a component keeps its inspector in view.">组件列表下方新增「全局设置」，勾选图层后可批量改外观。布局预览右上角可撤销和重做，拖动组件时管理区跟随选中项。<p data-en="Switch the Toolbox and Pugua Live between English and Chinese. Desktop users can open the Toolbox from the footer.">工具箱和蒲瓜弹幕姬可切换中英文。本地版页脚可直接进入 Conium Acid 的工具箱。<li data-release-id="3.20"><b>V3.20</b><time>2026-12-20</time><h3 data-en="Video, GIFs, audio visuals and group presets">蒲瓜弹幕姬新增视频、GIF、音乐可视化和组合预设</h3><p data-en="Find 23 components in Edit scene → Layers. Search, favorite, rename, align and group them. Save groups for other scenes.">在「场景编辑 → 组件」打开组件库，可选 23 种组件。支持分类搜索、星标收藏、图层改名、多选对齐、编组移动和跨场景组合预设。<p data-en="Added video, animated GIFs, decorative frames and Pomodoro timers with playback, lighting and focus controls.">新增视频、GIF 动图、装饰边框和番茄钟。可控制播放、设置流光效果、安排专注与休息。<p data-en="Vinyl and audio spectrum support the current track, a microphone or shared audio. Keep the studio open for audio spectrum.">新增旋转唱片和音频频谱，可选择麦克风或共享声音。使用音频频谱时请保持控制台打开。<p data-en="Rank chat and gift totals separately. The new layers work in separate outputs.">互动排行榜可分别统计本场弹幕条数和礼物件数。排行榜与新组件都支持独立输出。<p data-en="Desktop release notes are searchable offline in the footer.">本地版控制台页脚新增更新公告和版本号，可离线搜索历史版本。<li data-release-id="3.19"><b>V3.19</b><time>2026-12-20</time><h3 data-en="Layer library, alignment and chat speech">蒲瓜弹幕姬新增组件库、图层对齐与弹幕朗读</h3><p data-en="Add multiple copies of all 16 layer types. Hide, lock, duplicate and reorder each layer. Select numbered copies for separate outputs.">在「场景编辑 → 组件」可重复添加全部 16 类组件。每一层都能独立隐藏、锁定、复制和调整顺序，分离输出可按编号选择。<p data-en="Align to the canvas or other layers with snapping, smart arrangement and style presets. Existing positions are kept.">新增画布与图层对齐、吸附辅助线、智能排列和同类组件共用的外观预设。默认布局让歌词与互动提醒错开，保留已手动摆放的位置。<p data-en="Full-screen chat, the chat list and alerts have separate controls. Live chat includes local speech, voice tests, templates and filtering.">滚动弹幕改名为「全屏弹幕」，与「弹幕列表」「互动提醒」独立设置。到「弹幕连接 → 弹幕朗读」可用本地语音朗读新消息，支持试听、消息模板和防刷屏。<p data-en="Desktop update checks recognize patch releases.">本地版的更新检查可识别后续修订版本。<li data-release-id="3.18"><b>V3.18</b><time>2026-12-20</time><h3 data-en="Simpler component settings">收口组件专属设置与重复外观入口</h3><p data-en="Moved chat size, stroke, opacity and blur settings to their components in Edit scene → Layers.">将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。<p data-en="Clock mode, cover art, lyrics, idle text and avatar source now live with their layers.">将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。<p data-en="Style settings list layers that override global values and offer a single reset. Removed duplicate controls.">在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。<li data-release-id="3.17"><b>V3.17</b><time>2026-12-20</time><h3 data-en="One place for chat size">移除弹幕显示设置中的重复字号项</h3><p data-en="Adjust text size and typography for live chat in the layer inspector.">移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。<li data-release-id="3.16"><b>V3.16</b><time>2026-12-20</time><h3 data-en="Typography and panel design">组件管理支持字体、排版与底板深度自定义</h3><p data-en="Set fonts, including local typefaces, weights, sizes and spacing for chat, titles, clocks, songs, lyrics and other labels.">直播弹幕、主播名牌、时钟与计时器、直播标题、正在播放、直播状态、滚动歌词等组件可在「组件」中调整字号、字体（含本地字体）、字重、行间距、字间距、消息/句间距、颜色、文字描边与阴影。<p data-en="Panel presets and controls cover fill, opacity, corners, borders and shadows per layer.">新增「底板外观」面板与一键预设（跟随主题、冰蓝玻璃、午夜、素白、无底板），支持按组件单独设置底板颜色、不透明度、圆角、边框与阴影，各场景独立保存。<p data-en="Custom text and countdowns also support spacing, fonts and optional panels.">自定义文字和倒计时图层同步支持字体、行间距、字间距与可选底板外观。<li data-release-id="3.15"><b>V3.15</b><time>2026-12-20</time><h3 data-en="Scrolling lyrics">新增滚动歌词组件</h3><p data-en="Added scrolling lyrics with a larger current line, bilingual timestamps and instrumental breaks.">蒲瓜弹幕姬「场景编辑 → 组件」新增「滚动歌词」组件，当前歌词高亮放大并逐行波浪上滚，支持双语同时间戳歌词与间奏律动。<p data-en="Use transparency or a colored panel. Customize blur, corners, highlight, alignment, size and text shadow. Separate output is supported.">默认无底透明显示，可在组件管理中开启颜色底、调节底色不透明度、圆角、背景/内容高斯模糊、高亮色、字号、对齐方式和文字阴影，并支持独立分离输出。<li data-release-id="3.14"><b>V3.14</b><time>2026-12-20</time><h3 data-en="Click to edit">单击组件直接编辑并定位右侧管理区</h3><p data-en="Select a preview component to edit immediately.">在蒲瓜弹幕姬预览画布中单击任意组件即可进入编辑模式，不再需要先点「编辑布局」或长按。<p data-en="The inspector opens the selected component in the Layers tab.">选中组件后，右侧面板会自动切换到「场景设置 → 组件」并滚动到对应组件的设置项。<li data-release-id="3.13"><b>V3.13</b><time>2026-12-20</time><h3 data-en="Moving chat, alerts and separate scenes">滚动弹幕、互动提醒与独立场景</h3><p data-en="Added scrolling chat and interaction alerts with speed, density, safe areas and previews for gifts, memberships, Super Chats and follows.">「弹幕连接」新增滚动弹幕和互动提醒。可调整弹幕速度、密度和留空区域，分别试播礼物、上舰、醒目留言和关注。两项默认关闭。<p data-en="Move and resize both independently. Customize blur and set each alert type’s fill, text, avatar and progress bar.">滚动弹幕和互动提醒可以独立添加、移动和缩放。每个组件可分别调节高斯模糊，四类提醒的底色、文字、头像和进度条也能单独设计。<p data-en="Desktop users can export separate sources for chat, alerts, music, lyrics and timers. The original link still provides the full scene.">本地版点「复制链接」旁的箭头，可以单独输出弹幕、互动提醒、音乐与歌词、时钟与倒计时，也能组合多个图层。原链接继续显示完整画面。<p data-en="Gaming, chat, break and end scenes save layouts separately and can copy from each other. Upgrades preserve older layouts.">游戏、杂谈、离开和结束分别保存布局，可在「场景编辑 → 布局」复制其他场景。更新本地版后，旧布局会保留。<li data-release-id="3.12"><b>V3.12</b><time>2026-12-19</time><h3 data-en="Live messages, avatars and update history">实时弹幕、观众头像与更新公告</h3><p data-en="Room ID uses Bilibili’s guest connection and checks offline rooms every minute. Avatar, moderator, membership and medal details are optional.">房间号模式改用 B 站提供的访客实时连接，未开播时每分钟检查一次。可选择显示头像、房管与大航海头衔、粉丝牌和等级。<p data-en="The relay guide illustrates browser setup and how to select app/browser-bridge from the newly extracted version.">网页转发教程新增文件夹示意图和浏览器分步说明。更新扩展时，请加载新版解压目录中的 app/browser-bridge 文件夹。<p data-en="Search the footer’s release history by version or feature.">从页脚打开「更新公告」，按版本或功能查找历次变化。<li data-release-id="3.11"><b>V3.11</b><time>2026-12-19</time><h3 data-en="Short and long room IDs">直播间长短号自动匹配</h3><p data-en="Recognize verified short and long Bilibili room IDs and locate chat after a redirect.">房间号模式能识别 B 站确认过的长号和短号。直播间网址自动跳转时，仍可继续查找聊天区。<li data-release-id="3.10"><b>V3.10</b><time>2026-12-19</time><h3 data-en="Chat reception and relay across tabs">弹幕接收与跨标签页转发</h3><p data-en="Prefer live chat, with a separate browser as fallback. Count new and historical messages separately.">房间号模式优先接收实时弹幕，连接受限时可通过独立浏览器读取公开聊天区。新弹幕和历史记录分开计数。<p data-en="The extension can select another tab and read embedded chat. YSM Tools has a blue cube icon.">转发扩展可以从其他标签页选择直播间，也能识别内嵌聊天列表。YSM 工具箱换用蓝色立方体图标。<li data-release-id="3.9"><b>V3.9</b><time>2026-12-18</time><h3 data-en="Clearer glass and quicker theme changes">背景更清晰，深浅色一键切换</h3><p data-en="Reduced blur. Use the sun or moon in the header to switch light and dark modes.">减轻玻璃面板的背景模糊。点顶栏的太阳或月亮图标即可切换浅色和深色。<li data-release-id="3.8"><b>V3.8</b><time>2026-12-18</time><h3 data-en="ICE background and dark mode">ICE 动态背景与深色模式</h3><p data-en="Choose light or dark, use a custom background and switch between square and rounded corners.">保留冰蓝浅色，加入深色模式。可以换上自己的背景图片，也可以在圆角和直角之间切换。<p data-en="Updated the default home order and added license and third-party notices.">调整首页工具的默认排序。页脚新增使用许可和第三方开源声明。<li data-release-id="3.7"><b>V3.7</b><time>2026-12-17</time><h3 data-en="Move game capture">游戏画面也能拖动</h3><p data-en="Move and scale the game layer proportionally. Restore sidebar and clean-feed layouts with presets.">把游戏画面加入弹幕姬的图层列表，支持移动和等比缩放。选择预设可以恢复右侧栏、左侧栏或纯画面的默认布局。<li data-release-id="3.6"><b>V3.6</b><time>2026-12-17</time><h3 data-en="Simpler desktop studio">精简本地控制台</h3><p data-en="Removed the upper-left Home button from desktop. The web editor keeps it.">移除蒲瓜弹幕姬本地版左上角的返回首页按钮。网页编辑器保留返回工具箱的入口。<li data-release-id="3.5"><b>V3.5</b><time>2026-12-17</time><h3 data-en="YSM Tools">YSM 工具箱入口</h3><p data-en="Open Asu’s YSM Tools from Home or All tools. Pugua Live desktop opens the default browser.">从首页或「全部工具」前往 Asu 的 YSM 工具箱。蒲瓜弹幕姬本地版统一使用系统默认浏览器打开控制台。<li data-release-id="3.4"><b>V3.4</b><time>2026-12-17</time><h3 data-en="Portable app and track changes">弹幕姬免安装启动与自动切歌</h3><p data-en="The desktop bundle now includes its runtime. It originally offered a window or browser. V3.5 made browser mode standard.">本地版内置运行环境，解压后可直接启动。当时可选独立窗口或浏览器，V3.5 起统一用浏览器。<p data-en="Track changes refresh cover art and lyrics automatically.">开始歌曲识别后，切歌会自动重新匹配歌词和封面。<li data-release-id="3.3"><b>V3.3</b><time>2026-12-16</time><h3 data-en="Download progress and retries">本地版下载进度与重试</h3><p data-en="Added progress, retries and file checks to desktop downloads. Added tab icons across the Toolbox.">下载弹幕姬时显示进度，失败的分段可以重试，下载完成后校验文件。补齐工具箱各页面的浏览器标签图标。<li data-release-id="3.2"><b>V3.2</b><time>2026-12-16</time><h3 data-en="Pugua Live joins the Toolbox">蒲瓜弹幕姬加入工具箱</h3><p data-en="Arrange scenes and layers on the web. Add countdowns, text, transparent images and frosted panels.">网页上可以编排直播场景、调整图层顺序，添加倒计时、文字、透明图片和毛玻璃矩形。<p data-en="Use desktop for live chat, synchronized lyrics and OBS or Bilibili Live sources.">下载本地版后可接收直播弹幕、同步歌词，并将画面接入 OBS 或 B 站直播姬。<li data-release-id="3.1"><b>V3.1</b><time>2026-12-16</time><h3 data-en="Equations, sequences and plane geometry">解方程、数列与平面几何</h3><p data-en="Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.">解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。<p data-en="Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math.">更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。<li data-release-id="3.0"><b>V3.0</b><time>2026-12-14</time><h3 data-en="From Pugua Calculator to Conium Acid's Toolbox">从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p data-en="Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.">新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。<p data-en="Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks.">数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。<li data-release-id="2.23"><b>V2.23</b><time>2026-12-14</time><h3 data-en="Unified calculator design">计算器页面统一改版</h3><p data-en="Updated navigation, frosted panels, illustrations, transitions, narrow layouts and 3D sampling.">统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。<li data-release-id="2.22"><b>V2.22</b><time>2026-12-14</time><h3 data-en="Integrals in one view">积分输入和图像同屏</h3><p data-en="Reduced scrolling between the input, result and plot.">重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。<li data-release-id="2.21"><b>V2.21</b><time>2026-12-10</time><h3 data-en="Calculus follows edits">微积分结果跟随输入更新</h3><p data-en="Refresh calculation status as expressions change. Adjusted spacing and outlines.">修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。<li data-release-id="2.20"><b>V2.20</b><time>2026-12-10</time><h3 data-en="Simpler transitions">页面切换更简洁</h3><p data-en="Refreshed the default theme and transitions between tools.">更新默认主题，简化工具之间的过渡动效。<li data-release-id="2.19"><b>V2.19</b><time>2026-12-10</time><h3 data-en="Antiderivative steps">不定积分增加推导过程</h3><p data-en="Follow the integration steps beside the original expression and result. Updated the desktop layout.">积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。<li data-release-id="2.18"><b>V2.18</b><time>2026-10-17</time><h3 data-en="Visitor counter sizes">调整页脚计数器大小</h3><p data-en="Adjusted desktop and mobile counter sizes separately.">分别调整电脑端和手机端的访问计数器显示尺寸。<li data-release-id="2.17"><b>V2.17</b><time>2026-10-17</time><h3 data-en="Wider workspaces">扩展桌面工作区</h3><p data-en="Widened Home and Graphs and adjusted columns, headers and navigation on large screens.">加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。<li data-release-id="2.16"><b>V2.16</b><time>2026-10-17</time><h3 data-en="Implicit graph performance">校准隐式曲线性能检查</h3><p data-en="Adjusted test timing to account for page transitions.">调整图像绘制的测试时间上限，减少启用过渡动画时的误报。<li data-release-id="2.15"><b>V2.15</b><time>2026-10-17</time><h3 data-en="Visit counters">加入访问计数器</h3><p data-en="Displayed visit counts and explained their scope and local calculations.">在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。<li data-release-id="2.14"><b>V2.14</b><time>2026-10-17</time><h3 data-en="Bundled Chinese fonts">内置中文字体</h3><p data-en="Included common Chinese glyphs from Noto Sans SC for devices without a local font.">将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。<li data-release-id="2.13"><b>V2.13</b><time>2026-10-17</time><h3 data-en="Chinese typography">优化中文排版</h3><p data-en="Prefer installed Chinese fonts and adjust heading size and weight.">优先使用设备已安装的中文字体，调整标题字重和字号。<li data-release-id="2.12"><b>V2.12</b><time>2026-10-17</time><h3 data-en="Frosted navigation and keyboard focus">磨砂导航和键盘焦点</h3><p data-en="Improved sticky navigation, card shadows, controls, scrollbars and focus visibility.">优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。<li data-release-id="2.11"><b>V2.11</b><time>2026-10-17</time><h3 data-en="Transitions and press feedback">加入页面过渡与按压反馈</h3><p data-en="Added motion for pages, results, button presses and themes with reduced-motion support.">为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。<li data-release-id="2.10"><b>V2.10</b><time>2026-10-16</time><h3 data-en="Responsive Home">首页卡片自适应排列</h3><p data-en="Card columns now fit the available width.">根据可用宽度切换卡片列数，修复工具入口超出页面的问题。<li data-release-id="2.9"><b>V2.9</b><time>2026-10-16</time><h3 data-en="Legacy theme fixes">修复旧主题的控件显示</h3><p data-en="Corrected field, button and focus colors for the Ark theme.">补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。<li data-release-id="2.8"><b>V2.8</b><time>2026-10-16</time><h3 data-en="Implicit curves">完善隐式曲线绘制</h3><p data-en="Improved implicit graphing and the active navigation marker.">函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。<li data-release-id="2.7"><b>V2.7</b><time>2026-10-16</time><h3 data-en="Equation plot proportions">修正方程图像的比例</h3><p data-en="Adjusted equations for different canvas ratios and made Ark the default at that time.">调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。<li data-release-id="2.6"><b>V2.6</b><time>2026-10-16</time><h3 data-en="Matrix powers and orthogonalization">矩阵乘方与正交化</h3><p data-en="Added matrix powers, Gram–Schmidt and equation plots.">线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。<li data-release-id="2.5"><b>V2.5</b><time>2026-10-16</time><h3 data-en="Ark theme refresh">调整方舟主题</h3><p data-en="Introduced light surfaces, yellow highlights and square controls.">采用浅色底、黄色标记和直角控件，更新当时的方舟主题。<li data-release-id="2.4"><b>V2.4</b><time>2026-10-16</time><h3 data-en="Improper integrals over infinite intervals">无穷区间上的反常积分</h3><p data-en="Supported infinite bounds and improved endpoint estimates.">支持积分上限或下限为无穷的情形，改进端点极限的数值估计。<li data-release-id="2.3"><b>V2.3</b><time>2026-10-16</time><h3 data-en="Three themes">增加三种界面主题</h3><p data-en="Added Ark, Neon and Terminal. Light and dark modes superseded them in V3.8.">加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。<li data-release-id="2.2"><b>V2.2</b><time>2026-10-16</time><h3 data-en="Mobile matrix input and graph clearing">手机矩阵键盘与图像清空</h3><p data-en="Added numeric input, highlighted reduced row echelon form, one-click graph clearing and clearer probability notation.">手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。<li data-release-id="2.1"><b>V2.1</b><time>2026-10-16</time><h3 data-en="Improper integral convergence">判断反常积分是否收敛</h3><p data-en="Distinguish convergence and divergence at singularities.">遇到积分区间中的奇点时，区分收敛和发散的情况。<li data-release-id="2.0"><b>V2.0</b><time>2026-10-16</time><h3 data-en="Graphs and probability">加入函数图像与概率分布</h3><p data-en="Added graphing, distributions, symbolic matrix entries and direct solutions of augmented systems.">上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。<p data-en="Added exact definite integrals, bounds involving π and e, trigonometric input and derivative plots.">定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。<li data-release-id="1.2"><b>V1.2</b><time>2026-10-16</time><h3 data-en="Powers in examples">示例公式显示上标</h3><p data-en="Example buttons display superscripts and insert parseable expressions.">示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。<li data-release-id="1.1"><b>V1.1</b><time>2026-10-16</time><h3 data-en="Readable examples">让示例公式更易读</h3><p data-en="Select an example to insert its expression automatically.">示例按钮改用易读的数学符号，点选后自动填入输入框。<li data-release-id="1.0"><b>V1.0</b><time>2026-10-16</time><h3 data-en="Home version information">首页开始记录版本</h3><p data-en="Show the calculator version, update time and current page.">在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。<li data-release-id="early"><b>早期开发</b><time>2026-10-15</time><h3 data-en="Pugua Calculator begins">蒲瓜的计算器初版</h3><p data-en="Matrix operations and linear transformations included row steps, general solutions and a symbol keyboard. Calculus later split into limits, derivatives and integrals.">从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。</ol>
-    <div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div>
-  </div>
-</dialog>
+<dialog id="ca-updates" aria-labelledby="ca-news-title"><div class="ca-news-head"><div class="ca-news-heading"><h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 61 条</span><button type="button" class="ca-news-close" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ca-find"><label><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="ca-news-query" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label><div class="ca-filters" role="group" aria-label="按版本筛选"><button type="button" data-series="all" aria-pressed="true">全部</button><button type="button" data-series="3" aria-pressed="false">V3.x</button><button type="button" data-series="2" aria-pressed="false">V2.x</button><button type="button" data-series="early" aria-pressed="false">更早</button></div></div></div><div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新"><ol><li data-release-id="3.28" aria-current="true"><b>V3.28</b><span>当前版本</span><time>2026-12-21</time><h3 data-en="Renamed to 蒲瓜牌直播工具 and improved matching">更名蒲瓜牌直播工具并修复高流量匹配</h3><p data-en="Renamed 蒲瓜弹幕姬 to 蒲瓜牌直播工具 (Pugua Live) including the Windows launcher. Fixed stale fallback toggles when switching card icons, preserved merged profile data during DOM updates, and widened exact message ID tracking for busy streams. Added setup screenshots to the relay and supplement guide and updated the extension to 1.3.2.">「蒲瓜弹幕姬」更名为「蒲瓜牌直播工具」，桌面端程序同步更新。修复卡片头像模式切换时的选项残留，完善网页补收二次渲染合并与高流量消息编号匹配。转发与补收教程补充操作截图，扩展更新至 1.3.2。<li data-release-id="3.27.4"><b>V3.27.4</b><time>2026-12-21</time><h3 data-en="Chat avatars and badges">弹幕头像与头衔</h3><p data-en="Fixed stray emote labels on badges. Host messages can use the room avatar. Missing avatars are hidden by default. Pair Room ID with the browser supplement and extension 1.3.1.">修复头衔误标为表情，补全主播头像，缺图默认不占位。推荐房间号搭配网页补收，转发扩展更新至 1.3.1。<li data-release-id="3.27.3"><b>V3.27.3</b><time>2026-12-21</time><h3 data-en="LiveHime backgrounds and chat">直播姬背景与弹幕</h3><p data-en="Fix transparent backgrounds in LiveHime. Customize per-layer avatars, badges and chat headers. Follow the Room ID guide to catch missed chat with the browser supplement.">修复直播姬背景透明。组件可独立设置头像、头衔和列表标题，房间号页新增网页补收指引。<li data-release-id="3.27.2"><b>V3.27.2</b><time>2026-12-21</time><h3 data-en="More reliable chat and room emotes">减少弹幕漏收，显示直播间表情</h3><p data-en="Fixed losses during bursts of messages. Room ID checks recent chat and can fill gaps from the same room’s browser tab while keeping real-time events.">修复短时间大量弹幕挤掉前面消息的问题。房间号模式会尝试用近期记录补收，还可开启「网页补收」，保留原连接和互动。<p data-en="Chat lists, cards and rolling messages show room emotes or a labeled fallback. Full names appear when available from the source. Hidden names stay hidden.">弹幕列表、弹幕卡片、全屏弹幕支持直播间表情图。图片不可用时标明表情名称。完整昵称需要来源提供，网页隐藏的名字无法还原。<p data-en="Live chat now explains each source’s benefits and limits. For browser relay or supplement, disable the old extension, load app/browser-bridge (1.3.0) from the new package and refresh the room.">「弹幕连接」新增各来源的优势与局限。使用网页转发或补收时，请停用旧扩展，加载新版解压目录里的 app/browser-bridge（1.3.0）并刷新直播间。<li data-release-id="3.27.1"><b>V3.27.1</b><time>2026-12-21</time><h3 data-en="Simpler layout presets in Pugua Live">精简弹幕姬布局预设</h3><p data-en="Gaming, Singing and Chatting remain available. Saved scenes retain their layout.">保留游戏、唱歌和聊天三套预设。旧场景仍按原布局打开。<li data-release-id="3.27"><b>V3.27</b><time>2026-12-21</time><h3 data-en="Pugua Live sync, upload and drag fixes">修复弹幕姬同步、图片上传和重叠拖动</h3><p data-en="The local app recreates missing data folders and reports disk space or permission problems.">本地版保存目录缺失时会自动重建。磁盘空间或权限不足时会提示具体原因。<p data-en="Drag full-screen chat between messages without moving the transparent canvas. Add it from the library when needed in Gaming.">拖动全屏弹幕的空白处也能单独移动它。游戏预设移除全屏弹幕，仍可从组件库添加。<p data-en="Frosted layers share a soft shadow across Gaming, Singing and Chatting. Saved scenes stay unchanged.">游戏、唱歌、聊天预设统一毛玻璃组件的投影。已保存的场景保持原样。<li data-release-id="3.26"><b>V3.26</b><time>2026-12-21</time><h3 data-en="Image backgrounds and text glow in Pugua Live">弹幕姬新增透明卡片底板与文字外发光</h3><p data-en="Align transparent art with the text on chat cards and alerts. Pin, cycle or shuffle your own images or four free designs.">互动提醒和弹幕卡片可对着文字裁剪透明图片。内置四款免费底板，可固定、循环或随机使用。<p data-en="Updated Gaming and Singing, added Chatting. Switch between up to 24 custom scenes, create another or back up all scenes.">游戏、唱歌预设更新，新增聊天。可新建 24 个自定义场景，点名称切换，支持全部备份。<p data-en="Combine text glow and shadow. Typography now includes outline, bold, italics and three line styles.">文字外发光可与投影叠加。描边移到文字排版，新增粗体、斜体和三种划线。<p data-en="One transparent canvas per scene with shared ratio, border and corner settings. Clock and Timer are separate. Hide the backdrop in split output. Click the Windows tray icon once to open the studio.">每个场景一块透明画布，比例、边框和圆角同步。时钟与计时器拆分，分离输出可隐藏背景。单击托盘图标打开控制台。<p data-en="Now Playing is now Song card. Frosted Rectangle is now Rectangle. Edit galleries per layer and find global settings at the top.">「正在播放」更名「歌曲卡片」，「毛玻璃矩形」更名「矩形」。全局设置置顶，图集在组件中调整。<li data-release-id="3.25"><b>V3.25</b><time>2026-12-21</time><h3 data-en="Show just the current song title">弹幕姬可以单独显示歌名</h3><p data-en="Add Current song title from the Music section of the library. It follows track changes even with the player and lyrics hidden. Scroll, shrink or truncate long titles, or send just the title to a separate browser source.">在「组件库 → 音乐」添加「当前播放的歌名」。关闭播放器卡片和歌词也能跟随切歌。长歌名可滚动、缩小或省略，分离输出可只选歌名。<p data-en="Manual timing checks the artist and duration for songs with the same name. If the song changes during an edit, your lyrics cannot overwrite the new track. Records that follow playback stop spinning at the end.">手动切换同名歌曲时会核对歌手和时长。编辑歌词时切歌，旧歌词不会覆盖新歌。歌曲播完，跟随播放的唱片会停转。<p data-en="Chat and chat cards keep independent timeouts. Copying or saving a group preserves links between its chat cards and alerts. Full-screen chat copies now respect their display area.">弹幕列表和弹幕卡片各自计时。成组复制或保存组合时，弹幕卡片会记住同组的互动提醒。修复全屏弹幕副本的范围设置。<p data-en="Fixed video and GIF fit modes, spectrum glow intensity, combined border blur and glow, and player font sizes in narrow layouts.">修复视频和 GIF 的填充方式、频谱发光强度、边框模糊与发光叠加，以及窄画面里的播放器字号。<li data-release-id="3.24"><b>V3.24</b><time>2026-12-21</time><h3 data-en="Position empty chat cards and alerts before a stream">弹幕姬开播前可用空卡片定位</h3><p data-en="Turn off Demo to see a preview-only card for each empty alert or chat card layer. Press and hold to drag it.">关闭「示例画面」后，没有消息的「互动提醒」和「弹幕卡片」会各显示一张「仅预览」空卡片。长按即可拖动。<p data-en="The placeholder hides when a message arrives and returns when the last card disappears. It stays out of live output, individual browser sources and exported HTML.">收到消息后，空卡片自动隐藏。清屏或最后一条消息消失后再出现。正式画面、分离输出和导出的 HTML 都不会显示空卡片。<li data-release-id="3.23"><b>V3.23</b><time>2026-12-21</time><h3 data-en="Separate typography and layer effects">弹幕姬分开文字排版和图层效果</h3><p data-en="Edit font, size, spacing and alignment in Layer settings. Open Text &amp; layer effects to preview panels, strokes, Gaussian blur and shadows. Undo the applied effects in one step.">选中组件后，直接调字体、字号、间距和对齐。点蓝色「文字与图层效果」预览底板、描边、高斯模糊和投影，应用后可一次撤销。<p data-en="Clocks stay transparent by default when resized, moved or copied. Edit gradients and glow under Digit effects.">时钟默认透明，放大、移动或复制时不会自动加底。渐变和发光在「数字效果」中调整。<p data-en="Customize typography and effects for each alert type. Full-screen chat speed presets keep your text size.">互动提醒可按类型分别设置排版和效果。全屏弹幕的速度预设会保留字号。<li data-release-id="3.22"><b>V3.22</b><time>2026-12-21</time><h3 data-en="Shortcut guide, Free transform and clock effects">弹幕姬新增快捷键速查、自由变换和时钟文字效果</h3><p data-en="Click Shortcuts below the preview or press ? to search by action or key. Open the printable page for Windows and macOS layouts in Chinese and English.">在预览下方点「快捷键」或按 ?，按名称或组合键搜索操作。独立页面支持中英文、Windows 与 macOS 键位和打印。<p data-en="Select a layer and press T to adjust its anchor, position, scale or rotation. Enter applies and Esc cancels. Game windows keep their aspect ratio.">选中组件后按 T 进入自由变换，选择参考点，调整位置、缩放或角度。按 Enter 应用，Esc 取消。游戏画面继续等比缩放。<p data-en="Alt-drag to duplicate selected layers. Hold Shift while moving to suspend snapping. Press R for rulers, drag out a guide and press G to toggle guides.">按住 Alt 拖动可以复制单层或多选图层。临时暂停吸附改用 Shift。按 R 打开标尺，拖出参考线，按 G 显示或隐藏。<p data-en="H opens the last 60 edits. Ctrl + Alt + C copies a style and Ctrl + Alt + V applies it to the selected layers.">按 H 查看最近 60 步历史记录。按 Ctrl + Alt + C 复制样式，按 Ctrl + Alt + V 粘贴到所选图层。<p data-en="Clock &amp; timer now offers gradients, glow, blinking colons and a text shadow shortcut. Try Glacier, Sunset or Neon.">「时钟与计时器」增加渐变、外发光、冒号闪烁和文字投影入口。可以直接试用冰川、晚霞和霓虹三种效果。<li data-release-id="3.21"><b>V3.21</b><time>2026-12-20</time><h3 data-en="Custom scenes, chat cards and shadow controls">自定义场景、弹幕卡片与图层投影</h3><p data-en="Gaming and Singing are built-in presets. Save, rename, import, export and switch custom scenes. Earlier layouts are kept.">内置游戏直播、唱歌直播两套预设。可以另存、重命名、导入、导出和切换多个自定义场景，保留已有布局。<p data-en="Demo mode includes sample alerts. Chat cards can mix chat and interactions or borrow an alert layer’s design.">示例画面加入互动提醒。新增「弹幕卡片」，可混排普通弹幕和互动消息，也可跟随指定互动提醒的外观。<p data-en="Now playing can spin album art. The clock icon can be hidden. Adjust text and layer shadows by angle, distance, spread, size, opacity and color.">正在播放可将专辑封面显示为旋转唱片，时钟图标可以隐藏。文字和组件投影可调光源角度、距离、扩展、大小、不透明度和颜色。<p data-en="Use Global settings to style selected layers at once. Undo and redo from the preview. Moving a component keeps its inspector in view.">组件列表下方新增「全局设置」，勾选图层后可批量改外观。布局预览右上角可撤销和重做，拖动组件时管理区跟随选中项。<p data-en="Switch the Toolbox and Pugua Live between English and Chinese. Desktop users can open the Toolbox from the footer.">工具箱和蒲瓜弹幕姬可切换中英文。本地版页脚可直接进入 Conium Acid 的工具箱。<li data-release-id="3.20"><b>V3.20</b><time>2026-12-20</time><h3 data-en="Video, GIFs, audio visuals and group presets">蒲瓜弹幕姬新增视频、GIF、音乐可视化和组合预设</h3><p data-en="Find 23 components in Edit scene → Layers. Search, favorite, rename, align and group them. Save groups for other scenes.">在「场景编辑 → 组件」打开组件库，可选 23 种组件。支持分类搜索、星标收藏、图层改名、多选对齐、编组移动和跨场景组合预设。<p data-en="Added video, animated GIFs, decorative frames and Pomodoro timers with playback, lighting and focus controls.">新增视频、GIF 动图、装饰边框和番茄钟。可控制播放、设置流光效果、安排专注与休息。<p data-en="Vinyl and audio spectrum support the current track, a microphone or shared audio. Keep the studio open for audio spectrum.">新增旋转唱片和音频频谱，可选择麦克风或共享声音。使用音频频谱时请保持控制台打开。<p data-en="Rank chat and gift totals separately. The new layers work in separate outputs.">互动排行榜可分别统计本场弹幕条数和礼物件数。排行榜与新组件都支持独立输出。<p data-en="Desktop release notes are searchable offline in the footer.">本地版控制台页脚新增更新公告和版本号，可离线搜索历史版本。<li data-release-id="3.19"><b>V3.19</b><time>2026-12-20</time><h3 data-en="Layer library, alignment and chat speech">蒲瓜弹幕姬新增组件库、图层对齐与弹幕朗读</h3><p data-en="Add multiple copies of all 16 layer types. Hide, lock, duplicate and reorder each layer. Select numbered copies for separate outputs.">在「场景编辑 → 组件」可重复添加全部 16 类组件。每一层都能独立隐藏、锁定、复制和调整顺序，分离输出可按编号选择。<p data-en="Align to the canvas or other layers with snapping, smart arrangement and style presets. Existing positions are kept.">新增画布与图层对齐、吸附辅助线、智能排列和同类组件共用的外观预设。默认布局让歌词与互动提醒错开，保留已手动摆放的位置。<p data-en="Full-screen chat, the chat list and alerts have separate controls. Live chat includes local speech, voice tests, templates and filtering.">滚动弹幕改名为「全屏弹幕」，与「弹幕列表」「互动提醒」独立设置。到「弹幕连接 → 弹幕朗读」可用本地语音朗读新消息，支持试听、消息模板和防刷屏。<p data-en="Desktop update checks recognize patch releases.">本地版的更新检查可识别后续修订版本。<li data-release-id="3.18"><b>V3.18</b><time>2026-12-20</time><h3 data-en="Simpler component settings">收口组件专属设置与重复外观入口</h3><p data-en="Moved chat size, stroke, opacity and blur settings to their components in Edit scene → Layers.">将滚动弹幕的文字大小、描边、不透明度及滚动弹幕/互动提醒的高斯模糊统一收归「场景编辑 → 组件」，避免和「弹幕连接」重复。<p data-en="Clock mode, cover art, lyrics, idle text and avatar source now live with their layers.">将计时方式（时钟与计时器）、专辑封面/单行歌词/无播放文案（正在播放）、形象来源（虚拟形象）全部收进对应组件的组件管理面板，「音乐同步」与组件列表底部不再重复摆放开关。<p data-en="Style settings list layers that override global values and offer a single reset. Removed duplicate controls.">在「场景设置 → 样式」标出已单独覆盖底板或模糊的组件，支持一键恢复全部跟随全局，并移除「形象」中重复的名牌文字与「背景」中重复的直播底图。<li data-release-id="3.17"><b>V3.17</b><time>2026-12-20</time><h3 data-en="One place for chat size">移除弹幕显示设置中的重复字号项</h3><p data-en="Adjust text size and typography for live chat in the layer inspector.">移除「弹幕连接 → 显示设置」中与组件管理冲突的「弹幕字号」，统一在「场景编辑 → 组件 → 直播弹幕」中调整字号与排版样式。<li data-release-id="3.16"><b>V3.16</b><time>2026-12-20</time><h3 data-en="Typography and panel design">组件管理支持字体、排版与底板深度自定义</h3><p data-en="Set fonts, including local typefaces, weights, sizes and spacing for chat, titles, clocks, songs, lyrics and other labels.">直播弹幕、主播名牌、时钟与计时器、直播标题、正在播放、直播状态、滚动歌词等组件可在「组件」中调整字号、字体（含本地字体）、字重、行间距、字间距、消息/句间距、颜色、文字描边与阴影。<p data-en="Panel presets and controls cover fill, opacity, corners, borders and shadows per layer.">新增「底板外观」面板与一键预设（跟随主题、冰蓝玻璃、午夜、素白、无底板），支持按组件单独设置底板颜色、不透明度、圆角、边框与阴影，各场景独立保存。<p data-en="Custom text and countdowns also support spacing, fonts and optional panels.">自定义文字和倒计时图层同步支持字体、行间距、字间距与可选底板外观。<li data-release-id="3.15"><b>V3.15</b><time>2026-12-20</time><h3 data-en="Scrolling lyrics">新增滚动歌词组件</h3><p data-en="Added scrolling lyrics with a larger current line, bilingual timestamps and instrumental breaks.">蒲瓜弹幕姬「场景编辑 → 组件」新增「滚动歌词」组件，当前歌词高亮放大并逐行波浪上滚，支持双语同时间戳歌词与间奏律动。<p data-en="Use transparency or a colored panel. Customize blur, corners, highlight, alignment, size and text shadow. Separate output is supported.">默认无底透明显示，可在组件管理中开启颜色底、调节底色不透明度、圆角、背景/内容高斯模糊、高亮色、字号、对齐方式和文字阴影，并支持独立分离输出。<li data-release-id="3.14"><b>V3.14</b><time>2026-12-20</time><h3 data-en="Click to edit">单击组件直接编辑并定位右侧管理区</h3><p data-en="Select a preview component to edit immediately.">在蒲瓜弹幕姬预览画布中单击任意组件即可进入编辑模式，不再需要先点「编辑布局」或长按。<p data-en="The inspector opens the selected component in the Layers tab.">选中组件后，右侧面板会自动切换到「场景设置 → 组件」并滚动到对应组件的设置项。<li data-release-id="3.13"><b>V3.13</b><time>2026-12-20</time><h3 data-en="Moving chat, alerts and separate scenes">滚动弹幕、互动提醒与独立场景</h3><p data-en="Added scrolling chat and interaction alerts with speed, density, safe areas and previews for gifts, memberships, Super Chats and follows.">「弹幕连接」新增滚动弹幕和互动提醒。可调整弹幕速度、密度和留空区域，分别试播礼物、上舰、醒目留言和关注。两项默认关闭。<p data-en="Move and resize both independently. Customize blur and set each alert type’s fill, text, avatar and progress bar.">滚动弹幕和互动提醒可以独立添加、移动和缩放。每个组件可分别调节高斯模糊，四类提醒的底色、文字、头像和进度条也能单独设计。<p data-en="Desktop users can export separate sources for chat, alerts, music, lyrics and timers. The original link still provides the full scene.">本地版点「复制链接」旁的箭头，可以单独输出弹幕、互动提醒、音乐与歌词、时钟与倒计时，也能组合多个图层。原链接继续显示完整画面。<p data-en="Gaming, chat, break and end scenes save layouts separately and can copy from each other. Upgrades preserve older layouts.">游戏、杂谈、离开和结束分别保存布局，可在「场景编辑 → 布局」复制其他场景。更新本地版后，旧布局会保留。<li data-release-id="3.12"><b>V3.12</b><time>2026-12-19</time><h3 data-en="Live messages, avatars and update history">实时弹幕、观众头像与更新公告</h3><p data-en="Room ID uses Bilibili’s guest connection and checks offline rooms every minute. Avatar, moderator, membership and medal details are optional.">房间号模式改用 B 站提供的访客实时连接，未开播时每分钟检查一次。可选择显示头像、房管与大航海头衔、粉丝牌和等级。<p data-en="The relay guide illustrates browser setup and how to select app/browser-bridge from the newly extracted version.">网页转发教程新增文件夹示意图和浏览器分步说明。更新扩展时，请加载新版解压目录中的 app/browser-bridge 文件夹。<p data-en="Search the footer’s release history by version or feature.">从页脚打开「更新公告」，按版本或功能查找历次变化。<li data-release-id="3.11"><b>V3.11</b><time>2026-12-19</time><h3 data-en="Short and long room IDs">直播间长短号自动匹配</h3><p data-en="Recognize verified short and long Bilibili room IDs and locate chat after a redirect.">房间号模式能识别 B 站确认过的长号和短号。直播间网址自动跳转时，仍可继续查找聊天区。<li data-release-id="3.10"><b>V3.10</b><time>2026-12-19</time><h3 data-en="Chat reception and relay across tabs">弹幕接收与跨标签页转发</h3><p data-en="Prefer live chat, with a separate browser as fallback. Count new and historical messages separately.">房间号模式优先接收实时弹幕，连接受限时可通过独立浏览器读取公开聊天区。新弹幕和历史记录分开计数。<p data-en="The extension can select another tab and read embedded chat. YSM Tools has a blue cube icon.">转发扩展可以从其他标签页选择直播间，也能识别内嵌聊天列表。YSM 工具箱换用蓝色立方体图标。<li data-release-id="3.9"><b>V3.9</b><time>2026-12-18</time><h3 data-en="Clearer glass and quicker theme changes">背景更清晰，深浅色一键切换</h3><p data-en="Reduced blur. Use the sun or moon in the header to switch light and dark modes.">减轻玻璃面板的背景模糊。点顶栏的太阳或月亮图标即可切换浅色和深色。<li data-release-id="3.8"><b>V3.8</b><time>2026-12-18</time><h3 data-en="ICE background and dark mode">ICE 动态背景与深色模式</h3><p data-en="Choose light or dark, use a custom background and switch between square and rounded corners.">保留冰蓝浅色，加入深色模式。可以换上自己的背景图片，也可以在圆角和直角之间切换。<p data-en="Updated the default home order and added license and third-party notices.">调整首页工具的默认排序。页脚新增使用许可和第三方开源声明。<li data-release-id="3.7"><b>V3.7</b><time>2026-12-17</time><h3 data-en="Move game capture">游戏画面也能拖动</h3><p data-en="Move and scale the game layer proportionally. Restore sidebar and clean-feed layouts with presets.">把游戏画面加入弹幕姬的图层列表，支持移动和等比缩放。选择预设可以恢复右侧栏、左侧栏或纯画面的默认布局。<li data-release-id="3.6"><b>V3.6</b><time>2026-12-17</time><h3 data-en="Simpler desktop studio">精简本地控制台</h3><p data-en="Removed the upper-left Home button from desktop. The web editor keeps it.">移除蒲瓜弹幕姬本地版左上角的返回首页按钮。网页编辑器保留返回工具箱的入口。<li data-release-id="3.5"><b>V3.5</b><time>2026-12-17</time><h3 data-en="YSM Tools">YSM 工具箱入口</h3><p data-en="Open Asu’s YSM Tools from Home or All tools. Pugua Live desktop opens the default browser.">从首页或「全部工具」前往 Asu 的 YSM 工具箱。蒲瓜弹幕姬本地版统一使用系统默认浏览器打开控制台。<li data-release-id="3.4"><b>V3.4</b><time>2026-12-17</time><h3 data-en="Portable app and track changes">弹幕姬免安装启动与自动切歌</h3><p data-en="The desktop bundle now includes its runtime. It originally offered a window or browser. V3.5 made browser mode standard.">本地版内置运行环境，解压后可直接启动。当时可选独立窗口或浏览器，V3.5 起统一用浏览器。<p data-en="Track changes refresh cover art and lyrics automatically.">开始歌曲识别后，切歌会自动重新匹配歌词和封面。<li data-release-id="3.3"><b>V3.3</b><time>2026-12-16</time><h3 data-en="Download progress and retries">本地版下载进度与重试</h3><p data-en="Added progress, retries and file checks to desktop downloads. Added tab icons across the Toolbox.">下载弹幕姬时显示进度，失败的分段可以重试，下载完成后校验文件。补齐工具箱各页面的浏览器标签图标。<li data-release-id="3.2"><b>V3.2</b><time>2026-12-16</time><h3 data-en="Pugua Live joins the Toolbox">蒲瓜弹幕姬加入工具箱</h3><p data-en="Arrange scenes and layers on the web. Add countdowns, text, transparent images and frosted panels.">网页上可以编排直播场景、调整图层顺序，添加倒计时、文字、透明图片和毛玻璃矩形。<p data-en="Use desktop for live chat, synchronized lyrics and OBS or Bilibili Live sources.">下载本地版后可接收直播弹幕、同步歌词，并将画面接入 OBS 或 B 站直播姬。<li data-release-id="3.1"><b>V3.1</b><time>2026-12-16</time><h3 data-en="Equations, sequences and plane geometry">解方程、数列与平面几何</h3><p data-en="Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.">解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。<p data-en="Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math.">更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。<li data-release-id="3.0"><b>V3.0</b><time>2026-12-14</time><h3 data-en="From Pugua Calculator to Conium Acid's Toolbox">从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p data-en="Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.">新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。<p data-en="Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks.">数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。<li data-release-id="2.23"><b>V2.23</b><time>2026-12-14</time><h3 data-en="Unified calculator design">计算器页面统一改版</h3><p data-en="Updated navigation, frosted panels, illustrations, transitions, narrow layouts and 3D sampling.">统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。<li data-release-id="2.22"><b>V2.22</b><time>2026-12-14</time><h3 data-en="Integrals in one view">积分输入和图像同屏</h3><p data-en="Reduced scrolling between the input, result and plot.">重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。<li data-release-id="2.21"><b>V2.21</b><time>2026-12-10</time><h3 data-en="Calculus follows edits">微积分结果跟随输入更新</h3><p data-en="Refresh calculation status as expressions change. Adjusted spacing and outlines.">修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。<li data-release-id="2.20"><b>V2.20</b><time>2026-12-10</time><h3 data-en="Simpler transitions">页面切换更简洁</h3><p data-en="Refreshed the default theme and transitions between tools.">更新默认主题，简化工具之间的过渡动效。<li data-release-id="2.19"><b>V2.19</b><time>2026-12-10</time><h3 data-en="Antiderivative steps">不定积分增加推导过程</h3><p data-en="Follow the integration steps beside the original expression and result. Updated the desktop layout.">积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。<li data-release-id="2.18"><b>V2.18</b><time>2026-10-17</time><h3 data-en="Visitor counter sizes">调整页脚计数器大小</h3><p data-en="Adjusted desktop and mobile counter sizes separately.">分别调整电脑端和手机端的访问计数器显示尺寸。<li data-release-id="2.17"><b>V2.17</b><time>2026-10-17</time><h3 data-en="Wider workspaces">扩展桌面工作区</h3><p data-en="Widened Home and Graphs and adjusted columns, headers and navigation on large screens.">加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。<li data-release-id="2.16"><b>V2.16</b><time>2026-10-17</time><h3 data-en="Implicit graph performance">校准隐式曲线性能检查</h3><p data-en="Adjusted test timing to account for page transitions.">调整图像绘制的测试时间上限，减少启用过渡动画时的误报。<li data-release-id="2.15"><b>V2.15</b><time>2026-10-17</time><h3 data-en="Visit counters">加入访问计数器</h3><p data-en="Displayed visit counts and explained their scope and local calculations.">在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。<li data-release-id="2.14"><b>V2.14</b><time>2026-10-17</time><h3 data-en="Bundled Chinese fonts">内置中文字体</h3><p data-en="Included common Chinese glyphs from Noto Sans SC for devices without a local font.">将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。<li data-release-id="2.13"><b>V2.13</b><time>2026-10-17</time><h3 data-en="Chinese typography">优化中文排版</h3><p data-en="Prefer installed Chinese fonts and adjust heading size and weight.">优先使用设备已安装的中文字体，调整标题字重和字号。<li data-release-id="2.12"><b>V2.12</b><time>2026-10-17</time><h3 data-en="Frosted navigation and keyboard focus">磨砂导航和键盘焦点</h3><p data-en="Improved sticky navigation, card shadows, controls, scrollbars and focus visibility.">优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。<li data-release-id="2.11"><b>V2.11</b><time>2026-10-17</time><h3 data-en="Transitions and press feedback">加入页面过渡与按压反馈</h3><p data-en="Added motion for pages, results, button presses and themes with reduced-motion support.">为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。<li data-release-id="2.10"><b>V2.10</b><time>2026-10-16</time><h3 data-en="Responsive Home">首页卡片自适应排列</h3><p data-en="Card columns now fit the available width.">根据可用宽度切换卡片列数，修复工具入口超出页面的问题。<li data-release-id="2.9"><b>V2.9</b><time>2026-10-16</time><h3 data-en="Legacy theme fixes">修复旧主题的控件显示</h3><p data-en="Corrected field, button and focus colors for the Ark theme.">补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。<li data-release-id="2.8"><b>V2.8</b><time>2026-10-16</time><h3 data-en="Implicit curves">完善隐式曲线绘制</h3><p data-en="Improved implicit graphing and the active navigation marker.">函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。<li data-release-id="2.7"><b>V2.7</b><time>2026-10-16</time><h3 data-en="Equation plot proportions">修正方程图像的比例</h3><p data-en="Adjusted equations for different canvas ratios and made Ark the default at that time.">调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。<li data-release-id="2.6"><b>V2.6</b><time>2026-10-16</time><h3 data-en="Matrix powers and orthogonalization">矩阵乘方与正交化</h3><p data-en="Added matrix powers, Gram–Schmidt and equation plots.">线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。<li data-release-id="2.5"><b>V2.5</b><time>2026-10-16</time><h3 data-en="Ark theme refresh">调整方舟主题</h3><p data-en="Introduced light surfaces, yellow highlights and square controls.">采用浅色底、黄色标记和直角控件，更新当时的方舟主题。<li data-release-id="2.4"><b>V2.4</b><time>2026-10-16</time><h3 data-en="Improper integrals over infinite intervals">无穷区间上的反常积分</h3><p data-en="Supported infinite bounds and improved endpoint estimates.">支持积分上限或下限为无穷的情形，改进端点极限的数值估计。<li data-release-id="2.3"><b>V2.3</b><time>2026-10-16</time><h3 data-en="Three themes">增加三种界面主题</h3><p data-en="Added Ark, Neon and Terminal. Light and dark modes superseded them in V3.8.">加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。<li data-release-id="2.2"><b>V2.2</b><time>2026-10-16</time><h3 data-en="Mobile matrix input and graph clearing">手机矩阵键盘与图像清空</h3><p data-en="Added numeric input, highlighted reduced row echelon form, one-click graph clearing and clearer probability notation.">手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。<li data-release-id="2.1"><b>V2.1</b><time>2026-10-16</time><h3 data-en="Improper integral convergence">判断反常积分是否收敛</h3><p data-en="Distinguish convergence and divergence at singularities.">遇到积分区间中的奇点时，区分收敛和发散的情况。<li data-release-id="2.0"><b>V2.0</b><time>2026-10-16</time><h3 data-en="Graphs and probability">加入函数图像与概率分布</h3><p data-en="Added graphing, distributions, symbolic matrix entries and direct solutions of augmented systems.">上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。<p data-en="Added exact definite integrals, bounds involving π and e, trigonometric input and derivative plots.">定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。<li data-release-id="1.2"><b>V1.2</b><time>2026-10-16</time><h3 data-en="Powers in examples">示例公式显示上标</h3><p data-en="Example buttons display superscripts and insert parseable expressions.">示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。<li data-release-id="1.1"><b>V1.1</b><time>2026-10-16</time><h3 data-en="Readable examples">让示例公式更易读</h3><p data-en="Select an example to insert its expression automatically.">示例按钮改用易读的数学符号，点选后自动填入输入框。<li data-release-id="1.0"><b>V1.0</b><time>2026-10-16</time><h3 data-en="Home version information">首页开始记录版本</h3><p data-en="Show the calculator version, update time and current page.">在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。<li data-release-id="early"><b>早期开发</b><time>2026-10-15</time><h3 data-en="Pugua Calculator begins">蒲瓜的计算器初版</h3><p data-en="Matrix operations and linear transformations included row steps, general solutions and a symbol keyboard. Calculus later split into limits, derivatives and integrals.">从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。</ol><div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div></div></dialog>
 <dialog id="modal" class="glass" aria-labelledby="dialogTitle"></dialog>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 <input hidden type="file" id="selectAvatar" accept="image/png,image/jpeg,image/webp,image/gif">

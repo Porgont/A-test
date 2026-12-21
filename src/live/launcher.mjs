@@ -19,7 +19,7 @@ if(action==='stop'){
   if(!r.ok)throw new Error('无法停止其他目录中的服务。');
   console.log('正在断开连接并停止服务。');
 }else if(exists){
-  console.log('蒲瓜弹幕姬已在运行。');open();
+  console.log('蒲瓜牌直播工具已在运行。');open();
 }else{
   await import('./server.mjs');
   if((await check())?.app==='HoshiLive')open();

@@ -2,7 +2,7 @@
 
 ## 使用者
 
-完整解压到有写入权限的目录，再双击 `蒲瓜弹幕姬.exe`。适用于 Windows 10/11 x64 和 .NET Framework 4.8。请保留旁边的 `app` 文件夹，程序直接使用 `app/runtime/node.exe`，无需安装 Node.js、npm 或修改系统 PATH。`data` 文件夹会保存在 EXE 旁边。网页定制包里可能已经带有这个文件夹。
+完整解压到有写入权限的目录，再双击 `蒲瓜牌直播工具.exe`。适用于 Windows 10/11 x64 和 .NET Framework 4.8。请保留旁边的 `app` 文件夹，程序直接使用 `app/runtime/node.exe`，无需安装 Node.js、npm 或修改系统 PATH。`data` 文件夹会保存在 EXE 旁边。网页定制包里可能已经带有这个文件夹。
 
 控制台通过系统默认浏览器打开。关闭标签页后，左键单击托盘图标即可重新打开。
 

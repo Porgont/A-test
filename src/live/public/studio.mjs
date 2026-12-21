@@ -38,7 +38,7 @@ function popDraft(parts=null){
   if(!win)throw Error('请允许弹窗，或使用全屏预览。');
   win.opener=null;
   const doc=win.document;
-  doc.title='蒲瓜弹幕姬 · 无示例预览';
+  doc.title='蒲瓜牌直播工具 · 无示例预览';
   doc.documentElement.lang='zh-CN';
   const css=document.getElementById('stageStyle');
   doc.head.append(css.cloneNode(true));
@@ -594,7 +594,7 @@ function onEvent(k,v){
 }
 async function pair(){
   onlineStream?.close();$('#studio').hidden=true;$('#boot').hidden=false;
-  html('#boot',`<img src="./art/pugua.png" width="55" alt=""><h1>连接蒲瓜弹幕姬</h1>
+  html('#boot',`<img src="./art/pugua.png" width="55" alt=""><h1>连接蒲瓜牌直播工具</h1>
     <p>在主机上打开「OBS/B站直播姬 接入指南」查看局域网配对码。自建站点请使用管理密码。</p>
     <form id="pairForm"><input aria-label="配对码或管理密码" name="pin" type="password" placeholder="配对码或管理密码" required autocomplete="current-password"><button class="btn primary full" type="submit">进入控制台</button></form><a class="gate-home" href="https://cal.pugua.net/">← 返回首页</a>`);
   $('#pairForm').onsubmit=async e=>{
@@ -732,7 +732,7 @@ function showBundleProgress(){
 function consoleOptions(){
   if(!conn?.portable)return '';
   return `<details class="guide-extra"><summary>如何重新打开控制台或结束直播？</summary>
-      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出弹幕姬并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
+      <p>关闭浏览器后服务会继续运行，音频频谱和弹幕朗读会停止。用鼠标左键单击任务栏右下角的蒲瓜图标即可重新打开控制台。右击图标可选择「退出直播工具并停止服务」，也可设置开机启动、检查更新或允许局域网配对。</p></details>`;
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['foreground','隐藏背景','eyeOff',['foreground']],
@@ -854,7 +854,7 @@ function browserGuide(upgrade=false){
       <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上所有场景、预设和素材，下载后请自己保管</label>
       ${btn('bundle','download','下载本地版','primary full')}
       <p class="note">Windows x64 免安装，约 41 MB，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
-    ${guideStep(2,'解压，双击「蒲瓜弹幕姬.exe」',`
+    ${guideStep(2,'解压，双击「蒲瓜牌直播工具.exe」',`
       <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
       <p>启动后会自动用系统默认浏览器打开本地控制台。使用音频频谱或弹幕朗读时，请保持控制台打开。</p>
       <a class="quick-open" href="http://127.0.0.1:17860/" target="_blank" rel="noopener noreferrer">已启动，用浏览器打开控制台 ↗</a>`)}
@@ -865,9 +865,9 @@ function browserGuide(upgrade=false){
     <details class="guide-extra"><summary>怎么接收弹幕？转发扩展在哪个文件夹？</summary>
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
       <p>想同时保留礼物等互动和网页可见的昵称，在「房间号」页连接直播间，点「开启补收并复制转发码」。单独使用「网页转发」只同步所选网页聊天区的弹幕。</p>
-      <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜弹幕姬.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
+      <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜牌直播工具.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
-      <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
+      <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出直播工具并停止服务」。</p></details>
     <details class="guide-extra"><summary>已经有本地版，怎样更新布局？</summary>
       <p>在这里导出 JSON，再到本地版「场景设置 → … → 从 JSON 恢复配置」。备份内含原始素材，请妥善保管。</p>
       ${btn('export','download','导出配置与素材','linklike')}</details>
@@ -884,7 +884,7 @@ async function guide(){
     ${guideStep(1,'复制实时画面链接',`
       <div class="inline-form url-box"><input id="obsUrl" aria-label="实时画面链接" readonly type="password" autocomplete="off" value="${esc(conn.url)}">${btn('copy','copy','复制链接','primary')}</div>
       ${btn('outputs','layers','只需要弹幕、提醒或歌词？选择分离输出','linklike')}
-      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让弹幕姬留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
+      <p>链接只显示画面，请勿公开。${conn.portable?'关掉控制台后画面仍会同步，弹幕朗读会停止。直播时请让直播工具留在系统托盘。':conn.publicMode?'直播时请保持服务运行。':'直播时请保留启动窗口。'}</p>`)}
     ${guideStep(2,'选择你使用的直播软件',softwareHelp(g))}
     ${guideStep(3,'对齐画面，检查预览',`
       <p>选左上角对齐。X 表示离左边的距离，Y 表示离顶部的距离，单位都是像素。</p>
@@ -928,10 +928,10 @@ function relayDialog(start=false,forRoom=''){
   const install=`
     ${guideStep(1,'找到解压后的本地版',`
       <p>在「下载」里找到 <b>PuguaLive.zip</b> 或 <b>PuguaLive-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
-      <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜弹幕姬.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
+      <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜牌直播工具.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
       <div class="relay-tree" aria-label="解压后的 PuguaLive 文件夹，打开 app 后选择 browser-bridge">
         <div class="folder">PuguaLive</div>
-        <div class="child program">蒲瓜弹幕姬.exe</div>
+        <div class="child program">蒲瓜牌直播工具.exe</div>
         <div class="child folder">app</div>
         <div class="child folder selected">browser-bridge <strong>选这个文件夹</strong></div>
       </div>`)}
@@ -941,24 +941,29 @@ function relayDialog(start=false,forRoom=''){
         <div><b>Edge</b><code>edge://extensions/</code>${btn('copyEdge','copy','复制地址','linklike','复制 Edge 扩展管理地址')}</div>
         <div><b>Chrome</b><code>chrome://extensions/</code>${btn('copyChrome','copy','复制地址','linklike','复制 Chrome 扩展管理地址')}</div>
       </div>
-      <p>用 <b>Edge</b>，打开「开发人员模式」，点「加载解压缩的扩展」。<br>用 <b>Chrome</b>，打开「开发者模式」，点「加载已解压的扩展程序」。</p>`)}
+      <p>用 <b>Edge</b>，打开「开发人员模式」，点「加载解压缩的扩展」。<br>用 <b>Chrome</b>，打开「开发者模式」，点「加载已解压的扩展程序」。</p>
+      <figure class="relay-shot single"><img src="${mediaURL('/art/relay-devmode.png')}" alt="Edge 扩展管理页左下角的开发人员模式开关已开启" loading="lazy"><figcaption>Edge 示例：打开左下角的「开发人员模式」开关</figcaption></figure>`)}
     ${guideStep(3,'选择 browser-bridge 文件夹',`
       <p>在弹出的窗口里，回到第 1 步找到的 <b>PuguaLive</b> 文件夹。双击 <b>app</b>，单击选中 <b>browser-bridge</b>，点右下角「选择文件夹」。</p>
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
-      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.1 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
+      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.2 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
     ${forRoom===null?btn('returnRoom','','已装好，返回房间号','primary full'):btn('relayStart','','已装好，去复制转发码','primary full')}`;
   if(forRoom===null)return dialog('安装网页补收扩展',install,'wide start-guide relay-guide');
   const forward=`
     ${guideStep(1,'在本地版开启接收',`
       ${forRoom?`<p>保留当前连接，只补收同一房间的弹幕。请用浏览器打开房间 <b>${esc(forRoom)}</b>，确认聊天区有新消息。想显示全名，可先在网页上登录 B 站。</p>`:
-        '<p>保持「蒲瓜弹幕姬.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>'}
+        '<p>保持「蒲瓜牌直播工具.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>'}
       <div class="inline-form url-box"><input readonly type="password" autocomplete="off" aria-label="转发码" value="${esc(conn.port+':'+conn.relay)}">${btn('relayCopy','copy',forRoom?'开启补收并复制转发码':bili.mode==='relay'?'复制转发码':'接收并复制转发码','primary')}</div>
       <p id="relayCopied" role="status" hidden></p>
       <p class="note">转发码只粘贴到下方的蒲瓜扩展。不要发到直播间，也不要给其他人。</p>`)}
     ${guideStep(2,'在直播间打开蒲瓜扩展',`
       <p>在安装扩展的浏览器里打开 B 站直播间，确认右侧聊天列表能看到弹幕。点地址栏旁的拼图图标，在扩展列表中点「蒲瓜 · B 站弹幕转发」。</p>
-      <p>如果你在控制台标签页里打开了扩展，点「选择直播间」，按提示允许访问 B 站直播页，再从列表选中正确的房间号。</p>`)}
+      <p>如果你在控制台标签页里打开了扩展，点「选择直播间」，按提示允许访问 B 站直播页，再从列表选中正确的房间号。</p>
+      <div class="relay-shots">
+        <figure class="relay-shot"><img src="${mediaURL('/art/relay-puzzle.png')}" alt="点击 Edge 地址栏旁的拼图形状扩展图标" loading="lazy"><figcaption>1. 点地址栏旁的拼图图标</figcaption></figure>
+        <figure class="relay-shot"><img src="${mediaURL('/art/relay-menu.png')}" alt="在扩展列表中点击蒲瓜 · B 站弹幕转发" loading="lazy"><figcaption>2. 点「蒲瓜 · B 站弹幕转发」</figcaption></figure>
+      </div>`)}
     ${guideStep(3,'粘贴转发码，检查直播画面',`
       <p>点扩展里的「本机转发码」输入框，按 <kbd>Ctrl + V</kbd>。第一次试用可以勾选「同时转发当前列表里最近的 10 条弹幕」，再点「转发此房间」。</p>
       <p class="relay-done">在直播间看到一条新消息后，回到本地版。确认「新弹幕」计数增加，预览中的「直播弹幕」显示同一条消息。</p>

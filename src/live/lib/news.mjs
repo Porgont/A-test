@@ -17,20 +17,7 @@ export function releaseDialog(history,version){
   });
   const series=[...new Set(releases.map(r=>Number(r.version?.split(".")[0])).filter(n=>n>1))];
   const filters=[["all","全部"],...series.map(n=>[String(n),"V"+n+".x"]),["early","更早"]];
-  return `<dialog id="ca-updates" aria-labelledby="ca-news-title">
-  <div class="ca-news-head"><div class="ca-news-heading">
-    <h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 ${entries.length} 条</span>
-    <button type="button" class="ca-news-close" aria-label="关闭更新公告">${icon("M6 6l12 12M18 6 6 18",21)}</button>
-  </div>
-  <div class="ca-find">
-    <label>${icon("M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5",17)}<input id="ca-news-query" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label>
-    <div class="ca-filters" role="group" aria-label="按版本筛选">${filters.map(([id,name])=>`<button type="button" data-series="${id}" aria-pressed="${id==="all"}">${name}</button>`).join("")}</div>
-  </div></div>
-  <div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新">
-    <ol>${entries.join("")}</ol>
-    <div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div>
-  </div>
-</dialog>`;
+  return `<dialog id="ca-updates" aria-labelledby="ca-news-title"><div class="ca-news-head"><div class="ca-news-heading"><h2 id="ca-news-title">更新公告</h2><span role="status" aria-live="polite" id="ca-news-count">共 ${entries.length} 条</span><button type="button" class="ca-news-close" aria-label="关闭更新公告">${icon("M6 6l12 12M18 6 6 18",21)}</button></div><div class="ca-find"><label>${icon("M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5",17)}<input id="ca-news-query" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label><div class="ca-filters" role="group" aria-label="按版本筛选">${filters.map(([id,name])=>`<button type="button" data-series="${id}" aria-pressed="${id==="all"}">${name}</button>`).join("")}</div></div></div><div class="ca-news-scroll" tabindex="0" role="region" aria-label="历次更新"><ol>${entries.join("")}</ol><div class="ca-news-empty" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div></div></dialog>`;
 }
 
 export function desktopIndex(template,history,version){
