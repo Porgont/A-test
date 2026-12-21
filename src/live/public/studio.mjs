@@ -1483,6 +1483,7 @@ async function buttonAction(b){
     }
     case 'showImage':return editOwner(controlOwner(b),{galleryIndex:i,galleryEpoch:stage.now()});
     case 'uploadScene':return selectFile('selectScene');
+    case 'resetBadgeDot':editOwner(controlOwner(b),{badgeDotColor:''});drawControls();return;
     case 'resetBg':return setConfig({customBg:''});
     case 'previousImage':return moveImage(controlOwner(b),i,i-1);
     case 'nextImage':return moveImage(controlOwner(b),i,i+1);
@@ -1552,7 +1553,7 @@ document.addEventListener('change',e=>{
   if(k){
     const owner=controlOwner(el),view=instanceConfig(c,owner);
     if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
-    const rebuild=el.matches('select,[type="number"]')||['rolling','rollSafe','album','chatHeader','chatStar','showFaces','showIcons'].includes(k);
+    const rebuild=el.matches('select,[type="number"]')||['rolling','rollSafe','album','chatHeader','chatStar','showFaces','showIcons','showMedals','badgeDot'].includes(k);
     setField(el,k,readSetting(el),{render:rebuild,merge:rebuild?'':k});
     if(el.type==='number')el.value=instanceConfig(c,owner)[k];
     if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();

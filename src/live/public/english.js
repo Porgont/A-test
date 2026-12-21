@@ -1884,7 +1884,53 @@ globalThis.caEnglish={
   "没有正在播放的歌曲": "Nothing playing",
   "主画面": "Main view",
   "X 位置": "X position",
-  "Y 位置": "Y position"
+  "Y 位置": "Y position",
+  "显示名次": "Show rank",
+  "显示单位": "Show unit",
+  "前三名配色": "Top 3 colors",
+  "方形头像": "Square avatar",
+  "榜单标题": "Board title",
+  "右上角文字": "Corner label",
+  "空榜提示文字": "Empty message",
+  "等待本场第一条弹幕 / 礼物": "Waiting for first chat / gift",
+  "显示轮次": "Show round",
+  "专注阶段名称": "Focus label",
+  "短休阶段名称": "Short break label",
+  "长休阶段名称": "Long break label",
+  "短休息": "Short break",
+  "长休息": "Long break",
+  "粉丝牌最低等级": "Min medal level",
+  "消息排序": "Order",
+  "最新在底部": "Newest at bottom",
+  "最新在顶部": "Newest at top",
+  "SC 最低金额 (¥)": "Min SC amount (¥)",
+  "礼物最少数量": "Min gift count",
+  "礼物动词": "Gift verb",
+  "上舰动词": "Guard verb",
+  "关注提示语": "Follow message",
+  "送出": "Sent",
+  "开通了": "Joined",
+  "关注了直播间": "followed the stream",
+  "显示内容": "Display mode",
+  "双语 / 全部": "Bilingual / all",
+  "仅主歌词": "Main only",
+  "仅副歌词 / 翻译": "Translation only",
+  "无歌词时隐藏": "Hide when no lyrics",
+  "上下渐隐范围": "Edge fade",
+  "当前行放大": "Active line scale",
+  "非当前行透明度": "Inactive opacity",
+  "状态文字": "Badge text",
+  "显示圆点": "Show dot",
+  "圆点颜色": "Dot color",
+  "24 小时制": "24-hour clock",
+  "显示秒": "Show seconds",
+  "显示日期": "Show date",
+  "显示歌手": "Show artist",
+  "显示音浪": "Show equalizer",
+  "显示进度条": "Show progress bar",
+  "无播放时隐藏": "Hide when idle",
+  "显示场景图标": "Show scene icon",
+  "显示装饰丝带与星星": "Show ribbon & stars"
 };
 // Dynamic labels with numbers, layer names and status values.
 globalThis.caPhrases=[(word,t,s)=>{
@@ -1921,7 +1967,7 @@ globalThis.caPhrases=[(word,t,s)=>{
   if(m=word.match(/^(.+) · 长按拖动调整顺序$/))return t(m[1])+' · Hold and drag to reorder';
   if(m=word.match(/^(组合预设|常用|已选|图层) (· )?(\d+(?: \/ \d+)?)\s*层?$/))return ({组合预设:'Group presets',常用:'Favorites',已选:'Selected',图层:'Layers'})[m[1]]+' '+m[3];
   if(m=word.match(/^(.+?)(?: )?(\d+)$/))if(s[m[1]])return s[m[1]]+' '+m[2];
-  if(m=word.match(/^(\d+(?:\.\d+)?)\s*(秒|分钟|分|人|层|张|条|行|个|字|个频段|次)$/))return m[1]+({秒:' s',分钟:' min',分:' min',人:'',层:m[1]==='1'?' layer':' layers',张:'',条:'',行:'',个:'',字:' characters',个频段:' bands',次:' times'})[m[2]];
+  if(m=word.match(/^(\d+(?:\.\d+)?)\s*(秒|分钟|分|人|层|张|条|行|个|字|个频段|次|级)$/))return m[1]+({秒:' s',分钟:' min',分:' min',人:'',层:m[1]==='1'?' layer':' layers',张:'',条:'',行:'',个:'',字:' characters',个频段:' bands',次:' times',级:' lv'})[m[2]];
   if(m=word.match(/^跟随组件（(.*)）$/))return 'Use layer setting ('+m[1]+')';
   if(m=word.match(/^已连接 (\d+) 个画面$/))return m[1]+' connected output'+(m[1]==='1'?'':'s');
   if(m=word.match(/^展示第 (\d+) 张$/))return 'Show image '+m[1];

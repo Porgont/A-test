@@ -173,17 +173,21 @@ export function widgetFontFamily(font,fontName){
 }
 const defaultDigits={gradient:false,end:'#6dd9ff',angle:115,glow:'#328cff',power:0,blur:12,blink:false};
 export const defaults = {
-  language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
-  streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
+  language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', titleIcon:true, chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
+  streamer:'Conium Acid', nameDecor:true, canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:false, showGift:true,maxLines:7, blocked:'', expire:0,
-  chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,
+  chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,chatOrder:'bottom',chatMinMedal:0,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   cards:false,cardPlates:{...plateDefaults,items:[]},cardVolume:25,cardOptions:initialCardOptions,cardStyles:initialCards,cardGap:10,cardLimit:5,cardAnchor:'bl',fromAlerts:'',
-  clockIcon:true,clockFace:{...defaultDigits},albumStyle:'square',albumPeriod:12,
+  cardMinPrice:0,cardMinGift:1,giftVerb:'',guardVerb:'',followText:'',
+  clockIcon:true,clockFace:{...defaultDigits},clock24:true,clockSeconds:true,clockDate:false,albumStyle:'square',albumPeriod:12,
   timer:false,timerIcon:true,timerFace:{...defaultDigits},timerFromClock:false,timerStart:0,timerHeld:0,
-  music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
+  music:true, lyric:true, musicArtist:true, musicWave:true, musicProgress:true, musicHideIdle:false,
+  lyrics:false, lyricsStyle:defaultLyricsStyle, lyricsMode:'both', lyricsHideIdle:false, lyricsFade:16, lyricsActiveScale:116, lyricsDimOpacity:40,
+  offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
+  badgeText:'', badgeDot:true, badgeDotColor:'',
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
   layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true
@@ -219,11 +223,14 @@ export const maxLayers=48;
 // instances share the input stream, never a mutable block of display options.
 const instanceKeys={
   rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
-  chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
-  cards:['cardOptions','cardStyles','cardPlates','cardGap','cardLimit','cardAnchor','cardVolume','fromAlerts'],
-  music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
+  chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','chatOrder','chatMinMedal','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
+  cards:['cardOptions','cardStyles','cardPlates','cardGap','cardLimit','cardAnchor','cardVolume','cardMinPrice','cardMinGift','giftVerb','guardVerb','followText','fromAlerts'],
+  music:['lyric','album','albumStyle','albumPeriod','idleText','musicArtist','musicWave','musicProgress','musicHideIdle'],
+  lyrics:['lyricsStyle','lyricsMode','lyricsHideIdle','lyricsFade','lyricsActiveScale','lyricsDimOpacity'],
+  nameTag:['streamer','nameDecor'],title:['title','titleIcon'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
-  clock:['clockIcon','clockFace'],timer:['timerStart','timerHeld','timerIcon','timerFace','timerFromClock'],game:['gameRatio','gameW','gameH','gameBorder','gameRadius'],liveBadge:[]
+  clock:['clockIcon','clockFace','clock24','clockSeconds','clockDate'],timer:['timerStart','timerHeld','timerIcon','timerFace','timerFromClock'],
+  game:['gameRatio','gameW','gameH','gameBorder','gameRadius'],liveBadge:['badgeText','badgeDot','badgeDotColor']
 };
 const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widgetTypes)].join('|')+')-([1-9]\\d{0,3})$');
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
@@ -643,7 +650,8 @@ export function chatProfile(value){
 }
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
-  cardLimit:[1,16],cardGap:[0,36],cardVolume:[0,100],albumPeriod:[3,60],
+  cardLimit:[1,16],cardGap:[0,36],cardVolume:[0,100],cardMinPrice:[0,10000],cardMinGift:[1,10000],albumPeriod:[3,60],
+  lyricsFade:[0,35],lyricsActiveScale:[100,145],lyricsDimOpacity:[10,90],chatMinMedal:[0,999],
   rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
   safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
@@ -651,7 +659,7 @@ const nums = {
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
-const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
+const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardAnchor:['tl','tr','bl','br'],chatOrder:['bottom','top'],lyricsMode:['both','main','sub'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default','none'],
   canvas:canvases,gameRatio:ratios,fit:['cover','contain']};
 const legacyAlertKeys=['alerts','alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume',
@@ -1001,12 +1009,13 @@ function normalizeFields(c={},keys=null) {
     }else if(nums[k]){
       const scale=k==='offset'?10:k==='timerHeld'?1000:1;
       if(Number.isFinite(Number(v)))out[k]=clamp(Math.round(v*scale)/scale,...nums[k]);
-    }else if(k==='accent'){
+    }else if(k==='accent'||k==='badgeDotColor'){
       if(typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))out[k]=v;
     }else if(k==='customBg'){
       if(typeof v==='string'&&mediaId.test(v))out[k]=v;
-    }else if(k==='chatHeading'||k==='chatSubtitle'){
-      if(typeof v==='string')out[k]=[...safeText(v,96).replace(/[\r\n\t]+/g,' ')].slice(0,k==='chatHeading'?40:20).join('');
+    }else if(k==='chatHeading'||k==='chatSubtitle'||k==='badgeText'||k==='giftVerb'||k==='guardVerb'||k==='followText'){
+      const limits={chatHeading:40,chatSubtitle:20,badgeText:20,giftVerb:16,guardVerb:16,followText:32};
+      if(typeof v==='string')out[k]=[...safeText(v,96).replace(/[\r\n\t]+/g,' ')].slice(0,limits[k]).join('');
     }else if(typeof out[k]==='boolean'){
       if(typeof v==='boolean')out[k]=v;
     }else out[k]=safeText(v,k==='blocked'?600:k==='streamer'?32:80);
@@ -1035,9 +1044,11 @@ function normalizeFields(c={},keys=null) {
 // layouts are stored here. A pre-3.13 file seeds all four from the original.
 const layoutKeys=[
   'layoutGuides',...instanceKeys.clock,'timer',...instanceKeys.timer,'albumStyle','albumPeriod','cards',...instanceKeys.cards,
-  'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','nameTag','liveBadge','clock',
+  'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','titleIcon','nameTag','nameDecor','liveBadge',...instanceKeys.liveBadge,'clock',
   'chat',...instanceKeys.chat,
-  'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
+  'music','album','lyric','musicArtist','musicWave','musicProgress','musicHideIdle',
+  'lyrics','lyricsStyle','lyricsMode','lyricsHideIdle','lyricsFade','lyricsActiveScale','lyricsDimOpacity',
+  'gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','widgetFX','widgetStyles'
 ];

@@ -19,10 +19,11 @@ export const extraLookFields={
   border:['tone','accent','thickness','radius','glow','style','speed','opacity'],
   spectrum:['tone','accent','shape','bars','opacity','mirror','glow'],
   vinyl:['tone','accent','arm','labelSize','opacity','glow'],
-  ranking:['tone','accent','ink','opacity','radius','bars','showFace'],
-  pomodoro:['tone','accent','restColor','ink','opacity','radius','showDaily','progress']
+  ranking:['tone','accent','ink','opacity','radius','bars','showFace','showHeader','showRank','showUnit','squareFace','podium'],
+  pomodoro:['tone','accent','restColor','ink','opacity','radius','showDaily','progress','showRound']
 };
 const bounded=(value,fallback,lo,hi)=>Number.isFinite(value)?Math.min(hi,Math.max(lo,value)):fallback;
+const shortText=(value,max)=>typeof value==='string'?[...value.replace(/[\x00-\x1F\x7F]+/g,' ')].slice(0,max).join(''):'';
 export function cleanExtra(kind,v={},look=false){
   const num=(k,d,l,h)=>Math.round(bounded(v[k],d,l,h));
   const color=(k,d)=>typeof v[k]==='string'&&/^#[a-f0-9]{6}$/i.test(v[k])?v[k]:d;
@@ -47,8 +48,12 @@ export function cleanExtra(kind,v={},look=false){
   if(kind==='vinyl')return {kind,tone,accent,opacity,glow,arm:bool('arm',true),labelSize:num('labelSize',55,20,96),
     speed:num('speed',12,3,60),always:bool('always',false)};
   if(kind==='ranking')return {...card,metric:pick('metric',['chat','gift']),limit:num('limit',5,1,10),
-    bars:bool('bars',true),showFace:bool('showFace',true)};
+    bars:bool('bars',true),showFace:bool('showFace',true),
+    showHeader:bool('showHeader',true),heading:shortText(v.heading,24),subtitle:shortText(v.subtitle,16),
+    emptyText:shortText(v.emptyText,40),showRank:bool('showRank',true),showUnit:bool('showUnit',true),
+    squareFace:bool('squareFace',false),podium:bool('podium',true)};
   if(kind==='pomodoro')return {...card,restColor:color('restColor','#15988c'),showDaily:bool('showDaily',true),progress:bool('progress',true),
+    showRound:bool('showRound',true),focusLabel:shortText(v.focusLabel,16),restLabel:shortText(v.restLabel,16),longLabel:shortText(v.longLabel,16),
     focus:num('focus',25,1,180),rest:num('rest',5,1,90),longRest:num('longRest',15,1,120),
     every:num('every',4,2,12),started:stamp('started'),elapsed:stamp('elapsed'),
     savedDay:stamp('savedDay'),earned:num('earned',0,0,86400000)};

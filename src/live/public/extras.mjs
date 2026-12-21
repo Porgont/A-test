@@ -7,11 +7,11 @@ export function extraMarkup(v){
   if(v.kind==='spectrum')return '<canvas aria-hidden="true"></canvas>';
   if(v.kind==='vinyl')return `<div class="disc-plate"><div class="disc-label">${icon('note',42)}<img hidden alt=""></div></div>${v.arm?'<i class="disc-arm"></i>':''}`;
   if(v.kind==='pomodoro')return `<div class="focus-stage">
-    <div class="focus-line">${icon('tomato',24)}<b></b><span></span></div>
+    <div class="focus-line">${icon('tomato',24)}<b></b>${v.showRound!==false?'<span></span>':''}</div>
     <strong></strong>${v.progress?'<div class="focus-track"><i></i></div>':''}
     ${v.showDaily?'<div class="focus-day"></div>':''}</div>`;
-  if(v.kind==='ranking')return `<div class="rank-stage"><header>${icon('podium',24)}
-    <b>${v.metric==='chat'?'弹幕榜':'礼物榜'}</b><span></span></header><div class="rank-list"></div></div>`;
+  if(v.kind==='ranking')return `<div class="rank-stage${v.podium!==false?' has-podium':''}${v.squareFace?' has-square-face':''}">${v.showHeader!==false?`<header>${icon('podium',24)}
+    <b>${esc(v.heading?.trim()||(v.metric==='chat'?'弹幕榜':'礼物榜'))}</b><span></span></header>`:''}<div class="rank-list"></div></div>`;
   return '';
 }
 export function styleExtra(el,v,g,r,style={}){
@@ -29,7 +29,7 @@ export function styleExtra(el,v,g,r,style={}){
     const rank=v.kind==='ranking',size=style.fontSize||(rank?20:65),gap=style.rowGap??8;
     const lh=style.lineHeight||(rank?1.2:1.34),ls=style.letterSpacing??(rank?0:-size*.02);
     const row=Math.max(50,Math.ceil(size*lh)+10);
-    const h=rank?80+v.limit*(row+gap+1):205-(v.showDaily?0:28)-(v.progress?0:13)+Math.max(0,size*lh-87.1);
+    const h=rank?(v.showHeader!==false?80:36)+v.limit*(row+gap+1):205-(v.showDaily?0:28)-(v.progress?0:13)+Math.max(0,size*lh-87.1);
     const width=Math.max(366,rank?72+size*8+Math.max(0,ls)*6:44+size*4.5+Math.max(0,ls)*8);
     const unit=Math.min(r.w/width,r.h/h);
     s.fontSize=unit+'px';
@@ -52,13 +52,15 @@ export function styleExtra(el,v,g,r,style={}){
 
 function drawFocus(el,v,now,en){
   const p=tomatoAt(v,now),accent=p.work?v.accent:v.restColor;
-  const key=[p.label,p.index,Math.ceil(p.remaining/1000),Math.floor(p.earned/60000)].join();
+  const custom=p.work?v.focusLabel:p.label==='长休息'?v.longLabel:v.restLabel;
+  const label=custom?.trim()||(en?(p.work?'Focus':p.label==='长休息'?'Long break':'Short break'):p.label);
+  const key=[label,v.showRound!==false?1:0,p.index,Math.ceil(p.remaining/1000),Math.floor(p.earned/60000)].join();
   if(el._focusKey===key)return;
   el._focusKey=key;
   el.style.setProperty('--ex-accent',accent);
-  const label=en?(p.work?'Focus':p.label==='长休息'?'Long break':'Short break'):p.label;
   el.querySelector('b').textContent=label+(v.started?'':v.elapsed?(en?' · Paused':' · 已暂停'):(en?' · Ready':' · 待开始'));
-  el.querySelector('span').textContent=en?`Round ${p.index+1} / ${v.every}`:`第 ${p.index+1} / ${v.every} 轮`;
+  const round=el.querySelector('.focus-line span');
+  if(round)round.textContent=en?`Round ${p.index+1} / ${v.every}`:`第 ${p.index+1} / ${v.every} 轮`;
   el.querySelector('strong').textContent=fmt(Math.ceil(p.remaining/1000));
   if(v.progress)el.querySelector('.focus-track i').style.transform=`scaleX(${p.passed/p.duration})`;
   if(v.showDaily)el.querySelector('.focus-day').textContent=en?`Today  ${Math.floor(p.earned/60000)} min`:`今日专注  ${Math.floor(p.earned/60000)} 分钟`;
@@ -69,21 +71,24 @@ function drawRanking(el,v,stage){
   const en=stage.c?.language==='en';
   const rows=sample?(en?['Spring Letter','Mint Soda','Cloud Island','Blueberry','Rain']:['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨']).map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
   const top=rows.slice(0,v.limit);
-  const key=[chat?1:0,sample?1:0,en?1:0,v.bars?1:0,v.showFace?1:0,...top.map(r=>r.user+':'+r.value+':'+(r.face||''))].join('|');
+  const showHeader=v.showHeader!==false,showRank=v.showRank!==false,showUnit=v.showUnit!==false,podium=v.podium!==false;
+  const key=[chat?1:0,sample?1:0,en?1:0,v.bars?1:0,v.showFace?1:0,showHeader?1:0,v.heading||'',v.subtitle||'',v.emptyText||'',showRank?1:0,showUnit?1:0,v.squareFace?1:0,podium?1:0,...top.map(r=>r.user+':'+r.value+':'+(r.face||''))].join('|');
   if(el._rankKey===key)return;
   el._rankKey=key;
-  if(en)el.querySelector('header b').textContent=chat?'Top chatters':'Top gifters';
-  el.querySelector('header span').textContent=en?(sample?'Demo':'This session'):sample?'示例':'本场';
+  const box=el.querySelector('.rank-stage');
+  if(box){box.classList.toggle('has-podium',podium);box.classList.toggle('has-square-face',!!v.squareFace)}
+  const headB=el.querySelector('header b'),headSpan=el.querySelector('header span');
+  if(headB)headB.textContent=v.heading?.trim()||(en?(chat?'Top chatters':'Top gifters'):(chat?'弹幕榜':'礼物榜'));
+  if(headSpan)headSpan.textContent=v.subtitle?.trim()||(en?(sample?'Demo':'This session'):sample?'示例':'本场');
+  const empty=v.emptyText?.trim()||(en?`Waiting for the first ${chat?'message':'gift'}`:`等待本场第一${chat?'条弹幕':'份礼物'}`);
   const list=el.querySelector('.rank-list');
   list.innerHTML=top.map(({user,value,face},i)=>{
-    const avatar=!v.showFace?'':face?`<span class="rank-face"><img alt="" referrerpolicy="no-referrer" decoding="async" src="${esc(face)}"></span>`:sample?userFace(i):'';
+    const avatar=!v.showFace?'':face?`<span class="rank-face${v.squareFace?' square':''}"><img alt="" referrerpolicy="no-referrer" decoding="async" src="${esc(face)}"></span>`:sample?userFace(i):'';
     return `<div class="rank-item">
     ${v.bars?`<i style="width:${Math.round(100*value/Math.max(1,top[0].value))}%"></i>`:''}
-    <em>${String(i+1).padStart(2,'0')}</em>${avatar}<b>${esc(user)}</b>
-    <strong>${Number(value)}<small> ${en?(chat?'msgs':'gifts'):chat?'条':'件'}</small></strong></div>`;
-  }).join('')||
-    (en?`<div class="rank-empty">Waiting for the first ${chat?'message':'gift'}</div>`:
-    `<div class="rank-empty">等待本场第一${chat?'条弹幕':'份礼物'}</div>`);
+    ${showRank?`<em>${String(i+1).padStart(2,'0')}</em>`:''}${avatar}<b>${esc(user)}</b>
+    <strong>${Number(value)}${showUnit?`<small> ${en?(chat?'msgs':'gifts'):chat?'条':'件'}</small>`:''}</strong></div>`;
+  }).join('')||`<div class="rank-empty">${esc(empty)}</div>`;
   for(const img of list.querySelectorAll('.rank-face img')){
     img.onerror=()=>img.parentElement?.remove();
     if(img.complete&&!img.naturalWidth)img.onerror();

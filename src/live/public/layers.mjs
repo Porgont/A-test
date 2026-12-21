@@ -158,7 +158,7 @@ function extraInspector(v,id){
   const row=body=>`<div class="parts-heading extra-row">${body}</div>`;
   const button=(act,key,label,shape)=>`<button type="button" class="btn secondary" data-act="${act}" data-item="${key}">${icon(shape,16)}<span>${label}</span></button>`;
   const clip=isClip(v.kind);
-  const num=(key,label,lo,hi)=>`<label>${label}<input type="number" min="${lo}" max="${hi}" step="1" data-layer-prop="${key}" aria-label="${label}" value="${v[key]}"></label>`;
+  const text=(prop,label,max,placeholder='')=>`<label class="ws-input"><span>${label}</span><input type="text" maxlength="${max}" data-layer-prop="${prop}" aria-label="${label}" value="${esc(v[prop]||'')}" placeholder="${placeholder}"></label>`;
   if(clip){
     const video=v.kind==='video',can=video||!!globalThis.ImageDecoder;
     return `<div class="extra-buttons">
@@ -182,15 +182,28 @@ function extraInspector(v,id){
     select('shape','频谱形状',{bars:'柱状',wave:'波形',ring:'环形'})+row(check('mirror','镜像显示',v))+
     slider('bars','频段数',v,8,64,'')+slider('gain','灵敏度',v,20,300,'%');
   if(v.kind==='ranking')return select('metric','排名依据',{chat:'弹幕条数',gift:'礼物件数'})+
-    slider('limit','显示人数',v,1,10,' 人')+row(check('bars','显示占比条',v)+check('showFace','显示头像',v))+
+    slider('limit','显示人数',v,1,10,' 人')+
+    row(check('bars','显示占比条',v)+check('showFace','显示头像',v))+
+    row(check('showRank','显示名次',v)+check('showUnit','显示单位',v))+
+    row(check('podium','前三名配色',v)+check('squareFace','方形头像',v))+
+    row(check('showHeader','显示顶部标题栏',v))+
+    (v.showHeader!==false?text('heading','榜单标题',24,v.metric==='chat'?'弹幕榜':'礼物榜')+text('subtitle','右上角文字',16,'本场'):'')+
+    text('emptyText','空榜提示文字',40,'等待本场第一条弹幕 / 礼物')+
     '<p class="note">按昵称统计连接后收到的新消息。醒目留言计入弹幕，礼物按件数累计。重新发起连接或重启服务后清零。</p>'+
     button('clearRanking',id,'清空本场两个榜单','undo');
-  if(v.kind==='pomodoro')return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}
+  if(v.kind==='pomodoro'){
+    const num=(key,label,lo,hi)=>`<label>${label}<input type="number" min="${lo}" max="${hi}" step="1" data-layer-prop="${key}" aria-label="${label}" value="${v[key]}"></label>`;
+    return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}
     ${button('tomatoAction','skip','下一阶段','next')}${button('tomatoAction','reset','复位','undo')}</div>
     <div class="focus-settings">${num('focus','专注（分）',1,180)}${num('rest','短休（分）',1,90)}
     ${num('longRest','长休（分）',1,120)}${num('every','每几轮长休',2,12)}</div>
     <p class="note">专注和休息自动交替。修改时长会重新开始当前阶段，复位保留今天已经专注的时间。</p>`+
-    row(check('showDaily','今日专注',v)+check('progress','进度条',v));
+    row(check('showRound','显示轮次',v)+check('showDaily','今日专注',v))+
+    row(check('progress','进度条',v))+
+    text('focusLabel','专注阶段名称',16,'专注')+
+    text('restLabel','短休阶段名称',16,'短休息')+
+    text('longLabel','长休阶段名称',16,'长休息');
+  }
   return '';
 }
 
@@ -209,8 +222,10 @@ function chatSection(c){
       ${tool('uploadSlot','upload','更换备用头像','data-slot="chatIcon"')}
       ${tool('resetSlot','undo','重置备用头像','data-slot="chatIcon" '+(c.imageSlots.chatIcon?'':'disabled'))}
     </div>`:'')+
+    (c.showMedals?range('chatMinMedal','粉丝牌最低等级',c,0,999,' 级'):'')+
     (c.showFaces?'<p class="note">没有头像或图片加载失败时，默认只显示文字。打开备用图标后可上传自己的图片。</p>':'')+
     toggle('showGift','列表显示礼物、上舰和关注',c)+
+    select('chatOrder','消息排序',[['bottom','最新在底部'],['top','最新在顶部']],c.chatOrder)+
     range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
 }
@@ -251,6 +266,10 @@ function cardSection(c,kind,rank,id){
     line+range('cardVolume','提示音音量',c,0,100,'%')+
     select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
     range('cardLimit','最多同时显示',c,1,16,' 张')+
+    row(number('cardMinPrice','SC 最低金额 (¥)',c,0,10000),number('cardMinGift','礼物最少数量',c,1,10000))+
+    `<label class="ws-input"><span>礼物动词</span><input type="text" maxlength="16" data-setting="giftVerb" value="${esc(c.giftVerb||'')}" placeholder="送出"></label>`+
+    `<label class="ws-input"><span>上舰动词</span><input type="text" maxlength="16" data-setting="guardVerb" value="${esc(c.guardVerb||'')}" placeholder="开通了"></label>`+
+    `<label class="ws-input"><span>关注提示语</span><input type="text" maxlength="32" data-setting="followText" value="${esc(c.followText||'')}" placeholder="关注了直播间"></label>`+
     '<p class="note">卡片过多时优先保留醒目留言。下方可调整所选消息类型的排版、图标和显示信息。</p>'+
     tip('实时连接或开放平台收到互动事件时才会显示礼物、上舰等互动。网页转发和独立浏览器仅提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
 }
@@ -290,18 +309,29 @@ function detail(v,id,now,c,owner,type,rank){
   if(id==='cards')return cardSection(c,type,rank,owner);
   if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
   if(id==='rolling')return rollSection(c,owner);
-  if(id==='lyrics')return '';
+  if(id==='lyrics')return select('lyricsMode','显示内容',[['both','双语 / 全部'],['main','仅主歌词'],['sub','仅副歌词 / 翻译']],c.lyricsMode)+
+    toggle('lyricsHideIdle','无歌词时隐藏',c)+
+    range('lyricsFade','上下渐隐范围',c,0,35,'%')+
+    range('lyricsActiveScale','当前行放大',c,100,145,'%')+
+    range('lyricsDimOpacity','非当前行透明度',c,10,90,'%');
+  if(id==='liveBadge')return `<label class="ws-input"><span>状态文字</span><input type="text" maxlength="20" data-setting="badgeText" value="${esc(c.badgeText||'')}" placeholder="${c.scene==='end'?'END':'LIVE'}"></label>`+
+    toggle('badgeDot','显示圆点',c)+
+    (c.badgeDot?`<div class="parts-heading"><span>圆点颜色</span><div class="extra-buttons"><input type="color" data-setting="badgeDotColor" aria-label="圆点颜色" value="${c.badgeDotColor||'#ffffff'}"><button type="button" class="btn linklike" data-act="resetBadgeDot" ${c.badgeDotColor?'':'disabled'}>默认</button></div></div>`:'');
   if(id==='game')return canvasRatio(c)+canvasAppearance(c)+'<p class="note">每个布局只能放一个透明画布。拖动可移动，拉动边框可等比缩放。请同步调整 OBS/B站直播姬中下层画面的位置和大小。</p>';
-  if(id==='clock')return `<label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label>`;
+  if(id==='clock')return `<div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label><label class="layer-check"><input type="checkbox" data-setting="clock24" ${c.clock24?'checked':''}>24 小时制</label></div>`+
+    `<div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="clockSeconds" ${c.clockSeconds?'checked':''}>显示秒</label><label class="layer-check"><input type="checkbox" data-setting="clockDate" ${c.clockDate?'checked':''}>显示日期</label></div>`;
   if(id==='timer')return `<label class="layer-check"><input type="checkbox" data-setting="timerIcon" ${c.timerIcon?'checked':''}>显示计时器图标</label>
     <div class="pair"><button type="button" class="btn secondary" data-act="toggleTimer">${icon(c.timerStart?'pause':'play',16)}<span>${c.timerStart?'暂停计时':c.timerHeld?'继续计时':'开始计时'}</span></button><button type="button" class="btn secondary" data-act="zeroTimer">${icon('undo',16)}<span>归零</span></button></div>`;
-  if(id==='music')return `<div class="parts-heading"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
+  if(id==='music')return `<div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="album" ${c.album?'checked':''}>专辑封面</label><label class="layer-check"><input type="checkbox" data-setting="lyric" ${c.lyric?'checked':''}>显示单行歌词</label></div>
+    <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="musicArtist" ${c.musicArtist?'checked':''}>显示歌手</label><label class="layer-check"><input type="checkbox" data-setting="musicWave" ${c.musicWave?'checked':''}>显示音浪</label></div>
+    <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="musicProgress" ${c.musicProgress?'checked':''}>显示进度条</label><label class="layer-check"><input type="checkbox" data-setting="musicHideIdle" ${c.musicHideIdle?'checked':''}>无播放时隐藏</label></div>
     ${c.album?`<div class="segments inner-tabs ws-tabs"><button type="button" data-key="albumStyle" data-val="square" aria-pressed="${c.albumStyle==='square'}">方形封面</button><button type="button" data-key="albumStyle" data-val="vinyl" aria-pressed="${c.albumStyle==='vinyl'}">旋转唱片</button></div>
       ${c.albumStyle==='vinyl'?`<label class="layer-slide">每圈时长<input type="range" min="3" max="60" data-setting="albumPeriod" data-unit=" 秒" value="${c.albumPeriod}" style="--fill:${(c.albumPeriod-3)/57*100}%"><output id="albumPeriod-val">${c.albumPeriod} 秒</output></label>`:''}`:''}
     <label class="ws-input"><span>无播放时的文案</span><input type="text" maxlength="42" data-setting="idleText" value="${esc(c.idleText)}" placeholder="暂无播放"></label>`;
   if(id==='title'||id==='nameTag'){
     const field=id==='title'?scenes[c.scene].field:'streamer';
-    return `<label class="ws-input"><span>${id==='title'?'标题文字':'名牌文字'}</span><input type="text" maxlength="${id==='title'?80:32}" data-setting="${field}" value="${esc(c[field])}"></label>`;
+    return `<label class="ws-input"><span>${id==='title'?'标题文字':'名牌文字'}</span><input type="text" maxlength="${id==='title'?80:32}" data-setting="${field}" value="${esc(c[field])}"></label>`+
+      (id==='title'?toggle('titleIcon','显示场景图标',c):toggle('nameDecor','显示装饰丝带与星星',c));
   }
   if(id==='gallery')return galleryInspector(c,now);
   if(id==='chat'){

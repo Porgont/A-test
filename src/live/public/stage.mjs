@@ -111,9 +111,9 @@ function header(c,g,show=null){
   const mini=g.top.w/g.u<1120;
   if(!flag&&!title&&!tag&&!timer&&!clock)return '';
   return `<header class="show-header ${mini?'narrow':''}" style="${box(g.top)}">
-    ${flag?`<div class="live-flag"><i></i><span>${c.scene==='end'?'END':'LIVE'}</span></div>`:''}
-    ${title?`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(streamTitle(c))}</strong></div>`:''}
-    ${tag?`<div class="header-name">${c.decor?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor?icon('stars',24):''}</div>`:''}
+    ${flag?`<div class="live-flag">${c.badgeDot!==false?`<i${c.badgeDotColor?` style="background:${c.badgeDotColor}"`:''}></i>`:''}<span>${esc(c.badgeText?.trim()||(c.scene==='end'?'END':'LIVE'))}</span></div>`:''}
+    ${title?`<div class="show-title">${c.titleIcon!==false?icon(scenes[c.scene].icon,38):''}<strong>${esc(streamTitle(c))}</strong></div>`:''}
+    ${tag?`<div class="header-name">${c.decor&&c.nameDecor!==false?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor&&c.nameDecor!==false?icon('stars',24):''}</div>`:''}
     ${show?'':c.decor?`<div class="skyline"><i class="diamond"></i><em></em><em></em><em></em></div>`:'<div style="flex:1"></div>'}
     ${timer?`<div class="show-clock show-timer">${c.timerIcon===false?'':icon('timer',31)}<b>00:00:00</b></div>`:''}
     ${clock?`<div class="show-clock">${c.clockIcon===false?'':icon('clock',31)}<b>00:00:00</b></div>`:''}
@@ -124,12 +124,12 @@ function footer(c,g,show=null){
   const music=c.music&&want('music'),gallery=c.gallery&&c.galleryItems.length&&want('gallery');
   if(!music&&!gallery)return '';
   return `<footer class="show-footer ${g.foot.w/g.u<1160?'compact-foot':''}" style="${box(g.foot)}">
-    ${music?`<div class="now-playing glass-stage">
+    ${music?`<div class="now-playing glass-stage${c.musicHideIdle?' is-idle-hidden':''}">
        ${c.album?`<div class="album-art${c.albumStyle==='vinyl'?' spinning-cover':''}" style="--period:${c.albumPeriod}s">${slotArt(c,'cover')}<img alt="" class="cover" hidden></div>`:''}
        <div class="music-detail">
-         <div class="track-meta">${icon('note',29)}<strong class="song"></strong><span class="by"></span><div class="equal">${waveform()}</div></div>
+         <div class="track-meta">${icon('note',29)}<strong class="song"></strong>${c.musicArtist!==false?'<span class="by"></span>':''}${c.musicWave!==false?`<div class="equal">${waveform()}</div>`:''}</div>
          ${c.lyric?'<div class="lyric"></div>':''}
-         <div class="timeline"><div><i></i></div><small></small></div>
+         ${c.musicProgress!==false?'<div class="timeline"><div><i></i></div><small></small></div>':''}
        </div>
     </div>`:''}
     ${gallery?`<div class="photo-strip ${music?'':'only-photo'}"><div class="slides"></div><div class="paging"></div></div>`:''}
@@ -220,6 +220,10 @@ function styleLyricWall(el,c,g){
   el.style.setProperty('--lw-fs',s.fontSize*u+'px');
   el.style.setProperty('--lw-shadow',s.shadow?`0 ${(s.shadow*u*.24).toFixed(2)}px ${(s.shadow*u).toFixed(2)}px rgba(6,16,36,.52)`:'none');
   el.style.setProperty('--lw-glow',s.shadow?`0 ${(s.shadow*u*.18).toFixed(2)}px ${(s.shadow*u*1.15).toFixed(2)}px ${stageColor(stageColor(s.activeColor,60,'#061024'),69.84)}`:'none');
+  const fade=clamp(Number.isFinite(c.lyricsFade)?c.lyricsFade:16,0,35);
+  el.style.setProperty('--lw-fade',fade+'%');
+  el.style.setProperty('--lw-fade-end',(100-fade)+'%');
+  el.classList.toggle('is-idle-hidden',!!c.lyricsHideIdle);
 }
 function stageMarkup(c,g,example,partial,visible) {
   const transparent=c.showGame!==false&&visible('game');
@@ -696,7 +700,9 @@ class WidgetPlayback{
       rows=[...demo,...rows];
     }
     rows=rows.slice(-c.maxLines);
-    const key=rows.map(r=>r.id+':'+(r.revision||0)).join();
+    const topFirst=c.chatOrder==='top';
+    if(topFirst)rows=[...rows].reverse();
+    const key=(topFirst?'T|':'B|')+rows.map(r=>r.id+':'+(r.revision||0)).join();
     if(key===this.lastChat&&panel.childElementCount>0)return;
     this.lastChat=key;
     if(!rows.length){
@@ -730,7 +736,7 @@ class WidgetPlayback{
       else panel.insertBefore(item,cursor);
     }
     if(changed){
-      while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)panel.firstChild.remove();
+      while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)(topFirst?panel.lastChild:panel.firstChild).remove();
     }
   }
   renderSongTitles(now){
@@ -757,8 +763,8 @@ class WidgetPlayback{
     if(el){
       const song=this.get('.song'),by=this.get('.by');
       const name=t?.title||(en&&this.c.idleText==='暂无播放'?'Nothing playing':this.c.idleText)||'',artist=t?.artist||'';
-      const changed=song.textContent!==name||by.textContent!==artist;
-      if(changed){song.textContent=name;by.textContent=artist}
+      const changed=song.textContent!==name||(by&&by.textContent!==artist);
+      if(changed){song.textContent=name;if(by)by.textContent=artist}
       const cover=this.get('.cover');
       if(cover){
         cover.hidden=true;cover.onload=()=>cover.hidden=false;cover.onerror=()=>cover.hidden=true;
@@ -766,7 +772,7 @@ class WidgetPlayback{
         else cover.removeAttribute('src');
       }
       el.classList.toggle('silent',!t);
-      if(changed){this.scrollOverflow(song);this.scrollOverflow(by)}
+      if(changed){this.scrollOverflow(song);if(by)this.scrollOverflow(by)}
     }
     const changed=this.mountLyricWall();
     this.positionMusic(changed);
@@ -775,14 +781,18 @@ class WidgetPlayback{
     const wall=this.get('.lyric-wall');if(!wall)return false;
     const track=wall.querySelector('.lyric-track');if(!track)return false;
     wall._layoutLyrics=snap=>this.positionLyrics(this.currentPos||0,snap);
-    const key=this.wallLines.map(l=>l.at+'\t'+l.word+'\t'+l.sub).join('\n');
+    const mode=this.c.lyricsMode||'both';
+    const key=mode+'\n'+this.wallLines.map(l=>l.at+'\t'+l.word+'\t'+l.sub).join('\n');
     if(key===this.lyricKey)return false;
     this.lyricKey=key;this.lyricIdx=-2;this.lyricStart=0;this.lyricEnd=Infinity;
     wall.classList.toggle('empty',!this.wallLines.length);
     if(!this.wallLines.length){track.replaceChildren();return true}
     track.innerHTML=this.wallLines.map((line,i)=>{
-      const body=line.word?`<span class="lyric-main">${esc(line.word)}</span>${line.sub?`<span class="lyric-sub">${esc(line.sub)}</span>`:''}`:
-        '<span class="lyric-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+      let body;
+      if(!line.word)body='<span class="lyric-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+      else if(mode==='main')body=`<span class="lyric-main">${esc(line.word)}</span>`;
+      else if(mode==='sub')body=`<span class="lyric-main">${esc(line.sub||line.word)}</span>`;
+      else body=`<span class="lyric-main">${esc(line.word)}</span>${line.sub?`<span class="lyric-sub">${esc(line.sub)}</span>`:''}`;
       return `<div class="lyric-row${line.word?'':' is-dots'}" data-i="${i}">${body}</div>`;
     }).join('');
     return true;
@@ -804,13 +814,15 @@ class WidgetPlayback{
     const forward=idx>prev,u=this.g.u,fs=this.c.lyricsStyle.fontSize*u;
     const H=viewport.clientHeight||wall.clientHeight||320*u;
     const start=Math.max(0,idx-6),end=Math.min(nodes.length-1,idx+7);
+    const activeScale=(Number.isFinite(this.c.lyricsActiveScale)?this.c.lyricsActiveScale:116)/100;
+    const dim=(Number.isFinite(this.c.lyricsDimOpacity)?this.c.lyricsDimOpacity:40)/100;
     const stateOf=d=>{
-      if(d===0)return [1.16,1,0];
-      if(d===-1)return [.92,.36,1.1];
-      if(d<=-2)return [.86,.15,2];
-      if(d===1)return [.96,.62,.4];
-      if(d===2)return [.91,.4,1.1];
-      return [.86,.22,1.9];
+      if(d===0)return [activeScale,1,0];
+      if(d===-1)return [.92,clamp(dim*.9,.05,.95),1.1];
+      if(d<=-2)return [.86,clamp(dim*.38,.04,.75),2];
+      if(d===1)return [.96,clamp(dim*1.55,.08,.98),.4];
+      if(d===2)return [.91,clamp(dim,.06,.9),1.1];
+      return [.86,clamp(dim*.55,.04,.8),1.9];
     };
     const hs=new Map();
     for(let i=start;i<=end;i++){
@@ -819,7 +831,7 @@ class WidgetPlayback{
     }
     for(let i=start;i<=end;i++)hs.set(i,nodes[i].offsetHeight||fs*1.25);
     const customGap=this.c.widgetStyles?.lyrics?.rowGap;
-    const gap=Number.isFinite(customGap)&&customGap>=0?customGap*u:Math.max(10*u,fs*.46),activeH=hs.get(idx)*1.16;
+    const gap=Number.isFinite(customGap)&&customGap>=0?customGap*u:Math.max(10*u,fs*.46),activeH=hs.get(idx)*activeScale;
     const anchorY=H<activeH*2.6?(H-activeH)/2:clamp(H*.34-activeH*.24,14*u,Math.max(14*u,H-activeH-14*u));
     const vTop=new Map([[idx,anchorY]]);
     for(let i=idx+1;i<=end;i++){
@@ -866,8 +878,8 @@ class WidgetPlayback{
       const text=ex?(this.c.language==='en'?lyricsEN:demoLines)[Math.floor(pos/8)%demoLines.length]:lyricAt(this.lines,pos+this.c.offset);
       if(lyric&&lyric.textContent!==text){lyric.textContent=text;lyric.classList.toggle('long',text.length>20);this.scrollOverflow(lyric,1.6)}
       const cur=this.get('.timeline small'),label=t?fmt(pos)+(t.duration?' / '+fmt(t.duration):''):'';
-      if(cur.textContent!==label)cur.textContent=label;
-      this.get('.timeline i').style.width=(t?.duration?100*pos/t.duration:0)+'%';
+      if(cur&&cur.textContent!==label)cur.textContent=label;
+      const bar=this.get('.timeline i');if(bar)bar.style.width=(t?.duration?100*pos/t.duration:0)+'%';
     }
     this.positionLyrics(pos,force);
   }
@@ -902,8 +914,11 @@ class WidgetPlayback{
     if(sec!==this.second||(clock&&!clock.textContent)){
       this.second=sec;
       if(clock){
-        setClockDigits(clock,
-          new Date(now).toLocaleTimeString('zh-CN',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+        const dt=new Date(now),h24=this.c.clock24!==false,secOn=this.c.clockSeconds!==false;
+        const time=dt.toLocaleTimeString(h24?'zh-CN':this.c.language==='en'?'en-US':'zh-CN',
+          {hourCycle:h24?'h23':'h12',hour:'2-digit',minute:'2-digit',...(secOn?{second:'2-digit'}:{})});
+        const prefix=this.c.clockDate?String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')+' ':'';
+        setClockDigits(clock,prefix+time);
       }
       const left=this.get('.countdown');
       if(left)left.textContent=fmt(Math.ceil(Math.max(0,this.c.breakUntil-now)/1000));

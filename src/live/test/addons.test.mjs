@@ -6,6 +6,7 @@ import {cleanExtra,clipMs,changeClip,tomatoAt,changeTomato,InteractionBoard,extr
 import {mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {styleExtra,paintSpectrum} from '../public/extras.mjs';
 import {applyProjection,shadowSamples} from '../public/shadows.mjs';
+import {authorBadges} from '../public/stream.mjs';
 
 const id='0123456789abcdef0123456789abcdef';
 const add=(c,kind,options={})=>applySettings(c,createLayer(c,kind,options).patch);
@@ -253,4 +254,46 @@ test('song title looks preserve contents, idle behavior and per-layer output sel
   assert.deepEqual(standaloneConfig(c).layers,c.layers);
   const invalid=add(normalize(),'songtitle',{idleText:'xy'.repeat(41),hidePaused:'yes',overflow:'anything'}).layers[id];
   assert.equal(invalid.overflow,'marquee');assert.equal(invalid.idleText.length,60);assert.equal(invalid.hidePaused,false);
+});
+
+test('V3.33 widget customization fields validate bounds, copy cleanly and filter medal badges',()=>{
+  const rank=cleanExtra('ranking',{showHeader:false,heading:'x'.repeat(40),subtitle:'y'.repeat(30),emptyText:'z'.repeat(60),showRank:false,showUnit:false,squareFace:true,podium:false});
+  assert.equal(rank.showHeader,false);assert.equal(rank.heading.length,24);assert.equal(rank.subtitle.length,16);assert.equal(rank.emptyText.length,40);
+  assert.equal(rank.showRank,false);assert.equal(rank.showUnit,false);assert.equal(rank.squareFace,true);assert.equal(rank.podium,false);
+  const pomo=cleanExtra('pomodoro',{showRound:false,focusLabel:'冲刺\n'.repeat(10),restLabel:'喝水',longLabel:'休息一下'});
+  assert.equal(pomo.showRound,false);assert.equal(pomo.focusLabel.length,16);assert.equal(pomo.restLabel,'喝水');assert.equal(pomo.longLabel,'休息一下');
+  assert.ok(!pomo.focusLabel.includes('\n'));
+  const c=normalize({
+    clock24:false,clockSeconds:false,clockDate:true,
+    badgeText:'A'.repeat(30),badgeDot:false,badgeDotColor:'#ff3366',
+    titleIcon:false,nameDecor:false,
+    musicArtist:false,musicWave:false,musicProgress:false,musicHideIdle:true,
+    lyricsMode:'sub',lyricsHideIdle:true,lyricsFade:99,lyricsActiveScale:200,lyricsDimOpacity:2,
+    chatOrder:'top',chatMinMedal:10,
+    cardMinPrice:50,cardMinGift:5,giftVerb:'投喂',guardVerb:'成为了',followText:'点了个关注'
+  });
+  assert.equal(c.clock24,false);assert.equal(c.clockSeconds,false);assert.equal(c.clockDate,true);
+  assert.equal(c.badgeText.length,20);assert.equal(c.badgeDot,false);assert.equal(c.badgeDotColor,'#ff3366');
+  assert.equal(c.titleIcon,false);assert.equal(c.nameDecor,false);
+  assert.equal(c.musicArtist,false);assert.equal(c.musicWave,false);assert.equal(c.musicProgress,false);assert.equal(c.musicHideIdle,true);
+  assert.equal(c.lyricsMode,'sub');assert.equal(c.lyricsHideIdle,true);
+  assert.equal(c.lyricsFade,35);assert.equal(c.lyricsActiveScale,145);assert.equal(c.lyricsDimOpacity,10);
+  assert.equal(c.chatOrder,'top');assert.equal(c.chatMinMedal,10);
+  assert.equal(c.cardMinPrice,50);assert.equal(c.cardMinGift,5);
+  assert.equal(c.giftVerb,'投喂');assert.equal(c.guardVerb,'成为了');assert.equal(c.followText,'点了个关注');
+  assert.equal(normalize({badgeDotColor:'red'}).badgeDotColor,'');
+  assert.equal(normalize({chatOrder:'middle'}).chatOrder,'bottom');
+  assert.equal(normalize({lyricsMode:'unknown'}).lyricsMode,'both');
+  assert.equal(authorBadges(c,{medal:'蒲瓜',level:5},c),'');
+  assert.ok(authorBadges(c,{medal:'蒲瓜',level:12},c).includes('蒲瓜'));
+  const badgeCopy=copyComponent(c,'liveBadge');
+  const withCopy=applySettings(c,badgeCopy.patch);
+  assert.equal(withCopy.layers[badgeCopy.id].options.badgeDotColor,'#ff3366');
+  assert.equal(withCopy.layers[badgeCopy.id].options.badgeText.length,20);
+  assert.match(layerInspector(c,'clock',start),/24 小时制/);
+  assert.match(layerInspector(c,'liveBadge',start),/状态文字/);
+  assert.match(layerInspector(c,'music',start),/无播放时隐藏/);
+  assert.match(layerInspector(c,'lyrics',start),/上下渐隐范围/);
+  assert.match(layerInspector(c,'chat',start),/粉丝牌最低等级/);
+  assert.match(layerInspector(c,'cards',start),/SC 最低金额/);
 });

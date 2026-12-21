@@ -60,7 +60,8 @@ export function authorBadges(c,p,settings=c){
     if(role)badges.push(`<i class="dm-tag guard">${role}</i>`);
     if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
   }
-  if(settings.showMedals&&p.medal)badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
+  const minMedal=Number.isFinite(settings.minMedal)?settings.minMedal:(Number.isFinite(settings.chatMinMedal)?settings.chatMinMedal:0);
+  if(settings.showMedals&&p.medal&&(!minMedal||(p.level||0)>=minMedal))badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
   return badges.join('');
 }
 function pictureFor(p){
@@ -175,7 +176,14 @@ export function createEventCard(c,row,manual=false,count=row.count||1,position=p
   const labels=authorBadges(c,p,identity);
   const badges=labels?`<span class="ev-tags">${labels}</span>`:'';
   const en=c.language==='en',who=identity.showName?row.user:'';
-  const info=type==='gift'?(en?'Sent ':'送出 ')+row.gift:row.text;
+  const gv=c.giftVerb?.trim(),gdv=c.guardVerb?.trim(),fv=c.followText?.trim();
+  let info=row.text;
+  if(type==='gift')info=(gv?gv+' ':(en?'Sent ':'送出 '))+row.gift;
+  else if(type==='follow'&&fv)info=fv;
+  else if(type==='guard'&&gdv&&typeof row.text==='string'){
+    if(row.text.startsWith('开通了'))info=gdv+row.text.slice(3);
+    else if(row.text.startsWith('became '))info=gdv+' '+row.text.slice(7);
+  }
   const mark=type==='gift'?'× '+count:type==='sc'&&row.price?'¥'+row.price:'';
   el.innerHTML=`<div class="ev-icon">${icon(glyph)}${face}</div>
     <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${badges}${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
@@ -378,6 +386,7 @@ export class CardFeed {
       const type=Object.hasOwn(eventNames,r.type)?r.type:'message';
       const opt=opts[type];
       if(!opt?.on)continue;
+      if(type==='sc'&&c.cardMinPrice>0&&(Number(r.price)||0)<c.cardMinPrice)continue;
       const ms=opt.seconds*1000;
       if(ms&&r.ts&&now-r.ts>=ms)continue;
       const key=giftCombo(r,false);
@@ -389,7 +398,9 @@ export class CardFeed {
         combined.push({...r,type,combo:key,count:r.count||1,cardMs:ms});
       }
     }
-    const items=[...combined,...this.manual.map(m=>({...m,cardMs:Math.max(1000,m.expires-m.ts)}))];
+    const minGift=c.cardMinGift||1;
+    const filtered=minGift>1?combined.filter(r=>r.type!=='gift'||(r.count||1)>=minGift):combined;
+    const items=[...filtered,...this.manual.map(m=>({...m,cardMs:Math.max(1000,m.expires-m.ts)}))];
     if(items.length>this.limit){
       while(items.length>this.limit){
         const idx=items.findIndex(item=>item.type!=='sc');
