@@ -65,6 +65,7 @@ el('go').onclick=async()=>{
     await reset();
     const active={tabId:tab.id,room,port:+code[1],secret:code[2],session:crypto.randomUUID()};
     await chrome.storage.session.set({active});
+    await chrome.scripting.executeScript({target:{tabId:tab.id},files:['faces.js'],world:'MAIN'}).catch(()=>{});
     await chrome.scripting.executeScript({target:{tabId:tab.id},files:['reader.js','watch.js']});
     const result=await chrome.tabs.sendMessage(tab.id,{type:'start',session:active.session,history:el('history').checked},{frameId:0});
     if(!result?.note)throw Error();

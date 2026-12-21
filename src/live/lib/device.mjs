@@ -35,7 +35,9 @@ export function chatBatch(body){
     const text=safeText(item?.text,220).trim(),user=safeText(item?.user,48).trim();
     if(!text)throw fail('消息内容为空');
     const key=safeText(item.key,100).trim();
-    return {user,text,key:key&&key!=='0'?key:randomUUID(),...(item.anonymous===true?{anonymous:true}:chatProfile(item.profile)),...chatEmotes(item.emotes,text),...(item.initial===true?{initial:true}:{})};
+    const color=typeof item.color==='string'&&/^#[a-f\d]{6}$/i.test(item.color)?item.color.toLowerCase():
+      Number.isInteger(item.color)&&item.color>=0&&item.color<=0xffffff?'#'+item.color.toString(16).padStart(6,'0'):'';
+    return {user,text,key:key&&key!=='0'?key:randomUUID(),...(item.anonymous===true?{anonymous:true}:chatProfile(item.profile)),...chatEmotes(item.emotes,text),...(color?{color}:{}),...(item.initial===true?{initial:true}:{})};
   });
   return {room,messages};
 }

@@ -374,6 +374,25 @@ test('high-traffic bursts preserve exact id_str portrait matching and block same
   assert.equal(received.filter(r=>r.text==='带头像目标').length,1);
 });
 
+test('relay forwards page-supplied public avatars and colors while dropping them on anonymous rows',async t=>{
+  const {b,tick,received}=fixture(t,{live:true});
+  await b.switchTo({mode:'relay',room:'55'});
+  const count=b.relay({room:'55',chatReady:true,messages:[
+    {key:'dm:uuid-face-1',user:'小蒲',text:'有头像',color:0x33aaff,profile:{face,medal:'蒲瓜',level:12,guard:3,admin:true}},
+    {key:'dm:uuid-anon-2',user:'神秘人',text:'匿名',anonymous:true,color:0xffffff,profile:{face}}
+  ]});
+  assert.equal(count,2);
+  await tick(150);
+  const [normal,anon]=received;
+  assert.equal(normal.profile.face,face);
+  assert.equal(normal.profile.medal,'蒲瓜');
+  assert.equal(normal.profile.level,12);
+  assert.equal(normal.profile.guard,3);
+  assert.equal(normal.profile.admin,true);
+  assert.equal(normal.color,'#33aaff');
+  assert.equal(anon.profile,undefined);
+});
+
 test('a late recent-list response cannot resurrect chat after broadcast end',async t=>{
   let release;
   const {b,sockets,calls,received,tick}=fixture(t,{live:true,history:()=>new Promise(resolve=>{release=resolve})});

@@ -82,12 +82,62 @@ function createRoomReader(deliver){
     return {user:user.slice(0,48)||'观众',...rich,...sender(node,body,author),...(anonymous?{anonymous:true}:{})};
   }
   let current;
+  const faceRe=/^(?:https?:)?\/\/i[012]\.hdslb\.com\/bfs\/face\/(?!noface\.)/i;
+  const badId=/^(?:0+|-1|undefined|null|nan)$/i;
+  const safeFace=v=>{
+    const s=typeof v==='string'?v.trim().split(/[?#]/,1)[0]:'';
+    return s&&s.length<=350&&faceRe.test(s)?s:'';
+  };
+  const mergeMeta=(row,meta)=>{
+    if(!meta||row.anonymous)return;
+    const p={...row.profile};
+    if(!p.face&&meta.face)p.face=meta.face;
+    if(!p.medal&&meta.medal){
+      p.medal=meta.medal;
+      if(meta.level)p.level=meta.level;
+    }else if(p.medal&&meta.medal===p.medal&&!p.level&&meta.level)p.level=meta.level;
+    if(!p.title&&meta.title)p.title=meta.title;
+    if(!p.guard&&meta.guard)p.guard=meta.guard;
+    if(!p.admin&&meta.admin)p.admin=true;
+    if(Object.keys(p).length)row.profile=p;
+    if(row.color===undefined&&meta.color!==undefined)row.color=meta.color;
+  };
+  const keepFace=(s,raw)=>{
+    let data;
+    try{data=typeof raw==='string'?JSON.parse(raw):null}catch{return}
+    if(!data||typeof data!=='object')return;
+    const id=typeof data.id==='string'?data.id.trim():'';
+    if(!id||id.length>96||badId.test(id)||/[\s|]/.test(id))return;
+    const meta={};
+    const face=safeFace(data.face);if(face)meta.face=face;
+    const medal=typeof data.medal==='string'?data.medal.trim().slice(0,16):'';
+    if(medal){meta.medal=medal;const lvl=Number(data.level);if(Number.isInteger(lvl)&&lvl>=1&&lvl<=999)meta.level=lvl}
+    const title=typeof data.title==='string'?data.title.trim().slice(0,12):'';
+    if(title&&!/^(?:\[表情\]\s*)+$/.test(title))meta.title=title;
+    const guard=Number(data.guard);if(guard>=1&&guard<=3)meta.guard=guard;
+    if(data.admin===true)meta.admin=true;
+    const color=Number(data.color);if(Number.isInteger(color)&&color>=0&&color<=0xffffff)meta.color=color;
+    if(!Object.keys(meta).length)return;
+    const now=Date.now();
+    s.faces.delete(id);s.faces.set(id,{at:now,...meta});
+    if(s.faces.size>512){
+      for(const [k,v] of s.faces){
+        if(now-v.at>60000||s.faces.size>512)s.faces.delete(k);
+        else break;
+      }
+    }
+    const key='dm:'+id;
+    for(const pending of s.pending)if(pending.key===key)mergeMeta(pending,meta);
+  };
   function stop(){
     const s=current;if(!s)return;
     current=null;
     clearInterval(s.tick);clearTimeout(s.timer);clearTimeout(s.scan);
     for(const observer of s.docs.values())observer.disconnect();
     document.removeEventListener('load',s.frame,true);
+    document.removeEventListener('__pugua_face_data',s.onFace);
+    document.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:false}));
+    s.faces.clear();
   }
   function schedule(s,delay=250){
     if(s!==current||s.timer||s.busy)return;
@@ -115,13 +165,21 @@ function createRoomReader(deliver){
       if(last&&last.sig===sig&&(!id||!last.id||last.id===id)){
         if(id&&!last.id){
           last.id=id;
-          if(s.pending.includes(last.row))last.row.key='dm:'+id;
+          if(s.pending.includes(last.row)){
+            last.row.key='dm:'+id;
+            const cached=s.faces.get(id);
+            if(cached&&Date.now()-cached.at<=60000)mergeMeta(last.row,cached);
+          }
         }
         if(row.profile)last.row.profile={...last.row.profile,...row.profile};
         if(row.emotes)last.row.emotes=row.emotes;
         continue;
       }
       const entry={...row,initial,key:id?'dm:'+id:crypto.randomUUID()};
+      if(id){
+        const cached=s.faces.get(id);
+        if(cached&&Date.now()-cached.at<=60000)mergeMeta(entry,cached);
+      }
       s.seen.set(node,{sig,id,row:entry});
       if(initial&&!s.history)continue;
       additions.push(entry);
@@ -197,7 +255,10 @@ function createRoomReader(deliver){
   }
   function start(m){
     stop();
-    const s=current={docs:new Map(),seen:new WeakMap(),changed:new Set(),pending:[],skipped:0,session:m.session,history:m.history===true};
+    const s=current={docs:new Map(),seen:new WeakMap(),changed:new Set(),pending:[],faces:new Map(),skipped:0,session:m.session,history:m.history===true};
+    s.onFace=e=>{if(s===current)keepFace(s,e.detail)};
+    document.addEventListener('__pugua_face_data',s.onFace);
+    document.dispatchEvent(new CustomEvent('__pugua_face_ctrl',{detail:true}));
     scan(s,true);
     s.frame=e=>{if(e.target?.tagName==='IFRAME'&&s===current){scan(s,true);schedule(s)}};
     document.addEventListener('load',s.frame,true);

@@ -680,7 +680,7 @@ export class Bili {
     let accepted=0,added=0;
     if(Array.isArray(messages))for(const item of messages){
       if(!item)continue;
-      const row={user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile,emotes:item.emotes,anonymous:item.anonymous===true};
+      const row={user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile,emotes:item.emotes,color:item.color,anonymous:item.anonymous===true};
       const initial=item.initial===true;
       if(supplement?supplement(row,'relay',initial):this.enqueue(row,initial,null,id)){
         accepted++;if(!initial)added++;

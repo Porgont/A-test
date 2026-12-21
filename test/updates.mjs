@@ -6,9 +6,10 @@ const read=file=>readFileSync(new URL("../src/"+file,import.meta.url),"utf8").re
 const {version}=JSON.parse(read("version.json"));
 // Keep source files readable while saving space across the offline pages.
 const cssVars={text:'t',sub:'s',blue:'b',paper:'p',inset:'i',tint:'k'};
-const css=s=>s.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s*\n\s*/g,"").replace(/\s*([{};,>~])\s*/g,"$1").replace(/:\s+/g,":").replace(/;}/g,"}").replace(/@media \(/g,"@media(").replace(/--news-(text|sub|blue|paper|inset|tint)\b/g,(_,k)=>"--n"+cssVars[k]);
-const js=s=>s.replace(/^\/\/.*\n/gm,"").replace(/^ +/gm,"").replace(/([;{},])\n+/g,"$1").replace(/(\|\|)\n+/g,"$1").replace(/\n+(?=[})])/g,"");
+const shrink=s=>s.replace(/ca-news-(head|heading|count|close|scroll|empty)\b/g,(_,k)=>"cn-"+k[0]+k.at(-1));
+const css=s=>shrink(s.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s*\n\s*/g,"").replace(/\s*([{};,>~])\s*/g,"$1").replace(/:\s+/g,":").replace(/;}/g,"}").replace(/@media \(/g,"@media(").replace(/--news-(text|sub|blue|paper|inset|tint)\b/g,(_,k)=>"--n"+cssVars[k]));
+const js=s=>shrink(s.replace(/^\/\/.*\n/gm,"").replace(/^ +/gm,"").replace(/([;{},])\n+/g,"$1").replace(/(\|\|)\n+/g,"$1").replace(/\n+(?=[})])/g,""));
 const inline=file=>file.endsWith(".css")?css(read(file)):js(read(file));
 export const updatesStyle=inline("updates.css"),updatesScript=inline("updates.js");
 export {updatesButton};
-export const updatesDialog=releaseDialog(JSON.parse(read("updates.json")),version);
+export const updatesDialog=shrink(releaseDialog(JSON.parse(read("updates.json")),version));

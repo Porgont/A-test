@@ -20,7 +20,7 @@ export const appFiles=[
   'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
   'docs/ARTWORK.md','docs/DEPLOY.md','deploy/nginx-live.conf','deploy/pugua-live.service','deploy/env.example',
   ...['bili','room-page','music','device','connector','news'].map(f=>'lib/'+f+'.mjs'),
-  ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js'].map(f=>'browser-bridge/'+f),
+  ...['popup.html','manifest.json','popup.js','rooms.js','worker.js','reader.js','watch.js','faces.js'].map(f=>'browser-bridge/'+f),
   ...['index.html','launch.js','english.js','language.js','shortcuts.css','shortcuts.html','overlay.html','overlay.mjs','stage.css','studio.css','art/mark.svg',
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
   ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes','editing','styles','plates','gallery-output'].map(f=>'test/'+f+'.test.mjs')
