@@ -37,6 +37,14 @@ export async function getRecent(room,signal){
   const rows=[...(Array.isArray(data.admin)?data.admin:[]),...(Array.isArray(data.room)?data.room:[])];
   return rows.filter(r=>r&&typeof r==='object').sort((a,b)=>String(a.timeline||'').localeCompare(String(b.timeline||'')));
 }
+// Look up the room itself, never its viewers. Don't send chat text, names,
+// account IDs or browser credentials to the endpoint or retain its raw reply.
+export async function roomHostPortrait(room,signal){
+  const data=await jsonGet('live_user/v1/UserInfo/get_anchor_in_room?roomid='+roomNumber(room),signal);
+  const name=data?.info?.uname,face=chatProfile(data?.info).profile?.face;
+  if(typeof name!=='string'||name.length>48||!face||privateSender(data.info))return null;
+  return {name:name.trim(),face};
+}
 // Never resolve UIDs or use origin_info. Respect anonymous names and hidden medals.
 function privateSender(data,info){
   const account=info?.[0]?.[15]?.user||data?.user||data?.user_info||{};
@@ -265,6 +273,7 @@ function preferVisible(owner,entry,row,exact){
   if(incoming.emotes?.some(e=>e.url)&&!item.emotes?.some(e=>e.url)){
     item.emotes=incoming.emotes;changed=true;
   }
+  if(changed)owner.fillHostPortrait(item,owner.info.room);
   if(changed&&!queued){
     item.revision=(item.revision||0)+1;
     owner.onRevision?.(item);
@@ -300,7 +309,7 @@ function roomFeed(owner,current){
     const stable=id&&/^\d{14,}$/.test(id)?'chat-id:'+id:'';
     if(stable&&owner.seen.has(stable))return false;
     const entry={at:now,user,text,id,first:source,sources:new Set([source]),anonymous:row.anonymous};
-    if(!owner.enqueue(row,history,entry))return false;
+    if(!owner.enqueue(row,history,entry,owner.info.room))return false;
     if(stable)owner.remember(stable);
     recent.push(entry);
     if(recent.length>512)recent.shift();
@@ -308,9 +317,10 @@ function roomFeed(owner,current){
   };
 }
 export class Bili {
-  constructor(emit,onMessage,onClear,openRoomPage=null,onRevision=null){
+  constructor(emit,onMessage,onClear,openRoomPage=null,onRevision=null,loadHost=null){
     this.emit=emit;this.onMessage=onMessage;this.onClear=onClear;
     this.onRevision=onRevision;
+    this.loadHost=loadHost;this.host=null;
     this.openRoomPage=openRoomPage;
     this.info=empty();this.seq=0;this.seen=new Set();
     this.jobs=new Set();this.pending=Promise.resolve();this.socket=null;this.session=null;
@@ -322,11 +332,48 @@ export class Bili {
     if(JSON.stringify(next)===JSON.stringify(this.info))return;
     this.info=next;this.emit(this.info);
   }
-  enqueue(row,history=false,entry){
+  fillHostPortrait(item,room){
+    if(!this.loadHost||!room||item.type!=='chat'||item.profile?.face||masked(item.user)||
+      /^(?:观众|匿名|匿名用户|匿名观众|神秘人)$/.test(item.user))return;
+    let host=this.host;
+    const attach=row=>{
+      if(!host.value||row.profile?.face||row.user!==host.value.name)return false;
+      row.profile={...row.profile,face:host.value.face};
+      return true;
+    };
+    if(!host||host.room!==room||Date.now()>=host.until){
+      host?.request.abort();
+      host=this.host={room,request:new AbortController(),pending:new Set(),until:Infinity,value:null};
+      // No waiting on the chat delivery path. Update only the same visible
+      // message when a response arrives after its first paint.
+      this.loadHost(room,host.request.signal).then(value=>{
+        if(this.host!==host)return;
+        host.value=value;
+        for(const row of host.pending){
+          if(attach(row)&&!this.queue.includes(row)){
+            row.revision=(row.revision||0)+1;
+            this.onRevision?.(row);
+          }
+        }
+      }).catch(()=>{}).finally(()=>{
+        host.pending=null;host.until=Date.now()+(host.value?600000:60000);
+      });
+    }
+    if(host.value)attach(item);
+    else if(host.pending){
+      host.pending.add(item);
+      if(host.pending.size>32)host.pending.delete(host.pending.values().next().value);
+    }
+  }
+  resetHostPortrait(){
+    this.host?.request.abort();this.host=null;
+  }
+  enqueue(row,history=false,entry,room=''){
     if(!row?.text||row.key&&this.seen.has(row.key))return false;
     const item=messageForScreen(row);
     if(!item)return false;
     if(history)item.history=true;
+    if(!row.anonymous)this.fillHostPortrait(item,room);
     if(entry)entry.item=item;
     if(row.key)this.remember(row.key);
     this.queue.push(item);
@@ -347,13 +394,14 @@ export class Bili {
     this.seen.add(key);
     if(this.seen.size>800)this.seen.delete(this.seen.values().next().value);
   }
-  clear(){this.queue=[];clearTimeout(this.flush);this.flush=null;this.onClear()}
+  clear(){this.host?.pending?.clear();this.queue=[];clearTimeout(this.flush);this.flush=null;this.onClear()}
   later(fn,delay,seq=this.seq){
     const t=setTimeout(()=>{this.jobs.delete(t);if(this.seq===seq)fn()},delay);
     this.jobs.add(t);return t;
   }
   async stop(){
     this.seq++;
+    this.resetHostPortrait();
     this.pendingRead?.abort();this.pendingRead=null;
     const stopPage=this.stopPage;this.stopPage=null;
     this.received=0;this.historyCount=0;this.eventCount=0;this.relayAlias=null;this.watching=false;
@@ -559,6 +607,7 @@ export class Bili {
             if(frame.body?.cmd==='PREPARING'){
               // Discard a still-pending history request from the previous broadcast.
               retired=true;
+              this.resetHostPortrait();
               this.socket=null;ws.onclose=ws.onerror=null;ws.close();realtime=false;
               clearTimeout(scheduled);this.jobs.delete(scheduled);
               this.receivePublic=null;this.lastSupplement=0;
@@ -618,7 +667,7 @@ export class Bili {
       if(!item)continue;
       const row={user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile,emotes:item.emotes,anonymous:item.anonymous===true};
       const initial=item.initial===true;
-      if(supplement?supplement(row,'relay',initial):this.enqueue(row,initial)){
+      if(supplement?supplement(row,'relay',initial):this.enqueue(row,initial,null,id)){
         accepted++;if(!initial)added++;
       }
     }

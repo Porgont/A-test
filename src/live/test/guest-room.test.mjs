@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
-import {Bili,getRoom,guestConnection,pack,fromEvent,publicMessage,historyMessage,messageForScreen} from '../lib/bili.mjs';
+import {Bili,getRoom,guestConnection,pack,fromEvent,publicMessage,historyMessage,messageForScreen,roomHostPortrait} from '../lib/bili.mjs';
 import {normalize,chatProfile} from '../public/core.mjs';
 import {chatBatch} from '../lib/device.mjs';
 import {chatContent} from '../public/stream.mjs';
@@ -143,6 +143,69 @@ function fixture(t,{live=false,history=()=>ok({room:[]})}={}){
   t.after(async()=>{await b.stop();globalThis.WebSocket=real});
   return {b,sockets,calls,received,goLive:()=>live=true,tick:async ms=>{t.mock.timers.tick(ms);await delay(0)}};
 }
+test('legacy relay placeholder art is never a badge and does not suppress real message emotes',()=>{
+  const rows=chatBatch({room:'55',messages:['222','23112'].map(text=>({text,user:'测试主播',profile:{title:'[表情]'}}))}).messages;
+  for(const row of rows){
+    assert.equal(row.profile,undefined);
+    assert.equal(chatContent(row),row.text);
+  }
+  assert.deepEqual(chatProfile({title:'[表情][表情]',medal:'[表情]',admin:true}),{profile:{admin:true}});
+  assert.deepEqual(chatProfile({title:'房管',medal:'小船',level:4}),{profile:{title:'房管',medal:'小船',level:4}});
+  const emote=messageForScreen({user:'测试',profile:{title:'[表情]'},text:'[表情]',emotes:[{text:'[表情]',url:inline}]});
+  assert.ok(chatContent(emote).includes(inline));assert.equal(emote.profile,undefined);
+});
+test('room-only avatar lookup uses a verified image and discards all other public metadata',async t=>{
+  const info={uid:678,uname:'房主',face:face+'?param=secret',other:'not for display'};
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    assert.equal(url,'https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid=1234');
+    assert.equal(opts.redirect,'error');assert(!opts.headers.Cookie);return ok({info});
+  });
+  assert.deepEqual(await roomHostPortrait('1234'),{name:'房主',face});
+  info.face='https://example.invalid/user.jpg';
+  assert.equal(await roomHostPortrait('1234'),null);
+  info.face=face;info.is_mystery=1;
+  assert.equal(await roomHostPortrait('1234'),null);
+  await assert.rejects(roomHostPortrait('https://example.org/1234'));
+});
+test('the host photo updates only exact, visible, missing portraits across relay and history',async t=>{
+  const {b,tick,received}=fixture(t),changes=[];
+  const other='https://i2.hdslb.com/bfs/face/own.png';
+  let finish,calls=0;
+  b.loadHost=async room=>{assert.equal(room,'123');calls++;return new Promise(resolve=>{finish=resolve})};
+  b.onRevision=item=>changes.push(item.id);
+  await b.switchTo({mode:'relay'});
+  const row=(key,user='测试主播',extra={})=>({key,user,text:key,...extra});
+  const relay=messages=>b.relay({room:'123',messages,chatReady:true});
+  const batch=[row('222','测试主播',{initial:true,profile:{title:'[表情]'}}),row('23112','测试主播',{profile:{medal:'船员',level:5}}),
+    row('masked','测***'),row('anonymous','测试主播',{anonymous:true}),row('other','测试主播2'),row('has','测试主播',{profile:{face:other}})];
+  assert.equal(relay(batch),6);await tick(180);
+  assert.equal(received.length,6);assert.equal(calls,1);assert.equal(received[0].profile,undefined);
+  const [one,two]=received.map(x=>x.id);
+  finish({name:'测试主播',face});await tick(1);
+  assert.deepEqual(changes,[one,two]);
+  assert.deepEqual(received[0].profile,{face});assert.deepEqual(received[1].profile,{medal:'船员',level:5,face});
+  assert.deepEqual(received.slice(2).map(x=>x.profile?.face),[undefined,undefined,undefined,other]);
+  assert.equal(relay(batch),0);assert.equal(relay([row('another')]),1);await tick(150);
+  assert.equal(received.at(-1).profile.face,face);assert.equal(calls,1);assert.equal(b.info.received,6);assert.equal(b.info.historyCount,1);
+});
+test('a supplemental host message can be updated before flush and is never attached to another room',async t=>{
+  const {b,tick,sockets,received}=fixture(t,{live:true}),changes=[];
+  let finish,signal;
+  b.loadHost=async (room,s)=>{signal=s;return new Promise(resolve=>{finish=resolve})};
+  b.onRevision=row=>changes.push(row);
+  await b.switchTo({mode:'public',room:'55'});sockets[0].auth();b.setSupplement('97531',true);
+  const row={text:'222',user:'测试主播',key:'dm:event:1'};
+  b.relay({room:'97531',messages:[row],chatReady:true});finish({name:'测试主播',face});
+  await tick(0);await tick(150);
+  assert.equal(received[0].profile.face,face);assert.equal(changes.length,0);
+  await b.switchTo({mode:'relay',room:'222'});
+  assert.ok(signal.aborted);b.relay({room:'222',messages:[row]});await tick(160);
+  const obsolete=finish,oldSignal=signal;
+  await b.switchTo({mode:'relay',room:'333'});
+  assert.ok(oldSignal.aborted);b.relay({room:'333',messages:[row]});
+  obsolete({name:'测试主播',face});finish(null);await tick(160);
+  assert.equal(received[1].profile,undefined);assert.equal(received[2].profile,undefined);assert.equal(changes.length,0);
+});
 test('waiting for broadcast avoids new socket attempts until live, then reconnects with the next server',async t=>{
   const {b,sockets,calls,goLive,tick,received}=fixture(t);
   await b.switchTo({mode:'public',room:'55'});goLive();

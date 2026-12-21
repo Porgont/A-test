@@ -474,7 +474,9 @@ function showPortraitStats(){
   el.hidden=bili.mode==='idle'||!rows.length;
   if(el.hidden)return;
   const n=rows.length,faces=rows.filter(row=>row.profile?.face).length,en=c.language==='en';
-  const detail=faces?'':en?' · Try Room ID + browser supplement':' · 可试试房间号 + 网页补收';
+  const detail=faces||bili.mode==='open'?'':bili.mode==='public'&&bili.supplement==='online'
+    ?en?' · No matching avatars yet':' · 还没有匹配到头像'
+    :en?' · Try Room ID + browser supplement':' · 可试试房间号 + 网页补收';
   const value=(en?`Avatars supplied with ${faces} of the last ${n} messages`:`最近 ${n} 条弹幕中，${faces} 条带有头像`)+detail;
   if(el.textContent!==value)el.textContent=value;
 }
@@ -943,7 +945,7 @@ function relayDialog(start=false,forRoom=''){
     ${guideStep(3,'选择 browser-bridge 文件夹',`
       <p>在弹出的窗口里，回到第 1 步找到的 <b>PuguaLive</b> 文件夹。双击 <b>app</b>，单击选中 <b>browser-bridge</b>，点右下角「选择文件夹」。</p>
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
-      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.0 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
+      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.1 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
     ${forRoom===null?btn('returnRoom','','已装好，返回房间号','primary full'):btn('relayStart','','已装好，去复制转发码','primary full')}`;
   if(forRoom===null)return dialog('安装网页补收扩展',install,'wide start-guide relay-guide');

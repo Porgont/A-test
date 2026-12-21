@@ -85,7 +85,8 @@ const sourceNotes={
 };
 function sourceHelp(mode,heading=false){
   const [title,pros,limits]=sourceNotes[mode]||sourceNotes.public;
-  return `<div class="source-help">${heading?`<strong>${title}</strong>`:''}<dl><dt>优势</dt><dd>${pros}</dd><dt>局限</dt><dd>${limits}</dd></dl></div>`;
+  const advice=mode==='public'?'<p class="source-advice"><b>建议：</b><span>搭配房间号+网页补收是目前最好用的弹幕接收方案，因为目前房间号获取弹幕在大流量的情况下会漏非常多弹幕</span></p>':'';
+  return `<div class="source-help">${heading?`<strong>${title}</strong>`:''}${advice}<dl><dt>优势</dt><dd>${pros}</dd><dt>局限</dt><dd>${limits}</dd></dl></div>`;
 }
 function supplementSteps(local){
   return `<ol class="supplement-steps">
@@ -147,7 +148,7 @@ export function connectPane(c,area,mode,bili,conn,voice=''){
       </details>`:''}
       <details class="source-options"><summary>昵称、表情或弹幕不全怎么办？</summary>
         <p class="note">昵称｜在「场景编辑 → 组件」里选中弹幕图层，检查是否显示昵称。若仍有星号，确认登录后的直播网页能看到全名，再用网页转发或网页补收。</p>
-        <p class="note">头像｜网页聊天区通常没有头像。建议先用「房间号」连接，再开「网页补收」。只有能确认是同一条弹幕时才合并资料。小动物是备用图标。</p>
+        <p class="note">头像｜用「房间号」接收实时头像，网页补收可按弹幕编号合并资料。主播发言可用本房间的公开头像。未提供头像时，默认不显示备用图标。</p>
         <p class="note">表情｜收到可用的图片就显示原图，缺图或加载失败时显示带「表情」标记的名称。</p>
         <p class="note">漏收｜先看「新弹幕」计数。计数增加却没显示时，先看「场景编辑 → 组件」里是否有可见的弹幕图层，再检查过滤词、自动淡出、条数和组件高度。计数也偏少时，可对照直播网页尝试补收。</p>
       </details>

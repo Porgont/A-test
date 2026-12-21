@@ -94,11 +94,12 @@ export function cardFields(ctx,section,ui){
       (hasValue?swatch('valueInk',type==='gift'?'数量颜色':'金额颜色')+n('valueSize',type==='gift'?'数量字号':'金额字号',18,42):'');
   }
   return pick('picture',type==='message'?'头像与图标':'图案内容',{auto:'优先显示 B 站头像',icon:'互动图标',off:'隐藏'})+
+    (type==='message'&&card.picture==='auto'?check('fallbackIcon','缺少头像时显示备用图标'):'')+
     pick('pictureSide','图案位置',{left:'左侧',right:'右侧'})+n('iconSize','图案大小',32,78)+
     check('square','方形图案')+check('showName','显示昵称')+
     check('showTitles','显示房管、大航海等头衔')+check('showMedals','显示粉丝牌和等级')+
     (type==='sc'?check('showBadge','显示醒目留言标签')+check('showSeconds','显示剩余秒数'):'')+
     (hasValue?check('showValue',type==='gift'?'显示连击数量':'显示留言金额'):'')+
     check('showProgress','显示倒计时进度条')+n('progressSize','进度条高度',1,10)+
-    '<p class="note">选择「优先显示 B 站头像」后，缺少头像或加载失败时会使用互动图标。</p>';
+    (type==='message'?'':'<p class="note">选择「优先显示 B 站头像」后，缺少头像或加载失败时会使用互动图标。</p>');
 }

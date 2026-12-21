@@ -55,7 +55,7 @@ const frostedCard={
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
   alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
   font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
-  picture:'auto',iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
+  picture:'auto',fallbackIcon:false,iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
   showSeconds:true,showProgress:true,progressSize:4
 };
 export const cardLooks={
@@ -175,7 +175,7 @@ export const defaults = {
   language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
-  chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
+  chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:false, showGift:true,maxLines:7, blocked:'', expire:0,
   chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
@@ -630,7 +630,10 @@ export function chatProfile(value){
   const match=face.match(/^(?:https?:)?\/\/(i[012]\.hdslb\.com\/bfs\/face\/[a-zA-Z0-9_-]{1,160}\.(?:jpe?g|png|webp|gif|avif)(?:@[A-Za-z0-9_.!-]{1,100})?)$/i);
   if(match&&!/\/noface\./i.test(face))profile.face='https://'+match[1];
   const label=(v,n)=>safeText(v,n).replace(/[\s\u202a-\u202e\u2066-\u2069]+/g,' ').trim();
-  const medal=label(value.medal,16),title=label(value.title,12);
+  // Older web relays used the message image placeholder for unlabelled badge art.
+  // Discard it only on identity fields. Real chat emotes use chatEmotes above.
+  const badge=(v,n)=>label(v,n).replace(/^(?:\[表情\]\s*)+$/u,'');
+  const medal=badge(value.medal,16),title=badge(value.title,12);
   const flag=n=>n===true||n===1||n==='1';
   const level=n=>typeof n==='string'&&/^\d{1,3}$/.test(n)?Number(n):n;
   if(medal){

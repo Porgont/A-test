@@ -208,6 +208,8 @@ label.toggle-line{cursor:pointer}
 .status-box p{margin-top:6px;overflow-wrap:anywhere}
 .source-help{font-size:13px;line-height:1.58;color:var(--sub);overflow-wrap:anywhere}
 .source-help strong{display:block;font-size:14px;margin-bottom:6px;color:var(--text)}
+.source-help .source-advice{margin:0 0 11px;padding:9px 12px;color:var(--text);background:var(--blue-tint);border-radius:var(--corner);line-height:1.65}
+.source-advice b{color:var(--blue);font-weight:700}
 .source-help dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0}
 .source-help dt{font-weight:650;color:var(--blue)}
 .source-help dt:last-of-type{color:var(--sub)}

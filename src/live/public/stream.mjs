@@ -154,7 +154,9 @@ export function styleEventCard(el,c){
   const drop=s.dropShadow||effect?.dropShadow,unit=c.stageUnit||c.cardUnit||1;
   if(drop)el.style.boxShadow=projectionCSS(drop,unit);
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
-  toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
+  const portraitOnly=type==='message'&&s.picture==='auto'&&!s.fallbackIcon;
+  toggle('.ev-icon',s.picture!=='off'&&(!portraitOnly||!!el.querySelector('.ev-icon img')));
+  toggle('.ev-icon .ico',!portraitOnly);toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
   toggle('.ev-user',s.showName||!!el.querySelector('.ev-tags'));toggle('.ev-user b',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
@@ -182,7 +184,13 @@ export function createEventCard(c,row,manual=false,count=row.count||1,position=p
     ${mark?`<strong>${esc(mark)}</strong>`:''}${type==='sc'?'<i class="ev-seconds"></i>':''}
     <div class="ev-rail"><div class="ev-progress"></div></div>`;
   const img=el.querySelector('.ev-icon img');
-  if(img){img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.onerror()}
+  if(img){
+    img.onerror=()=>{
+      if(type==='message'&&!identity.fallbackIcon&&img.parentElement)img.parentElement.hidden=true;
+      img.remove();
+    };
+    if(img.complete&&!img.naturalWidth)img.onerror();
+  }
   bindChatImages(el);
   styleEventCard(el,c);return el;
 }

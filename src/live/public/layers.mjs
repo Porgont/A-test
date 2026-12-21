@@ -209,7 +209,7 @@ function chatSection(c){
       ${tool('uploadSlot','upload','更换备用头像','data-slot="chatIcon"')}
       ${tool('resetSlot','undo','重置备用头像','data-slot="chatIcon" '+(c.imageSlots.chatIcon?'':'disabled'))}
     </div>`:'')+
-    '<p class="note">小动物是备用图标。要看真实头像，建议用房间号连接并开启网页补收。</p>'+
+    (c.showFaces?'<p class="note">没有头像或图片加载失败时，默认只显示文字。打开备用图标后可上传自己的图片。</p>':'')+
     toggle('showGift','列表显示礼物、上舰和关注',c)+
     range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);

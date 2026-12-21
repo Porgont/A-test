@@ -4,6 +4,8 @@ import {releaseDialog,updatesButton} from "../src/live/lib/news.mjs";
 
 const read=file=>readFileSync(new URL("../src/"+file,import.meta.url),"utf8").replace(/\r\n?/g,"\n").trimEnd();
 const {version}=JSON.parse(read("version.json"));
-export const updatesStyle=read("updates.css"),updatesScript=read("updates.js");
+// Keep source files readable while saving space across the offline pages.
+const inline=file=>read(file).replace(/^ +/gm,"");
+export const updatesStyle=inline("updates.css"),updatesScript=inline("updates.js");
 export {updatesButton};
 export const updatesDialog=releaseDialog(JSON.parse(read("updates.json")),version);

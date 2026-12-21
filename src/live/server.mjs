@@ -13,7 +13,7 @@ import {openStudio} from './public/scenes.mjs';
 import {PlateCounter} from './public/plates.mjs';
 import {applySettings,outputParts,setPortrait,safeText} from './public/core.mjs';
 import {Music,search,enrich} from './lib/music.mjs';
-import {Bili,messageForScreen} from './lib/bili.mjs';
+import {Bili,messageForScreen,roomHostPortrait} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
@@ -112,7 +112,7 @@ const allowRoomBrowser=!external&&hasRoomBrowser();
 const bili=new Bili(info=>{
   if(info.room&&info.room!==lastRoom){lastRoom=info.room;resetBoard()}
   send('bili',info,true);
-},updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null,reviseChat);
+},updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null,reviseChat,roomHostPortrait);
 const shared={keys,save:()=>{fs.mkdirSync(data,{recursive:true});store(serverKeys,keys)},notify:info=>send('device',info,true)};
 const hub=external?new DeviceHub({...shared,music,bili}):null;
 const connector=external?null:new Connector(shared);

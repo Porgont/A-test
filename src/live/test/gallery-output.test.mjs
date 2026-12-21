@@ -105,7 +105,9 @@ test('embedded source uses alpha-aware RGB paints without a CSS mixing dependenc
 });
 test('copied fallback portraits retain only the chat asset and keep independent crops',()=>{
   const first='a'.repeat(32)+'.png',second='b'.repeat(32)+'.png',logo='f'.repeat(32)+'.png';
-  const c=normalize({chat:true,imageSlots:{chatIcon:first,logo},imageCrops:{chatIcon:{x:.3,y:.4,z:1.5},logo:{x:0,y:0,z:2}}});
+  assert.equal(normalize({}).showIcons,false);
+  assert.equal(normalize({}).cardStyle.fallbackIcon,false);
+  const c=normalize({chat:true,showIcons:true,imageSlots:{chatIcon:first,logo},imageCrops:{chatIcon:{x:.3,y:.4,z:1.5},logo:{x:0,y:0,z:2}}});
   const copy=copyComponent(c,'chat'),out=applySettings(c,copy.patch);
   assert.deepEqual(out.layers[copy.id].options.imageSlots,{chatIcon:first});
   assert.deepEqual(out.layers[copy.id].options.imageCrops,{chatIcon:c.imageCrops.chatIcon});
@@ -122,12 +124,13 @@ test('copied fallback portraits retain only the chat asset and keep independent 
 test('room supplement is discoverable before connecting, while other sources cannot start it',()=>{
   const c=normalize({}),room=connectPane(c,'connect','public',{}, {relay:'test'});
   assert.match(room,/漏弹幕？试试网页补收/);
+  assert.match(room,/建议：.*房间号\+网页补收.*大流量.*<dt>优势<\/dt>/);
   assert.match(room,/网页补收 · 减少漏弹幕/);
   assert.match(room,/data-act="activateSupplement"[^>]*disabled/);
   assert.match(room,/查看安装图解/);assert.match(room,/app\/browser-bridge/);
   assert.match(room,/转发此房间/);assert.match(room,/补收 0 条/);
   assert.doesNotMatch(room,/id="chatSupplement"[^>]* hidden/);
-  for(const mode of ['open','relay'])assert.doesNotMatch(connectPane(c,'connect',mode,{}, {relay:'test'}),/data-act="activateSupplement"/);
+  for(const mode of ['open','relay'])assert.doesNotMatch(connectPane(c,'connect',mode,{}, {relay:'test'}),/data-act="activateSupplement"|source-advice/);
   for(const conn of [{draft:true},{}]){
     const html=connectPane(c,'connect','public',{},conn);
     assert.match(html,/网页补收 · 减少漏弹幕/);assert.doesNotMatch(html,/data-act="activateSupplement"/);
