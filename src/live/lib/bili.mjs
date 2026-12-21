@@ -51,7 +51,8 @@ function senderProfile(data,info){
   const wearing=data.fans_medal_wearing_status;
   const worn=wearing!==false&&wearing!==0&&wearing!=='0'&&wearing!=='false';
   return chatProfile({
-    face:base.face||base.uface||data.uface||data.face||data.user_face||data.avatar,
+    face:[base.face,base.uface,account.face,account.uface,data.uface,data.face,data.user_face,data.avatar]
+      .find(value=>value&&chatProfile({face:value}).profile?.face),
     medal:worn?(badge?.name||badge?.medal_name||data.fans_medal_name||data.medal_name||badge?.[1]):'',
     level:badge?.level??badge?.medal_level??data.fans_medal_level??data.medal_level??badge?.[0],
     admin:data.is_admin??data.isadmin??account.is_admin??info?.[2]?.[2],
@@ -218,7 +219,7 @@ export function messageForScreen(row){
   const user=safeText(row.user,48).trim()||'观众',text=safeText(row.text,220).trim();
   if(!text)return null;
   const type=['gift','guard','sc','follow','test'].includes(row.type)?row.type:'chat';
-  const item={user,text,...chatProfile(row.profile),...chatEmotes(row.emotes,text),...chatColor(row.color),type,id:randomUUID(),ts:Date.now()};
+  const item={user,text,...(row.anonymous?{}:chatProfile(row.profile)),...chatEmotes(row.emotes,text),...chatColor(row.color),type,id:randomUUID(),ts:Date.now()};
   if(type==='gift'){item.gift=safeText(row.gift,32)||'礼物';item.count=pieces(row.count)}
   if(type==='sc'&&Number.isFinite(row.price)&&row.price>0)item.price=row.price;
   return item;
@@ -248,8 +249,18 @@ function preferVisible(owner,entry,row,exact){
   if(masked(item.user)&&!masked(incoming.user)&&incoming.user!=='观众'){
     entry.user=item.user=incoming.user;
     if(!exact)delete item.profile;
-    if(incoming.profile)item.profile={...item.profile,...incoming.profile};
+    if(!exact&&incoming.profile)item.profile=incoming.profile;
     changed=true;
+  }
+  // Either stream can arrive first. Only the same message ID may supply a
+  // missing portrait or badge. A matching text or partial name is insufficient.
+  if(exact&&incoming.profile&&compatibleName(item.user,incoming.user)){
+    const profile={...item.profile};
+    for(const [key,value] of Object.entries(incoming.profile)){
+      if(key==='level'&&profile.medal&&profile.medal!==incoming.profile.medal)continue;
+      if(profile[key]===undefined){profile[key]=value;changed=true}
+    }
+    if(changed)item.profile=profile;
   }
   if(incoming.emotes?.some(e=>e.url)&&!item.emotes?.some(e=>e.url)){
     item.emotes=incoming.emotes;changed=true;

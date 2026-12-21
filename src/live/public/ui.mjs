@@ -5,37 +5,9 @@ import {imageLabels,sceneTemplates,maxCustomScenes} from './core.mjs';
 import {customScenes,sceneShortcuts} from './scenes.mjs';
 import {layerRows,layerName,canvasRatio,canvasAppearance} from './layers.mjs';
 import {sceneOverrides} from './stylemodel.mjs';
-import {scenes,sceneName,skins,canvases,geometry,resolution,titleOf,esc,fmt,providers,rollPresets,eventNames} from './core.mjs';
+import {scenes,sceneName,skins,canvases,geometry,resolution,titleOf,esc,fmt,providers,widgetOn,isHidden} from './core.mjs';
+import {btn,tool,chevron,value,label,tip,line,input,field,textInput,number,select,toggle,range,row,segments,group} from './controls.mjs';
 export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','素材管理']};
-export const btn=(act,ic,label='',cls='',title=label,attrs='')=>`<button type="button" class="btn ${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic?icon(ic):''}${label?'<span>'+esc(label)+'</span>':''}</button>`;
-export const tool=(act,ic,title,attrs='')=>btn(act,ic,'','tool',title,attrs);
-const chevron=()=>icon('v',16);
-const value=(key,v)=>`data-key="${key}" data-val="${esc(v)}"`;
-const label=(s,aside='')=>`<div class="field-label"><span>${s}</span>${aside}</div>`;
-export const tip=(s,iconName='info')=>`<p class="tip">${icon(iconName,16)}<span>${s}</span></p>`;
-const line='<hr>';
-const input=(key,v,placeholder='',type='text',extra='')=>`<input id="${key}" type="${type}" value="${esc(v)}" placeholder="${esc(placeholder)}" autocomplete="off" ${extra}>`;
-const field=(key,labelText,v,placeholder='',type='text',extra='')=>`<label class="field">${label(labelText)}${input(key,v,placeholder,type,extra)}</label>`;
-export function textInput(key,l,c,n=80){
-  return `<label class="field">${label(l)}<div class="text-wrap">${input(key,c[key],l,'text',`data-setting="${key}" maxlength="${n}"`)}${icon(key==='streamer'?'person':'pen',16)}</div></label>`;
-}
-const number=(key,txt,c,min,max)=>`<label class="field">${label(txt)}${input(key,c[key],'','number',`data-setting="${key}" min="${min}" max="${max}" step="1"`)}</label>`;
-const select=(key,txt,options,cur,extra='')=>`<label class="field">${label(txt,extra)}<div class="select-box"><select id="${key}" data-setting="${key}">${options.map(k=>{
-  const [id,name]=Array.isArray(k)?k:[k,k==='custom'?'自定义':k];
-  return `<option value="${esc(id)}" ${String(id)===String(cur)?'selected':''}>${esc(name)}</option>`;
-}).join('')}</select>${chevron()}</div></label>`;
-const toggle=(key,txt,c)=>`<label class="toggle-line"><span>${txt}</span><span class="switch"><input type="checkbox" role="switch" data-setting="${key}" ${c[key]?'checked':''}><i></i></span></label>`;
-const range=(key,txt,c,min,max,unit='',step=1)=>`<label class="range field">
-   ${label(txt,`<output id="${key}-val">${c[key]}${unit}</output>`)}
-   <input type="range" data-unit="${unit}" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${c[key]}" style="--fill:${(c[key]-min)*100/(max-min)}%">
- </label>`;
-const row=(...cols)=>`<div class="pair">${cols.join('')}</div>`;
-function segments(key,items,cur,action=false,cls=''){
-  return `<div class="segments ${cls}">${items.map(([val,name,ic])=>`<button type="button" ${action?`data-act="${key}" data-tab="${val}"`:value(key,val)} aria-pressed="${cur===val}">${ic?icon(ic,17):''}<span>${name}</span></button>`).join('')}</div>`;
-}
-function group(title,content,extra=''){
-  return `<section class="group"><div class="group-title"><h3>${title}</h3>${extra}</div>${content}</section>`;
-}
 function layoutThumb(name){
   const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
     name==='sing'?[[5,8,15,15],[23,8,29,32],[5,25,15,15],[55,5,16,3],[55,12,16,3],[55,17,16,22]]:
@@ -53,7 +25,6 @@ function layoutSection(c){
    ${c.canvas==='custom'?row(number('customW','外框宽度 (px)',c,320,7680),number('customH','外框高度 (px)',c,320,7680)):`<div class="field">${label('输出分辨率',`<small class="dim mono">${g.w} × ${g.h}</small>`)}
    ${segments('height',[720,1080,1440,2160].map(v=>[v,v+'p']),c.height,false,'density')}</div>`}
    ${canvasAppearance(c)}
-   ${!c.showGame||c.layerState.game?.hidden?btn('showCanvas',c.showGame?'eye':'plus',c.showGame?'显示透明画布':'添加透明画布','secondary full'):''}
    ${line}
    ${textInput(scenes[c.scene].field,c.scene==='game'?'直播标题':'场景文案',c)}
    ${textInput('streamer','主播昵称',c,32)}
@@ -99,53 +70,15 @@ export function designPane(c,sub){
    `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):layerRows(c)}</div>`;
 }
 
-function effectHead(id,name,c){
-  return `<div class="effect-head"><div>${icon(id==='rolling'?'fly':'gift',20)}<b>${name}</b></div>
-    ${toggle(id,'在'+esc(sceneName(c))+'中显示',c)}
-    <div class="effect-actions">${btn('placeEffect','scan','组件管理','linklike','调整位置和文字排版',`data-tab="${id}" ${c[id]?'':'disabled'}`)}
-    ${btn('outputs','layers','分离输出','linklike','单独预览或复制链接',`data-tab="${id}"`)}</div></div>`;
-}
-function rollSection(c){
-  const preset=Object.keys(rollPresets).find(k=>!c.widgets.rolling&&Object.entries(rollPresets[k]).every(([key,v])=>c[key]===v));
-  return effectHead('rolling','全屏弹幕',c)+
-    group('快捷预设',segments('rollPreset',[['quiet','安静'],['normal','标准'],['lively','热闹']],preset,true)+
-    '<p class="note">选择预设会开启全屏弹幕，恢复自动位置。弹幕列表可在「数据来源」单独关闭。</p>',
-    btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',c.rolling?'':'disabled'))+
-    range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
-    (c.widgets.rolling?btn('rollReset','undo','恢复跟随主画面','secondary full'):range('rollArea','主画面顶部范围',c,10,100,'%'))+
-    line+
-    toggle('rollNames','显示昵称',c)+toggle('rollFaces','显示头像',c)+toggle('rollMedals','显示粉丝牌',c)+
-    (!c.showUser||!c.showFaces||!c.showMedals?tip('已在「显示设置」隐藏的身份信息也会在这里隐藏。'):'')+
-    toggle('rollGifts','同时滚动礼物等互动消息',c)+
-    '<p class="note">请在「文字排版」中调整字体、字号、描边和弹幕原色。不透明度和高斯模糊在「文字与图层效果」中。</p>'+line+
-    toggle('rollSafe','留出不显示弹幕的区域',c)+
-    (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于全屏弹幕区域，虚线只在编辑时可见。</p>`+
-    row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
-    row(number('safeW','宽度 (%)',c,5,100-c.safeX),number('safeH','高度 (%)',c,5,100-c.safeY)):'');
-}
-function alertSection(c,kind,rank){
-  const opt=c.alertOptions[kind],name=eventNames[kind];
-  const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-event-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
-  return effectHead('alerts','互动提醒',c)+
-    segments('alertKind',Object.entries(eventNames),kind,true,'event-tabs')+
-    btn('cardStyle','palette','文字与图层效果','primary full projection-open')+
-    `<label class="toggle-line"><span>接收${name}提醒</span><span class="switch"><input type="checkbox" role="switch" data-event-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
-    row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="2" max="30" step="1" data-event-option="seconds" value="${opt.seconds}"></label>`,
-    choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
-    choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
-    (kind==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
-    btn('previewAlert','play','试播'+name+'提醒','secondary full','仅在编辑器内试播',c.alerts&&opt.on?'':'disabled')+
-    `<p class="note">${c.alerts&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'请先开启本场景的互动提醒和当前类型，才能试播。'}${kind==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':kind==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
-    line+range('alertVolume','各类提醒音量',c,0,100,'%')+
-    select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
-    range('alertLimit','最多同时显示',c,1,5,' 张')+
-    '<p class="note">卡片过多时优先显示醒目留言。请在「组件管理」中调整排版、图标、显示信息和卡片间距。</p>'+
-    tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
+function layerShortcut(c,kind,id){
+  const added=widgetOn(c,id);
+  return btn('manageLayer',added?'layers':'plus',added?'组件管理':'前往组件库','linklike',
+    added?'在组件管理中定位图层':'在组件库中找到此组件','data-tab="'+kind+'"');
 }
 const sourceNotes={
-  public:['房间号','填房间号就能用，免登录、免装扩展。可接收实时弹幕和平台推送的礼物等互动。','访客昵称可能打码，弹幕可能不全。近期记录有延迟，也可能为空。'],
-  relay:['网页转发','想看完整昵称和表情图，优先选这个。可同步登录后网页里可见的弹幕。','要装扩展并保持直播页打开。隐藏的昵称无法还原，礼物、上舰等不转发。'],
-  supplement:['网页补收','保留房间号连接和互动，从同一直播间的网页补充弹幕，优先显示网页可见的昵称。','要装扩展并保持直播页打开。两边都没收到的消息无法补回。'],
+  public:['房间号','填房间号就能用，免登录、免装扩展。可接收实时弹幕、B 站头像和平台推送的礼物等互动。','访客昵称可能打码，弹幕可能不全。近期记录有延迟，也可能为空。'],
+  relay:['网页转发','想看完整昵称和表情图，优先选这个。可同步登录后网页里可见的弹幕。','要装扩展并保持直播页打开。聊天区通常不提供头像，礼物、上舰等不转发。'],
+  supplement:['网页补收','从网页聊天区补上房间号漏收的弹幕，保留实时头像和礼物等互动。同一条弹幕可合并网页昵称与实时头像。','要装扩展并保持直播页打开。两边都没收到的消息无法补回。'],
   open:['开放平台','适合主播本人。授权后可直接收弹幕、礼物、上舰和醒目留言，无需打开直播页。','需要项目、开发密钥和主播身份码。昵称、头像和表情以授权结果为准。'],
   recent:['近期记录（自动补收）','房间号模式自动查询近期弹幕，补充实时连接漏掉的消息。','有延迟，只能补到列表里还有的弹幕。部分房间的列表为空。'],
   page:['独立浏览器（备用）','实时连接失败时，临时用 Edge 或 Chrome 读取公开聊天，无需扩展。','只能读到访客可见的弹幕。不会使用你的登录状态，昵称可能打码。']
@@ -154,29 +87,41 @@ function sourceHelp(mode,heading=false){
   const [title,pros,limits]=sourceNotes[mode]||sourceNotes.public;
   return `<div class="source-help">${heading?`<strong>${title}</strong>`:''}<dl><dt>优势</dt><dd>${pros}</dd><dt>局限</dt><dd>${limits}</dd></dl></div>`;
 }
-export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){
+function supplementSteps(local){
+  return `<ol class="supplement-steps">
+    <li><span>在本地版「房间号」输入号码或链接，点「连接直播间」，留在当前页。</span></li>
+    <li><span>首次使用时，在看直播的 Edge 或 Chrome 中加载新版解压目录里的 app/browser-bridge 扩展。</span>
+      ${local?btn('supplement','link','查看安装图解','linklike'):''}</li>
+    <li><span>连接成功后，点「开启补收并复制转发码」。转发码只给自己的扩展使用。</span>
+      ${local?`<div class="actions">${btn('activateSupplement','copy','开启补收并复制转发码','primary full','开启补收并复制转发码','disabled aria-describedby="supplementNote"')}${btn('stopSupplement','','停止补收','linklike','停止补收','hidden')}</div>`:''}</li>
+    <li><span>用装好扩展的浏览器打开同一直播间，展开聊天区。想看完整昵称可先登录 B 站。点地址栏旁的拼图图标，选择「蒲瓜 · B 站弹幕转发」，粘贴转发码，点「转发此房间」。</span>
+      ${local?'<a id="supplementRoom" target="_blank" rel="noopener noreferrer" hidden><span>打开直播间</span> <b translate="no"></b> ↗</a>':''}</li>
+  </ol>
+  <p class="note">看到「网页补收中」就接通了。只统计额外收到的新弹幕，补收 0 条也可能正常。刷新直播页后，再点一次「转发此房间」。</p>`;
+}
+function supplementSection(local){
+  if(!local)return `<details class="source-options supplement-intro"><summary>网页补收 · 减少漏弹幕</summary><p class="note">房间号漏收时，可从同一直播间的网页聊天区补充弹幕，同时保留礼物等互动。</p>${supplementSteps(false)}</details>`;
+  return `<section id="chatSupplement" tabindex="-1" aria-labelledby="supplementTitle">
+    <div class="supplement-heading"><h3 id="supplementTitle">${icon('signal',18)}<span>网页补收 · 减少漏弹幕</span></h3>
+      <span id="supplementState"></span></div>
+    <p id="supplementNote" role="status"></p>
+    ${sourceHelp('supplement')}
+    ${supplementSteps(true)}
+  </section>`;
+}
+export function connectPane(c,area,mode,bili,conn,voice=''){
   let body='';
   if(area==='speech')body=voice;
-  else if(area==='rolling')body=rollSection(c);
-  else if(area==='alerts')body=alertSection(c,kind,rank);
-  else if(area==='style'){
-    body=range('maxLines','最多显示',c,1,16,' 条')+
-      select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire)+
-      line+toggle('showUser','显示昵称和身份信息',c)+toggle('showFaces','显示 B 站头像',c)+
-      toggle('showTitles','显示房管、大航海等头衔',c)+toggle('showMedals','显示粉丝牌和等级',c)+
-      toggle('showIcons','缺少头像时显示备用图标',c)+
-      tip('头像和头衔取决于弹幕来源。网页转发只能获取聊天列表提供的信息。备用图标使用自选图片或按昵称生成的动物头像。')+
-      line+toggle('showGift','列表显示礼物、上舰和关注',c)+
-      `<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对所有弹幕、互动提醒和朗读同时生效。');
-  }else if(conn.draft){
-    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。可在「显示设置」调整条数、停留时间和过滤词，字号与样式请在「场景编辑 → 组件」调整。</p>`,btn('clearChat','trash','清屏','linklike'))}
-      ${toggle('chat','显示弹幕列表',c)}${line}
+  else if(conn.draft){
+    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。请到「场景编辑 → 组件」选择图层，调整头像、头衔和显示方式。</p>`,btn('clearChat','trash','清屏','linklike'))}
+      ${line}
       <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
       <details class="source-options"><summary>本地版怎么选弹幕来源？</summary>${Object.keys(sourceNotes).map(id=>sourceHelp(id,true)).join('')}</details>
+      ${supplementSection(false)}
       ${btn('obs','signal','下载本地版','secondary full')}</div>`;
   }else{
     const open=mode==='open',relay=mode==='relay';
-    body=`<div class="status-box"><div class="status-line" id="connectionState"></div><p id="connectionNote" role="status"></p><p id="reception" hidden></p></div>
+    body=`<div class="status-box"><div class="status-line" id="connectionState"></div><p id="connectionNote" role="status"></p><p id="reception" hidden></p><p id="portraitStats" translate="no" hidden></p></div>
       ${segments('biliMode',[['public','房间号'],['relay','网页转发'],['open','开放平台']],mode,true)}
       ${sourceHelp(mode)}
       ${open?`${conn.hasCredentials?'':`${field('appId','项目 ID','','App ID') }
@@ -185,7 +130,9 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){
         <label class="field">${label('主播身份码','<a href="https://play-live.bilibili.com/" rel="noreferrer" target="_blank">去获取 ↗</a>') }
         ${input('code','','在直播互动应用中心获取','password')}</label>
         ${tip('使用直播开放平台的项目和开发密钥。只在本机或 HTTPS 站点输入，网页不会把密钥写入配置文件。')}`:
-        `${field('room',relay?'限定房间号（可留空）':'B 站直播间',bili.mode===mode?bili.room||'':'',relay?'留空时跟随你选择的第一个房间':'房间号或 live.bilibili.com 链接')}
+        `${relay?field('room','限定房间号（可留空）',bili.mode===mode?bili.room||'':'','留空时跟随你选择的第一个房间'):
+         `<div class="field">${label('<label for="room">B 站直播间</label>',conn.relay?btn('jumpSupplement','signal','漏弹幕？试试网页补收','linklike supplement-jump','漏弹幕？试试网页补收','aria-controls="chatSupplement"'):'')}
+         ${input('room',bili.mode===mode?bili.room||'':'','房间号或 live.bilibili.com 链接')}</div>`}
          ${relay?`${tip('想看完整昵称，可先在浏览器中登录 B 站。刷新直播页后请重新点「转发此房间」。')}
           ${conn.publicMode?btn('devices','link','管理直播电脑','secondary full'):conn.relay?btn('showRelay','link','安装步骤和转发码','secondary full'):tip('请在直播电脑上打开本地控制台获取转发码。')}`:
            `<label class="checkline"><input type="checkbox" id="history" checked>连接时显示最近的弹幕</label>
@@ -193,26 +140,23 @@ export function connectPane(c,area,mode,bili,conn,kind='gift',rank=3,voice=''){
               ${tip('自动用临时、静音的 Edge 或 Chrome 读取该房间的公开聊天。无需扩展，不使用你的登录信息，断开后关闭。')}`:
               tip('优先连接实时弹幕。若平台未提供实时连接，每 5 秒检查一次近期记录，部分房间可能返回空列表。')}`}`}
       <div class="pair actions">${btn('connect','signal',relay?(conn.relay?'接收并复制转发码':'接收转发'):'连接直播间','primary') }${btn('disconnect','','断开','secondary')}</div>
-      ${mode==='public'&&conn.relay?`<div id="chatSupplement" hidden>
-        ${sourceHelp('supplement',true)}
-        <p class="note" id="supplementNote" role="status"></p>
-        <div class="actions">${btn('supplement','link','网页补收','secondary full')}${btn('stopSupplement','','停止补收','linklike','停止补收','hidden')}</div>
-      </div>`:''}
+      ${mode==='public'?supplementSection(!!conn.relay):''}
       ${mode==='public'?btn('useRelay','link','改用网页转发','secondary full','改用网页转发','hidden'):''}
       ${mode==='public'?`<details class="source-options source-extra"><summary>房间号还有哪些补收方式？</summary>
         ${sourceHelp('recent',true)}${conn.roomBrowser?sourceHelp('page',true):''}
-        ${conn.relay?`<div class="supplement-intro">${sourceHelp('supplement',true)}</div>`:''}
       </details>`:''}
       <details class="source-options"><summary>昵称、表情或弹幕不全怎么办？</summary>
-        <p class="note">昵称｜先检查「显示设置 → 显示昵称和身份信息」。若仍有星号，确认登录后的直播网页能看到全名，再用网页转发或网页补收。</p>
+        <p class="note">昵称｜在「场景编辑 → 组件」里选中弹幕图层，检查是否显示昵称。若仍有星号，确认登录后的直播网页能看到全名，再用网页转发或网页补收。</p>
+        <p class="note">头像｜网页聊天区通常没有头像。建议先用「房间号」连接，再开「网页补收」。只有能确认是同一条弹幕时才合并资料。小动物是备用图标。</p>
         <p class="note">表情｜收到可用的图片就显示原图，缺图或加载失败时显示带「表情」标记的名称。</p>
-        <p class="note">漏收｜先看「新弹幕」计数。计数增加却没显示时，检查过滤词、自动淡出、最多显示条数和组件高度。计数也偏少时，可对照直播网页尝试补收。</p>
+        <p class="note">漏收｜先看「新弹幕」计数。计数增加却没显示时，先看「场景编辑 → 组件」里是否有可见的弹幕图层，再检查过滤词、自动淡出、条数和组件高度。计数也偏少时，可对照直播网页尝试补收。</p>
       </details>
       ${line}
       ${group('弹幕测试',`<div class="inline-form">${input('testText','','发一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"') }${btn('sendTest','','发送','secondary')}</div><p class="note">${conn.draft?'只在当前浏览器预览，不会发送到 B 站。':'会显示在 OBS/B站直播姬 画面里，不会发送到 B 站。'}</p>`,btn('clearChat','trash','清屏','linklike'))}
-      ${c.layout==='solo'&&!c.widgets.chat?tip('请在「场景编辑 → 组件」中添加「弹幕列表」。'):toggle('chat','显示弹幕列表',c)}`;
+    `;
   }
-  return segments('chatSub',[['connect','数据来源'],['style','显示设置'],['rolling','全屏弹幕'],['alerts','互动提醒'],['speech','弹幕朗读']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
+  if(area!=='speech')body+=line+`<label class="field">${label('过滤关键词')}<textarea data-setting="blocked" maxlength="600" placeholder="用逗号或换行分隔，匹配昵称和内容">${esc(c.blocked)}</textarea></label>`+tip('关键词过滤对所有弹幕、互动提醒和朗读同时生效。');
+  return segments('chatSub',[['connect','数据来源'],['speech','弹幕朗读']],area,true,'inner-tabs chat-tabs')+`<div class="panel-body">${body}</div>`;
 }
 
 function playerHeader(){
@@ -258,9 +202,11 @@ export function musicPane(c,sub,platform,m,conn){
     ${m.mode==='manual'&&sub==='search'?btn('clearMusic','close','清空当前歌曲','linklike'):''}
   </div>`;
 }
-export function mediaPane(c,sub,g,portrait){
+export function mediaPane(c,sub,g,portrait,owner='avatar'){
   let body='';
-  if(sub==='avatar'){
+  if(sub==='avatar'&&!widgetOn(c,owner)){
+    body=tip('请在「场景编辑 → 组件」中添加「虚拟形象」。')+layerShortcut(c,'avatar',owner);
+  }else if(sub==='avatar'){
     const normal=c.avatar==='default'||c.avatar==='file';
     body=`<div class="avatar-chooser${portrait?'':' personal'}">
       ${portrait?`<button class="avatar-choice" ${value('avatar','default')} aria-pressed="${c.avatar==='default'}"><span class="avatar-preview"></span><span>角色立绘</span></button>`:''}
@@ -268,17 +214,17 @@ export function mediaPane(c,sub,g,portrait){
       <button class="avatar-choice" data-act="uploadAvatar" aria-pressed="${c.avatar==='file'}"><span>${c.avatarFile?art(c.avatarFile,'contain'):icon('upload',24)}</span><span>上传立绘</span></button>
     </div>
     ${c.avatarFile&&c.avatar!=='file'?btn('useFile','picture','使用上次上传的立绘','secondary full'):''}
-    ${c.layout==='solo'&&!c.widgets.avatar?tip('请在「场景编辑 → 组件」中添加「虚拟形象」。'):''}
+    ${isHidden(c,owner)?tip('已隐藏，可在组件管理中点击眼睛图标显示。'):''}
     ${c.avatar==='obs'&&(g.hasSide||c.widgets.avatar)?`<p class="slot-dim">X ${g.avatar.x}　Y ${g.avatar.y}　 ${g.avatar.w} × ${g.avatar.h}</p>${tip('此处保留边框底色。把 VTube Studio 或摄像机源放在浏览器源上方即可。')}`:''}
     ${normal?`<p class="note">在预览里拖动立绘可调整位置，双击恢复居中。</p>${range('zoom','形象缩放',c,30,220,'%') }${range('dx','水平位置',c,-90,90,'%') }${range('dy','垂直位置',c,-90,90,'%')}
     ${toggle('mirrored','水平翻转',c)}`:''}
-    <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${btn('hideAvatar','eye',c.avatar==='none'?'显示形象':'隐藏形象','secondary')}</div>
+    <div class="btns two">${btn('centerAvatar','undo','恢复位置','secondary')}${layerShortcut(c,'avatar',owner)}</div>
     <p class="note">支持 PNG、JPEG、WebP 和 GIF，每张最多 12 MB。透明立绘效果最佳。</p>`;
   }else if(sub==='images'){
     body=`${toggle('useArt','显示内置 AI 插画',c)}
       ${toggle('pinCover','固定封面，不跟随歌曲切换',c)}
       <p class="note">点击图片或上传按钮更换，裁剪会保留原图。若播放时也想显示自己的图片，请开启固定封面。</p>
-      <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
+      <div class="media-list">${Object.entries(imageLabels).filter(([id])=>!['thumbChat','thumbAway','thumbEnd','chat','away','end','chatIcon'].includes(id)||id===c.scene).map(([id,name])=>`<div class="media-row slot-row">
         <button class="media-thumb" data-act="uploadSlot" data-slot="${id}" title="更换${name}">${slotArt(c,id)||(id==='logo'?`<img src="${mediaURL('/art/pugua.png')}" alt="">`:icon('picture'))}</button>
         <span>${name}</span>
         ${c.imageSlots?.[id]?tool('cropSlot','scan','调整裁剪',`data-slot="${id}"`):''}

@@ -1,5 +1,6 @@
-import {esc,fmt,slideSize,slideIndex,ratios,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
-import {art,mediaURL} from './stage.mjs';
+import {rollPresets,eventNames,esc,fmt,slideSize,slideIndex,ratios,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
+import {btn,tool,chevron,label,tip,line,number,select,toggle,range,row,segments,group} from './controls.mjs';
+import {art,slotArt,mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
 import {isClip,extraTypes} from './widgets.mjs';
 import {typeInspector} from './typography.mjs';
@@ -193,6 +194,61 @@ function extraInspector(v,id){
   return '';
 }
 
+// Each inspector is attached to the selected instance, including copies.
+function identities(c,keys){
+  const labels=['显示昵称','显示 B 站头像','显示房管、大航海等头衔','显示粉丝牌和等级'];
+  return '<div class="parts-heading"><b>观众信息</b></div>'+keys.map((k,i)=>toggle(k,labels[i],c)).join('');
+}
+function chatSection(c){
+  return identities(c,['showUser','showFaces','showTitles','showMedals'])+
+    (c.showFaces?toggle('showIcons','缺少头像时显示备用图标',c):'')+
+    (c.showFaces&&c.showIcons?`<div class="media-row slot-row chat-fallback">
+      <button type="button" class="media-thumb" data-act="uploadSlot" data-slot="chatIcon" title="更换备用头像">${slotArt(c,'chatIcon')||icon('picture')}</button>
+      <span>${c.imageSlots.chatIcon?'自定义备用头像':'默认动物头像'}</span>
+      ${c.imageSlots.chatIcon?tool('cropSlot','scan','调整裁剪','data-slot="chatIcon"'):''}
+      ${tool('uploadSlot','upload','更换备用头像','data-slot="chatIcon"')}
+      ${tool('resetSlot','undo','重置备用头像','data-slot="chatIcon" '+(c.imageSlots.chatIcon?'':'disabled'))}
+    </div>`:'')+
+    '<p class="note">小动物是备用图标。要看真实头像，建议用房间号连接并开启网页补收。</p>'+
+    toggle('showGift','列表显示礼物、上舰和关注',c)+
+    range('maxLines','最多显示',c,1,16,' 条')+
+      select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
+}
+function rollSection(c,id){
+  const manual=!!c.widgets[id];
+  const preset=Object.keys(rollPresets).find(k=>Object.entries(rollPresets[k]).every(([key,v])=>(manual&&key==='rollArea')||c[key]===v));
+  return group('快捷预设',segments('rollPreset',[['quiet','安静'],['normal','标准'],['lively','热闹']],preset,true)+
+    '<p class="note">预设调整速度、行数和自动范围，不改变图层显隐或手动位置。</p>',
+    btn('previewRoll','play','试播一条','linklike','仅在编辑器中试播',isHidden(c,id)?'disabled':''))+
+    range('rollSpeed','移动速度',c,60,480,' px/s',5)+range('rollDensity','最多同时显示',c,1,10,' 行')+
+    (manual?btn('rollReset','undo','恢复跟随主画面','secondary full','恢复跟随主画面',isLocked(c,id)?'disabled':''):range('rollArea','主画面顶部范围',c,10,100,'%'))+
+    line+
+    identities(c,['rollNames','rollFaces','rollTitles','rollMedals'])+
+    toggle('rollGifts','同时滚动礼物等互动消息',c)+
+    '<p class="note">请在「文字排版」中调整字体、字号、描边和弹幕原色。不透明度和高斯模糊在「文字与图层效果」中。</p>'+line+
+    toggle('rollSafe','留出不显示弹幕的区域',c)+
+    (c.rollSafe?`<p class="note">用虚线框避开小地图、准星或人物。各数值相对于全屏弹幕区域，虚线只在编辑时可见。</p>`+
+    row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
+    row(number('safeW','宽度 (%)',c,5,100-c.safeX),number('safeH','高度 (%)',c,5,100-c.safeY)):'');
+}
+function alertSection(c,kind,rank,id){
+  const opt=c.alertOptions[kind],name=eventNames[kind];
+  const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-event-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
+  return segments('alertKind',Object.entries(eventNames),kind,true,'event-tabs')+
+    `<label class="toggle-line"><span>接收${name}提醒</span><span class="switch"><input type="checkbox" role="switch" data-event-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
+    row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="2" max="30" step="1" data-event-option="seconds" value="${opt.seconds}"></label>`,
+    choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
+    choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
+    (kind==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
+    btn('previewAlert','play','试播'+name+'提醒','secondary full','仅在编辑器内试播',!isHidden(c,id)&&opt.on?'':'disabled')+
+    `<p class="note">${!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请在组件管理中显示此图层，并开启当前提醒类型。'}${kind==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':kind==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
+    line+range('alertVolume','各类提醒音量',c,0,100,'%')+
+    select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
+    range('alertLimit','最多同时显示',c,1,5,' 张')+
+    '<p class="note">卡片过多时优先显示醒目留言。下方可调整所选类型的排版、图标和显示信息。</p>'+
+    tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
+}
+
 function cardControls(c){
   const pick=(k,label,choices)=>`<label class="ws-select"><span>${label}</span><div class="select-box"><select data-setting="${k}">${choices.map(([value,name])=>`<option value="${value}" ${value===c[k]?'selected':''}>${esc(name)}</option>`).join('')}</select>${icon('v',14)}</div></label>`;
   const alerts=['alerts',...Object.keys(c.layers).filter(id=>c.layers[id].kind==='alerts')];
@@ -238,10 +294,11 @@ function galleryInspector(c,now){
       <p class="note">点击缩略图立即展示，拖动行可排序。最多 24 张，每张不超过 12 MB。</p>
   </section>`;
 }
-function detail(v,id,now,c){
+function detail(v,id,now,c,owner,type,rank){
   if(id==='cards')return cardControls(c);
   if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
-  if(id==='rolling'||id==='alerts')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="'+id+'">'+icon('adjust',17)+'设置'+widgetTypes[id].label+'</button>';
+  if(id==='rolling')return rollSection(c,owner);
+  if(id==='alerts')return alertSection(c,type,rank,owner);
   if(id==='lyrics')return '';
   if(id==='game')return canvasRatio(c)+canvasAppearance(c)+'<p class="note">每个布局只能放一个透明画布。拖动可移动，拉动边框可等比缩放。请同步调整 OBS/B站直播姬中下层画面的位置和大小。</p>';
   if(id==='clock')return `<label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label>`;
@@ -256,7 +313,15 @@ function detail(v,id,now,c){
     return `<label class="ws-input"><span>${id==='title'?'标题文字':'名牌文字'}</span><input type="text" maxlength="${id==='title'?80:32}" data-setting="${field}" value="${esc(c[field])}"></label>`;
   }
   if(id==='gallery')return galleryInspector(c,now);
-  if(id==='chat')return '<button type="button" class="btn secondary full" data-act="effectSettings" data-tab="style">'+icon('chat',16)+'弹幕显示设置</button>';
+  if(id==='chat'){
+    const check=(k,label)=>`<label class="layer-check"><input type="checkbox" data-setting="${k}" ${c[k]?'checked':''}>${label}</label>`;
+    const field=(k,label,limit)=>`<label class="ws-input"><span>${label}</span><input type="text" maxlength="${limit}" data-setting="${k}" value="${esc(c[k])}" placeholder="留空不显示"></label>`;
+    return check('chatHeader','显示顶部标题栏')+(c.chatHeader?
+      `<div class="chat-header-fields">${field('chatHeading','主标题',40)}${field('chatSubtitle','副标题',20)}
+        <div class="ws-pair">${check('chatBubble','左侧气泡图标')}${check('chatStar','右侧星星装饰')}</div>
+        ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`:'')+
+      chatSection(c);
+  }
   if(id==='avatar'){
     const opts=[...(document.documentElement.classList.contains('has-portrait')?[['default','使用原始立绘']]:[]),...(c.avatarFile?[['file','自定义立绘']]:[]),['obs','外部形象占位（保留背景）']];
     return `<label class="ws-select"><span>形象来源</span><div class="select-box"><select data-setting="avatar" aria-label="虚拟形象">${opts.map(([k,name])=>`<option value="${k}" ${c.avatar===k?'selected':''}>${name}</option>`).join('')}</select>${icon('v',15)}</div></label>
@@ -298,10 +363,10 @@ function alignment(c,id){
     <div class="align-actions">${alignItems.map(([edge,name])=>`<button type="button" data-act="alignWidget" data-edge="${edge}" title="${name}" aria-label="${name}">${icon('align'+edge[0].toUpperCase()+edge.slice(1),18)}</button>`).join('')}</div>
     <p class="note overlap-note" hidden></p></div>`;
 }
-export function layerInspector(c,id,now,type='gift'){
+export function layerInspector(c,id,now,type='gift',rank=3){
   const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
   const locked=isLocked(c,id),hidden=isHidden(c,id);
-  const content=detail(copy?null:c.layers[id],copy?kind:id,now,view);
+  const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,id,type,rank);
   return `<div class="parts-heading"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${esc(layerName(c,id))}</b>
     <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
@@ -311,6 +376,7 @@ export function layerInspector(c,id,now,type='gift'){
     ${editorEntry(c,id)}
     ${kind==='alerts'||kind==='cards'?platePanel(view,kind):''}
     ${content}
+    ${['chat','rolling','cards','alerts'].includes(kind)?btn('outputs','layers','分离输出','linklike','单独预览或复制链接','data-tab="'+kind+'"'):''}
     ${typeInspector(c,id,kind,type)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
       `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>

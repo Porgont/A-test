@@ -55,7 +55,7 @@ export function mediaRefs(config){
   const layers=scenes.flatMap(scene=>Object.values(scene.layers||{}));
   for(const preset of config.groupPresets||[])for(const {data} of preset.items)layers.push(data);
   const files=scenes.flatMap(s=>[s.avatarFile,s.customBg,...(s.galleryItems||[]),...Object.values(s.imageSlots||{})]);
-  const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,...(v.options?.galleryItems||[])]);
+  const ids=layers.flatMap(v=>[v.file,v.options?.avatarFile,v.options?.imageSlots?.chatIcon,...(v.options?.galleryItems||[])]);
   // Backups keep inactive lists as well, so switching a plate back on still
   // works after importing a scene, a copied layer or a group preset.
   for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
@@ -148,6 +148,8 @@ export function standaloneConfig(settings){
   for(const flags of Object.values(cfg.layerState))delete flags.name;
   for(const [id,layer] of Object.entries(cfg.layers)){
     if(isHidden(cfg,id)){delete cfg.layers[id];continue}
+    // The offline scene has no viewer messages, even in duplicate chat lists.
+    if(layer.kind==='chat'){delete layer.options.imageSlots;delete layer.options.imageCrops}
     if(layer.kind==='avatar'&&layer.options.avatar!=='file')layer.options.avatarFile='';
   }
   if(isHidden(cfg,'avatar')||!geometry(cfg).hasSide&&!cfg.widgets.avatar)cfg.avatar='none';

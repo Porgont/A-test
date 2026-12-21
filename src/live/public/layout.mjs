@@ -16,8 +16,8 @@ const tool=(action,img,title)=>`<button type="button" data-act="${action}" title
 const actions=`${tool('freeTransform','xform','自由变换 (T)')}${tool('raiseWidget','layers','置于顶层')}${tool('resetWidget','undo','恢复自动位置')}${tool('removeWidget','trash','移除组件')}${tool('doneWidget','check','完成编辑')}`;
 
 // This layer sits outside the scaled OBS canvas. Handles retain their size at 720p and 4K.
-export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{},{dialog,report,getKind=()=>'gift',setKind=()=>{}}={}){
-  installTypeInspector(get,commit,getKind,setKind,report);
+export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{},{dialog,report,getKind=()=>'gift',getRank=()=>3}={}){
+  installTypeInspector(get,commit,getKind,report);
   const host=stage.container;
   const layer=document.createElement('div');
   layer.className='layout-tools';
@@ -125,7 +125,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(card&&card.nextElementSibling!==fields)card.after(fields);
     if(fields.dataset.id!==selected){
       fields.dataset.id=selected;
-      fields.innerHTML=layerInspector(get(),selected,stage.now(),getKind());
+      fields.innerHTML=layerInspector(get(),selected,stage.now(),getKind(),getRank());
       fields.querySelector('[data-act=pasteStyle]').disabled=!$('#studio').classList.contains('has-copied-style');
       refreshAudio();
     }

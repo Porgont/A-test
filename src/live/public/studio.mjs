@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,layerFlagPatch,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,setPortrait,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -16,7 +16,8 @@ import {voiceControl} from './speech.mjs';
 import {cropImage} from './crop.mjs';
 import {plateAction,addPlateFiles} from './plateeditor.mjs';
 import {createLayoutEditor} from './layout.mjs';
-import {btn,tool,tip,shell,sceneButtons,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
+import {btn,tool,tip} from './controls.mjs';
+import {shell,sceneButtons,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
 import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
 import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone} from './files.mjs';
 
@@ -141,7 +142,7 @@ let alertKind='gift',trialRank=3;
 let replayRecent=true,useRoomPage=true;
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob,syncError='';
 let designer;
-let pendingSlot='',replaceLayer='',pendingGallery=null,decorKey='';
+let pendingSlot=null,replaceLayer='',pendingGallery=null,decorKey='';
 const edits=new EditHistory();
 let copiedLook=null,songs=[],searchId=0,finishDialog=null,dragged=null,importedLyrics='',lyricsOwner=null,importOwner=null;
 const titleFor={design:['adjust','场景设置'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','素材管理']};
@@ -326,58 +327,41 @@ const targets={};
 function ownerFor(kind){
   if(!kind)return '';
   const id=targets[kind];
-  if(id===kind||id&&widgetOn(c,id)&&layerKind(c,id)===kind)return id;
+  if(id&&widgetOn(c,id)&&layerKind(c,id)===kind)return id;
   return widgetOn(c,kind)?kind:layerStack(c).find(key=>layerKind(c,key)===kind)||kind;
 }
 function activeKind(){
-  if(tab==='danmu')return {rolling:'rolling',alerts:'alerts',style:'chat',connect:'chat'}[chatSub];
   if(tab==='media'&&mediaSub==='avatar')return mediaSub;
 }
 function controlOwner(el){
   return el?.closest('#partFields')?.dataset.id||ownerFor(activeKind());
 }
-function focusOptions(id){
-  const view=instanceConfig(c,id);
-  if(!isHidden(c,id))return view;
-  const kind=layerKind(c,id);
-  return {...view,...(kind==='avatar'?{avatar:'none'}:{[kind]:false})};
-}
 function chooseTarget(el,kind){
   if(!kind)return;
   const options=layerStack(c).filter(key=>layerKind(c,key)===kind);
-  if(!options.some(id=>id!==kind))return;
-  if(!options.includes(kind))options.unshift(kind);
+  if(options.length<2)return;
   const current=ownerFor(kind);
   el.querySelector('.panel-body')?.insertAdjacentHTML('afterbegin',`<label class="owner-picker">
     <span>正在设置</span><div class="select-box"><select aria-label="正在设置的图层" id="layerTarget">
-    ${options.map(id=>`<option value="${id}" ${current===id?'selected':''}>${esc(layerName(c,id))}${!widgetOn(c,id)?' · 未添加':isHidden(c,id)?' · 已隐藏':''}</option>`).join('')}
+    ${options.map(id=>`<option value="${id}" ${current===id?'selected':''}>${esc(layerName(c,id))}${isHidden(c,id)?' · 已隐藏':''}</option>`).join('')}
     </select>${icon('v',15)}</div></label>`);
 }
 function editOwner(id,patch,opts={}){
-  if(!id||!isInstance(c,id)){
-    if(isHidden(c,id)&&id==='avatar'&&patch.avatar&&patch.avatar!=='none'){
-      patch={...patch,...layerFlagPatch(c,id,'hidden',false)};
-    }
-    return setConfig(patch,opts);
-  }
+  if('avatar' in patch&&(!widgetOn(c,id)||layerKind(c,id)!=='avatar'))return;
+  if(!id||!isInstance(c,id))return setConfig(patch,opts);
   const view=instanceConfig(c,id),kind=layerKind(c,id);
   if(kind==='title'&&scenes[c.scene].field in patch)patch={title:patch[scenes[c.scene].field]};
   if(kind==='gallery'&&!('galleryEpoch' in patch)&&('galleryItems' in patch||'galleryPause' in patch||'seconds' in patch)){
     const idx=slideIndex(view,stage.now()),kept=patch.galleryItems?.indexOf(view.galleryItems[idx]);
     patch.galleryIndex??=kept>=0?kept:idx;patch.galleryEpoch=stage.now();
   }
-  const hidden=kind==='avatar'&&patch.avatar&&patch.avatar!=='none';
   const update=instancePatch(c,id,patch);
-  if(hidden&&isHidden(c,id))Object.assign(update,layerFlagPatch(c,id,'hidden',false));
   return setConfig(update,{...opts,merge:opts.merge?id+'-'+opts.merge:''});
 }
 function setField(el,key,value,opts){
   const id=controlOwner(el);
   if(key==='blocked')return setConfig({[key]:value},opts);
   if(id&&key==='streamer'&&!value.trim())return;
-  if(id&&['rolling','alerts','chat'].includes(key)&&widgetOn(c,id)){
-    return setConfig(layerFlagPatch(c,id,'hidden',!value));
-  }
   editOwner(id,{[key]:value},opts);
 }
 let nameRequest;
@@ -439,22 +423,20 @@ function drawControls(reset=false){
   const old=reset&&marker(el.querySelector(selected),'::before');
   const changedTab=el.dataset.page!==tab;
   el.dataset.page=tab;
-  $('#stage').classList.toggle('show-roll-zone',tab==='danmu'&&chatSub==='rolling');
-  $('#stage').classList.toggle('show-alert-zone',tab==='danmu'&&chatSub==='alerts');
-  const kind=activeKind(),id=ownerFor(kind),view=focusOptions(id);
+  const kind=activeKind(),id=ownerFor(kind),view=instanceConfig(c,id);
   $('#stage').dataset.avatarTarget=kind==='avatar'?id:'';
-  $('#stage').classList.toggle('place-avatar',kind==='avatar'&&!isLocked(c,id)&&['default','file'].includes(view.avatar));
+  $('#stage').classList.toggle('place-avatar',kind==='avatar'&&widgetOn(c,id)&&!isHidden(c,id)&&!isLocked(c,id)&&['default','file'].includes(view.avatar));
   html('#panelTitle',icon(entry[0],21)+entry[1]);
   if(tab==='design')el.innerHTML=designPane(c,designSub);
   if(tab==='danmu'){
-    el.innerHTML=connectPane(view,chatSub,biliMode,bili,conn,alertKind,trialRank,chatSub==='speech'?voice.markup(!!draft):'');
+    el.innerHTML=connectPane(view,chatSub,biliMode,bili,conn,chatSub==='speech'?voice.markup(!!draft):'');
     if(chatSub==='speech')voice.refresh();
     if($('#room')&&roomDrafts[biliMode]!=null)$('#room').value=roomDrafts[biliMode];
     if($('#history'))$('#history').checked=replayRecent;
     if($('#roomPage'))$('#roomPage').checked=useRoomPage;
   }
   if(tab==='music')el.innerHTML=musicPane(c,musicSub,platform,music,conn);
-  if(tab==='media')el.innerHTML=mediaPane(view,mediaSub,geometry(view),conn.portrait);
+  if(tab==='media')el.innerHTML=mediaPane(view,mediaSub,geometry(view),conn.portrait,id||undefined);
   chooseTarget(el,kind);
   if(tab==='music')showTrack();
   if(tab==='danmu')showConnection();
@@ -483,7 +465,21 @@ function navigate(name){
   glide(old,$(sel),'::after');
   if(matchMedia('(max-width: 930px)').matches) $('.inspector').scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
 }
+function supplementRoom(){
+  return bili.mode==='public'&&bili.canSupplement&&/^[1-9]\d{0,15}$/.test(bili.room)?String(bili.room):'';
+}
+function showPortraitStats(){
+  const el=$('#portraitStats');if(!el)return;
+  const rows=(stage?.state?.messages||[]).filter(row=>row.type==='chat');
+  el.hidden=bili.mode==='idle'||!rows.length;
+  if(el.hidden)return;
+  const n=rows.length,faces=rows.filter(row=>row.profile?.face).length,en=c.language==='en';
+  const detail=faces?'':en?' · Try Room ID + browser supplement':' · 可试试房间号 + 网页补收';
+  const value=(en?`Avatars supplied with ${faces} of the last ${n} messages`:`最近 ${n} 条弹幕中，${faces} 条带有头像`)+detail;
+  if(el.textContent!==value)el.textContent=value;
+}
 function showConnection(){
+  showPortraitStats();
   const el=$('#connectionState');if(!el)return;
   const names={online:'已连接',idle:'未连接',waiting:'等待消息',pending:bili.mode==='relay'?'等待扩展':'连接中',error:'连接失败',retry:'正在重试'};
   const method={socket:'实时',history:'近期记录',page:'独立浏览器',relay:'网页转发',open:'开放平台'};
@@ -497,12 +493,25 @@ function showConnection(){
   if(alternative)alternative.hidden=!(bili.state==='error'||bili.mode==='public'&&(bili.canSupplement||['waiting','retry'].includes(bili.state)||bili.source==='history'));
   const panel=$('#chatSupplement');
   if(panel){
-    panel.hidden=bili.mode!=='public'||!bili.canSupplement;
-    $('[data-act="stopSupplement"]').hidden=!bili.supplement;
-    const note={pending:'等待转发。请在同一直播间打开蒲瓜扩展，粘贴转发码。',
+    const room=supplementRoom(),state=room?bili.supplement||'off':'unavailable';
+    panel.dataset.state=state;
+    const enable=panel.querySelector('[data-act="activateSupplement"]'),link=$('#supplementRoom');
+    enable.disabled=!room;
+    const copyLabel=room&&bili.supplement?'复制转发码':'开启补收并复制转发码';
+    put('[data-act="activateSupplement"] span',copyLabel);
+    if(enable.dataset.label!==copyLabel){
+      enable.dataset.label=copyLabel;enable.title=copyLabel;enable.setAttribute('aria-label',copyLabel);
+    }
+    $('[data-act="stopSupplement"]').hidden=!room||!bili.supplement;
+    link.hidden=!room;
+    if(room){link.href='https://live.bilibili.com/'+room;link.querySelector('b').textContent=room}
+    else link.removeAttribute('href');
+    put('#supplementState',({unavailable:'待连接',off:'未开启',pending:'待转发',online:'补收中',missing:'未找到聊天区',paused:'已暂停'})[state]);
+    const note={unavailable:'先连接正在直播的房间。连接前也可以查看安装图解。',off:'房间已连接，可以开启网页补收。',
+      pending:'等待转发。请在同一直播间打开蒲瓜扩展，粘贴转发码。',
       online:'网页补收中',missing:'扩展未找到聊天区，请展开直播间聊天列表。',
-      paused:'网页补收已暂停。请回到直播间，重新点「转发此房间」。'}[bili.supplement];
-    put('#supplementNote',note?note+' · 补收 '+(bili.supplementCount||0)+' 条':'');
+      paused:'网页补收已暂停。请回到直播间，重新点「转发此房间」。'}[state];
+    put('#supplementNote',note+(room&&bili.supplement?' · 补收 '+(bili.supplementCount||0)+' 条':''));
   }
   $('[data-act="disconnect"]').disabled=bili.mode==='idle';
 }
@@ -577,6 +586,7 @@ function onEvent(k,v){
   if(k==='messages')voice.reader.receive(v);
   if(k==='bili'&&bili&&(bili.mode!==v.mode||bili.room!==v.room))voice.reader.clear();
   stage.receive(k,v);output?.receive(k,v);
+  if(k==='messages'||k==='snapshot')showPortraitStats();
   if(k==='bili'){bili=v;showConnection()}
   if(k==='music'){music=v;showTrack()}
 }
@@ -635,7 +645,7 @@ async function boot(){
       tab='design';designSub='parts';paint();drawControls(true);
       if(old)glide(old,$('nav [aria-current="page"]'),'::after');
       return true;
-    },showGameMeasures,spectrum.refresh,{dialog,report,getKind:()=>alertKind,setKind:kind=>{alertKind=kind}});
+    },showGameMeasures,spectrum.refresh,{dialog,report,getKind:()=>alertKind,getRank:()=>trialRank});
     enablePlacement();
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
@@ -852,7 +862,7 @@ function browserGuide(upgrade=false){
       ${softwareHelp(g)}`)}
     <details class="guide-extra"><summary>怎么接收弹幕？转发扩展在哪个文件夹？</summary>
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
-      <p>想同时保留礼物等互动和网页可见的昵称，连接房间号后点「网页补收」。单独使用「网页转发」只同步所选网页聊天区的弹幕。</p>
+      <p>想同时保留礼物等互动和网页可见的昵称，在「房间号」页连接直播间，点「开启补收并复制转发码」。单独使用「网页转发」只同步所选网页聊天区的弹幕。</p>
       <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜弹幕姬.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
       <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
@@ -935,7 +945,8 @@ function relayDialog(start=false,forRoom=''){
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
       <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.0 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
-    ${btn('relayStart','','已装好，去复制转发码','primary full')}`;
+    ${forRoom===null?btn('returnRoom','','已装好，返回房间号','primary full'):btn('relayStart','','已装好，去复制转发码','primary full')}`;
+  if(forRoom===null)return dialog('安装网页补收扩展',install,'wide start-guide relay-guide');
   const forward=`
     ${guideStep(1,'在本地版开启接收',`
       ${forRoom?`<p>保留当前连接，只补收同一房间的弹幕。请用浏览器打开房间 <b>${esc(forRoom)}</b>，确认聊天区有新消息。想显示全名，可先在网页上登录 B 站。</p>`:
@@ -954,7 +965,7 @@ function relayDialog(start=false,forRoom=''){
     <details class="guide-extra"><summary>找不到直播间或一直是 0 条？</summary>
       ${forRoom?'<p>如果正在补收，请核对网页与控制台是否为同一直播间。未连接时先回到「房间号」重新连接。</p>':
         '<p>检查直播间和扩展是否在同一浏览器的同一用户窗口里。展开聊天列表，必要时在 B 站网页登录。若填了限定房间号，先清空，再复制新转发码并重试。</p>'}
-      <p>如果计数增加但画面里没有弹幕，请检查「显示弹幕列表」开关、对应图层的眼睛图标和过滤关键词。</p>
+      <p>计数增加但画面里没有弹幕时，请在「场景编辑 → 组件」检查弹幕图层是否已添加、眼睛图标是否开启，再检查过滤关键词。</p>
     </details>
     <p class="note">${forRoom?'补收只统计新增的弹幕。点「停止补收」可以保留房间号连接。':'结束时，在扩展点「停止转发」，回到本地版点「断开」。扩展只转发所选直播间的消息及聊天列表中可见的身份信息。'}</p>`;
   dialog(forRoom?'网页补收':'网页转发',tabs+(start?forward:install),'wide start-guide relay-guide');
@@ -1017,8 +1028,10 @@ async function uploadFiles(id,files){
   else if(id==='selectPreset')return editSceneName('',await importScene(files[0]));
   else if(id==='selectConfig')return restore(files[0],api,confirmAction,project=>{designer.finish();setConfig({...project,language:c.language})});
   else if(id==='selectAvatar'){
-    const owner=tab==='media'?ownerFor('avatar'):'avatar';
+    const owner=ownerFor('avatar'),scene=c.currentScene;
+    if(!widgetOn(c,owner))throw Error('请在「场景编辑 → 组件」中添加「虚拟形象」。');
     const avatarFile=await upload(files[0],api);
+    if(scene!==c.currentScene||!widgetOn(c,owner))throw Error('场景已切换或原图层已移除，请重新选择文件。');
     editOwner(owner,{avatar:'file',avatarFile,dx:0,dy:0,zoom:100,mirrored:false});
   }else if(id==='selectVideo'||id==='selectGif'){
     const kind=id==='selectVideo'?'video':'gif',existing=replaceLayer,scene=c.currentScene;
@@ -1036,12 +1049,15 @@ async function uploadFiles(id,files){
   }else if(id==='selectScene'){
     setConfig({customBg:await upload(files[0],api)});
   }else if(id==='selectSlot'){
-    const slot=pendingSlot;
+    const target=pendingSlot;pendingSlot=null;
+    if(!target)return;
+    const {slot,owner}=target;slotConfig(target);
     if(!Object.hasOwn(imageLabels,slot))return;
     const clip=await cropImage(c,files[0],slot,'调整'+imageLabels[slot]);
     if(!clip)return;
     const file=await upload(files[0],api);
-    setConfig({...(slot==='frame'?{frameMode:'auto'}:{}),imageSlots:{...c.imageSlots,[slot]:file},imageCrops:{...c.imageCrops,[slot]:clip}});
+    const view=slotConfig(target);
+    editOwner(owner,{...(slot==='frame'?{frameMode:'auto'}:{}),imageSlots:{...view.imageSlots,[slot]:file},imageCrops:{...view.imageCrops,[slot]:clip}});
   }else if(id==='selectImages'){
     const target=pendingGallery;
     pendingGallery=null;
@@ -1072,6 +1088,16 @@ async function uploadFiles(id,files){
 function galleryTarget(el,index){
   const owner=controlOwner(el);
   return {owner,index,scene:c.currentScene,items:instanceConfig(c,owner).galleryItems};
+}
+function slotTarget(el){
+  const slot=el.dataset.slot;
+  return {slot,owner:slot==='chatIcon'?controlOwner(el):'',scene:c.currentScene};
+}
+function slotConfig({slot,owner,scene}){
+  if(scene!==c.currentScene)throw Error('场景已切换，请重新选择。');
+  if(slot!=='chatIcon')return c;
+  if(!owner||!widgetOn(c,owner)||layerKind(c,owner)!=='chat')throw Error('图层已切换，请重新选择组件。');
+  return instanceConfig(c,owner);
 }
 function currentGallery(target){
   const owner=target?.owner;
@@ -1119,15 +1145,14 @@ async function buttonAction(b){
   }
   switch(act){
     case 'freeTransform':case 'rulers':case 'guideMenu':case 'guideToggle':return designer.action(act);
-    case 'showCanvas':return setConfig({showGame:true,...layerFlagPatch(c,'game','hidden',false)});
     case 'globalLook':{
       const ids=designer.marked.length?designer.marked:designer.selected?[designer.selected]:[];
       return editBulkAppearance(c,ids,{get:()=>c,dialog,commit:patch=>{
         setConfig(patch,{label:'批量修改外观'});toast('已批量修改外观，可撤销');
       }});
     }
-    case 'cardStyle':case 'layerEffects':{
-      const id=act==='cardStyle'?controlOwner(b)||'alerts':b.dataset.item||designer.selected;
+    case 'layerEffects':{
+      const id=b.dataset.item||designer.selected;
       return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,commit:(patch,type,rank)=>{
         if(layerKind(c,id)==='alerts'){alertKind=type;trialRank=rank}
         const previous=c;
@@ -1186,7 +1211,7 @@ async function buttonAction(b){
       });
       setConfig(useLook(c,id,i));modal.close();toast('已应用「'+look.name+'」');return;
     }
-    case 'outputs':return outputDialog(next,next&&next===activeKind()?ownerFor(next):'');
+    case 'outputs':return outputDialog(next,next?controlOwner(b):'');
     case 'outputMode':return refreshOutput(next);
     case 'copyPart':{
       const ids=outputSelected(),base=$('#partLan')?.checked?conn.lanUrl:conn.url;
@@ -1237,20 +1262,33 @@ async function buttonAction(b){
     }
     case 'alertKind':alertKind=next;drawControls();return;
     case 'trialRank':trialRank=Number(next);drawControls();return;
-    case 'previewAlert':stage.effectsFor(ownerFor('alerts'))?.preview(alertKind,trialRank);return;
-    case 'previewRoll':stage.effectsFor(ownerFor('rolling'))?.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
-    case 'rollPreset':case 'rollReset':{
-      const id=ownerFor('rolling'),widgets={...c.widgets};
-      if(!isLocked(c,id))delete widgets[id];
-      designer.finish();
-      setConfig({...instancePatch(c,id,{...rollPresets[next],rolling:true}),widgets,...layerFlagPatch(c,id,'hidden',false)});return;
+    case 'previewAlert':stage.effectsFor(controlOwner(b))?.preview(alertKind,trialRank);return;
+    case 'previewRoll':stage.effectsFor(controlOwner(b))?.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{guard:3,medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
+    case 'rollPreset':{
+      const id=controlOwner(b);
+      if(!widgetOn(c,id)||!Object.hasOwn(rollPresets,next))return;
+      return editOwner(id,rollPresets[next]);
     }
-    case 'placeEffect':{
+    case 'rollReset':{
+      const id=controlOwner(b);
+      if(!widgetOn(c,id)||isLocked(c,id))return;
+      const widgets={...c.widgets};delete widgets[id];
+      return setConfig({widgets});
+    }
+    case 'manageLayer':{
       const id=ownerFor(next);
-      designer.finish();designSub='parts';navigate('design');designer.action('pickWidget',id);return;
+      designer.finish();designSub='parts';navigate('design');
+      if(widgetOn(c,id))return designer.action('pickWidget',id);
+      // Guide the user to the library without adding or revealing a layer.
+      const search=$('#searchLayers');
+      if(search?.value){search.value='';filterLibrary('')}
+      const target=$('#layerLibrary [data-act="addLayer"][data-item="'+next+'"]');
+      if(!target)return;
+      const group=target.closest('details');
+      if(group)group.open=true;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});return;
     }
-    case 'effectSettings':
-      targets[next==='style'?'chat':next]=designer.selected;chatSub=next;navigate('danmu');return;
     case 'addLayer':case 'replaceLayer':{
       const kind=act==='addLayer'?b.dataset.item:c.layers[b.dataset.item]?.kind;
       const field={image:'selectLayer',video:'selectVideo',gif:'selectGif'}[kind];
@@ -1285,7 +1323,7 @@ async function buttonAction(b){
       return;
     }
     case 'designSub':if(next!=='parts')designer.finish();designSub=next;break;
-    case 'chatSub':chatSub=next;break;
+    case 'chatSub':chatSub=next==='speech'?'speech':'connect';break;
     case 'biliMode':biliMode=next;break;
     case 'mediaSub':mediaSub=next;break;
     case 'musicSub':musicSub=next;searchId++;break;
@@ -1333,7 +1371,27 @@ async function buttonAction(b){
     case 'pop':if(draft)return popDraft();window.open(conn.url,'_blank','noopener,noreferrer');return;
     case 'expand':return expand();
     case 'showRelay':return relayDialog();
-    case 'supplement':return relayDialog(false,bili.room);
+    case 'jumpSupplement':{
+      const panel=$('#chatSupplement');
+      panel.focus({preventScroll:true});
+      panel.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});return;
+    }
+    case 'supplement':return relayDialog(false,supplementRoom()||null);
+    case 'returnRoom':{
+      modal.close();
+      const field=$('#room');
+      field?.focus({preventScroll:true});field?.scrollIntoView({block:'center',behavior:'instant'});return;
+    }
+    case 'activateSupplement':{
+      const room=supplementRoom();
+      if(!room)throw Error('请先连接要补收的直播间。');
+      b.disabled=true;
+      try{
+        if(!bili.supplement)await api('bili/supplement',{room,enabled:true});
+        if(room!==supplementRoom())throw Error('请先连接要补收的直播间。');
+        return await copy(conn.port+':'+conn.relay,'转发码已复制。现在切换到 B 站直播间，打开蒲瓜扩展。');
+      }finally{b.disabled=!supplementRoom()}
+    }
     case 'stopSupplement':return api('bili/supplement',{room:bili.room,enabled:false});
     case 'relayInstall':case 'relayStart':return relayDialog(b.dataset.act==='relayStart',$('.relay-tabs')?.dataset.supplementRoom);
     case 'copyEdge':case 'copyChrome':{
@@ -1391,11 +1449,6 @@ async function buttonAction(b){
     case 'uploadAvatar':return selectFile('selectAvatar');
     case 'useFile':return editOwner(ownerFor('avatar'),{avatar:'file',dx:0,dy:0,zoom:100});
     case 'centerAvatar':return editOwner(ownerFor('avatar'),{zoom:100,dx:0,dy:0,mirrored:false});
-    case 'hideAvatar':{
-      const id=ownerFor('avatar');
-      if(widgetOn(c,id))return designer.action('hideWidget',id);
-      return setConfig({avatar:c.avatarFile?'file':defaults.avatar});
-    }
     case 'uploadImages':case 'replaceGallery':{
       const add=act==='uploadImages';
       pendingGallery=galleryTarget(b,add?-1:i);
@@ -1408,17 +1461,19 @@ async function buttonAction(b){
       return;
     }
     case 'coverPanel':mediaSub='images';return navigate('media');
-    case 'uploadSlot':pendingSlot=b.dataset.slot;return selectFile('selectSlot');
+    case 'uploadSlot':pendingSlot=slotTarget(b);return selectFile('selectSlot');
     case 'cropSlot':{
+      const target=slotTarget(b),view=slotConfig(target);
       const slot=b.dataset.slot;
-      const clip=await cropImage(c,c.imageSlots[slot],slot,'调整'+imageLabels[slot],c.imageCrops[slot]);
-      if(clip)setConfig({imageCrops:{...c.imageCrops,[slot]:clip}});
+      const clip=await cropImage(view,view.imageSlots[slot],slot,'调整'+imageLabels[slot],view.imageCrops[slot]);
+      if(clip)editOwner(target.owner,{imageCrops:{...slotConfig(target).imageCrops,[slot]:clip}});
       return;
     }
     case 'resetSlot':{
-      const slot=b.dataset.slot,imageSlots={...c.imageSlots},imageCrops={...c.imageCrops};
+      const target=slotTarget(b),view=slotConfig(target);
+      const slot=target.slot,imageSlots={...view.imageSlots},imageCrops={...view.imageCrops};
       delete imageSlots[slot];delete imageCrops[slot];
-      return setConfig({imageSlots,imageCrops});
+      return editOwner(target.owner,{imageSlots,imageCrops});
     }
     case 'showImage':return editOwner(controlOwner(b),{galleryIndex:i,galleryEpoch:stage.now()});
     case 'uploadScene':return selectFile('selectScene');
@@ -1472,7 +1527,7 @@ document.addEventListener('change',e=>{
   if(el.id==='layerTarget'){targets[activeKind()]=el.value;drawControls();return}
   if(el.dataset.eventOption){
     const field=el.dataset.eventOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
-    const id=ownerFor('alerts'),options=instanceConfig(c,id).alertOptions;
+    const id=controlOwner(el),options=instanceConfig(c,id).alertOptions;
     if(el.type==='number'&&!el.value){el.value=options[alertKind][field];return}
     editOwner(id,{alertOptions:{...options,[alertKind]:{...options[alertKind],[field]:value}}});
     if(el.type==='number')el.value=instanceConfig(c,id).alertOptions[alertKind][field];
@@ -1486,7 +1541,7 @@ document.addEventListener('change',e=>{
   if(k){
     const owner=controlOwner(el),view=instanceConfig(c,owner);
     if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
-    const rebuild=el.matches('select,[type="number"]')||['rolling','alerts','rollSafe','album'].includes(k);
+    const rebuild=el.matches('select,[type="number"]')||['rolling','alerts','rollSafe','album','chatHeader','chatStar','showFaces','showIcons'].includes(k);
     setField(el,k,readSetting(el),{render:rebuild,merge:rebuild?'':k});
     if(el.type==='number')el.value=instanceConfig(c,owner)[k];
     if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();

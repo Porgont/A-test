@@ -1,6 +1,6 @@
 // Typeface, paragraph metrics, basic colors and card contents live only here.
 // Use the same native fields as the renderer, including for duplicated layers.
-import {textWidgets,skins,eventNames,instanceConfig,cardLooks} from './core.mjs';
+import {textWidgets,skins,instanceConfig,cardLooks} from './core.mjs';
 import {beginLook,letteringState,isCaption,isPanel,lookPatch,restoreSection,duplicateCards} from './stylemodel.mjs';
 import {fieldUI,fieldChange,updateField} from './styleinputs.mjs';
 import {cardFields} from './cardstyle.mjs';
@@ -59,9 +59,7 @@ function typeContent(ctx){
   const {k,card,type}=ctx,alerts=k==='alerts',ui=fieldUI(ctx);
   const heading=(title,name)=>`<div class="parts-heading"><b>${title}</b><button type="button" class="btn linklike" data-reset-type="${name}">${icon('undo',14)}恢复默认</button></div>`;
   const copy=(scope,label)=>alerts?`<button type="button" class="btn secondary full" data-copy-type="${scope}">${icon('copy',15)}${label}</button>`:'';
-  return (alerts?`<div class="segments inner-tabs ev-kind">${Object.entries(eventNames).map(([id,label])=>
-    `<button type="button" data-type-kind="${id}" aria-pressed="${type===id}">${label}</button>`).join('')}</div>`:'')+
-    heading('文字排版','words')+typeFields(ctx,ui)+typeStroke(ctx,ui)+copy('words','将排版应用到全部类型')+
+  return heading('文字排版','words')+typeFields(ctx,ui)+typeStroke(ctx,ui)+copy('words','将排版应用到全部类型')+
     (card?heading('图标与信息','detail')+cardFields(ctx,'detail',ui)+copy('detail','将信息设置应用到全部类型'):'')+
     (alerts?ui.range('v.alertGap','卡片间距',0,36):'');
 }
@@ -70,7 +68,7 @@ export function typeInspector(c,id,k,type){
   return `<div class="type-inspector" data-owner="${id}">${typeContent(beginLook(c,id,type))}</div>`;
 }
 // Continuous edits leave the input node mounted, preserving the caret and scroll.
-export function installTypeInspector(get,commit,getKind,setKind,report){
+export function installTypeInspector(get,commit,getKind,report){
   function edit(e){
     const box=e.target.closest('#partFields .type-inspector');
     if(!box||e.isComposing)return;
@@ -82,10 +80,6 @@ export function installTypeInspector(get,commit,getKind,setKind,report){
       if(e.type==='click'){
         const b=e.target.closest('button')?.dataset;
         if(!b)return;
-        if(b.typeKind){
-          setKind(b.typeKind);
-          box.innerHTML=typeContent(beginLook(get(),id,b.typeKind));return;
-        }
         if(b.typeAlign)updateField(ctx,b.typeAlign,b.side);
         else if(b.autoColor){
           const [target,name]=b.autoColor.split('.');

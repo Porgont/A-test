@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
   normalize,geometry,applySettings,copyComponent,createLayer,instancePatch,instanceConfig,
   isHidden,layerFlagPatch,layerStack,outputLink,outputParts,slideIndex,addGroup,saveGroup,saveLook,useLook
 } from '../public/core.mjs';
-import {designPane,mediaPane,tabs} from '../public/ui.mjs';
+import {stageColor} from '../public/core.mjs';
+import {authorBadges,messageStyle} from '../public/stream.mjs';
+import {connectPane,designPane,mediaPane,tabs} from '../public/ui.mjs';
 import {layerInspector} from '../public/layers.mjs';
 import {Stage} from '../public/stage.mjs';
 import {copyAt} from '../public/precision.mjs';
 import {EditHistory} from '../public/timeline.mjs';
-import {parseSceneFile,standaloneConfig} from '../public/files.mjs';
+import {parseSceneFile,standaloneConfig,mediaRefs} from '../public/files.mjs';
 
 test('the layout tab shows only three scene templates, even for layouts saved in older releases',()=>{
   for(const layout of ['right','left','solo']){
@@ -33,6 +36,101 @@ test('global settings lead the layer panel and media keeps only artwork, images 
     assert.deepEqual(Array.from(media.matchAll(/data-act="mediaSub" data-tab="(\w+)"/g),m=>m[1]),['avatar','images','background']);
     assert.doesNotMatch(media,/data-act="(?:uploadImages|cropGallery|resetGallery)"/);
     assert.match(media,new RegExp('data-act="'+(sub==='avatar'?'uploadAvatar':'uploadSlot')+'"'));
+  }
+});
+
+test('only the layer manager owns adding, removing and showing scene components',()=>{
+  const c=normalize({chat:true,rolling:true,alerts:true,avatar:'obs',showGame:false,layerState:{rolling:{hidden:true},alerts:{hidden:true},avatar:{hidden:true}}});
+  const manager=designPane(c,'parts');
+  for(const id of ['chat','rolling','alerts','avatar']){
+    assert.ok(manager.includes('data-act="hideWidget" data-item="'+id+'"'));
+    assert.ok(manager.includes('data-act="toggleWidget" data-item="'+id+'"'));
+  }
+  for(const draft of [true,false])for(const area of ['connect','speech']){
+    const html=connectPane(c,area,'public',{}, {draft,relay:'test'});
+    assert.doesNotMatch(html,/显示弹幕列表|data-setting="(?:chat|rolling|alerts)"|data-act="(?:hideWidget|toggleWidget|addLayer)"/);
+    assert.doesNotMatch(html,/data-act="chatSub" data-tab="(?:style|rolling|alerts)"|data-event-option=|data-setting="(?:showUser|rollNames)"/);
+    if(area==='connect')assert.match(html,/data-setting="blocked"/);
+  }
+  for(const kind of ['rolling','alerts']){
+    const panel=layerInspector(c,kind,0);
+    assert.match(panel,/已隐藏/);assert.doesNotMatch(panel,/data-act="effectSettings"/);
+    assert.match(panel,/data-act="preview(?:Roll|Alert)"[^>]*disabled/);
+  }
+  const instance=copyComponent(c,'rolling'),copy=applySettings(c,instance.patch);
+  const panel=layerInspector(copy,instance.id,0);
+  assert.doesNotMatch(panel,/已隐藏|data-act="previewRoll"[^>]*disabled/);
+  assert.match(panel,/data-act="rollPreset"/);
+  const hidden=mediaPane(c,'avatar',geometry(c),false);
+  assert.match(hidden,/已隐藏/);assert.doesNotMatch(hidden,/hideAvatar|显示形象|隐藏形象/);
+  const removed=normalize({avatar:'none'});
+  assert.doesNotMatch(mediaPane(removed,'avatar',geometry(removed),false),/data-act="uploadAvatar"|data-key="avatar"/);
+  assert.doesNotMatch(designPane(c,'layout'),/data-act="showCanvas"/);
+  assert.match(layerInspector(c,'alerts',0),/data-event-option="on"/);
+  assert.match(layerInspector(c,'chat',0),/data-setting="showUser"/);
+});
+
+test('list headers, flying badges and chat card metadata are edited per instance',()=>{
+  let c=normalize({chat:true,rolling:true,cards:true,alerts:true});
+  for(const [kind,keys] of [['chat',['showUser','showTitles','showMedals','showFaces','chatHeader','chatHeading','chatSubtitle','chatStar']],
+    ['rolling',['rollNames','rollTitles','rollMedals','rollFaces']],['cards',['card.showName','card.showTitles','card.showMedals','card.picture']]]){
+    const html=layerInspector(c,kind,0);
+    for(const key of keys)assert.ok(html.includes('"'+key+'"'),key);
+    const extra=copyComponent(c,kind);c=applySettings(c,extra.patch);
+    const update=kind==='chat'?{chatHeading:'A&B',chatSubtitle:'',chatStar:false,showFaces:false}:
+      kind==='rolling'?{rollTitles:true,rollFaces:true}:{cardStyle:{...c.cardStyle,showMedals:false,picture:'icon'}};
+    c=applySettings(c,instancePatch(c,extra.id,update));
+    const view=instanceConfig(c,extra.id);
+    for(const [key,value] of Object.entries(update)){
+      assert.deepEqual(view[key],value);assert.notDeepEqual(c[key],value);
+    }
+  }
+  c=applySettings(c,{showFaces:false,showUser:false,showMedals:false,showTitles:false});
+  const profile={admin:true,guard:3,medal:'A&B',level:12,title:'<test>'};
+  assert.equal(authorBadges(c,profile),'');
+  const labels=authorBadges(c,profile,c.cardStyle);
+  assert.match(labels,/房管/);assert.match(labels,/舰长/);assert.match(labels,/A&amp;B/);assert.match(labels,/&lt;test&gt;/);
+  assert.equal(messageStyle(c).alertStyles.message.picture,'auto');
+  assert.equal(c.rollTitles,false);
+  const old=normalize({showUser:false,rollFaces:true,rollMedals:true,rollNames:true,cardStyle:{picture:'auto'}});
+  assert.equal(old.rollFaces,false);assert.equal(old.cardStyle.picture,'icon');assert.equal(old.cardStyle.showName,false);
+});
+test('embedded source uses alpha-aware RGB paints without a CSS mixing dependency',()=>{
+  assert.equal(stageColor('#c1ddff',86),'rgba(193,221,255,0.86)');
+  assert.equal(stageColor('#123456',0),'rgba(18,52,86,0)');
+  assert.equal(stageColor('#000000',50,'#ffffff'),'#808080');
+  for(const file of ['stage.css','stage.mjs','extras.mjs','stream.mjs']){
+    assert.doesNotMatch(readFileSync(new URL('../public/'+file,import.meta.url),'utf8'),/color-mix\(/,file);
+  }
+});
+test('copied fallback portraits retain only the chat asset and keep independent crops',()=>{
+  const first='a'.repeat(32)+'.png',second='b'.repeat(32)+'.png',logo='f'.repeat(32)+'.png';
+  const c=normalize({chat:true,imageSlots:{chatIcon:first,logo},imageCrops:{chatIcon:{x:.3,y:.4,z:1.5},logo:{x:0,y:0,z:2}}});
+  const copy=copyComponent(c,'chat'),out=applySettings(c,copy.patch);
+  assert.deepEqual(out.layers[copy.id].options.imageSlots,{chatIcon:first});
+  assert.deepEqual(out.layers[copy.id].options.imageCrops,{chatIcon:c.imageCrops.chatIcon});
+  const changed=applySettings(out,instancePatch(out,copy.id,{imageSlots:{chatIcon:second},imageCrops:{}}));
+  assert.equal(changed.imageSlots.chatIcon,first);assert.equal(changed.imageCrops.chatIcon.z,1.5);
+  assert.ok(mediaRefs(changed).includes(second));
+  const offline=mediaRefs(standaloneConfig(changed));
+  assert.ok(!offline.includes(first)&&!offline.includes(second));
+  assert.ok(mediaRefs(changed).includes(second));
+  assert.doesNotMatch(mediaPane(c,'images',geometry(c),false),/data-slot="chatIcon"/);
+  assert.match(layerInspector(changed,copy.id,0),/data-slot="chatIcon"/);
+});
+
+test('room supplement is discoverable before connecting, while other sources cannot start it',()=>{
+  const c=normalize({}),room=connectPane(c,'connect','public',{}, {relay:'test'});
+  assert.match(room,/漏弹幕？试试网页补收/);
+  assert.match(room,/网页补收 · 减少漏弹幕/);
+  assert.match(room,/data-act="activateSupplement"[^>]*disabled/);
+  assert.match(room,/查看安装图解/);assert.match(room,/app\/browser-bridge/);
+  assert.match(room,/转发此房间/);assert.match(room,/补收 0 条/);
+  assert.doesNotMatch(room,/id="chatSupplement"[^>]* hidden/);
+  for(const mode of ['open','relay'])assert.doesNotMatch(connectPane(c,'connect',mode,{}, {relay:'test'}),/data-act="activateSupplement"/);
+  for(const conn of [{draft:true},{}]){
+    const html=connectPane(c,'connect','public',{},conn);
+    assert.match(html,/网页补收 · 减少漏弹幕/);assert.doesNotMatch(html,/data-act="activateSupplement"/);
   }
 });
 

@@ -1,4 +1,4 @@
-import {cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,chatEmotes,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {stageColor,cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,chatEmotes,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
 import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow} from './shadows.mjs';
 import {plateAt,plateSource,plateGeometry,platePosition,plateSize,giftCombo,comboWindow} from './plates.mjs';
 import {icon} from './icons.mjs';
@@ -51,6 +51,18 @@ const trialRows={
   sc:{user:'春日来信',price:30,text:'今天的直播也很开心，期待下一次见面！'},
   follow:{user:'小鱼干',text:'关注了直播间'}
 };
+// Only pass public data sanitized by chatProfile. The list and cards share badge rules.
+export function authorBadges(c,p,settings=c){
+  const badges=[];
+  if(settings.showTitles){
+    const role=p.guard?(c.language==='en'?['','Governor','Admiral','Captain']:['','总督','提督','舰长'])[p.guard]:'';
+    if(p.admin)badges.push('<i class="dm-tag mod">'+(c.language==='en'?'Mod':'房管')+'</i>');
+    if(role)badges.push(`<i class="dm-tag guard">${role}</i>`);
+    if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
+  }
+  if(settings.showMedals&&p.medal)badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
+  return badges.join('');
+}
 function pictureFor(p){
   return `<img alt="" referrerpolicy="no-referrer" decoding="async" src="${esc(p.face)}">`;
 }
@@ -72,7 +84,7 @@ export function cardPalette(c,type,rank=3){
   const s=c.alertStyles[type],skin=skins[c.skin];
   const tint=(type==='guard'&&s['rank'+rank])||s.tint||
     {message:'#3977df',gift:'#186ace',guard:['','#b67108','#8247d0','#1472d3'][rank],sc:'#c74567',follow:'#d45184'}[type];
-  const highlight=c.skin==='night'&&!s.fill?'color-mix(in srgb,'+tint+',white 58%)':tint;
+  const highlight=c.skin==='night'&&!s.fill?stageColor(tint,42,'#ffffff'):tint;
   return {tint,fill:s.fill||skin.paper,edge:s.edge||'#ffffff',nameInk:s.nameInk||skin.ink,
     textInk:s.textInk||(type==='guard'?highlight:skin.ink),valueInk:s.valueInk||highlight};
 }
@@ -105,9 +117,9 @@ export function paintPlate(el,item,src){
 export function styleEventCard(el,c){
   const type=el.dataset.event,rank=Number(el.dataset.rank);
   const s=c.alertStyles[type],p=cardPalette(c,type,rank);
-  const bg=`color-mix(in srgb,${p.fill} ${s.alpha}%,transparent)`;
-  const tint=`color-mix(in srgb,${p.tint} 16%,${p.fill})`;
-  const wash=`color-mix(in srgb,${tint} ${s.alpha}%,transparent)`;
+  const bg=stageColor(p.fill,s.alpha);
+  const tint=stageColor(p.tint,16,p.fill);
+  const wash=stageColor(tint,s.alpha);
   const effect=c.cardEffects?.[type]||c.widgetFX?.alerts;
   // Mixed chat cards may inherit their effects from another alert layer.
   const sharedBlur=c.cardEffects?(effect?.blur??11):widgetBlur(c,'alerts');
@@ -123,6 +135,7 @@ export function styleEventCard(el,c){
   el.classList.toggle('type-glow',!!glow);
   const vars={
     '--tint':p.tint,'--ev-name':p.nameInk,'--ev-text':p.textInk,'--ev-value':p.valueInk,
+    '--icon-top':stageColor(p.tint,78,'#ffffff'),'--icon-shade':stageColor(p.tint,19),
     '--ev-icon':s.iconSize+'em','--ev-shape':s.square?'20%':'50%','--ev-bar':s.progressSize+'em',
     '--ev-shade':glowAndShadow(glow,shade),
     '--ev-outline':s.outline?`${s.outline/24}em ${s.outlineInk}`:'0 transparent',
@@ -143,7 +156,7 @@ export function styleEventCard(el,c){
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   toggle('.ev-icon',s.picture!=='off');toggle('.ev-icon img',s.picture==='auto');
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
-  toggle('.ev-user',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
+  toggle('.ev-user',s.showName||!!el.querySelector('.ev-tags'));toggle('.ev-user b',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
   const plate=plateAt(type==='message'?c.cardPlates:c.alertPlates,el.platePosition,el.plateSeed);
   paintPlate(el,plate,plate&&plateSource(plate.file,c.skin==='night'));
@@ -156,16 +169,20 @@ export function createEventCard(c,row,manual=false,count=row.count||1,position=p
   el.platePosition=position;el.plateSeed=row.plateSeed||0;
   if(row.id)el.dataset.id=row.id;
   const glyph={message:'chat',gift:'gift',guard:'crown',sc:'chat',follow:'heart'}[type];
-  const face=c.showUser&&c.showFaces&&p.face&&c.alertStyles[type].picture==='auto'?pictureFor(p):'';
-  const en=c.language==='en',who=c.showUser?row.user:en?'Viewer':'观众';
+  const identity=c.cardEffects?c.cardStyle:c.alertStyles[type];
+  const face=p.face&&identity.picture==='auto'?pictureFor(p):'';
+  const labels=authorBadges(c,p,identity);
+  const badges=labels?`<span class="ev-tags">${labels}</span>`:'';
+  const en=c.language==='en',who=identity.showName?row.user:'';
   const info=type==='gift'?(en?'Sent ':'送出 ')+row.gift:row.text;
   const mark=type==='gift'?'× '+count:type==='sc'&&row.price?'¥'+row.price:'';
   el.innerHTML=`<div class="ev-icon">${icon(glyph)}${face}</div>
-    <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
+    <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${badges}${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
     <div class="ev-caption"><span>${type==='message'||type==='sc'?chatContent(row,c.language):esc(info)}</span></div></div>
     ${mark?`<strong>${esc(mark)}</strong>`:''}${type==='sc'?'<i class="ev-seconds"></i>':''}
     <div class="ev-rail"><div class="ev-progress"></div></div>`;
-  const img=el.querySelector('.ev-icon img');if(img)img.onerror=()=>img.remove();
+  const img=el.querySelector('.ev-icon img');
+  if(img){img.onerror=()=>img.remove();if(img.complete&&!img.naturalWidth)img.onerror()}
   bindChatImages(el);
   styleEventCard(el,c);return el;
 }
@@ -191,6 +208,16 @@ function eventChime(owner,sound,volume,manual){
 function dropCard(card){
   clearTimeout(card.timer);card.remove();
 }
+function flyBody(el,row,c){
+  const {profile:p={}}=chatProfile(row.profile);
+  const face=c.rollFaces&&p.face?pictureFor(p):'';
+  const badge=authorBadges(c,p,{showTitles:c.rollTitles,showMedals:c.rollMedals});
+  const name=c.rollNames?`<b>${esc(row.user)} · </b>`:'';
+  if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color='var(--ws-color,'+row.color+')';
+  el.innerHTML=face+badge+name+`<span>${chatContent(row,c.language)}</span>`;
+  const img=el.querySelector(':scope > img');if(img)img.onerror=()=>img.remove();
+  bindChatImages(el);
+}
 export class LiveEffects {
   constructor(audio=false){
     this.audio=audio;this.ids=new Set();this.lastTone=-Infinity;this.demoAt=0;this.demoIndex=0;
@@ -198,10 +225,10 @@ export class LiveEffects {
   mount(root,c,g,visible){
     const roll=visible('rolling')&&root.querySelector('.roll-region');
     const stack=visible('alerts')&&root.querySelector('.event-stack');
-    const shared=[c.language,c.scene,c.blocked,c.showUser,c.showFaces,c.showMedals,c.showTitles,g.u];
+    const shared=[c.language,c.scene,c.blocked,g.u];
     const rk=roll&&JSON.stringify([...shared,roll.clientWidth,roll.clientHeight,c.rollSpeed,c.rollSize,c.rollStroke,
-      c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollMedals,c.rollGifts]);
-    const ak=stack&&JSON.stringify([...shared,c.alertOptions]);
+      c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollTitles,c.rollMedals,c.rollGifts]);
+    const ak=stack&&JSON.stringify([...shared,c.alertOptions,Object.values(c.alertStyles).map(s=>[s.picture,s.showName,s.showTitles,s.showMedals])]);
     if(this.rk!==rk||!roll)this.clearRoll();
     if(this.ak!==ak||!stack)this.clearAlerts();
     this.rk=rk;this.ak=ak;this.c={...c,cardUnit:g.u,stageUnit:g.u};this.g=g;
@@ -257,9 +284,7 @@ export class LiveEffects {
         if(row.revision&&this.track){
           const line=[...this.track.children].find(el=>el.dataset.id===row.id);
           if(line&&line.chatRevision!==row.revision){
-            const name=line.querySelector('b'),body=line.querySelector('span');
-            if(name)name.textContent=row.user+' · ';
-            if(body){body.innerHTML=chatContent(row,this.c.language);bindChatImages(body)}
+            flyBody(line,row,this.c);
             line.chatRevision=row.revision;
             const motion=line.getAnimations()[0];
             if(motion?.effect)motion.effect.setKeyframes([{transform:'translateX('+this.track.clientWidth+'px)'},{transform:'translateX(-'+line.offsetWidth+'px)'}]);
@@ -318,14 +343,7 @@ export class LiveEffects {
     el.chatRevision=row.revision;
     if(sample)el.dataset.sample='';
     if(row.id)el.dataset.id=row.id;
-    const {profile:p={}}=chatProfile(row.profile);
-    const face=c.showUser&&c.showFaces&&c.rollFaces&&p.face?pictureFor(p):'';
-    const badge=c.showUser&&c.showMedals&&c.rollMedals&&p.medal?`<i>${esc(p.medal)}${p.level?' '+p.level:''}</i>`:'';
-    const name=c.showUser&&c.rollNames?`<b>${esc(row.user)} · </b>`:'';
-    if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color='var(--ws-color,'+row.color+')';
-    el.innerHTML=face+badge+name+`<span>${chatContent(row,c.language)}</span>`;
-    const img=el.querySelector(':scope > img');if(img)img.onerror=()=>img.remove();
-    bindChatImages(el);
+    flyBody(el,row,c);
     track.append(el);
     const width=el.offsetWidth,span=track.clientWidth,velocity=c.rollSpeed*g.u;
     const now=performance.now(),lead=1000*span*ahead/velocity;
@@ -396,7 +414,9 @@ export class LiveEffects {
 export function messageStyle(c){
   const source=c.cardSource!=='alerts'&&c.layers?.[c.cardSource]?.kind==='alerts'?instanceConfig(c,c.cardSource):c;
   const alertStyles={message:c.cardStyle};
-  for(const key of Object.keys(eventNames))alertStyles[key]=c.cardInteractions==='alerts'?source.alertStyles[key]:c.cardStyle;
+  // A linked alert supplies the visual design. Viewer information belongs to this chat layer.
+  for(const key of Object.keys(eventNames))alertStyles[key]=c.cardInteractions==='alerts'?
+    {...source.alertStyles[key],picture:c.cardStyle.picture,showName:c.cardStyle.showName}:c.cardStyle;
   const cardEffects={message:c.widgetFX?.cards||{}};
   for(const key of Object.keys(eventNames))cardEffects[key]=c.cardInteractions==='alerts'?source.widgetFX?.alerts||{}:cardEffects.message;
   const alertPlates=c.cardInteractions==='alerts'?source.alertPlates:c.cardPlates;
@@ -447,7 +467,7 @@ export class CardFeed{
       if(previous)previous.replaceWith(el);else this.list.append(el);
       const name=el.querySelector('.ev-user b');
       if(name?.clientWidth&&name.scrollWidth>name.clientWidth){
-        name.style.fontSize=(c.alertStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
+        name.style.fontSize=Math.max(16,c.alertStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
       }
       if(!previous&&!minimal&&c.cardMotion!=='none'){
         const transform=c.cardMotion==='pop'?'scale(.88)':c.cardMotion==='slide'?'translateY(20%)':'none';

@@ -1,5 +1,5 @@
 import {esc} from './core.mjs';
-import {tip} from './ui.mjs';
+import {tip} from './controls.mjs';
 
 let panel;
 const byID=id=>document.getElementById(id);

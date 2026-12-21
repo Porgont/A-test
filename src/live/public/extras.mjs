@@ -1,5 +1,5 @@
 import {tomatoAt,clipMs,isClip,extraTypes} from './widgets.mjs';
-import {esc,fmt,isPlayingTrack} from './core.mjs';
+import {stageColor,esc,fmt,isPlayingTrack} from './core.mjs';
 import {icon,userFace} from './icons.mjs';
 
 export function extraMarkup(v){
@@ -18,9 +18,11 @@ export function styleExtra(el,v,g,r,style={}){
   const s=el.style,u=g.u;
   const prop=(name,value)=>s.setProperty('--ex-'+name,String(value));
   prop('tone',v.tone);prop('accent',v.accent);
+  if(v.tone)prop('edge-shade',stageColor(v.tone,76));
+  if(v.accent)prop('track-fill',stageColor(v.accent,19));
   prop('glow',(v.glow||0)*u+'px');prop('dur',(v.speed||1)+'s');
   if(v.kind==='ranking'||v.kind==='pomodoro'){
-    s.background=`color-mix(in srgb,${v.tone} ${v.opacity}%,transparent)`;
+    s.background=stageColor(v.tone,v.opacity);
     s.color=v.ink;
     // Fit the entire row stack or timer to its box, even at the largest
     // font and spacing. Keep the original 366-unit layout at default settings.

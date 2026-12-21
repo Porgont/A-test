@@ -216,11 +216,29 @@ label.toggle-line{cursor:pointer}
 .source-options .source-help+.source-help{padding-top:10px;border-top:1px solid var(--line)}
 .source-options .source-help{margin-top:12px}
 .source-options .note{margin:8px 0 0;line-height:1.6}
-#chatSupplement:not([hidden])~.source-extra .supplement-intro{display:none}
-#chatSupplement:not([hidden]){display:grid;gap:10px;background:var(--inset);padding:12px 13px;border:1px solid var(--line);border-radius:6px}
-#chatSupplement .note:empty{display:none}
-#chatSupplement .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#chatSupplement .secondary{flex:1;min-width:8em;white-space:normal}
+.btn.linklike.supplement-jump{padding:4px 9px;border:1px solid var(--blue-line);border-radius:var(--corner);background:var(--blue-tint);font-weight:660;white-space:normal;line-height:1.45}
+.field-label:has(.supplement-jump){gap:6px;flex-wrap:wrap}
+#chatSupplement,.source-options.supplement-intro{
+  min-width:0;background:linear-gradient(135deg,var(--blue-tint),var(--inset) 68%);
+  border:1px solid var(--blue-line);border-inline-start:4px solid var(--blue);border-radius:var(--corner);
+  box-shadow:0 4px 14px #225abd0d;scroll-margin-top:12px
+}
+#chatSupplement{display:grid;gap:9px;padding:14px}
+.supplement-heading,#supplementTitle{display:flex;align-items:center;gap:7px}
+.supplement-heading{justify-content:space-between;flex-wrap:wrap}
+#supplementTitle,.source-options.supplement-intro summary{font-size:16px;line-height:1.45;font-weight:700;color:var(--blue);margin:0}
+#supplementState{flex:none;color:var(--blue);background:var(--active);border-radius:12px;font-size:12px;font-weight:650;padding:3px 9px}
+#chatSupplement[data-state=online] #supplementState{background:var(--blue);color:var(--active)}
+#supplementNote{font-size:13px;font-weight:600;line-height:1.55;color:var(--text);margin:0}
+#chatSupplement .source-help{padding-bottom:10px;border-bottom:1px solid var(--stroke)}
+.supplement-steps{display:grid;gap:10px;list-style:none;counter-reset:relay-step;padding:0;margin:4px 0;font-size:13.5px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
+.supplement-steps li{counter-increment:relay-step;min-width:0;padding-inline-start:29px;position:relative}
+.supplement-steps li::before{content:counter(relay-step);position:absolute;left:0;top:0;background:var(--blue);color:var(--active);height:21px;width:21px;border-radius:50%;font-weight:700;font-size:12px;display:grid;place-items:center}
+.supplement-steps .btn.linklike,#supplementRoom{font-weight:650;display:flex;align-items:center;gap:5px;width:fit-content;color:var(--blue);margin-top:3px}
+#chatSupplement .actions{margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#chatSupplement .primary{flex:1;min-width:min(100%,12em);line-height:1.45;padding:8px 10px;white-space:normal}
+#chatSupplement .note{margin:0}
+.source-options .supplement-steps{margin-top:12px}
 .checkline{display:flex;align-items:center;gap:8px;color:var(--sub);cursor:pointer;font-size:13.5px}
 .checkline input{width:16px;height:16px;margin:0;accent-color:#2463e9}
 .pair.actions{grid-template-columns:1.65fr 1fr}
@@ -568,6 +586,15 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
  box-shadow:0 9px 27px #0636793b;backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);rotate:-1deg}
 #partFields{min-width:0;flex:none;padding:12px;display:grid;gap:11px;border:1px solid var(--line);background:var(--card);border-radius:3px;font-size:13px}
 #partFields .note{font-size:12px}
+#partFields .chat-header-fields{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+#partFields .chat-header-fields>:is(.ws-pair,.note){grid-column:1/-1}
+#partFields :is(.chat-header-fields,.ws-pair) input[type=text]{min-width:0;width:100%}
+#partFields .toggle-line{font-size:13px}
+#partFields .group-title{flex-wrap:wrap}
+#partFields .event-tabs button{white-space:normal;min-width:0}
+#partFields .group .segments button{min-width:0}
+#portraitStats{font-size:12px;line-height:1.5;color:var(--sub)}
+#portraitStats[hidden]{display:none}
 #partFields .parts-heading{min-height:25px}
 #partFields .part-ops{gap:5px}
 .type-inspector{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:11px;border-top:1px solid var(--line);min-width:0}
@@ -702,7 +729,7 @@ body.preview-only{background:transparent}
 .guide-step .quick-open{color:var(--blue);font-size:13px;text-decoration:none;justify-self:start}
 .quick-open:hover{text-decoration:underline}
 .source-options{padding:10px 12px;display:grid;gap:6px;background:var(--inset);border-radius:3px}
-.source-options p{display:grid;grid-template-columns:74px 1fr}
+div.source-options p{display:grid;grid-template-columns:74px 1fr}
 .guide-extra{border-top:1px solid var(--line);padding-top:12px;min-width:0;font-size:13px}
 .guide-extra summary{font-weight:600;cursor:pointer;color:var(--sub)}
 .guide-extra[open] summary{color:var(--blue)}
@@ -727,7 +754,7 @@ body.preview-only{background:transparent}
  .start-guide .guide-step code{overflow-wrap:anywhere}
  .step-number{height:22px}.guide-step h3{font-size:14px;line-height:22px}
  .guide-step .stat-cell{padding:7px}.start-guide .reading{font-size:12px;gap:3px;grid-template-columns:1fr 1.35fr 1.3fr}
- .source-options p{grid-template-columns:1fr}
+ div.source-options p{grid-template-columns:1fr}
  .source-options{padding:8px}
  .guide-step .dialog-actions{align-items:flex-start;flex-wrap:wrap;gap:6px}
  .edition-note{flex-wrap:wrap}.edition-note .btn{margin-left:0}
@@ -799,14 +826,13 @@ body.preview-only{background:transparent}
 /* The entire rolling track is draggable in the editor, including gaps between messages. */
 #stage [data-widget].event-stack{pointer-events:none}
 #stage [data-widget] :is(.fly-line,.event-card){pointer-events:auto;cursor:grab;touch-action:none}
-#stage.show-roll-zone .roll-region,#stage.show-alert-zone .event-stack{outline:3em dashed #3187ff;outline-offset:-3em;background:#4f8fff0e}
-#stage:is(.show-roll-zone,.arranging) .roll-region::after,#stage:is(.show-alert-zone,.arranging) .event-stack::after{
+#stage.arranging .roll-region::after,#stage.arranging .event-stack::after{
  content:"全屏弹幕";position:absolute;bottom:0;right:0;font-size:23em;line-height:1.3;color:#fff;background:#195ccfcf;
  padding:.15em .48em;border-radius:.35em 0 0;pointer-events:auto;cursor:grab;touch-action:none}
-#stage:is(.show-alert-zone,.arranging) .event-stack::after{content:"互动提醒"}
+#stage.arranging .event-stack::after{content:"互动提醒"}
 #stage .roll-hole{display:none;position:absolute;background:repeating-linear-gradient(130deg,#4195f519 0 9em,#4195f533 9em 18em);
  outline:3em dashed #3086ff;outline-offset:-3em}
-#stage:is(.show-roll-zone,.arranging) .roll-hole:not([hidden]){display:block}
+#stage.arranging .roll-hole:not([hidden]){display:block}
 .segments.chat-tabs button,.segments.event-tabs button{font-size:13px;padding:3px 1px;letter-spacing:0}
 .segments.event-tabs button:nth-child(3){flex:1.35}
 .scene-layout,.effect-head>div,.effect-actions,.part-header{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -1102,8 +1128,8 @@ body.preview-only{background:transparent}
  line-height:1.2;font-weight:600;text-shadow:none;white-space:nowrap}
 #stage .layer-songtitle.track-idle:lang(en)::before{content:"Song title · Preview only"}
 #stage.arranging .live-stage:lang(en) .lyric-wall.empty::after{content:"Synced lyrics · Play a track with timed lyrics"}
-#stage:is(.show-roll-zone,.arranging) .live-stage:lang(en) .roll-region::after{content:"Full-screen chat"}
-#stage:is(.show-alert-zone,.arranging) .live-stage:lang(en) .event-stack::after{content:"Alerts"}
+#stage.arranging .live-stage:lang(en) .roll-region::after{content:"Full-screen chat"}
+#stage.arranging .live-stage:lang(en) .event-stack::after{content:"Alerts"}
 #stage.arranging .live-stage:lang(en) .message-stack::after{content:"Chat cards"}
 #stage [data-widget].message-stack{pointer-events:none}
 #stage.arranging .message-stack::after{content:"弹幕卡片";position:absolute;bottom:0;right:0;font-size:23em;line-height:1.3;color:white;background:#195ccfcf;padding:.15em .48em;pointer-events:auto;cursor:grab;touch-action:none}

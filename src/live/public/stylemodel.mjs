@@ -96,7 +96,7 @@ function copyCardFields(ctx,next,keys){
 }
 const cardSurface=['alpha','fill','tint','washed','ornament','radius','border','edge','blur','shadow','dropShadow'];
 const cardText=[...lettering,'bold','outlineInk','nameInk','textInk','nameSize','textSize','valueInk','valueSize','font','fontName','weight','letterSpacing','rowGap'];
-const cardDetails=['picture','pictureSide','square','showName','showBadge','showSeconds','showValue','showProgress','progressSize','iconSize'];
+const cardDetails=['picture','pictureSide','square','showName','showTitles','showMedals','showBadge','showSeconds','showValue','showProgress','progressSize','iconSize'];
 // Panel presets never recolor the text, remove its outline, or touch its shadow.
 export function panelPreset(ctx,id){
   const {s,v,k,fx,card,ly,base}=ctx;

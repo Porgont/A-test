@@ -1,8 +1,8 @@
-import {textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {stageColor,textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
 import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
-import {CardFeed,LiveEffects,chatContent,bindChatImages} from './stream.mjs';
+import {CardFeed,LiveEffects,chatContent,authorBadges,bindChatImages} from './stream.mjs';
 import {extraTypes} from './widgets.mjs';
 import {ExtraPlayback,extraMarkup,styleExtra} from './extras.mjs';
 
@@ -89,26 +89,28 @@ function avatar(c,g,example) {
 }
 function chatAuthor(c,r,style){
   const {profile:p={}}=chatProfile(r.profile);
-  const fallback=c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):'';
-  if(!c.showUser)return fallback+'<div><span class="dm-text">'+chatContent(r,c.language)+'</span></div>';
+  const fallback=c.showFaces&&c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):'';
   const portrait=c.showFaces&&p.face?
     `<span class="user-face dm-face">${fallback}<img referrerpolicy="no-referrer" alt="" decoding="async" src="${esc(p.face)}"></span>`:fallback;
-  const badges=[];
-  if(c.showTitles){
-    const role=p.guard?(c.language==='en'?['','Governor','Admiral','Captain']:['','总督','提督','舰长'])[p.guard]:'';
-    if(p.admin)badges.push('<i class="dm-tag mod">'+(c.language==='en'?'Mod':'房管')+'</i>');
-    if(role)badges.push(`<i class="dm-tag guard">${role}</i>`);
-    if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
-  }
-  if(c.showMedals&&p.medal)badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
-  return `${portrait}<div><div class="dm-author"><b>${esc(r.user)}</b>${badges.join('')}</div><span class="dm-text">${chatContent(r,c.language)}</span></div>`;
+  const labels=authorBadges(c,p),name=c.showUser?'<b>'+esc(r.user)+'</b>':'';
+  const author=name||labels?'<div class="dm-author">'+name+labels+'</div>':'';
+  return portrait+'<div>'+author+'<span class="dm-text">'+chatContent(r,c.language)+'</span></div>';
+}
+function chatHead(c){
+  if(!c.chatHeader)return '';
+  const en=c.language==='en';
+  const main=en&&c.chatHeading===defaults.chatHeading?'Live chat':c.chatHeading.trim();
+  const sub=en&&c.chatSubtitle===defaults.chatSubtitle?'':c.chatSubtitle.trim();
+  const star=c.decor&&c.chatStar;
+  if(!main&&!sub&&!c.chatBubble&&!star)return '';
+  return `<div class="chat-head">${c.chatBubble?`<div class="bubble-mark">${icon('chat',38)}</div>`:''}
+    ${main?`<b>${esc(main)}</b>`:''}${sub?`<small>${esc(sub)}</small>`:''}${star?pinStar:''}</div>`;
 }
 function chat(c,g){
   if((!g.hasSide&&!c.widgets?.chat)||!c.chat)return '';
   const unit=clamp(g.chat.w/(g.u*430),.76,1.12);
   return `<section class="chat glass-stage" style="${box(g.chat)};--cu:${unit};--chat-font:${c.chatSize*unit*g.u}px">
-    <div class="chat-head"><div class="bubble-mark">${icon('chat',38)}</div>${c.language==='en'?'<b>Live chat</b>':'<b>直播弹幕</b><small>CHAT</small>'}
-      ${c.decor?pinStar:''}</div>
+    ${chatHead(c)}
     <div class="stream-messages"></div>
   </section>`;
 }
@@ -194,7 +196,7 @@ function styleLayer(el,v,g,r,style){
   if(Object.hasOwn(extraTypes,v.kind))return styleExtra(el,v,g,r,style);
   if(v.kind==='glass'){
     const blur='blur('+(v.blur*g.u)+'px)';
-    Object.assign(el.style,{background:'color-mix(in srgb,'+v.color+' '+v.opacity+'%,transparent)',backdropFilter:blur,webkitBackdropFilter:blur});
+    Object.assign(el.style,{background:stageColor(v.color,v.opacity),backdropFilter:blur,webkitBackdropFilter:blur});
     return;
   }
   if(v.kind==='image'){el.style.opacity=String(v.opacity/100);return}
@@ -220,14 +222,14 @@ function styleLyricWall(el,c,g){
   el.classList.toggle('has-bg',hasBg);
   el.classList.toggle('has-blur',blur>0);
   el.dataset.align=s.align;
-  el.style.setProperty('--lw-bg',s.bgColor);
-  el.style.setProperty('--lw-bg-alpha',s.bgOpacity+'%');
+  el.style.setProperty('--lyric-fill',stageColor(s.bgColor,s.bgOpacity));
+  el.style.setProperty('--lyric-shade',stageColor(s.bgColor,28));
   el.style.setProperty('--lw-radius',(hasBg||blur>0?s.radius:0)*u+'px');
   el.style.setProperty('--lw-ink',s.color);
   el.style.setProperty('--lw-active',s.activeColor);
   el.style.setProperty('--lw-fs',s.fontSize*u+'px');
   el.style.setProperty('--lw-shadow',s.shadow?`0 ${(s.shadow*u*.24).toFixed(2)}px ${(s.shadow*u).toFixed(2)}px rgba(6,16,36,.52)`:'none');
-  el.style.setProperty('--lw-glow',s.shadow?`0 ${(s.shadow*u*.18).toFixed(2)}px ${(s.shadow*u*1.15).toFixed(2)}px color-mix(in srgb,${s.activeColor} 42%,rgba(6,16,36,.48))`:'none');
+  el.style.setProperty('--lw-glow',s.shadow?`0 ${(s.shadow*u*.18).toFixed(2)}px ${(s.shadow*u*1.15).toFixed(2)}px ${stageColor(stageColor(s.activeColor,60,'#061024'),69.84)}`:'none');
 }
 function stageMarkup(c,g,example,partial,visible) {
   const transparent=c.showGame!==false&&visible('game');
@@ -407,6 +409,11 @@ function applyWidgetStyle(item,id,c,g){
   if(Number.isFinite(s.rowGap)&&s.rowGap>=0)st.setProperty('--ws-gap',(s.rowGap*u)+'px');
   if(s.color)st.setProperty('--ws-color',s.color);
   if(s.subColor)st.setProperty('--ws-sub',s.subColor);
+  if(s.subColor||s.color)st.setProperty('--chat-faint',stageColor(s.subColor||s.color,32));
+  if(s.subColor){
+    st.setProperty('--chat-rule',stageColor(s.subColor,65));
+    st.setProperty('--music-line',stageColor(s.subColor,38));
+  }
   if(s.align)st.setProperty('--ws-align',s.align);
   if(Number.isFinite(s.outline)&&s.outline>=0){
     st.setProperty('--ws-outline',s.outline>0?`${(s.outline*u*1.6).toFixed(2)}px ${s.outlineColor||'#0d1e34'}`:'0 transparent');
@@ -422,7 +429,7 @@ function applyWidgetStyle(item,id,c,g){
     }
     if(Number.isFinite(s.shadow)&&s.shadow>=0){
       const sh=s.shadow;
-      st.boxShadow=sh>0?`0 ${(sh*u*.3).toFixed(2)}px ${(sh*u*1.2).toFixed(2)}px color-mix(in srgb,${s.shadowColor||'#07224e'} 38%,transparent)`:'none';
+      st.boxShadow=sh>0?`0 ${(sh*u*.3).toFixed(2)}px ${(sh*u*1.2).toFixed(2)}px ${stageColor(s.shadowColor||'#07224e',38)}`:'none';
     }
     return;
   }
@@ -442,7 +449,7 @@ function applyWidgetStyle(item,id,c,g){
   }else if(s.fill||Number.isFinite(s.alpha)&&s.alpha>0){
     const bg=s.fill||skins[c.skin].paper;
     const alpha=Number.isFinite(s.alpha)&&s.alpha>=0?s.alpha:c.glass;
-    st.background=`color-mix(in srgb,${bg} ${alpha}%,transparent)`;
+    st.background=stageColor(bg,alpha);
     if(['clock','timer','title','nameTag'].includes(id))item.classList.add('ws-padded');
   }
   if(Number.isFinite(s.radius)&&s.radius>=0)st.borderRadius=(s.radius*u)+'px';
@@ -453,7 +460,7 @@ function applyWidgetStyle(item,id,c,g){
   }
   if(Number.isFinite(s.shadow)&&s.shadow>=0){
     const sh=s.shadow;
-    st.boxShadow=sh>0?`0 ${(sh*u*.32).toFixed(2)}px ${(sh*u*1.25).toFixed(2)}px color-mix(in srgb,${s.shadowColor||'#07224e'} 38%,transparent)`:'none';
+    st.boxShadow=sh>0?`0 ${(sh*u*.32).toFixed(2)}px ${(sh*u*1.25).toFixed(2)}px ${stageColor(s.shadowColor||'#07224e',38)}`:'none';
   }
 }
 export class Stage {
@@ -508,6 +515,15 @@ export class Stage {
     const g=this.g=geometry(c), skin=skins[c.skin];
     this.el.className='live-stage'+(c.effects?' animate':'')+(c.skin==='night'?' night':'')+(g.portrait?' vertical':'')+(c.decor?' decorated':'');
     this.el.style.cssText=`width:${g.w}px;height:${g.h}px;font-size:${g.u}px;--u:${g.u}px;--ink:${skin.ink};--back:${skin.bg};--paper:${skin.paper};--a:${c.accent||skin.accent};--b:${skin.accent2};--m:${skin.soft};--glass:${c.glass}%;--blur:${c.blur*g.u}px;`;
+    const {paper,accent2:b}=skin;
+    const paint={
+      'sky-edge':stageColor(b,68),'sky-top':stageColor(paper,94),'sky-mid':stageColor(paper,82,skin.bg),
+      'panel-start':stageColor(paper,c.glass),'panel-end':stageColor(paper,c.glass*.8),
+      'game-edge':stageColor(b,80,'#ffffff'),'flag-end':stageColor(c.accent||skin.accent,72,b),
+      'chat-rule':stageColor(b,65),'face-wash':stageColor(b,12),'gift-wash':stageColor(skin.soft,30),
+      'name-end':stageColor(paper,86),'hint-bg':stageColor(paper,72),'name-fill':stageColor(paper,90),'music-line':stageColor(b,38)
+    };
+    for(const [name,color] of Object.entries(paint))this.el.style.setProperty('--'+name,color);
     this.el.innerHTML=stageMarkup(c,g,example,this.parts,id=>this.visible(id));
     const order=layerStack(c,true),next=new Map();
     const bind=(key,kind,el,view)=>{

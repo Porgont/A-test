@@ -10,6 +10,14 @@ export const scenes = {
 };
 export const canvases=['16:9','16:10','21:9','4:3','1:1','3:4','9:16','custom'];
 export const ratios=['16:9','16:10','21:9','4:3','5:4','3:2','1:1','3:4','9:16','custom'];
+// Embedded browser sources may predate CSS color-mix. Work in sRGB with
+// normalized hex inputs, preserving the alpha of each individual surface.
+export function stageColor(hex,percent,base){
+  const rgb=value=>[1,3,5].map(i=>parseInt(value.slice(i,i+2),16));
+  const a=rgb(hex),weight=clamp(percent,0,100)/100;
+  if(!base)return 'rgba('+a.join(',')+','+Number(weight.toFixed(4))+')';
+  return '#'+rgb(base).map((v,i)=>Math.round(a[i]*weight+v*(1-weight)).toString(16).padStart(2,'0')).join('');
+}
 export const skins = {
   ice:   {name:'晴空蓝', bg:'#c1ddff', paper:'#f5fbff', ink:'#183660', accent:'#326be4', accent2:'#7eafff', soft:'#98ede5'},
   lilac: {name:'风信紫', bg:'#daceff', paper:'#fbf9ff', ink:'#382866',accent:'#8160db', accent2:'#ae99ff',soft:'#8edcea'},
@@ -47,7 +55,7 @@ const frostedCard={
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
   alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
   font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
-  picture:'auto',iconSize:64,square:false,pictureSide:'left',showName:true,showValue:true,showBadge:true,
+  picture:'auto',iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
   showSeconds:true,showProgress:true,progressSize:4
 };
 export const cardLooks={
@@ -168,7 +176,8 @@ export const defaults = {
   streamer:'Conium Acid', canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:true, showGift:true,maxLines:7, blocked:'', expire:0,
-  rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollMedals:false,rollGifts:false,
+  chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,
+  rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   alerts:false,alertPlates:{...plateDefaults,items:[]},alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
   cards:false,cardPlates:{...plateDefaults,items:[]},cardStyle:frostedCard,cardDuration:12,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
@@ -215,9 +224,9 @@ export const maxLayers=48;
 // The original, unnumbered widgets retain their V3.18 keys. Numbered
 // instances share the input stream, never a mutable block of display options.
 const instanceKeys={
-  rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
+  rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
   alerts:['alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume'],
-  chat:['showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
+  chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
   cards:['cardStyle','cardPlates','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
   music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
   avatar:['avatar','avatarFile','zoom','dx','dy','mirrored'],
@@ -265,6 +274,7 @@ function cleanOptions(kind,value){
   if(!keys.length)return {};
   // Whitelist before normalizing, so nesting a layer cannot recurse.
   const src=fieldsOf(value,keys);
+  if(kind==='chat')for(const key of ['imageSlots','imageCrops'])src[key]=fieldsOf(src[key],['chatIcon']);
   if(kind==='avatar'&&src.avatar==='none')src.avatar='obs';
   return fieldsOf(normalizeFields(src,keys),keys);
 }
@@ -305,7 +315,7 @@ const presetFields={
   game:['gameBorder','gameRadius'],
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  alerts:['alertStyles','alertGap','alertPlates'],chat:['chatSize'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
+  alerts:['alertStyles','alertGap','alertPlates'],chat:['chatSize','chatHeader','chatBubble','chatStar'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
   cards:['cardStyle','cardGap','cardMotion','cardPlates']
 };
 presetFields.countdown=presetFields.songtitle=presetFields.text;
@@ -584,7 +594,7 @@ export function widgetRect(c,id,g=geometry(c)){
 export function widgetValue(r,g,z=10){
   return {x:r.x/g.w,y:r.y/g.h,w:r.w/g.w,h:r.h/g.h,z};
 }
-export const imageLabels={cover:'默认专辑封面',preview:'透明画布示例图',frame:'直播边框底图',chat:'自由杂谈背景',away:'暂时离开背景',end:'直播结束背景',thumbGame:'游戏缩略图',thumbChat:'自由杂谈缩略图',thumbAway:'暂时离开缩略图',thumbEnd:'直播结束缩略图',chatIcon:'弹幕头像',logo:'控制台标志',wallpaper:'控制台壁纸'};
+export const imageLabels={cover:'默认专辑封面',preview:'透明画布示例图',frame:'直播边框底图',chat:'自由杂谈背景',away:'暂时离开背景',end:'直播结束背景',thumbGame:'游戏缩略图',thumbChat:'自由杂谈缩略图',thumbAway:'暂时离开缩略图',thumbEnd:'直播结束缩略图',chatIcon:'备用头像',logo:'控制台标志',wallpaper:'控制台壁纸'};
 export function slideSize(c,g=geometry(c)){
   const custom=widgetRect(c,'gallery',g);
   if(custom)return {w:Math.round(custom.w-8*g.u),h:Math.round(custom.h-8*g.u)};
@@ -718,6 +728,35 @@ function splitTimers(out,raw){
   out.layerOrder=[...new Set(out.layerOrder.map(remap))];
   for(const group of out.groups)group.items=group.items.map(remap);
 }
+// Legacy projects used the first list as a master privacy switch. Preserve
+// any hidden identity fields once, then let each layer own its choices.
+function migrateViewerInfo(out,source){
+  const names=source.showUser!==false,faces=names&&source.showFaces!==false;
+  const medals=names&&source.showMedals!==false,titles=names&&source.showTitles!==false;
+  const apply=(kind,v)=>{
+    if(kind==='chat'&&!v.showUser)v.showFaces=v.showMedals=v.showTitles=false;
+    if(kind==='rolling'){
+      if(!names)v.rollNames=false;
+      if(!faces)v.rollFaces=false;
+      if(!medals)v.rollMedals=false;
+      if(!titles)v.rollTitles=false;
+    }
+    const styles=kind==='cards'?[v.cardStyle]:kind==='alerts'?Object.values(v.alertStyles):[];
+    for(const style of styles){
+      if(!names)style.showName=false;
+      if(!faces&&style.picture==='auto')style.picture='icon';
+      if(!medals)style.showMedals=false;
+      if(!titles)style.showTitles=false;
+    }
+  };
+  for(const k of ['chat','cards','alerts','rolling'])apply(k,out);
+  for(const [id,v] of Object.entries(out.layers))if(v.options){
+    apply(v.kind,v.options);
+    if(v.kind==='chat')for(const key of ['imageSlots','imageCrops']){
+      if(!source.layers?.[id]?.options?.[key])v.options[key]=fieldsOf(out[key],['chatIcon']);
+    }
+  }
+}
 function normalizeFields(c={},keys=null) {
   const out=structuredClone(keys?fieldsOf(defaults,keys):defaults);
   for(const k of Object.keys(out)){
@@ -807,6 +846,8 @@ function normalizeFields(c={},keys=null) {
       if(typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))out[k]=v;
     }else if(k==='avatarFile'||k==='customBg'){
       if(typeof v==='string'&&mediaId.test(v))out[k]=v;
+    }else if(k==='chatHeading'||k==='chatSubtitle'){
+      if(typeof v==='string')out[k]=[...safeText(v,96).replace(/[\r\n\t]+/g,' ')].slice(0,k==='chatHeading'?40:20).join('');
     }else if(typeof out[k]==='boolean'){
       if(typeof v==='boolean')out[k]=v;
     }else out[k]=safeText(v,k==='blocked'?600:k==='streamer'?32:80);
@@ -827,6 +868,7 @@ function normalizeFields(c={},keys=null) {
     if(out.avatarLast==='default')out.avatarLast='obs';
   }
   if(keys)return out;
+  if(c&&c.chatHeader===undefined)migrateViewerInfo(out,c);
   splitTimers(out,c);
   singleCanvas(out,c);
   // Validate links only after every instance has been loaded. A removed alert
@@ -846,9 +888,9 @@ function normalizeFields(c={},keys=null) {
 const layoutKeys=[
   'layoutGuides',...instanceKeys.clock,'timer',...instanceKeys.timer,'albumStyle','albumPeriod','cards',...instanceKeys.cards,
   'layout','padding','sideSize','showGame',...instanceKeys.game,'showTitle','nameTag','liveBadge','clock',
-  'avatar','avatarLast','zoom','dx','dy','mirrored','chat','chatSize','maxLines','expire',
+  'avatar','avatarLast','zoom','dx','dy','mirrored','chat',...instanceKeys.chat,
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
-  'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollMedals','rollGifts',
+  'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts',
   'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
 ];
 export function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}

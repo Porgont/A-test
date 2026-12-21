@@ -240,6 +240,23 @@ test('late browser copies update a displayed nickname and emote only for a share
   assert.equal(received[2].user,'张***');
 });
 
+test('matching profile information arriving after the browser row enriches it without replay',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true});
+  const revisions=[];b.onRevision=row=>revisions.push({...row});
+  await b.switchTo({mode:'public',room:'55'});sockets[0].auth();b.setSupplement('97531',true);
+  const first={text:'你好',user:'小林',profile:{admin:true},key:'dm:112233445566778899'};
+  b.relay({room:'97531',messages:[first],chatReady:true});await tick(750);
+  const {id,ts}=received[0];
+  const later={text:first.text,user:'小***',profile:{face,guard:3,medal:'蒲瓜',level:16},key:'live:112233445566778899'};
+  b.receivePublic(later,'live');b.receivePublic(later,'live');await tick(750);
+  assert.equal(received.length,1);assert.equal(revisions.length,1);
+  assert.equal(revisions[0].id,id);assert.equal(revisions[0].ts,ts);
+  assert.equal(revisions[0].user,'小林');assert.deepEqual(revisions[0].profile,{admin:true,...later.profile});
+  const bad='https://untrusted.invalid/bfs/face/unknown.jpg';
+  assert.equal(historyMessage({text:'x',user:{base:{face:bad}},uface:face}).profile.face,face);
+  assert.equal(messageForScreen({anonymous:true,text:'x',profile:{face}}).profile,undefined);
+});
+
 test('different visible names and IDs remain separate, and anonymous senders are never enriched',async t=>{
   const {b,sockets,tick,received}=fixture(t,{live:true});
   await b.switchTo({mode:'public',room:'55'});
