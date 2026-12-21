@@ -439,7 +439,7 @@ export class CardFeed {
       if(previous){previous.replaceWith(el);if(previous===cursor)cursor=el.nextElementSibling}
       else this.list.insertBefore(el,cursor);
       const name=el.querySelector('.ev-user b');
-      if(name?.clientWidth&&name.scrollWidth>name.clientWidth){
+      if(name?.textContent&&name.clientWidth&&name.scrollWidth>name.clientWidth){
         name.style.fontSize=Math.max(16,c.cardStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
       }
       const motionKind=opt?.motion||'slide';
@@ -456,10 +456,12 @@ export class CardFeed {
         bar.animate([{transform:`scaleX(${left/ms})`},{transform:'scaleX(0)'}],{duration:left,fill:'forwards'});
         if(seconds)seconds.dataset.expires=now+left;
       }else{bar.hidden=true;if(seconds)seconds.hidden=true}
-      const caption=el.querySelector('.ev-caption'),span=caption.firstElementChild;
-      const over=span.offsetWidth-caption.clientWidth;
-      if(!minimal&&over>0)span.animate([{transform:'none'},{transform:`translateX(-${over}px)`}],
-        {duration:ms?Math.max(350,left*.76):Math.max(3500,over*26),delay:ms?left*.1:750,iterations:ms?1:Infinity,direction:'alternate',fill:'both'});
+      if(!minimal){
+        const caption=el.querySelector('.ev-caption'),span=caption.firstElementChild;
+        const over=span.offsetWidth-caption.clientWidth;
+        if(over>0)span.animate([{transform:'none'},{transform:`translateX(-${over}px)`}],
+          {duration:ms?Math.max(350,left*.76):Math.max(3500,over*26),delay:ms?left*.1:750,iterations:ms?1:Infinity,direction:'alternate',fill:'both'});
+      }
     }
   }
   tick(now){

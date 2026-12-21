@@ -233,7 +233,9 @@ body.obs .stage-host{position:fixed;inset:0}
    automatic widgets intact when only a subset of the layers is broadcast. */
 .live-stage .roll-region,.live-stage .roll-track{overflow:hidden}
 .live-stage .roll-track{position:absolute;inset:0;contain:layout size}
-.live-stage .fly-line{opacity:var(--fly-opacity,1);backdrop-filter:var(--fly-glass,none);filter:var(--content-filter,none)}
+.live-stage .roll-region.has-glass .fly-line{backdrop-filter:var(--fly-glass)}
+.live-stage .roll-region.has-soften .fly-line{filter:var(--content-filter)}
+.live-stage .fly-line{opacity:var(--fly-opacity,1)}
 .live-stage .fly-line{position:absolute;left:0;display:flex;align-items:center;gap:.24em;
  width:max-content;max-width:none;height:1.35em;padding-inline:.15em;white-space:nowrap;
  font-family:var(--ws-font,inherit);color:var(--ws-color,#fff);font-weight:var(--ws-weight,750);line-height:var(--ws-lh,1.28);letter-spacing:var(--ws-ls,.015em);text-shadow:var(--ws-tshadow,0 .045em .115em #0009);
@@ -310,7 +312,7 @@ body.obs .stage-host{position:fixed;inset:0}
  font-size:calc(var(--lw-fs,38px) * .86);line-height:var(--ws-lh,1.26);font-weight:var(--ws-weight,700);letter-spacing:var(--ws-ls,-.01em);
  color:var(--lw-ink,#ffffff);text-shadow:var(--lw-shadow,none);-webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;word-break:break-word;overflow-wrap:anywhere;
  transform-origin:left center;transition:none}
-.live-stage.animate .lyric-row{transition:transform 620ms cubic-bezier(.22,1,.36,1),opacity 480ms cubic-bezier(.22,1,.36,1),filter 520ms ease,color 360ms ease}
+.live-stage.animate .lyric-row{transition:transform 620ms cubic-bezier(.22,1,.36,1),opacity 480ms cubic-bezier(.22,1,.36,1),color 360ms ease}
 .live-stage .lyric-wall[data-align=center] .lyric-row{margin-inline:auto;text-align:center;transform-origin:center center}
 .live-stage .lyric-wall[data-align=right] .lyric-row{margin-left:auto;text-align:right;transform-origin:right center}
 .live-stage .lyric-row.is-active{color:var(--lw-active,#ffffff);font-weight:var(--ws-weight,750);text-shadow:var(--lw-glow,none)}
@@ -330,18 +332,20 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage :is(.layer-video,.layer-gif,.layer-spectrum)>:is(canvas,img,video){
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:var(--ex-fit,fill);background:transparent}
 .live-stage .layer-border,.live-stage .layer-vinyl{overflow:visible}
-@property --frame-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
 .live-stage .frame-light{position:absolute;inset:0;border-radius:inherit;padding:var(--ex-line);box-sizing:border-box;
- background:var(--ex-tone);color:var(--ex-accent);
+ background:var(--ex-tone);color:var(--ex-accent);overflow:hidden;
  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
  -webkit-mask-composite:xor;mask-composite:exclude}
 .live-stage .layer-border{--frame-glow:drop-shadow(0 0 var(--ex-glow) var(--ex-edge-shade));filter:var(--frame-glow)}
-.live-stage .frame-flow{
- background:conic-gradient(from var(--frame-angle),var(--ex-tone),var(--ex-accent) 19%,#fff 22%,var(--ex-tone) 27% 50%,var(--ex-accent) 69%,#fff 72%,var(--ex-tone) 77%);
+.live-stage .frame-flow{background:transparent}
+.live-stage .frame-flow::before{content:"";position:absolute;left:50%;top:50%;
+ width:var(--ex-diag,200%);height:var(--ex-diag,200%);
+ transform:translate(-50%,-50%) rotate(0deg);will-change:transform;
+ background:conic-gradient(var(--ex-tone),var(--ex-accent) 19%,#fff 22%,var(--ex-tone) 27% 50%,var(--ex-accent) 69%,#fff 72%,var(--ex-tone) 77%);
  animation:frame-turn var(--ex-dur) linear infinite}
 .live-stage :is(.frame-gradient,.frame-breathe){background:linear-gradient(125deg,var(--ex-tone),var(--ex-accent),var(--ex-tone))}
 .live-stage .frame-breathe{animation:frame-pulse var(--ex-dur) ease-in-out infinite}
-@keyframes frame-turn{to{--frame-angle:360deg}}
+@keyframes frame-turn{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes frame-pulse{0%,100%{opacity:.32}50%{opacity:1}}
 
 .live-stage .disc-plate,.live-stage .disc-label{display:grid;place-items:center;position:absolute;overflow:hidden;border-radius:50%}

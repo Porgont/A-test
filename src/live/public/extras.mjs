@@ -37,7 +37,10 @@ export function styleExtra(el,v,g,r,style={}){
     if(rank){prop('row',row+'em');prop('gap',gap+'em')}
   }else s.opacity=String(v.opacity/100);
   if(v.kind==='vinyl')prop('label',v.labelSize+'%');
-  if(v.kind==='border')prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');
+  if(v.kind==='border'){
+    prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');
+    prop('diag',Math.ceil(Math.hypot(r.w,r.h))+'px');
+  }
   if(Number.isFinite(v.radius))s.borderRadius=v.radius*u+'px';
   if(isClip(v.kind))prop('fit',v.fit);
   if(v.kind==='spectrum'){
@@ -129,10 +132,17 @@ class AnimatedLayer{
   seek(at){
     this.at=at;
     if(this.closed||!this.decoder||!this.count||this.pending)return;
-    const complete=this.ends.length===this.count;
-    if(complete&&this.v?.loop)at=at%this.ends.at(-1);
-    let idx=this.ends.findIndex(end=>end>at);
-    if(idx<0)idx=complete?this.count-1:this.ends.length;
+    const ends=this.ends,len=ends.length,complete=len===this.count;
+    if(complete&&this.v?.loop)at=at%ends[len-1];
+    let idx=-1;
+    const cur=this.index;
+    if(cur>=0&&cur<len&&ends[cur]>at&&(cur===0||ends[cur-1]<=at))idx=cur;
+    else if(cur+1>=0&&cur+1<len&&ends[cur+1]>at&&ends[cur]<=at)idx=cur+1;
+    else{
+      let lo=0,hi=len;
+      while(lo<hi){const mid=(lo+hi)>>1;if(ends[mid]<=at)lo=mid+1;else hi=mid}
+      idx=lo<len?lo:complete?this.count-1:len;
+    }
     if(idx===this.index)return;
     this.pending=true;
     this.decoder.decode({frameIndex:idx}).then(({image})=>{

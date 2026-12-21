@@ -81,11 +81,15 @@ export function glowAndShadow(glow,shadow){
   return glow&&shadow&&shadow!=='none'?glow+','+shadow:glow||shadow||'none';
 }
 let filterNumber=0;
-export function alphaShadow(el,s,u,host){
+export function alphaShadow(el,s,u,host,preferCSS=false){
   if(!s.opacity)return;
   const {x,y,blur,grow,color}=projectionValues(s,u);
   const add=filter=>{el.style.filter=[el.style.filter==='none'?'':el.style.filter,filter].filter(Boolean).join(' ')};
-  if(grow<.5)return add('drop-shadow('+[x,y,blur/2].map(shadowPx).join(' ')+' '+color+')');
+  // Use GPU-accelerated drop-shadow for animated layers and subtle spreads
+  // (including default soft shadows with ~0.7 px spread) instead of CPU morphology.
+  if(grow<1.5||preferCSS){
+    return add('drop-shadow('+[x,y,(blur+(preferCSS?grow:0))/2].map(shadowPx).join(' ')+' '+color+')');
+  }
   // Morphology expands the alpha silhouette. Use a unique local id per stage
   // instance so an editor preview cannot change the on-air shadow.
   const id='pg-shadow-'+(++filterNumber);
@@ -124,7 +128,7 @@ export function applyProjection(item,kind,fx,u){
   }
   if(fx.dropShadow){
     if(['image','video','gif','vinyl','spectrum','border'].includes(kind)){
-      alphaShadow(item,fx.dropShadow,u);
+      alphaShadow(item,fx.dropShadow,u,undefined,kind!=='image');
     }else if(kind==='game'){
       // Its two frames are structural decorations, independent of the shadow.
       item.style.setProperty('--game-shadow',fx.dropShadow.opacity?projectionCSS(fx.dropShadow,u):'0 0 transparent');

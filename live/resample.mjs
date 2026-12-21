@@ -26,13 +26,17 @@ function lanczosWeights(input,output){
 function filterArtwork(source,w,h){
   let image=source,iw=source.naturalWidth||source.width,ih=source.naturalHeight||source.height;
   // In a 2:1 pass each destination sample averages a square of four source pixels.
-  // Never ask a single bilinear sample to cover the entire reduction.
+  // Reuse two scratch surfaces across halving passes to cut GC churn.
+  let poolA=null,poolB=null,step=0;
   while(iw>3.25*w&&ih>3.25*h){
     const nw=Math.ceil(iw/2),nh=Math.ceil(ih/2);
-    const half=sampleSurface(nw,nh,true);
-    half.imageSmoothingEnabled=true;
-    half.drawImage(image,0,0,nw,nh);
-    image=half.canvas;iw=nw;ih=nh;
+    const slot=step++&1?(poolB??=sampleSurface(nw,nh,true)):(poolA??=sampleSurface(nw,nh,true));
+    if(slot.canvas.width!==nw)slot.canvas.width=nw;
+    if(slot.canvas.height!==nh)slot.canvas.height=nh;
+    slot.imageSmoothingEnabled=true;
+    slot.clearRect(0,0,nw,nh);
+    slot.drawImage(image,0,0,nw,nh);
+    image=slot.canvas;iw=nw;ih=nh;
   }
   const dst=sampleSurface(w,h);
   if(w*h>2500000||iw*ih>12500000){
@@ -139,7 +143,7 @@ function stillArtwork(img){
         const start=img.src.indexOf(',')+1;
         header=atob(img.src.slice(start,start+87384));
       }else{
-        const res=await fetch(img.src,{cache:'force-cache'});
+        const res=await fetch(img.src,{cache:'force-cache',headers:{Range:'bytes=0-65535'}});
         if(!res.ok)return false;
         header=await (await res.blob()).slice(0,65536).text();
       }

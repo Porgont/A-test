@@ -197,7 +197,8 @@ function setConfig(patch,{render=true,merge='',history=true,label=''}={}){
   }
   const next=applySettings(c,patch),keys=changed(c,next);
   if(!keys.length)return;
-  if(new Blob([JSON.stringify(next)]).size>1900*1024)throw Error('场景数据已满，请先导出并删除不用的场景或预设。');
+  const encoded=JSON.stringify(next);
+  if(encoded.length>648000&&new Blob([encoded]).size>1900*1024)throw Error('场景数据已满，请先导出并删除不用的场景或预设。');
   if(history)edits.push(c,next,keys,{label,merge});
   c=next;Object.assign(pending,pick(c,keys));
   paint(render);status();clearTimeout(syncTimer);syncTimer=setTimeout(sync,merge?140:15);

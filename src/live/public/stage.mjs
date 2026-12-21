@@ -360,8 +360,14 @@ function applyWidgetFX(item,id,c,g){
   // Apply to the moving text / notification itself. Never frost a whole
   // transparent track or an empty notification area.
   if(id==='rolling'||id==='cards'){
-    if(id==='rolling')item.style.setProperty('--fly-glass',blur);
-    item.style.setProperty('--content-filter',soften);
+    if(id==='rolling'){
+      item.classList.toggle('has-glass',!!fx.blur);
+      item.classList.toggle('has-soften',!!fx.soften);
+      if(fx.blur)item.style.setProperty('--fly-glass',blur);
+      else item.style.removeProperty('--fly-glass');
+    }
+    if(fx.soften)item.style.setProperty('--content-filter',soften);
+    else item.style.removeProperty('--content-filter');
     return;
   }
   if(Number.isFinite(fx.blur)){
@@ -836,7 +842,7 @@ class WidgetPlayback{
         node.style.transform=`translate3d(0,${i<start?-fs*4:H+fs*4}px,0) scale(.84)`;
         continue;
       }
-      const [sc,op,bl]=stateOf(d),h=hs.get(i);
+      const [sc,op]=stateOf(d),h=hs.get(i);
       const y=vTop.get(i)-h*(1-sc)/2;
       const delay=!animate?0:forward?(d===0?0:d>0?Math.min(d,5)*44:Math.min(-d,3)*22):(d===0?0:Math.min(Math.abs(d),4)*26);
       node.classList.toggle('is-active',d===0);
@@ -844,7 +850,6 @@ class WidgetPlayback{
       node.style.transitionDelay=delay+'ms';
       node.style.transform=`translate3d(0,${y.toFixed(1)}px,0) scale(${sc})`;
       node.style.opacity=String(op);
-      node.style.filter=this.c.effects&&bl>0?`blur(${(bl*u).toFixed(2)}px)`:'none';
     }
     this.lyricStart=start;this.lyricEnd=end;
     if(!animate){void track.offsetHeight;track.classList.remove('no-anim')}
