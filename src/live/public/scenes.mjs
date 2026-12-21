@@ -9,7 +9,7 @@ const projected=style=>({...style,dropShadow:{...shadowSamples.soft}});
 const projectedCards=style=>Object.fromEntries(Object.keys(cardNames).map(type=>[type,projected(style)]));
 const cardOptions=messageOn=>Object.fromEntries(Object.keys(cardNames).map(type=>[type,{
   on:type==='message'?messageOn:true,
-  seconds:{message:0,gift:5,guard:9,sc:12,follow:4}[type],
+  seconds:0,
   motion:type==='guard'?'pop':'slide',
   sound:'off'
 }]));

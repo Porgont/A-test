@@ -33,7 +33,7 @@ export const rollPresets={
   lively:{rollSpeed:285,rollDensity:9,rollArea:75}
 };
 const initialCardOptions=Object.fromEntries(Object.keys(cardNames).map(type=>[type,{
-  on:true,seconds:{message:0,gift:5,guard:9,sc:12,follow:4}[type],motion:type==='guard'?'pop':'slide',sound:'off'
+  on:true,seconds:0,motion:type==='guard'?'pop':'slide',sound:'off'
 }]));
 export const cardFonts={
   system:['系统黑体','"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'],

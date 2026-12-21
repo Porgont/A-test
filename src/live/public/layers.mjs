@@ -247,7 +247,7 @@ function cardSection(c,kind,rank,id){
     choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
     (active==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
     btn('previewAlert','play','试播'+name,'secondary full','仅在编辑器内试播',!isHidden(c,id)&&opt.on?'':'disabled')+
-    `<p class="note">${active==='message'?'停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。':!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请显示此图层，并勾选当前消息类型。'}${active==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':active==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
+    `<p class="note">停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。${!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请显示此图层，并勾选当前消息类型。'}${active==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':active==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
     line+range('cardVolume','提示音音量',c,0,100,'%')+
     select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
     range('cardLimit','最多同时显示',c,1,16,' 张')+
