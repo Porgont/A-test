@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,widgetTypes,layerTypes,songTitleText,isPlayingTrack,includesOutput,outputLink,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts} from '../public/core.mjs';
+import {normalize,applySettings,widgetTypes,layerTypes,songTitleText,isPlayingTrack,includesOutput,outputLink,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts,cleanCustomCSS,scopeCSS,buildUserCSS} from '../public/core.mjs';
 import {layerInspector,layerRows} from '../public/layers.mjs';
 import {cleanExtra,clipMs,changeClip,tomatoAt,changeTomato,InteractionBoard,extraTypes} from '../public/widgets.mjs';
 import {mediaRefs,standaloneConfig} from '../public/files.mjs';
@@ -296,4 +296,27 @@ test('V3.33 widget customization fields validate bounds, copy cleanly and filter
   assert.match(layerInspector(c,'lyrics',start),/上下渐隐范围/);
   assert.match(layerInspector(c,'chat',start),/粉丝牌最低等级/);
   assert.match(layerInspector(c,'cards',start),/SC 最低金额/);
+});
+
+test('custom CSS mode sanitizes unsafe rules, scopes output, follows parts and surfaces cardGap in cards inspector',()=>{
+  const dirty='</style>@import url("https://evil.test/x.css");.chat{background:url(https://evil.test/a.png);color:#fff;width:expression(alert(1))}';
+  const cleaned=cleanCustomCSS(dirty);
+  assert.ok(!cleaned.includes('</style'));
+  assert.ok(!cleaned.includes('@import'));
+  assert.ok(!cleaned.includes('evil.test'));
+  assert.ok(!cleaned.includes('expression('));
+  assert.ok(cleaned.includes('color:#fff'));
+  assert.equal(scopeCSS('opacity:.9;border-radius:20px','.live-stage [data-widget="chat"]'),'.live-stage [data-widget="chat"]{opacity:.9 !important;border-radius:20px !important}');
+  assert.equal(scopeCSS('.ev-user b{color:#fff}&.silent{opacity:.5}','.live-stage [data-widget="cards"]'),'.live-stage [data-widget="cards"] .ev-user b{color:#fff !important}.live-stage [data-widget="cards"].silent{opacity:.5 !important}');
+  assert.equal(scopeCSS('@keyframes pulse{from{opacity:.5}to{opacity:1}}','.live-stage'),'@keyframes pulse{from{opacity:.5}to{opacity:1}}');
+  const c=normalize({cards:true,cardGap:18,customCSS:'.chat{border-radius:28px}',widgetCSS:{cards:'opacity:.95',chat:'.dm-text{letter-spacing:1px}'}});
+  assert.equal(c.cardGap,18);
+  assert.ok(buildUserCSS(c).includes('.live-stage .chat{border-radius:28px !important}'));
+  assert.ok(buildUserCSS(c,['cards']).includes('[data-widget="cards"]{opacity:.95 !important}'));
+  assert.ok(!buildUserCSS(c,['cards']).includes('[data-widget="chat"]'));
+  const hidden=applySettings(c,{layers:{'text-1':{kind:'text',text:'hi'}},layerState:{'text-1':{hidden:true}},widgetCSS:{'text-1':'color:red'}});
+  assert.equal(standaloneConfig(hidden).widgetCSS['text-1'],undefined);
+  const insp=layerInspector(c,'cards',start);
+  assert.match(insp,/data-setting="cardGap"/);
+  assert.match(insp,/data-act="widgetCSS"/);
 });

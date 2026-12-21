@@ -1,4 +1,4 @@
-import {stageColor,textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden} from './core.mjs';
+import {stageColor,textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,titleOf,fmt,esc,progress,parseLrc,lyricAt,lyricIndexAt,lyricLines,widgetBlur,widgetFontFamily,clamp,slideIndex,widgetTypes,widgetRect,layerStack,remainingMs,chatProfile,liveRect,outputParts,includesOutput,songTitleText,isPlayingTrack,rect,instanceConfig,isInstance,layerKind,isHidden,buildUserCSS} from './core.mjs';
 import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -542,6 +542,12 @@ export class Stage {
     };
     for(const [name,color] of Object.entries(paint))this.el.style.setProperty('--'+name,color);
     this.el.innerHTML=stageMarkup(c,g,example,this.parts,id=>this.visible(id));
+    const userCSS=buildUserCSS(c,this.parts);
+    if(userCSS){
+      const styleEl=document.createElement('style');
+      styleEl.dataset.userCss='';styleEl.textContent=userCSS;
+      this.el.append(styleEl);
+    }
     const order=layerStack(c,true),next=new Map();
     const bind=(key,kind,el,view)=>{
       let player=this.players.get(key);

@@ -1930,7 +1930,17 @@ globalThis.caEnglish={
   "显示进度条": "Show progress bar",
   "无播放时隐藏": "Hide when idle",
   "显示场景图标": "Show scene icon",
-  "显示装饰丝带与星星": "Show ribbon & stars"
+  "显示装饰丝带与星星": "Show ribbon & stars",
+  "自定义 CSS": "Custom CSS",
+  "CSS 模式": "CSS mode",
+  "应用 CSS": "Apply CSS",
+  "清空 CSS": "Clear CSS",
+  "清空": "Clear",
+  "CSS 已应用，可撤销": "CSS applied. You can undo this.",
+  "已清空 CSS": "CSS cleared",
+  "常用片段": "Snippets",
+  "直接用 CSS 微调当前场景的任意组件。仅作用于直播画面，支持导出与独立 HTML。": "Fine-tune any component in this scene with CSS. Scoped to the live stage and included in exports and standalone HTML.",
+  "自动限定在直播画面（.live-stage）内，不影响控制台界面。已自动过滤 @import 和外部 url()，并随当前场景保存。": "Automatically scoped to the live stage (.live-stage) without affecting the console. @import and external url() are stripped, and rules save with this scene."
 };
 // Dynamic labels with numbers, layer names and status values.
 globalThis.caPhrases=[(word,t,s)=>{

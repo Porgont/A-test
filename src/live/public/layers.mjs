@@ -266,6 +266,7 @@ function cardSection(c,kind,rank,id){
     line+range('cardVolume','提示音音量',c,0,100,'%')+
     select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
     range('cardLimit','最多同时显示',c,1,16,' 张')+
+    range('cardGap','卡片间距',c,0,36,' px')+
     row(number('cardMinPrice','SC 最低金额 (¥)',c,0,10000),number('cardMinGift','礼物最少数量',c,1,10000))+
     `<label class="ws-input"><span>礼物动词</span><input type="text" maxlength="16" data-setting="giftVerb" value="${esc(c.giftVerb||'')}" placeholder="送出"></label>`+
     `<label class="ws-input"><span>上舰动词</span><input type="text" maxlength="16" data-setting="guardVerb" value="${esc(c.guardVerb||'')}" placeholder="开通了"></label>`+
@@ -368,7 +369,8 @@ function editorEntry(c,id){
     <div class="style-transfer">
       <button type="button" class="btn secondary" data-act="copyStyle" title="复制样式 (Ctrl + Alt + C)">${icon('copy',15)}<span>复制样式</span></button>
       <button type="button" class="btn secondary" data-act="pasteStyle" title="粘贴样式 (Ctrl + Alt + V)">${icon('paste',15)}<span>粘贴样式</span></button>
-    </div>`;
+    </div>
+    <button type="button" class="btn secondary full css-entry" data-act="widgetCSS" data-item="${id}">${icon('pen',15)}<span>CSS 模式</span>${c.widgetCSS?.[id]?'<small>已设置</small>':''}</button>`;
 }
 const alignItems=[['left','靠左'],['center','水平居中'],['right','靠右'],['top','靠上'],['middle','垂直居中'],['bottom','靠下']];
 function alignment(c,id){

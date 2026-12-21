@@ -63,6 +63,8 @@ function skinSection(c){
     ${overridden.length?`<div class="note"><span>以下图层已单独设置不透明度或背景模糊。</span> ${overridden.map(id=>`<span${c.layerState[id]?.name?' translate="no"':''}>${esc(layerName(c,id))}</span>`).join(c.language==='en'?', ':'、')} ${btn('resetGlobalOverrides','undo','恢复跟随场景','linklike')}</div>`:''}
     ${toggle('decor','星形发夹与蝴蝶结装饰',c)}
     ${toggle('effects','图集过渡、音波与时钟动效',c)}
+    ${line}<button type="button" class="btn secondary full css-entry" data-act="openCSS">${icon('pen',16)}<span>自定义 CSS</span>${c.customCSS?'<small>已设置</small>':''}</button>
+    <p class="note">直接用 CSS 微调当前场景的任意组件。仅作用于直播画面，支持导出与独立 HTML。</p>
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里的下层画面会保持清晰。')}
   `;
 }

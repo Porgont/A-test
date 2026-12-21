@@ -60,8 +60,7 @@ function typeContent(ctx){
   const heading=(title,name)=>`<div class="parts-heading"><b>${title}</b><button type="button" class="btn linklike" data-reset-type="${name}">${icon('undo',14)}恢复默认</button></div>`;
   const copy=(scope,label)=>isCards?`<button type="button" class="btn secondary full" data-copy-type="${scope}">${icon('copy',15)}${label}</button>`:'';
   return heading('文字排版','words')+typeFields(ctx,ui)+typeStroke(ctx,ui)+copy('words','将排版应用到全部类型')+
-    (card?heading('图标与信息','detail')+cardFields(ctx,'detail',ui)+copy('detail','将信息设置应用到全部类型'):'')+
-    (isCards?ui.range('v.cardGap','卡片间距',0,36):'');
+    (card?heading('图标与信息','detail')+cardFields(ctx,'detail',ui)+copy('detail','将信息设置应用到全部类型'):'');
 }
 export function typeInspector(c,id,k,type){
   if(!textWidgets.includes(k))return '';

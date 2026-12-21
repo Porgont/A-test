@@ -906,6 +906,45 @@ async function guide(){
     </details>`:''}`,'wide start-guide');
   drawDevice(conn);
 }
+function cssDialog(id=''){
+  const global=!id,kind=global?'':layerKind(c,id);
+  const current=global?(c.customCSS||''):(c.widgetCSS?.[id]||'');
+  const limit=global?8000:2000;
+  const globalChips=[
+    ['.chat','.chat {\n  border-radius: 24px;\n}'],
+    ['.event-card','.event-card {\n  border-width: 1px;\n}'],
+    ['.now-playing','.now-playing {\n  border-radius: 20px;\n}'],
+    ['.lyric-row.is-active','.lyric-row.is-active {\n  letter-spacing: 0.04em;\n}'],
+    ['.rank-item','.rank-item {\n  border-radius: 12px;\n}'],
+    ['.show-clock','.show-clock b {\n  letter-spacing: 0.08em;\n}'],
+    ['.live-flag','.live-flag {\n  border-radius: 999px;\n}']
+  ];
+  const widgetChips={
+    cards:[['.event-card','.event-card {\n  border-radius: 20px;\n}'],['.ev-user b','.ev-user b {\n  letter-spacing: 0.04em;\n}'],['.ev-caption','.ev-caption {\n  opacity: 0.92;\n}']],
+    chat:[['.chat-head','.chat-head {\n  border-bottom-style: solid;\n}'],['.chat-row','.chat-row {\n  padding-block: 6px;\n}'],['.dm-text','.dm-text {\n  letter-spacing: 0.02em;\n}']],
+    ranking:[['.rank-item','.rank-item {\n  border-radius: 12px;\n}'],['第 1 名','.rank-item:first-child {\n  transform: scale(1.02);\n}'],['.rank-face','.rank-face {\n  border-radius: 25%;\n}']],
+    music:[['.album-art','.album-art {\n  border-radius: 14px;\n}'],['.song','.song {\n  letter-spacing: 0.04em;\n}'],['.timeline','.timeline > div {\n  border-radius: 99px;\n}']],
+    lyrics:[['.lyric-row','.lyric-row {\n  letter-spacing: 0.02em;\n}'],['.is-active','.lyric-row.is-active {\n  text-shadow: 0 0 18px rgba(255,255,255,.55);\n}']],
+    clock:[['b','b {\n  letter-spacing: 0.08em;\n}']],
+    timer:[['b','b {\n  letter-spacing: 0.08em;\n}']],
+    liveBadge:[['span','span {\n  letter-spacing: 0.14em;\n}'],['i','i {\n  box-shadow: 0 0 10px currentColor;\n}']]
+  };
+  const fallbackChips=[['opacity','opacity: 0.92;'],['filter','filter: saturate(1.18);'],['border','border: 2px solid rgba(255,255,255,.85);']];
+  const chips=global?globalChips:(widgetChips[kind]||fallbackChips);
+  const title=global?'自定义 CSS':'CSS 模式 · '+layerName(c,id);
+  const hint=global?'自动限定在直播画面（.live-stage）内，不影响控制台界面。已自动过滤 @import 和外部 url()，并随当前场景保存。':
+    `可直接写属性（如 opacity: 0.9;），也可写子选择器（如 .item { ... }），自动限定在「${esc(layerName(c,id))}」内。`;
+  dialog(title,`<div class="css-editor" data-target="${esc(id)}">
+    <p class="note">${hint}</p>
+    <div class="css-chips" role="group" aria-label="常用片段">${chips.map(([label,code])=>`<button type="button" class="btn secondary" data-act="insertCSSSnippet" data-code="${esc(code)}">+ ${esc(label)}</button>`).join('')}</div>
+    <textarea id="customCSSText" class="css-code" rows="12" maxlength="${limit}" spellcheck="false" aria-label="${esc(title)}" placeholder="${global?'/* 例如：\n.chat { border-radius: 24px; }\n.event-card { border-width: 1px; }\n*/':'/* 例如：\nopacity: 0.95;\nfilter: saturate(1.15);\n*/'}">${esc(current)}</textarea>
+    <div class="dialog-actions end">
+      ${current?btn('clearCSS','trash','清空','secondary'):''}
+      ${btn('close','','取消','secondary')}
+      ${btn('saveCSS','check','应用 CSS','primary')}
+    </div></div>`,'wide');
+  $('#customCSSText')?.focus({preventScroll:true});
+}
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
     ${btn('outputs','layers',draft?'预览分离输出':'分离输出','secondary full')}
@@ -1483,6 +1522,36 @@ async function buttonAction(b){
     }
     case 'showImage':return editOwner(controlOwner(b),{galleryIndex:i,galleryEpoch:stage.now()});
     case 'uploadScene':return selectFile('selectScene');
+    case 'openCSS':return cssDialog('');
+    case 'widgetCSS':return cssDialog(b.dataset.item||controlOwner(b));
+    case 'insertCSSSnippet':{
+      const box=$('#customCSSText');if(!box)return;
+      const snippet=b.dataset.code||'';
+      const prefix=box.value&&!box.value.endsWith('\n')?'\n':'';
+      box.value=(box.value+prefix+snippet).slice(0,Number(box.maxLength)||8000);
+      box.focus();box.selectionStart=box.selectionEnd=box.value.length;return;
+    }
+    case 'saveCSS':{
+      const box=$('#customCSSText'),target=box?.closest('.css-editor')?.dataset.target||'';
+      if(!box)return;
+      const raw=box.value.trim();
+      if(!target)setConfig({customCSS:raw},{label:'自定义 CSS'});
+      else{
+        const widgetCSS={...c.widgetCSS};
+        if(raw)widgetCSS[target]=raw;else delete widgetCSS[target];
+        setConfig({widgetCSS},{label:'CSS 模式'});
+      }
+      modal.close();toast(raw?'CSS 已应用，可撤销':'已清空 CSS');return;
+    }
+    case 'clearCSS':{
+      const box=$('#customCSSText'),target=box?.closest('.css-editor')?.dataset.target||'';
+      if(!target)setConfig({customCSS:''},{label:'清空 CSS'});
+      else{
+        const widgetCSS={...c.widgetCSS};delete widgetCSS[target];
+        setConfig({widgetCSS},{label:'清空 CSS'});
+      }
+      modal.close();toast('已清空 CSS');return;
+    }
     case 'resetBadgeDot':editOwner(controlOwner(b),{badgeDotColor:''});drawControls();return;
     case 'resetBg':return setConfig({customBg:''});
     case 'previousImage':return moveImage(controlOwner(b),i,i-1);

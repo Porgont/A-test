@@ -30,7 +30,7 @@ const required={
   nameTag:[body,standard],liveBadge:[body,standard],music:[body,standard],gallery:['',standard],
   lyrics:[shared+' ly.fontSize ly.activeColor ly.color s.rowGap','ly.bgColor ly.bgOpacity ly.radius s.border s.borderColor'],
   text:[caption,standard],countdown:[caption,standard],songtitle:[caption,standard],
-  cards:[card+' v.cardGap',cardPlate],
+  cards:[card,cardPlate],
   rolling:[shared+' v.rollSize v.rollColor s.color s.subColor','v.rollAlpha'],
   glass:['','v.color v.opacity s.radius s.border s.borderColor'],image:['','v.opacity s.radius'],
   video:['','v.opacity v.radius'],gif:['','v.opacity v.radius'],

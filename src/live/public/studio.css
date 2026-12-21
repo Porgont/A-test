@@ -196,6 +196,13 @@ label.toggle-line{cursor:pointer}
 .color-pick input{padding:0;border:0;background:none;width:30px;height:36px;cursor:pointer}
 .color-pick input::-webkit-color-swatch{border:0;border-radius:4px}
 .note,.tip,.status-box p{font-size:13px;color:var(--dim);line-height:1.65}
+.css-entry{justify-content:center;gap:7px}
+.css-entry small{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--blue-tint);color:var(--blue)}
+.css-editor{display:grid;gap:12px}
+.css-chips{display:flex;flex-wrap:wrap;gap:6px}
+.css-chips .btn{padding:5px 10px;font-size:12px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+.css-code{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);border-radius:var(--corner);background:var(--inset);color:var(--text);font:13.5px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;resize:vertical;min-height:220px}
+.css-code:focus{outline:2px solid var(--blue-line);border-color:var(--blue)}
 .tip{display:flex;align-items:flex-start;gap:8px;padding:12px 13px;background:var(--inset);border:1px solid var(--line);border-radius:4px;color:var(--sub)}
 .tip>.ico{margin-top:2px;color:var(--icon)}
 .status-box,.playbox{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:5px}

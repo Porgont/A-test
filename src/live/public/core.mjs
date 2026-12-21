@@ -190,7 +190,7 @@ export const defaults = {
   badgeText:'', badgeDot:true, badgeDotColor:'',
   galleryItems:['art:0','art:1','art:2','art:3'],galleryPause:false,galleryEpoch:0,galleryIndex:0,customBg:'',breakMinutes:0,breakUntil:0,
   imageSlots:{},imageCrops:{},useArt:false,pinCover:false,
-  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},showGame:true,showTitle:true,liveBadge:true
+  layoutGuides:[],layers:{},layerState:{},groups:[],groupPresets:[],appearancePresets:[],layerOrder:[],frameMode:'auto',widgets:{},widgetFX:{},widgetStyles:{},customCSS:'',widgetCSS:{},showGame:true,showTitle:true,liveBadge:true
 };
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(){}
@@ -474,7 +474,7 @@ export function copyComponent(c,source,sourceRect){
   next.x+=base.x+base.w+offset>g.w?-offset:offset;
   next.y+=base.y+base.h+offset>g.h?-offset:offset;
   patch.widgets[id]=widgetValue(fitWidget(id,next,g,'',{...c,...patch}),g,10+patch.layerOrder.length);
-  for(const key of ['widgetStyles','widgetFX'])if(c[key][source])patch[key]={...c[key],[id]:structuredClone(c[key][source])};
+  for(const key of ['widgetStyles','widgetFX','widgetCSS'])if(c[key]?.[source])patch[key]={...c[key],[id]:structuredClone(c[key][source])};
   return {id,patch};
 }
 export function alignedRect(r,anchor,direction){
@@ -647,6 +647,90 @@ export function chatProfile(value){
   if([1,2,3].includes(level(value.guard)))profile.guard=level(value.guard);
   if(title&&!/^(?:title[-_]?\d+|\d+|0x[\da-f]+)$/i.test(title))profile.title=title;
   return Object.keys(profile).length?{profile}:{};
+}
+export const maxCustomCSS=8000;
+export const maxWidgetCSS=2000;
+// Strip dangerous constructs while keeping standard visual CSS working in Chromium 105+.
+export function cleanCustomCSS(raw,limit=maxCustomCSS){
+  if(typeof raw!=='string')return '';
+  let css=raw.replace(/[\x00-\x08\x0B-\x1F\x7F]/g,'').replace(/\/\*[\s\S]*?\*\//g,'');
+  css=css.replace(/<\s*\/?\s*style\b[^>]*>/gi,'');
+  css=css.replace(/@(?:import|charset|namespace)\b[^;]*;?/gi,'');
+  css=css.replace(/\b(?:expression|javascript|vbscript)\s*(?:\(|:)/gi,'');
+  css=css.replace(/\b(?:behavior|-moz-binding)\s*:[^;}]*/gi,'');
+  css=css.replace(/url\s*\(\s*(?!['"]?#[^'")]+['"]?\s*\))[^)]*\)/gi,'none');
+  return css.slice(0,limit);
+}
+function prefixSelector(sel,scope){
+  return sel.split(',').map(part=>{
+    const s=part.trim();
+    if(!s)return '';
+    if(s.includes('&'))return s.replaceAll('&',scope);
+    if(s===scope||s.startsWith(scope+' ')||s.startsWith(scope+':')||s.startsWith(scope+'.')||s.startsWith(scope+'['))return s;
+    if(s.startsWith(':root')||s.startsWith('html')||s.startsWith('body'))return scope;
+    return scope+' '+s;
+  }).filter(Boolean).join(', ');
+}
+function ensureImportant(block){
+  return block.split(';').map(part=>{
+    const d=part.trim();
+    if(!d||!d.includes(':')||/!important\s*$/i.test(d))return d;
+    return d+' !important';
+  }).filter(Boolean).join(';');
+}
+export function scopeCSS(raw,scope='.live-stage'){
+  const clean=cleanCustomCSS(raw,maxCustomCSS).trim();
+  if(!clean)return '';
+  if(!clean.includes('{'))return `${scope}{${ensureImportant(clean)}}`;
+  let out='',i=0;
+  const n=clean.length;
+  while(i<n){
+    while(i<n&&/\s/.test(clean[i]))i++;
+    if(i>=n)break;
+    const brace=clean.indexOf('{',i);
+    if(brace<0){
+      const rest=clean.slice(i).trim();
+      if(rest)out+=`${scope}{${ensureImportant(rest)}}`;
+      break;
+    }
+    const header=clean.slice(i,brace).trim();
+    let depth=1,j=brace+1;
+    while(j<n&&depth>0){
+      if(clean[j]==='{')depth++;
+      else if(clean[j]==='}')depth--;
+      j++;
+    }
+    const inner=clean.slice(brace+1,depth===0?j-1:j).trim();
+    i=j;
+    if(!header||!inner)continue;
+    if(/^@(?:keyframes|-webkit-keyframes)\b/i.test(header)){
+      out+=`${header}{${inner}}`;
+    }else if(/^@(?:media|supports)\b/i.test(header)){
+      const scoped=scopeCSS(inner,scope);
+      if(scoped)out+=`${header}{${scoped}}`;
+    }else if(header.startsWith('@')){
+      continue;
+    }else{
+      const sel=prefixSelector(header,scope);
+      if(sel)out+=`${sel}{${inner.includes('{')?scopeCSS(inner,scope):ensureImportant(inner)}}`;
+    }
+  }
+  return out;
+}
+export function buildUserCSS(c,parts=null){
+  const chunks=[];
+  if(c?.customCSS){
+    const css=scopeCSS(c.customCSS,'.live-stage');
+    if(css)chunks.push(css);
+  }
+  for(const [id,raw] of Object.entries(c?.widgetCSS||{})){
+    if(!raw||typeof raw!=='string')continue;
+    if(parts&&!includesOutput(c,parts,id))continue;
+    if(!/^[a-zA-Z0-9_-]{1,36}$/.test(id))continue;
+    const css=scopeCSS(cleanCustomCSS(raw,maxWidgetCSS),`.live-stage [data-widget="${id}"]`);
+    if(css)chunks.push(css);
+  }
+  return chunks.join('\n');
 }
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
@@ -857,7 +941,7 @@ function singleCanvas(out,raw){
     out.showGame=true;
   }
   const ids=list=>list.filter(id=>id===keep||!(copies.includes(id)||keep&&id==='game')).map(id=>id===keep?'game':id);
-  for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX]){
+  for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX,out.widgetCSS]){
     if(keep){
       if(map[keep])map.game=map[keep];
       else delete map.game;
@@ -893,7 +977,7 @@ function splitTimers(out,raw){
   }
   if(!moved.size)return;
   for(const [from,to] of moved){
-    for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX]){
+    for(const map of [out.widgets,out.layerState,out.widgetStyles,out.widgetFX,out.widgetCSS]){
       if(map[from])map[to]=map[from];
       delete map[from];
     }
@@ -958,6 +1042,15 @@ function normalizeFields(c={},keys=null) {
       for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
         const style=cleanWidgetStyle(v[id]);
         if(Object.keys(style).length)out.widgetStyles[id]=style;
+      }
+    }else if(k==='customCSS'){
+      out.customCSS=cleanCustomCSS(v,maxCustomCSS);
+    }else if(k==='widgetCSS'){
+      if(v&&typeof v==='object'){
+        for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
+          const css=cleanCustomCSS(v[id],maxWidgetCSS).trim();
+          if(css)out.widgetCSS[id]=css;
+        }
       }
     }else if(k==='layers'){
       for(const [id,item] of Object.entries(v).slice(0,maxLayers)){
@@ -1050,7 +1143,7 @@ const layoutKeys=[
   'lyrics','lyricsStyle','lyricsMode','lyricsHideIdle','lyricsFade','lyricsActiveScale','lyricsDimOpacity',
   'gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts',
-  'rollSafe','safeX','safeY','safeW','safeH','widgetFX','widgetStyles'
+  'rollSafe','safeX','safeY','safeW','safeH','widgetFX','widgetStyles','customCSS','widgetCSS'
 ];
 export function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
 // The on-air scene stays flat. Each other entry holds one normalized snapshot,

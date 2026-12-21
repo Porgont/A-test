@@ -145,7 +145,7 @@ export function standaloneConfig(settings){
   // retain every source file, including hidden copies and inactive scenes.
   for(const flags of Object.values(cfg.layerState))delete flags.name;
   for(const [id,layer] of Object.entries(cfg.layers)){
-    if(isHidden(cfg,id)){delete cfg.layers[id];continue}
+    if(isHidden(cfg,id)){delete cfg.layers[id];if(cfg.widgetCSS)delete cfg.widgetCSS[id];continue}
     // The offline scene has no viewer messages, even in duplicate chat lists.
     if(layer.kind==='chat'){delete layer.options.imageSlots;delete layer.options.imageCrops}
   }
