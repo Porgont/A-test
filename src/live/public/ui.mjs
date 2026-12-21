@@ -269,13 +269,14 @@ export function shell(conn) {
         <h2>${icon('monitor',21)}实时预览</h2><small class="dimensions mono" id="viewSize"></small>
         <div class="preview-actions">
           <span class="edit-history" role="group" aria-label="编辑历史">${tool('undo','back','撤销 (Ctrl + Z)')}${tool('redo','forward','重做 (Ctrl + Shift + Z)')}${tool('historyPanel','logbook','历史记录 (H)')}</span>
+          ${btn('togglePreview','pause','暂停预览','linklike preview-pause-btn','暂停控制台预览以降低直播占用（不影响 OBS/直播姬输出）','aria-pressed="false"')}
           ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
           ${transformActions()}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
         </div>
       </div>
-      <div class="view-wrap"><div id="stage" class="stage-host"></div></div>
+      <div class="view-wrap"><div id="stage" class="stage-host"></div><div id="previewPaused" class="preview-paused-card" hidden><strong>控制台预览已暂停</strong><p>直播画面、弹幕接收、歌曲识别、歌词、朗读和排行榜照常运行。</p>${btn('togglePreview','play','恢复预览','primary')}</div></div>
       ${transformBar()}
       <div class="measure"><div class="measure-info" id="gameMeasures"></div>
         <div class="editing-buttons">

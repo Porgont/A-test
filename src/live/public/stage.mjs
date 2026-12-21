@@ -450,12 +450,39 @@ export class Stage {
     this.el=document.createElement('div');this.el.className='live-stage';
     container.replaceChildren(this.el);
     this.el.addEventListener('load',e=>{if(e.target.dataset?.artwork)refineArtwork(e.target)},true);
-    this.onScale=()=>this.fit();
-    window.addEventListener('resize',this.onScale);
     this.state={messages:[],music:{track:null},bili:{mode:'idle'}};
     this.rowTime=Date.now();this.delta=0;this.demoStart=Date.now()-72000;
-    this.observer=new ResizeObserver(()=>this.fit());this.observer.observe(container);
+    this.suspended=false;this.hidden=false;
+    this.isEditor=!parts&&typeof document!=='undefined'&&!document.body?.classList.contains('obs');
+    this.observer=new ResizeObserver(()=>{if(!this.suspended)this.fit()});this.observer.observe(container);
     this.ticker=setInterval(()=>this.tick(),250);
+    if(this.isEditor&&typeof document!=='undefined'){
+      this.onVis=()=>{
+        this.hidden=document.hidden;
+        if(this.hidden)this.extras.pause();
+        else if(!this.suspended){this.tick();this.extras.wake()}
+      };
+      document.addEventListener('visibilitychange',this.onVis);
+    }
+  }
+  suspend(paused){
+    paused=!!paused;
+    if(this.suspended===paused)return;
+    this.suspended=paused;
+    if(paused){
+      if(this.ticker){clearInterval(this.ticker);this.ticker=0}
+      this.extras.destroy();
+      for(const p of this.players.values())p.effects.destroy();
+      this.players.clear();
+      this.el.replaceChildren();
+      this.key='';this.lastChat='';this.lastSlide=-1;
+      this.clockDisplay=this.timerDisplay=null;this.songTitles=[];this.countdowns=[];
+      this.el.hidden=true;
+    }else{
+      this.el.hidden=false;
+      if(!this.ticker)this.ticker=setInterval(()=>this.tick(),250);
+      if(this.c){this.set(this.c,this.example);this.tick();this.extras.wake()}
+    }
   }
   get(q){return this.el.querySelector(q)}
   visible(id){
@@ -485,6 +512,7 @@ export class Stage {
     for(const img of this.el.querySelectorAll('img[data-artwork]'))refineArtwork(img,55);
   }
   set(c,example=false){
+    if(this.suspended){this.c=c;this.example=example;return}
     // Ruler changes are editor-only. Keep playback and alert animations alive.
     const {layoutGuides,...visibleState}=c;
     const key=JSON.stringify([visibleState,example]);if(key===this.key){this.c=c;return}
@@ -566,7 +594,8 @@ export class Stage {
   destroy(){
     for(const player of this.players.values())player.effects.destroy();
     this.extras.destroy();this.players.clear();this.sound.ctx?.close().catch(()=>{});
-    this.observer.disconnect();clearInterval(this.ticker);window.removeEventListener('resize',this.onScale);
+    this.observer.disconnect();clearInterval(this.ticker);
+    if(this.onVis)document.removeEventListener('visibilitychange',this.onVis);
   }
 }
 // All players share one clock, event stream and sound gate. Marquees,
@@ -636,17 +665,25 @@ class WidgetPlayback{
     const key=rows.map(r=>r.id+':'+(r.revision||0)).join();
     if(key===this.lastChat&&panel.childElementCount>0)return;
     this.lastChat=key;
-    const prev=new Map([...panel.children].map(x=>[x.dataset.id,x]));
     if(!rows.length){
       panel.innerHTML='<div class="empty-chat">'+icon('bubbles',78)+'</div>';return;
     }
-    const elements=rows.map(r=>{
-      const previous=prev.get(r.id);
-      if(previous&&previous.chatRevision===(r.revision||0))return previous;
+    const prev=new Map([...panel.children].map(x=>[x.dataset.id,x]));
+    const keep=new Set(rows.map(r=>String(r.id)));
+    for(const [id,node] of prev)if(!keep.has(id))node.remove();
+    let changed=false,cursor=panel.firstElementChild;
+    for(const r of rows){
+      const id=String(r.id),previous=prev.get(id);
+      if(previous&&previous.chatRevision===(r.revision||0)){
+        if(previous!==cursor)panel.insertBefore(previous,cursor);
+        else cursor=cursor.nextElementSibling;
+        continue;
+      }
+      changed=true;
       const item=document.createElement('div'),style=r.style??[...r.user].reduce((n,x)=>n+x.codePointAt(0),0)%6;
       item.className='chat-row clr'+style+(['gift','guard','sc'].includes(r.type)?' gift':'')+(prev.size&&!previous?' fresh':'');
       item.chatRevision=r.revision||0;
-      item.dataset.id=r.id;
+      item.dataset.id=id;
       item.innerHTML=chatAuthor(c,r,style);
       bindChatImages(item);
       const photo=item.querySelector('.dm-face > img');
@@ -655,10 +692,12 @@ class WidgetPlayback{
         photo.onerror=()=>{const frame=photo.parentElement;photo.remove();if(!frame?.childElementCount)frame?.remove()};
         if(photo.complete)(photo.naturalWidth?photo.onload:photo.onerror)();
       }
-      return item;
-    });
-    panel.replaceChildren(...elements);
-    while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)panel.firstChild.remove();
+      if(previous){previous.replaceWith(item);if(previous===cursor)cursor=item.nextElementSibling}
+      else panel.insertBefore(item,cursor);
+    }
+    if(changed){
+      while(panel.scrollHeight>panel.clientHeight+1&&panel.childElementCount>1)panel.firstChild.remove();
+    }
   }
   renderSongTitles(now){
     for(const [item,layer] of this.songTitles){
@@ -704,7 +743,7 @@ class WidgetPlayback{
     wall._layoutLyrics=snap=>this.positionLyrics(this.currentPos||0,snap);
     const key=this.wallLines.map(l=>l.at+'\t'+l.word+'\t'+l.sub).join('\n');
     if(key===this.lyricKey)return false;
-    this.lyricKey=key;this.lyricIdx=-2;
+    this.lyricKey=key;this.lyricIdx=-2;this.lyricStart=0;this.lyricEnd=Infinity;
     wall.classList.toggle('empty',!this.wallLines.length);
     if(!this.wallLines.length){track.replaceChildren();return true}
     track.innerHTML=this.wallLines.map((line,i)=>{
@@ -743,8 +782,8 @@ class WidgetPlayback{
     for(let i=start;i<=end;i++){
       const node=nodes[i];
       if(node.classList.contains('is-far'))node.classList.remove('is-far');
-      hs.set(i,node.offsetHeight||fs*1.25);
     }
+    for(let i=start;i<=end;i++)hs.set(i,nodes[i].offsetHeight||fs*1.25);
     const customGap=this.c.widgetStyles?.lyrics?.rowGap;
     const gap=Number.isFinite(customGap)&&customGap>=0?customGap*u:Math.max(10*u,fs*.46),activeH=hs.get(idx)*1.16;
     const anchorY=H<activeH*2.6?(H-activeH)/2:clamp(H*.34-activeH*.24,14*u,Math.max(14*u,H-activeH-14*u));
@@ -758,7 +797,9 @@ class WidgetPlayback{
       vTop.set(i,vTop.get(i+1)-gap-hs.get(i)*sc);
     }
     if(!animate)track.classList.add('no-anim');
-    for(let i=0;i<nodes.length;i++){
+    const prevStart=this.lyricStart??0,prevEnd=this.lyricEnd??nodes.length-1;
+    const lo=Math.min(start,prevStart),hi=Math.min(nodes.length-1,Math.max(end,prevEnd));
+    for(let i=lo;i<=hi;i++){
       const node=nodes[i],d=i-idx;
       if(i<start||i>end){
         node.classList.add('is-far');node.classList.remove('is-active','is-past');
@@ -777,6 +818,7 @@ class WidgetPlayback{
       node.style.opacity=String(op);
       node.style.filter=this.c.effects&&bl>0?`blur(${(bl*u).toFixed(2)}px)`:'none';
     }
+    this.lyricStart=start;this.lyricEnd=end;
     if(!animate){void track.offsetHeight;track.classList.remove('no-anim')}
   }
   positionMusic(force=false){
@@ -811,7 +853,7 @@ class WidgetPlayback{
     this.get('.paging').innerHTML=list.length===1?'':list.length>8?`<span>${idx+1} / ${list.length}</span>`:list.map((_,n)=>`<i class="${idx===n?'current':''}"></i>`).join('');
   }
   tick(){
-    if(!this.c)return;
+    if(!this.c||this.suspended||this.hidden)return;
     this.effects.idle(this.example&&(!this.state.bili||this.state.bili.mode==='idle'),this.examples);
     const now=this.now(),clock=this.clockDisplay;
     if(this.timerDisplay){
@@ -836,7 +878,8 @@ class WidgetPlayback{
       this.feed.tick(now);
       if(this.visible('gallery'))this.slide();
     }
-    if((this.c.music&&this.visible('music'))||(this.c.lyrics&&this.visible('lyrics')))this.positionMusic();
+    const activeTrack=this.track&&(this.track.source==='example'||isPlayingTrack(this.track,now));
+    if(activeTrack&&((this.c.music&&this.visible('music'))||(this.c.lyrics&&this.visible('lyrics'))))this.positionMusic();
   }
 }
 

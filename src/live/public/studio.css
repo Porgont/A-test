@@ -23,15 +23,15 @@
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:var(--base);color:var(--text);-webkit-font-smoothing:antialiased}
-.ambient{position:fixed;pointer-events:none;inset:0;z-index:-1;overflow:hidden;
+.ambient{position:fixed;pointer-events:none;inset:0;z-index:-1;contain:strict;overflow:hidden;
  background:
  radial-gradient(ellipse 45% 63% at -4% 16%,#adcbff 0%,transparent 88%),
  radial-gradient(ellipse 58% 68% at 103% -2%,#acdbff 0%,transparent 80%),
  radial-gradient(ellipse 40% 57% at 92% 89%,#d6d6ff 0%,transparent 87%),
  linear-gradient(137deg,#e3edff 4%,#f0f8ff 45%,#cee6ff 90%)}
-.ambient::before,.ambient:after{content:"";position:absolute;inset:-7%;filter:blur(46px)}
-.ambient:before{background:radial-gradient(ellipse 25% 32% at 25% 90%,#91ccff8f,transparent),linear-gradient(119deg,transparent 61%,#ffffffda 62%,#ffffff27 66%,transparent 69%)}
-.ambient:after{background:radial-gradient(ellipse 20% 23% at 98% 58%,#8fe8fb9c,transparent),radial-gradient(ellipse 25% 44% at 47% 31%,#bae8ff8f,transparent)}
+.ambient::before,.ambient:after{content:"";position:absolute;inset:0}
+.ambient:before{background:radial-gradient(ellipse 34% 44% at 25% 90%,#91ccff6b,transparent 75%),linear-gradient(119deg,transparent 56%,#ffffff8c 62%,#ffffff18 68%,transparent 74%)}
+.ambient:after{background:radial-gradient(ellipse 28% 34% at 98% 58%,#8fe8fb6e,transparent 75%),radial-gradient(ellipse 32% 52% at 47% 31%,#bae8ff66,transparent 75%)}
 [data-theme=dark] .ambient{background:radial-gradient(ellipse 60% 80% at 2% 4%,#204779,transparent),radial-gradient(ellipse 65% 90% at 100% 92%,#332e78,transparent),#0a132a}
 [data-theme=dark] .ambient:before,[data-theme=dark] .ambient:after{opacity:.08}
 input,button,select,textarea{font:inherit;color:inherit}
@@ -508,6 +508,16 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
 @keyframes pg-sync{to{translate:0 -2px;opacity:.65}}
 
 /* The overlay stays in CSS pixels independently of the output resolution. */
+.preview.glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--active)}
+.preview-pause-btn{margin-right:4px;padding:0 7px!important;min-height:30px!important}
+.preview-pause-btn[aria-pressed=true]{background:var(--blue-tint);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue-line)}
+.preview-paused-card{display:grid;width:100%;box-sizing:border-box;gap:12px;place-items:center;align-content:center;text-align:center;min-height:260px;padding:28px 20px;border-radius:var(--corner);background:var(--inset);border:1px dashed var(--stroke);color:var(--sub)}
+.preview-paused-card strong{font-size:17px;color:var(--text)}
+.preview-paused-card p{max-width:34em;font-size:13px;line-height:1.6}
+.preview.preview-paused .view-wrap{display:block}
+.preview.preview-paused #stage,.preview.preview-paused .demo-label,.preview.preview-paused .measure{display:none}
+#preview.transform-active .preview-actions>[data-act=togglePreview]{display:none}
+@media(max-width:640px){.preview-pause-btn span{display:none}}
 .arrange-btn{margin-right:12px;padding:0 7px!important;min-height:30px!important}
 .arrange-btn[aria-pressed=true]{background:var(--blue-tint);box-shadow:inset 0 0 0 1px var(--blue-line)}
 #stage [data-widget]{pointer-events:auto;cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none}

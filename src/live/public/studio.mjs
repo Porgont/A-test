@@ -135,7 +135,7 @@ if(browserMode){
   window.addEventListener('storage',event=>{if(event.key==='la-skin-v3')showEditorMode(editorMode())});
   window.addEventListener('pageshow',event=>{if(event.persisted)showEditorMode(editorMode())});
 }
-let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',connected=false;
+let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',previewPaused=localGet('hoshi-preview-paused','no')==='yes',connected=false;
 let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='images';
 const roomDrafts={public:null,relay:null};
 let alertKind='gift',trialRank=3;
@@ -279,9 +279,21 @@ function showGameMeasures(){
   const r=widgetRect(c,id,stage.g)||stage.g.game;
   html('#gameMeasures',`${icon('scan',17)}<span>${esc(layerName(c,id))}</span><strong class="mono">${r.w} × ${r.h}</strong><i></i><span class="coord">X <b>${r.x}</b></span><span class="coord">Y <b>${r.y}</b></span>${tool('copyRect','copy','复制透明画布位置和大小')}`);
 }
+function applyPreviewPause(){
+  const box=$('#previewPaused'),preview=$('#preview'),toggleBtn=$('.preview-pause-btn');
+  if(!box||!preview)return;
+  preview.classList.toggle('preview-paused',previewPaused);
+  box.hidden=!previewPaused;
+  stage?.suspend(previewPaused);
+  if(toggleBtn){
+    toggleBtn.setAttribute('aria-pressed',String(previewPaused));
+    toggleBtn.innerHTML=icon(previewPaused?'play':'pause',16)+'<span>'+(previewPaused?'恢复预览':'暂停预览')+'</span>';
+    toggleBtn.title=previewPaused?'恢复控制台预览':'暂停控制台预览以降低直播占用（不影响 OBS/直播姬输出）';
+  }
+}
 function paint(render=false){
   const g=geometry(c);
-  const changeScene=stage.c&&stage.c.currentScene!==c.currentScene;
+  const changeScene=!previewPaused&&stage.c&&stage.c.currentScene!==c.currentScene;
   $('#stage').style.aspectRatio=g.w+'/'+g.h;
   $('#stage').style.setProperty('--ratio',String(g.w/g.h));
   $('#stage').classList.toggle('checker',!demo);
@@ -472,8 +484,12 @@ function showConnection(){
   const el=$('#connectionState');if(!el)return;
   const names={online:'已连接',idle:'未连接',waiting:'等待消息',pending:bili.mode==='relay'?'等待扩展':'连接中',error:'连接失败',retry:'正在重试'};
   const method={socket:'实时',history:'近期记录',page:'独立浏览器',relay:'网页转发',open:'开放平台'};
+  const stateKey=bili.state+':'+bili.room;
   el.dataset.state=bili.state;
-  el.innerHTML=`<i></i>${names[bili.state]||'等待连接'} ${bili.room?'<span>房间 '+esc(bili.room)+'</span>':''}`;
+  if(el.dataset.key!==stateKey){
+    el.dataset.key=stateKey;
+    el.innerHTML=`<i></i>${names[bili.state]||'等待连接'} ${bili.room?'<span>房间 '+esc(bili.room)+'</span>':''}`;
+  }
   put('#connectionNote',bili.note);
   const counter=$('#reception'),source=method[bili.source]||method[bili.mode];
   counter.hidden=!source;
@@ -538,6 +554,7 @@ function showTrack(){
   renderProgress();
 }
 function renderProgress(){
+  if(document.hidden)return;
   designer?.updateCountdownButton();
   const editor=$('#partFields .gallery-editor');
   if(editor){
@@ -635,6 +652,7 @@ async function boot(){
     },showGameMeasures,spectrum.refresh,{dialog,report,getKind:()=>alertKind,getRank:()=>trialRank});
     voice.reader.receive(init.messages||[],true);
     stage.receive('snapshot',init);
+    applyPreviewPause();
     paint(true);
     if(language){
       const syncLanguage=()=>setConfig({language:language.current},{history:false,render:false});
@@ -1282,7 +1300,14 @@ async function buttonAction(b){
     case 'resetCountdown':case 'runCountdown':case 'upWidget':case 'downWidget':
     case 'arrange':case 'doneWidget':case 'pickWidget':case 'toggleWidget':
     case 'resetWidgets':case 'removeWidget':case 'raiseWidget':case 'lowerWidget':case 'resetWidget':
+      if(previewPaused&&(act==='arrange'||act==='pickWidget')){previewPaused=false;localSet('hoshi-preview-paused','no');applyPreviewPause()}
       return designer.action(act,b.dataset.item);
+    case 'togglePreview':
+      if(!previewPaused&&designer?.editing)designer.finish();
+      previewPaused=!previewPaused;
+      localSet('hoshi-preview-paused',previewPaused?'yes':'no');
+      applyPreviewPause();
+      return;
     case 'toggleTimer':case 'zeroTimer':
       return setConfig(changeTimer(c,controlOwner(b),stage.now(),act==='zeroTimer'),{label:'调整计时'});
     case 'reload':return location.reload();

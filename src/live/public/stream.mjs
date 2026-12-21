@@ -243,6 +243,7 @@ export class LiveEffects {
     if(roll){
       this.track??=document.createElement('div');this.track.className='roll-track';roll.prepend(this.track);
       const font=Math.min(g.u*c.rollSize,roll.clientHeight/1.34);
+      this.trackSpan=roll.clientWidth;
       const step=this.step=Math.ceil(font*1.38);
       const n=Math.min(c.rollDensity,Math.max(1,Math.floor(roll.clientHeight/step)));
       this.ready??=Array(n).fill(-Infinity);
@@ -268,7 +269,7 @@ export class LiveEffects {
     }
   }
   clearRoll(){
-    this.track?.replaceChildren();this.track=null;this.ready=null;this.demoAt=0;
+    this.track?.replaceChildren();this.track=null;this.ready=null;this.demoAt=0;this.trackSpan=0;
   }
   clearAlerts(){
     if(this.cards)for(const el of [...this.cards.children])dropCard(el);
@@ -353,7 +354,7 @@ export class LiveEffects {
     if(row.id)el.dataset.id=row.id;
     flyBody(el,row,c);
     track.append(el);
-    const width=el.offsetWidth,span=track.clientWidth,velocity=c.rollSpeed*g.u;
+    const width=el.offsetWidth,span=this.trackSpan||(this.trackSpan=track.clientWidth),velocity=c.rollSpeed*g.u;
     const now=performance.now(),lead=1000*span*ahead/velocity;
     const slot=reserveLane(this.ready,now-lead,width,velocity,Math.max(20*g.u,this.step*.86));
     if(!slot){el.remove();return}
@@ -458,7 +459,8 @@ export class CardFeed{
         items.push({id:'sample-'+i,sample:true,platePosition:slot,ts:now,...(event||{user,text,profile})});
       }
     }
-    const key=JSON.stringify(items.map(r=>[r.id,r.revision||0]));
+    let key='';
+    for(const r of items)key+=r.id+':'+(r.revision||0)+'|';
     if(this.key===key)return;
     this.key=key;
     const current=new Map([...this.list.children].map(node=>[node.dataset.id,node]));

@@ -58,14 +58,15 @@ export function spectrumControl(publish,notify){
       const disconnect=msg=>{if(current===feed){stop();notify(msg,true)}};
       for(const track of tracks)track.addEventListener('ended',()=>disconnect('声音共享已结束，频谱已断开。'),{once:true});
       let sending=false,failures=0;
+      const bands=new Array(64);
       const read=async()=>{
         if(sending||current!==feed)return;
         analyser.getByteFrequencyData(data);
-        const bands=Array.from({length:64},(_,i)=>{
+        for(let i=0;i<64;i++){
           let peak=0;
           for(let j=ends[i];j<Math.max(ends[i]+1,ends[i+1]);j++)peak=Math.max(peak,data[j]||0);
-          return peak;
-        });
+          bands[i]=peak;
+        }
         sending=true;
         try{await publish(id,bands);failures=0}
         catch(e){if(e.status===409||++failures>=3)disconnect(e.message||'频谱同步失败，已停止采集。')}

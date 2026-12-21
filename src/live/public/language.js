@@ -65,6 +65,7 @@
   const observer=new MutationObserver(records=>{
     let newSwitch=false;
     for(const r of records){
+      if(r.target?.closest?.('.live-stage'))continue;
       if(r.type==='childList'){
         for(const n of r.addedNodes){
           if(n.nodeType===1&&(n.matches('.lang-toggle')||n.querySelector('.lang-toggle')))newSwitch=true;

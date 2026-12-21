@@ -171,12 +171,12 @@ function reducedAsset(img,w,h){
 function pixelTarget(img){
   const r=img.getBoundingClientRect(),iw=img.naturalWidth,ih=img.naturalHeight;
   if(!r.width||!r.height||!iw||!ih)return;
-  const fit=getComputedStyle(img).objectFit;
+  const style=getComputedStyle(img),fit=style.objectFit;
   const scale=(fit==='contain'?Math.min:Math.max)(r.width/iw,r.height/ih)*(globalThis.devicePixelRatio||1);
   if(scale>=.95)return;
   const w=Math.max(1,Math.round(iw*scale)),h=Math.max(1,Math.round(ih*scale));
   if(w*h>8400000||Math.max(w,h)>8192)return;
-  return {w,h};
+  return {w,h,style};
 }
 const artRequests=new WeakMap();
 export function resetArtwork(img){
@@ -184,8 +184,7 @@ export function resetArtwork(img){
   if(prior){clearTimeout(prior.delay);prior.layer?.remove();artRequests.delete(img)}
   img.classList.remove('raster-ready');
 }
-function alignArtwork(img,layer){
-  const css=getComputedStyle(img);
+function alignArtwork(img,layer,css=getComputedStyle(img)){
   Object.assign(layer.style,{objectFit:css.objectFit,objectPosition:css.objectPosition,
     transform:img.style.transform,transformOrigin:img.style.transformOrigin});
 }
@@ -193,7 +192,7 @@ export function refineArtwork(img,delay=0){
   if(!img?.isConnected||!img.complete||!img.dataset.artwork||img.dataset.artwork.endsWith('.gif'))return;
   const size=pixelTarget(img),prior=artRequests.get(img);
   if(size&&prior?.w===size.w&&prior.h===size.h){
-    if(prior.layer)alignArtwork(img,prior.layer);
+    if(prior.layer)alignArtwork(img,prior.layer,size.style);
     return;
   }
   resetArtwork(img);

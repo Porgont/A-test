@@ -42,7 +42,7 @@ export function styleExtra(el,v,g,r,style={}){
   if(isClip(v.kind))prop('fit',v.fit);
   if(v.kind==='spectrum'){
     // Bound the backing store even for a full-screen 4K layer.
-    const canvas=el.querySelector('canvas'),scale=Math.min(1,2048/r.w,1536/r.h);
+    const canvas=el.querySelector('canvas'),scale=Math.min(1,1280/r.w,720/r.h);
     canvas.width=Math.max(1,Math.round(r.w*scale));canvas.height=Math.max(1,Math.round(r.h*scale));
   }
 }
@@ -64,9 +64,12 @@ function drawRanking(el,v,stage){
   const real=stage.state.ranking?.[v.metric]||[],chat=v.metric==='chat';
   const sample=!real.length&&stage.example&&['idle','demo'].includes(stage.state.bili?.mode);
   const en=stage.c?.language==='en';
-  if(en)el.querySelector('header b').textContent=chat?'Top chatters':'Top gifters';
   const rows=sample?(en?['Spring Letter','Mint Soda','Cloud Island','Blueberry','Rain']:['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨']).map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
   const top=rows.slice(0,v.limit);
+  const key=[chat?1:0,sample?1:0,en?1:0,v.bars?1:0,v.showFace?1:0,...top.map(r=>r.user+':'+r.value)].join('|');
+  if(el._rankKey===key)return;
+  el._rankKey=key;
+  if(en)el.querySelector('header b').textContent=chat?'Top chatters':'Top gifters';
   el.querySelector('header span').textContent=en?(sample?'Demo':'This session'):sample?'示例':'本场';
   el.querySelector('.rank-list').innerHTML=top.map(({user,value},i)=>`<div class="rank-item">
     ${v.bars?`<i style="width:${Math.round(100*value/Math.max(1,top[0].value))}%"></i>`:''}
@@ -179,9 +182,11 @@ class MotionLayer{
 }
 
 export function paintSpectrum(entry,bands,demo,stamp){
-  const {v,el}=entry,canvas=el.querySelector('canvas'),ctx=canvas.getContext('2d');
+  const {v,el}=entry;
+  const canvas=entry.canvas||(entry.canvas=el.querySelector('canvas'));
+  const ctx=entry.ctx||(entry.ctx=canvas.getContext('2d'));
   const w=canvas.width,h=canvas.height,n=v.bars,ring=v.shape==='ring',wave=v.shape==='wave';
-  if(!entry.level)entry.level=new Float32Array(n);
+  if(!entry.level||entry.level.length!==n)entry.level=new Float32Array(n);
   const level=entry.level;
   let peak=0;
   for(let i=0;i<n;i++){
@@ -190,11 +195,16 @@ export function paintSpectrum(entry,bands,demo,stamp){
     const a=Math.min(1,(bands?(bands[j]||0)/255:demo?mock:0)*v.gain/100);
     level[i]=Math.max(a,level[i]*.83);peak=Math.max(peak,level[i]);
   }
-  if(peak<.002&&entry.silent)return;
+  if(peak<.002&&entry.silent)return false;
   entry.silent=peak<.002;
   ctx.clearRect(0,0,w,h);
-  const color=ctx.createLinearGradient(0,0,w,ring?h:0);
-  color.addColorStop(0,v.tone);color.addColorStop(1,v.accent);
+  const gradKey=w+':'+h+':'+(ring?1:0)+':'+v.tone+':'+v.accent;
+  if(entry.gradKey!==gradKey){
+    const color=ctx.createLinearGradient(0,0,w,ring?h:0);
+    color.addColorStop(0,v.tone);color.addColorStop(1,v.accent);
+    entry.grad=color;entry.gradKey=gradKey;
+  }
+  const color=entry.grad;
   ctx.fillStyle=color;ctx.strokeStyle=color;ctx.lineCap='round';
   ctx.shadowColor=v.tone;ctx.shadowBlur=v.glow;
   const step=w/n,unit=Math.min(w,h),bar=Math.max(1,step*.57);
@@ -225,6 +235,7 @@ export function paintSpectrum(entry,bands,demo,stamp){
     }
     ctx.stroke();
   }
+  return !entry.silent;
 }
 
 export class ExtraPlayback{
@@ -251,12 +262,27 @@ export class ExtraPlayback{
     }
     for(const e of old.values())e.clip?.close();
     this.receive('snapshot');this.tick();
-    if(this.frameId)cancelAnimationFrame(this.frameId);
-    if(this.items.some(e=>['spectrum','gif'].includes(e.v.kind)))this.frame();
+    this.pause();this.wake();
+  }
+  needsFrame(){
+    if(this.stage.suspended||this.stage.hidden)return false;
+    const stamp=performance.now();
+    return this.items.some(e=>
+      (e.v.kind==='gif'&&e.v.playing)||
+      (e.v.kind==='spectrum'&&(this.stage.example||stamp<this.until||!e.silent))
+    );
+  }
+  wake(){
+    if(this.frameId||!this.needsFrame())return;
+    this.frameId=requestAnimationFrame(this.next);
+  }
+  pause(){
+    if(this.frameId){cancelAnimationFrame(this.frameId);this.frameId=0}
   }
   receive(type,value){
     if(type==='spectrum'){
-      this.bands=value?.length?value:null;this.until=performance.now()+900;return;
+      this.bands=value?.length?value:null;this.until=performance.now()+900;
+      this.wake();return;
     }
     for(const {v,el} of this.items){
       if(v.kind==='ranking'&&['snapshot','ranking','bili'].includes(type))drawRanking(el,v,this.stage);
@@ -264,7 +290,8 @@ export class ExtraPlayback{
     }
   }
   frame(){
-    this.frameId=requestAnimationFrame(this.next);
+    this.frameId=0;
+    if(this.stage.suspended||this.stage.hidden)return;
     const stamp=performance.now(),now=this.stage.now();
     const bands=stamp<this.until?this.bands:null,paint=!this.last||stamp-this.last>=32;
     for(const e of this.items){
@@ -272,6 +299,7 @@ export class ExtraPlayback{
       if(e.v.kind==='spectrum'&&paint)paintSpectrum(e,bands,this.stage.example,stamp);
     }
     if(paint)this.last=stamp;
+    if(this.needsFrame())this.frameId=requestAnimationFrame(this.next);
   }
   tick(){
     const now=this.stage.now();
@@ -282,7 +310,7 @@ export class ExtraPlayback{
     }
   }
   destroy(){
-    if(this.frameId)cancelAnimationFrame(this.frameId);
+    this.pause();
     for(const e of this.items)e.clip?.close();
     this.items=[];
   }

@@ -107,8 +107,8 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const a=stage.el.getBoundingClientRect(),b=host.getBoundingClientRect();
     return {x:a.left-b.left,y:a.top-b.top,k:a.width/stage.g.w,left:a.left,top:a.top};
   }
-  function read(el){
-    const {left,top,k}=surface(),r=el.getBoundingClientRect();
+  function read(el,s=surface()){
+    const {left,top,k}=s,r=el.getBoundingClientRect();
     if(el.style.rotate&&el.style.rotate!=='0deg'){
       // Rotation changes the screen bounding box, never the layout size.
       const w=el.offsetWidth,h=el.offsetHeight;
@@ -270,8 +270,8 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     }else card.scrollIntoView({block:'start',behavior:'instant'});
   }
   function bounds(includeHidden=false){
-    const c=get();
-    return Object.fromEntries(layerStack(c).filter(id=>(includeHidden||!isHidden(c,id))&&current(id)).map(id=>[id,read(current(id))]));
+    const c=get(),s=surface();
+    return Object.fromEntries(layerStack(c).filter(id=>(includeHidden||!isHidden(c,id))&&current(id)).map(id=>[id,read(current(id),s)]));
   }
   function noteOverlap(){
     const note=$('#partFields .overlap-note');
@@ -461,7 +461,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const add=r=>{xs.push(r.x,r.x+r.w,r.x+r.w/2);ys.push(r.y,r.y+r.h,r.y+r.h/2)};
     const batch=multi&&marked.has(id)&&edge==='move'?movingBoxes():null;
     if(layerKind(get(),id)!=='game'&&!batch?.game)add(get().showGame&&!isHidden(get(),'game')?g.game:g.space);
-    for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el&&!batch?.[other.dataset.widget]&&!isHidden(get(),other.dataset.widget))add(rotatedBox(read(other),poseAt(get(),other.dataset.widget).turn));
+    for(const other of stage.el.querySelectorAll('[data-widget]'))if(other!==el&&!batch?.[other.dataset.widget]&&!isHidden(get(),other.dataset.widget))add(rotatedBox(read(other,s),poseAt(get(),other.dataset.widget).turn));
     const copy=!!(e.altKey&&edge==='move'&&!transform.active);
     if(copy&&(id==='game'||batch?.game))return report(Error('每个布局只能放一个透明画布。'));
     drag={id,el,pose,edge,base,batch,px:e.clientX,py:e.clientY,pointer:e.pointerId,k:s.k,xs,ys,copy,ghosts:[]};
@@ -675,7 +675,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(!delta)return false;
     const r=read(el);save(selected,{...r,x:r.x+delta[0],y:r.y+delta[1]});return true;
   }
-  new ResizeObserver(()=>{if(!drag)refresh()}).observe(host);
+  new ResizeObserver(()=>{if(!drag&&(editing||selected))refresh()}).observe(host);
   return {refresh,finish,action,key,add,update,updateCountdownButton,mark,bounds,
     get transforming(){return !!transform.active},get marked(){return [...marked]},get editing(){return editing},get selected(){return selected}};
 }

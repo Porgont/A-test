@@ -309,7 +309,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .lyric-row{position:absolute;left:0;right:0;top:0;width:85%;box-sizing:border-box;
  font-size:calc(var(--lw-fs,38px) * .86);line-height:var(--ws-lh,1.26);font-weight:var(--ws-weight,700);letter-spacing:var(--ws-ls,-.01em);
  color:var(--lw-ink,#ffffff);text-shadow:var(--lw-shadow,none);-webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;word-break:break-word;overflow-wrap:anywhere;
- transform-origin:left center;will-change:transform,opacity,filter;transition:none}
+ transform-origin:left center;transition:none}
 .live-stage.animate .lyric-row{transition:transform 620ms cubic-bezier(.22,1,.36,1),opacity 480ms cubic-bezier(.22,1,.36,1),filter 520ms ease,color 360ms ease}
 .live-stage .lyric-wall[data-align=center] .lyric-row{margin-inline:auto;text-align:center;transform-origin:center center}
 .live-stage .lyric-wall[data-align=right] .lyric-row{margin-left:auto;text-align:right;transform-origin:right center}
