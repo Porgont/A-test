@@ -1552,6 +1552,7 @@ async function buttonAction(b){
       }
       modal.close();toast('已清空 CSS');return;
     }
+    case 'resetChatRowBg':editOwner(controlOwner(b),{chatRowBg:''});drawControls();return;
     case 'resetBadgeDot':editOwner(controlOwner(b),{badgeDotColor:''});drawControls();return;
     case 'resetBg':return setConfig({customBg:''});
     case 'previousImage':return moveImage(controlOwner(b),i,i-1);

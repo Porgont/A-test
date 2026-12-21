@@ -227,6 +227,17 @@ function chatSection(c){
     (c.showFaces?'<p class="note">没有头像或图片加载失败时，默认只显示文字。打开备用图标后可上传自己的图片。</p>':'')+
     toggle('showGift','列表显示礼物、上舰和关注',c)+
     select('chatOrder','消息排序',[['bottom','最新在底部'],['top','最新在顶部']],c.chatOrder)+
+    select('chatFaceShape','头像形状',[['circle','圆形'],['rounded','圆角方形'],['square','方形']],c.chatFaceShape)+
+    toggle('chatTagPill','胶囊形头衔与粉丝牌',c)+
+    line+
+    select('chatRowStyle','消息样式',[['flat','普通列表'],['bubble','独立气泡']],c.chatRowStyle)+
+    (c.chatRowStyle==='bubble'?`<div class="chat-bubble-fields">
+      <div class="parts-heading"><span>气泡底色</span><div class="extra-buttons"><input type="color" data-setting="chatRowBg" aria-label="气泡底色" value="${c.chatRowBg||(c.skin==='night'?'#1a2f56':'#ffffff')}"><button type="button" class="btn linklike" data-act="resetChatRowBg" ${c.chatRowBg?'':'disabled'}>默认</button></div></div>
+      ${range('chatRowAlpha','气泡不透明度',c,0,100,'%')}
+      ${range('chatRowRadius','气泡圆角',c,0,32,' px')}
+      ${range('chatRowGap','气泡间距',c,0,28,' px')}
+      <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="chatRowBorder" ${c.chatRowBorder?'checked':''}>气泡描边</label><label class="layer-check"><input type="checkbox" data-setting="chatRowShadow" ${c.chatRowShadow?'checked':''}>气泡阴影</label></div>
+    </div>`:'')+
     range('maxLines','最多显示',c,1,16,' 条')+
       select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
 }

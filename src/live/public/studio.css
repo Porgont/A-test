@@ -595,6 +595,7 @@ dialog::backdrop{background:#0b204655;backdrop-filter:blur(5px)}
 #partFields{min-width:0;flex:none;padding:12px;display:grid;gap:11px;border:1px solid var(--line);background:var(--card);border-radius:3px;font-size:13px}
 #partFields .note{font-size:12px}
 #partFields .chat-header-fields{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+#partFields .chat-bubble-fields{display:grid;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--corner);background:var(--inset)}
 #partFields .chat-header-fields>:is(.ws-pair,.note){grid-column:1/-1}
 #partFields :is(.chat-header-fields,.ws-pair) input[type=text]{min-width:0;width:100%}
 #partFields .toggle-line{font-size:13px}

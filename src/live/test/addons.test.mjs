@@ -323,3 +323,20 @@ test('custom CSS mode sanitizes unsafe rules, scopes output, follows parts and s
   const withVinyl=add(c,'vinyl');
   assert.match(layerInspector(withVinyl,'vinyl-1',start),/data-setting="pinCover"/);
 });
+
+test('chat bubble mode options sanitize bounds, copy per instance and render inspector controls',()=>{
+  const c=normalize({chatRowStyle:'bubble',chatRowBg:'#eef6ff',chatRowAlpha:120,chatRowRadius:99,chatRowGap:-5,chatRowBorder:false,chatRowShadow:false,chatFaceShape:'rounded',chatTagPill:true});
+  assert.equal(c.chatRowStyle,'bubble');assert.equal(c.chatRowBg,'#eef6ff');
+  assert.equal(c.chatRowAlpha,100);assert.equal(c.chatRowRadius,32);assert.equal(c.chatRowGap,0);
+  assert.equal(c.chatRowBorder,false);assert.equal(c.chatRowShadow,false);
+  assert.equal(c.chatFaceShape,'rounded');assert.equal(c.chatTagPill,true);
+  assert.equal(normalize({chatRowStyle:'invalid',chatFaceShape:'star',chatRowBg:'red'}).chatRowStyle,'flat');
+  assert.equal(normalize({chatFaceShape:'star'}).chatFaceShape,'circle');
+  assert.equal(normalize({chatRowBg:'red'}).chatRowBg,'');
+  const copy=copyComponent(c,'chat');
+  const next=applySettings(c,copy.patch);
+  assert.equal(next.layers[copy.id].options.chatRowStyle,'bubble');
+  assert.equal(next.layers[copy.id].options.chatFaceShape,'rounded');
+  const insp=layerInspector(c,'chat',start);
+  for(const token of ['data-setting="chatRowStyle"','data-setting="chatRowAlpha"','data-setting="chatRowRadius"','data-setting="chatRowGap"','data-setting="chatFaceShape"','data-setting="chatTagPill"'])assert.ok(insp.includes(token),'missing '+token);
+});

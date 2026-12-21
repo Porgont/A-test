@@ -178,6 +178,7 @@ export const defaults = {
   layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:21,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:false, showGift:true,maxLines:7, blocked:'', expire:0,
   chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,chatOrder:'bottom',chatMinMedal:0,
+  chatRowStyle:'flat',chatRowBg:'',chatRowAlpha:64,chatRowRadius:14,chatRowGap:8,chatRowBorder:true,chatRowShadow:true,chatFaceShape:'circle',chatTagPill:false,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
   cards:false,cardPlates:{...plateDefaults,items:[]},cardVolume:25,cardOptions:initialCardOptions,cardStyles:initialCards,cardGap:10,cardLimit:5,cardAnchor:'bl',fromAlerts:'',
@@ -223,7 +224,7 @@ export const maxLayers=48;
 // instances share the input stream, never a mutable block of display options.
 const instanceKeys={
   rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
-  chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','chatOrder','chatMinMedal','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
+  chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','chatOrder','chatMinMedal','chatRowStyle','chatRowBg','chatRowAlpha','chatRowRadius','chatRowGap','chatRowBorder','chatRowShadow','chatFaceShape','chatTagPill','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
   cards:['cardOptions','cardStyles','cardPlates','cardGap','cardLimit','cardAnchor','cardVolume','cardMinPrice','cardMinGift','giftVerb','guardVerb','followText','fromAlerts'],
   music:['lyric','album','albumStyle','albumPeriod','idleText','musicArtist','musicWave','musicProgress','musicHideIdle'],
   lyrics:['lyricsStyle','lyricsMode','lyricsHideIdle','lyricsFade','lyricsActiveScale','lyricsDimOpacity'],
@@ -313,7 +314,7 @@ const presetFields={
   game:['gameBorder','gameRadius'],
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  chat:['chatSize','chatHeader','chatBubble','chatStar'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
+  chat:['chatSize','chatHeader','chatBubble','chatStar','chatRowStyle','chatRowBg','chatRowAlpha','chatRowRadius','chatRowGap','chatRowBorder','chatRowShadow','chatFaceShape','chatTagPill'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
   cards:['cardStyles','cardGap','cardPlates']
 };
 presetFields.countdown=presetFields.songtitle=presetFields.text;
@@ -736,6 +737,7 @@ export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&l
 const nums = {
   cardLimit:[1,16],cardGap:[0,36],cardVolume:[0,100],cardMinPrice:[0,10000],cardMinGift:[1,10000],albumPeriod:[3,60],
   lyricsFade:[0,35],lyricsActiveScale:[100,145],lyricsDimOpacity:[10,90],chatMinMedal:[0,999],
+  chatRowAlpha:[0,100],chatRowRadius:[0,32],chatRowGap:[0,28],
   rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
   safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
@@ -743,7 +745,7 @@ const nums = {
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
-const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardAnchor:['tl','tr','bl','br'],chatOrder:['bottom','top'],lyricsMode:['both','main','sub'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
+const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardAnchor:['tl','tr','bl','br'],chatOrder:['bottom','top'],chatRowStyle:['flat','bubble'],chatFaceShape:['circle','rounded','square'],lyricsMode:['both','main','sub'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default','none'],
   canvas:canvases,gameRatio:ratios,fit:['cover','contain']};
 const legacyAlertKeys=['alerts','alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume',
@@ -1102,7 +1104,7 @@ function normalizeFields(c={},keys=null) {
     }else if(nums[k]){
       const scale=k==='offset'?10:k==='timerHeld'?1000:1;
       if(Number.isFinite(Number(v)))out[k]=clamp(Math.round(v*scale)/scale,...nums[k]);
-    }else if(k==='accent'||k==='badgeDotColor'){
+    }else if(k==='accent'||k==='badgeDotColor'||k==='chatRowBg'){
       if(typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))out[k]=v;
     }else if(k==='customBg'){
       if(typeof v==='string'&&mediaId.test(v))out[k]=v;

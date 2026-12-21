@@ -95,7 +95,23 @@ function chatHead(c){
 function chat(c,g){
   if((!g.hasSide&&!c.widgets?.chat)||!c.chat)return '';
   const unit=clamp(g.chat.w/(g.u*430),.76,1.12);
-  return `<section class="chat glass-stage" style="${box(g.chat)};--cu:${unit};--chat-font:${c.chatSize*unit*g.u}px">
+  const bubble=c.chatRowStyle==='bubble';
+  const cls=['chat','glass-stage',bubble?'has-row-bubbles':'',c.chatTagPill?'has-pill-tags':'',
+    c.chatFaceShape==='rounded'?'face-rounded':c.chatFaceShape==='square'?'face-square':''].filter(Boolean).join(' ');
+  const base=c.chatRowBg||(c.skin==='night'?'#1a2f56':'#ffffff');
+  const alpha=Number.isFinite(c.chatRowAlpha)?c.chatRowAlpha:64;
+  const vars=[
+    `--cu:${unit}`,
+    `--chat-font:${c.chatSize*unit*g.u}px`,
+    ...(bubble?[
+      `--row-bg:${stageColor(base,alpha)}`,
+      `--row-radius:${(Number.isFinite(c.chatRowRadius)?c.chatRowRadius:14)*unit*g.u}px`,
+      `--row-gap:${(Number.isFinite(c.chatRowGap)?c.chatRowGap:8)*unit*g.u}px`,
+      `--row-border:${c.chatRowBorder!==false?`1em solid ${c.skin==='night'?'rgba(200,224,255,.22)':'rgba(255,255,255,.88)'}`:'none'}`,
+      `--row-shadow:${c.chatRowShadow!==false?'0 4em 12em rgba(20,62,130,.10)':'none'}`
+    ]:[])
+  ].join(';');
+  return `<section class="${cls}" style="${box(g.chat)};${vars}">
     ${chatHead(c)}
     <div class="stream-messages"></div>
   </section>`;

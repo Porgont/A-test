@@ -118,6 +118,13 @@ body.obs .stage-host{position:fixed;inset:0}
 :is(.live-stage,.event-examples) .dm-tag em{font-style:normal;max-width:7em;overflow:hidden;text-overflow:ellipsis}
 :is(.live-stage,.event-examples) .dm-tag small{font-size:1em;font-weight:700;border-left:.07em solid rgba(var(--tag-rgb),.30);padding-left:.3em}
 .live-stage .gift>div{background:var(--gift-wash);padding-left:.25em}
+.live-stage .chat.has-row-bubbles .stream-messages{gap:var(--row-gap,8em);padding-top:calc(var(--cu) * 10em)}
+.live-stage .chat.has-row-bubbles .chat-row{padding:.42em .58em;border-radius:var(--row-radius,14em);background:var(--row-bg);border:var(--row-border);box-shadow:var(--row-shadow)}
+.live-stage .chat.has-row-bubbles .chat-row.gift{background:linear-gradient(120deg,var(--gift-wash),var(--row-bg));border-color:rgba(56,152,255,.45)}
+.live-stage .chat.has-row-bubbles .chat-row.gift>div{background:transparent;padding-left:0}
+.live-stage .chat.face-rounded .dm-face,.live-stage .chat.face-rounded .user-face.custom-icon{border-radius:30%}
+.live-stage .chat.face-square .dm-face,.live-stage .chat.face-square .user-face.custom-icon{border-radius:14%}
+.live-stage .chat.has-pill-tags .dm-tag{border-radius:99em;padding:0 .48em}
 .live-stage .clr0{--from:#2867c5;--from-night:#a5bfe7}.live-stage .clr1{--from:#c3527e;--from-night:#e6b6c9}.live-stage .clr2{--from:#0f877b;--from-night:#9acdc8}
 .live-stage .clr3{--from:#8154c0;--from-night:#cab7e5}.live-stage .clr4{--from:#ad6326;--from-night:#ddbda4}.live-stage .clr5{--from:#4d5dd3;--from-night:#b4bbed}
 .live-stage.night .chat-row b{color:var(--ws-sub,var(--from-night,#c9ddff))}
