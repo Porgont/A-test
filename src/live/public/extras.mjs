@@ -2,7 +2,29 @@ import {tomatoAt,clipMs,isClip,extraTypes} from './widgets.mjs';
 import {stageColor,esc,fmt,isPlayingTrack} from './core.mjs';
 import {icon,userFace} from './icons.mjs';
 
+const stickerIcons={
+  like:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3Zm3 10h6.6a2 2 0 0 0 1.95-1.56l1.2-5.4A2 2 0 0 0 17.8 10.6H14l.62-3.4a1.9 1.9 0 0 0-3.5-1.3L7 10v10h3Z" fill="currentColor"/></svg>',
+  coin:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M8.6 8.8h6.8M12 8.8v6.9M9.1 12.2h5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  fav:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.65 5.38 5.93.86-4.29 4.18 1.01 5.9L12 16.73l-5.3 2.79 1.01-5.9-4.29-4.18 5.93-.86L12 3.2Z" fill="currentColor"/></svg>',
+  follow:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2s-7.2-4.6-8.9-8.8C1.9 8.4 3.8 5 7.4 5c1.9 0 3.5 1 4.6 2.5C13.1 6 14.7 5 16.6 5c3.6 0 5.5 3.4 4.3 6.4-1.7 4.2-8.9 8.8-8.9 8.8Z" fill="currentColor"/><path d="M12 9.4v4.8M9.6 11.8h4.8" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  guard:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5 2.4 7.8l5.1 3.9L12 5.5l4.5 6.2 5.1-3.9-1.1 9.7H3.5Zm1.2 2.3h14.6" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  charge:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 5.2 13.1h5.6L9.7 21.5l9.1-11.2h-5.8l.5-7.8Z" fill="currentColor"/></svg>',
+  share:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5.2 20.6 11 14 16.8v-3.5c-4.7 0-7.8 1.2-10.1 4.4.8-4.7 3.7-8.1 10.1-8.9V5.2Z" fill="currentColor"/></svg>',
+  welcome:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 6.2L20.3 11l-6.2 2.1L12 19.3l-2.1-6.2L3.7 11l6.2-1.8L12 3Z" fill="currentColor"/></svg>'
+};
+const stickerLabels={
+  triple:['一键三连','Triple!'],follow:['+ 关注','Follow'],like:['点赞','Like'],coin:['投币','Coin'],
+  fav:['收藏','Fav'],charge:['充电','Boost'],guard:['上舰','Join'],share:['分享','Share'],welcome:['欢迎光临','Welcome']
+};
 export function extraMarkup(v){
+  if(v.kind==='board'){
+    return `<div class="board-stage">${v.file?`<img class="board-bg" alt="" draggable="false"><i class="board-scrim"></i>`:''}${v.showHeader!==false?`<header class="board-head">${v.showIcon!==false?icon('logbook',24):''}<b></b></header>`:''}<div class="board-body"></div></div>`;
+  }
+  if(v.kind==='sticker'){
+    const keys=v.preset==='triple'?['like','coin','fav']:[v.preset];
+    const icons=keys.map((k,i)=>`<i class="stk-ico" style="--i:${i}">${stickerIcons[k]||stickerIcons.welcome}</i>`).join('');
+    return `<div class="sticker-stage sticker-frame-${v.frame} sticker-motion-${v.motion}"><span class="sticker-icons">${icons}</span>${v.showText?'<b></b>':''}</div>`;
+  }
   if(v.kind==='border')return `<div class="frame-light frame-${v.style}"></div><i class="frame-hit top"></i><i class="frame-hit bottom"></i><i class="frame-hit left"></i><i class="frame-hit right"></i>`;
   if(v.kind==='spectrum')return '<canvas aria-hidden="true"></canvas>';
   if(v.kind==='vinyl')return `<div class="disc-plate"><div class="disc-label">${icon('note',42)}<img hidden alt=""></div></div>${v.arm?'<i class="disc-arm"></i>':''}`;
@@ -35,13 +57,28 @@ export function styleExtra(el,v,g,r,style={}){
     s.fontSize=unit+'px';
     prop('type',size+'em');prop('tracking',ls*unit+'px');
     if(rank){prop('row',row+'em');prop('gap',gap+'em')}
+  }else if(v.kind==='board'){
+    s.background=v.file?'transparent':stageColor(v.tone,v.opacity);
+    s.color=v.ink;
+    const unit=Math.min(r.w/380,r.h/220);
+    s.fontSize=Math.max(.5*u,unit)+'px';
+    prop('ink',v.ink);
+    prop('type',(style.fontSize||v.fontSize||22)+'em');
+  }else if(v.kind==='sticker'){
+    s.background=v.frame==='bare'?'transparent':stageColor(v.tone,v.opacity);
+    s.color=v.ink;
+    s.borderRadius=v.frame==='pill'?'999px':(v.radius*u)+'px';
+    const unit=Math.min(r.w/(v.showText?(v.preset==='triple'?260:180):(v.preset==='triple'?175:82)),r.h/72);
+    s.fontSize=unit+'px';
+    prop('glow',(v.glow||0)*u+'px');
+    prop('dur',(v.speed||4)+'s');
   }else s.opacity=String(v.opacity/100);
   if(v.kind==='vinyl')prop('label',v.labelSize+'%');
   if(v.kind==='border'){
     prop('line',Math.min(r.w/2,r.h/2,v.thickness*u)+'px');
     prop('diag',Math.ceil(Math.hypot(r.w,r.h))+'px');
   }
-  if(Number.isFinite(v.radius))s.borderRadius=v.radius*u+'px';
+  if(v.kind!=='sticker'&&Number.isFinite(v.radius))s.borderRadius=v.radius*u+'px';
   if(isClip(v.kind))prop('fit',v.fit);
   if(v.kind==='spectrum'){
     // Bound the backing store even for a full-screen 4K layer.
@@ -310,6 +347,29 @@ export class ExtraPlayback{
     for(const {v,el} of this.items){
       if(v.kind==='ranking'&&['snapshot','ranking','bili'].includes(type))drawRanking(el,v,this.stage);
       if(v.kind==='vinyl'&&['snapshot','music'].includes(type))drawDisc(el,v,this.stage,this.url);
+      if(v.kind==='sticker'){
+        const b=el.querySelector('b');
+        if(b){
+          const en=this.stage.c?.language==='en';
+          b.textContent=v.label?.trim()||stickerLabels[v.preset]?.[en?1:0]||'';
+        }
+      }
+      if(v.kind==='board'){
+        const en=this.stage.c?.language==='en';
+        const headB=el.querySelector('.board-head b');
+        if(headB)headB.textContent=v.heading?.trim()||(en?'Notice':'直播公告');
+        const body=el.querySelector('.board-body');
+        if(body){body.textContent=v.content||'';body.style.textAlign=v.align||'left'}
+        const bg=el.querySelector('.board-bg');
+        if(bg&&v.file){
+          const src=this.url('/media/'+v.file);
+          if(bg.getAttribute('src')!==src)bg.src=src;
+          bg.style.objectFit=v.fit||'cover';
+          bg.style.opacity=String((v.bgAlpha??100)/100);
+        }
+        const scrim=el.querySelector('.board-scrim');
+        if(scrim)scrim.style.background=v.scrim?stageColor(v.tone,v.scrim):'none';
+      }
     }
   }
   frame(){

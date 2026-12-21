@@ -22,6 +22,8 @@ export function layerInfo(c,id){
   if(v.kind==='vinyl')return v.always?'始终旋转':'跟随播放';
   if(v.kind==='pomodoro')return (v.started?'进行中':'待机')+' · '+v.focus+' / '+v.rest+' 分';
   if(v.kind==='border')return {flow:'流光',breathe:'呼吸灯',solid:'纯色',gradient:'渐变'}[v.style]+' · '+v.thickness+' px';
+  if(v.kind==='board')return '自定义公告'+(v.file?' · 自定义底图':'');
+  if(v.kind==='sticker')return {triple:'一键三连',follow:'关注',like:'点赞',coin:'投币',fav:'收藏',charge:'充电',guard:'上舰',share:'分享',welcome:'欢迎'}[v.preset]||'徽章';
   if(v.kind==='ranking')return (v.metric==='chat'?'弹幕榜':'礼物榜')+' · 前 '+v.limit+' 名';
   if(isClip(v.kind))return (v.playing?'播放':'暂停')+' · '+v.speed+'%'+(v.loop?' · 循环':'');
   if(v.kind==='text')return v.text.trim().replace(/\s+/g,' ')||'空白文字';
@@ -34,11 +36,11 @@ const sections=[
   ['图片与视频',['image','gif','video','gallery','game']],
   ['音乐',['music','songtitle','lyrics','spectrum','vinyl']],
   ['时间',['clock','timer','countdown','pomodoro']],
-  ['文字与装饰',['text','border','glass','title','nameTag','liveBadge']]
+  ['文字与装饰',['text','sticker','board','border','glass','title','nameTag','liveBadge']]
 ];
 const stars=new Set();
 try{for(const id of JSON.parse(localStorage.getItem('pugua.favoriteLayers')||'[]'))stars.add(id)}catch{}
-const newItems=new Set(['cards','ranking','chat']);
+const newItems=new Set(['sticker','board','cards','ranking']);
 const seenNew=new Set();
 try{for(const id of JSON.parse(localStorage.getItem('pugua.seenNew')||'[]'))seenNew.add(id)}catch{}
 export function markLayerSeen(id){
@@ -59,7 +61,9 @@ function libThumb(id){
     music:'<rect x="6" y="10" width="14" height="20" rx="4" fill="currentColor" opacity=".75"/><rect x="24" y="12" width="18" height="5" rx="2.5" fill="currentColor" opacity=".85"/><rect x="24" y="22" width="14" height="4" rx="2" fill="currentColor" opacity=".4"/>',
     pomodoro:'<circle cx="24" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><path d="M24 8a12 12 0 0 1 11 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
     clock:'<rect x="6" y="13" width="36" height="14" rx="5" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.5"/><circle cx="17" cy="20" r="2.2" fill="currentColor"/><circle cx="31" cy="20" r="2.2" fill="currentColor"/>',
-    gallery:'<rect x="6" y="8" width="36" height="20" rx="4" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="32" r="2" fill="currentColor"/><circle cx="25" cy="32" r="2" fill="currentColor" opacity=".4"/><circle cx="31" cy="32" r="2" fill="currentColor" opacity=".4"/>'
+    gallery:'<rect x="6" y="8" width="36" height="20" rx="4" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="32" r="2" fill="currentColor"/><circle cx="25" cy="32" r="2" fill="currentColor" opacity=".4"/><circle cx="31" cy="32" r="2" fill="currentColor" opacity=".4"/>',
+    sticker:'<rect x="4" y="12" width="40" height="16" rx="8" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="20" r="3" fill="currentColor"/><circle cx="24" cy="20" r="3" fill="currentColor" opacity=".65"/><circle cx="33" cy="20" r="3" fill="currentColor" opacity=".4"/>',
+    board:'<rect x="6" y="6" width="36" height="28" rx="4" fill="currentColor" opacity=".18" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="16" height="4" rx="2" fill="currentColor" opacity=".8"/><rect x="11" y="19" width="26" height="3" rx="1.5" fill="currentColor" opacity=".5"/><rect x="11" y="25" width="20" height="3" rx="1.5" fill="currentColor" opacity=".4"/>'
   };
   return `<svg class="lib-thumb-svg" viewBox="0 0 48 40" aria-hidden="true">${map[id]||'<rect x="8" y="10" width="32" height="20" rx="5" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.5"/>'}</svg>`;
 }
@@ -219,6 +223,23 @@ function extraInspector(v,id,c){
     text('emptyText','空榜提示文字',40,'等待本场第一条弹幕 / 礼物')+
     '<p class="note">按昵称统计连接后收到的新消息。醒目留言计入弹幕，礼物按件数累计。重新发起连接或重启服务后清零。</p>'+
     button('clearRanking',id,'清空本场两个榜单','undo');
+  if(v.kind==='sticker')return select('preset','徽章样式',{triple:'一键三连',follow:'+ 关注',like:'点赞',coin:'投币',fav:'收藏',charge:'充电',guard:'上舰',share:'分享',welcome:'欢迎光临'})+
+    select('frame','外观风格',{pill:'胶囊底板',card:'卡片底板',bare:'纯图标文字'})+
+    select('motion','微动效',{wave:'依次点亮',pulse:'轻呼吸',float:'轻摇摆',none:'无动画'})+
+    slider('speed','动效周期',v,1,12,' 秒')+
+    row(check('showText','显示文字',v))+
+    (v.showText?text('label','自定义文字',20,'留空使用默认文案'):'')+
+    '<p class="note">配色、圆角、不透明度与发光请在「文字与图层效果 → 图层」中调整。</p>';
+  if(v.kind==='board')return row(check('showHeader','显示顶部标题栏',v)+check('showIcon','显示左侧图标',v))+
+    (v.showHeader!==false?text('heading','公告标题',32,'直播公告'):'')+
+    `<label class="layer-wording">公告内容<textarea rows="4" data-layer-prop="content" maxlength="600" placeholder="输入直播公告，支持换行">${esc(v.content||'')}</textarea></label>`+
+    row(select('align','对齐方式',{left:'左对齐',center:'居中',right:'右对齐'}))+
+    slider('fontSize','正文字号',v,12,56,' px')+
+    `<div class="extra-buttons">${button('uploadBoardBg',id,v.file?'更换背景图':'上传背景图','upload')}${v.file?button('clearBoardBg',id,'清除背景','undo'):''}</div>`+
+    (v.file?select('fit','背景填充',{cover:'铺满裁剪',contain:'完整显示',fill:'拉伸填满'})+
+      slider('bgAlpha','背景图不透明度',v,0,100,'%')+
+      slider('scrim','文字蒙层',v,0,85,'%'):'')+
+    '<p class="note">上传的公告板背景图会随 JSON 备份与独立 HTML 一并保存。底色、圆角与投影在「文字与图层效果 → 图层」中调整。</p>';
   if(v.kind==='pomodoro'){
     const num=(key,label,lo,hi)=>`<label>${label}<input type="number" min="${lo}" max="${hi}" step="1" data-layer-prop="${key}" aria-label="${label}" value="${v[key]}"></label>`;
     return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}

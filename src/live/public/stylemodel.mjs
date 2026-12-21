@@ -7,7 +7,7 @@ import {usingPlates} from './plates.mjs';
 export const isCard=k=>k==='cards';
 export const isCaption=k=>captionKinds.includes(k);
 export const isPanel=k=>['ranking','pomodoro'].includes(k);
-export const isArt=k=>['border','spectrum','vinyl'].includes(k);
+export const isArt=k=>['border','spectrum','vinyl','sticker','board'].includes(k);
 const nativeRadius=k=>isPanel(k)||['video','gif','border'].includes(k);
 export const ordinaryPlate=k=>['clock','timer','music','title','chat','gallery','nameTag','liveBadge',...captionKinds,'lyrics'].includes(k);
 const clockColors={

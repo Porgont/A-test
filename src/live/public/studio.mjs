@@ -1078,7 +1078,7 @@ async function applyLyrics(value){
   else importedLyrics=value;
   modal.close();toast(target!==null?'歌词已更新':'歌词已暂存，手动计时时生效');
 }
-let pendingPlate,pendingChime;
+let pendingPlate,pendingChime,pendingBoardBg='';
 const plateTools={
   get:()=>c,edit:editOwner,save:file=>upload(file,api),
   choose:target=>{pendingPlate=target;selectFile('selectPlate')}
@@ -1113,10 +1113,14 @@ async function uploadFiles(id,files){
     if(existing)designer.update(existing,{...data,epoch:stage.now(),playing:true,offset:0});
     else designer.add(kind,{...data,epoch:stage.now()});
   }else if(id==='selectLayer'){
-    const existing=replaceLayer;replaceLayer='';
+    const existing=replaceLayer,boardTarget=pendingBoardBg;replaceLayer='';pendingBoardBg='';
     let aspect=1;
     const file=await upload(files[0],api,(w,h)=>{aspect=w/h});
-    if(existing)designer.update(existing,{file,aspect});
+    if(boardTarget){
+      if(c.layers[boardTarget]?.kind!=='board')throw Error('公告板已移除，请重新选择。');
+      designer.update(boardTarget,{file});
+      toast('已更新公告板背景');
+    }else if(existing)designer.update(existing,{file,aspect});
     else designer.add('image',{file,aspect});
   }else if(id==='selectScene'){
     setConfig({customBg:await upload(files[0],api)});
@@ -1377,6 +1381,12 @@ async function buttonAction(b){
       editOwner(id,{cardOptions:{...options,[alertKind]:{...options[alertKind],sound:'off',chimeFile:''}}});
       toast('已清除自定义提示音');return;
     }
+    case 'uploadBoardBg':
+      pendingBoardBg=b.dataset.item||controlOwner(b);replaceLayer='';
+      return selectFile('selectLayer');
+    case 'clearBoardBg':
+      designer.update(b.dataset.item||controlOwner(b),{file:''});
+      toast('已清除公告板背景');return;
     case 'addLayer':case 'replaceLayer':{
       const kind=act==='addLayer'?b.dataset.item:c.layers[b.dataset.item]?.kind;
       if(act==='addLayer')markLayerSeen(kind);

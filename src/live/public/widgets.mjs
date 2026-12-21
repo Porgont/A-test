@@ -7,7 +7,9 @@ export const extraTypes={
   ranking:{label:'互动排行榜',icon:'podium',hint:'按本场弹幕条数或礼物件数排名',limits:[160,96,.25,4],size:[436,430]},
   vinyl:{label:'旋转唱片',icon:'disc',hint:'跟随歌曲封面与播放状态',limits:[50,50,1,1],size:[356,356]},
   spectrum:{label:'音频频谱',icon:'voice',hint:'柱状、波形或环形，连接麦克风或共享声音',limits:[48,26,.1,50],size:[660,172]},
-  pomodoro:{label:'番茄钟',icon:'tomato',hint:'专注、短休和长休自动循环',limits:[110,80,.45,4],size:[414,238]}
+  pomodoro:{label:'番茄钟',icon:'tomato',hint:'专注、短休和长休自动循环',limits:[110,80,.45,4],size:[414,238]},
+  sticker:{label:'互动徽章',icon:'stars',hint:'一键三连、关注、点赞、投币、收藏等装饰标志',limits:[80,44,.25,8],size:[340,86]},
+  board:{label:'公告板',icon:'logbook',hint:'展示多行直播公告，支持自定义上传背景图',limits:[180,110,.25,5],size:[420,260]}
 };
 export const isClip=kind=>kind==='video'||kind==='gif';
 export const isPictureLayer=kind=>kind==='image'||isClip(kind);
@@ -20,7 +22,9 @@ export const extraLookFields={
   spectrum:['tone','accent','shape','bars','opacity','mirror','glow'],
   vinyl:['tone','accent','arm','labelSize','opacity','glow'],
   ranking:['tone','accent','ink','opacity','radius','bars','showFace','showHeader','showRank','showUnit','squareFace','podium'],
-  pomodoro:['tone','accent','restColor','ink','opacity','radius','showDaily','progress','showRound']
+  pomodoro:['tone','accent','restColor','ink','opacity','radius','showDaily','progress','showRound'],
+  sticker:['tone','accent','ink','opacity','radius','glow','frame','motion','speed','showText'],
+  board:['tone','accent','ink','opacity','radius','fit','bgAlpha','scrim','showHeader','showIcon','align','fontSize']
 };
 const bounded=(value,fallback,lo,hi)=>Number.isFinite(value)?Math.min(hi,Math.max(lo,value)):fallback;
 const shortText=(value,max)=>typeof value==='string'?[...value.replace(/[\x00-\x1F\x7F]+/g,' ')].slice(0,max).join(''):'';
@@ -57,6 +61,24 @@ export function cleanExtra(kind,v={},look=false){
     focus:num('focus',25,1,180),rest:num('rest',5,1,90),longRest:num('longRest',15,1,120),
     every:num('every',4,2,12),started:stamp('started'),elapsed:stamp('elapsed'),
     savedDay:stamp('savedDay'),earned:num('earned',0,0,86400000)};
+  if(kind==='sticker')return {kind,
+    preset:pick('preset',['triple','follow','like','coin','fav','charge','guard','share','welcome']),
+    frame:pick('frame',['pill','card','bare']),
+    tone:color('tone','#eff7ff'),accent:color('accent','#fb7299'),ink:color('ink','#17345e'),
+    opacity:num('opacity',92,0,100),radius:num('radius',46,0,160),glow:num('glow',0,0,56),
+    showText:bool('showText',true),label:shortText(v.label,20),
+    motion:pick('motion',['wave','pulse','float','none']),speed:num('speed',4,1,12)};
+  if(kind==='board')return {...card,
+    file:typeof v.file==='string'&&/^[a-f0-9]{32}\.(?:png|jpg|gif|webp)$/.test(v.file)?v.file:'',
+    fit:pick('fit',['cover','contain','fill']),
+    bgAlpha:num('bgAlpha',100,0,100),
+    scrim:num('scrim',20,0,85),
+    showHeader:bool('showHeader',true),
+    showIcon:bool('showIcon',true),
+    heading:shortText(v.heading,32),
+    content:typeof v.content==='string'?v.content.replace(/[\x00-\x08\x0B-\x1F\x7F]/g,'').slice(0,600):'欢迎来到直播间！\n· 记得一键三连和关注哦\n· 点歌请在弹幕发送歌名',
+    align:pick('align',['left','center','right']),
+    fontSize:num('fontSize',22,12,56)};
 }
 
 // Derive time from the shared server clock so a throttled tab never drops

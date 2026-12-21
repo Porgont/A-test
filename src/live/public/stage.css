@@ -227,7 +227,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .art-raster{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto}
 /* Free layers. Absolute positioning does not change automatic game geometry. */
 .live-stage .user-layer{display:flex;align-items:center;overflow:hidden;isolation:isolate}
-.live-stage .user-layer.layer-glass{isolation:auto;border-radius:calc(15 * var(--u));box-shadow:var(--panel-shadow)}
+.live-stage .user-layer.layer-glass{isolation:auto;border-radius:0;box-shadow:var(--panel-shadow)}
 .live-stage .layer-songtitle.track-idle{opacity:0}
 .live-stage .layer-songtitle>span{display:block;flex:1;min-width:0;white-space:nowrap;paint-order:stroke fill}
 .live-stage .layer-songtitle .song-line{display:inline-block;vertical-align:middle;text-align:left;font:inherit;
@@ -478,3 +478,25 @@ body.obs .stage-host{position:fixed;inset:0}
 }
 
 .live-stage :is(.layer-ranking,.layer-pomodoro){-webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;box-shadow:var(--panel-shadow)}
+.live-stage .layer-sticker{justify-content:center;overflow:visible;filter:drop-shadow(0 0 var(--ex-glow,0px) var(--ex-accent))}
+.live-stage .layer-sticker:not(.ws-surface){box-shadow:var(--panel-shadow)}
+.live-stage .sticker-stage{display:flex;align-items:center;justify-content:center;gap:12em;width:100%;height:100%;padding:0 20em;box-sizing:border-box;white-space:nowrap}
+.live-stage .sticker-icons{display:inline-flex;align-items:center;gap:8em;color:var(--ex-accent,#fb7299)}
+.live-stage .stk-ico{display:grid;place-items:center;width:36em;height:36em;flex:none;transform-origin:center}
+.live-stage .stk-ico svg{width:100%;height:100%;display:block}
+.live-stage .sticker-stage b{font-size:26em;font-weight:750;letter-spacing:.03em;color:var(--ex-ink,#17345e);line-height:1}
+.live-stage .sticker-frame-bare{padding:0}
+.live-stage.animate .sticker-motion-pulse{animation:sticker-pulse var(--ex-dur,4s) ease-in-out infinite}
+.live-stage.animate .sticker-motion-float{animation:sticker-float var(--ex-dur,4s) ease-in-out infinite}
+.live-stage.animate .sticker-motion-wave .stk-ico{animation:sticker-wave var(--ex-dur,4s) ease-in-out infinite;animation-delay:calc(var(--i,0) * .28s)}
+@keyframes sticker-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes sticker-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6em)}}
+@keyframes sticker-wave{0%,62%,100%{transform:scale(1);opacity:.82}24%{transform:scale(1.22);opacity:1}}
+.live-stage .layer-board{box-shadow:var(--panel-shadow);overflow:hidden}
+.live-stage .board-stage{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:20em 24em;box-sizing:border-box;isolation:isolate;overflow:hidden}
+.live-stage .board-bg{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.live-stage .board-scrim{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.live-stage .board-head{display:flex;align-items:center;gap:10em;color:var(--ex-accent,#2565ea);padding-bottom:12em;margin-bottom:10em;border-bottom:1.5em solid rgba(255,255,255,.35);flex:none}
+.live-stage .board-head .ico{width:26em;height:26em;flex:none}
+.live-stage .board-head b{font-size:24em;font-weight:750;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-stage .board-body{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:var(--ex-type,22em);color:var(--ex-ink,#17345e);font-weight:var(--ws-weight,500)}

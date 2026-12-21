@@ -340,3 +340,17 @@ test('chat bubble mode options sanitize bounds, copy per instance and render ins
   const insp=layerInspector(c,'chat',start);
   for(const token of ['data-setting="chatRowStyle"','data-setting="chatRowAlpha"','data-setting="chatRowRadius"','data-setting="chatRowGap"','data-setting="chatFaceShape"','data-setting="chatTagPill"'])assert.ok(insp.includes(token),'missing '+token);
 });
+
+test('sticker badges, notice boards and glass square corners validate cleanly',()=>{
+  const s=cleanExtra('sticker',{preset:'triple',frame:'pill',motion:'wave',speed:99,label:'别忘三连',accent:'#fb7299'});
+  assert.equal(s.preset,'triple');assert.equal(s.speed,12);assert.equal(s.label,'别忘三连');
+  const b=cleanExtra('board',{file:id+'.png',fit:'contain',bgAlpha:150,scrim:95,heading:'公告',content:'第一行\n第二行',fontSize:99});
+  assert.equal(b.file,id+'.png');assert.equal(b.fit,'contain');assert.equal(b.bgAlpha,100);assert.equal(b.scrim,85);assert.equal(b.fontSize,56);
+  const bad=cleanExtra('board',{file:'../secret.png',fit:'zoom'});
+  assert.equal(bad.file,'');assert.equal(bad.fit,'cover');
+  let c=add(normalize(),'sticker',{preset:'follow'});
+  c=add(c,'board',{file:id+'.png',heading:'今日安排'});
+  assert.ok(mediaRefs(c).includes(id+'.png'));
+  assert.match(layerInspector(c,'sticker-1',start),/data-layer-prop="preset"/);
+  assert.match(layerInspector(c,'board-1',start),/data-act="uploadBoardBg"/);
+});
