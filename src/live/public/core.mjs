@@ -54,7 +54,7 @@ export const cardBodyBold=(style,type)=>style.bold??(type==='guard');
 const frostedCard={
   ...letterFlags,bold:null,
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
-  alpha:94,radius:21,border:2,blur:-1,shadow:15,washed:true,ornament:true,
+  alpha:94,radius:15,border:2,blur:-1,shadow:15,washed:true,ornament:true,
   font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
   picture:'auto',fallbackIcon:false,iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
   showSeconds:true,showProgress:true,progressSize:4
@@ -95,7 +95,7 @@ export function cleanCard(input){
 }
 const initialCards=Object.fromEntries(Object.keys(cardNames).map(type=>[type,{...frostedCard}]));
 export const defaultLyricsStyle={
-  bgColor:'#0c1b36',bgOpacity:0,radius:18,color:'#ffffff',activeColor:'#ffffff',
+  bgColor:'#0c1b36',bgOpacity:0,radius:15,color:'#ffffff',activeColor:'#ffffff',
   fontSize:38,align:'left',shadow:12
 };
 const lyricsNums={bgOpacity:[0,100],radius:[0,48],fontSize:[18,72],shadow:[0,36]};
@@ -120,8 +120,8 @@ export const defaultWidgetStyle={
 };
 export const widgetLooks={
   auto:{},
-  frost:{fill:'#f5fbff',alpha:88,radius:14,border:2,borderColor:'#ffffff',shadow:16,shadowColor:'#0e326e',color:'#183660',subColor:'#326be4',outline:0,textShadow:0},
-  midnight:{fill:'#0a1732',alpha:82,radius:14,border:1,borderColor:'#5683be',shadow:22,shadowColor:'#040c22',color:'#f4f9ff',subColor:'#98c3ff',outline:0,textShadow:0},
+  frost:{fill:'#f5fbff',alpha:88,radius:15,border:2,borderColor:'#ffffff',shadow:16,shadowColor:'#0e326e',color:'#183660',subColor:'#326be4',outline:0,textShadow:0},
+  midnight:{fill:'#0a1732',alpha:82,radius:15,border:1,borderColor:'#5683be',shadow:22,shadowColor:'#040c22',color:'#f4f9ff',subColor:'#98c3ff',outline:0,textShadow:0},
   clean:{fill:'#ffffff',alpha:96,radius:8,border:1,borderColor:'#cddbed',shadow:8,shadowColor:'#0d254a',color:'#142a4f',subColor:'#46648c',outline:0,textShadow:0},
   bare:{fill:'',alpha:0,radius:0,border:0,borderColor:'',shadow:0,color:'#ffffff',subColor:'#dcebff',outline:2,outlineColor:'#0b1930',textShadow:6,textShadowColor:'#06142a'}
 };
@@ -175,7 +175,7 @@ const defaultDigits={gradient:false,end:'#6dd9ff',angle:115,glow:'#328cff',power
 export const defaults = {
   language:'zh',scene:'game', title:'夏日列车 · 沿着海岸线出发', titleIcon:true, chatTitle:'来聊聊天吧', awayTitle:'去倒杯水，马上回来', endTitle:'今天也谢谢你来',
   streamer:'Conium Acid', nameDecor:true, canvas:'16:9', height:1080, customW:1920,customH:1080, gameRatio:'16:9', gameW:16,gameH:9,gameBorder:true,gameRadius:0,
-  layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:20,decor:true, clock:true, nameTag:true,
+  layout:'right',sideSize:22, padding:20, skin:'ice',accent:'',glass:86,blur:21,decor:true, clock:true, nameTag:true,
   chat:true,chatSize:27, showUser:true, showFaces:true, showTitles:true, showMedals:true, showIcons:false, showGift:true,maxLines:7, blocked:'', expire:0,
   chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,chatOrder:'bottom',chatMinMedal:0,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
@@ -385,7 +385,7 @@ function cleanLayer(id,v){
     return {kind,file:v.file,lock:bool('lock',true),opacity:imageOpacity(v.opacity),
       aspect:Number.isFinite(v.aspect)&&v.aspect>0?clamp(v.aspect,1/48000000,48000000):1};
   }
-  if(kind==='glass')return {kind,color:color('color','#e4f1ff'),opacity:num('opacity',36,0,100),blur:num('blur',24,0,80)};
+  if(kind==='glass')return {kind,color:color('color','#e4f1ff'),opacity:num('opacity',36,0,100),blur:num('blur',21,0,80)};
   const style={kind,color:color('color','#ffffff'),fontSize:num('fontSize',kind==='countdown'?84:kind==='songtitle'?48:56,8,360),
     stroke:num('stroke',1,0,16),strokeColor:color('strokeColor','#183660'),
     shadow:num('shadow',8,0,48),shadowColor:color('shadowColor','#103372'),
@@ -553,8 +553,8 @@ export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];
   if(Number.isFinite(effect?.blur))return effect.blur;
   const kind=layerKind(c,id);
-  if(kind==='cards')return 11;
-  if(kind==='nameTag')return 8;
+  if(kind==='cards')return 21;
+  if(kind==='nameTag')return 21;
   if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
   if(['music','chat'].includes(kind)||titleOverPicture(c,id))return c.blur;
   return 0;

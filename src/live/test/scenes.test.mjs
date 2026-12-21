@@ -32,7 +32,7 @@ test('fresh projects match three independent 1080p layouts, without media or act
   assert.equal(singing.layers['ranking-1'].metric,'gift');
   assert.equal(singing.layers['ranking-1'].limit,7);
   assert.equal(singing.layers['ranking-1'].radius,15);
-  assert.equal(widgetBlur(singing,'ranking-1'),20);
+  assert.equal(widgetBlur(singing,'ranking-1'),21);
   assert.equal(singing.widgetStyles.clock.alpha,0);
   assert.equal(widgetBlur(singing,'clock'),0);
   check(singing,'cards',[20,105,427,435]);
@@ -49,7 +49,7 @@ test('fresh projects match three independent 1080p layouts, without media or act
     assert.ok(c.cards&&!c.chat&&!c.showGame&&!c.gallery);
     assert.deepEqual([c.cardOptions.message.on,c.cardOptions.message.seconds,c.cardLimit,c.cardAnchor,c.cardStyles.message.radius],[true,0,6,'tl',15]);
     assert.equal(c.widgetStyles.clock.fontSize,55);
-    for(const id of ['cards','music','lyrics'])assert.equal(widgetBlur(c,id),20);
+    for(const id of ['cards','music','lyrics'])assert.equal(widgetBlur(c,id),21);
   }
   for(const c of [game,singing,talking]){
     assert.deepEqual([...mediaRefs(c)],[]);

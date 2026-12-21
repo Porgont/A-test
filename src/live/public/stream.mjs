@@ -1,5 +1,5 @@
 import {stageColor,cardBodyBold,textLines,esc,clamp,chatProfile,chatEmotes,cardNames,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
-import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow} from './shadows.mjs';
+import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow,shadowSamples} from './shadows.mjs';
 import {plateAt,plateSource,plateGeometry,platePosition,plateSize,giftCombo,comboWindow} from './plates.mjs';
 import {icon} from './icons.mjs';
 
@@ -122,7 +122,7 @@ export function styleEventCard(el,c){
   const tint=stageColor(p.tint,16,p.fill);
   const wash=stageColor(tint,s.alpha);
   const effect=c.widgetFX?.cards;
-  const sharedBlur=c.cardUnit!==undefined&&c.stageUnit===undefined?(effect?.blur??11):widgetBlur(c,'cards');
+  const sharedBlur=c.cardUnit!==undefined&&c.stageUnit===undefined?(effect?.blur??21):widgetBlur(c,'cards');
   const blur=s.blur>=0?s.blur:sharedBlur;
   el.querySelector('[data-shadow-filter]')?.remove();
   el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':'none';
@@ -152,7 +152,8 @@ export function styleEventCard(el,c){
   // The layer shadow uses canvas pixels like other panels. Only typography
   // follows the card's local scale. Standalone style previews have no stage.
   const drop=s.dropShadow||effect?.dropShadow,unit=c.stageUnit||c.cardUnit||1;
-  if(drop)el.style.boxShadow=projectionCSS(drop,unit);
+  el.style.boxShadow=drop?projectionCSS(drop,unit):
+    s.shadow?projectionCSS(shadowSamples.soft,unit):'none';
   const toggle=(selector,on)=>{const node=el.querySelector(selector);if(node)node.hidden=!on};
   const portraitOnly=type==='message'&&s.picture==='auto'&&!s.fallbackIcon;
   toggle('.ev-icon',s.picture!=='off'&&(!portraitOnly||!!el.querySelector('.ev-icon img')));

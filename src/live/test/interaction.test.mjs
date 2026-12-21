@@ -78,7 +78,7 @@ test('component filters honor inheritance, explicit zeroes, removal and scene is
   assert.equal(applySettings(c,{layers:{}}).widgetFX['text-2'],undefined);
   const chat=applySettings(normalize(),{scene:'chat',widgetFX:{music:{blur:0}}});
   const game=applySettings(chat,{scene:'game'});
-  assert.equal(widgetBlur(game,'music'),20);assert.equal(widgetBlur(applySettings(game,{scene:'chat'}),'music'),0);
+  assert.equal(widgetBlur(game,'music'),21);assert.equal(widgetBlur(applySettings(game,{scene:'chat'}),'music'),0);
   assert.deepEqual(normalize(c),c);
 });
 test('five independently editable card styles retain tier colors and reject malformed CSS',()=>{

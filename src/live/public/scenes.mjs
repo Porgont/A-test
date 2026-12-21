@@ -14,7 +14,7 @@ const cardOptions=messageOn=>Object.fromEntries(Object.keys(cardNames).map(type=
   sound:'off'
 }]));
 function frosted(blur,...ids){
-  // The name tag has its own built-in 8 px blur.
+  // The name tag shares the scene's 21 px backdrop blur by default.
   const effects={nameTag:projected()};
   for(const id of ids)effects[id]=id==='cards'?{blur}:projected({blur});
   return effects;
@@ -23,7 +23,7 @@ const portrait={
   showGame:false,gallery:false,galleryItems:[],chat:false,
   cards:true,cardOptions:cardOptions(true),cardStyles:{...projectedCards(),message:projected({radius:15})},cardLimit:6,cardAnchor:'tl',
   lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:15,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
-  widgetStyles:{lyrics:{lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
+  widgetStyles:{lyrics:{lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:15,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
 };
 const portraitBoxes={gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
   clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
@@ -44,13 +44,13 @@ const layouts={
     layers:{'ranking-1':{kind:'ranking',tone:'#eff7ff',ink:'#17345e',accent:'#2565ea',opacity:90,radius:15,metric:'gift',limit:7,bars:true,showFace:true}},
     layerOrder:['cards','ranking-1',...portraitOrder],
     widgets:boxes({...portraitBoxes,lyrics:[1411,343,498,641,20],music:[1411,225,498,98,19],cards:[20,105,427,435,24],'ranking-1':[22,571,425,459,23]}),
-    widgetFX:frosted(20,'lyrics','music','cards','ranking-1')
+    widgetFX:frosted(21,'lyrics','music','cards','ranking-1')
   },
   chat:{
     ...portrait,
     layerOrder:['cards',...portraitOrder],
     widgets:boxes({...portraitBoxes,lyrics:[1411,345,498,641,20],music:[20,244,427,81,19],cards:[20,341,427,505,23]}),
-    widgetFX:frosted(20,'lyrics','music','cards')
+    widgetFX:frosted(21,'lyrics','music','cards')
   }
 };
 export function sceneTemplate(id){

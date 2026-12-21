@@ -33,7 +33,7 @@ export function cleanExtra(kind,v={},look=false){
   const tone=color('tone','#397cff'),accent=color('accent','#79e2ff');
   const radius=num('radius',0,0,160),glow=num('glow',8,0,56),opacity=num('opacity',100,0,100);
   const card={kind,tone:color('tone','#eff7ff'),ink:color('ink','#17345e'),accent:color('accent','#2565ea'),
-    opacity:num('opacity',90,0,100),radius:num('radius',16,0,80)};
+    opacity:num('opacity',90,0,100),radius:num('radius',15,0,80)};
   if(isClip(kind)){
     if(!look&&(typeof v.file!=='string'||!(kind==='gif'?/^[a-f0-9]{32}\.gif$/:videoId).test(v.file)))return;
     return {kind,file:v.file,aspect:bounded(v.aspect,1,1/48000000,48000000),lock:bool('lock',true),

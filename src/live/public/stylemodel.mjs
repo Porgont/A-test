@@ -100,7 +100,7 @@ const cardDetails=['picture','fallbackIcon','pictureSide','square','showName','s
 // Panel presets never recolor the text, remove its outline, or touch its shadow.
 export function panelPreset(ctx,id){
   const {s,v,k,fx,card,ly,base}=ctx;
-  const reset=id==='auto',p=widgetLooks[id],blur={frost:20,midnight:18,clean:0,bare:0}[id];
+  const reset=id==='auto',p=widgetLooks[id],blur={frost:21,midnight:21,clean:0,bare:0}[id];
   if(card){
     const preset=reset?cardLooks.frost:cardLooks[id];
     copyCardFields(ctx,preset,cardSurface);
