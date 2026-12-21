@@ -655,7 +655,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       return true;
     }
     if(transform.active){
-      const rack=e.target.closest('.transform-bar');
+      const rack=e.target.closest('.transform-bar,.transform-actions');
       if(e.key==='Escape'){transform.done();return true}
       if(e.key==='Enter'&&!(rack&&e.target.closest('button'))){
         if(rack)e.target.blur();

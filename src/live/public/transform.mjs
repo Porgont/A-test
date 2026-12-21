@@ -3,6 +3,12 @@ import {anchorOf,pivotBox,poseAt,transformPatch,wrapAngle} from './precision.mjs
 import {icon} from './icons.mjs';
 
 const anchors=['左上','上中','右上','左中','中心','右中','左下','下中','右下'];
+export function transformActions(){
+  return `<span class="transform-actions" role="group" aria-label="完成或取消自由变换">
+    <button class="btn secondary" type="button" data-shape-op="cancel" title="取消变换 (Esc)">${icon('close',15)}<span>取消</span></button>
+    <button class="btn primary" type="button" data-shape-op="apply" title="应用变换 (Enter)">${icon('check',15)}<span>完成</span></button>
+  </span>`;
+}
 export function transformBar(){
   const field=(key,label,min,max,unit,step=1)=>`<label><span>${label}</span>
     <input type="number" data-shape="${key}" aria-label="${label}" step="${step}" min="${min}" max="${max}"><small>${unit}</small></label>`;
@@ -12,14 +18,13 @@ export function transformBar(){
       ${field('x','X',0,16384,'px')}${field('y','Y',0,16384,'px')}
       ${field('size','缩放',1,50000,'%',.1)}${field('turn','角度',-180,180,'°',.1)}
     </div>
-    <div class="shape-buttons"><button type="button" aria-label="恢复变换前" title="恢复变换前" data-shape-op="reset">${icon('undo',17)}</button>
-      <button type="button" aria-label="取消变换 (Esc)" title="取消变换 (Esc)" data-shape-op="cancel">${icon('close',18)}</button>
-      <button class="btn primary" type="button" aria-label="应用变换 (Enter)" title="应用变换 (Enter)" data-shape-op="apply">${icon('check',18)}</button></div>
+    <div class="shape-buttons"><button type="button" aria-label="恢复变换前" title="恢复变换前" data-shape-op="reset">${icon('undo',17)}</button></div>
   </div>`;
 }
 export function transformPanel(stage,get,commit,display,repaint,report){
   const rack=document.querySelector('.transform-bar'),fields=[...rack.querySelectorAll('[data-shape]')];
   const preview=document.getElementById('preview');
+  const actions=preview.querySelector('.transform-actions');
   let draft,baseline;
   const panel=document.getElementById('controls');
   const percent=()=>Math.round(1000*draft.box.w/draft.initial.w)/10;
@@ -82,12 +87,14 @@ export function transformPanel(stage,get,commit,display,repaint,report){
   rack.oninput=e=>{if(!e.isComposing)edit(e.target,false)};
   rack.onchange=e=>edit(e.target,true);
   rack.addEventListener('focusout',e=>{baseline=null;if(e.target.matches('input'))values()});
-  rack.onclick=e=>{
+  const onOp=e=>{
     const b=e.target.closest('button');if(!b||!draft)return;
     if(b.dataset.origin!==undefined)change(draft.box,{...draft.pose,pivot:Number(b.dataset.origin)});
     else if(b.dataset.shapeOp==='reset')change(draft.initial,poseAt(draft.source,draft.id));
-    else try{done(b.dataset.shapeOp==='apply')}catch(err){report(err)}
+    else if(b.dataset.shapeOp==='apply'||b.dataset.shapeOp==='cancel')try{done(b.dataset.shapeOp==='apply')}catch(err){report(err)}
   };
+  rack.onclick=onOp;
+  if(actions)actions.onclick=onOp;
   function move(dx,dy){
     const {box}=draft;
     change({...box,x:clamp(box.x+dx,0,stage.g.w-box.w),y:clamp(box.y+dy,0,stage.g.h-box.h)});

@@ -189,6 +189,7 @@ globalThis.caEnglish={
   "恢复变换前": "Reset transform",
   "取消变换 (Esc)": "Cancel transform (Esc)",
   "应用变换 (Enter)": "Apply transform (Enter)",
+  "完成或取消自由变换": "Apply or cancel free transform",
   "拖动旋转，按住 Shift 每次旋转 15°": "Drag to rotate. Hold Shift for 15° intervals.",
   "请先显示并解锁图层。": "Show and unlock the layer first.",
   "请先选中一个可移动的图层。": "Select one visible, unlocked layer first.",

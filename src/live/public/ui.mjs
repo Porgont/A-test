@@ -1,5 +1,5 @@
 import {icon} from './icons.mjs';
-import {transformBar} from './transform.mjs';
+import {transformBar,transformActions} from './transform.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels,sceneTemplates,maxCustomScenes} from './core.mjs';
 import {customScenes,sceneShortcuts} from './scenes.mjs';
@@ -285,6 +285,7 @@ export function shell(conn) {
         <div class="preview-actions">
           <span class="edit-history" role="group" aria-label="编辑历史">${tool('undo','back','撤销 (Ctrl + Z)')}${tool('redo','forward','重做 (Ctrl + Shift + Z)')}${tool('historyPanel','logbook','历史记录 (H)')}</span>
           ${btn('arrange','scan','编辑布局','linklike arrange-btn','编辑布局 · 也可直接点击或拖动组件','aria-pressed="false"')}
+          ${transformActions()}
           <label class="demo-label"><span>示例画面</span><span class="switch small"><input type="checkbox" role="switch" id="demo" checked><i></i></span></label>
           <span class="bar-sep"></span>${tool('pop','pop',conn.draft?'在新窗口查看无示例画面':'打开正式画面') }${tool('expand','expand','全屏预览')}
         </div>
