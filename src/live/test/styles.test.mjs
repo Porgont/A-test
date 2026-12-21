@@ -10,7 +10,7 @@ import {shadowSamples,cleanTypeGlow,defaultTypeGlow,glowSamples,typeGlowCSS,glow
 import {appearancePatch,copyStyle,pasteStyle} from '../public/appearance.mjs';
 import {standaloneConfig} from '../public/files.mjs';
 
-const base=normalize({streamer:'Studio',timer:true,nameTag:true,cards:true,lyrics:true,rolling:true,alerts:true});
+const base=normalize({streamer:'Studio',timer:true,nameTag:true,cards:true,lyrics:true,rolling:true});
 const add=(c,kind,options={})=>applySettings(c,createLayer(c,kind,options).patch);
 const snapshot=ctx=>applySettings(ctx.c,lookPatch(ctx));
 function example(kind){
@@ -30,7 +30,7 @@ const required={
   nameTag:[body,standard],liveBadge:[body,standard],music:[body,standard],gallery:['',standard],
   lyrics:[shared+' ly.fontSize ly.activeColor ly.color s.rowGap','ly.bgColor ly.bgOpacity ly.radius s.border s.borderColor'],
   text:[caption,standard],countdown:[caption,standard],songtitle:[caption,standard],
-  cards:[card,cardPlate],alerts:[card+' v.alertGap card.valueInk card.valueSize card.showValue',cardPlate],
+  cards:[card+' v.cardGap',cardPlate],
   rolling:[shared+' v.rollSize v.rollColor s.color s.subColor','v.rollAlpha'],
   glass:['','v.color v.opacity s.radius s.border s.borderColor'],image:['','v.opacity s.radius'],
   video:['','v.opacity v.radius'],gif:['','v.opacity v.radius'],
@@ -144,28 +144,28 @@ test('legacy digit glow stays visible but has one editing path for clocks and ti
     assert.equal(slot.face.gradient,true);assert.equal(slot.face.blink,true);
   }
 });
-test('glow is independent for each alert, can be disabled, copied and reset without disturbing shadows',()=>{
-  const batch=applySettings(base,appearancePatch(base,['alerts','cards','chat','rolling','clock','game'],
+test('glow is independent for each card type, can be disabled, copied and reset without disturbing shadows',()=>{
+  const batch=applySettings(base,appearancePatch(base,['cards','chat','rolling','clock','game'],
     {typeGlow:glowSamples.ice,typeShadow:shadowSamples.crisp}));
   assert.equal(batch.widgetFX.game,undefined);
-  for(const s of Object.values(batch.alertStyles))assert.deepEqual(s.typeGlow,glowSamples.ice);
-  assert.equal(batch.widgetFX.alerts.typeGlow,undefined);
-  const ctx=beginLook(batch,'alerts','sc');setTypeGlow(ctx,glowSamples.neon);
+  for(const s of Object.values(batch.cardStyles))assert.deepEqual(s.typeGlow,glowSamples.ice);
+  assert.equal(batch.widgetFX.cards.typeGlow,undefined);
+  const ctx=beginLook(batch,'cards','sc');setTypeGlow(ctx,glowSamples.neon);
   assert.deepEqual(glowValue(ctx.look,'gift'),glowSamples.ice);
   assert.deepEqual(glowValue(ctx.look,'sc'),glowSamples.neon);
   duplicateCards(ctx,'words');assert.deepEqual(glowValue(ctx.look,'guard'),glowSamples.ice);
   duplicateCards(ctx,'effects');assert.deepEqual(glowValue(ctx.look,'guard'),glowSamples.neon);
   restoreSection(ctx,'typeShadow');assert.deepEqual(glowValue(ctx.look,'sc'),glowSamples.neon);
   restoreSection(ctx,'typeGlow');assert.deepEqual(glowValue(ctx.look,'sc'),defaultTypeGlow);
-  const after=snapshot(ctx),look=copyStyle(after,'alerts');
+  const after=snapshot(ctx),look=copyStyle(after,'cards');
   let c=applySettings(after,pasteStyle(after,['chat','cards','rolling','clock'],look).patch);
   for(const id of ['chat','cards','rolling','clock'])assert.deepEqual(glowValue(layerLook(c,id)),glowSamples.neon);
   c=applySettings(c,saveLook(c,'cards','Light'));
-  c=applySettings(c,appearancePatch(c,['cards','alerts','chat'],{typeGlow:null}));
-  assert.equal(c.cardStyle.typeGlow,undefined);assert.equal(c.alertStyles.gift.typeGlow,undefined);
+  c=applySettings(c,appearancePatch(c,['cards','chat'],{typeGlow:null}));
+  assert.equal(c.cardStyles.message.typeGlow,undefined);assert.equal(c.cardStyles.gift.typeGlow,undefined);
   assert.deepEqual(c.widgetFX.chat.typeShadow,shadowSamples.crisp);
   c=applySettings(c,useLook(c,'cards',0));
-  assert.deepEqual(c.cardStyle.typeGlow,glowSamples.neon);
+  assert.deepEqual(c.cardStyles.message.typeGlow,glowSamples.neon);
 });
 test('old shadows are readable, independently editable and preserved by unrelated edits',()=>{
   const c=applySettings(add(base,'text',{text:'Hello',shadow:21,shadowColor:'#080808'}),
@@ -180,16 +180,16 @@ test('old shadows are readable, independently editable and preserved by unrelate
   restoreSection(ctx,'typeShadow');assert.equal(shadowValue(ctx,'typeShadow').size,8);
   assert.equal(shadowValue(ctx,'dropShadow').size,32);
 });
-test('per-alert settings, typography and effects can be copied or reset separately',()=>{
-  const c=normalize({alerts:true,widgetFX:{alerts:{blur:42,typeShadow:shadowSamples.halo}},
-    alertStyles:{gift:{nameSize:31,blur:25,showName:false,outline:5},sc:{nameSize:23,showName:true}}});
-  const ctx=beginLook(c,'alerts','sc');
-  checkFields(typeInspector(c,'alerts','alerts','sc'),'card.showValue card.valueInk card.valueSize card.showSeconds card.showBadge');
+test('per-type card settings, typography and effects can be copied or reset separately',()=>{
+  const c=normalize({cards:true,widgetFX:{cards:{blur:42,typeShadow:shadowSamples.halo}},
+    cardStyles:{gift:{nameSize:31,blur:25,showName:false,outline:5},sc:{nameSize:23,showName:true}}});
+  const ctx=beginLook(c,'cards','sc');
+  checkFields(typeInspector(c,'cards','cards','sc'),'card.showValue card.valueInk card.valueSize card.showSeconds card.showBadge');
   assert.equal(shadowValue(ctx,'typeShadow').size,shadowSamples.halo.size);
   ctx.type='gift';syncLook(ctx);setLayerShadow(ctx,'typeShadow',shadowSamples.crisp);
-  assert.equal(ctx.v.alertStyles.sc.typeShadow,undefined);
+  assert.equal(ctx.v.cardStyles.sc.typeShadow,undefined);
   duplicateCards(ctx);
-  const a=ctx.v.alertStyles;
+  const a=ctx.v.cardStyles;
   assert.equal(a.sc.nameSize,23);assert.equal(a.sc.showName,true);
   assert.equal(a.sc.blur,25);assert.equal(a.sc.outline,0);
   assert.deepEqual(a.sc.typeShadow,shadowSamples.crisp);assert.notEqual(a.sc.typeShadow,a.gift.typeShadow);
@@ -197,13 +197,13 @@ test('per-alert settings, typography and effects can be copied or reset separate
   assert.equal(a.sc.showName,true);assert.equal(a.sc.blur,25);
   duplicateCards(ctx,'detail');assert.equal(a.sc.showName,false);
   const after=snapshot(ctx);
-  const bulk=applySettings(after,appearancePatch(after,['alerts'],{typeShadow:shadowSamples.soft,blur:32}));
-  assert.equal(bulk.alertStyles.gift.blur,-1);
-  assert.equal(bulk.alertStyles.gift.typeShadow,undefined);
-  assert.equal(bulk.alertStyles.sc.outline,5);
-  assert.equal(bulk.widgetFX.alerts.blur,32);
-  assert.deepEqual(shadowValue(beginLook(bulk,'alerts','sc'),'typeShadow'),shadowSamples.soft);
-  assert.equal(c.alertStyles.sc.nameSize,23);
+  const bulk=applySettings(after,appearancePatch(after,['cards'],{typeShadow:shadowSamples.soft,blur:32}));
+  assert.equal(bulk.cardStyles.gift.blur,-1);
+  assert.equal(bulk.cardStyles.gift.typeShadow,undefined);
+  assert.equal(bulk.cardStyles.sc.outline,5);
+  assert.equal(bulk.widgetFX.cards.blur,32);
+  assert.deepEqual(shadowValue(beginLook(bulk,'cards','sc'),'typeShadow'),shadowSamples.soft);
+  assert.equal(c.cardStyles.sc.nameSize,23);
 });
 test('a duplicated rolling layer responds to fixed colors without changing source preferences',()=>{
   const copy=copyComponent(base,'rolling'),c=applySettings(base,copy.patch);
@@ -249,13 +249,13 @@ test('scene glass reset never removes independent effects or typography',()=>{
   assert.equal(after.widgetFX.lyrics.blur,6);assert.equal(c.widgetFX[copy.id].blur,28);
 });
 test('card letter spacing and row gap stay with typography and are bounded on import',()=>{
-  const ctx=beginLook(normalize({alerts:true,alertStyles:{gift:{letterSpacing:2.5,rowGap:9},sc:{rowGap:80,letterSpacing:-19}}}),'alerts');
-  assert.equal(ctx.v.alertStyles.sc.rowGap,12);assert.equal(ctx.v.alertStyles.sc.letterSpacing,-4);
+  const ctx=beginLook(normalize({cards:true,cardStyles:{gift:{letterSpacing:2.5,rowGap:9},sc:{rowGap:80,letterSpacing:-19}}}),'cards','gift');
+  assert.equal(ctx.v.cardStyles.sc.rowGap,12);assert.equal(ctx.v.cardStyles.sc.letterSpacing,-4);
   duplicateCards(ctx,'effects');
-  assert.equal(ctx.v.alertStyles.sc.rowGap,12);
+  assert.equal(ctx.v.cardStyles.sc.rowGap,12);
   duplicateCards(ctx,'words');
-  assert.equal(snapshot(ctx).alertStyles.sc.letterSpacing,2.5);
-  assert.equal(snapshot(ctx).alertStyles.sc.rowGap,9);
+  assert.equal(snapshot(ctx).cardStyles.sc.letterSpacing,2.5);
+  assert.equal(snapshot(ctx).cardStyles.sc.rowGap,9);
 });
 
 test('song title and text exchange formatting without exchanging content or playback options',()=>{
@@ -280,9 +280,9 @@ test('the B shortcut follows the existing weight control and preserves card nick
     const change=fieldChange({type:'change',target:{type:'checkbox',dataset:{toggleWeight:''},checked:!checked}});
     assert.deepEqual(change,{key:'s.weight',value:checked?400:700});
   }
-  const c=normalize({cards:true,cardStyle:{weight:900}});
+  const c=normalize({cards:true,cardStyles:{message:{weight:900}}});
   const changed=applySettings(c,appearancePatch(c,['cards'],{bold:false}));
-  assert.equal(changed.cardStyle.bold,false);assert.equal(changed.cardStyle.weight,900);
+  assert.equal(changed.cardStyles.message.bold,false);assert.equal(changed.cardStyles.message.weight,900);
 });
 test('combined lettering is typed, keeps all three lines and respects legacy card defaults',()=>{
   const flags={italic:true,underline:true,strike:true,overline:true};
@@ -291,16 +291,16 @@ test('combined lettering is typed, keeps all three lines and respects legacy car
   assert.equal(textLines(cleanCard(flags)),'underline line-through overline');
   assert.deepEqual(cleanWidgetStyle({italic:1,underline:'false',strike:[],overline:{}}),{});
   assert.equal(textLines(cleanCard({underline:1,strike:'true',overline:[]})),'none');
-  assert.equal(letteringState(layerLook(base,'alerts'),'guard').bold,true);
-  assert.equal(letteringState(layerLook(base,'alerts'),'gift').bold,false);
-  const guard=beginLook(base,'alerts','guard');
-  duplicateCards(guard,'words');assert.equal(guard.v.alertStyles.gift.bold,true);
+  assert.equal(letteringState(layerLook(base,'cards'),'guard').bold,true);
+  assert.equal(letteringState(layerLook(base,'cards'),'gift').bold,false);
+  const guard=beginLook(base,'cards','guard');
+  duplicateCards(guard,'words');assert.equal(guard.v.cardStyles.gift.bold,true);
   Object.assign(guard.card,{...flags,bold:false,outline:4});
   duplicateCards(guard,'effects');
-  assert.equal(guard.v.alertStyles.gift.italic,false);
+  assert.equal(guard.v.cardStyles.gift.italic,false);
   duplicateCards(guard,'words');
-  assert.equal(guard.v.alertStyles.gift.italic,true);
-  assert.equal(guard.v.alertStyles.gift.outline,4);
+  assert.equal(guard.v.cardStyles.gift.italic,true);
+  assert.equal(guard.v.cardStyles.gift.outline,4);
   assert.equal(letteringState(guard.look,'guard').bold,false);
 });
 test('every text layer carries letters and strokes through bulk edits, copies, appearance presets and export',()=>{
@@ -333,7 +333,7 @@ test('paste maps unlike text kinds and keeps timer content when clock appearance
   const styles={bold:false,underline:true,italic:true,strike:true,overline:true,outline:5,outlineColor:'#0d1e34'};
   let c=add(base,'text');
   c=applySettings(c,appearancePatch(c,['text-1'],styles));
-  for(const [from,to] of [['text-1','cards'],['cards','rolling'],['rolling','alerts'],['alerts','title']]){
+  for(const [from,to] of [['text-1','cards'],['cards','rolling'],['rolling','title']]){
     c=applySettings(c,pasteStyle(c,[to],copyStyle(c,from)).patch);
     assert.deepEqual(letteringState(layerLook(c,to)),styles,to);
   }

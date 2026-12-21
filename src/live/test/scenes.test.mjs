@@ -6,14 +6,15 @@ import {addScene,openStudio,removeScene,renameScene,applyTemplate,switchScene,sc
 import {parseSceneFile,mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {appearancePatch,supportsStyle} from '../public/appearance.mjs';
 import {cleanProjection,projectionCSS,shadowSamples} from '../public/shadows.mjs';
-import {messageStyle,trialEvent,LiveEffects} from '../public/stream.mjs';
+import {trialEvent,CardFeed} from '../public/stream.mjs';
 import {speechText,voicePreferences} from '../public/speech.mjs';
 
 test('fresh projects match three independent 1080p layouts, without media or active timers',()=>{
   const game=openStudio();
   assert.deepEqual(game.sceneBook.map(x=>[x.id,x.name]),[['game','游戏'],['sing','唱歌'],['chat','聊天']]);
   assert.equal(game.currentScene,'game');
-  assert.ok(game.alerts&&game.lyrics);
+  assert.ok(game.cards&&game.lyrics);
+  assert.equal(game.cardOptions.message.on,false);
   assert.equal(game.rolling,false);
   assert.ok(!game.layerOrder.includes('rolling'));
   const check=(c,id,expected)=>{
@@ -23,9 +24,9 @@ test('fresh projects match three independent 1080p layouts, without media or act
   check(game,'lyrics',[1478,773,422,287]);
   check(game,'chat',[1478,20,422,472]);
   check(game,'music',[20,916,835,144]);
-  check(game,'alerts',[877,936,583,144]);
-  for(const id of ['music','gallery','chat','alerts','lyrics'])assert.equal(widgetBlur(game,id),21);
-  for(const style of [...Object.values(game.alertStyles),game.lyricsStyle,...Object.values(game.widgetStyles)])assert.equal(style.radius,15);
+  check(game,'cards',[877,936,583,144]);
+  for(const id of ['music','gallery','chat','cards','lyrics'])assert.equal(widgetBlur(game,id),21);
+  for(const style of [...Object.values(game.cardStyles),game.lyricsStyle,...Object.values(game.widgetStyles)])assert.equal(style.radius,15);
   const singing=applySettings(game,switchScene(game,'sing'));
   assert.equal(singing.showGame,false);
   assert.equal(singing.layers['ranking-1'].metric,'gift');
@@ -46,7 +47,7 @@ test('fresh projects match three independent 1080p layouts, without media or act
   for(const c of [talking,singing]){
     assert.equal(c.scene,'game');
     assert.ok(c.cards&&!c.chat&&!c.showGame&&!c.gallery);
-    assert.deepEqual([c.cardDuration,c.cardLimit,c.cardAnchor,c.cardStyle.radius],[0,6,'tl',15]);
+    assert.deepEqual([c.cardOptions.message.on,c.cardOptions.message.seconds,c.cardLimit,c.cardAnchor,c.cardStyles.message.radius],[true,0,6,'tl',15]);
     assert.equal(c.widgetStyles.clock.fontSize,55);
     for(const id of ['cards','music','lyrics'])assert.equal(widgetBlur(c,id),20);
   }
@@ -63,11 +64,11 @@ test('frosted preset layers share a projection, without changing lyric text shad
     const c=applySettings(openStudio(),applyTemplate(openStudio(),id));
     for(const key of new Set([...layerStack(c),...Object.keys(c.widgetFX)])){
       if(!widgetBlur(c,key))continue;
-      for(const type of key==='alerts'?Object.keys(c.alertStyles):['gift']){
+      for(const type of key==='cards'?Object.keys(c.cardStyles):['message']){
         assert.deepEqual(shadowValue(beginLook(c,key,type),'dropShadow'),shadowSamples.soft,id+' '+key+' '+type);
       }
     }
-    if(c.cards)for(const s of Object.values(messageStyle(c).alertStyles)){
+    if(c.cards)for(const s of Object.values(c.cardStyles)){
       assert.deepEqual(s.dropShadow,shadowSamples.soft);
     }
     assert.equal(c.lyricsStyle.shadow,id==='game'?12:1);
@@ -201,32 +202,22 @@ test('full project media includes inactive scenes, standalone output keeps only 
   assert.ok([...mediaRefs(c)].includes(asset));
   assert.ok(!JSON.stringify(standaloneConfig(c)).includes(asset));
 });
-test('sample alerts are editor-only, quiet, and suppressed by live alerts',()=>{
-  const effects=new LiveEffects(false),events=[];
-  effects.c={...openStudio(),language:'en'};
-  effects.cards={children:[]};effects.maxCards=2;
-  effects.alert=(item,manual,sample)=>events.push({item,manual,sample});
-  effects.sampleAlert(false);
-  assert.equal(events.length,0);
-  effects.sampleAlert(true);
-  assert.equal(events.length,2);
-  assert.ok(events.every(e=>!e.manual&&e.sample));
-  assert.equal(events[0].item.gift,'Flower');
-  effects.nextTrial=0;
-  effects.cards.children=[{hasAttribute:()=>false}];
-  effects.sampleAlert(true);
-  assert.equal(events.length,2);
+test('sample cards are quiet, respect enabled types and skip real rows',()=>{
+  const feed=new CardFeed(false);
+  feed.c=openStudio();
+  assert.equal(feed.c.cardOptions.message.on,false);
+  assert.equal(trialEvent('message').type,'message');
+  assert.equal(trialEvent('gift',3,'en').gift,'Flower');
 });
-test('chat cards can share alert looks or retain their own without sharing settings',()=>{
-  const c=normalize({...sceneTemplate('game'),cards:true,cardInteractions:'alerts',cardStyle:{fill:'#123abc'},
+test('legacy chat cards linking alerts migrate their per-type styles cleanly',()=>{
+  const c=normalize({cards:true,cardInteractions:'alerts',cardStyle:{fill:'#123abc'},
     alertStyles:{gift:{fill:'#ff4433'}},widgetFX:{cards:{blur:33},alerts:{blur:22}}});
-  const linked=messageStyle(c);
-  assert.equal(linked.alertStyles.message.fill,'#123abc');
-  assert.equal(linked.alertStyles.gift.fill,'#ff4433');
-  assert.equal(linked.cardEffects.gift.blur,22);
-  const same=messageStyle({...c,cardInteractions:'same'});
-  assert.equal(same.alertStyles.gift.fill,same.alertStyles.message.fill);
-  assert.equal(same.cardEffects.gift.blur,33);
+  assert.equal(c.cardStyles.message.fill,'#123abc');
+  assert.equal(c.cardStyles.gift.fill,'#ff4433');
+  assert.equal(c.widgetFX.cards.blur,33);
+  const same=normalize({cards:true,cardInteractions:'same',cardStyle:{fill:'#654321'}});
+  assert.equal(same.cardStyles.gift.fill,'#654321');
+  assert.equal(same.cardStyles.message.fill,'#654321');
   assert.equal(trialEvent('message').type,'message');
 });
 test('layer and type shadows clamp values, keep light direction and scale with output',()=>{
@@ -246,13 +237,13 @@ test('bulk edits only change checked properties, honor layer types, and survive 
   c=applySettings(c,added.patch);
   const before=structuredClone(c);
   const settings={typeShadow:shadowSamples.halo,dropShadow:shadowSamples.soft,color:'#aa3344',radius:14,blur:16};
-  c=applySettings(c,appearancePatch(c,[copy.id,'lyrics','alerts','rolling',added.id],settings));
+  c=applySettings(c,appearancePatch(c,[copy.id,'lyrics','cards','rolling',added.id],settings));
   assert.deepEqual(c.widgetStyles.chat,before.widgetStyles.chat);
   assert.equal(c.lyricsStyle.fontSize,before.lyricsStyle.fontSize);
   assert.equal(c.lyricsStyle.activeColor,'#aa3344');
   assert.equal(c.layers[added.id].text,'Hi');
   assert.equal(c.layers[added.id].color,'#aa3344');
-  assert.equal(c.alertStyles.gift.textInk,'#aa3344');
+  assert.equal(c.cardStyles.gift.textInk,'#aa3344');
   assert.deepEqual(c.widgetFX[copy.id].dropShadow,shadowSamples.soft);
   assert.equal(c.widgetFX.rolling.dropShadow,undefined);
   assert.equal(supportsStyle('image','typeShadow'),false);

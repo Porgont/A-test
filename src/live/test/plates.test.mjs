@@ -5,7 +5,6 @@ import {platePanel} from '../public/plateeditor.mjs';
 import {plateItem,plateKinds,plateSource,plateRatio,plateSize,plateGeometry,reorderPlate,plateAt,PlateCounter,platePosition} from '../public/plates.mjs';
 import {openStudio,addScene,switchScene,customScenes} from '../public/scenes.mjs';
 import {sceneButtons} from '../public/ui.mjs';
-import {messageStyle} from '../public/stream.mjs';
 import {mediaRefs,standaloneConfig} from '../public/files.mjs';
 import {beginLook,restoreSection,lookPreview} from '../public/stylemodel.mjs';
 import {appearancePatch} from '../public/appearance.mjs';
@@ -14,23 +13,20 @@ const a='a'.repeat(32)+'.png',b='b'.repeat(32)+'.gif',d='c'.repeat(32)+'.webp';
 const images=(...files)=>({mode:'image',order:'cycle',index:0,items:files.map(file=>plateItem({file}))});
 
 test('old scenes use simple cards with no upload field. Imported file names and crop values are bounded',()=>{
-  for(const kind of ['alerts','cards']){
-    const c=normalize({[kind]:true});
-    assert.doesNotMatch(platePanel(c,kind),/data-op="upload"/);
-    const field=kind==='cards'?'cardPlates':'alertPlates';
-    const v=normalize({...c,[field]:{mode:'image',order:'bogus',index:200,items:[
-      null,{},...['__proto__','constructor','../x.png','data:text/html,hi','http://invalid.invalid/a.jpg',a.replace('png','mp4')].map(file=>({file})),
-      {file:a,zoom:Infinity,x:420,y:-420,shift:100,ratio:NaN,left:-8,right:400},...Array(18).fill({file:'ice'})]}});
-    const list=v[field];
-    assert.match(platePanel(v,kind),/data-op="upload"/);
-    assert.deepEqual([list.items.length,list.index,list.order],[12,11,'cycle']);
-    const first=list.items[0];
-    assert.deepEqual([first.file,first.ratio,first.zoom,first.left,first.right,first.shift],[a,plateRatio,1,0,100,14]);
-    assert.ok(Math.abs(first.y)<1&&first.x<1);
-    assert.deepEqual(mediaRefs(v),[a]);
-    assert.equal(plateAt({...list,mode:'simple'},1),null);
-    assert.equal(plateAt(images()),null);
-  }
+  const c=normalize({cards:true});
+  assert.doesNotMatch(platePanel(c,'cards'),/data-op="upload"/);
+  const v=normalize({...c,cardPlates:{mode:'image',order:'bogus',index:200,items:[
+    null,{},...['__proto__','constructor','../x.png','data:text/html,hi','http://invalid.invalid/a.jpg',a.replace('png','mp4')].map(file=>({file})),
+    {file:a,zoom:Infinity,x:420,y:-420,shift:100,ratio:NaN,left:-8,right:400},...Array(18).fill({file:'ice'})]}});
+  const list=v.cardPlates;
+  assert.match(platePanel(v,'cards'),/data-op="upload"/);
+  assert.deepEqual([list.items.length,list.index,list.order],[12,11,'cycle']);
+  const first=list.items[0];
+  assert.deepEqual([first.file,first.ratio,first.zoom,first.left,first.right,first.shift],[a,plateRatio,1,0,100,14]);
+  assert.ok(Math.abs(first.y)<1&&first.x<1);
+  assert.deepEqual(mediaRefs(v),[a]);
+  assert.equal(plateAt({...list,mode:'simple'},1),null);
+  assert.equal(plateAt(images()),null);
 });
 test('the crop stays proportional across frame sizes. Bundled translucent plates are self contained',()=>{
   const portrait=plateItem({file:b,ratio:plateRatio/4,zoom:2,x:.25,y:-.1});
@@ -87,53 +83,39 @@ test('cycle and shuffle deal complete decks with stable results across browser s
 });
 test('each component counts only included event types, including after the history rolls over',()=>{
   const counter=new PlateCounter();
-  const c=normalize({cardInteractions:'alerts',cardSc:false,cardFollow:false});
+  const c=normalize({cardOptions:{message:{on:true},gift:{on:true},guard:{on:true},sc:{on:false},follow:{on:false}}});
   const chat=()=>counter.stamp({type:'message'}),gift=()=>counter.stamp({type:'gift'});
-  const first=gift();assert.equal(platePosition(first,c,true),0);
+  const first=gift();assert.equal(platePosition(first,c),0);
   counter.stamp({type:'sc'});
-  assert.equal(platePosition(chat(),c,true),0);
+  assert.equal(platePosition(chat(),c),1);
   const next=gift();
-  assert.equal(platePosition(next,c,true),1);
-  assert.equal(platePosition(next,{...c,cardInteractions:'same'},true),2);
-  assert.equal(platePosition(next,{...c,cardInteractions:'off'},true),1);
-  assert.equal(platePosition(next,{alertOptions:{gift:{on:true}}},false),1);
+  assert.equal(platePosition(next,c),2);
   for(let i=0;i<48;i++)chat();
   const newest=chat();
   assert.equal(newest.plateSeed,first.plateSeed);
-  assert.equal(platePosition(newest,c,true),49);
-  assert.equal(platePosition(next,c,true),1);
-  counter.clear();assert.equal(platePosition(chat(),c,true),0);
+  assert.equal(platePosition(newest,c),51);
+  assert.equal(platePosition(next,c),2);
+  counter.clear();assert.equal(platePosition(chat(),c),0);
 });
-test('duplicated cards and alerts have independent trays. A linked event uses the chosen alert copy',()=>{
-  let c=normalize({cards:true,alerts:true,alertPlates:images(a),cardPlates:images(b)});
-  const copy=copyComponent(c,'alerts');
-  c=applySettings(c,copy.patch);
-  c=applySettings(c,instancePatch(c,copy.id,{alertPlates:images(d)}));
-  c=applySettings(c,{cardSource:copy.id,cardInteractions:'alerts'});
-  assert.deepEqual(messageStyle(c).alertPlates,images(d));
-  assert.deepEqual(messageStyle(c).cardPlates,images(b));
-  assert.deepEqual(messageStyle({...c,cardInteractions:'same'}).alertPlates,images(b));
-  assert.deepEqual(c.alertPlates,images(a));
-  const cards=copyComponent(c,'cards');c=applySettings(c,cards.patch);
-  c=applySettings(c,instancePatch(c,cards.id,{cardPlates:images('mint')}));
+test('duplicated interactive cards have independent trays',()=>{
+  let c=normalize({cards:true,cardPlates:images(b)});
+  const copy=copyComponent(c,'cards');c=applySettings(c,copy.patch);
+  c=applySettings(c,instancePatch(c,copy.id,{cardPlates:images('mint')}));
   assert.deepEqual(c.cardPlates,images(b));
-  assert.deepEqual(messageStyle(instanceConfig(c,cards.id)).cardPlates,images('mint'));
-  assert.deepEqual(messageStyle(instanceConfig(c,cards.id)).alertPlates,images(d));
+  assert.deepEqual(instanceConfig(c,copy.id).cardPlates,images('mint'));
 });
 test('simple appearance, bulk settings and effect reset leave stored image trays and hidden styles alone',()=>{
   const list=images(a,b);
-  let c=normalize({cards:true,alerts:true,cardPlates:list,alertPlates:list,
-    cardStyle:{radius:11,blur:13,alpha:71},widgetFX:{cards:{soften:7}}});
+  let c=normalize({cards:true,cardPlates:list,
+    cardStyles:{message:{radius:11,blur:13,alpha:71}},widgetFX:{cards:{soften:7}}});
   const ctx=beginLook(c,'cards');
   assert.equal(ctx.imagePlate,true);
   restoreSection(ctx,'surface');restoreSection(ctx,'blur');
   const restored=lookPreview(ctx);
   assert.equal(restored.widgetFX.cards?.soften,undefined);
   assert.deepEqual(restored.cardPlates,list);
-  const changed=applySettings(c,appearancePatch(c,['cards','alerts'],{radius:40,alpha:22,blur:31,color:'#aabbcc'}));
-  for(const view of [restored,changed])for(const prop of ['alpha','radius','blur'])assert.equal(view.cardStyle[prop],c.cardStyle[prop]);
-  assert.deepEqual(changed.alertPlates,list);
-  assert.equal(changed.alertStyles.gift.blur,c.alertStyles.gift.blur);
+  const changed=applySettings(c,appearancePatch(c,['cards'],{radius:40,alpha:22,blur:31,color:'#aabbcc'}));
+  for(const view of [restored,changed])for(const prop of ['alpha','radius','blur'])assert.equal(view.cardStyles.message[prop],c.cardStyles.message[prop]);
   c=applySettings(c,{cardPlates:{...list,mode:'simple'}});
   c=applySettings(c,saveLook(c,'cards','Simple'));
   assert.equal(c.appearancePresets[0].values.cardPlates.items.length,0);
@@ -142,18 +124,18 @@ test('simple appearance, bulk settings and effect reset leave stored image trays
   assert.deepEqual(c.cardPlates,{...images(d),mode:'simple'});
 });
 test('backups retain referenced images in all scenes and presets while offline HTML omits private inactive lists',()=>{
-  let c=openStudio({cards:true,alerts:true,cardInteractions:'same',cardPlates:images(a),alertPlates:images(b)});
-  c=applySettings(c,saveGroup(c,['cards','alerts'],'G',{}));
+  let c=openStudio({cards:true,cardPlates:images(a),layers:{'cards-2':{kind:'cards',options:{cardPlates:images(b)}}}});
+  c=applySettings(c,saveGroup(c,['cards','cards-2'],'G',{}));
   c=applySettings(c,{cardPlates:images(d)});c=applySettings(c,saveLook(c,'cards','Style'));
   c=applySettings(c,addScene(c,'Copy'));
-  c=applySettings(c,{cardPlates:{...images(b),mode:'simple'},alertPlates:images('ice')});
+  c=applySettings(c,{cardPlates:{...images(b),mode:'simple'},layers:{}});
   assert.deepEqual(new Set(mediaRefs(c)),new Set([a,b,d]));
   assert.deepEqual(mediaRefs({groupPresets:c.groupPresets}).sort(),[a,b]);
   assert.deepEqual(mediaRefs({appearancePresets:c.appearancePresets}),[d]);
   assert.deepEqual(mediaRefs(standaloneConfig(c)),[]);
   c=applySettings(c,switchScene(c,'game'));
   assert.deepEqual(mediaRefs(standaloneConfig(c)).sort(),[b,d]);
-  c=applySettings(c,{layerState:{cards:{hidden:true},alerts:{hidden:true}}});
+  c=applySettings(c,{layerState:{cards:{hidden:true},'cards-2':{hidden:true}}});
   assert.deepEqual(mediaRefs(standaloneConfig(c)),[]);
 });
 
@@ -177,12 +159,11 @@ test('the quick bar retains its create button, and all 24 custom layouts remain 
   }
 });
 
-test('a gift streak advances alerts once, but each message still gets an independent chat background',()=>{
-  const counter=new PlateCounter(),view=normalize({cardInteractions:'same'});
+test('a gift streak advances once across gift events while anonymous gifts stay separate',()=>{
+  const counter=new PlateCounter(),view=normalize({cardOptions:{message:{on:true},gift:{on:true},guard:{on:false},sc:{on:false},follow:{on:false}}});
   const gift={type:'gift',user:'Sun',gift:'Stars'},first=counter.stamp(gift,100);
   const again=counter.stamp(gift,600),other=counter.stamp({...gift,user:'Sky'},900),later=counter.stamp(gift,5000);
   const rows=[first,again,other,later];
-  assert.deepEqual(rows.map(row=>platePosition(row,view,false)),[0,0,1,2]);
-  assert.deepEqual(rows.map(row=>platePosition(row,view,true)),[0,1,2,3]);
-  for(let i=0;i<2;i++)assert.equal(platePosition(counter.stamp({...gift,user:'匿名'},5100+i),view,false),3+i);
+  assert.deepEqual(rows.map(row=>platePosition(row,view)),[0,0,1,2]);
+  for(let i=0;i<2;i++)assert.equal(platePosition(counter.stamp({...gift,user:'匿名'},5100+i),view),3+i);
 });

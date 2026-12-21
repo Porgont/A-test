@@ -104,23 +104,27 @@ function streamTitle(c){
   const title=titleOf(c);
   return c.language==='en'&&title===defaults.title?'Summer Train · Along the Coast':title;
 }
-function header(c,g){
+function header(c,g,show=null){
+  const want=id=>!show||show(id);
+  const flag=c.liveBadge!==false&&want('liveBadge'),title=c.showTitle!==false&&want('title');
+  const tag=c.nameTag&&c.streamer&&want('nameTag'),timer=c.timer&&want('timer'),clock=c.clock&&want('clock');
   const mini=g.top.w/g.u<1120;
-  if(c.liveBadge===false&&c.showTitle===false&&!c.clock&&!c.timer&&(!c.nameTag||!c.streamer))return '';
+  if(!flag&&!title&&!tag&&!timer&&!clock)return '';
   return `<header class="show-header ${mini?'narrow':''}" style="${box(g.top)}">
-    ${c.liveBadge===false?'':`<div class="live-flag"><i></i><span>${c.scene==='end'?'END':'LIVE'}</span></div>`}
-    ${c.showTitle===false?'':`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(streamTitle(c))}</strong></div>`}
-    ${c.nameTag&&c.streamer?`<div class="header-name">${c.decor?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor?icon('stars',24):''}</div>`:''}
-    ${c.decor?`<div class="skyline"><i class="diamond"></i><em></em><em></em><em></em></div>`:'<div style="flex:1"></div>'}
-    ${c.timer?`<div class="show-clock show-timer">${c.timerIcon===false?'':icon('timer',31)}<b>00:00:00</b></div>`:''}
-    ${c.clock?`<div class="show-clock">${c.clockIcon===false?'':icon('clock',31)}<b>00:00:00</b></div>`:''}
+    ${flag?`<div class="live-flag"><i></i><span>${c.scene==='end'?'END':'LIVE'}</span></div>`:''}
+    ${title?`<div class="show-title">${icon(scenes[c.scene].icon,38)}<strong>${esc(streamTitle(c))}</strong></div>`:''}
+    ${tag?`<div class="header-name">${c.decor?ribbon:''}<b>${esc(c.streamer)}</b>${c.decor?icon('stars',24):''}</div>`:''}
+    ${show?'':c.decor?`<div class="skyline"><i class="diamond"></i><em></em><em></em><em></em></div>`:'<div style="flex:1"></div>'}
+    ${timer?`<div class="show-clock show-timer">${c.timerIcon===false?'':icon('timer',31)}<b>00:00:00</b></div>`:''}
+    ${clock?`<div class="show-clock">${c.clockIcon===false?'':icon('clock',31)}<b>00:00:00</b></div>`:''}
   </header>`;
 }
-function footer(c,g){
-  if(!c.music&&(!c.gallery||!c.galleryItems.length))return '';
-  const gallery=c.gallery&&c.galleryItems.length;
+function footer(c,g,show=null){
+  const want=id=>!show||show(id);
+  const music=c.music&&want('music'),gallery=c.gallery&&c.galleryItems.length&&want('gallery');
+  if(!music&&!gallery)return '';
   return `<footer class="show-footer ${g.foot.w/g.u<1160?'compact-foot':''}" style="${box(g.foot)}">
-    ${c.music?`<div class="now-playing glass-stage">
+    ${music?`<div class="now-playing glass-stage">
        ${c.album?`<div class="album-art${c.albumStyle==='vinyl'?' spinning-cover':''}" style="--period:${c.albumPeriod}s">${slotArt(c,'cover')}<img alt="" class="cover" hidden></div>`:''}
        <div class="music-detail">
          <div class="track-meta">${icon('note',29)}<strong class="song"></strong><span class="by"></span><div class="equal">${waveform()}</div></div>
@@ -128,7 +132,7 @@ function footer(c,g){
          <div class="timeline"><div><i></i></div><small></small></div>
        </div>
     </div>`:''}
-    ${gallery?`<div class="photo-strip ${c.music?'':'only-photo'}"><div class="slides"></div><div class="paging"></div></div>`:''}
+    ${gallery?`<div class="photo-strip ${music?'':'only-photo'}"><div class="slides"></div><div class="paging"></div></div>`:''}
   </footer>`;
 }
 function sceneContent(c,g){
@@ -228,12 +232,11 @@ function stageMarkup(c,g,example,partial,visible) {
   const frame=partial?transparent:c.scene!=='game'||transparent;
   return `${background}
     ${frame?`<div class="view-port${transparent?' game-window':''}" style="${box(aperture)}">${showCorners?[0,1,2,3].map(corner).join(''):''}</div>`:''}
-    ${['clock','timer','title','nameTag','liveBadge'].some(visible)?header(c,g):''}
+    ${['clock','timer','title','nameTag','liveBadge'].some(visible)?header(c,g,partial?visible:null):''}
     ${visible('chat')?chat(c,g):''}
-    ${visible('music')||visible('gallery')?footer(c,g):''}
+    ${visible('music')||visible('gallery')?footer(c,g,partial?visible:null):''}
     ${c.rolling&&visible('rolling')?'<section class="roll-region"><div class="roll-hole" hidden></div></section>':''}
     ${c.cards&&visible('cards')?'<section class="message-stack"></section>':''}
-    ${c.alerts&&visible('alerts')?'<section class="event-stack"></section>':''}
     ${c.lyrics&&visible('lyrics')?'<section class="lyric-wall"><div class="lyric-viewport"><div class="lyric-track"></div></div></section>':''}
     ${Object.entries(c.layers||{}).filter(([id])=>visible(id)&&!isInstance(c,id)).map(([id,v])=>layerMarkup(id,v)).join('')}`;
 }
@@ -249,7 +252,6 @@ function instanceElement(id,kind,c,g,example){
     music:()=>footer({...source,gallery:false},g),gallery:()=>footer({...source,music:false},g),
     lyrics:()=>'<section class="lyric-wall"><div class="lyric-viewport"><div class="lyric-track"></div></div></section>',
     rolling:()=>'<section class="roll-region"><div class="roll-hole" hidden></div></section>',
-    alerts:()=>'<section class="event-stack"></section>',
     cards:()=>'<section class="message-stack"></section>',
   };
   host.innerHTML=builders[kind]?builders[kind]():header(source,g);
@@ -357,7 +359,7 @@ function applyWidgetFX(item,id,c,g){
   const soften=fx.soften?'blur('+fx.soften*g.u+'px)':'none';
   // Apply to the moving text / notification itself. Never frost a whole
   // transparent track or an empty notification area.
-  if(id==='rolling'||id==='alerts'||id==='cards'){
+  if(id==='rolling'||id==='cards'){
     if(id==='rolling')item.style.setProperty('--fly-glass',blur);
     item.style.setProperty('--content-filter',soften);
     return;
@@ -455,12 +457,12 @@ export class Stage {
     this.suspended=false;this.hidden=false;
     this.isEditor=!parts&&typeof document!=='undefined'&&!document.body?.classList.contains('obs');
     this.observer=new ResizeObserver(()=>{if(!this.suspended)this.fit()});this.observer.observe(container);
-    this.ticker=setInterval(()=>this.tick(),250);
+    this.ticker=0;
     if(this.isEditor&&typeof document!=='undefined'){
       this.onVis=()=>{
         this.hidden=document.hidden;
-        if(this.hidden)this.extras.pause();
-        else if(!this.suspended){this.tick();this.extras.wake()}
+        if(this.hidden){this.extras.pause();this.syncTicker()}
+        else if(!this.suspended){this.syncTicker();this.tick();this.extras.wake()}
       };
       document.addEventListener('visibilitychange',this.onVis);
     }
@@ -472,7 +474,7 @@ export class Stage {
     if(paused){
       if(this.ticker){clearInterval(this.ticker);this.ticker=0}
       this.extras.destroy();
-      for(const p of this.players.values())p.effects.destroy();
+      for(const p of this.players.values()){p.effects.destroy();p.feed.destroy()}
       this.players.clear();
       this.el.replaceChildren();
       this.key='';this.lastChat='';this.lastSlide=-1;
@@ -480,8 +482,7 @@ export class Stage {
       this.el.hidden=true;
     }else{
       this.el.hidden=false;
-      if(!this.ticker)this.ticker=setInterval(()=>this.tick(),250);
-      if(this.c){this.set(this.c,this.example);this.tick();this.extras.wake()}
+      if(this.c){this.set(this.c,this.example);this.syncTicker();this.tick();this.extras.wake()}
     }
   }
   get(q){return this.el.querySelector(q)}
@@ -544,7 +545,7 @@ export class Stage {
       const item=this.get(widgetTypes[id]?.selector||`[data-widget="${id}"]`);
       if(!item)continue;
       item.dataset.widget=id;
-      const z=10+order.length-i,r=['rolling','alerts','lyrics','cards'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
+      const z=10+order.length-i,r=['rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):widgetRect(c,id,g);
       if(r)positionWidget(item,id,r,g,c,z);
       else {item.style.zIndex=String(z);if(c.layerState?.[id]?.turn)item.style.rotate=c.layerState[id].turn+'deg'}
       if(!this.visible(id)){item.dataset.muted='';item.style.visibility='hidden'}
@@ -567,16 +568,33 @@ export class Stage {
       positionWidget(item,id,widgetRect(c,id,g),g,c,10+order.length-i);
       applyWidgetFX(item,kind,view,g);applyWidgetStyle(item,kind,view,g);
       applyProjection(item,kind,view.widgetFX?.[kind],g.u);
-      if(['alerts','cards','rolling','lyrics','clock','timer','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
+      if(['cards','rolling','lyrics','clock','timer','chat','gallery','music','title','nameTag'].includes(kind))bind(id,kind,item,view);
     }
     refreshAperture(this.el,g,c);
     bind('main','',this.el,c);
-    for(const [id,player] of this.players)if(!next.has(id))player.effects.destroy();
+    for(const [id,player] of this.players)if(!next.has(id)){player.effects.destroy();player.feed.destroy()}
     this.players=next;this.effects=next.get('main').effects;
     this.extras.mount();
+    this.syncTicker();
     this.fit();
   }
+  needsTick(){
+    if(this.suspended||this.hidden||!this.c)return false;
+    if(this.extras.items.some(e=>['pomodoro','video','vinyl'].includes(e.v.kind)))return true;
+    for(const p of this.players.values()){
+      if(p.clockDisplay||p.timerDisplay||p.countdowns?.length||p.songTitles?.some(([,v])=>v.hidePaused)||
+        p.hasMusic||p.hasGallery||p.feed.node||p.effects.track||
+        (p.hasChat&&(this.example||this.c.expire))||(this.c.scene==='away'&&this.c.breakUntil&&this.get('.countdown')))return true;
+    }
+    return false;
+  }
+  syncTicker(){
+    const need=this.needsTick();
+    if(need&&!this.ticker)this.ticker=setInterval(()=>this.tick(),250);
+    else if(!need&&this.ticker){clearInterval(this.ticker);this.ticker=0}
+  }
   effectsFor(id){return this.players.get(isInstance(this.c,id)?id:'main')?.effects}
+  feedFor(id){return this.players.get(isInstance(this.c,id)?id:'main')?.feed}
   tick(){for(const player of this.players.values())player.tick();this.extras.tick()}
   receive(event,value){
     if(event==='spectrum')return this.extras.receive(event,value);
@@ -586,13 +604,18 @@ export class Stage {
     else this.state[event]=value;
     this.extras.receive(event,value);
     for(const player of this.players.values()){
-      if(event==='messages'||event==='snapshot')player.effects.receive(this.state.messages||[],event==='snapshot');
-      if(['messages','snapshot','bili'].includes(event))player.renderMessages();
-      if(['music','snapshot'].includes(event))player.renderMusic();
+      if((event==='messages'||event==='snapshot')&&player.effects.track)
+        player.effects.receive(this.state.messages||[],event==='snapshot');
+      if((event==='messages'||event==='snapshot')&&player.feed.node)
+        player.feed.receive(this.state.messages||[],event==='snapshot');
+      if(['messages','snapshot','bili'].includes(event)&&(player.hasChat||player.feed.node))
+        player.renderMessages();
+      if(['music','snapshot'].includes(event)&&player.hasMusic)
+        player.renderMusic();
     }
   }
   destroy(){
-    for(const player of this.players.values())player.effects.destroy();
+    for(const player of this.players.values()){player.effects.destroy();player.feed.destroy()}
     this.extras.destroy();this.players.clear();this.sound.ctx?.close().catch(()=>{});
     this.observer.disconnect();clearInterval(this.ticker);
     if(this.onVis)document.removeEventListener('visibilitychange',this.onVis);
@@ -603,7 +626,9 @@ export class Stage {
 class WidgetPlayback{
   constructor(stage,kind){
     this.stage=stage;this.kind=kind;
-    this.feed=new CardFeed();
+    this.feed=new CardFeed(stage.sound.audio);
+    this.feed.soundOwner=stage.sound;
+    this.feed.receive(stage.state.messages||[],true);
     this.effects=new LiveEffects(stage.sound.audio);
     this.effects.soundOwner=stage.sound;
     this.effects.receive(stage.state.messages||[],true);
@@ -626,6 +651,9 @@ class WidgetPlayback{
     this.songTitles=this.kind?[]:Array.from(el.querySelectorAll('.layer-songtitle'),item=>[item,c.layers[item.dataset.widget]]);
     this.clockDisplay=this.get('.show-clock:not(.show-timer) b');
     this.timerDisplay=this.get('.show-timer b');
+    this.hasChat=!!(this.visible('chat')&&this.get('.chat .messages'));
+    this.hasMusic=!!((c.music&&this.visible('music'))||(c.lyrics&&this.visible('lyrics'))||this.songTitles.length);
+    this.hasGallery=!!(this.visible('gallery')&&this.get('.slides'));
     styleClock(this.clockDisplay,c.clockFace,g,c.effects,c.widgetFX.clock?.typeGlow);
     styleClock(this.timerDisplay,c.timerFace,g,c.effects&&c.timerStart,c.widgetFX.timer?.typeGlow);
     this.lastChat='';this.lastSong=null;this.lastSlide=-1;this.second=-1;this.lyricKey='';this.lyricIdx=-2;this.wallLines=[];this.currentPos=0;

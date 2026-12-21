@@ -1,4 +1,4 @@
-import {stageColor,cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,chatEmotes,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {stageColor,cardBodyBold,textLines,esc,clamp,chatProfile,chatEmotes,cardNames,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
 import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow} from './shadows.mjs';
 import {plateAt,plateSource,plateGeometry,platePosition,plateSize,giftCombo,comboWindow} from './plates.mjs';
 import {icon} from './icons.mjs';
@@ -81,7 +81,7 @@ export function trialEvent(type,rank=3,language='zh'){
   return data;
 }
 export function cardPalette(c,type,rank=3){
-  const s=c.alertStyles[type],skin=skins[c.skin];
+  const s=c.cardStyles[type],skin=skins[c.skin];
   const tint=(type==='guard'&&s['rank'+rank])||s.tint||
     {message:'#3977df',gift:'#186ace',guard:['','#b67108','#8247d0','#1472d3'][rank],sc:'#c74567',follow:'#d45184'}[type];
   const highlight=c.skin==='night'&&!s.fill?stageColor(tint,42,'#ffffff'):tint;
@@ -116,16 +116,15 @@ export function paintPlate(el,item,src){
 }
 export function styleEventCard(el,c){
   const type=el.dataset.event,rank=Number(el.dataset.rank);
-  const s=c.alertStyles[type],p=cardPalette(c,type,rank);
+  const s=c.cardStyles[type],p=cardPalette(c,type,rank);
   const bg=stageColor(p.fill,s.alpha);
   const tint=stageColor(p.tint,16,p.fill);
   const wash=stageColor(tint,s.alpha);
-  const effect=c.cardEffects?.[type]||c.widgetFX?.alerts;
-  // Mixed chat cards may inherit their effects from another alert layer.
-  const sharedBlur=c.cardEffects?(effect?.blur??11):widgetBlur(c,'alerts');
+  const effect=c.widgetFX?.cards;
+  const sharedBlur=c.cardUnit!==undefined&&c.stageUnit===undefined?(effect?.blur??11):widgetBlur(c,'cards');
   const blur=s.blur>=0?s.blur:sharedBlur;
   el.querySelector('[data-shadow-filter]')?.remove();
-  el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':c.cardEffects?'none':'';
+  el.style.filter=effect?.soften?'blur('+effect.soften*(c.cardUnit||1)+'px)':'none';
   const family=s.font==='local'&&s.fontName?`"${s.fontName}",${cardFonts.system[1]}`:cardFonts[s.font][1];
   const mark=el.querySelector('strong')?.textContent||'';
   const valueSize=Math.min(s.valueSize,Math.floor(260/Math.max(1,mark.length)));
@@ -160,18 +159,18 @@ export function styleEventCard(el,c){
   el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
   toggle('.ev-user',s.showName||!!el.querySelector('.ev-tags'));toggle('.ev-user b',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
-  const plate=plateAt(type==='message'?c.cardPlates:c.alertPlates,el.platePosition,el.plateSeed);
+  const plate=plateAt(c.cardPlates,el.platePosition,el.plateSeed);
   paintPlate(el,plate,plate&&plateSource(plate.file,c.skin==='night'));
   if(plate&&drop)alphaShadow(el,drop,unit,el);
 }
-export function createEventCard(c,row,manual=false,count=row.count||1,position=platePosition(row,c,!!c.cardEffects)){
+export function createEventCard(c,row,manual=false,count=row.count||1,position=platePosition(row,c)){
   const type=row.type,{profile:p={}}=chatProfile(row.profile),el=document.createElement('section');
   el.className=`event-card ev-${type}${type==='guard'?' rank-'+(p.guard||3):''}`;
   el.dataset.event=type;el.dataset.rank=p.guard||3;
   el.platePosition=position;el.plateSeed=row.plateSeed||0;
   if(row.id)el.dataset.id=row.id;
   const glyph={message:'chat',gift:'gift',guard:'crown',sc:'chat',follow:'heart'}[type];
-  const identity=c.cardEffects?c.cardStyle:c.alertStyles[type];
+  const identity=c.cardStyles[type];
   const face=p.face&&identity.picture==='auto'?pictureFor(p):'';
   const labels=authorBadges(c,p,identity);
   const badges=labels?`<span class="ev-tags">${labels}</span>`:'';
@@ -232,14 +231,11 @@ export class LiveEffects {
   }
   mount(root,c,g,visible){
     const roll=visible('rolling')&&root.querySelector('.roll-region');
-    const stack=visible('alerts')&&root.querySelector('.event-stack');
     const shared=[c.language,c.scene,c.blocked,g.u];
     const rk=roll&&JSON.stringify([...shared,roll.clientWidth,roll.clientHeight,c.rollSpeed,c.rollSize,c.rollStroke,
       c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollTitles,c.rollMedals,c.rollGifts]);
-    const ak=stack&&JSON.stringify([...shared,c.alertOptions,Object.values(c.alertStyles).map(s=>[s.picture,s.showName,s.showTitles,s.showMedals])]);
     if(this.rk!==rk||!roll)this.clearRoll();
-    if(this.ak!==ak||!stack)this.clearAlerts();
-    this.rk=rk;this.ak=ak;this.c={...c,cardUnit:g.u,stageUnit:g.u};this.g=g;
+    this.rk=rk;this.c={...c,cardUnit:g.u,stageUnit:g.u};this.g=g;
     if(roll){
       this.track??=document.createElement('div');this.track.className='roll-track';roll.prepend(this.track);
       const font=Math.min(g.u*c.rollSize,roll.clientHeight/1.34);
@@ -255,36 +251,17 @@ export class LiveEffects {
         roll.querySelector('.roll-hole').style.cssText=`left:${x}%;top:${y}%;width:${c.safeW}%;height:${c.safeH}%`;
       }
     }
-    if(stack){
-      this.cards??=document.createElement('div');this.cards.className='event-cards';stack.prepend(this.cards);
-      const scale=Math.min(stack.clientWidth/540,stack.clientHeight/98);
-      // Match the card's actual type scale, including height-limited layouts.
-      this.c.cardUnit=scale||g.u;
-      Object.assign(this.cards.style,{fontSize:scale+'px',gap:c.alertGap+'em',
-        justifyContent:c.alertAnchor.startsWith('b')?'flex-end':'flex-start',
-        alignItems:c.alertAnchor.endsWith('r')?'flex-end':'flex-start'});
-      this.maxCards=clamp(Math.floor((stack.clientHeight/scale+c.alertGap)/(98+c.alertGap)),1,c.alertLimit);
-      this.trim();
-      for(const el of this.cards.children)styleEventCard(el,this.c);
-    }
   }
   clearRoll(){
     this.track?.replaceChildren();this.track=null;this.ready=null;this.demoAt=0;this.trackSpan=0;
   }
-  clearAlerts(){
-    if(this.cards)for(const el of [...this.cards.children])dropCard(el);
-    this.cards=null;this.nextTrial=0;this.trialIndex=0;
-  }
   destroy(){
-    this.clearRoll();this.clearAlerts();this.ctx?.close().catch(()=>{});
+    this.clearRoll();this.ctx?.close().catch(()=>{});
   }
   receive(rows,seed=false){
-    // Expiring or filtering a row can make it disappear and return later.
-    // Retain a bounded set across those changes, including snapshots.
     const clear=this.hadRows&&!rows.length;
     this.hadRows=rows.length>0;
     if(clear){
-      if(this.cards)for(const el of [...this.cards.children])dropCard(el);
       this.track?.replaceChildren();this.ready?.fill(-Infinity);this.demoAt=0;
     }
     for(const row of rows){
@@ -305,30 +282,10 @@ export class LiveEffects {
       if(this.ids.size>256)this.ids.delete(this.ids.values().next().value);
       if(seed||row.history)continue;
       const interaction=Object.hasOwn(eventNames,row.type);
-      if(interaction)this.alert(row);
       if(!interaction||this.c?.rollGifts)this.fly(row);
     }
   }
-  sampleAlert(example){
-    if(!this.cards)return;
-    const items=[...this.cards.children];
-    if(!example){
-      for(const el of items)if(el.hasAttribute('data-sample'))dropCard(el);
-      this.nextTrial=0;return;
-    }
-    if(items.some(e=>!e.hasAttribute('data-sample'))||performance.now()<this.nextTrial)return;
-    const types=['gift','guard','sc','follow'].filter(type=>this.c.alertOptions[type].on);
-    if(!types.length)return;
-    const n=this.trialIndex||0,count=items.length?1:this.maxCards;
-    for(let i=0;i<count;i++){
-      const type=types[(n+i)%types.length];
-      this.alert(trialEvent(type,3,this.c.language),false,true);
-    }
-    this.trialIndex=n+count;
-    this.nextTrial=performance.now()+Math.min(3750,Math.min(...types.map(type=>this.c.alertOptions[type].seconds))*850);
-  }
   idle(example,examples){
-    this.sampleAlert(example);
     if(!this.track)return;
     if(!example){
       if(this.demoAt){
@@ -363,125 +320,135 @@ export class LiveEffects {
       {duration:1000*(span+width)/velocity,delay:slot.delay-lead,easing:'linear',fill:'both'});
     animation.onfinish=()=>el.remove();
   }
-  preview(type,rank=3){
-    if(!this.cards||!Object.hasOwn(trialRows,type))return;
-    this.alert(trialEvent(type,rank,this.c.language),true);
-  }
-  trim(){
-    const cards=this.cards;
-    while(cards.childElementCount>this.maxCards){
-      const oldest=cards.querySelector(':scope > :not(.ev-sc)')||cards.lastElementChild;
-      dropCard(oldest);
-    }
-  }
-  alert(row,manual=false,sample=false){
-    const {cards,c}=this,type=row.type;
-    if(!cards||!c.alertOptions[type]?.on)return;
-    if(!sample)for(const node of cards.querySelectorAll('[data-sample]'))dropCard(node);
-    const opts=c.alertOptions[type],now=performance.now();
-    const key=giftCombo(row,manual);
-    const old=key&&Array.from(cards.children).find(node=>node.combo===key&&now-node.received<comboWindow);
-    const count=(row.count||1)+(old?.count||0);
-    if(old)dropCard(old);
-    // A combo is still the original card even if its quantity is updated.
-    const position=old?.platePosition??(sample||manual?this.previewStep=(this.previewStep??-1)+1:platePosition(row,c,false));
-    const el=createEventCard(c,row,manual,count,position);
-    if(sample)el.dataset.sample='';
-    el.combo=key;el.count=count;el.received=now;
-    if(type==='sc'){
-      const last=cards.querySelector('.ev-sc');if(last)dropCard(last);
-      cards.prepend(el);
-    }else cards.append(el);
-    this.trim();
-    if(!cards.contains(el))return;
-    const duration=opts.seconds*1000,kind=opts.motion;
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(!reduced&&kind!=='none'){
-      const start=kind==='slide'?'translateX(-12%)':kind==='pop'?'scale(.82)':'none';
-      el.animate([{transform:start,opacity:0},{transform:'none',opacity:1}],{duration:360,easing:'cubic-bezier(.18,.82,.25,1.16)'});
-      el.animate([{opacity:1},{opacity:0}],{delay:duration-240,duration:240,fill:'forwards'});
-    }
-    if(old&&!reduced&&c.alertStyles.gift.showValue)el.querySelector('strong').animate([{transform:'scale(1.27)'},{transform:'none'}],{duration:270});
-    el.querySelector('.ev-progress').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration,fill:'forwards'});
-    const caption=el.querySelector('.ev-caption'),span=caption.firstElementChild;
-    const over=span.offsetWidth-caption.clientWidth;
-    if(over>0)span.animate([{transform:'translateX(0)'},{transform:`translateX(-${over}px)`}],
-      {delay:duration*.13,duration:duration*.74,fill:'both',easing:'linear'});
-    const seconds=el.querySelector('.ev-seconds');
-    const expire=()=>{
-      const left=duration-(performance.now()-now);
-      if(left<=0||!cards.contains(el)){dropCard(el);return}
-      if(seconds)seconds.textContent=Math.ceil(left/1000)+'s';
-      el.timer=setTimeout(expire,seconds?Math.min(left,1000):left);
-    };
-    expire();
-    if(!sample)eventChime(this.soundOwner||this,opts.sound,c.alertVolume,manual);
-  }
 }
-// Cards are a persistent view of chat history, separate from notification sounds,
-// gift combo tracking and SC pinning. A style link only reads appearance.
-export function messageStyle(c){
-  const source=c.cardSource!=='alerts'&&c.layers?.[c.cardSource]?.kind==='alerts'?instanceConfig(c,c.cardSource):c;
-  const alertStyles={message:c.cardStyle};
-  // A linked alert supplies the visual design. Viewer information belongs to this chat layer.
-  for(const key of Object.keys(eventNames))alertStyles[key]=c.cardInteractions==='alerts'?
-    {...source.alertStyles[key],picture:c.cardStyle.picture,showName:c.cardStyle.showName}:c.cardStyle;
-  const cardEffects={message:c.widgetFX?.cards||{}};
-  for(const key of Object.keys(eventNames))cardEffects[key]=c.cardInteractions==='alerts'?source.widgetFX?.alerts||{}:cardEffects.message;
-  const alertPlates=c.cardInteractions==='alerts'?source.alertPlates:c.cardPlates;
-  return {...c,alertStyles,cardEffects,alertPlates,widgetFX:{...c.widgetFX,alerts:c.widgetFX?.cards}};
-}
-const includeEvent={gift:'cardGift',sc:'cardSc',guard:'cardGuard',follow:'cardFollow'};
-export class CardFeed{
+// Unified interactive cards: displays any subset of message, gift, guard, sc and follow
+// with per-type appearance, duration, motion, sound, gift combo merging and SC pinning.
+export class CardFeed {
+  constructor(audio=false){
+    this.audio=audio;this.ids=new Set();this.manual=[];this.manualSeq=0;this.lastTone=-Infinity;this.previewStep=-1;
+  }
   mount(node,c,g){
     this.node=node;if(!node)return;
     this.list=document.createElement('div');this.list.className='event-cards';node.append(this.list);
     const scale=Math.min(node.clientWidth/540,node.clientHeight/98);
-    this.c={...messageStyle(c),cardUnit:scale||g.u,stageUnit:g.u};
+    this.c={...c,cardUnit:scale||g.u,stageUnit:g.u};
     Object.assign(this.list.style,{fontSize:scale+'px',gap:c.cardGap+'em',
       justifyContent:c.cardAnchor[0]==='b'?'flex-end':'flex-start',alignItems:c.cardAnchor[1]==='r'?'flex-end':'flex-start'});
     this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(98+c.cardGap)),1,c.cardLimit);
     this.key='';
   }
+  receive(rows,seed=false){
+    const c=this.c;
+    for(const row of rows){
+      if(!row.id||this.ids.has(row.id))continue;
+      this.ids.add(row.id);
+      if(this.ids.size>256)this.ids.delete(this.ids.values().next().value);
+      if(seed||row.history||!this.node||!c)continue;
+      const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
+      const opt=c.cardOptions?.[type];
+      if(opt?.on&&opt.sound!=='off')eventChime(this.soundOwner||this,opt.sound,c.cardVolume,false);
+    }
+  }
+  preview(type,rank=3){
+    if(!this.node||!Object.hasOwn(trialRows,type))return;
+    const c=this.c,opt=c.cardOptions?.[type];
+    if(!opt?.on)return;
+    const now=Date.now(),id='manual-'+(++this.manualSeq);
+    const row={...trialEvent(type,rank,c.language),id,manual:true,ts:now,platePosition:++this.previewStep};
+    const key=giftCombo(row,true);
+    const old=key&&this.manual.find(m=>m.combo===key&&now-m.ts<comboWindow);
+    if(old){
+      old.count=(old.count||1)+(row.count||1);
+      old.ts=now;old.revision=(old.revision||0)+1;
+      old.expires=now+(opt.seconds||6)*1000;
+    }else{
+      this.manual.push({...row,combo:key,count:row.count||1,revision:0,expires:now+(opt.seconds||6)*1000});
+    }
+    eventChime(this.soundOwner||this,opt.sound,c.cardVolume,true);
+    this.draw(this.lastRows||[],now,false,[]);
+  }
   draw(rows,now,example,examples){
     if(!this.node)return;
-    const c=this.c,ms=c.cardDuration*1000;
-    const items=rows.filter(r=>r.id&&(!ms||!r.ts||now-r.ts<ms)&&
-      (!Object.hasOwn(eventNames,r.type)||(c.cardInteractions!=='off'&&c[includeEvent[r.type]]))).slice(-this.limit);
-    if(example&&!items.length){
-      const offset=Math.floor(now/4200);
-      const kinds=Object.keys(eventNames).filter(type=>c.cardInteractions!=='off'&&c[includeEvent[type]]);
-      for(let i=offset-this.limit+1;i<=offset;i++){
-        const [user,text,,profile]=examples[i%examples.length];
-        const event=kinds.length&&i%3===0?trialEvent(kinds[Math.floor(i/3)%kinds.length],3,c.language):null;
-        const shared=c.cardInteractions!=='alerts'||!kinds.length;
-        const slot=shared?i:event?Math.floor(i/3):i-Math.floor(i/3)-1;
-        items.push({id:'sample-'+i,sample:true,platePosition:slot,ts:now,...(event||{user,text,profile})});
+    this.lastRows=rows;
+    const c=this.c,opts=c.cardOptions;
+    this.manual=this.manual.filter(m=>now<m.expires);
+    const combined=[];
+    for(const r of rows){
+      if(!r.id)continue;
+      const type=Object.hasOwn(eventNames,r.type)?r.type:'message';
+      const opt=opts[type];
+      if(!opt?.on)continue;
+      const ms=opt.seconds*1000;
+      if(ms&&r.ts&&now-r.ts>=ms)continue;
+      const key=giftCombo(r,false);
+      const prev=key&&combined.find(x=>x.combo===key&&r.ts&&x.ts&&Math.abs(r.ts-x.ts)<comboWindow);
+      if(prev){
+        prev.count=(prev.count||1)+(r.count||1);
+        prev.ts=r.ts;prev.revision=(prev.revision||0)+1;
+      }else{
+        combined.push({...r,type,combo:key,count:r.count||1,cardMs:ms});
       }
     }
+    const items=[...combined,...this.manual.map(m=>({...m,cardMs:Math.max(1000,m.expires-m.ts)}))];
+    if(items.length>this.limit){
+      while(items.length>this.limit){
+        const idx=items.findIndex(item=>item.type!=='sc');
+        items.splice(idx>=0?idx:0,1);
+      }
+    }
+    if(example&&!items.length){
+      const offset=Math.floor(now/4200);
+      const kinds=Object.keys(cardNames).filter(type=>opts[type]?.on);
+      if(kinds.length){
+        for(let i=offset-this.limit+1;i<=offset;i++){
+          const type=kinds[((i%kinds.length)+kinds.length)%kinds.length];
+          const [user,text,,profile]=examples[((i%examples.length)+examples.length)%examples.length];
+          const event=type==='message'?null:trialEvent(type,3,c.language);
+          const ms=opts[type].seconds*1000;
+          items.push({id:'sample-'+i,sample:true,platePosition:i,ts:now,cardMs:ms,...(event||{type:'message',user,text,profile})});
+        }
+      }
+    }
+    // Keep the newest SC pinned at the top edge when mixed with other cards.
+    const scIndex=items.findLastIndex(x=>x.type==='sc');
+    if(scIndex>=0){
+      const sc=items.splice(scIndex,1)[0];
+      items.unshift(sc);
+    }
     let key='';
-    for(const r of items)key+=r.id+':'+(r.revision||0)+'|';
+    for(const r of items)key+=r.id+':'+(r.revision||0)+':'+(r.count||1)+'|';
     if(this.key===key)return;
     this.key=key;
     const current=new Map([...this.list.children].map(node=>[node.dataset.id,node]));
     const keep=new Set(items.map(r=>String(r.id)));
     for(const [id,node] of current)if(!keep.has(id))node.remove();
     const minimal=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cursor=this.list.firstElementChild;
     for(const row of items){
       const previous=current.get(String(row.id));
-      if(previous&&previous.chatRevision===(row.revision||0))continue;
-      const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
-      const el=createEventCard(c,{...row,type},false,row.count||1,row.platePosition);
+      const rev=(row.revision||0)+':'+(row.count||1);
+      if(previous&&previous.chatRevision===rev){
+        if(previous!==cursor)this.list.insertBefore(previous,cursor);
+        else cursor=cursor.nextElementSibling;
+        continue;
+      }
+      const type=row.type,opt=opts[type],ms=row.cardMs||0;
+      const el=createEventCard(c,row,!!row.manual,row.count||1,row.platePosition);
       if(row.sample)el.dataset.sample='';
-      el.chatRevision=row.revision||0;
-      if(previous)previous.replaceWith(el);else this.list.append(el);
+      el.chatRevision=rev;
+      if(previous){previous.replaceWith(el);if(previous===cursor)cursor=el.nextElementSibling}
+      else this.list.insertBefore(el,cursor);
       const name=el.querySelector('.ev-user b');
       if(name?.clientWidth&&name.scrollWidth>name.clientWidth){
-        name.style.fontSize=Math.max(16,c.alertStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
+        name.style.fontSize=Math.max(16,c.cardStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
       }
-      if(!previous&&!minimal&&c.cardMotion!=='none'){
-        const transform=c.cardMotion==='pop'?'scale(.88)':c.cardMotion==='slide'?'translateY(20%)':'none';
-        el.animate([{transform,opacity:0},{transform:'none',opacity:1}],{duration:270,easing:'cubic-bezier(.2,.85,.27,1)'});
+      const motionKind=opt?.motion||'slide';
+      if(!previous&&!minimal&&motionKind!=='none'){
+        const transform=motionKind==='pop'?'scale(.82)':motionKind==='slide'?'translateX(-12%)':'none';
+        el.animate([{transform,opacity:0},{transform:'none',opacity:1}],{duration:300,easing:'cubic-bezier(.18,.82,.25,1.16)'});
+      }
+      if(previous&&row.type==='gift'&&!minimal&&c.cardStyles.gift.showValue){
+        el.querySelector('strong')?.animate([{transform:'scale(1.27)'},{transform:'none'}],{duration:270});
       }
       const left=ms?clamp(ms-(now-(row.ts||now)),0,ms):0;
       const bar=el.querySelector('.ev-progress'),seconds=el.querySelector('.ev-seconds');
@@ -497,9 +464,17 @@ export class CardFeed{
   }
   tick(now){
     if(!this.node)return;
+    let expired=false;
     for(const el of this.list.querySelectorAll('[data-expires]')){
-      const s=Math.max(0,Math.ceil((+el.dataset.expires-now)/1000))+'s';
+      const left=+el.dataset.expires-now;
+      if(left<=0)expired=true;
+      const s=Math.max(0,Math.ceil(left/1000))+'s';
       if(el.textContent!==s)el.textContent=s;
     }
+    if(this.manual.some(m=>now>=m.expires))expired=true;
+    if(expired)this.draw(this.lastRows||[],now,false,[]);
+  }
+  destroy(){
+    this.manual=[];this.node=null;this.list=null;this.ctx?.close().catch(()=>{});
   }
 }

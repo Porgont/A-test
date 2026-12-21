@@ -56,12 +56,12 @@ function typeStroke(ctx,ui){
     ui.color('s.outlineColor','描边颜色',roll?'#0b152c':'#0d1e34',true);
 }
 function typeContent(ctx){
-  const {k,card,type}=ctx,alerts=k==='alerts',ui=fieldUI(ctx);
+  const {k,card}=ctx,isCards=k==='cards',ui=fieldUI(ctx);
   const heading=(title,name)=>`<div class="parts-heading"><b>${title}</b><button type="button" class="btn linklike" data-reset-type="${name}">${icon('undo',14)}恢复默认</button></div>`;
-  const copy=(scope,label)=>alerts?`<button type="button" class="btn secondary full" data-copy-type="${scope}">${icon('copy',15)}${label}</button>`:'';
+  const copy=(scope,label)=>isCards?`<button type="button" class="btn secondary full" data-copy-type="${scope}">${icon('copy',15)}${label}</button>`:'';
   return heading('文字排版','words')+typeFields(ctx,ui)+typeStroke(ctx,ui)+copy('words','将排版应用到全部类型')+
     (card?heading('图标与信息','detail')+cardFields(ctx,'detail',ui)+copy('detail','将信息设置应用到全部类型'):'')+
-    (alerts?ui.range('v.alertGap','卡片间距',0,36):'');
+    (isCards?ui.range('v.cardGap','卡片间距',0,36):'');
 }
 export function typeInspector(c,id,k,type){
   if(!textWidgets.includes(k))return '';

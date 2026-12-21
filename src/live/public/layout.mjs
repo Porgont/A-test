@@ -16,7 +16,7 @@ const tool=(action,img,title)=>`<button type="button" data-act="${action}" title
 const actions=`${tool('freeTransform','xform','自由变换 (T)')}${tool('raiseWidget','layers','置于顶层')}${tool('resetWidget','undo','恢复自动位置')}${tool('removeWidget','trash','移除组件')}${tool('doneWidget','check','完成编辑')}`;
 
 // This layer sits outside the scaled OBS canvas. Handles retain their size at 720p and 4K.
-export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{},{dialog,report,getKind=()=>'gift',getRank=()=>3}={}){
+export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,refreshAudio=()=>{},{dialog,report,getKind=()=>'message',getRank=()=>3}={}){
   installTypeInspector(get,commit,getKind,report);
   const host=stage.container;
   const layer=document.createElement('div');
@@ -161,7 +161,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const snapBox=$('#snapLayers');if(snapBox)snapBox.checked=snapping;
     // Keep the card's scale and anchor, but leave the live list truly empty.
     // CSS tracks the first arrival and the last removal, even on timer expiry.
-    for(const list of stage.el.querySelectorAll(':is(.event-stack,.message-stack) > .event-cards:only-child')){
+    for(const list of stage.el.querySelectorAll('.message-stack > .event-cards:only-child')){
       const slot=list.cloneNode(false);
       slot.className='card-slot';
       slot.innerHTML=emptyCard(c,list.parentElement.dataset.widget);

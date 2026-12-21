@@ -827,17 +827,15 @@ div.source-options p{display:grid;grid-template-columns:74px 1fr}
 
 /* Live effects are transparent. Only the editor draws outlines and drag tabs. */
 /* The entire rolling track is draggable in the editor, including gaps between messages. */
-#stage [data-widget].event-stack{pointer-events:none}
-#stage [data-widget] :is(.fly-line,.event-card){pointer-events:auto;cursor:grab;touch-action:none}
-#stage.arranging .roll-region::after,#stage.arranging .event-stack::after{
+#stage.arranging .roll-region::after{
  content:"全屏弹幕";position:absolute;bottom:0;right:0;font-size:23em;line-height:1.3;color:#fff;background:#195ccfcf;
  padding:.15em .48em;border-radius:.35em 0 0;pointer-events:auto;cursor:grab;touch-action:none}
-#stage.arranging .event-stack::after{content:"互动提醒"}
 #stage .roll-hole{display:none;position:absolute;background:repeating-linear-gradient(130deg,#4195f519 0 9em,#4195f533 9em 18em);
  outline:3em dashed #3086ff;outline-offset:-3em}
 #stage.arranging .roll-hole:not([hidden]){display:block}
-.segments.chat-tabs button,.segments.event-tabs button{font-size:13px;padding:3px 1px;letter-spacing:0}
-.segments.event-tabs button:nth-child(3){flex:1.35}
+.segments.chat-tabs button,.segments.event-tabs button{font-size:12px;padding:3px 1px;letter-spacing:0}
+.segments.event-tabs button:nth-child(1),.segments.event-tabs button:nth-child(4){flex:1.45}
+.card-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
 .scene-layout,.effect-head>div,.effect-actions,.part-header{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .scene-layout,.effect-head{padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--inset)}
 .scene-layout{font-size:13px;flex-wrap:wrap;gap:5px;padding:8px 10px;color:var(--sub)}
@@ -1132,10 +1130,10 @@ div.source-options p{display:grid;grid-template-columns:74px 1fr}
 #stage .layer-songtitle.track-idle:lang(en)::before{content:"Song title · Preview only"}
 #stage.arranging .live-stage:lang(en) .lyric-wall.empty::after{content:"Synced lyrics · Play a track with timed lyrics"}
 #stage.arranging .live-stage:lang(en) .roll-region::after{content:"Full-screen chat"}
-#stage.arranging .live-stage:lang(en) .event-stack::after{content:"Alerts"}
-#stage.arranging .live-stage:lang(en) .message-stack::after{content:"Chat cards"}
+#stage.arranging .live-stage:lang(en) .message-stack::after{content:"Interactive cards"}
 #stage [data-widget].message-stack{pointer-events:none}
-#stage.arranging .message-stack::after{content:"弹幕卡片";position:absolute;bottom:0;right:0;font-size:23em;line-height:1.3;color:white;background:#195ccfcf;padding:.15em .48em;pointer-events:auto;cursor:grab;touch-action:none}
+#stage [data-widget] :is(.fly-line,.event-card){pointer-events:auto;cursor:grab;touch-action:none}
+#stage.arranging .message-stack::after{content:"互动卡片";position:absolute;bottom:0;right:0;font-size:23em;line-height:1.3;color:white;background:#195ccfcf;padding:.15em .48em;pointer-events:auto;cursor:grab;touch-action:none}
 @media(max-width:1120px){
   .preview:has(.arranging) .dimensions{display:none}
   .preview-actions .btn{padding-inline:5px}

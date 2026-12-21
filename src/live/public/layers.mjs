@@ -1,4 +1,4 @@
-import {rollPresets,eventNames,esc,fmt,slideSize,slideIndex,ratios,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
+import {rollPresets,cardNames,esc,fmt,slideSize,slideIndex,ratios,widgetTypes,widgetInfo,layerTypes,layerStack,remainingMs,widgetOn,instanceConfig,isInstance,layerKind,isHidden,isLocked,scenes} from './core.mjs';
 import {btn,tool,chevron,label,tip,line,number,select,toggle,range,row,segments,group} from './controls.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
@@ -30,7 +30,7 @@ export function layerInfo(c,id){
   return v.lock?'等比缩放':'自由缩放';
 }
 const sections=[
-  ['直播互动',['chat','cards','rolling','alerts','ranking']],
+  ['直播互动',['chat','cards','rolling','ranking']],
   ['图片与视频',['image','gif','video','gallery','game']],
   ['音乐',['music','songtitle','lyrics','spectrum','vinyl']],
   ['时间',['clock','timer','countdown','pomodoro']],
@@ -231,36 +231,28 @@ function rollSection(c,id){
     row(number('safeX','左边距 (%)',c,0,95),number('safeY','上边距 (%)',c,0,95))+
     row(number('safeW','宽度 (%)',c,5,100-c.safeX),number('safeH','高度 (%)',c,5,100-c.safeY)):'');
 }
-function alertSection(c,kind,rank,id){
-  const opt=c.alertOptions[kind],name=eventNames[kind];
-  const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-event-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
-  return segments('alertKind',Object.entries(eventNames),kind,true,'event-tabs')+
-    `<label class="toggle-line"><span>接收${name}提醒</span><span class="switch"><input type="checkbox" role="switch" data-event-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
-    row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="2" max="30" step="1" data-event-option="seconds" value="${opt.seconds}"></label>`,
+function cardSection(c,kind,rank,id){
+  const active=Object.hasOwn(cardNames,kind)?kind:'message';
+  const opt=c.cardOptions[active],name=cardNames[active];
+  const choices=(prop,txt,values)=>`<label class="field">${label(txt)}<div class="select-box"><select data-card-option="${prop}">${values.map(([v,txt])=>`<option value="${v}" ${opt[prop]===v?'selected':''}>${txt}</option>`).join('')}</select>${chevron()}</div></label>`;
+  const filters=Object.entries(cardNames).map(([type,text])=>
+    `<label class="layer-check"><input type="checkbox" data-card-on="${type}" ${c.cardOptions[type].on?'checked':''}>${text}</label>`).join('');
+  return `<div class="parts-heading"><b>显示的消息类型</b></div>
+    <div class="ws-pair card-filters">${filters}</div>
+    <p class="note">可同时勾选多类消息，切换下方标签分别调整每种消息的停留时间、动画、提示音和外观。</p>`+
+    segments('alertKind',Object.entries(cardNames),active,true,'event-tabs')+
+    `<label class="toggle-line"><span>显示${name}</span><span class="switch"><input type="checkbox" role="switch" data-card-option="on" ${opt.on?'checked':''}><i></i></span></label>`+
+    row(`<label class="field">${label('停留时间 (秒)')}<input type="number" min="0" max="120" step="1" data-card-option="seconds" value="${opt.seconds}"></label>`,
     choices('motion','入场动画',[['slide','滑入'],['pop','弹出'],['fade','淡入'],['none','无动画']]))+
     choices('sound','提示音',[['off','静音'],['light','轻响'],['bell','风铃'],['rise','上行音阶']])+
-    (kind==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
-    btn('previewAlert','play','试播'+name+'提醒','secondary full','仅在编辑器内试播',!isHidden(c,id)&&opt.on?'':'disabled')+
-    `<p class="note">${!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请在组件管理中显示此图层，并开启当前提醒类型。'}${kind==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':kind==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
-    line+range('alertVolume','各类提醒音量',c,0,100,'%')+
-    select('alertAnchor','提醒位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.alertAnchor)+
-    range('alertLimit','最多同时显示',c,1,5,' 张')+
-    '<p class="note">卡片过多时优先显示醒目留言。下方可调整所选类型的排版、图标和显示信息。</p>'+
-    tip('实时连接或开放平台收到互动事件时才会提醒。网页转发、独立浏览器和近期记录只提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
-}
-
-function cardControls(c){
-  const pick=(k,label,choices)=>`<label class="ws-select"><span>${label}</span><div class="select-box"><select data-setting="${k}">${choices.map(([value,name])=>`<option value="${value}" ${value===c[k]?'selected':''}>${esc(name)}</option>`).join('')}</select>${icon('v',14)}</div></label>`;
-  const alerts=['alerts',...Object.keys(c.layers).filter(id=>c.layers[id].kind==='alerts')];
-  const flags={cardGift:'礼物',cardGuard:'上舰',cardSc:'醒目留言',cardFollow:'关注'};
-  return `${pick('cardInteractions','互动消息',[['off','只显示普通弹幕'],['same','与普通弹幕同款'],['alerts','跟随互动提醒外观']])}
-    ${c.cardInteractions==='alerts'?pick('cardSource','跟随的组件',alerts.map(id=>[id,layerName(c,id)])):''}
-    ${c.cardInteractions==='off'?'':`<div class="ws-pair">${Object.entries(flags).map(([k,name])=>`<label class="layer-check"><input type="checkbox" data-setting="${k}" ${c[k]?'checked':''}>${name}</label>`).join('')}</div>
-      <p class="note">可独立接收互动消息。跟随外观时使用对应提醒的卡片样式，不会重复播放提示音。</p>`}
-    <div class="ws-pair">${pick('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']])}
-    ${pick('cardMotion','入场动画',[['slide','滑入'],['fade','淡入'],['pop','弹出'],['none','无动画']])}</div>
-    ${[['cardLimit','最多显示',1,16,' 张'],['cardDuration','停留时间',0,120,' 秒'],['cardGap','卡片间距',0,36,' px']].map(([k,label,min,max,unit])=>`<label class="layer-slide">${label}<input aria-label="${label}" type="range" min="${min}" max="${max}" value="${c[k]}" data-setting="${k}" data-unit="${unit}" style="--fill:${(c[k]-min)*100/(max-min)}%"><output id="${k}-val">${c[k]}${unit}</output></label>`).join('')}
-    <p class="note">停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。</p>`;
+    (active==='guard'?group('试播等级',segments('trialRank',[['3','舰长'],['2','提督'],['1','总督']],String(rank),true)):'')+
+    btn('previewAlert','play','试播'+name,'secondary full','仅在编辑器内试播',!isHidden(c,id)&&opt.on?'':'disabled')+
+    `<p class="note">${active==='message'?'停留时间设为 0 可一直保留，空间不足时挤掉最早的消息。':!isHidden(c,id)&&opt.on?'试播仅在控制台显示，不会发到直播画面。':'试播前请显示此图层，并勾选当前消息类型。'}${active==='gift'?'连续收到同一观众的相同礼物时，数量会累加。':active==='sc'?'最新一条醒目留言会置顶并显示倒计时。':''}</p>`+
+    line+range('cardVolume','提示音音量',c,0,100,'%')+
+    select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
+    range('cardLimit','最多同时显示',c,1,16,' 张')+
+    '<p class="note">卡片过多时优先保留醒目留言。下方可调整所选消息类型的排版、图标和显示信息。</p>'+
+    tip('实时连接或开放平台收到互动事件时才会显示礼物、上舰等互动。网页转发和独立浏览器仅提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
 }
 // Both locations edit the same scene settings. Only one inspector is mounted at a time.
 export function canvasRatio(c){
@@ -295,10 +287,9 @@ function galleryInspector(c,now){
   </section>`;
 }
 function detail(v,id,now,c,owner,type,rank){
-  if(id==='cards')return cardControls(c);
+  if(id==='cards')return cardSection(c,type,rank,owner);
   if(v&&Object.hasOwn(extraTypes,v.kind))return extraInspector(v,id);
   if(id==='rolling')return rollSection(c,owner);
-  if(id==='alerts')return alertSection(c,type,rank,owner);
   if(id==='lyrics')return '';
   if(id==='game')return canvasRatio(c)+canvasAppearance(c)+'<p class="note">每个布局只能放一个透明画布。拖动可移动，拉动边框可等比缩放。请同步调整 OBS/B站直播姬中下层画面的位置和大小。</p>';
   if(id==='clock')return `<label class="layer-check"><input type="checkbox" data-setting="clockIcon" ${c.clockIcon?'checked':''}>显示时钟图标</label>`;
@@ -358,7 +349,7 @@ function alignment(c,id){
     <div class="align-actions">${alignItems.map(([edge,name])=>`<button type="button" data-act="alignWidget" data-edge="${edge}" title="${name}" aria-label="${name}">${icon('align'+edge[0].toUpperCase()+edge.slice(1),18)}</button>`).join('')}</div>
     <p class="note overlap-note" hidden></p></div>`;
 }
-export function layerInspector(c,id,now,type='gift',rank=3){
+export function layerInspector(c,id,now,type='message',rank=3){
   const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
   const locked=isLocked(c,id),hidden=isHidden(c,id);
   const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,id,type,rank);
@@ -369,9 +360,9 @@ export function layerInspector(c,id,now,type='gift',rank=3){
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
     ${hidden||locked?'':`<button type="button" class="btn secondary full free-transform" data-act="freeTransform" title="自由变换 (T)">${icon('xform',16)}自由变换<kbd>T</kbd></button>`}
     ${editorEntry(c,id)}
-    ${kind==='alerts'||kind==='cards'?platePanel(view,kind):''}
+    ${kind==='cards'?platePanel(view,kind):''}
     ${content}
-    ${['chat','rolling','cards','alerts'].includes(kind)?btn('outputs','layers','分离输出','linklike','单独预览或复制链接','data-tab="'+kind+'"'):''}
+    ${['chat','rolling','cards'].includes(kind)?btn('outputs','layers','分离输出','linklike','单独预览或复制链接','data-tab="'+kind+'"'):''}
     ${typeInspector(c,id,kind,type)}
     <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
       `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>

@@ -13,7 +13,6 @@ import {standaloneConfig} from '../public/files.mjs';
 import {layerInspector} from '../public/layers.mjs';
 import {beginLook,effectSections} from '../public/stylemodel.mjs';
 import {layerFields} from '../public/layerstyle.mjs';
-import {messageStyle} from '../public/stream.mjs';
 
 const styledFace={gradient:true,end:'#df9265',angle:36,glow:'#1753fb',power:76,blur:21,blink:true};
 const turn={turn:26.5,pivot:7},box=rect(640,390,320,120);
@@ -230,57 +229,36 @@ test('new rolling layers can be placed separately and return to their own automa
     assert.deepEqual(liveRect(c,'rolling',geometry(c)),placed);
   }
 });
-test('copying cards rebinds the alert source only when both layers are copied',()=>{
-  const c=normalize({cards:true,alerts:true,cardSource:'alerts-2',layers:{
-    'alerts-2':{options:{alertStyles:{gift:{tint:'#f478ed'}}}},'cards-2':{options:{cardSource:'alerts'}}
-  },layerOrder:['alerts','cards','cards-2','alerts-2']});
-  const {ids,patch}=copyAt(c,{alerts:box,cards:box,'alerts-2':box,'cards-2':box},geometry(c));
+test('copying interactive cards preserves independent per-type styles without cross-layer links',()=>{
+  const c=normalize({cards:true,cardStyles:{gift:{tint:'#f478ed'}},layers:{
+    'cards-2':{kind:'cards',options:{cardStyles:{sc:{tint:'#237ede'}}}}
+  },layerOrder:['cards','cards-2']});
+  const {ids,patch}=copyAt(c,{cards:box,'cards-2':box},geometry(c));
   const copied=applySettings(c,patch);
-  assert.equal(instanceConfig(copied,ids[1]).cardSource,ids[3]);
-  assert.equal(instanceConfig(copied,ids[2]).cardSource,ids[0]);
-  assert.equal(copied.cardSource,'alerts-2');
-  assert.equal(copied.layers['cards-2'].options.cardSource,'alerts');
-  const only=copyAt(c,{cards:box},geometry(c));
-  assert.equal(instanceConfig(applySettings(c,only.patch),only.ids[0]).cardSource,'alerts-2');
+  assert.equal(instanceConfig(copied,ids[0]).cardStyles.gift.tint,'#f478ed');
+  assert.equal(instanceConfig(copied,ids[1]).cardStyles.sc.tint,'#237ede');
+  assert.equal('cardSource' in copied,false);
 });
-test('group presets recreate card-to-alert links after renumbering, saving and reloading',()=>{
-  const c=normalize({cards:true,cardSource:'alerts-2',layers:{'alerts-2':{options:{alertStyles:{gift:{tint:'#f478ed'}}}}}});
-  const saved=normalize(JSON.parse(JSON.stringify({...c,...saveGroup(c,['cards','alerts-2'],'Cards',{})})));
+test('group presets recreate independent interactive card styles after saving and reloading',()=>{
+  const c=normalize({cards:true,cardStyles:{gift:{tint:'#f478ed'}},layers:{'cards-2':{kind:'cards',options:{cardStyles:{guard:{tint:'#12aa88'}}}}}});
+  const saved=normalize(JSON.parse(JSON.stringify({...c,...saveGroup(c,['cards','cards-2'],'Cards',{})})));
   const {ids,patch}=addGroup(saved,0,100);
   const next=applySettings(saved,patch);
-  const cards=ids.find(id=>id.startsWith('cards-')),alerts=ids.find(id=>id.startsWith('alerts-'));
-  assert.equal(instanceConfig(next,cards).cardSource,alerts);
-  next.layers['alerts-2'].options.alertStyles.gift.tint='#237ede';
-  assert.equal(messageStyle(instanceConfig(next,cards)).alertStyles.gift.tint,'#f478ed');
-  const again=applySettings(next,addGroup(next,0,200).patch);
-  assert.equal(again.layers['cards-3'].options.cardSource,'alerts-4');
-  assert.equal(again.layers[cards].options.cardSource,alerts);
-  const invalid=structuredClone(saved.groupPresets);
-  const index=invalid[0].items.findIndex(item=>item.data.kind==='cards');
-  invalid[0].items[index].cardSourceIndex=index;
-  assert.equal(normalize({groupPresets:invalid}).groupPresets[0].items[index].cardSourceIndex,undefined);
+  assert.equal(instanceConfig(next,ids[0]).cardStyles.gift.tint,'#f478ed');
+  assert.equal(instanceConfig(next,ids[1]).cardStyles.guard.tint,'#12aa88');
+  next.cardStyles.gift.tint='#237ede';
+  assert.equal(instanceConfig(next,ids[0]).cardStyles.gift.tint,'#f478ed');
 });
-test('removed alert references fall back before a different layer can reuse the number',()=>{
-  const c=normalize({cards:true,cardSource:'alerts-2',layers:{
-    'cards-2':{options:{cardSource:'alerts-2'}},'alerts-2':{}
-  }});
-  assert.equal(instanceConfig(c,'cards-2').cardSource,'alerts-2');
-  const removed=applySettings(c,{layers:{'cards-2':c.layers['cards-2']}});
-  const recreated=add(removed,'alerts');
-  assert.ok(recreated.layers['alerts-2']);
-  for(const view of [removed,recreated]){
-    assert.equal(view.cardSource,'alerts');
-    assert.equal(instanceConfig(view,'cards-2').cardSource,'alerts');
-  }
-});
-test('restoring a group cannot capture an absent external source by reusing its number',()=>{
-  const c=normalize({alerts:true,cards:true,cardSource:'alerts-2',layers:{'alerts-2':{}}});
-  const saved=saveGroup(c,['alerts','cards'],'External',{});
-  const linked=applySettings(c,saved);
-  assert.equal(addGroup(linked,0,0).patch.layers['cards-2'].options.cardSource,'alerts-2');
-  const fresh=normalize(saved),added=addGroup(fresh,0,0);
-  assert.ok(added.patch.layers['alerts-2']);
-  assert.equal(added.patch.layers['cards-2'].options.cardSource,'alerts');
+test('legacy group presets with alert links bake styles into interactive cards on import',()=>{
+  const migrated=normalize({groupPresets:[{name:'Legacy',items:[
+    {data:{kind:'cards',options:{cardInteractions:'alerts',cardStyle:{fill:'#123456'}}},cardSourceIndex:1,box:{x:.1,y:.1,w:.2,h:.2}},
+    {data:{kind:'alerts',options:{alertStyles:{gift:{tint:'#f478ed'}}}},box:{x:.3,y:.1,w:.2,h:.2}}
+  ]}]});
+  const items=migrated.groupPresets[0].items;
+  assert.equal(items.length,2);
+  assert.equal(items[0].data.options.cardStyles.gift.tint,'#f478ed');
+  assert.equal(items[1].data.kind,'cards');
+  assert.equal(items[1].data.options.cardOptions.message.on,false);
 });
 test('a group preset reproduces rotation and clock effects but resets only its new timer',()=>{
   let c=move(normalize({clockFace:styledFace,timer:true,timerFace:styledFace,timerStart:999}),'clock',box,turn);

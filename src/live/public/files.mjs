@@ -59,9 +59,7 @@ export function mediaRefs(config){
   // Backups keep inactive lists as well, so switching a plate back on still
   // works after importing a scene, a copied layer or a group preset.
   for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
-    for(const list of [owner?.alertPlates,owner?.cardPlates]){
-      for(const item of list?.items||[])ids.push(item.file);
-    }
+    for(const item of owner?.cardPlates?.items||[])ids.push(item.file);
   }
   return [...new Set([...files,...ids].filter(x=>fileId.test(x)))];
 }
@@ -153,14 +151,8 @@ export function standaloneConfig(settings){
   }
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
   // Offline HTML has no editor. Avoid including an inactive private image list.
-  const followed=new Set(),views=[cfg,...Object.values(cfg.layers).filter(v=>v.kind==='cards').map(v=>v.options)];
-  for(const view of views){
-    const shown=view!==cfg||cfg.cards&&!isHidden(cfg,'cards');
-    if(!shown||view.cardPlates?.mode!=='image')delete view.cardPlates;
-    if(shown&&view.cardInteractions==='alerts')followed.add(view.cardSource);
-  }
-  if(!(cfg.alerts&&!isHidden(cfg,'alerts')||followed.has('alerts'))||cfg.alertPlates.mode!=='image')delete cfg.alertPlates;
-  for(const v of Object.values(cfg.layers))if(v.options?.alertPlates?.mode==='simple')delete v.options.alertPlates;
+  if(!(cfg.cards&&!isHidden(cfg,'cards'))||cfg.cardPlates?.mode!=='image')delete cfg.cardPlates;
+  for(const v of Object.values(cfg.layers))if(v.options?.cardPlates?.mode==='simple')delete v.options.cardPlates;
   if(!cfg.gallery)cfg.galleryItems=[];
   else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);

@@ -39,12 +39,12 @@ function blurFields(ctx,ui){
   const path=card?'card.blur':k==='glass'?'v.blur':'fx.blur';
   const fallback=card?fx.blur??11:widgetBlur({...c,widgetFX:{}},id);
   return ui.range(path,'背景模糊',0,80,' px',fallback)+
-    (k==='alerts'?`<div class="fx-actions fx-inherit"><button type="button" class="btn linklike" data-inherit-blur>跟随组件（${fx.blur??11} px）</button><button type="button" class="btn linklike" data-blur-base>设为组件默认</button></div>`:'')+
+    (card?`<div class="fx-actions fx-inherit"><button type="button" class="btn linklike" data-inherit-blur>跟随组件（${fx.blur??11} px）</button><button type="button" class="btn linklike" data-blur-base>设为组件默认</button></div>`:'')+
     (k==='game'?'<p class="note">边框开关和圆角在「布局」或透明画布的组件设置中调整。</p>':k==='rolling'?'<p class="note">背景模糊只跟随每条文字移动。</p>':
       '<p class="note">模糊组件后面的画面。降低底板不透明度，能更清楚地看到磨砂效果。</p>')+
     ui.range('fx.soften','内容模糊',0,48)+
     '<p class="note">模糊组件本身。设为 0 可保持文字和图片清晰。</p>'+
-    (k==='alerts'?'<p class="note">背景模糊按提醒类型保存，内容模糊作用于整个互动提醒组件。</p>':'')+
+    (card?'<p class="note">背景模糊按消息类型保存，内容模糊作用于整个互动卡片组件。</p>':'')+
     '<p class="note">只影响网页内的画面，直播软件里的下层画面不受影响。</p>';
 }
 function typeEffects(ctx,ui){
@@ -67,7 +67,7 @@ export function layerFields(ctx,page){
 }
 
 // Modal state is a private snapshot. Only Apply touches the scene or history.
-export function editLayerStyle(c,id,{get,commit,dialog,alert='gift',rank=3}){
+export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3}){
   if(!id)throw Error('请先选择一个图层。');
   const ctx=beginLook(c,id,alert,rank),pages=effectSections(ctx.k),isCard=!!ctx.card;
   let page=Object.keys(pages)[0],night=c.skin==='night',before=false,zoomed=true,raf=0;
@@ -205,9 +205,9 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='gift',rank=3}){
     }else if('blurBase'in d){
       ctx.fx.blur=ctx.card.blur>=0?ctx.card.blur:ctx.fx.blur??11;
       ctx.card.blur=-1;
-      warn('跟随组件的提醒将使用这个模糊值。');
+      warn('跟随组件的消息类型将使用这个模糊值。');
     }else if('duplicate'in d){
-      duplicateCards(ctx);warn('已复制到全部提醒类型，应用设置后生效。');
+      duplicateCards(ctx);warn('已复制到全部消息类型，应用设置后生效。');
     }else if(d.look)panelPreset(ctx,d.look);
     else if(d.clockPreset)clockPreset(ctx,d.clockPreset);
     else if('resetSection'in d)restoreSection(ctx,page);

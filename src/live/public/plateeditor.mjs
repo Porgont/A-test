@@ -1,9 +1,9 @@
 import {plateKinds,plateLimit,plateItem,plateSource,plateSize,plateGeometry,plateRatio,reorderPlate} from './plates.mjs';
-import {esc,eventNames,clamp,layerKind,instanceConfig} from './core.mjs';
+import {esc,cardNames,clamp,layerKind,instanceConfig} from './core.mjs';
 import {icon} from './icons.mjs';
-import {createEventCard,trialEvent,messageStyle,paintPlate} from './stream.mjs';
+import {createEventCard,trialEvent,paintPlate} from './stream.mjs';
 
-const field=kind=>kind==='cards'?'cardPlates':'alertPlates';
+const field=()=>'cardPlates';
 const caption=item=>plateKinds[item.file]||'自定义图片';
 const command=(op,arg='')=>'data-act="plate" data-op="'+op+'" data-arg="'+arg+'"';
 const switcher=(op,items,selected)=>`<div class="segments inner-tabs plate-options">${Object.entries(items).map(([key,label])=>
@@ -40,14 +40,13 @@ export function platePanel(view,kind){
       </div>
       <div class="plate-head"><b>背景列表</b>${items.length>1?'<span>点缩略图可固定一张</span>':''}</div>
       ${items.length?`${items.length>1?switcher('order',{cycle:'顺序循环',random:'随机',fixed:'固定'},order):''}
-        <ol class="plate-list">${items.map(row).join('')}</ol>`:'<p class="plate-blank">还没有背景，暂用简单模式。</p>'}
-      ${kind==='cards'&&view.cardInteractions==='alerts'?'<p class="note">普通弹幕使用本列表。互动消息跟随选定的互动提醒，选择「与普通弹幕同款」可共用本列表。</p>':''}`}
+        <ol class="plate-list">${items.map(row).join('')}</ol>`:'<p class="plate-blank">还没有背景，暂用简单模式。</p>'}`}
   </section>`;
 }
 
 function plateTarget(c,id){
   const kind=layerKind(c,id),view=instanceConfig(c,id),key=field(kind),list=view[key];
-  if(!['cards','alerts'].includes(kind)||!list)throw Error('请重新选择要设置的卡片。');
+  if(kind!=='cards'||!list)throw Error('请重新选择要设置的卡片。');
   return {view,id,kind,key,list,scene:c.currentScene};
 }
 function ensureTarget(target,c){
@@ -126,14 +125,10 @@ const plateSlide=(key,label,min,max,value)=>`<label class="plate-range"><span>${
 async function cropPlate(view,kind,current,file,offset=0,total=1){
   const box=document.getElementById('cropbox');
   if(box.open)throw Error('请先完成当前裁剪。');
-  const chat=kind==='cards',settings=chat?messageStyle(view):view;
-  const types=chat?{message:'普通弹幕'}:{...eventNames};
-  if(chat&&view.cardInteractions==='same'){
-    for(const [key,flag] of Object.entries({gift:'cardGift',guard:'cardGuard',sc:'cardSc',follow:'cardFollow'})){
-      if(view[flag])types[key]=eventNames[key];
-    }
-  }
-  const first=chat?'message':Object.keys(types).find(t=>view.alertOptions[t].on)||'gift';
+  const settings=view;
+  const enabled=Object.entries(cardNames).filter(([type])=>view.cardOptions?.[type]?.on);
+  const types=Object.fromEntries(enabled.length?enabled:Object.entries(cardNames));
+  const first=Object.keys(types)[0];
   const title=total>1?' · '+(offset+1)+' / '+total:'';
   const url=file?URL.createObjectURL(file):plateSource(current.file,view.skin==='night');
   const image=new Image();
@@ -176,13 +171,14 @@ async function cropPlate(view,kind,current,file,offset=0,total=1){
     const row=trialEvent(type,3,view.language);
     if(type==='sc')row.text=view.language==='en'?'Great stream!':'今晚直播好开心！';
     width=frame.clientWidth;
-    card=createEventCard({...settings,cardUnit:width/540||1,cardPlates:null,alertPlates:null},row);
+    card=createEventCard({...settings,cardUnit:width/540||1,cardPlates:null},row);
     list.replaceChildren(card);
+    const secs=view.cardOptions?.[type]?.seconds||0;
     const digits=card.querySelector('.ev-seconds');
-    if(digits)digits.textContent=(chat?view.cardDuration:view.alertOptions.sc.seconds)+'s';
+    if(digits){if(secs>0)digits.textContent=secs+'s';else digits.hidden=true}
     const progress=card.querySelector('.ev-progress');
-    progress.style.transform='scaleX(.72)';
-    if(chat&&!view.cardDuration){progress.hidden=true;if(digits)digits.hidden=true}
+    if(secs>0)progress.style.transform='scaleX(.72)';
+    else progress.hidden=true;
     redraw(item);
   }
   function redraw(value){

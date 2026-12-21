@@ -9,7 +9,7 @@ const kinds={
   widgetStyles:'编辑文字或底板',widgetFX:'图层效果',layerState:'图层设置',layerOrder:'调整图层顺序',widgets:'调整位置或大小',
   layers:'修改组件',sceneBook:'管理场景',canvas:'画布比例',height:'画布尺寸',layout:'画面预设',skin:'画面风格',
   accent:'主题色',blur:'背景模糊',glass:'底板不透明度',imageSlots:'替换素材',imageCrops:'裁剪图片',galleryItems:'修改图集',
-  lyricsStyle:'歌词外观',cardStyle:'弹幕卡片外观',alertStyles:'互动提醒外观',streamer:'主播名称',title:'直播标题'
+  lyricsStyle:'歌词外观',cardStyles:'互动卡片外观',cardOptions:'互动卡片设置',streamer:'主播名称',title:'直播标题'
 };
 function describe(prev,next,keys){
   if(prev.currentScene!==next.currentScene)return '切换场景';

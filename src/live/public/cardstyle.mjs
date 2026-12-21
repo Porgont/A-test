@@ -1,6 +1,6 @@
 // Card-specific fields share the same draft, preview and Apply button as the
-// other effects. The selected alert kind and guard rank are editor state only.
-import {esc,eventNames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
+// other effects. The selected card type and guard rank are editor state only.
+import {esc,cardNames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
 import {trialEvent,createEventCard,cardPalette} from './stream.mjs';
 import {icon} from './icons.mjs';
 import {plateAt,plateGeometry,plateSource} from './plates.mjs';
@@ -8,13 +8,13 @@ import {plateAt,plateGeometry,plateSource} from './plates.mjs';
 const segments=(rows,selected,key)=>`<div class="segments inner-tabs ev-${key}">${Object.entries(rows).map(([id,label])=>
   `<button type="button" data-${key}="${id}" aria-pressed="${id===String(selected)}">${label}</button>`).join('')}</div>`;
 // Only the layout editor calls this. A placeholder never becomes a chat row
-// or participates in the alert queue, its sounds, or expiry timers.
+// or participates in the card queue, its sounds, or expiry timers.
 export function emptyCard(c,id){
-  const kind=layerKind(c,id),chat=kind==='cards',view=instanceConfig(c,id),en=c.language==='en';
-  const type=chat?'message':Object.keys(eventNames).find(k=>view.alertOptions[k].on)||'gift';
-  const style=chat?view.cardStyle:view.alertStyles[type];
-  const plate=plateAt(chat?view.cardPlates:view.alertPlates);
-  const label=en?(chat?'Chat cards':'Alerts'):widgetTypes[kind].label;
+  const kind=layerKind(c,id),view=instanceConfig(c,id),en=c.language==='en';
+  const type=Object.keys(cardNames).find(k=>view.cardOptions?.[k]?.on)||'message';
+  const style=view.cardStyles[type];
+  const plate=plateAt(view.cardPlates);
+  const label=en?'Interactive cards':widgetTypes[kind].label;
   const name=c.layerState?.[id]?.name||(c.layers[id]?label+' '+id.split('-')[1]:label);
   const tip=en?'Editor only. Hidden when a card appears.':'空卡片只在控制台显示，有消息时自动隐藏';
   return `<div class="empty-card${plate?' has-plate':type==='follow'?' compact':''}" title="${tip}"
@@ -27,22 +27,21 @@ export function emptyCard(c,id){
 }
 
 export function cardExample(type,rank,night){
-  const message=type==='message';
   return `<div class="ev-view">
-    ${message?'':segments(eventNames,type,'kind')}
+    ${segments(cardNames,type,'kind')}
     <div class="event-examples${night?' dark-view':''}">
-      <div class="ev-scene-label"><span>${message?'弹幕卡片':eventNames[type]}</span><button type="button" class="btn tool" data-sky title="切换预览底色" aria-label="切换预览底色">${icon(night?'sun':'moon',16)}</button></div>
+      <div class="ev-scene-label"><span>${cardNames[type]}</span><button type="button" class="btn tool" data-sky title="切换预览底色" aria-label="切换预览底色">${icon(night?'sun':'moon',16)}</button></div>
       <div class="event-cards"></div>
     </div>
     ${type==='guard'?segments({1:'总督',2:'提督',3:'舰长'},rank,'rank'):''}
-    ${message?'':`<button type="button" class="btn secondary" data-duplicate>${icon('copy',15)}将效果应用到全部类型</button>`}
-    <p class="note">${message?'预览普通弹幕。互动消息可单独选择跟随互动提醒的外观。':'第一张是正在编辑的卡片。可分别调整四类提醒，保存后一起生效。'}</p>
+    <button type="button" class="btn secondary" data-duplicate>${icon('copy',15)}将效果应用到全部类型</button>
+    <p class="note">第一张是正在编辑的卡片。可分别调整五类消息的外观，保存后一起生效。</p>
   </div>`;
 }
 export function renderCardExample(host,view,type,rank,night){
-  const message=type==='message',en=view.language==='en';
-  const fx=view.widgetFX[message?'cards':'alerts'];
-  const config={...view,alertStyles:message?{message:view.cardStyle}:view.alertStyles,widgetFX:{alerts:fx}};
+  const en=view.language==='en';
+  const fx=view.widgetFX.cards;
+  const config={...view,widgetFX:{cards:fx}};
   const bg=host.querySelector('.event-examples'),stack=bg.querySelector('.event-cards');
   // The sample is laid out in 540 design units like the on-air card. Keep
   // pixel-based projections and glow in step with its responsive type scale.
@@ -51,25 +50,26 @@ export function renderCardExample(host,view,type,rank,night){
   bg.style.setProperty('--content-filter',fx?.soften?'blur('+fx.soften+'em)':'none');
   bg.querySelector('[data-sky]').innerHTML=icon(night?'sun':'moon',16);
   stack.replaceChildren();
-  const others=message?['message','message']:['sc','guard','gift','follow'].filter(id=>id!==type);
+  const others=Object.keys(cardNames).filter(id=>id!==type);
   for(const id of [type,...others.slice(0,2)]){
     const row=trialEvent(id,rank,view.language);
-    if(message)row.profile=stack.childElementCount===0?{medal:en?'Pugua':'蒲瓜',level:12}:stack.childElementCount===1?{admin:true,guard:3}:{};
-    if(message&&stack.childElementCount){
-      const first=stack.childElementCount===1;
-      row.user=first?(en?'Sky':'青空'):(en?'Mint Soda':'薄荷汽水');
-      row.text=first?(en?'Love this song!':'好喜欢这首歌！'):(en?'Just in time!':'刚好赶上开播～');
-    }
+    if(id==='message'&&stack.childElementCount===0)row.profile={medal:en?'Pugua':'蒲瓜',level:12};
     if(id==='sc')row.text=en?'What a great stream!':'今晚直播好开心！';
     const card=createEventCard(config,row,false,row.count||1,stack.childElementCount);
-    if(id==='sc')card.querySelector('.ev-seconds').textContent=view.alertOptions.sc.seconds+'s';
-    card.querySelector('.ev-progress').style.transform='scaleX('+({message:.65,gift:.58,sc:.82,guard:.96,follow:.4}[id])+')';
+    const secs=view.cardOptions?.[id]?.seconds||0;
+    if(id==='sc'){
+      const digits=card.querySelector('.ev-seconds');
+      if(secs>0)digits.textContent=secs+'s';else digits.hidden=true;
+    }
+    const bar=card.querySelector('.ev-progress');
+    if(secs>0)bar.style.transform='scaleX('+({message:.65,gift:.58,sc:.82,guard:.96,follow:.4}[id])+')';
+    else bar.hidden=true;
     stack.append(card);
   }
 }
 export function cardFields(ctx,section,ui){
   const {c,card,type,rank}=ctx;
-  const palette=cardPalette({...c,alertStyles:{[type]:card}},type,rank);
+  const palette=cardPalette({...c,cardStyles:{[type]:card}},type,rank);
   const swatch=(prop,label)=>{
     const auto=palette[prop]||palette.tint;
     return ui.color('card.'+prop,label,/^#[0-9a-f]{6}$/i.test(auto)?auto:palette.tint,true);

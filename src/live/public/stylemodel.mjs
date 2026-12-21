@@ -4,7 +4,7 @@ import {cardBodyBold,captionKinds,layerLook,cleanLook,applyLook,defaults,widgetL
 import {defaultTypeGlow,shadowSamples} from './shadows.mjs';
 import {usingPlates} from './plates.mjs';
 
-export const isCard=k=>k==='cards'||k==='alerts';
+export const isCard=k=>k==='cards';
 export const isCaption=k=>captionKinds.includes(k);
 export const isPanel=k=>['ranking','pomodoro'].includes(k);
 export const isArt=k=>['border','spectrum','vinyl'].includes(k);
@@ -15,15 +15,15 @@ const clockColors={
   dusk:['#9534ca','#ff784c',110],
   neon:['#f1fbff','#75f6ff',180]
 };
-export function beginLook(c,id,alert='gift',rank=3){
+export function beginLook(c,id,cardType='message',rank=3){
   const look=structuredClone(layerLook(c,id)),k=look.kind;
-  const ctx={c,id,look,k,base:cleanLook({kind:k,name:'默认'}),type:k==='cards'?'message':alert,rank};
+  const ctx={c,id,look,k,base:cleanLook({kind:k,name:'默认'}),type:cardType,rank};
   return syncLook(ctx);
 }
 export function syncLook(ctx){
   const {kind:k,style:s,values:v,fx}=ctx.look;
-  const card=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[ctx.type]:null;
-  Object.assign(ctx,{s,v,fx,card,imagePlate:!!card&&usingPlates(v[k==='alerts'?'alertPlates':'cardPlates']),face:k==='timer'?v.timerFace:v.clockFace,ly:v.lyricsStyle});
+  const card=k==='cards'?v.cardStyles[ctx.type]:null;
+  Object.assign(ctx,{s,v,fx,card,imagePlate:!!card&&usingPlates(v.cardPlates),face:k==='timer'?v.timerFace:v.clockFace,ly:v.lyricsStyle});
   return ctx;
 }
 export function lookPatch(ctx){
@@ -34,8 +34,8 @@ export function lookPreview(ctx){
 }
 // Read the primary text, keeping native controls (caption bold, nickname
 // weight, per-card body weight and moving chat strokes) as single sources.
-export function letteringState({kind:k,style:s,values:v},type='gift'){
-  const card=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[type]:null;
+export function letteringState({kind:k,style:s,values:v},type='message'){
+  const card=k==='cards'?v.cardStyles[type]:null;
   const caption=isCaption(k),t=card||s;
   const bold=card?cardBodyBold(card,type):caption?v.bold:
     s.weight?s.weight>=700:['music','title','liveBadge','nameTag','rolling','lyrics','pomodoro'].includes(k);
@@ -63,8 +63,8 @@ export function clockPreset(ctx,id){
 }
 // Old clocks store a halo on the digits. Keep that rendering until the first
 // glow edit, then clear the legacy fields so only one light can be active.
-export function glowValue({kind:k,values:v,fx},type='gift',fallback=defaultTypeGlow){
-  const owner=k==='cards'?v.cardStyle:k==='alerts'?v.alertStyles[type]:fx;
+export function glowValue({kind:k,values:v,fx},type='message',fallback=defaultTypeGlow){
+  const owner=k==='cards'?v.cardStyles[type]:fx;
   if(owner?.typeGlow)return {...owner.typeGlow};
   const face=v[k+'Face'];
   if(face&&(face.power||face.glow!==defaults[k+'Face'].glow||face.blur!==defaults[k+'Face'].blur)){
@@ -147,10 +147,7 @@ export function restoreSection(ctx,section){
   }else if(section==='blur'){
     delete fx.soften;
     if(k==='glass')v.blur=base.values.blur;
-    else if(card){
-      card.blur=-1;
-      if(k==='cards')delete fx.blur;
-    }
+    else if(card)card.blur=-1;
     else delete fx.blur;
   }else if(section==='typeGlow'){
     setTypeGlow(ctx,null);
@@ -205,11 +202,11 @@ export function setLayerShadow(ctx,key,value){
   (ctx.card||ctx.fx)[key]={...value};
 }
 export function duplicateCards(ctx,scope='effects'){
-  if(ctx.k!=='alerts')return;
+  if(ctx.k!=='cards')return;
   const fields=scope==='words'?cardText:scope==='detail'?cardDetails:
     [...(ctx.imagePlate?['tint','dropShadow']:cardSurface),'shadowInk','textShadow','typeShadow','typeGlow'];
   const source=scope==='words'?{...ctx.card,bold:cardBodyBold(ctx.card,ctx.type)}:ctx.card;
-  for(const card of Object.values(ctx.v.alertStyles))copyKeys(card,structuredClone(source),fields);
+  for(const card of Object.values(ctx.v.cardStyles))copyKeys(card,structuredClone(source),fields);
   syncLook(ctx);
 }
 
@@ -220,7 +217,7 @@ export function hasEffects(c,id){
   const diff=(a,b,keys)=>keys.some(key=>a?.[key]!==b?.[key]);
   if(face&&diff(face,k==='timer'?defaults.timerFace:defaults.clockFace,['start','gradient','end','angle','glow','power','blur']))return true;
   if(ly&&diff(ly,defaultLyricsStyle,['bgColor','bgOpacity','radius','shadow']))return true;
-  const cards=k==='cards'?[v.cardStyle]:Object.values(v.alertStyles||{});
+  const cards=k==='cards'?Object.values(v.cardStyles||{}):[];
   if(cards.some(card=>diff(card,cardLooks.frost,[...cardSurface,'rank1','rank2','rank3','textShadow','shadowInk','typeShadow','typeGlow'])))return true;
   return diff(v,base.values,['opacity','radius','blur','glow','tone','thickness','rollAlpha','shadow','shadowColor',...(isArt(k)?['accent']:k==='glass'?['color']:[])]);
 }

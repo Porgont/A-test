@@ -60,7 +60,6 @@ export function plateAt(list,position=0,seed=0){
   return items[deck[slot]];
 }
 const plateEvents=['message','gift','guard','sc','follow'];
-const plateSwitches=['','cardGift','cardGuard','cardSc','cardFollow'];
 export const comboWindow=3500;
 export function giftCombo(row,manual=false){
   if(row.type!=='gift'||!row.user||!row.gift||/[*＊]|^观众$|匿名|神秘人/.test(row.user))return null;
@@ -93,13 +92,11 @@ export class PlateCounter{
     return result;
   }
 }
-export function platePosition(row,c,chat){
+export function platePosition(row,c){
   if(!row.plateCounts)return 0;
-  const separate=chat&&c.cardInteractions==='alerts',ordinary=!Object.hasOwn(c.alertOptions,row.type);
   return plateEvents.reduce((sum,type,i)=>{
-    const on=chat?i===0?(!separate||ordinary):
-      (c.cardInteractions!=='off'&&c[plateSwitches[i]]&&(!separate||!ordinary)):c.alertOptions[type]?.on;
-    const merges=!chat&&type==='gift'?row.plateMerges||0:0;
+    const on=c.cardOptions?.[type]?.on;
+    const merges=type==='gift'?row.plateMerges||0:0;
     return sum+(on?Math.max(0,(row.plateCounts[i]||0)-merges):0);
   },0);
 }

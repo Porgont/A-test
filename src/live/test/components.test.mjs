@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalize,applySettings,geometry,widgetTypes,layerTypes,layerStack,layerKind,widgetOn,isLocked,isHidden,
   createLayer,copyComponent,instanceConfig,instancePatch,layerFlagPatch,widgetRect,widgetValue,
-  outputParts,outputLink,liveRect,intersection,alignedRect,arrangePatch,saveLook,useLook,scenes,maxLayers
+  outputParts,outputLink,includesOutput,liveRect,intersection,alignedRect,arrangePatch,saveLook,useLook,scenes,maxLayers
 } from '../public/core.mjs';
 import {layerRows} from '../public/layers.mjs';
 import {aperturePath} from '../public/stage.mjs';
@@ -15,7 +15,7 @@ const webp='ef0123456789abcdef0123456789abcd.webp';
 const add=(c,kind,opts)=>applySettings(c,createLayer(c,kind,opts).patch);
 const copy=(c,id)=>applySettings(c,copyComponent(c,id).patch);
 const flag=(c,id,key,value=true)=>applySettings(c,layerFlagPatch(c,id,key,value));
-const on=()=>normalize({alerts:true,rolling:true,lyrics:true});
+const on=()=>normalize({cards:true,rolling:true,lyrics:true});
 
 test('the library keeps all types available but only one transparent canvas',()=>{
   let c=on();
@@ -47,23 +47,23 @@ test('the library keeps all types available but only one transparent canvas',()=
 });
 
 test('copies share content sources but keep their own mutable settings and flags',()=>{
-  let c=normalize({alerts:true,widgetStyles:{alerts:{fill:'#112233'}},widgetFX:{alerts:{blur:0}}});
-  c=flag(flag(c,'alerts','locked'),'alerts','hidden');
-  c=copy(c,'alerts');
-  assert.ok(isHidden(c,'alerts')&&isLocked(c,'alerts'));
-  assert.ok(!isHidden(c,'alerts-2')&&!isLocked(c,'alerts-2'));
-  assert.deepEqual(c.widgetStyles['alerts-2'],{fill:'#112233'});
-  assert.deepEqual(c.widgetFX['alerts-2'],{blur:0});
-  const original=structuredClone(c.alertOptions);
-  const view=instanceConfig(c,'alerts-2');
-  const gift={...view.alertOptions.gift,on:!view.alertOptions.gift.on};
-  c=applySettings(c,instancePatch(c,'alerts-2',{alertOptions:{gift},blocked:'x',title:'x'}));
-  assert.deepEqual(c.alertOptions,original);
-  assert.deepEqual(instanceConfig(c,'alerts-2').alertOptions.gift,gift);
-  assert.equal('blocked' in c.layers['alerts-2'].options,false);
-  assert.equal('title' in c.layers['alerts-2'].options,false);
-  c=applySettings(c,{alerts:false});
-  assert.ok(!widgetOn(c,'alerts')&&widgetOn(c,'alerts-2'));
+  let c=normalize({cards:true,widgetStyles:{cards:{fill:'#112233'}},widgetFX:{cards:{blur:0}}});
+  c=flag(flag(c,'cards','locked'),'cards','hidden');
+  c=copy(c,'cards');
+  assert.ok(isHidden(c,'cards')&&isLocked(c,'cards'));
+  assert.ok(!isHidden(c,'cards-2')&&!isLocked(c,'cards-2'));
+  assert.deepEqual(c.widgetStyles['cards-2'],{fill:'#112233'});
+  assert.deepEqual(c.widgetFX['cards-2'],{blur:0});
+  const original=structuredClone(c.cardOptions);
+  const view=instanceConfig(c,'cards-2');
+  const gift={...view.cardOptions.gift,on:!view.cardOptions.gift.on};
+  c=applySettings(c,instancePatch(c,'cards-2',{cardOptions:{gift},blocked:'x',title:'x'}));
+  assert.deepEqual(c.cardOptions,original);
+  assert.deepEqual(instanceConfig(c,'cards-2').cardOptions.gift,gift);
+  assert.equal('blocked' in c.layers['cards-2'].options,false);
+  assert.equal('title' in c.layers['cards-2'].options,false);
+  c=applySettings(c,{cards:false});
+  assert.ok(!widgetOn(c,'cards')&&widgetOn(c,'cards-2'));
 });
 
 test('scene changes restore each layer, its flags, order and position without overwriting existing layouts',()=>{
@@ -177,20 +177,84 @@ test('legacy backups with removed avatar component and group presets import safe
   assert.deepEqual(legacy.groupPresets[0].items.map(x=>x.data.kind),['text','clock']);
 });
 
+test('legacy backups with alerts, cards links, presets and parts URLs migrate safely',()=>{
+  const plate='c'.repeat(32)+'.png';
+  // 1) Alerts-only promotes to primary cards and preserves ?parts=alerts.
+  const promoted=normalize({
+    alerts:true,alertGap:14,alertLimit:4,alertAnchor:'tr',alertVolume:55,
+    alertOptions:{gift:{on:false,seconds:8,motion:'pop',sound:'bell'}},
+    alertStyles:{gift:{tint:'#ff3344',radius:20}},
+    alertPlates:{mode:'image',order:'cycle',index:0,items:[{file:plate}]},
+    widgets:{alerts:{x:.1,y:.2,w:.3,h:.4,z:25}},
+    widgetFX:{alerts:{blur:18}},widgetStyles:{alerts:{fill:'#112233'}},
+    layerOrder:['alerts','chat'],groups:[{id:'set-1',name:'互动组',items:['alerts','chat']}]
+  });
+  assert.equal(promoted.cards,true);
+  assert.equal(promoted.cardOptions.message.on,false);
+  assert.equal(promoted.cardOptions.gift.on,false);
+  assert.equal(promoted.cardOptions.gift.seconds,8);
+  assert.equal(promoted.cardOptions.gift.sound,'bell');
+  assert.equal(promoted.cardStyles.gift.tint,'#ff3344');
+  assert.equal(promoted.cardPlates.items[0].file,plate);
+  assert.equal(promoted.cardGap,14);assert.equal(promoted.cardLimit,4);
+  assert.equal(promoted.cardAnchor,'tr');assert.equal(promoted.cardVolume,55);
+  assert.equal(promoted.widgetFX.cards.blur,18);
+  assert.equal(promoted.widgetStyles.cards.fill,'#112233');
+  assert.deepEqual(promoted.layerOrder,['cards','chat']);
+  assert.deepEqual(promoted.groups[0].items,['cards','chat']);
+  assert.equal(includesOutput(promoted,outputParts('alerts'),'cards'),true);
+
+  // 2) Cards + alerts both active: cards bakes linked alertStyles, alerts becomes cards-2.
+  const both=normalize({
+    cards:true,alerts:true,cardInteractions:'alerts',cardSource:'alerts',
+    cardDuration:0,cardGift:true,cardSc:false,cardStyle:{fill:'#123456',picture:'icon'},
+    alertStyles:{gift:{fill:'#ff4433',radius:19}},
+    alertOptions:{guard:{on:false}},
+    layers:{'alerts-2':{kind:'alerts',options:{alertStyles:{sc:{tint:'#9900ff'}}}}},
+    layerOrder:['cards','alerts','alerts-2'],
+    appearancePresets:[{kind:'alerts',name:'旧提醒预设',values:{alertStyles:{gift:{tint:'#22aacc'}},alertGap:12}}],
+    groupPresets:[{name:'旧卡片组',items:[
+      {data:{kind:'cards',options:{cardInteractions:'alerts',cardStyle:{fill:'#010203'}}},cardSourceIndex:1,box:{x:.1,y:.1,w:.2,h:.2}},
+      {data:{kind:'alerts',options:{alertStyles:{gift:{tint:'#aa5500'}}}},box:{x:.3,y:.1,w:.2,h:.2}}
+    ]}]
+  });
+  assert.equal(both.cards,true);
+  assert.equal(both.cardOptions.message.on,true);
+  assert.equal(both.cardOptions.message.seconds,0);
+  assert.equal(both.cardOptions.gift.on,true);
+  assert.equal(both.cardOptions.sc.on,false);
+  assert.equal(both.cardStyles.message.fill,'#123456');
+  assert.equal(both.cardStyles.gift.fill,'#ff4433');
+  assert.equal(both.cardStyles.gift.picture,'icon');
+  assert.equal(both.layers['cards-2'].kind,'cards');
+  assert.equal(both.layers['cards-2'].options.cardOptions.message.on,false);
+  assert.equal(both.layers['cards-2'].options.cardOptions.guard.on,false);
+  assert.equal(both.layers['cards-2'].options.fromAlerts,'alerts');
+  assert.equal(both.layers['cards-3'].options.cardStyles.sc.tint,'#9900ff');
+  assert.equal(both.layers['cards-3'].options.fromAlerts,'alerts-2');
+  assert.equal(includesOutput(both,outputParts('alerts'),'cards-2'),true);
+  assert.equal(both.appearancePresets[0].kind,'cards');
+  assert.equal(both.appearancePresets[0].values.cardStyles.gift.tint,'#22aacc');
+  assert.equal(both.appearancePresets[0].values.cardGap,12);
+  assert.equal(both.groupPresets[0].items[0].data.options.cardStyles.gift.tint,'#aa5500');
+  assert.equal(both.groupPresets[0].items[1].data.kind,'cards');
+  assert.equal(both.groupPresets[0].items[1].data.options.cardOptions.message.on,false);
+});
+
 test('all six alignments preserve size and the unrelated coordinate',()=>{
   const source={x:12,y:23,w:100,h:50},ref={x:60,y:100,w:400,h:160};
   for(const [edge,x] of [['left',60],['center',210],['right',360]])assert.deepEqual(alignedRect(source,ref,edge),{...source,x});
   for(const [edge,y] of [['top',100],['middle',155],['bottom',210]])assert.deepEqual(alignedRect(source,ref,edge),{...source,y});
 });
 
-test('automatic lyrics and alerts avoid each other across scenes, while manual positions are preserved',()=>{
+test('automatic lyrics and cards avoid each other across scenes, while manual positions are preserved',()=>{
   for(const scene of Object.keys(scenes))for(const canvas of ['16:9','9:16','1:1','4:3','3:4','21:9']){
-    const c=normalize({scene,canvas,lyrics:true,alerts:true,rolling:true}),g=geometry(c);
-    assert.equal(intersection(liveRect(c,'alerts',g),liveRect(c,'lyrics',g)),0,scene+' '+canvas);
+    const c=normalize({scene,canvas,lyrics:true,cards:true,rolling:true}),g=geometry(c);
+    assert.equal(intersection(liveRect(c,'cards',g),liveRect(c,'lyrics',g)),0,scene+' '+canvas);
   }
   const c=on(),g=geometry(c),box={x:55,y:505,w:550,h:330};
-  const manual=applySettings(c,{widgets:{alerts:widgetValue(box,g)}});
-  assert.deepEqual(liveRect(manual,'alerts',g),box);
+  const manual=applySettings(c,{widgets:{cards:widgetValue(box,g)}});
+  assert.deepEqual(liveRect(manual,'cards',g),box);
   assert.equal(intersection(box,liveRect(manual,'lyrics',g)),0);
 });
 

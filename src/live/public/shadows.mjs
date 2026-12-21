@@ -100,7 +100,7 @@ export function alphaShadow(el,s,u,host){
   add('url(#'+id+')');
 }
 export function applyProjection(item,kind,fx,u){
-  if(!fx||kind==='alerts'||kind==='cards')return;
+  if(!fx||kind==='cards')return;
   const glow=typeGlowCSS(fx.typeGlow,u);
   if(fx.typeShadow||glow){
     const override=fx.typeShadow&&projectionCSS(fx.typeShadow,u,true);

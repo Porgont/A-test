@@ -6,7 +6,7 @@ import {
   isHidden,layerFlagPatch,layerStack,outputLink,outputParts,slideIndex,addGroup,saveGroup,saveLook,useLook
 } from '../public/core.mjs';
 import {stageColor} from '../public/core.mjs';
-import {authorBadges,messageStyle} from '../public/stream.mjs';
+import {authorBadges} from '../public/stream.mjs';
 import {connectPane,designPane,mediaPane,tabs} from '../public/ui.mjs';
 import {layerInspector} from '../public/layers.mjs';
 import {Stage} from '../public/stage.mjs';
@@ -42,19 +42,19 @@ test('global settings lead the layer panel and media keeps only artwork, images 
 });
 
 test('only the layer manager owns adding, removing and showing scene components',()=>{
-  const c=normalize({chat:true,rolling:true,alerts:true,showGame:false,layerState:{rolling:{hidden:true},alerts:{hidden:true}}});
+  const c=normalize({chat:true,rolling:true,cards:true,showGame:false,layerState:{rolling:{hidden:true},cards:{hidden:true}}});
   const manager=designPane(c,'parts');
-  for(const id of ['chat','rolling','alerts']){
+  for(const id of ['chat','rolling','cards']){
     assert.ok(manager.includes('data-act="hideWidget" data-item="'+id+'"'));
     assert.ok(manager.includes('data-act="toggleWidget" data-item="'+id+'"'));
   }
   for(const draft of [true,false])for(const area of ['connect','speech']){
     const html=connectPane(c,area,'public',{}, {draft,relay:'test'});
-    assert.doesNotMatch(html,/显示弹幕列表|data-setting="(?:chat|rolling|alerts)"|data-act="(?:hideWidget|toggleWidget|addLayer)"/);
-    assert.doesNotMatch(html,/data-act="chatSub" data-tab="(?:style|rolling|alerts)"|data-event-option=|data-setting="(?:showUser|rollNames)"/);
+    assert.doesNotMatch(html,/显示弹幕列表|data-setting="(?:chat|rolling|cards)"|data-act="(?:hideWidget|toggleWidget|addLayer)"/);
+    assert.doesNotMatch(html,/data-act="chatSub" data-tab="(?:style|rolling|cards)"|data-card-option=|data-setting="(?:showUser|rollNames)"/);
     if(area==='connect')assert.match(html,/data-setting="blocked"/);
   }
-  for(const kind of ['rolling','alerts']){
+  for(const kind of ['rolling','cards']){
     const panel=layerInspector(c,kind,0);
     assert.match(panel,/已隐藏/);assert.doesNotMatch(panel,/data-act="effectSettings"/);
     assert.match(panel,/data-act="preview(?:Roll|Alert)"[^>]*disabled/);
@@ -64,19 +64,20 @@ test('only the layer manager owns adding, removing and showing scene components'
   assert.doesNotMatch(panel,/已隐藏|data-act="previewRoll"[^>]*disabled/);
   assert.match(panel,/data-act="rollPreset"/);
   assert.doesNotMatch(designPane(c,'layout'),/data-act="showCanvas"/);
-  assert.match(layerInspector(c,'alerts',0),/data-event-option="on"/);
+  assert.match(layerInspector(c,'cards',0),/data-card-option="on"/);
+  assert.match(layerInspector(c,'cards',0),/data-card-on="message"/);
   assert.match(layerInspector(c,'chat',0),/data-setting="showUser"/);
 });
 
-test('list headers, flying badges and chat card metadata are edited per instance',()=>{
-  let c=normalize({chat:true,rolling:true,cards:true,alerts:true});
+test('list headers, flying badges and interactive card metadata are edited per instance',()=>{
+  let c=normalize({chat:true,rolling:true,cards:true});
   for(const [kind,keys] of [['chat',['showUser','showTitles','showMedals','showFaces','chatHeader','chatHeading','chatSubtitle','chatStar']],
     ['rolling',['rollNames','rollTitles','rollMedals','rollFaces']],['cards',['card.showName','card.showTitles','card.showMedals','card.picture']]]){
     const html=layerInspector(c,kind,0);
     for(const key of keys)assert.ok(html.includes('"'+key+'"'),key);
     const extra=copyComponent(c,kind);c=applySettings(c,extra.patch);
     const update=kind==='chat'?{chatHeading:'A&B',chatSubtitle:'',chatStar:false,showFaces:false}:
-      kind==='rolling'?{rollTitles:true,rollFaces:true}:{cardStyle:{...c.cardStyle,showMedals:false,picture:'icon'}};
+      kind==='rolling'?{rollTitles:true,rollFaces:true}:{cardStyles:{...c.cardStyles,message:{...c.cardStyles.message,showMedals:false,picture:'icon'}}};
     c=applySettings(c,instancePatch(c,extra.id,update));
     const view=instanceConfig(c,extra.id);
     for(const [key,value] of Object.entries(update)){
@@ -86,12 +87,12 @@ test('list headers, flying badges and chat card metadata are edited per instance
   c=applySettings(c,{showFaces:false,showUser:false,showMedals:false,showTitles:false});
   const profile={admin:true,guard:3,medal:'A&B',level:12,title:'<test>'};
   assert.equal(authorBadges(c,profile),'');
-  const labels=authorBadges(c,profile,c.cardStyle);
+  const labels=authorBadges(c,profile,c.cardStyles.message);
   assert.match(labels,/房管/);assert.match(labels,/舰长/);assert.match(labels,/A&amp;B/);assert.match(labels,/&lt;test&gt;/);
-  assert.equal(messageStyle(c).alertStyles.message.picture,'auto');
+  assert.equal(c.cardStyles.message.picture,'auto');
   assert.equal(c.rollTitles,false);
   const old=normalize({showUser:false,rollFaces:true,rollMedals:true,rollNames:true,cardStyle:{picture:'auto'}});
-  assert.equal(old.rollFaces,false);assert.equal(old.cardStyle.picture,'icon');assert.equal(old.cardStyle.showName,false);
+  assert.equal(old.rollFaces,false);assert.equal(old.cardStyles.message.picture,'icon');assert.equal(old.cardStyles.message.showName,false);
 });
 test('embedded source uses alpha-aware RGB paints without a CSS mixing dependency',()=>{
   assert.equal(stageColor('#c1ddff',86),'rgba(193,221,255,0.86)');
@@ -104,7 +105,7 @@ test('embedded source uses alpha-aware RGB paints without a CSS mixing dependenc
 test('copied fallback portraits retain only the chat asset and keep independent crops',()=>{
   const first='a'.repeat(32)+'.png',second='b'.repeat(32)+'.png',logo='f'.repeat(32)+'.png';
   assert.equal(normalize({}).showIcons,false);
-  assert.equal(normalize({}).cardStyle.fallbackIcon,false);
+  assert.equal(normalize({}).cardStyles.message.fallbackIcon,false);
   const c=normalize({chat:true,showIcons:true,imageSlots:{chatIcon:first,logo},imageCrops:{chatIcon:{x:.3,y:.4,z:1.5},logo:{x:0,y:0,z:2}}});
   const copy=copyComponent(c,'chat'),out=applySettings(c,copy.patch);
   assert.deepEqual(out.layers[copy.id].options.imageSlots,{chatIcon:first});

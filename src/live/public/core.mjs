@@ -26,13 +26,14 @@ export const skins = {
   night: {name:'星夜蓝', bg:'#182b55', paper:'#1a2851', ink:'#eff6ff',accent:'#5679dc',accent2:'#8dbeff',soft:'#84eedf'}
 };
 export const eventNames={gift:'礼物',guard:'上舰',sc:'醒目留言',follow:'关注'};
+export const cardNames={message:'普通弹幕',...eventNames};
 export const rollPresets={
   quiet:{rollSpeed:145,rollDensity:3,rollArea:25},
   normal:{rollSpeed:205,rollDensity:6,rollArea:45},
   lively:{rollSpeed:285,rollDensity:9,rollArea:75}
 };
-const initialEvents=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{
-  on:true,seconds:{gift:5,guard:9,sc:12,follow:4}[type],motion:type==='guard'?'pop':'slide',sound:'off'
+const initialCardOptions=Object.fromEntries(Object.keys(cardNames).map(type=>[type,{
+  on:true,seconds:{message:0,gift:5,guard:9,sc:12,follow:4}[type],motion:type==='guard'?'pop':'slide',sound:'off'
 }]));
 export const cardFonts={
   system:['系统黑体','"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif'],
@@ -92,7 +93,7 @@ export function cleanCard(input){
   }
   return card;
 }
-const initialCards=Object.fromEntries(Object.keys(eventNames).map(type=>[type,{...frostedCard}]));
+const initialCards=Object.fromEntries(Object.keys(cardNames).map(type=>[type,{...frostedCard}]));
 export const defaultLyricsStyle={
   bgColor:'#0c1b36',bgOpacity:0,radius:18,color:'#ffffff',activeColor:'#ffffff',
   fontSize:38,align:'left',shadow:12
@@ -179,9 +180,7 @@ export const defaults = {
   chatHeader:true,chatHeading:'直播弹幕',chatSubtitle:'CHAT',chatBubble:true,chatStar:true,
   rolling:false,...rollPresets.normal,rollSize:33,rollAlpha:94,rollStroke:3,rollColor:true,rollNames:false,rollFaces:false,rollTitles:false,rollMedals:false,rollGifts:false,
   rollSafe:false,safeX:34,safeY:32,safeW:32,safeH:36,
-  alerts:false,alertPlates:{...plateDefaults,items:[]},alertVolume:25,alertOptions:initialEvents,alertStyles:initialCards,alertGap:10,alertLimit:3,alertAnchor:'tl',
-  cards:false,cardPlates:{...plateDefaults,items:[]},cardStyle:frostedCard,cardDuration:0,cardGap:10,cardLimit:5,cardAnchor:'bl',cardMotion:'slide',
-  cardInteractions:'alerts',cardSource:'alerts',cardGift:true,cardGuard:true,cardSc:true,cardFollow:true,
+  cards:false,cardPlates:{...plateDefaults,items:[]},cardVolume:25,cardOptions:initialCardOptions,cardStyles:initialCards,cardGap:10,cardLimit:5,cardAnchor:'bl',fromAlerts:'',
   clockIcon:true,clockFace:{...defaultDigits},albumStyle:'square',albumPeriod:12,
   timer:false,timerIcon:true,timerFace:{...defaultDigits},timerFromClock:false,timerStart:0,timerHeld:0,
   music:true, lyric:true, lyrics:false, lyricsStyle:defaultLyricsStyle, offset:0, album:true, idleText:'暂无播放', gallery:true, seconds:10, effects:true, fit:'cover',
@@ -192,7 +191,6 @@ export const defaults = {
 // Geometry is saved as fractions of the canvas. Limits use the short side as a 1080-unit ruler.
 export function setPortrait(){}
 export const widgetTypes={
-  alerts: {label:'互动提醒',icon:'gift',selector:'.event-stack',limits:[236,84,.42,8]},
   rolling:{label:'全屏弹幕',icon:'fly',selector:'.roll-region',limits:[174,56,.2,70]},
   lyrics: {label:'滚动歌词',icon:'lyrics',selector:'.lyric-wall',limits:[220,120,.25,8]},
   music:  {label:'歌曲卡片',icon:'note',selector:'.now-playing',limits:[265,72,1.9,21]},
@@ -203,7 +201,7 @@ export const widgetTypes={
   clock:  {label:'时钟',icon:'clock',selector:'.show-clock:not(.show-timer)',limits:[110,25,2.1,12]},
   timer:  {label:'计时器',icon:'timer',hint:'正计时，可暂停、继续和归零',selector:'.show-timer',limits:[110,25,2.1,12]},
   liveBadge:{label:'直播状态',icon:'signal',selector:'.live-flag',limits:[65,24,1.8,7]},
-  cards:{label:'弹幕卡片',icon:'chat',selector:'.message-stack',limits:[198,70,.15,9]},
+  cards:{label:'互动卡片',icon:'gift',selector:'.message-stack',limits:[198,70,.15,9]},
   game:{label:'透明画布',icon:'scan',selector:'.view-port.game-window',flag:'showGame'}
 };
 // The order is independent from the automatic layout. The first row paints on top.
@@ -221,9 +219,8 @@ export const maxLayers=48;
 // instances share the input stream, never a mutable block of display options.
 const instanceKeys={
   rolling:['rollSize','rollStroke','rollAlpha','rollSpeed','rollDensity','rollArea','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts','rollSafe','safeX','safeY','safeW','safeH'],
-  alerts:['alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume'],
   chat:['imageSlots','imageCrops','chatHeader','chatHeading','chatSubtitle','chatBubble','chatStar','showUser','showFaces','showMedals','showIcons','showTitles','showGift','maxLines','chatSize','expire'],
-  cards:['cardStyle','cardPlates','cardDuration','cardGap','cardLimit','cardAnchor','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'],
+  cards:['cardOptions','cardStyles','cardPlates','cardGap','cardLimit','cardAnchor','cardVolume','fromAlerts'],
   music:['lyric','album','albumStyle','albumPeriod','idleText'],lyrics:['lyricsStyle'],nameTag:['streamer'],title:['title'],
   gallery:['galleryItems','imageCrops','seconds','fit','galleryEpoch','galleryPause','galleryIndex'],
   clock:['clockIcon','clockFace'],timer:['timerStart','timerHeld','timerIcon','timerFace','timerFromClock'],game:['gameRatio','gameW','gameH','gameBorder','gameRadius'],liveBadge:[]
@@ -232,7 +229,7 @@ const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widget
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
 export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
 export const captionKinds=['text','countdown','songtitle'];
-export const textWidgets=['chat','title','nameTag','music','clock','timer','liveBadge',...captionKinds,'lyrics','alerts','cards','ranking','pomodoro','rolling'];
+export const textWidgets=['chat','title','nameTag','music','clock','timer','liveBadge',...captionKinds,'lyrics','cards','ranking','pomodoro','rolling'];
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
@@ -293,8 +290,8 @@ export function instancePatch(c,id,patch){
 }
 function cleanFX(fx,kind){
   const next={};
-  // Cards keep a distinct glow per event instead of a second layer default.
-  if(fx?.typeGlow&&textWidgets.includes(kind)&&kind!=='alerts'&&kind!=='cards'){
+  // Cards keep a distinct glow per message type instead of a second layer default.
+  if(fx?.typeGlow&&textWidgets.includes(kind)&&kind!=='cards'){
     const glow=cleanTypeGlow(fx.typeGlow);if(glow)next.typeGlow=glow;
   }
   for(const key of ['dropShadow','typeShadow']){
@@ -309,21 +306,26 @@ const presetFields={
   game:['gameBorder','gameRadius'],
   text:['color','fontSize','stroke','strokeColor','shadow','shadowColor','bold','align','font','fontName','lineHeight','letterSpacing'],
   image:['opacity'],glass:['blur','opacity','color'],lyrics:['lyricsStyle'],rolling:['rollSize','rollAlpha','rollStroke','rollColor'],
-  alerts:['alertStyles','alertGap','alertPlates'],chat:['chatSize','chatHeader','chatBubble','chatStar'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
-  cards:['cardStyle','cardGap','cardMotion','cardPlates']
+  chat:['chatSize','chatHeader','chatBubble','chatStar'],music:['album','lyric','albumStyle','albumPeriod'],clock:['clockIcon','clockFace'],timer:['timerIcon','timerFace'],
+  cards:['cardStyles','cardGap','cardPlates']
 };
 presetFields.countdown=presetFields.songtitle=presetFields.text;
 export const maxLooks=40;
 export function cleanLook(v){
-  const kind=v?.kind,name=safeText(v?.name,32).trim();
+  const legacy=v?.kind==='alerts',kind=legacy?'cards':v?.kind,name=safeText(v?.name,32).trim();
   if(!name||typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
-  const keys=presetFields[kind]||[],raw=fieldsOf(v.values,keys);
+  const keys=presetFields[kind]||[];
+  const source=legacy?{
+    cardStyles:v.values?.alertStyles?{message:frostedCard,...v.values.alertStyles}:undefined,
+    cardGap:v.values?.alertGap,
+    cardPlates:v.values?.alertPlates
+  }:v.values;
+  const raw=fieldsOf(source,keys);
   const values=kind==='image'?{opacity:imageOpacity(raw.opacity)}:
     Object.hasOwn(extraTypes,kind)?cleanExtra(kind,raw,true):
     Object.hasOwn(layerTypes,kind)?cleanLayer(kind+'-1',raw):normalizeFields(raw,keys);
   // A simple appearance does not need a copy of any previously uploaded files.
-  const field=kind==='cards'?'cardPlates':kind==='alerts'?'alertPlates':null;
-  if(field&&values[field]?.mode==='simple')values[field]={...plateDefaults,items:[]};
+  if(kind==='cards'&&values.cardPlates?.mode==='simple')values.cardPlates={...plateDefaults,items:[]};
   return {kind,name,style:cleanWidgetStyle(v.style),fx:cleanFX(v.fx,kind),values:fieldsOf(values,keys)};
 }
 export function layerLook(c,id,name='外观'){
@@ -357,8 +359,7 @@ export function applyLook(c,id,look){
   if(!look)throw Error('请选择相同类型的外观预设');
   const {values,style,fx}=structuredClone(look);
   // Applying a simple look should leave the destination's image tray intact.
-  const key=look.kind==='cards'?'cardPlates':look.kind==='alerts'?'alertPlates':null;
-  if(key&&values[key]?.mode==='simple')values[key]={...instanceConfig(c,id)[key],mode:'simple'};
+  if(look.kind==='cards'&&values.cardPlates?.mode==='simple')values.cardPlates={...instanceConfig(c,id).cardPlates,mode:'simple'};
   const patch=Object.hasOwn(widgetTypes,look.kind)?instancePatch(c,id,values):
     {layers:{...c.layers,[id]:{...c.layers[id],...values}}};
   return {...patch,widgetStyles:{...c.widgetStyles,[id]:style},widgetFX:{...c.widgetFX,[id]:fx}};
@@ -490,7 +491,7 @@ function initialLayerRect(c,id,g){
     // original. Only a saved manual rectangle takes precedence.
     if(v.kind==='rolling')return rollingRect(area,v.options.rollArea);
     const sizes={title:[640,62],chat:[396,460],clock:[270,60],timer:[270,60],liveBadge:[138,50],nameTag:[318,62],
-      gallery:[440,174],music:[850,150],lyrics:[680,360],alerts:[540,322],cards:[492,498],
+      gallery:[440,174],music:[850,150],lyrics:[680,360],cards:[492,498],
       game:[Math.min(640,450*gameAspect(c)),Math.min(450,640/gameAspect(c))]};
     const [width,height]=sizes[v.kind],w=Math.min(g.w,width*u),h=Math.min(g.h,height*u);
     const shift=((Number(id.split('-')[1])-2)%8)*36*u;
@@ -545,7 +546,7 @@ export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];
   if(Number.isFinite(effect?.blur))return effect.blur;
   const kind=layerKind(c,id);
-  if(kind==='alerts'||kind==='cards')return 11;
+  if(kind==='cards')return 11;
   if(kind==='nameTag')return 8;
   if(c.layers?.[id]?.kind==='glass')return c.layers[id].blur;
   if(['music','chat'].includes(kind)||titleOverPicture(c,id))return c.blur;
@@ -642,18 +643,188 @@ export function chatProfile(value){
 }
 export const esc = s=>String(s??'').replace(/[&<>"']/g, x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const nums = {
-  cardDuration:[0,120],cardLimit:[1,16],cardGap:[0,36],albumPeriod:[3,60],
+  cardLimit:[1,16],cardGap:[0,36],cardVolume:[0,100],albumPeriod:[3,60],
   rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
-  safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],alertVolume:[0,100],alertLimit:[1,5],alertGap:[0,36],
+  safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
   customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],gameRadius:[0,540],sideSize:[17,32],padding:[8,40],glass:[20,100],
   blur:[0,45],chatSize:[18,44],maxLines:[1,16],expire:[0,3600],offset:[-600,600],seconds:[2,240],
   breakMinutes:[0,90],breakUntil:[0,9999999999999],galleryEpoch:[0,9999999999999],galleryIndex:[0,23]
 };
-const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardInteractions:['off','same','alerts'],cardMotion:['slide','pop','fade','none'],cardAnchor:['tl','tr','bl','br'],alertAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
+const choice = {language:['zh','en'],albumStyle:['square','vinyl'],cardAnchor:['tl','tr','bl','br'],scene:Object.keys(scenes),layout:['right','left','solo'],height:[720,1080,1440,2160],skin:Object.keys(skins),
   frameMode:['auto','default','none'],
   canvas:canvases,gameRatio:ratios,fit:['cover','contain']};
-const validCardSource=(c,id)=>c.layers[id]?.kind==='alerts'?id:'alerts';
+const legacyAlertKeys=['alerts','alertOptions','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','alertVolume',
+  'cardStyle','cardDuration','cardMotion','cardInteractions','cardSource','cardGift','cardGuard','cardSc','cardFollow'];
+const legacyAlertId=/^alerts(?:-[1-9]\d{0,3})?$/;
+function cleanCardOptions(v){
+  const out=structuredClone(initialCardOptions);
+  if(!v||typeof v!=='object')return out;
+  for(const [type,def] of Object.entries(out)){
+    const item=v[type];if(!item||typeof item!=='object')continue;
+    if(typeof item.on==='boolean')def.on=item.on;
+    if(Number.isFinite(item.seconds))def.seconds=clamp(Math.round(item.seconds),0,120);
+    if(['slide','pop','fade','none'].includes(item.motion))def.motion=item.motion;
+    if(['off','light','bell','rise'].includes(item.sound))def.sound=item.sound;
+  }
+  return out;
+}
+function cleanCardStyles(v){
+  const out=structuredClone(initialCards);
+  if(!v||typeof v!=='object')return out;
+  for(const type of Object.keys(cardNames))if(v[type])out[type]=cleanCard(v[type]);
+  return out;
+}
+function alertOptionsFromLegacy(raw){
+  const out=cleanCardOptions(raw?.alertOptions);
+  out.message.on=false;
+  return out;
+}
+function cardOptionsFromLegacy(raw){
+  const out=structuredClone(initialCardOptions);
+  const seconds=Number.isFinite(raw?.cardDuration)?clamp(Math.round(raw.cardDuration),0,120):0;
+  const motion=['slide','pop','fade','none'].includes(raw?.cardMotion)?raw.cardMotion:'slide';
+  const mode=raw?.cardInteractions??'alerts';
+  const flags={gift:'cardGift',guard:'cardGuard',sc:'cardSc',follow:'cardFollow'};
+  for(const type of Object.keys(cardNames)){
+    out[type].seconds=seconds;
+    out[type].motion=motion;
+    out[type].on=type==='message'?true:mode!=='off'&&(raw?.[flags[type]]!==false);
+  }
+  return out;
+}
+function cardStylesFromLegacy(raw,source){
+  const out=structuredClone(initialCards);
+  const msg=cleanCard(raw?.cardStyle);
+  out.message=msg;
+  const mode=raw?.cardInteractions??'alerts';
+  for(const type of Object.keys(eventNames)){
+    if(mode==='alerts'&&source?.alertStyles?.[type]){
+      out[type]={...cleanCard(source.alertStyles[type]),picture:msg.picture,showName:msg.showName};
+    }else out[type]=structuredClone(msg);
+  }
+  return out;
+}
+function alertsLayerOptions(raw,fromId){
+  const options={
+    cardOptions:alertOptionsFromLegacy(raw),
+    cardStyles:cleanCardStyles({message:frostedCard,...(raw?.alertStyles||{})}),
+    cardPlates:cleanPlates(raw?.alertPlates,mediaId),
+    cardGap:Number.isFinite(raw?.alertGap)?clamp(Math.round(raw.alertGap),0,36):10,
+    cardLimit:Number.isFinite(raw?.alertLimit)?clamp(Math.round(raw.alertLimit),1,16):3,
+    cardAnchor:['tl','tr','bl','br'].includes(raw?.alertAnchor)?raw.alertAnchor:'tl',
+    cardVolume:Number.isFinite(raw?.alertVolume)?clamp(Math.round(raw.alertVolume),0,100):25,
+    fromAlerts:fromId
+  };
+  return options;
+}
+function hasLegacyCards(raw){
+  if(!raw||typeof raw!=='object')return false;
+  return 'cardStyle' in raw||'cardDuration' in raw||'cardMotion' in raw||'cardInteractions' in raw||'cardSource' in raw||
+    'cardGift' in raw||'cardGuard' in raw||'cardSc' in raw||'cardFollow' in raw;
+}
+function migrateAlerts(out,raw){
+  if(!raw||typeof raw!=='object')return;
+  const rawLayers=raw.layers&&typeof raw.layers==='object'?raw.layers:{};
+  const alertLayerIds=Object.keys(rawLayers).filter(id=>/^alerts-[1-9]\d{0,3}$/.test(id));
+  const legacyCard=hasLegacyCards(raw)&&!raw.cardOptions&&!raw.cardStyles;
+  const hasPrimaryAlerts=raw.alerts===true||Boolean(raw.alertOptions||raw.alertStyles||raw.widgets?.alerts||raw.widgetFX?.alerts||raw.widgetStyles?.alerts||raw.layerState?.alerts);
+  if(!legacyCard&&!hasPrimaryAlerts&&!alertLayerIds.length)return;
+  const alertSourceData=id=>{
+    if(id&&id!=='alerts'&&rawLayers[id])return rawLayers[id].options||{};
+    return raw;
+  };
+  const copyMeta=(from,to)=>{
+    if(raw.widgets?.[from]){
+      const r=raw.widgets[from];
+      if([r.x,r.y,r.w,r.h].every(Number.isFinite)&&r.w>0&&r.h>0){
+        out.widgets[to]={x:clamp(r.x,0,1),y:clamp(r.y,0,1),w:clamp(r.w,0,1),h:clamp(r.h,0,1),
+          z:Number.isFinite(r.z)?clamp(Math.round(r.z),1,10000):10};
+      }
+    }
+    if(raw.layerState?.[from]){
+      const flags=cleanPose(raw.layerState[from],'cards');
+      if(raw.layerState[from].hidden===true)flags.hidden=true;
+      if(raw.layerState[from].locked===true)flags.locked=true;
+      const name=safeText(raw.layerState[from].name,28).trim();
+      if(name)flags.name=name;
+      if(Object.keys(flags).length)out.layerState[to]=flags;
+    }
+    if(raw.widgetFX?.[from]){
+      const fx=cleanFX(raw.widgetFX[from],'cards');
+      if(Object.keys(fx).length)out.widgetFX[to]=fx;
+    }
+    if(raw.widgetStyles?.[from]){
+      const st=cleanWidgetStyle(raw.widgetStyles[from]);
+      if(Object.keys(st).length)out.widgetStyles[to]=st;
+    }
+  };
+  // Bake legacy primary cards fields before promoting alerts.
+  if(legacyCard){
+    const src=alertSourceData(raw.cardSource);
+    out.cardOptions=cardOptionsFromLegacy(raw);
+    out.cardStyles=cardStylesFromLegacy(raw,src);
+    if((raw.cardInteractions??'alerts')==='alerts'){
+      if(out.cardPlates.mode!=='image'&&src?.alertPlates?.mode==='image')out.cardPlates=cleanPlates(src.alertPlates,mediaId);
+      const srcFx=raw.widgetFX?.[raw.cardSource||'alerts'];
+      if(!out.widgetFX.cards&&srcFx){
+        const fx=cleanFX(srcFx,'cards');if(Object.keys(fx).length)out.widgetFX.cards=fx;
+      }
+    }
+  }
+  // Bake legacy numbered cards-* layers.
+  for(const [id,layer] of Object.entries(rawLayers)){
+    if(layer?.kind!=='cards'||!layer.options)continue;
+    if(!out.layers[id]||!hasLegacyCards(layer.options)||layer.options.cardOptions||layer.options.cardStyles)continue;
+    const src=alertSourceData(layer.options.cardSource);
+    const opts=out.layers[id].options;
+    opts.cardOptions=cardOptionsFromLegacy(layer.options);
+    opts.cardStyles=cardStylesFromLegacy(layer.options,src);
+    if((layer.options.cardInteractions??'alerts')==='alerts'){
+      if(opts.cardPlates?.mode!=='image'&&src?.alertPlates?.mode==='image')opts.cardPlates=cleanPlates(src.alertPlates,mediaId);
+      const srcFx=raw.widgetFX?.[layer.options.cardSource||'alerts'];
+      if(!out.widgetFX[id]&&srcFx){
+        const fx=cleanFX(srcFx,'cards');if(Object.keys(fx).length)out.widgetFX[id]=fx;
+      }
+    }
+  }
+  // Promote legacy primary alerts and numbered alerts-* layers.
+  const moved=new Map();
+  const nextCardsId=()=>{let n=2;while(out.layers['cards-'+n])n++;return 'cards-'+n};
+  if(hasPrimaryAlerts){
+    const activeAlerts=raw.alerts===true;
+    const promoteToPrimary=!out.cards&&!legacyCard&&!raw.widgets?.cards;
+    if(promoteToPrimary){
+      if(activeAlerts||raw.widgets?.alerts||raw.layerOrder?.includes('alerts')){
+        out.cards=activeAlerts;
+        Object.assign(out,alertsLayerOptions(raw,'alerts'));
+        copyMeta('alerts','cards');
+        moved.set('alerts','cards');
+      }
+    }else if(activeAlerts||raw.widgets?.alerts||raw.layerOrder?.includes('alerts')){
+      const id=nextCardsId();
+      out.layers[id]={kind:'cards',options:alertsLayerOptions(raw,'alerts')};
+      copyMeta('alerts',id);
+      moved.set('alerts',id);
+    }
+  }
+  for(const oldId of alertLayerIds){
+    if(Object.keys(out.layers).length>=maxLayers)break;
+    const id=nextCardsId();
+    out.layers[id]={kind:'cards',options:alertsLayerOptions(rawLayers[oldId]?.options||{},oldId)};
+    copyMeta(oldId,id);
+    moved.set(oldId,id);
+  }
+  if(!moved.size)return;
+  const remap=id=>moved.get(id)||id;
+  if(Array.isArray(raw.layerOrder)){
+    const valid=new Set([...Object.keys(widgetTypes),...Object.keys(out.layers)]);
+    out.layerOrder=[...new Set(raw.layerOrder.map(remap).filter(id=>valid.has(id)))].slice(0,64);
+  }
+  if(Array.isArray(raw.groups)){
+    out.groups=cleanGroups(raw.groups.map(g=>g&&Array.isArray(g.items)?{...g,items:g.items.map(remap)}:g),out);
+  }
+}
 // Older layouts allowed numbered copies of the transparent window. Keep
 // the original when visible. Otherwise promote the top visible copy, along
 // with its box, appearance, layer order and group membership.
@@ -738,7 +909,7 @@ function migrateViewerInfo(out,source){
       if(!medals)v.rollMedals=false;
       if(!titles)v.rollTitles=false;
     }
-    const styles=kind==='cards'?[v.cardStyle]:kind==='alerts'?Object.values(v.alertStyles):[];
+    const styles=kind==='cards'?Object.values(v.cardStyles||{}):[];
     for(const style of styles){
       if(!names)style.showName=false;
       if(!faces&&style.picture==='auto')style.picture='icon';
@@ -746,7 +917,7 @@ function migrateViewerInfo(out,source){
       if(!titles)style.showTitles=false;
     }
   };
-  for(const k of ['chat','cards','alerts','rolling'])apply(k,out);
+  for(const k of ['chat','cards','rolling'])apply(k,out);
   for(const [id,v] of Object.entries(out.layers))if(v.options){
     apply(v.kind,v.options);
     if(v.kind==='chat')for(const key of ['imageSlots','imageCrops']){
@@ -763,12 +934,11 @@ function normalizeFields(c={},keys=null) {
       for(const field of ['gradient','blink'])if(typeof v[field]==='boolean')out[k][field]=v[field];
       for(const field of ['glow','end','start'])if(typeof v[field]==='string'&&/^#[a-f0-9]{6}$/i.test(v[field]))out[k][field]=v[field];
       for(const [field,max] of [['angle',360],['power',100],['blur',48]])if(Number.isFinite(v[field]))out[k][field]=clamp(Math.round(v[field]),0,max);
-    }else if(k==='alertPlates'||k==='cardPlates')out[k]=cleanPlates(v,mediaId);
-    else if(k==='cardStyle')out[k]=cleanCard(v);
-    else if(k==='cardSource'){
-      if(typeof v==='string'&&/^alerts(?:-[1-9]\d{0,3})?$/.test(v))out[k]=v;
-    }else if(k==='alertStyles'){
-      for(const type of Object.keys(eventNames))out.alertStyles[type]=cleanCard(v[type]);
+    }else if(k==='cardPlates')out[k]=cleanPlates(v,mediaId);
+    else if(k==='cardOptions')out[k]=cleanCardOptions(v);
+    else if(k==='cardStyles')out[k]=cleanCardStyles(v);
+    else if(k==='fromAlerts'){
+      if(typeof v==='string'&&legacyAlertId.test(v))out[k]=v;
     }else if(k==='lyricsStyle'){
       out.lyricsStyle=cleanLyricsStyle(v);
     }else if(k==='widgetFX'){
@@ -780,14 +950,6 @@ function normalizeFields(c={},keys=null) {
       for(const id of [...Object.keys(widgetTypes),...Object.keys(out.layers)]){
         const style=cleanWidgetStyle(v[id]);
         if(Object.keys(style).length)out.widgetStyles[id]=style;
-      }
-    }else if(k==='alertOptions'){
-      for(const [type,def] of Object.entries(out.alertOptions)){
-        const item=v[type];if(!item||typeof item!=='object')continue;
-        if(typeof item.on==='boolean')def.on=item.on;
-        if(Number.isFinite(item.seconds))def.seconds=clamp(Math.round(item.seconds),2,30);
-        if(['slide','pop','fade','none'].includes(item.motion))def.motion=item.motion;
-        if(['off','light','bell','rise'].includes(item.sound))def.sound=item.sound;
       }
     }else if(k==='layers'){
       for(const [id,item] of Object.entries(v).slice(0,maxLayers)){
@@ -859,15 +1021,10 @@ function normalizeFields(c={},keys=null) {
     out.safeH=Math.min(out.safeH,100-out.safeY);
   }
   if(keys)return out;
-  if(c&&c.chatHeader===undefined)migrateViewerInfo(out,c);
   splitTimers(out,c);
   singleCanvas(out,c);
-  // Validate links only after every instance has been loaded. A removed alert
-  // must not silently take over chat cards when its number is reused.
-  out.cardSource=validCardSource(out,out.cardSource);
-  for(const layer of Object.values(out.layers))if(layer.kind==='cards'){
-    layer.options.cardSource=validCardSource(out,layer.options.cardSource);
-  }
+  migrateAlerts(out,c);
+  if(c&&c.chatHeader===undefined)migrateViewerInfo(out,c);
   for(const id of Object.keys(out.imageCrops))if(!Object.hasOwn(imageLabels,id)&&!out.galleryItems.includes(id))delete out.imageCrops[id];
   out.customW=clamp(out.customW,Math.ceil(out.customH/3),out.customH*3);
   out.safeW=Math.min(out.safeW,100-out.safeX);
@@ -882,7 +1039,7 @@ const layoutKeys=[
   'chat',...instanceKeys.chat,
   'music','album','lyric','lyrics','lyricsStyle','gallery','layers','layerState','groups','widgets','layerOrder','rolling','rollSize','rollDensity','rollArea',
   'rollAlpha','rollSpeed','rollStroke','rollColor','rollNames','rollFaces','rollTitles','rollMedals','rollGifts',
-  'rollSafe','safeX','safeY','safeW','safeH','alerts','alertOptions','alertVolume','alertStyles','alertPlates','alertGap','alertLimit','alertAnchor','widgetFX','widgetStyles'
+  'rollSafe','safeX','safeY','safeW','safeH','widgetFX','widgetStyles'
 ];
 export function takeLayout(c){return Object.fromEntries(layoutKeys.map(k=>[k,c[k]]))}
 // The on-air scene stays flat. Each other entry holds one normalized snapshot,
@@ -895,7 +1052,7 @@ const templateIds=Object.keys(sceneTemplates);
 const customKey=/^scene-[1-9]\d{0,3}$/;
 const sceneKeys=Object.keys(defaults).filter(k=>!['blocked','appearancePresets','groupPresets','language'].includes(k));
 export function sceneSnapshot(value){
-  const snapshot=fieldsOf(normalizeFields(fieldsOf(value,[...sceneKeys,'clockMode'])),sceneKeys);
+  const snapshot=fieldsOf(normalizeFields(fieldsOf(value,[...sceneKeys,'clockMode',...legacyAlertKeys])),sceneKeys);
   // The editor wallpaper, logo and preview thumbnails are private to the project.
   for(const key of ['logo','wallpaper','thumbGame','thumbChat','thumbAway','thumbEnd']){
     delete snapshot.imageSlots[key];delete snapshot.imageCrops[key];
@@ -932,7 +1089,7 @@ export function normalize(c={}){
     // running timer across them. Prefer a newer scene's own timestamps.
     const elapsed=value?.clockMode==='elapsed'?fieldsOf(out,['timerStart','timerHeld']):{};
     out.sceneLayouts[name]=value&&typeof value==='object'?
-      takeLayout(normalizeFields({...fieldsOf(out,['gameRatio','gameW','gameH']),...elapsed,...fieldsOf(value,layoutKeys),clockMode:value.clockMode,scene:name})):
+      takeLayout(normalizeFields({...fieldsOf(out,['gameRatio','gameW','gameH']),...elapsed,...fieldsOf(value,[...layoutKeys,...legacyAlertKeys]),clockMode:value.clockMode,scene:name})):
       structuredClone({...takeLayout(out),showGame:name==='game'&&out.showGame});
   }
   return out;
@@ -946,7 +1103,7 @@ export function applySettings(c,patch={}){
   // Old saved orders may end with the game frame. A newly added effect
   // must start above it, while re-enabling a manually sorted one keeps its place.
   if(!patch.layerOrder){
-    const fresh=['alerts','rolling','lyrics','cards','timer'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
+    const fresh=['rolling','lyrics','cards','timer'].filter(id=>patch[id]===true&&!c[id]&&!c.layerOrder?.includes(id));
     if(fresh.length)patch={...patch,layerOrder:[...fresh,...(c.layerOrder||[])]};
   }
   return normalize({...c,...patch});
@@ -973,15 +1130,28 @@ function cleanGroups(value,c){
 function cleanGroupLook(p){
   const name=safeText(p?.name,28).trim();
   if(!name||!Array.isArray(p.items)||p.items.length<2||p.items.length>maxLayers)return;
-  const items=[],indexes=new Map();
+  const items=[];
   for(const [index,entry] of p.items.entries()){
     const elapsed=entry?.data?.kind==='clock'&&entry.data.options?.clockMode==='elapsed';
-    const kind=elapsed?'timer':entry?.data?.kind,box=entry?.box;
+    const fromAlert=entry?.data?.kind==='alerts';
+    const kind=elapsed?'timer':fromAlert?'cards':entry?.data?.kind,box=entry?.box;
     if(kind==='avatar')continue;
     if(kind==='game'&&items.some(item=>item.data.kind==='game'))continue;
-    indexes.set(index,items.length);
     if(typeof kind!=='string'||(!Object.hasOwn(widgetTypes,kind)&&!Object.hasOwn(layerTypes,kind)))return;
-    const data=cleanLayer(kind+'-2',elapsed?{options:legacyTimerOptions(entry.data.options)}:entry.data);
+    let rawData=elapsed?{options:legacyTimerOptions(entry.data.options)}:entry.data;
+    if(fromAlert){
+      rawData={kind:'cards',options:alertsLayerOptions(entry.data.options||{},'alerts')};
+    }else if(kind==='cards'&&hasLegacyCards(entry.data?.options)&&!entry.data.options.cardOptions&&!entry.data.options.cardStyles){
+      const linked=Number.isInteger(entry.cardSourceIndex)&&p.items[entry.cardSourceIndex]?.data?.kind==='alerts'?p.items[entry.cardSourceIndex].data.options:null;
+      const opts={
+        cardOptions:cardOptionsFromLegacy(entry.data.options),
+        cardStyles:cardStylesFromLegacy(entry.data.options,linked),
+        cardPlates:(entry.data.options.cardPlates?.mode==='image'?entry.data.options.cardPlates:linked?.alertPlates?.mode==='image'?linked.alertPlates:entry.data.options.cardPlates),
+        cardGap:entry.data.options.cardGap,cardLimit:entry.data.options.cardLimit,cardAnchor:entry.data.options.cardAnchor,cardVolume:linked?.alertVolume??25
+      };
+      rawData={kind:'cards',options:opts};
+    }
+    const data=cleanLayer(kind+'-2',rawData);
     if(!data||!box||![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0)return;
     // Timers, live audio and clip playback never resume at stale timestamps.
     if(kind==='timer')Object.assign(data.options,{timerStart:0,timerHeld:0,timerFromClock:false});
@@ -989,13 +1159,10 @@ function cleanGroupLook(p){
     if(kind==='pomodoro')Object.assign(data,{started:0,elapsed:0,earned:0,savedDay:0});
     if(isClip(kind))Object.assign(data,{epoch:0,offset:0});
     const area={x:clamp(box.x,0,1),y:clamp(box.y,0,1),w:clamp(box.w,0,1),h:clamp(box.h,0,1)};
-    const source=entry.cardSourceIndex;
-    const link=kind==='cards'&&Number.isInteger(source)&&p.items[source]?.data?.kind==='alerts'?{cardSourceIndex:source}:{};
-    items.push({data,box:area,...link,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
+    items.push({data,box:area,...cleanPose(entry,kind),name:safeText(entry.name,28).trim(),style:cleanWidgetStyle(entry.style),
       fx:cleanFX(entry.fx,kind),hidden:entry.hidden===true,locked:entry.locked===true});
   }
   if(items.length<2)return;
-  for(const item of items)if(item.cardSourceIndex!==undefined)item.cardSourceIndex=indexes.get(item.cardSourceIndex);
   return {name,items};
 }
 export function combineGroup(c,ids,name){
@@ -1016,12 +1183,10 @@ export function saveGroup(c,ids,name,boxes){
   const g=geometry(c),members=layerStack(c).filter(id=>ids.includes(id));
   const items=members.map(id=>{
     const r=boxes?.[id]||widgetRect(c,id,g)||(['game','chat'].includes(id)?g[id]:
-      ['alerts','rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
+      ['rolling','lyrics','cards'].includes(id)?liveRect(c,id,g):null);
     if(!r?.w||!r.h)throw Error('请先显示选中图层，再保存组合。');
-    // Instance numbers belong to a scene. Store internal links by position.
     const data=componentData(c,id);
-    const cardSourceIndex=data.kind==='cards'?members.indexOf(data.options.cardSource):-1;
-    return {data,cardSourceIndex,box:widgetValue(r,g),...cleanPose(c.layerState[id],layerKind(c,id)),name:c.layerState[id]?.name,
+    return {data,box:widgetValue(r,g),...cleanPose(c.layerState[id],layerKind(c,id)),name:c.layerState[id]?.name,
       style:c.widgetStyles[id],fx:c.widgetFX[id],hidden:isHidden(c,id),locked:isLocked(c,id)};
   });
   if(items.length<2||items.length>maxLayers)throw Error('请选中 2 至 48 个图层。');
@@ -1043,17 +1208,11 @@ export function addGroup(c,index,now){
   for(const entry of [...preset.items].reverse()){
     const data=structuredClone(entry.data);
     if(isClip(data.kind))data.epoch=now;
-    // Resolve external links against the destination before this group adds
-    // new layers, which might reuse an absent source's old number.
-    if(data.kind==='cards')data.options.cardSource=validCardSource(c,data.options.cardSource);
     const {id,patch}=createLayer(view,data.kind,data);
     Object.assign(view,patch);ids.unshift(id);
     view.widgets[id]={...entry.box,z:layerDepth(view,id)};
     view.layerState[id]={...cleanPose(entry,entry.data.kind),name:entry.name,locked:entry.locked,hidden:entry.hidden};
     view.widgetStyles[id]=entry.style;view.widgetFX[id]=entry.fx;
-  }
-  for(const [i,entry] of preset.items.entries()){
-    if(entry.cardSourceIndex!==undefined)view.layers[ids[i]].options.cardSource=ids[entry.cardSourceIndex];
   }
   const groups=combineGroup(view,ids,preset.name).groups;
   const keys=['layers','widgets','layerOrder','layerState','widgetStyles','widgetFX'];
@@ -1087,6 +1246,11 @@ export function includesOutput(c,parts,id){
     const old=id.replace(/^timer/,'clock');
     if(parts.includes(old)&&!widgetOn(c,old))return true;
   }
+  // Keep legacy alerts browser source URLs alive on migrated interactive cards.
+  if(layerKind(c,id)==='cards'){
+    const old=(c.layers?.[id]?.options||c).fromAlerts;
+    if(old&&parts.includes(old)&&!widgetOn(c,old))return true;
+  }
   const kind=c.layers?.[id]?.kind;
   return outputFamilies.includes(kind)&&parts.includes(kind);
 }
@@ -1095,7 +1259,7 @@ export function outputParts(value){
   if(value==null)return null;
   const list=Array.isArray(value)?value:String(value).slice(0,1400).split(',');
   if(list.length===1&&list[0]==='foreground')return ['foreground'];
-  return [...new Set(list.filter(id=>typeof id==='string'&&(outputFamilies.includes(id)||Object.hasOwn(widgetTypes,id)||extraKey.test(id))).map(id=>id.startsWith('game-')?'game':id))].slice(0,64);
+  return [...new Set(list.filter(id=>typeof id==='string'&&(outputFamilies.includes(id)||Object.hasOwn(widgetTypes,id)||extraKey.test(id)||legacyAlertId.test(id))).map(id=>id.startsWith('game-')?'game':id))].slice(0,64);
 }
 export function outputLink(base,parts){
   const ids=outputParts(parts);
@@ -1107,16 +1271,11 @@ export function liveRect(c,id,g){
   const saved=widgetRect(c,id,g);
   if(saved)return saved;
   const area=c.showGame?g.game:g.space;
-  if(id==='cards'){
-    const w=Math.min(486*g.u,area.w*.84),h=Math.min(492*g.u,area.h*.82);
-    return fitWidget(id,rect(area.x+24*g.u,area.y+area.h-h-24*g.u,w,h),g,'',c);
-  }
   if(id==='rolling')return fitWidget(id,rollingRect(area,c.rollArea),g,'',c);
-  // Place chat effects in the game area. Keep a shared bottom margin when
-  // lyrics and notifications are both enabled. A saved rectangle always wins.
-  const both=c.lyrics&&c.alerts&&!isHidden(c,'alerts')&&!isHidden(c,'lyrics');
+  // Place cards and lyrics cleanly inside the game area without overlapping.
+  const both=c.lyrics&&c.cards&&!isHidden(c,'cards')&&!isHidden(c,'lyrics');
   const inset=Math.min(32*g.u,area.w*.04,area.h*.06),gap=18*g.u;
-  const available=Math.max(0,area.w-2*inset-gap),split=both&&!c.widgets?.lyrics&&!c.widgets?.alerts;
+  const available=Math.max(0,area.w-2*inset-gap),split=both&&!c.widgets?.lyrics&&!c.widgets?.cards;
   const occupied=c.rolling&&!isHidden(c,'rolling')&&!c.widgets?.rolling?
     Math.min(area.h*c.rollArea/100,c.rollDensity*Math.ceil(c.rollSize*g.u*1.38)):0;
   const lower=area.y+area.h-inset,room=Math.max(120*g.u,area.h-2*inset-occupied);
@@ -1124,7 +1283,7 @@ export function liveRect(c,id,g){
     const w=Math.min(680*g.u,Math.max(220*g.u,split?available*.56:area.w-inset*2));
     const h=Math.min(360*g.u,Math.max(120*g.u,area.h*.48),room);
     const box=rect(area.x+inset,Math.max(area.y+inset,lower-h),w,h);
-    if(both&&c.widgets.alerts)return placeNear(c,id,g,box,[widgetRect(c,'alerts',g)],area);
+    if(both&&c.widgets.cards)return placeNear(c,id,g,box,[widgetRect(c,'cards',g)],area);
     return fitWidget(id,box,g,'',c);
   }
   const w=Math.min(540*g.u,Math.max(236*g.u,split?available*.44:area.w-36*g.u));
@@ -1134,9 +1293,9 @@ export function liveRect(c,id,g){
     if(c.widgets.lyrics)return placeNear(c,id,g,box,[widgetRect(c,'lyrics',g)],area);
     return fitWidget(id,box,g,'',c);
   }
-  const h=Math.min(322*g.u,Math.max(84*g.u,area.h-44*g.u));
-  const y=clamp(occupied+22*g.u,22*g.u,Math.max(22*g.u,area.h-h-22*g.u));
-  return fitWidget(id,rect(area.x+22*g.u,area.y+y,w,h),g,'',c);
+  const h=Math.min(492*g.u,Math.max(84*g.u,area.h-44*g.u));
+  const y=Math.max(occupied+22*g.u,area.h-h-22*g.u);
+  return fitWidget(id,rect(area.x+24*g.u,area.y+y,Math.min(486*g.u,area.w*.84),h),g,'',c);
 }
 export function intersection(a,b){
   return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
@@ -1168,7 +1327,7 @@ export function arrangePatch(c,boxes,g=geometry(c)){
     const r=boxes[id];
     if(!r||isHidden(c,id)||layerKind(c,id)==='border')continue;
     if(isLocked(c,id)||c.groups.some(g=>g.items.includes(id)))fixed.push(r);
-    else if(c.layers[id]||id!=='game'&&c.widgets[id]||['alerts','rolling','lyrics'].includes(id))movable.push(id);
+    else if(c.layers[id]||id!=='game'&&c.widgets[id]||['cards','rolling','lyrics'].includes(id))movable.push(id);
     else fixed.push(r);
   }
   // Larger rectangles get the first choice of available space.

@@ -13,9 +13,9 @@ test('old scenes are independently seeded, edited, copied and restored without r
   assert.equal(Object.keys(old.sceneLayouts).length,3);
   assert.notEqual(old.sceneLayouts.chat.widgets.title,old.widgets.title);
   assert.notEqual(old.sceneLayouts.end.layers['text-1'],old.layers['text-1']);
-  const away=applySettings(old,{chat:false,alerts:true,layout:'left',widgets:{},layers:{'text-1':{text:'离开'}},layerOrder:['alerts','text-1','title']});
+  const away=applySettings(old,{chat:false,cards:true,layout:'left',widgets:{},layers:{'text-1':{text:'离开'}},layerOrder:['cards','text-1','title']});
   const game=applySettings(away,{scene:'game'});
-  assert.equal(game.alerts,false);assert.equal(game.chat,true);assert.equal(game.widgets.title.x,.1);
+  assert.equal(game.cards,false);assert.equal(game.chat,true);assert.equal(game.widgets.title.x,.1);
   assert.equal(game.layers['text-1'].text,'第一行');
   const next=applySettings(game,{rolling:true,rollNames:true,height:2160,layerOrder:['rolling','text-1','title']});
   assert.equal(applySettings(next,{scene:'away'}).height,2160);
@@ -25,15 +25,15 @@ test('old scenes are independently seeded, edited, copied and restored without r
     assert.deepEqual(c,normalize(c));
     assert.equal(c.rolling,scene==='game');
     assert.equal(c.chat,scene!=='away');
-    assert.equal(c.alerts,scene==='away');
+    assert.equal(c.cards,scene==='away');
     assert.equal(c.layers['text-1'].text,scene==='away'?'离开':'第一行');
-    assert.equal(c.layerOrder[0],scene==='game'?'rolling':scene==='away'?'alerts':'title');
+    assert.equal(c.layerOrder[0],scene==='game'?'rolling':scene==='away'?'cards':'title');
     assert(!Object.hasOwn(c.sceneLayouts,c.scene));
   }
   const copied=applySettings(c,copyLayout(c,'away'));
   assert.equal(copied.scene,'end');assert.equal(copied.chat,false);assert.equal(copied.title,'游戏');
   assert.equal(copied.layers['text-1'].text,'离开');
-  assert.notEqual(copied.alertOptions.gift,copied.sceneLayouts.away.alertOptions.gift);
+  assert.notEqual(copied.cardOptions.gift,copied.sceneLayouts.away.cardOptions.gift);
   assert.equal(applySettings(copied,c).layers['text-1'].text,'第一行');
   assert.throws(()=>copyLayout(c,'end'));
 });
@@ -47,14 +47,15 @@ test('a backup keeps media referenced only by an inactive scene',()=>{
 });
 test('region geometry and preferences are bounded, even after restoring invalid options',()=>{
   const c=normalize({rollDensity:-88,rollAlpha:999,rollStroke:12,safeX:92,safeW:100,safeH:95,safeY:50,
-    alerts:true,rolling:true,alertOptions:{gift:{seconds:99,motion:'<script>',sound:'external',on:false},sc:{sound:'bell'},other:{}}});
+    cards:true,rolling:true,cardOptions:{gift:{seconds:999,motion:'<script>',sound:'external',on:false},sc:{sound:'bell'},other:{}}});
   assert.deepEqual([c.rollDensity,c.rollAlpha,c.rollStroke,c.safeW,c.safeH],[1,100,8,8,50]);
-  assert.deepEqual(c.alertOptions.gift,{on:false,seconds:30,motion:'slide',sound:'off'});
-  assert.equal(c.alertOptions.sc.sound,'bell');assert(!c.alertOptions.other);
-  assert.equal(layerStack(c)[0],'alerts');
+  assert.deepEqual(c.cardOptions.gift,{on:false,seconds:120,motion:'slide',sound:'off'});
+  assert.equal(c.cardOptions.sc.sound,'bell');assert(!c.cardOptions.other);
+  assert.equal(layerStack(c)[0],'rolling');
+  assert.ok(layerStack(c).includes('cards'));
   const g=geometry(c),r=liveRect(c,'rolling',g);
   assert.equal(r.x,g.game.x);assert.equal(r.w,g.game.w);assert.equal(r.h,Math.round(g.game.h*.45));
-  for(const canvas of ['16:9','9:16','1:1','21:9','custom'])for(const id of ['rolling','alerts','lyrics']){
+  for(const canvas of ['16:9','9:16','1:1','21:9','custom'])for(const id of ['rolling','cards','lyrics']){
     const config=normalize({canvas,customW:320,customH:960}),box=geometry(config),area=liveRect(config,id,box);
     assert.ok(area.x>=0&&area.y>=0&&area.w>0&&area.h>0&&area.x+area.w<=box.w&&area.y+area.h<=box.h);
   }
@@ -69,10 +70,10 @@ test('separate outputs keep the original key and validate requested layers; malf
   assert.throws(()=>outputLink(base,[]));
 });
 test('component filters honor inheritance, explicit zeroes, removal and scene isolation',()=>{
-  const c=normalize({blur:27,rolling:true,alerts:true,layers:{'text-2':{text:'你好'}},
-    widgetFX:{rolling:{blur:95},alerts:{blur:18},chat:{blur:0},'text-2':{blur:15,soften:999},unknown:{blur:44}}});
+  const c=normalize({blur:27,rolling:true,cards:true,layers:{'text-2':{text:'你好'}},
+    widgetFX:{rolling:{blur:95},cards:{blur:18},chat:{blur:0},'text-2':{blur:15,soften:999},unknown:{blur:44}}});
   assert.equal(widgetBlur(c,'music'),27);assert.equal(widgetBlur(c,'chat'),0);
-  assert.equal(widgetBlur(c,'rolling'),80);assert.equal(widgetBlur(c,'alerts'),18);
+  assert.equal(widgetBlur(c,'rolling'),80);assert.equal(widgetBlur(c,'cards'),18);
   assert.deepEqual(c.widgetFX['text-2'],{blur:15,soften:48});assert(!c.widgetFX.unknown);
   assert.equal(applySettings(c,{layers:{}}).widgetFX['text-2'],undefined);
   const chat=applySettings(normalize(),{scene:'chat',widgetFX:{music:{blur:0}}});
@@ -80,21 +81,21 @@ test('component filters honor inheritance, explicit zeroes, removal and scene is
   assert.equal(widgetBlur(game,'music'),20);assert.equal(widgetBlur(applySettings(game,{scene:'chat'}),'music'),0);
   assert.deepEqual(normalize(c),c);
 });
-test('four independently editable notification styles retain tier colors and reject malformed CSS',()=>{
+test('five independently editable card styles retain tier colors and reject malformed CSS',()=>{
   const original=normalize({skin:'ice'});
-  const c=applySettings(original,{alertStyles:{gift:{...cardLooks.midnight,blur:17,nameInk:'#abc123'},
+  const c=applySettings(original,{cardStyles:{gift:{...cardLooks.midnight,blur:17,nameInk:'#abc123'},
     guard:{rank1:'#cc9900',rank2:'#6122aa',rank3:'#112233'},sc:{...cardLooks.bare,showSeconds:false}}});
   assert.equal(cardPalette(c,'gift').nameInk,'#abc123');
   assert.equal(cardPalette(c,'guard',1).tint,'#cc9900');
   assert.equal(cardPalette(c,'guard',2).tint,'#6122aa');
   assert.equal(cardPalette(c,'guard',3).tint,'#112233');
-  assert.equal(c.alertStyles.sc.showSeconds,false);
-  assert.equal(c.alertStyles.gift.blur,17);assert.equal(c.alertStyles.follow.blur,-1);
+  assert.equal(c.cardStyles.sc.showSeconds,false);
+  assert.equal(c.cardStyles.gift.blur,17);assert.equal(c.cardStyles.follow.blur,-1);
   const away=applySettings(c,{scene:'away'});
-  assert.equal(away.alertStyles.gift.blur,-1);
-  assert.equal(normalize(away).sceneLayouts.game.alertStyles.gift.blur,17);
+  assert.equal(away.cardStyles.gift.blur,-1);
+  assert.equal(normalize(away).sceneLayouts.game.cardStyles.gift.blur,17);
   const copied=applySettings(away,copyLayout(away,'game'));
-  assert.deepEqual(copied.alertStyles,c.alertStyles);assert.notEqual(copied.alertStyles.gift,c.alertStyles.gift);
+  assert.deepEqual(copied.cardStyles,c.cardStyles);assert.notEqual(copied.cardStyles.gift,c.cardStyles.gift);
   const invalid=cleanCard({tint:'url(test)',fill:'#abc',fontName:'x";<style>',nameInk:'#123123',blur:900,alpha:-4,
     picture:'picture',showProgress:0,radius:100,textSize:99,weight:5,customCSS:'x'});
   assert.equal(invalid.tint,'');assert.equal(invalid.fill,'');assert.equal(invalid.nameInk,'#123123');
@@ -110,15 +111,15 @@ test('scrolling uses measured tail clearance, a finite queue and even velocity',
   assert.deepEqual(reserveLane(ready,5000,200,100,20),{lane:1,delay:0});
 });
 test('reconnect snapshots, imported history, repeated batches, and clear do not replay effects',()=>{
-  const live=new LiveEffects(),fly=[],cards=[];
-  live.fly=r=>fly.push(r.id);live.alert=r=>cards.push(r.id);
+  const live=new LiveEffects(),fly=[];
+  live.fly=r=>fly.push(r.id);
   const rows=[{id:'old',type:'gift'}];live.receive(rows,true);live.receive(rows);
   rows.push({id:'one',type:'chat'},{id:'h',type:'chat',history:true},{id:'g',type:'gift'});
   live.receive(rows);live.receive(rows);live.receive(rows,true);
-  assert.deepEqual(fly,['one']);assert.deepEqual(cards,['g']);
+  assert.deepEqual(fly,['one']);
   live.c={rollGifts:true};rows.push({id:'s',type:'sc'},{id:'s',type:'sc'});
   live.receive(rows);live.receive([]);live.receive(rows);
-  assert.deepEqual(fly,['one','s']);assert.deepEqual(cards,['g','s']);
+  assert.deepEqual(fly,['one','s']);
 });
 test('guest event packets and open platform packets retain only public display fields',()=>{
   const gift=publicMessage({cmd:'SEND_GIFT',data:{uname:'小明',face,tid:'9',giftName:'星星',num:2,uid:1234}});
@@ -202,27 +203,22 @@ test('per-widget typography, surface styles and presets are sanitized, sparse an
 });
 
 test('empty cards identify the layer without creating messages or changing saved scenes',()=>{
-  const c=normalize({alerts:true,cards:true,cardStyle:{radius:9,tint:'#9147ff',pictureSide:'right'},
-    alertStyles:{gift:{radius:26}},layerState:{alerts:{name:'礼物 <A> & B'}}});
-  const before=structuredClone(c),chat=emptyCard(c,'cards'),alert=emptyCard(c,'alerts');
-  assert.match(chat,/弹幕卡片/);assert.match(chat,/--slot-radius:9em/);assert.match(chat,/#9147ff/);
-  assert.match(chat,/order:1/);assert.match(alert,/--slot-radius:26em/);
-  assert.match(alert,/礼物 &lt;A&gt; &amp; B/);
-  for(const guide of [alert,chat]){
-    assert.match(guide,/仅预览/);
-    assert.doesNotMatch(guide,/event-card|data-event|data-sample|data-id|ev-progress|<img/);
-  }
+  const c=normalize({cards:true,cardStyles:{message:{radius:9,tint:'#9147ff',pictureSide:'right'}},
+    layerState:{cards:{name:'礼物 <A> & B'}}});
+  const before=structuredClone(c),card=emptyCard(c,'cards');
+  assert.match(card,/礼物 &lt;A&gt; &amp; B/);assert.match(card,/--slot-radius:9em/);assert.match(card,/#9147ff/);
+  assert.match(card,/order:1/);
+  assert.match(card,/仅预览/);
+  assert.doesNotMatch(card,/event-card|data-event|data-sample|data-id|ev-progress|<img/);
   assert.deepEqual(c,before);
 });
-test('independent placeholders follow enabled alert types, copies and language',()=>{
-  const c=normalize({language:'en',alerts:true,cards:true,layers:{
-    'alerts-2':{kind:'alerts',options:{alertStyles:{follow:{radius:7}},alertOptions:{gift:{on:false},guard:{on:false},sc:{on:false}}}},
-    'cards-2':{kind:'cards',options:{cardStyle:{radius:0}}}
+test('independent placeholders follow enabled message types, copies and language',()=>{
+  const c=normalize({language:'en',cards:true,layers:{
+    'cards-2':{kind:'cards',options:{cardStyles:{follow:{radius:7}},cardOptions:{message:{on:false},gift:{on:false},guard:{on:false},sc:{on:false},follow:{on:true}}}}
   }});
-  const second=emptyCard(c,'alerts-2');
-  assert.match(second,/Alerts 2/);assert.match(second,/Preview only/);assert.match(second,/compact/);assert.match(second,/--slot-radius:7em/);
-  assert.doesNotMatch(emptyCard(c,'alerts'),/compact/);
-  assert.match(emptyCard(c,'cards-2'),/Chat cards 2/);assert.match(emptyCard(c,'cards-2'),/--slot-radius:0em/);
-  for(const option of Object.values(c.alertOptions))option.on=false;
-  assert.match(emptyCard(c,'alerts'),/Alerts/);
+  const second=emptyCard(c,'cards-2');
+  assert.match(second,/Interactive cards 2/);assert.match(second,/Preview only/);assert.match(second,/compact/);assert.match(second,/--slot-radius:7em/);
+  assert.doesNotMatch(emptyCard(c,'cards'),/compact/);
+  for(const option of Object.values(c.cardOptions))option.on=false;
+  assert.match(emptyCard(c,'cards'),/Interactive cards/);
 });

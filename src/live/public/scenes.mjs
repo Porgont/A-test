@@ -1,4 +1,4 @@
-import {normalize,sceneSnapshot,sceneName,sceneTemplates,maxCustomScenes,safeText,scenes,takeLayout,eventNames} from './core.mjs';
+import {normalize,sceneSnapshot,sceneName,sceneTemplates,maxCustomScenes,safeText,scenes,takeLayout,cardNames} from './core.mjs';
 import {shadowSamples} from './shadows.mjs';
 
 // Whitelist only design values from the three reference exports. Never ship
@@ -6,32 +6,37 @@ import {shadowSamples} from './shadows.mjs';
 const boxes=spec=>Object.fromEntries(Object.entries(spec).map(([id,[x,y,w,h,z]])=>[id,{x:x/1920,y:y/1080,w:w/1920,h:h/1080,z}]));
 // Card shadows belong to each card, not to the transparent stack.
 const projected=style=>({...style,dropShadow:{...shadowSamples.soft}});
-const projectedAlerts=style=>Object.fromEntries(Object.keys(eventNames).map(type=>[type,projected(style)]));
+const projectedCards=style=>Object.fromEntries(Object.keys(cardNames).map(type=>[type,projected(style)]));
+const cardOptions=messageOn=>Object.fromEntries(Object.keys(cardNames).map(type=>[type,{
+  on:type==='message'?messageOn:true,
+  seconds:{message:0,gift:5,guard:9,sc:12,follow:4}[type],
+  motion:type==='guard'?'pop':'slide',
+  sound:'off'
+}]));
 function frosted(blur,...ids){
   // The name tag has its own built-in 8 px blur.
   const effects={nameTag:projected()};
-  for(const id of ids)effects[id]=id==='alerts'||id==='cards'?{blur}:projected({blur});
+  for(const id of ids)effects[id]=id==='cards'?{blur}:projected({blur});
   return effects;
 }
 const portrait={
   showGame:false,gallery:false,galleryItems:[],chat:false,
-  // Mixed cards use alert styles for gifts even when Alerts is not in the layout.
-  alertStyles:projectedAlerts(),
-  cards:true,cardStyle:projected({radius:15}),cardDuration:0,cardLimit:6,cardAnchor:'tl',
+  cards:true,cardOptions:cardOptions(true),cardStyles:{...projectedCards(),message:projected({radius:15})},cardLimit:6,cardAnchor:'tl',
   lyricsStyle:{bgColor:'#ffffff',bgOpacity:66,radius:15,color:'#454545',activeColor:'#1c1c1c',fontSize:38,align:'left',shadow:1},
   widgetStyles:{lyrics:{lineHeight:1.2},music:{radius:15},chat:{alpha:82,radius:20,fontSize:26,lineHeight:1,letterSpacing:0,rowGap:10},clock:{alpha:0,fontSize:55}}
 };
-const portraitBoxes={alerts:[1369,724,540,322,22],gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
+const portraitBoxes={gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
   clock:[1411,16,498,89,13],game:[19,87,1440,810,11]};
-const portraitOrder=['alerts','rolling','lyrics','music','gallery','chat','title','nameTag','clock','liveBadge','game'];
+const portraitOrder=['rolling','lyrics','music','gallery','chat','title','nameTag','clock','liveBadge','game'];
 const layouts={
   game:{
-    alerts:true,lyrics:true,
-    alertStyles:projectedAlerts({radius:15}),
+    cards:true,lyrics:true,
+    cardOptions:cardOptions(false),
+    cardStyles:projectedCards({radius:15}),cardLimit:3,cardAnchor:'tl',
     lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:15,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
-    layerOrder:['lyrics','gallery','music','chat','alerts','title','nameTag','clock','liveBadge','game'],
-    widgets:boxes({alerts:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
-    widgetFX:frosted(21,'alerts','lyrics','music','gallery','chat'),
+    layerOrder:['lyrics','gallery','music','chat','cards','title','nameTag','clock','liveBadge','game'],
+    widgets:boxes({cards:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
+    widgetFX:frosted(21,'cards','lyrics','music','gallery','chat'),
     widgetStyles:{music:{radius:15},gallery:{radius:15},chat:{radius:15,fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
   },
   sing:{

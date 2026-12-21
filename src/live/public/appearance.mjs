@@ -8,7 +8,7 @@ import {Stage} from './stage.mjs';
 import {layerName} from './layers.mjs';
 
 const panels=textWidgets.filter(k=>k!=='rolling');
-const cards=['alerts','cards'];
+const cards=['cards'];
 const extras=['ranking','pomodoro'];
 const media=['video','gif'];
 const typeBits={italic:'italic',underline:'underline',strike:'strike',overline:'overline'};
@@ -28,7 +28,7 @@ export function supportsStyle(kind,key){
 }
 function imagePlate(c,id){
   const kind=layerKind(c,id);
-  return cards.includes(kind)&&usingPlates(instanceConfig(c,id)[kind==='alerts'?'alertPlates':'cardPlates']);
+  return cards.includes(kind)&&usingPlates(instanceConfig(c,id).cardPlates);
 }
 const simpleSettings=['fill','alpha','radius','border','borderColor','blur'];
 function supportsTarget(c,id,key){
@@ -80,8 +80,7 @@ export function appearancePatch(c,ids,props){
         for(const key of ['typeShadow','dropShadow'])if(found(changes,key))delete value[key];
         return value;
       };
-      if(kind==='cards')options.cardStyle=updateCard(cfg.cardStyle);
-      else options.alertStyles=Object.fromEntries(Object.entries(cfg.alertStyles).map(([key,s])=>[key,updateCard(s)]));
+      options.cardStyles=Object.fromEntries(Object.entries(cfg.cardStyles).map(([key,s])=>[key,updateCard(s)]));
     }else{
       if(extras.includes(kind)||media.includes(kind)||kind==='border'){
         applyLayer(mapped(changes,{fill:'tone',alpha:'opacity',color:'ink',radius:'radius'}));
@@ -132,7 +131,7 @@ function commonStyle(look){
   if(k==='glass')Object.assign(out,{fill:v.color,alpha:v.opacity,blur:v.blur});
   if(k==='lyrics')Object.assign(out,mapped(v.lyricsStyle,{bgColor:'fill',bgOpacity:'alpha',radius:'radius',color:'color'}));
   if(cards.includes(k)){
-    const card=k==='cards'?v.cardStyle:v.alertStyles.gift;
+    const card=v.cardStyles.message;
     Object.assign(out,mapped(card,{fill:'fill',alpha:'alpha',radius:'radius',textInk:'color',border:'border',edge:'borderColor',dropShadow:'dropShadow',typeShadow:'typeShadow'}));
     if(card.blur>=0)out.blur=card.blur;
   }
@@ -198,7 +197,7 @@ export function pasteStyle(c,ids,look){
 const opt=(key,body)=>`<div class="fx-row" data-property="${key}"><input type="checkbox" data-include="${key}" aria-label="应用此项">${body}<small data-total></small></div>`;
 function appearanceFields(c,id,words=false){
   const v=instanceConfig(c,id),k=layerKind(c,id),l=c.layers[id],s=widgetSurface(c,id);
-  const card=k==='alerts'?v.alertStyles.gift:k==='cards'?v.cardStyle:{};
+  const card=k==='cards'?v.cardStyles.message:{};
   const lyrics=k==='lyrics'?v.lyricsStyle:{};
   const skin=skins[c.skin];
   if(words){

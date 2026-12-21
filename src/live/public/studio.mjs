@@ -138,7 +138,7 @@ if(browserMode){
 let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',previewPaused=localGet('hoshi-preview-paused','no')==='yes',connected=false;
 let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='images';
 const roomDrafts={public:null,relay:null};
-let alertKind='gift',trialRank=3;
+let alertKind='message',trialRank=3;
 let replayRecent=true,useRoomPage=true;
 let pending={},sending=null,syncTimer,onlineStream,tries=0,saveJob,syncError='';
 let designer;
@@ -738,8 +738,8 @@ function consoleOptions(){
 }
 const outputModes=[
   ['full','完整画面','monitor',null],['foreground','隐藏背景','eyeOff',['foreground']],
-  ['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],['cards','弹幕卡片','chat',['cards']],
-  ['alerts','互动与榜单','gift',['alerts','ranking']],['music','音乐与歌词','note',['music','songtitle','lyrics','vinyl','spectrum']],
+  ['rolling','全屏弹幕','fly',['rolling']],['chat','弹幕列表','chat',['chat']],['cards','互动卡片','gift',['cards']],
+  ['ranking','排行榜','gift',['ranking']],['music','音乐与歌词','note',['music','songtitle','lyrics','vinyl','spectrum']],
   ['songtitle','当前播放的歌名','note',['songtitle']],['time','时钟与计时','timer',['clock','timer','countdown','pomodoro']],
   ['custom','自选组件','layers',[]]
 ];
@@ -764,7 +764,7 @@ function refreshOutput(key){
   note.textContent=!ok?'勾选一个或多个组件来组合画面。':!ids?'沿用原来的链接，显示当前场景的完整画面。':
     key==='foreground'?'透明底图，输出当前场景中所有可见的组件。新增组件和切换场景后，链接仍然有效。':
     !active.length?'当前场景没有启用所选组件。链接可提前使用，启用前画面为透明。':
-    '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','alerts','cards'].includes(layerKind(c,id)))?'。等待新消息时此区域为空。':'');
+    '透明背景 · '+active.map(id=>layerName(c,id)).join('、')+(active.some(id=>['rolling','cards'].includes(layerKind(c,id)))?'。等待新消息时此区域为空。':'');
   $('#dialogError').hidden=true;
 }
 function outputDialog(mode='full',owner=''){
@@ -1155,7 +1155,7 @@ async function buttonAction(b){
     case 'layerEffects':{
       const id=b.dataset.item||designer.selected;
       return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,commit:(patch,type,rank)=>{
-        if(layerKind(c,id)==='alerts'){alertKind=type;trialRank=rank}
+        if(layerKind(c,id)==='cards'){alertKind=type;trialRank=rank}
         const previous=c;
         setConfig(patch,{label:'文字与图层效果'});
         if(previous===c)drawControls();
@@ -1263,7 +1263,7 @@ async function buttonAction(b){
     }
     case 'alertKind':alertKind=next;drawControls();return;
     case 'trialRank':trialRank=Number(next);drawControls();return;
-    case 'previewAlert':stage.effectsFor(controlOwner(b))?.preview(alertKind,trialRank);return;
+    case 'previewAlert':stage.feedFor(controlOwner(b))?.preview(alertKind,trialRank);return;
     case 'previewRoll':stage.effectsFor(controlOwner(b))?.fly({user:'薄荷汽水',text:'这是一条试播弹幕 ✨',profile:{guard:3,medal:'蒲瓜',level:7},color:'#fff3aa'},.25);return;
     case 'rollPreset':{
       const id=controlOwner(b);
@@ -1530,12 +1530,17 @@ document.addEventListener('change',e=>{
   const el=e.target,k=el.dataset.setting;
   if(el.closest('#outputChecks'))return refreshOutput('custom');
   if(el.id==='layerTarget'){targets[activeKind()]=el.value;drawControls();return}
-  if(el.dataset.eventOption){
-    const field=el.dataset.eventOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
-    const id=controlOwner(el),options=instanceConfig(c,id).alertOptions;
+  if(el.dataset.cardOn){
+    const type=el.dataset.cardOn,id=controlOwner(el),options=instanceConfig(c,id).cardOptions;
+    editOwner(id,{cardOptions:{...options,[type]:{...options[type],on:el.checked}}});
+    return;
+  }
+  if(el.dataset.cardOption){
+    const field=el.dataset.cardOption,value=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;
+    const id=controlOwner(el),options=instanceConfig(c,id).cardOptions;
     if(el.type==='number'&&!el.value){el.value=options[alertKind][field];return}
-    editOwner(id,{alertOptions:{...options,[alertKind]:{...options[alertKind],[field]:value}}});
-    if(el.type==='number')el.value=instanceConfig(c,id).alertOptions[alertKind][field];
+    editOwner(id,{cardOptions:{...options,[alertKind]:{...options[alertKind],[field]:value}}});
+    if(el.type==='number')el.value=instanceConfig(c,id).cardOptions[alertKind][field];
     return;
   }
   if(el.type==='file')return uploadFiles(el.id,[...el.files]).catch(report);
@@ -1546,7 +1551,7 @@ document.addEventListener('change',e=>{
   if(k){
     const owner=controlOwner(el),view=instanceConfig(c,owner);
     if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
-    const rebuild=el.matches('select,[type="number"]')||['rolling','alerts','rollSafe','album','chatHeader','chatStar','showFaces','showIcons'].includes(k);
+    const rebuild=el.matches('select,[type="number"]')||['rolling','rollSafe','album','chatHeader','chatStar','showFaces','showIcons'].includes(k);
     setField(el,k,readSetting(el),{render:rebuild,merge:rebuild?'':k});
     if(el.type==='number')el.value=instanceConfig(c,owner)[k];
     if(['rollSize','rollArea','rollSpeed','rollDensity'].includes(k))drawControls();
