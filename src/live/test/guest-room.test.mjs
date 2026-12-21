@@ -3,11 +3,55 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {Bili,getRoom,guestConnection,pack,fromEvent,publicMessage,historyMessage,messageForScreen} from '../lib/bili.mjs';
 import {normalize,chatProfile} from '../public/core.mjs';
+import {chatBatch} from '../lib/device.mjs';
+import {chatContent} from '../public/stream.mjs';
 
 const face='https://i1.hdslb.com/bfs/face/avatar-test.jpg';
 const hosts=['a','b'].map(n=>({host:n+'.chat.bilibili.com',wss_port:443}));
 const params={token:'public-test',host_server_list:hosts};
 const ok=data=>Response.json({code:0,data});
+
+const large='https://i0.hdslb.com/bfs/garb/room-sticker.png';
+const inline='https://i1.hdslb.com/bfs/emote/dog.gif';
+const chatPacket=(text,id,extra={},image='{}',name='张***')=>{
+  const meta=[];
+  meta[3]=16777215;meta[4]=1777777777;meta[5]=123;meta[12]=extra.dm_type||0;
+  meta[13]=image;meta[15]={extra:JSON.stringify({id_str:id,...extra})};
+  return {cmd:'DANMU_MSG:4:0:2:2:2:0',info:[meta,text,[0,name]]};
+};
+test('public packets preserve nested 64-bit string IDs, room stickers and repeated inline emotes',()=>{
+  const a=publicMessage(chatPacket('收到','10000000000000000001',{dm_type:1},{url:large,emoticon_unique:'room_1_2'}));
+  const b=publicMessage(chatPacket('收到','10000000000000000002',{dm_type:1},{url:large}));
+  assert.notEqual(a.key,b.key);
+  assert.deepEqual(a.emotes,[{text:'收到',url:large,sticker:true}]);
+  assert.deepEqual(messageForScreen(a).emotes,a.emotes);
+  const message=publicMessage(chatPacket('1 < 2 [dog] 好 [dog]','3',{emots:{'[dog]':{url:inline},unused:{url:large}}}));
+  const html=chatContent(message);
+  assert.equal(html.match(/<img /g).length,2);
+  assert(html.includes('1 &lt; 2 ')&&html.includes(' 好 ')&&html.includes(inline));
+  assert(!html.includes(large));assert(!message.emotes[0].sticker);
+  const meta=[];meta[15]={extra:'bad json'};
+  assert.deepEqual(publicMessage({cmd:'DANMU_MSG',info:[meta,'普通文字']}),{user:'观众',text:'普通文字',key:''});
+});
+test('room history, official events and relay preserve safe images, reject third-party tracking and show a visible fallback',()=>{
+  const live='https://i2.hdslb.com/bfs/live/abcd.png';
+  const r=historyMessage({nickname:'A',emoticon:{emoji:'加油',url:live.replace('https:','http:')+'?track=1'}});
+  assert.deepEqual(r.emotes,[{text:'加油',url:live,sticker:true}]);
+  const event=fromEvent({cmd:'LIVE_OPEN_PLATFORM_DM',data:{emoji_desc:'加油',emoji_img_url:live}});
+  assert.deepEqual(event.emotes,r.emotes);
+  const batch=chatBatch({room:'12',messages:[event,event]});
+  assert.deepEqual(batch.messages[0].emotes,r.emotes);
+  assert.notEqual(batch.messages[0].key,batch.messages[1].key);
+  for(const url of ['javascript:alert(1)','https://i0.hdslb.com.evil.test/bfs/live/a.png',
+    'https://bob@i1.hdslb.com/bfs/live/a.png','https://i0.hdslb.com/bfs/live/../face/a.jpg',
+    'https://i2.hdslb.com/bfs/live/a.svg','https://i1.hdslb.com/bfs/live/a.png" onerror="alert(1)','data:image/png,xxx','']){
+    const filtered=messageForScreen({...r,emotes:[{text:'加油',url,sticker:true,secret:'private'}]});
+    assert.deepEqual(filtered.emotes,[{text:'加油',sticker:true}]);
+    assert.equal(chatContent(filtered),'[表情 · 加油]');assert.equal(chatContent(filtered,'en'),'[Emote · 加油]');
+  }
+  assert.equal(chatContent({text:'<img src=x>'}),'&lt;img src=x&gt;');
+  assert.equal(chatContent(historyMessage({text:'普通文字',emoticon:{url:'',emoticon_unique:''}})),'普通文字');
+});
 
 test('PC guest config uses the canonical room, platform hosts and anonymous socket auth',async t=>{
   const paths=[];
@@ -127,6 +171,109 @@ test('silent but healthy room explains the wait and recovers on the first live m
   assert.equal(b.info.state,'waiting');assert.match(b.info.note,/网页转发/);
   ws.receive(5,{cmd:'DANMU_MSG',data:{msg:'来了'}});
   await tick(130);assert.equal(b.info.state,'online');assert.equal(b.info.received,1);
+});
+
+test('room bursts deliver all events in order with no 32-row queue loss',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true});
+  await b.switchTo({mode:'public',room:'55'});const ws=sockets[0];ws.auth();
+  for(let i=0;i<137;i++){const msg=chatPacket('编号'+i,'n'+i);ws.receive(5,msg);ws.receive(5,msg)}
+  await tick(130);
+  assert.equal(b.info.received,137);
+  assert.deepEqual(received.map(m=>m.text),Array.from({length:137},(_,i)=>'编号'+i));
+  assert.equal(b.queue.length,0);
+});
+
+test('supplement is opt-in, same-room only, matches one occurrence at a time and leaves the socket connected',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true});
+  await b.switchTo({mode:'public',room:'55'});
+  const ws=sockets[0];ws.auth();
+  const forward=rows=>b.relay({room:'97531',messages:rows,chatReady:true});
+  assert.throws(()=>forward([]),/网页转发/);
+  assert.throws(()=>b.setSupplement('99',true),/请先/);
+  b.setSupplement('97531',true);
+  assert.equal((await b.matchRelay({room:'55'})).room,'97531');
+  assert.throws(()=>b.relay({room:'76543',messages:[]}),/不一致/);
+  ws.receive(5,chatPacket('哈哈','s1'));
+  const rows=[{user:'张三',text:'哈哈',key:'dm:web1'},{user:'张三',text:'哈哈',key:'dm:web2'},
+    {user:'李四',text:'加油',key:'dm:web3',emotes:[{text:'加油',url:large,sticker:true}]}];
+  assert.equal(forward(rows),2);assert.equal(forward(rows),0);
+  ws.receive(5,chatPacket('哈哈','s2'));
+  ws.receive(5,chatPacket('下一条','s3'));
+  await tick(130);
+  assert.deepEqual(received.map(x=>x.text),['哈哈','哈哈','加油','下一条']);
+  assert.deepEqual(received.map(x=>x.user),['张三','张三','李四','张***']);
+  assert.equal(received[2].emotes[0].url,large);
+  assert.equal(b.info.source,'socket');assert.equal(b.info.supplement,'online');
+  assert.equal(b.info.received,4);assert.equal(b.info.supplementCount,2);
+  b.setSupplement('97531',false);assert.throws(()=>forward(rows),/网页转发/);
+  assert.equal(ws.closed,undefined);
+  b.setSupplement('97531',true);ws.receive(5,{cmd:'PREPARING'});
+  assert.throws(()=>forward(rows),/网页转发/);assert.equal(b.info.supplement,'');
+  await b.stop();assert.equal(b.jobs.size,0);assert.equal(b.info.canSupplement,false);
+});
+
+test('late browser copies update a displayed nickname and emote only for a shared ID, without replaying',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true}),changes=[];
+  b.onRevision=row=>changes.push({...row});
+  await b.switchTo({mode:'public',room:'55'});
+  const ws=sockets[0];ws.auth();
+  b.setSupplement('97531',true);
+  const forward=messages=>b.relay({room:'97531',messages,chatReady:true});
+  const id='10234567891234567899';
+  ws.receive(5,chatPacket('收到',id));
+  await tick(200);
+  const {id:original,ts}=received[0];
+  const row={user:'张小明',text:'收到',key:'dm:'+id,emotes:[{sticker:true,text:'收到',url:large}]};
+  assert.equal(forward([row,row]),0);
+  assert.equal(changes.length,1);assert.equal(changes[0].user,'张小明');
+  assert.equal(changes[0].id,original);assert.equal(changes[0].ts,ts);
+  assert.equal(changes[0].emotes[0].url,large);
+  assert.equal(b.info.received,1);assert.equal(b.info.supplementCount,0);
+  b.receivePublic({user:'林***',text:'赞',key:'dm:same-key'},'page');
+  await tick(750);
+  assert.equal(forward([{user:'林子',text:'赞',key:'dm:same-key'}]),0);
+  assert.equal(changes[1].user,'林子');assert.equal(changes[1].id,received[1].id);
+  ws.receive(5,chatPacket('哈哈','delay1'));
+  await tick(750);
+  assert.equal(forward([{user:'张三',text:'哈哈',key:'dm:legacy'}]),0);
+  assert.equal(changes.length,2);
+  assert.equal(received[2].user,'张***');
+});
+
+test('different visible names and IDs remain separate, and anonymous senders are never enriched',async t=>{
+  const {b,sockets,tick,received}=fixture(t,{live:true});
+  await b.switchTo({mode:'public',room:'55'});
+  const ws=sockets[0];ws.auth();
+  b.setSupplement('97531',true);
+  const forward=messages=>b.relay({room:'97531',messages,chatReady:true});
+  ws.receive(5,chatPacket('哈哈','guest'));
+  const anon=chatPacket('来了','same-anon');
+  anon.info[0][15].user={anon:{is_anon:1}};
+  ws.receive(5,anon);
+  ws.receive(5,chatPacket('好','1234567890000001111'));
+  assert.equal(forward([{text:'哈哈',user:'林子',key:'dm:other'},
+    {text:'来了',user:'张同学',key:'dm:same-anon',profile:{face}},
+    {text:'好',user:'张三',key:'dm:1234567890000002222'}]),2);
+  await tick(750);
+  assert.deepEqual(received.map(r=>r.user),['张***','张***','张***','林子','张三']);
+  assert.equal(received[1].profile,undefined);
+  const batch=chatBatch({room:'97531',messages:[{text:'嗨',user:'匿名',anonymous:true,profile:{face}}]});
+  assert.equal(batch.messages[0].anonymous,true);assert.equal(batch.messages[0].profile,undefined);
+});
+
+test('a healthy socket can be supplemented by recent chat without replaying history, duplicates or interactions',async t=>{
+  let room=[{id_str:'old',text:'之前',nickname:'A'}];
+  const {b,sockets,received,tick}=fixture(t,{live:true,history:()=>ok({room})});
+  await b.switchTo({mode:'public',room:'55',history:false});
+  const ws=sockets[0];ws.auth();ws.receive(5,chatPacket('相同','101'));
+  room=[...room,{id_str:'101',text:'相同',nickname:'张三'},{id_str:'102',text:'补到',nickname:'乙'}];
+  await tick(8000);await tick(180);
+  assert.deepEqual(received.map(r=>r.text),['相同','补到']);
+  assert.equal(b.info.source,'socket');assert.equal(b.info.received,2);
+  ws.receive(5,chatPacket('补到','102'));ws.receive(5,chatPacket('补到','103'));
+  await tick(160);
+  assert.deepEqual(received.map(r=>r.text),['相同','补到','补到']);
+  assert.equal(b.info.historyCount,0);
 });
 
 test('a late recent-list response cannot resurrect chat after broadcast end',async t=>{

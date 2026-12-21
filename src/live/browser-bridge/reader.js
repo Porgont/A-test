@@ -1,6 +1,6 @@
 // The extension and the separate local guest browser read the same public chat nodes.
 function createRoomReader(deliver){
-  const rows='.danmaku-item,.chat-item,.chat-history-list [data-danmaku],[data-danmaku][data-uname],.chat-items [data-msg-id],.chat-items [data-danmaku-id]';
+  const rows='.danmaku-item,.chat-item,.chat-history-list [data-danmaku],[data-danmaku][data-uname],.chat-items [data-msg-id],.chat-items [data-danmaku-id],.chat-list [data-danmaku-id]';
   const list='.chat-items,.chat-history-list,.chat-history-panel,.chat-list,.danmaku-list,[data-role="chat-list"]';
   const content='.danmaku-content,.danmaku-msg,.danmaku-text,.chat-item__content,.chat-message-content,.chat-item-content,.danmaku-item-content,[data-danmaku]';
   const users='.user-name,.username,.user-name__text,.chat-item__name,.danmaku-name,[data-uname]';
@@ -11,6 +11,31 @@ function createRoomReader(deliver){
     for(const image of copy.querySelectorAll('img'))image.replaceWith(image.alt||image.title||'[表情]');
     return copy.textContent.trim();
   };
+  // Extract chat images only. Portraits, medals and room decorations live
+  // outside the message body. Do not forward arbitrary image sources.
+  function richText(node,body){
+    const raw=(node.dataset.danmaku||body?.dataset.danmaku||'').trim();
+    const target=body||node;
+    const images=target.matches('img')?[target]:[...target.querySelectorAll('img')];
+    const links=[];
+    for(const img of images){
+      const src=String(img.getAttribute('data-src')||img.getAttribute('data-original')||img.currentSrc||img.getAttribute('src')||'').split(/[?#]/,1)[0];
+      const trusted=/^(?:https?:)?\/\/i[012]\.hdslb\.com\/bfs\/(?:garb|emote|live|liveopen|emoticon)\//i.test(src);
+      if(!body&&!img.matches('.emoticon,.emoji,[data-emoticon-unique],.danmaku-emoticon,.danmaku-emoji'))continue;
+      if(!trusted&&!img.matches('[class*="emot"],[class*="emoji"],[data-emoticon-unique]')&&!img.alt&&!img.title)continue;
+      const name=(img.alt||img.title||img.getAttribute('data-emoji')||'').trim().slice(0,64);
+      links.push({text:name||'[表情]',url:trusted&&src.length<=350?src:''});
+    }
+    const visible=body&&!body.matches('img')?textOf(body):'';
+    let text=(raw||visible||links[0]?.text||'').slice(0,220).trim();
+    if(links.length===1&&(!visible||visible===links[0].text||visible==='[表情]')&&
+       (!raw||!raw.includes(links[0].text)||raw===links[0].text)){
+      links[0].text=text;links[0].sticker=true;
+    }else if(links.length&&visible&&links.some(v=>!text.includes(v.text)&&visible.includes(v.text)))text=visible.slice(0,220);
+    if(!links.length&&text&&(node.dataset.dmType==='1'||node.dataset.emoticonUnique||target.matches('.danmaku-emoticon,[data-emoticon-unique]')))links.push({text,sticker:true});
+    const emotes=[...new Map(links.filter(v=>v.text&&text.includes(v.text)).map(v=>[v.text,v])).values()].slice(0,12);
+    return {text,...(emotes.length?{emotes}:{})};
+  }
   // Only read badges and portrait elements attached to this chat row, never the chat text.
   function sender(node,body,author){
     const data=node.dataset,extra=author?.dataset||{};
@@ -39,13 +64,17 @@ function createRoomReader(deliver){
   }
   function message(node){
     if(node.matches('.gift-item,.welcome-item,.notice-item,.system-msg,.room-entry-card,.convention-msg'))return;
-    const data=node.dataset,body=node.querySelector(content);
-    const text=(data.danmaku||body?.dataset.danmaku||textOf(body)).trim();
-    if(!text||!body&&!data.danmaku)return;
+    const data=node.dataset,body=node.querySelector(content)||node.querySelector('.danmaku-emoticon,img[data-emoticon-unique],img.danmaku-emoji');
+    if(!body&&!data.danmaku)return;
+    const rich=richText(node,body);
+    if(!rich.text)return;
     const author=node.querySelector(users);
-    const user=(data.uname||data.username||author?.dataset.uname||textOf(author)).trim().replace(/[ :：]+$/,'');
+    const supplied=(data.uname||data.username||author?.dataset.uname||'').trim().replace(/[ :：]+$/,'');
+    const shown=textOf(author).replace(/[ :：]+$/,'');
+    const anonymous=data.isMystery==='1'||data.isMystery==='true';
+    const user=anonymous&&/[*＊]{2,}/.test(supplied)?supplied:shown||supplied;
     if(!user&&!node.matches('.danmaku-item,[data-danmaku]')&&!node.closest(list))return;
-    return {user:user.slice(0,32)||'观众',text:text.slice(0,220),...sender(node,body,author)};
+    return {user:user.slice(0,48)||'观众',...rich,...sender(node,body,author),...(anonymous?{anonymous:true}:{})};
   }
   let current;
   function stop(){
@@ -55,26 +84,39 @@ function createRoomReader(deliver){
     for(const observer of s.docs.values())observer.disconnect();
     document.removeEventListener('load',s.frame,true);
   }
-  function schedule(s,delay=360){
+  function schedule(s,delay=250){
     if(s!==current||s.timer||s.busy)return;
     s.timer=setTimeout(()=>{s.timer=null;void flush(s)},delay);
   }
   function collect(s,nodes,initial=false){
     const additions=[];
     for(const node of nodes){
-      if(!node.isConnected||node.querySelector('.danmaku-item,.chat-item'))continue;
+      if(node.querySelector('.danmaku-item,.chat-item'))continue;
       if(!node.matches('.chat-item,.danmaku-item')&&node.parentElement?.closest('.chat-item,.danmaku-item'))continue;
       const row=message(node);if(!row)continue;
-      const id=node.dataset.danmakuId||node.dataset.msgId;
-      const sig=(id||'')+'\n'+row.user+'\n'+row.text;
-      if(s.seen.get(node)===sig)continue;
-      s.seen.set(node,sig);
+      const id=[node.dataset.danmakuId,node.dataset.msgId].find(v=>v&&v.length<=92&&!/^(?:0+|-1|undefined|null|\s+)$/i.test(v));
+      const sig=row.user+'\n'+row.text,last=s.seen.get(node);
+      if(last&&id&&last.id===id&&s.pending.includes(last.row)){
+        // The page may fill in names and images in a second render pass.
+        Object.assign(last.row,row);last.sig=sig;
+        continue;
+      }
+      if(last&&last.sig===sig&&(!id||!last.id||last.id===id)){
+        if(id)last.id=id;
+        if(row.emotes)last.row.emotes=row.emotes;
+        continue;
+      }
+      const entry={...row,initial,key:id?'dm:'+id:crypto.randomUUID()};
+      s.seen.set(node,{sig,id,row:entry});
       if(initial&&!s.history)continue;
-      additions.push({...row,initial,key:id&&id!=='0'?'dm:'+id:crypto.randomUUID()});
+      additions.push(entry);
     }
     s.pending.push(...(initial?additions.slice(-10):additions));
-    if(s.pending.length>64)s.pending.splice(0,s.pending.length-64);
+    limitPending(s);
     if(s.pending.length&&!initial)schedule(s);
+  }
+  function limitPending(s){
+    if(s.pending.length>1024)s.skipped+=s.pending.splice(0,s.pending.length-1024).length;
   }
   function candidate(s,n){
     const el=n.nodeType===1?n:n.parentElement;
@@ -93,13 +135,12 @@ function createRoomReader(deliver){
           for(const n of record.addedNodes)candidate(s,n);
         }else candidate(s,record.target);
       }
-      if(s.changed.size&&!s.scan)s.scan=setTimeout(()=>{
-        s.scan=null;if(s!==current)return;
-        collect(s,s.changed);s.changed.clear();
-      },55);
+      // Read completed rows in this mutation turn, before the virtual list
+      // can recycle the same DOM node for the next burst of messages.
+      if(s.changed.size){collect(s,s.changed);s.changed.clear()}
     });
     observer.observe(doc.body,{childList:true,subtree:true,characterData:true,attributes:true,
-      attributeFilter:['data-uname','data-danmaku','data-username','data-msg-id','data-danmaku-id']});
+      attributeFilter:['data-uname','data-danmaku','data-username','data-msg-id','data-danmaku-id','data-src','src','alt']});
     s.docs.set(doc,observer);
   }
   function scan(s,initial=false){
@@ -122,25 +163,25 @@ function createRoomReader(deliver){
     let result;
     try{
       const chatReady=scan(s),batch=s.pending.splice(0,32);
-      result=await deliver({type:'relay',rows:batch,chatReady,session:s.session});
+      result=await deliver({type:'relay',rows:batch,chatReady,session:s.session,skipped:s.skipped});
       if(s!==current)return result;
       if(result?.stop)stop();
       else if(!result?.ok&&result?.retry){
         // Retry a bounded batch with the same IDs. A lost acknowledgement cannot duplicate messages.
-        s.pending=[...batch,...s.pending].slice(-64);
+        s.pending.unshift(...batch);limitPending(s);
       }
     }catch{
       if(current===s)stop();
       return {ok:false,note:'扩展连接已中断，请刷新直播间后重新启用。'};
     }finally{
       s.busy=false;
-      if(s.pending.length)schedule(s,result?.ok?360:4500);
+      if(s.pending.length)schedule(s,result?.ok?250:4500);
     }
     return result;
   }
   function start(m){
     stop();
-    const s=current={docs:new Map(),seen:new WeakMap(),changed:new Set(),pending:[],session:m.session,history:m.history===true};
+    const s=current={docs:new Map(),seen:new WeakMap(),changed:new Set(),pending:[],skipped:0,session:m.session,history:m.history===true};
     scan(s,true);
     s.frame=e=>{if(e.target?.tagName==='IFRAME'&&s===current){scan(s,true);schedule(s)}};
     document.addEventListener('load',s.frame,true);

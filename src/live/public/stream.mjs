@@ -1,7 +1,39 @@
-import {cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
+import {cardBodyBold,textLines,instanceConfig,esc,clamp,chatProfile,chatEmotes,eventNames,cardFonts,skins,widgetBlur} from './core.mjs';
 import {projectionCSS,alphaShadow,typeGlowCSS,glowAndShadow} from './shadows.mjs';
 import {plateAt,plateSource,plateGeometry,platePosition,plateSize,giftCombo,comboWindow} from './plates.mjs';
 import {icon} from './icons.mjs';
+
+// Keep the original plain text for speech, moderation and event identity.
+// The three live views share one renderer, with no inline event attributes.
+export function chatContent(row,language='zh'){
+  const text=String(row.text??''),{emotes}=chatEmotes(row.emotes,text);
+  if(!emotes)return esc(text);
+  const options=emotes.sort((a,b)=>b.text.length-a.text.length);
+  let out='',at=0,images=0;
+  while(at<text.length){
+    let next=text.length,hit;
+    for(const token of options){
+      const pos=text.indexOf(token.text,at);
+      if(pos>=at&&pos<next){hit=token;next=pos}
+    }
+    out+=esc(text.slice(at,next));
+    if(!hit)break;
+    const name=hit.text.replace(/^\[|\]$/g,'').trim();
+    const title=(language==='en'?'Emote':'表情')+(name&&name!=='表情'?' · '+name:'');
+    const alt=esc('['+title+']');
+    if(hit.url&&images++<32){
+      out+='<img class="dm-emote'+(hit.sticker?' is-sticker':'')+'" decoding="async" referrerpolicy="no-referrer" alt="'+alt+'" title="'+esc(title)+'" src="'+esc(hit.url)+'">';
+    }else out+=alt;
+    at=next+hit.text.length;
+  }
+  return out;
+}
+export function bindChatImages(root){
+  for(const img of root.querySelectorAll('img.dm-emote')){
+    img.onerror=()=>img.replaceWith(document.createTextNode(img.alt));
+    if(img.complete&&!img.naturalWidth)img.onerror();
+  }
+}
 
 // Every line travels at the same velocity. Only open the lane after the tail
 // of the previous line (including badges) has cleared the starting edge.
@@ -130,10 +162,11 @@ export function createEventCard(c,row,manual=false,count=row.count||1,position=p
   const mark=type==='gift'?'× '+count:type==='sc'&&row.price?'¥'+row.price:'';
   el.innerHTML=`<div class="ev-icon">${icon(glyph)}${face}</div>
     <div class="ev-body"><div class="ev-user"><b>${esc(who)}</b>${manual?'<small>'+(en?'Preview':'预览')+'</small>':''}${type==='sc'?'<small class="ev-badge">'+(en?'Super Chat':'醒目留言')+'</small>':''}</div>
-    <div class="ev-caption"><span>${esc(info)}</span></div></div>
+    <div class="ev-caption"><span>${type==='message'||type==='sc'?chatContent(row,c.language):esc(info)}</span></div></div>
     ${mark?`<strong>${esc(mark)}</strong>`:''}${type==='sc'?'<i class="ev-seconds"></i>':''}
     <div class="ev-rail"><div class="ev-progress"></div></div>`;
-  const img=el.querySelector('img');if(img)img.onerror=()=>img.remove();
+  const img=el.querySelector('.ev-icon img');if(img)img.onerror=()=>img.remove();
+  bindChatImages(el);
   styleEventCard(el,c);return el;
 }
 function eventChime(owner,sound,volume,manual){
@@ -219,7 +252,21 @@ export class LiveEffects {
       this.track?.replaceChildren();this.ready?.fill(-Infinity);this.demoAt=0;
     }
     for(const row of rows){
-      if(!row.id||this.ids.has(row.id))continue;
+      if(!row.id)continue;
+      if(this.ids.has(row.id)){
+        if(row.revision&&this.track){
+          const line=[...this.track.children].find(el=>el.dataset.id===row.id);
+          if(line&&line.chatRevision!==row.revision){
+            const name=line.querySelector('b'),body=line.querySelector('span');
+            if(name)name.textContent=row.user+' · ';
+            if(body){body.innerHTML=chatContent(row,this.c.language);bindChatImages(body)}
+            line.chatRevision=row.revision;
+            const motion=line.getAnimations()[0];
+            if(motion?.effect)motion.effect.setKeyframes([{transform:'translateX('+this.track.clientWidth+'px)'},{transform:'translateX(-'+line.offsetWidth+'px)'}]);
+          }
+        }
+        continue;
+      }
       this.ids.add(row.id);
       if(this.ids.size>256)this.ids.delete(this.ids.values().next().value);
       if(seed||row.history)continue;
@@ -268,6 +315,7 @@ export class LiveEffects {
     if(!this.track||this.track.childElementCount>=96)return;
     const {c,g,track}=this,el=document.createElement('div');
     el.className='fly-line';
+    el.chatRevision=row.revision;
     if(sample)el.dataset.sample='';
     if(row.id)el.dataset.id=row.id;
     const {profile:p={}}=chatProfile(row.profile);
@@ -275,8 +323,9 @@ export class LiveEffects {
     const badge=c.showUser&&c.showMedals&&c.rollMedals&&p.medal?`<i>${esc(p.medal)}${p.level?' '+p.level:''}</i>`:'';
     const name=c.showUser&&c.rollNames?`<b>${esc(row.user)} · </b>`:'';
     if(c.rollColor&&/^#[a-f0-9]{6}$/i.test(row.color))el.style.color='var(--ws-color,'+row.color+')';
-    el.innerHTML=face+badge+name+`<span>${esc(row.text)}</span>`;
-    const img=el.querySelector('img');if(img)img.onerror=()=>img.remove();
+    el.innerHTML=face+badge+name+`<span>${chatContent(row,c.language)}</span>`;
+    const img=el.querySelector(':scope > img');if(img)img.onerror=()=>img.remove();
+    bindChatImages(el);
     track.append(el);
     const width=el.offsetWidth,span=track.clientWidth,velocity=c.rollSpeed*g.u;
     const now=performance.now(),lead=1000*span*ahead/velocity;
@@ -381,7 +430,7 @@ export class CardFeed{
         items.push({id:'sample-'+i,sample:true,platePosition:slot,ts:now,...(event||{user,text,profile})});
       }
     }
-    const key=JSON.stringify(items.map(r=>r.id));
+    const key=JSON.stringify(items.map(r=>[r.id,r.revision||0]));
     if(this.key===key)return;
     this.key=key;
     const current=new Map([...this.list.children].map(node=>[node.dataset.id,node]));
@@ -389,12 +438,18 @@ export class CardFeed{
     for(const [id,node] of current)if(!keep.has(id))node.remove();
     const minimal=matchMedia('(prefers-reduced-motion: reduce)').matches;
     for(const row of items){
-      if(current.has(String(row.id)))continue;
+      const previous=current.get(String(row.id));
+      if(previous&&previous.chatRevision===(row.revision||0))continue;
       const type=Object.hasOwn(eventNames,row.type)?row.type:'message';
       const el=createEventCard(c,{...row,type},false,row.count||1,row.platePosition);
       if(row.sample)el.dataset.sample='';
-      this.list.append(el);
-      if(!minimal&&c.cardMotion!=='none'){
+      el.chatRevision=row.revision||0;
+      if(previous)previous.replaceWith(el);else this.list.append(el);
+      const name=el.querySelector('.ev-user b');
+      if(name?.clientWidth&&name.scrollWidth>name.clientWidth){
+        name.style.fontSize=(c.alertStyles[type].nameSize*name.clientWidth/(name.scrollWidth+1))+'em';
+      }
+      if(!previous&&!minimal&&c.cardMotion!=='none'){
         const transform=c.cardMotion==='pop'?'scale(.88)':c.cardMotion==='slide'?'translateY(20%)':'none';
         el.animate([{transform,opacity:0},{transform:'none',opacity:1}],{duration:270,easing:'cubic-bezier(.2,.85,.27,1)'});
       }

@@ -1,6 +1,6 @@
 // One owner, one paired workstation. The service persists only the credential digest.
-import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
-import {safeText,progress,chatProfile} from '../public/core.mjs';
+import {createHash,randomBytes,timingSafeEqual,randomUUID} from 'node:crypto';
+import {safeText,progress,chatProfile,chatEmotes} from '../public/core.mjs';
 import {roomNumber} from './bili.mjs';
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const secret=()=>randomBytes(32).toString('base64url');
@@ -32,10 +32,10 @@ export function chatBatch(body){
   const room=roomNumber(body.room);
   if(!Array.isArray(body.messages)||body.messages.length>32)throw fail('转发消息格式无效');
   const messages=body.messages.map(item=>{
-    const text=safeText(item?.text,220).trim(),user=safeText(item?.user,32).trim();
+    const text=safeText(item?.text,220).trim(),user=safeText(item?.user,48).trim();
     if(!text)throw fail('消息内容为空');
-    const key=safeText(item.key,100)||digest(JSON.stringify([user,text,Math.floor(Date.now()/3000)]));
-    return {user,text,key,...chatProfile(item.profile),...(item.initial===true?{initial:true}:{})};
+    const key=safeText(item.key,100).trim();
+    return {user,text,key:key&&key!=='0'?key:randomUUID(),...(item.anonymous===true?{anonymous:true}:chatProfile(item.profile)),...chatEmotes(item.emotes,text),...(item.initial===true?{initial:true}:{})};
   });
   return {room,messages};
 }

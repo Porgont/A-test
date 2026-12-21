@@ -103,7 +103,7 @@ body.obs .stage-host{position:fixed;inset:0}
 .live-stage .dm-face.loaded>img{visibility:visible}
 .live-stage .dm-face.loaded>.user-face{visibility:hidden}
 .live-stage .dm-author{display:flex;flex-wrap:wrap;align-items:center;gap:.12em .26em;margin-bottom:.02em}
-.live-stage .dm-author b{max-width:100%;min-width:0}
+.live-stage .dm-author b{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 .live-stage .dm-tag{
   --tag:#1761b5;display:inline-flex;max-width:100%;align-items:center;color:var(--tag);font-size:.6em;
   font-weight:680;font-style:normal;line-height:1.42;white-space:nowrap;padding:0 .34em;
@@ -264,7 +264,11 @@ body.obs .stage-host{position:fixed;inset:0}
  -webkit-text-stroke:var(--edge) var(--fly-edge,#0b152cde);paint-order:stroke fill;will-change:transform}
 .live-stage .fly-line span,.live-stage .fly-line b{paint-order:stroke fill;white-space:pre;white-space-collapse:collapse}
 .live-stage .fly-line b{font-weight:var(--ws-weight,700);color:var(--ws-sub,#c5eaff)}
-.live-stage .fly-line img{width:1.13em;height:1.13em;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .04em #fff}
+.live-stage .fly-line>img{width:1.13em;height:1.13em;border-radius:50%;object-fit:cover;box-shadow:0 0 0 .04em #fff}
+:is(.live-stage,.event-examples) img.dm-emote{display:inline-block;vertical-align:-.19em;object-fit:contain;width:1.15em;height:1.15em;margin-inline:.055em;max-width:100%;border:0;box-shadow:none;border-radius:0}
+.live-stage .dm-text img.dm-emote.is-sticker{display:block;width:3.6em;height:2.35em;object-position:left center;margin:.05em 0}
+.live-stage .fly-line img.dm-emote.is-sticker{width:2.2em;height:1.25em;vertical-align:-.26em}
+:is(.live-stage,.event-examples) .ev-caption img.dm-emote.is-sticker{width:2.4em;height:1.24em;object-position:left center;vertical-align:-.23em}
 .live-stage .fly-line i{font-size:.62em;padding:.15em .5em;border-radius:.48em;line-height:1.15;color:#fff;
  background:linear-gradient(120deg,#4484df,#5961d7);font-style:normal;-webkit-text-stroke:0;text-shadow:none}
 :is(.live-stage,.event-examples) .event-cards{display:flex;flex-direction:column;gap:10em;align-items:flex-start;height:100%}

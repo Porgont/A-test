@@ -10,6 +10,7 @@
 .site .ver .ca-news-open{margin-right:14px}
 .studio-credit .ca-news-open{margin-inline:12px}
 .ca-news-open::before{content:"";position:absolute;inset:-9px -5px}
+.ca-news-open svg,#ca-updates svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ca-news-open:hover{text-decoration:underline;text-underline-offset:4px}
 html:has(#ca-updates[open]){overflow:hidden}
 #ca-updates{
@@ -32,7 +33,7 @@ html:has(#ca-updates[open]){overflow:hidden}
   flex:none;padding:19px var(--news-inset) 18px;border-bottom:1px solid var(--line);
   background:linear-gradient(115deg,var(--news-tint),transparent);
 }
-#ca-updates :is(.ca-news-heading,.ca-find,.ca-filters,li>div,.ca-find label){display:flex;align-items:center}
+#ca-updates :is(.ca-news-heading,.ca-find,.ca-filters,.ca-find label){display:flex;align-items:center}
 #ca-updates :is(h2,h3,p,ol,li,label){background:none;letter-spacing:normal;margin:0;border:0;padding:0;text-align:left;font:inherit;color:inherit}
 #ca-updates .ca-news-heading{gap:12px}
 #ca-updates h2{font-weight:700;font-size:22px;line-height:1.35}
@@ -67,21 +68,21 @@ html:has(#ca-updates[open]){overflow:hidden}
 }
 #ca-updates .ca-news-scroll:focus-visible{outline:2px solid var(--news-blue);outline-offset:-3px}
 #ca-updates ol{list-style:none}
-#ca-updates [data-release-id]{position:relative;list-style:none;padding:21px 0 3px 25px}
-#ca-updates [data-release-id]::after{
+#ca-updates li{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:9px;padding:21px 0 3px 25px;font-size:13px;line-height:22px;font-variant-numeric:tabular-nums}
+#ca-updates li::after{
   content:"";position:absolute;left:5px;top:33px;height:100%;width:1px;background:var(--line);
 }
-#ca-updates [data-release-id]:not(:has(~[data-release-id]:not([hidden])))::after{display:none}
-#ca-updates [data-release-id]::before{
+#ca-updates li:not(:has(~li:not([hidden])))::after{display:none}
+#ca-updates li::before{
   content:"";display:block;position:absolute;left:1px;top:28px;width:9px;height:9px;border-radius:50%;
   background:var(--news-paper);border:2px solid color-mix(in srgb,var(--news-blue) 54%,var(--news-paper));
   box-sizing:border-box;z-index:1;box-shadow:0 0 0 4px var(--news-paper);
 }
-#ca-updates [data-release-id][aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
-#ca-updates li>div{font-size:13px;gap:9px;font-variant-numeric:tabular-nums;color:var(--news-sub);line-height:22px}
-#ca-updates li>div b{font-size:15px;font-weight:690;color:var(--news-blue)}
-#ca-updates li>div span{font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}
-#ca-updates time{margin-left:auto}
+#ca-updates li[aria-current]::before{background:var(--news-blue);border-color:var(--news-blue);box-shadow:0 0 0 5px var(--news-tint)}
+#ca-updates li>b{font-size:15px;font-weight:690;color:var(--news-blue)}
+#ca-updates li>span{justify-self:start;font-weight:600;color:var(--news-blue);background:var(--news-tint);font-size:11.5px;padding:0 7px;border-radius:var(--control-radius,6px)}
+#ca-updates time{grid-column:3;color:var(--news-sub)}
+#ca-updates :is(h3,p){grid-column:1/-1}
 #ca-updates h3{font-size:17px;line-height:1.5;margin-top:6px;font-weight:670}
 #ca-updates p{font-size:14px;color:var(--news-sub);line-height:1.78;margin-top:5px}
 #ca-updates .ca-news-empty{display:grid;gap:12px;justify-items:center;padding-top:clamp(38px,12vh,120px)}
@@ -94,9 +95,9 @@ html:has(#ca-updates[open]){overflow:hidden}
   #ca-updates .ca-find label,#ca-updates .ca-filters{flex:none;width:100%}
   #ca-updates .ca-find input{font-size:16px}
   #ca-updates .ca-filters button{flex:1;padding:0;height:38px}
-  #ca-updates [data-release-id]{padding-left:20px}
+  #ca-updates li{padding-left:20px}
   #ca-updates h3{font-size:16px}
-  #ca-updates li>div time{font-size:12px}
+  #ca-updates time{font-size:12px}
   .site .ver .ca-news-open{margin-right:9px}
 }
 @media (max-height:490px){

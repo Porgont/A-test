@@ -494,7 +494,16 @@ function showConnection(){
   counter.hidden=!source;
   counter.textContent=source?source+' · 新弹幕 '+(bili.received||0)+' 条'+(bili.eventCount?' · 互动 '+bili.eventCount+' 次':'')+(bili.historyCount?' · 历史 '+bili.historyCount+' 条':''):'';
   const alternative=$('[data-act="useRelay"]');
-  if(alternative)alternative.hidden=!(bili.state==='error'||bili.mode==='public'&&(['waiting','retry'].includes(bili.state)||bili.source==='history'));
+  if(alternative)alternative.hidden=!(bili.state==='error'||bili.mode==='public'&&(bili.canSupplement||['waiting','retry'].includes(bili.state)||bili.source==='history'));
+  const panel=$('#chatSupplement');
+  if(panel){
+    panel.hidden=bili.mode!=='public'||!bili.canSupplement;
+    $('[data-act="stopSupplement"]').hidden=!bili.supplement;
+    const note={pending:'等待转发。请在同一直播间打开蒲瓜扩展，粘贴转发码。',
+      online:'网页补收中',missing:'扩展未找到聊天区，请展开直播间聊天列表。',
+      paused:'网页补收已暂停。请回到直播间，重新点「转发此房间」。'}[bili.supplement];
+    put('#supplementNote',note?note+' · 补收 '+(bili.supplementCount||0)+' 条':'');
+  }
   $('[data-act="disconnect"]').disabled=bili.mode==='idle';
 }
 function showTrack(){
@@ -843,6 +852,7 @@ function browserGuide(upgrade=false){
       ${softwareHelp(g)}`)}
     <details class="guide-extra"><summary>怎么接收弹幕？转发扩展在哪个文件夹？</summary>
       <p>打开本地控制台，点「弹幕连接 → 房间号」，输入正在直播的 B 站房间号或链接，点「连接直播间」。看到「新弹幕」计数增加，就能在预览中核对消息。这个方式不用装扩展。</p>
+      <p>想同时保留礼物等互动和网页可见的昵称，连接房间号后点「网页补收」。单独使用「网页转发」只同步所选网页聊天区的弹幕。</p>
       <p>如果直播间有新消息却收不到，点「网页转发 → 安装步骤和转发码」。扩展在刚解压的 <code>PuguaLive/app/browser-bridge</code> 里。从「蒲瓜弹幕姬.exe」旁的 <b>app</b> 文件夹进去，选择整个 <b>browser-bridge</b> 文件夹。</p></details>
     <details class="guide-extra"><summary>关闭浏览器后怎样重新打开？</summary>
       <p>服务会留在系统托盘。左键单击右下角的蒲瓜图标即可重新打开控制台。直播结束后，右击图标选择「退出弹幕姬并停止服务」。</p></details>
@@ -897,9 +907,9 @@ function confirmAction(title,detail,label,fn){
   finishDialog=fn;
   dialog(title,`<p>${esc(detail)}</p><div class="dialog-actions end">${btn('close','','取消','secondary') }${btn('accept','check',label,'primary')}</div>`);
 }
-function relayDialog(start=false){
+function relayDialog(start=false,forRoom=''){
   if(!conn.relay)return toast('请在直播电脑的本地版打开这个教程',true);
-  const tabs=`<div class="relay-tabs" role="group" aria-label="网页转发步骤">
+  const tabs=`<div class="relay-tabs" data-supplement-room="${esc(forRoom)}" role="group" aria-label="网页转发步骤">
     ${btn('relayInstall','','安装扩展','','安装扩展','aria-pressed="'+!start+'"')}
     ${btn('relayStart','','复制转发码与开播','','复制转发码与开播','aria-pressed="'+start+'"')}
   </div>`;
@@ -923,13 +933,14 @@ function relayDialog(start=false){
     ${guideStep(3,'选择 browser-bridge 文件夹',`
       <p>在弹出的窗口里，回到第 1 步找到的 <b>PuguaLive</b> 文件夹。双击 <b>app</b>，单击选中 <b>browser-bridge</b>，点右下角「选择文件夹」。</p>
       <p>如果提示找不到清单文件，请核对路径 <code>PuguaLive/app/browser-bridge</code>。在文件资源管理器中打开它，应能看到 <code>manifest.json</code>。浏览器要选整个文件夹。</p>
-      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.2.0 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
+      <p class="relay-done">看到「蒲瓜 · B 站弹幕转发」1.3.0 且开关已打开，就装好了。刷新已打开的直播间，保留这个文件夹。</p>
       <p class="note">已经装过旧版，请先停用旧扩展，再加载新版解压目录里的文件夹。</p>`)}
     ${btn('relayStart','','已装好，去复制转发码','primary full')}`;
   const forward=`
     ${guideStep(1,'在本地版开启接收',`
-      <p>保持「蒲瓜弹幕姬.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>
-      <div class="inline-form url-box"><input readonly type="password" autocomplete="off" aria-label="转发码" value="${esc(conn.port+':'+conn.relay)}">${btn('relayCopy','copy',bili.mode==='relay'?'复制转发码':'接收并复制转发码','primary')}</div>
+      ${forRoom?`<p>保留当前连接，只补收同一房间的弹幕。请用浏览器打开房间 <b>${esc(forRoom)}</b>，确认聊天区有新消息。想显示全名，可先在网页上登录 B 站。</p>`:
+        '<p>保持「蒲瓜弹幕姬.exe」运行。在「弹幕连接 → 网页转发」里，房间号可以留空。点下方按钮，等待复制成功的提示。</p>'}
+      <div class="inline-form url-box"><input readonly type="password" autocomplete="off" aria-label="转发码" value="${esc(conn.port+':'+conn.relay)}">${btn('relayCopy','copy',forRoom?'开启补收并复制转发码':bili.mode==='relay'?'复制转发码':'接收并复制转发码','primary')}</div>
       <p id="relayCopied" role="status" hidden></p>
       <p class="note">转发码只粘贴到下方的蒲瓜扩展。不要发到直播间，也不要给其他人。</p>`)}
     ${guideStep(2,'在直播间打开蒲瓜扩展',`
@@ -938,13 +949,15 @@ function relayDialog(start=false){
     ${guideStep(3,'粘贴转发码，检查直播画面',`
       <p>点扩展里的「本机转发码」输入框，按 <kbd>Ctrl + V</kbd>。第一次试用可以勾选「同时转发当前列表里最近的 10 条弹幕」，再点「转发此房间」。</p>
       <p class="relay-done">在直播间看到一条新消息后，回到本地版。确认「新弹幕」计数增加，预览中的「直播弹幕」显示同一条消息。</p>
+      ${forRoom?'<p>网页补收仅统计额外收到的新弹幕。两边已收到同一条时，即使补上了昵称或表情图，计数也不会增加。</p>':''}
       <p>只有「历史」增加，说明导入了旧消息。请保持直播间和本地版开启。刷新或更换房间后，重新点「转发此房间」。</p>`)}
     <details class="guide-extra"><summary>找不到直播间或一直是 0 条？</summary>
-      <p>检查直播间和扩展是否在同一浏览器的同一用户窗口里。展开聊天列表，必要时在 B 站网页登录。若填了限定房间号，先清空，再复制新转发码并重试。</p>
+      ${forRoom?'<p>如果正在补收，请核对网页与控制台是否为同一直播间。未连接时先回到「房间号」重新连接。</p>':
+        '<p>检查直播间和扩展是否在同一浏览器的同一用户窗口里。展开聊天列表，必要时在 B 站网页登录。若填了限定房间号，先清空，再复制新转发码并重试。</p>'}
       <p>如果计数增加但画面里没有弹幕，请检查「显示弹幕列表」开关、对应图层的眼睛图标和过滤关键词。</p>
     </details>
-    <p class="note">结束时，在扩展点「停止转发」，回到本地版点「断开」。扩展只转发所选直播间的消息及聊天列表中可见的身份信息。</p>`;
-  dialog('网页转发',tabs+(start?forward:install),'wide start-guide relay-guide');
+    <p class="note">${forRoom?'补收只统计新增的弹幕。点「停止补收」可以保留房间号连接。':'结束时，在扩展点「停止转发」，回到本地版点「断开」。扩展只转发所选直播间的消息及聊天列表中可见的身份信息。'}</p>`;
+  dialog(forRoom?'网页补收':'网页转发',tabs+(start?forward:install),'wide start-guide relay-guide');
   $('.relay-guide .dialog-body').scrollTop=0;
   $('.relay-tabs [aria-pressed=true]').focus({preventScroll:true});
 }
@@ -1319,8 +1332,10 @@ async function buttonAction(b){
     case 'obs':case 'help':return guide();
     case 'pop':if(draft)return popDraft();window.open(conn.url,'_blank','noopener,noreferrer');return;
     case 'expand':return expand();
-    case 'showRelay':case 'relayInstall':return relayDialog();
-    case 'relayStart':return relayDialog(true);
+    case 'showRelay':return relayDialog();
+    case 'supplement':return relayDialog(false,bili.room);
+    case 'stopSupplement':return api('bili/supplement',{room:bili.room,enabled:false});
+    case 'relayInstall':case 'relayStart':return relayDialog(b.dataset.act==='relayStart',$('.relay-tabs')?.dataset.supplementRoom);
     case 'copyEdge':case 'copyChrome':{
       const url=b.dataset.act==='copyEdge'?'edge://extensions/':'chrome://extensions/';
       await copy(url,'地址已复制，请在新标签页的地址栏粘贴');
@@ -1329,7 +1344,9 @@ async function buttonAction(b){
     }
     case 'useRelay':biliMode='relay';drawControls(true);return;
     case 'relayCopy':
-      if(bili.mode!=='relay'){
+      if($('.relay-tabs')?.dataset.supplementRoom){
+        await api('bili/supplement',{room:$('.relay-tabs').dataset.supplementRoom,enabled:true});
+      }else if(bili.mode!=='relay'){
         await api('bili',{mode:'relay',room:val('room')});
       }
       return copy(conn.port+':'+conn.relay,'转发码已复制。现在切换到 B 站直播间，打开蒲瓜扩展。');

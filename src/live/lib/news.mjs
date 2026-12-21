@@ -1,6 +1,6 @@
 // The desktop service and static pages share the exact same version history and markup.
 const esc=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-const icon=(d,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const icon=(d,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const speaker=icon("M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5");
 export const updatesButton=`<button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates">${speaker}更新公告</button>`;
 export function releaseDialog(history,version){
@@ -9,7 +9,7 @@ export function releaseDialog(history,version){
   const entries=releases.map(({version:v,date,title,notes,en=[]})=>{
     const translation=i=>en[i]?' data-en="'+esc(en[i])+'"':'';
     const current=v===version;
-    const stamp=`<div><b>${v?"V"+esc(v):"早期开发"}</b>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time></div>`;
+    const stamp=`<b>${v?"V"+esc(v):"早期开发"}</b>${current?"<span>当前版本</span>":""}<time>${esc(date)}</time>`;
     // HTML closes adjacent paragraphs and list items implicitly. Keep the full
     // bilingual history compact on pages that embed it for offline use.
     const body=notes.map((text,i)=>`<p${translation(i+1)}>${esc(text)}`).join("");

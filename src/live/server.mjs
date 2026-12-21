@@ -87,6 +87,18 @@ function updateChat(rows) {
   messages=(rows.length?messages.concat(accepted.map(row=>plateCounter.stamp(row))):[]).slice(-32);
   send('messages',cleanMessages());
 }
+function reviseChat(item){
+  const at=messages.findIndex(m=>m.id===item.id);
+  if(at<0)return; // Already cleared, blocked or outside the current snapshot.
+  const revised={...messages[at],...item};
+  if(blocked(revised))messages.splice(at,1);
+  else{
+    messages[at]=revised;
+    // Masked guest names were never counted. The same ID cannot score twice.
+    if(board.add([revised]))send('ranking',board.snapshot());
+  }
+  send('messages',cleanMessages());
+}
 function dispatch(res,event,value){
   if(res.destroyed||res.writableEnded)return;
   if(res.writableLength>1024*1024){res.destroy();return}
@@ -100,7 +112,7 @@ const allowRoomBrowser=!external&&hasRoomBrowser();
 const bili=new Bili(info=>{
   if(info.room&&info.room!==lastRoom){lastRoom=info.room;resetBoard()}
   send('bili',info,true);
-},updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null);
+},updateChat,()=>updateChat([]),allowRoomBrowser?roomPage:null,reviseChat);
 const shared={keys,save:()=>{fs.mkdirSync(data,{recursive:true});store(serverKeys,keys)},notify:info=>send('device',info,true)};
 const hub=external?new DeviceHub({...shared,music,bili}):null;
 const connector=external?null:new Connector(shared);
@@ -234,11 +246,13 @@ function credentials(obj) {
   return {appId:String(env.BILI_APP_ID||obj.appId||'').trim(),key:String(env.BILI_ACCESS_KEY||obj.key||'').trim(),
     secret:String(env.BILI_ACCESS_SECRET||obj.secret||'').trim(),code:String(obj.code||env.BILI_CODE||'').trim()};
 }
+const chatImageSources=[0,1,2].flatMap(n=>['face','garb','emote','live','liveopen','emoticon']
+  .map(category=>'https://i'+n+'.hdslb.com/bfs/'+category+'/')).join(' ');
 async function route(req,res){
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; media-src 'self' blob: data:; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com https://i0.hdslb.com/bfs/face/ https://i1.hdslb.com/bfs/face/ https://i2.hdslb.com/bfs/face/; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; media-src 'self' blob: data:; img-src 'self' blob: data: https://y.gtimg.cn https://*.music.126.net https://*.music.163.com "+chatImageSources+"; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const ip=req.socket.remoteAddress?.replace(/^::ffff:/,'')||'',local=!external&&(ip==='127.0.0.1'||ip===req.socket.localAddress);
   const host=req.headers.host,origin=req.headers.origin;
   const allowed=['localhost','127.0.0.1',...localAddresses()].map(v=>v+(port===80?'':':'+port));
@@ -274,7 +288,8 @@ async function route(req,res){
     }
     const checked=body.bridgeVersion===2?await bili.matchRelay(batch):batch;
     const accepted=bili.relay({...checked,chatReady:body.chatReady});
-    return json(res,{ok:true,accepted,note:bili.info.note});
+    const note=bili.info.supplement?(body.chatReady===false&&!accepted?'没有找到聊天区，请展开直播间聊天列表。':'正在为当前房间补收弹幕，已收到的消息会自动去重。'):bili.info.note;
+    return json(res,{ok:true,accepted,note});
   }
   if(origin&&origin!==base)throw fail('请求来源无效',403);
   if(post&&req.headers['sec-fetch-site']==='cross-site')throw fail('请从控制台操作',403);
@@ -386,6 +401,12 @@ async function route(req,res){
     case '/api/config':
       changeConfig(body.patch||{});
       return json(res,{config,version});
+    case '/api/bili/supplement':
+      if(!local)throw fail('请在本机控制台设置网页补收。',403);
+      if(body.enabled===true&&connector?.active&&keys.connector?.permissions.relay)
+        throw fail('已选择将网页弹幕转发至远程服务，请先停止远程连接。');
+      bili.setSupplement(body.room,body.enabled===true);
+      return json(res,{ok:true,supplement:bili.info.supplement});
     case '/api/bili':
       if(body.mode==='open'&&!local&&!external)throw fail('请在本机控制台输入身份码',403);
       if(body.mode==='relay'&&external)hub.require('relay');

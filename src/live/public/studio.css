@@ -206,6 +206,21 @@ label.toggle-line{cursor:pointer}
 .status-line[data-state=waiting] i,.status-line[data-state=retry] i{background:#e5912c}
 .status-line[data-state=error] i{background:var(--danger)}
 .status-box p{margin-top:6px;overflow-wrap:anywhere}
+.source-help{font-size:13px;line-height:1.58;color:var(--sub);overflow-wrap:anywhere}
+.source-help strong{display:block;font-size:14px;margin-bottom:6px;color:var(--text)}
+.source-help dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0}
+.source-help dt{font-weight:650;color:var(--blue)}
+.source-help dt:last-of-type{color:var(--sub)}
+.source-help dd{margin:0;text-wrap:balance}
+.source-options summary{font-size:14px;font-weight:600;color:var(--blue);cursor:pointer}
+.source-options .source-help+.source-help{padding-top:10px;border-top:1px solid var(--line)}
+.source-options .source-help{margin-top:12px}
+.source-options .note{margin:8px 0 0;line-height:1.6}
+#chatSupplement:not([hidden])~.source-extra .supplement-intro{display:none}
+#chatSupplement:not([hidden]){display:grid;gap:10px;background:var(--inset);padding:12px 13px;border:1px solid var(--line);border-radius:6px}
+#chatSupplement .note:empty{display:none}
+#chatSupplement .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#chatSupplement .secondary{flex:1;min-width:8em;white-space:normal}
 .checkline{display:flex;align-items:center;gap:8px;color:var(--sub);cursor:pointer;font-size:13.5px}
 .checkline input{width:16px;height:16px;margin:0;accent-color:#2463e9}
 .pair.actions{grid-template-columns:1.65fr 1fr}

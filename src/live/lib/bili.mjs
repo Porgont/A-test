@@ -1,6 +1,6 @@
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {inflateSync,brotliDecompressSync} from 'node:zlib';
-import {safeText,chatProfile} from '../public/core.mjs';
+import {safeText,chatProfile,chatEmotes} from '../public/core.mjs';
 
 const publicHost='https://api.live.bilibili.com/';
 const openHost='https://live-open.biliapi.com/v2/app/';
@@ -38,11 +38,15 @@ export async function getRecent(room,signal){
   return rows.filter(r=>r&&typeof r==='object').sort((a,b)=>String(a.timeline||'').localeCompare(String(b.timeline||'')));
 }
 // Never resolve UIDs or use origin_info. Respect anonymous names and hidden medals.
+function privateSender(data,info){
+  const account=info?.[0]?.[15]?.user||data?.user||data?.user_info||{};
+  return [account.base?.is_mystery,account.is_mystery,data?.is_mystery,account.anon?.is_anon].some(v=>v===true||v===1||v==='1');
+}
 function senderProfile(data,info){
   data??={};
   const account=info?.[0]?.[15]?.user||data.user||data.user_info||{};
   const base=account.base||account;
-  if([base.is_mystery,data.is_mystery,account.anon?.is_anon].some(v=>v===true||v===1||v==='1'))return {};
+  if(privateSender(data,info))return {};
   const badge=account.medal||data.medal_info||data.medal||info?.[3];
   const wearing=data.fans_medal_wearing_status;
   const worn=wearing!==false&&wearing!==0&&wearing!=='0'&&wearing!=='false';
@@ -55,10 +59,37 @@ function senderProfile(data,info){
     title:account.title?.name||data.title_name||data.user_title
   });
 }
+function extraFields(value){
+  if(value&&typeof value==='object')return value;
+  if(typeof value==='string'&&value.length<=65536)try{return JSON.parse(value)||{}}catch{}
+  return {};
+}
+// A numeric 64-bit ID parsed as a JS number may alias a second message.
+function stableId(...ids){
+  return ids.find(x=>typeof x==='string'?x.length<=128&&!/^(?:0*|undefined|null|-1|\s+)$/i.test(x):Number.isSafeInteger(x)&&x>0);
+}
+function chatBody(content,data={},meta=[],extra={}){
+  data??={};meta??=[];
+  const image=typeof meta[13]==='object'&&meta[13]||data.emoticon||extra.emoticon||{};
+  const src=image.url||image.emoji_img_url||data.emoji_img_url||data.emoticon_url;
+  const sticker=!!(src||image.emoticon_unique||extra.emoticon_unique||data.emoticon_unique||
+    Number(extra.dm_type??data.dm_type??meta[12])===1||data.emoji_desc);
+  const text=safeText(content||extra.content||data.emoji_desc||image.emoji,220).trim()||(sticker?'[表情]':'');
+  const entries=[];
+  if(sticker)entries.push({text,url:src,sticker:true});
+  else{
+    const dict=extra.emots||data.emots||data.emoticons;
+    if(dict&&typeof dict==='object')for(const [token,item] of Object.entries(dict).slice(0,24)){
+      const name=text.includes(token)?token:item?.emoji||item?.text;
+      if(name)entries.push({text:name,url:item?.url||item?.emoji_img_url});
+    }
+  }
+  return {text,...chatEmotes(entries,text)};
+}
 export function historyMessage(row){
-  const user=row.nickname||row.uname||row.user?.base?.name||'观众',text=row.text||row.msg||row.emoticon?.emoji;
-  const id=row.id_str||row.msg_id;
-  return {user,text,...senderProfile(row),key:'recent:'+(id&&id!=='0'?id:[row.uid,row.timeline,row.ts,row.rnd,user,text].join('|'))};
+  const user=row.nickname||row.uname||row.user?.base?.name||'观众',extra=extraFields(row.extra);
+  const body=chatBody(row.text||row.msg,row,[],extra),id=stableId(row.id_str,row.msg_id,extra.id_str);
+  return {user,...body,...senderProfile(row),...(privateSender(row)?{anonymous:true}:{}),key:'recent:'+(id||[row.uid,row.timeline,row.ts,row.rnd,user,body.text].join('|'))};
 }
 
 // Only use the guest connection parameters supplied for this room. No credentials from the browser.
@@ -122,11 +153,12 @@ export function publicMessage(event){
   if(cmd!=='DANMU_MSG')return interaction(cmd,event?.data);
   const meta=event.info?.[0],person=event.info?.[2],data=event.data;
   const user=person?.[1]||meta?.[15]?.user?.base?.name||data?.uname||data?.user_info?.uname||'观众';
-  const text=event.info?.[1]||data?.msg||data?.text;
-  if(typeof text!=='string'||!text.trim())return;
-  const id=meta?.[15]?.id_str||data?.msg_id||data?.id_str;
-  const key=id&&id!=='0'?id:((meta?.[4]||meta?.[5])?[person?.[0],user,meta[4],meta[5],text].join('|'):'');
-  return {user,text,key:key?'live:'+key:'',...senderProfile(data,event.info),...chatColor(meta?.[3]??data?.color)};
+  const extra=extraFields(meta?.[15]?.extra??data?.extra);
+  const body=chatBody(event.info?.[1]||data?.msg||data?.text,data,meta,extra);
+  if(!body.text)return;
+  const id=stableId(extra.id_str,meta?.[15]?.id_str,data?.msg_id,data?.id_str);
+  const key=id||(meta?.[4]&&stableId(meta?.[5])?[person?.[0],user,meta[4],meta[5],body.text].join('|'):'');
+  return {user,...body,key:key?'live:'+key:'',...senderProfile(data,event.info),...(privateSender(data,event.info)?{anonymous:true}:{}),...chatColor(meta?.[3]??data?.color)};
 }
 
 export function sign(body,auth,nonce=randomUUID(),time=Math.floor(Date.now()/1000)) {
@@ -178,22 +210,96 @@ export function unpack(data,depth=0) {
 export function fromEvent({cmd,data}){
   if(!data||typeof cmd!=='string'||!cmd.startsWith('LIVE_OPEN_PLATFORM_'))return;
   if(cmd!=='LIVE_OPEN_PLATFORM_DM')return interaction(cmd.slice('LIVE_OPEN_PLATFORM_'.length),data);
-  const user=data.uname||data.username||data.user_info?.uname||'观众',key=data.msg_id||'';
-  return {user,key,...senderProfile(data),...chatColor(data.color),text:data.msg||data.emoji_desc||'[表情]'};
+  const user=data.uname||data.username||data.user_info?.uname||'观众',key=stableId(data.msg_id,data.id_str)||'';
+  const body=chatBody(data.msg||data.emoji_desc||'[表情]',data,[],extraFields(data.extra));
+  return {user,key,...senderProfile(data),...chatColor(data.color),...body};
 }
 export function messageForScreen(row){
-  const user=safeText(row.user,32).trim()||'观众',text=safeText(row.text,220).trim();
+  const user=safeText(row.user,48).trim()||'观众',text=safeText(row.text,220).trim();
   if(!text)return null;
   const type=['gift','guard','sc','follow','test'].includes(row.type)?row.type:'chat';
-  const item={user,text,...chatProfile(row.profile),...chatColor(row.color),type,id:randomUUID(),ts:Date.now()};
+  const item={user,text,...chatProfile(row.profile),...chatEmotes(row.emotes,text),...chatColor(row.color),type,id:randomUUID(),ts:Date.now()};
   if(type==='gift'){item.gift=safeText(row.gift,32)||'礼物';item.count=pieces(row.count)}
   if(type==='sc'&&Number.isFinite(row.price)&&row.price>0)item.price=row.price;
   return item;
 }
-const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,eventCount:0,source:''});
+const empty=()=>({mode:'idle',state:'idle',note:'未连接直播间',room:'',received:0,historyCount:0,eventCount:0,source:'',
+  supplement:'',supplementCount:0,canSupplement:false});
+const masked=name=>/[*＊]{2,}/.test(name);
+// A short, repeated chat like “哈哈” is not enough to identify two rows.
+// Without a shared ID, even the visible part of a name must agree.
+function compatibleName(a,b){
+  if(a===b)return true;
+  if(masked(a)===masked(b))return false;
+  const [partial,full]=masked(a)?[a,b]:[b,a];
+  const [prefix,suffix,...extra]=partial.split(/[*＊]{2,}/);
+  return !extra.length&&!!(prefix||suffix)&&full.startsWith(prefix)&&full.endsWith(suffix);
+}
+// Before dispatch, prefer the visible browser copy of a masked guest row.
+// After dispatch, only a shared message ID can authorize a name correction.
+// Corrections preserve the event ID, timestamp, plate and notification state.
+function preferVisible(owner,entry,row,exact){
+  if(!entry.item||entry.anonymous||row.anonymous)return;
+  const item=entry.item,queued=owner.queue.includes(item);
+  if(!exact&&!queued)return;
+  const incoming=messageForScreen(row);
+  if(!incoming||incoming.text!==item.text)return;
+  let changed=false;
+  if(masked(item.user)&&!masked(incoming.user)&&incoming.user!=='观众'){
+    entry.user=item.user=incoming.user;
+    if(!exact)delete item.profile;
+    if(incoming.profile)item.profile={...item.profile,...incoming.profile};
+    changed=true;
+  }
+  if(incoming.emotes?.some(e=>e.url)&&!item.emotes?.some(e=>e.url)){
+    item.emotes=incoming.emotes;changed=true;
+  }
+  if(changed&&!queued){
+    item.revision=(item.revision||0)+1;
+    owner.onRevision?.(item);
+  }
+}
+
+// Each occurrence may match at most once per source. Never collapse a run
+// of identical messages within a single feed, even with masked guest names.
+function roomFeed(owner,current){
+  const recent=[];
+  return (row,source,history=false)=>{
+    if(!current()||!row?.text)return false;
+    if(row.type&&row.type!=='chat')return owner.enqueue(row,history);
+    const now=Date.now(),text=row.text.trim(),user=row.user||'观众';
+    const id=/^(?:recent|live|dm):([^|]{1,96})$/.exec(row.key||'')?.[1];
+    while(recent.length&&now-recent[0].at>15000)recent.shift();
+    const exact=id&&recent.find(r=>r.id===id&&!r.sources.has(source));
+    // The guest browser and a signed-in relay may share the very same dm: key.
+    if(!exact&&row.key&&owner.seen.has(row.key))return false;
+    const same=exact||recent.find(r=>{
+      if(r.sources.has(source))return false;
+      if(text!==r.text||r.anonymous||row.anonymous)return false;
+      if(id&&r.id&&['recent','live'].includes(source)&&['recent','live'].includes(r.first))return false;
+      if(/^\d{14,}$/.test(id)&&/^\d{14,}$/.test(r.id))return false;
+      return user===r.user||now-r.at<=4000&&compatibleName(user,r.user);
+    });
+    if(same){
+      same.sources.add(source);
+      if(source==='relay'||exact)preferVisible(owner,same,row,!!exact);
+      if(row.key)owner.remember(row.key);
+      return false;
+    }
+    const stable=id&&/^\d{14,}$/.test(id)?'chat-id:'+id:'';
+    if(stable&&owner.seen.has(stable))return false;
+    const entry={at:now,user,text,id,first:source,sources:new Set([source]),anonymous:row.anonymous};
+    if(!owner.enqueue(row,history,entry))return false;
+    if(stable)owner.remember(stable);
+    recent.push(entry);
+    if(recent.length>512)recent.shift();
+    return true;
+  };
+}
 export class Bili {
-  constructor(emit,onMessage,onClear,openRoomPage=null){
+  constructor(emit,onMessage,onClear,openRoomPage=null,onRevision=null){
     this.emit=emit;this.onMessage=onMessage;this.onClear=onClear;
+    this.onRevision=onRevision;
     this.openRoomPage=openRoomPage;
     this.info=empty();this.seq=0;this.seen=new Set();
     this.jobs=new Set();this.pending=Promise.resolve();this.socket=null;this.session=null;
@@ -205,19 +311,26 @@ export class Bili {
     if(JSON.stringify(next)===JSON.stringify(this.info))return;
     this.info=next;this.emit(this.info);
   }
-  enqueue(row,history=false){
+  enqueue(row,history=false,entry){
     if(!row?.text||row.key&&this.seen.has(row.key))return false;
     const item=messageForScreen(row);
     if(!item)return false;
     if(history)item.history=true;
+    if(entry)entry.item=item;
     if(row.key)this.remember(row.key);
-    this.queue.push(item);if(this.queue.length>32)this.queue.shift();
-    this.flush??=setTimeout(()=>{
-      this.flush=null;this.onMessage(this.queue.splice(0));
-      this.change({received:this.received,historyCount:this.historyCount,eventCount:this.eventCount});
-    },120);
+    this.queue.push(item);
     if(history)this.historyCount++;else if(item.type==='chat')this.received++;else this.eventCount++;
+    // Each SSE snapshot holds 32 rows. Deliver a full batch before accepting
+    // more, so dense packets cannot evict events before any viewer sees them.
+    if(this.queue.length>=32)this.flushChat();
+    else this.flush??=setTimeout(()=>this.flushChat(),this.info.supplement==='online'&&masked(item.user)?650:120);
     return true;
+  }
+  flushChat(){
+    clearTimeout(this.flush);this.flush=null;
+    if(!this.queue.length)return;
+    this.onMessage(this.queue.splice(0));
+    this.change({received:this.received,historyCount:this.historyCount,eventCount:this.eventCount});
   }
   remember(key){
     this.seen.add(key);
@@ -226,13 +339,14 @@ export class Bili {
   clear(){this.queue=[];clearTimeout(this.flush);this.flush=null;this.onClear()}
   later(fn,delay,seq=this.seq){
     const t=setTimeout(()=>{this.jobs.delete(t);if(this.seq===seq)fn()},delay);
-    this.jobs.add(t);
+    this.jobs.add(t);return t;
   }
   async stop(){
     this.seq++;
     this.pendingRead?.abort();this.pendingRead=null;
     const stopPage=this.stopPage;this.stopPage=null;
     this.received=0;this.historyCount=0;this.eventCount=0;this.relayAlias=null;this.watching=false;
+    this.receivePublic=null;this.publicShortId='';this.lastSupplement=0;this.watchSupplement=null;
     for(const job of this.jobs)clearTimeout(job);
     this.jobs.clear();this.seen.clear();this.clear();
     const old=this.socket;this.socket=null;
@@ -305,26 +419,15 @@ export class Bili {
       }),60000,seq);
       return;
     }
-    this.change({room:info.id,note:'正在连接直播间…'});
+    this.change({room:info.id,note:'正在连接直播间…',canSupplement:true});
     let first=true,errors=0,realtime=false,attempt=0,reason='',reading=false,scheduled;
     let pageActive=false,pageStarted=false,pageReady=false,connecting=true;
-    const recentKeys=new Map();
-    const accept=(msg,origin,history=false)=>{
-      if(!msg?.text)return;
-      // Only match duplicates between different feeds during the handover.
-      const now=Date.now(),key=JSON.stringify([msg.type,msg.user,msg.text]);
-      const last=recentKeys.get(key);
-      if(last&&last.origin!==origin&&now-last.ts<15000){
-        if(msg.key)this.remember(msg.key);
-        return;
-      }
-      if(this.enqueue(msg,history)){
-        recentKeys.set(key,{origin,ts:now});
-        if(recentKeys.size>250)recentKeys.delete(recentKeys.keys().next().value);
-      }
-    };
+    this.publicShortId=info.shortId||'';
+    const accept=this.receivePublic=roomFeed(this,current);
+    let hasRecent=false;
     const read=async()=>{
-      if(!current()||reading||pageActive||realtime&&!first)return;
+      if(!current()||reading||pageActive)return;
+      clearTimeout(scheduled);this.jobs.delete(scheduled);
       reading=true;
       try{
         const rows=await getRecent(info.id,signal);
@@ -337,7 +440,7 @@ export class Bili {
           if(first&&!replay)this.remember(msg.key);
           else accept(msg,'recent',first);
         }
-        first=false;errors=0;
+        hasRecent=!!available;first=false;errors=0;
         if(!connecting&&!realtime&&!this.stopPage){
           const note=available?'每 5 秒检查一次近期弹幕，消息可能延迟。':
             (info.live?'近期列表为空，仍在检查。直播间有新消息时可改用网页转发。':'房间暂未开播，正在等待公开消息。');
@@ -349,8 +452,11 @@ export class Bili {
         if(!connecting&&!realtime&&!this.stopPage)this.change({source:'history',state:'retry',note:reason+describe(e)+'，稍后重试。'});
       }finally{
         reading=false;
-        if(current()&&!realtime&&!pageActive){
-          scheduled=setTimeout(()=>{this.jobs.delete(scheduled);void read()},Math.min(60000,5000*2**Math.min(errors,4)));
+        if(current()&&!pageActive){
+          // A successful WebSocket handshake does not guarantee a full feed.
+          // Keep the recent list as a secondary source, backing off if empty.
+          const interval=realtime?(hasRecent?8000:30000):5000;
+          scheduled=setTimeout(()=>{this.jobs.delete(scheduled);void read()},Math.min(60000,interval*2**Math.min(errors,4)));
           this.jobs.add(scheduled);
         }
       }
@@ -430,10 +536,10 @@ export class Bili {
               const close=this.stopPage;this.stopPage=null;
               pageActive=false;pageStarted=false;void close();
             }
-            clearTimeout(scheduled);this.jobs.delete(scheduled);
+            if(!reading&&!this.jobs.has(scheduled))void read();
             this.change({state:'online',source:'socket',note:'已接入实时弹幕，正在等待新消息。'});
             this.later(()=>{
-              if(valid()&&!gotMessage)this.change({state:'waiting',
+              if(valid()&&!gotMessage&&!this.received)this.change({state:'waiting',
                 note:'实时连接正常，暂未收到新弹幕。若直播间已有新消息，可点下方「改用网页转发」。'});
             },60000,seq);
             ping();
@@ -443,7 +549,10 @@ export class Bili {
               // Discard a still-pending history request from the previous broadcast.
               retired=true;
               this.socket=null;ws.onclose=ws.onerror=null;ws.close();realtime=false;
-              this.change({state:'waiting',source:'',note:'直播已结束。每分钟检查一次，开播后自动连接。'});
+              clearTimeout(scheduled);this.jobs.delete(scheduled);
+              this.receivePublic=null;this.lastSupplement=0;
+              clearTimeout(this.watchSupplement);this.jobs.delete(this.watchSupplement);this.watchSupplement=null;
+              this.change({state:'waiting',source:'',canSupplement:false,supplement:'',note:'直播已结束。每分钟检查一次，开播后自动连接。'});
               this.later(()=>this.poll(id,false,seq,signal,usePage).catch(err=>{
                 if(active())this.change({state:'error',note:describe(err)});
               }),60000,seq);
@@ -466,8 +575,18 @@ export class Bili {
     void connect();
     await read();
   }
+  setSupplement(room,enabled){
+    if(this.info.mode!=='public'||!this.receivePublic||!this.info.canSupplement||this.info.room!==room)
+      throw new Error('请先连接要补收的直播间。');
+    if(!enabled){
+      clearTimeout(this.watchSupplement);this.jobs.delete(this.watchSupplement);this.watchSupplement=null;
+      this.lastSupplement=0;this.change({supplement:''});return;
+    }
+    if(!this.info.supplement)this.change({supplement:'pending'});
+  }
   async matchRelay(batch){
     const expected=this.info.room,actual=roomNumber(batch.room);
+    if(this.info.mode==='public'&&this.info.supplement&&this.publicShortId===actual)return {...batch,room:expected};
     if(!expected||expected===actual||this.info.mode!=='relay')return batch;
     const seq=this.seq;
     if(this.relayAlias!==actual){
@@ -479,9 +598,35 @@ export class Bili {
     return {...batch,room:expected};
   }
   relay({room,messages,chatReady}){
-    if(this.info.mode!=='relay')throw new Error('请先在本地控制台选择「网页转发」，点「接收并复制转发码」。');
+    const supplement=this.info.mode==='public'&&this.info.supplement&&this.receivePublic;
+    if(!supplement&&this.info.mode!=='relay')throw new Error('请先在本地控制台选择「网页转发」，点「接收并复制转发码」。');
     const id=roomNumber(room);
     if(this.info.room&&id!==this.info.room)throw new Error('房间号与控制台不一致');
+    let accepted=0,added=0;
+    if(Array.isArray(messages))for(const item of messages){
+      if(!item)continue;
+      const row={user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile,emotes:item.emotes,anonymous:item.anonymous===true};
+      const initial=item.initial===true;
+      if(supplement?supplement(row,'relay',initial):this.enqueue(row,initial)){
+        accepted++;if(!initial)added++;
+      }
+    }
+    const missing=chatReady===false&&!accepted;
+    if(supplement){
+      this.lastSupplement=Date.now();
+      if(!this.watchSupplement){
+        const check=()=>{
+          this.watchSupplement=null;
+          if(!this.info.supplement)return;
+          if(Date.now()-this.lastSupplement>=45000)this.change({supplement:'paused'});
+          else this.watchSupplement=this.later(check,15000);
+        };
+        this.watchSupplement=this.later(check,15000);
+      }
+      this.change({supplement:missing?'missing':'online',supplementCount:this.info.supplementCount+added,
+        ...(added&&this.info.state==='waiting'?{state:'online',note:'正在接收网页补收的弹幕。'}:{})});
+      return accepted;
+    }
     this.lastRelay=Date.now();
     if(!this.watching){
       this.watching=true;
@@ -493,11 +638,6 @@ export class Bili {
       };
       this.later(watch,15000);
     }
-    let accepted=0;
-    if(Array.isArray(messages))for(const item of messages.slice(-32)){
-      if(item&&this.enqueue({user:item.user,text:item.text,key:safeText(item.key,100),profile:item.profile},item.initial===true))accepted++;
-    }
-    const missing=chatReady===false&&!accepted;
     const note=missing?'扩展已连接，尚未识别聊天区。请展开聊天列表，确认网页上能看到弹幕。':
       this.received?'正在接收直播间网页上的弹幕。':this.historyCount?'已导入近期弹幕，等待新消息。':'已连接直播间网页，等待新弹幕。';
     this.change({state:missing?'waiting':'online',room:id,note});

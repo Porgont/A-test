@@ -23,6 +23,7 @@ chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     const now=await chrome.storage.session.get(['active','last']);
     if(now.active?.session!==active.session)return {stop:true};
     const last={...result,at:Date.now(),total:(now.last?.total||0)+(result.accepted||0)};
+    if(message.skipped>0)last.note+=' 转发积压，已跳过 '+message.skipped+' 条。';
     await chrome.storage.session.set({last});
     return last;
   };

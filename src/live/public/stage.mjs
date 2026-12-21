@@ -2,7 +2,7 @@ import {textLines,defaults,scenes,timerSeconds,geometry,skins,mediaId,builtin,ti
 import {applyProjection} from './shadows.mjs';
 import {icon,userFace,pinStar,ribbon} from './icons.mjs';
 import {refineArtwork} from './resample.mjs';
-import {CardFeed,LiveEffects} from './stream.mjs';
+import {CardFeed,LiveEffects,chatContent,bindChatImages} from './stream.mjs';
 import {extraTypes} from './widgets.mjs';
 import {ExtraPlayback,extraMarkup,styleExtra} from './extras.mjs';
 
@@ -90,7 +90,7 @@ function avatar(c,g,example) {
 function chatAuthor(c,r,style){
   const {profile:p={}}=chatProfile(r.profile);
   const fallback=c.showIcons?(c.imageSlots?.chatIcon?`<span class="user-face custom-icon">${slotArt(c,'chatIcon')}</span>`:userFace(style)):'';
-  if(!c.showUser)return fallback+'<div><span class="dm-text">'+esc(r.text)+'</span></div>';
+  if(!c.showUser)return fallback+'<div><span class="dm-text">'+chatContent(r,c.language)+'</span></div>';
   const portrait=c.showFaces&&p.face?
     `<span class="user-face dm-face">${fallback}<img referrerpolicy="no-referrer" alt="" decoding="async" src="${esc(p.face)}"></span>`:fallback;
   const badges=[];
@@ -101,7 +101,7 @@ function chatAuthor(c,r,style){
     if(p.title&&p.title!==role&&!(p.admin&&p.title==='房管'))badges.push(`<i class="dm-tag">${esc(p.title)}</i>`);
   }
   if(c.showMedals&&p.medal)badges.push(`<i class="dm-tag medal"><em>${esc(p.medal)}</em>${p.level?`<small>${p.level}</small>`:''}</i>`);
-  return `${portrait}<div><div class="dm-author"><b>${esc(r.user)}</b>${badges.join('')}</div><span class="dm-text">${esc(r.text)}</span></div>`;
+  return `${portrait}<div><div class="dm-author"><b>${esc(r.user)}</b>${badges.join('')}</div><span class="dm-text">${chatContent(r,c.language)}</span></div>`;
 }
 function chat(c,g){
   if((!g.hasSide&&!c.widgets?.chat)||!c.chat)return '';
@@ -639,7 +639,7 @@ class WidgetPlayback{
       rows=[...demo,...rows];
     }
     rows=rows.slice(-c.maxLines);
-    const key=rows.map(r=>r.id).join();
+    const key=rows.map(r=>r.id+':'+(r.revision||0)).join();
     if(key===this.lastChat&&panel.childElementCount>0)return;
     this.lastChat=key;
     const prev=new Map([...panel.children].map(x=>[x.dataset.id,x]));
@@ -647,11 +647,14 @@ class WidgetPlayback{
       panel.innerHTML='<div class="empty-chat">'+icon('bubbles',78)+'</div>';return;
     }
     const elements=rows.map(r=>{
-      if(prev.has(r.id))return prev.get(r.id);
+      const previous=prev.get(r.id);
+      if(previous&&previous.chatRevision===(r.revision||0))return previous;
       const item=document.createElement('div'),style=r.style??[...r.user].reduce((n,x)=>n+x.codePointAt(0),0)%6;
-      item.className='chat-row clr'+style+(['gift','guard','sc'].includes(r.type)?' gift':'')+(prev.size?' fresh':'');
+      item.className='chat-row clr'+style+(['gift','guard','sc'].includes(r.type)?' gift':'')+(prev.size&&!previous?' fresh':'');
+      item.chatRevision=r.revision||0;
       item.dataset.id=r.id;
       item.innerHTML=chatAuthor(c,r,style);
+      bindChatImages(item);
       const photo=item.querySelector('.dm-face > img');
       if(photo){
         photo.onload=()=>photo.parentElement?.classList.add('loaded');

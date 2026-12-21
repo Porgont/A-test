@@ -595,6 +595,23 @@ export const mediaId = /^[a-f0-9]{32}\.(?:png|jpg|gif|webp)$/;
 export const builtin = /^art:[0-3]$/;
 export const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 export const safeText=(text,n=100)=>typeof text==='string'?text.replace(/[\x00-\x08\x0B-\x1F\x7F]/g,'').slice(0,n):'';
+// Accept only exact tokens in the visible message. Relay payloads and saved
+// snapshots may be untrusted. Never turn user-entered links into image URLs.
+export function chatEmotes(value,text){
+  if(!Array.isArray(value)||typeof text!=='string'||!text)return {};
+  const tokens=new Map();
+  for(const raw of value.slice(0,24)){
+    const token=safeText(raw?.text,220).trim();
+    if(!token||!text.includes(token)||tokens.size>=12)continue;
+    const sticker=raw.sticker===true&&token===text;
+    if(!sticker&&token.length>64)continue;
+    const src=typeof raw.url==='string'&&raw.url.length<=512?raw.url.trim().split(/[?#]/,1)[0]:'';
+    const match=src.match(/^(?:https?:)?\/\/(i[012]\.hdslb\.com\/bfs\/(?:garb|emote|live|liveopen|emoticon)\/(?:[a-zA-Z0-9_-]{1,64}\/){0,3}[a-zA-Z0-9_-]{1,160}\.(?:jpe?g|png|webp|gif|avif)(?:@[A-Za-z0-9_.!-]{1,100})?)$/i);
+    if(tokens.has(token)&&!match)continue;
+    tokens.set(token,{text:token,...(sticker?{sticker:true}:{}),...(match?{url:'https://'+match[1]}:{})});
+  }
+  return tokens.size?{emotes:[...tokens.values()]}:{};
+}
 // Keep the public display fields only, including when a relay submits its own JSON.
 export function chatProfile(value){
   if(!value||typeof value!=='object')return {};
