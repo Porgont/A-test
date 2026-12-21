@@ -22,7 +22,8 @@ function surfaceFields(ctx,ui){
   if(k==='video'||k==='gif')return opacity+range('v.radius','圆角',0,160);
   if(isArt(k))return color('v.tone','主色')+color('v.accent','强调色')+opacity+range('v.glow','发光范围',0,56)+
     (k==='border'?range('v.thickness','边框宽度',1,80)+range('v.radius','圆角',0,160):'');
-  if(isPanel(k))return presets()+color('v.tone','底板颜色')+opacity+range('v.radius','圆角',0,80);
+  if(isPanel(k))return presets()+color('v.tone','底板颜色')+opacity+range('v.radius','圆角',0,80)+
+    range('s.border','边框宽度',0,8,' px',0)+color('s.borderColor','边框颜色','#ffffff',true);
   const {alpha,border,radius}=widgetSurface({...c,widgetStyles:{...c.widgetStyles,[id]:s}},id);
   const outline=range('s.border','边框宽度',0,8,' px',border)+color('s.borderColor','边框颜色','#ffffff',true);
   const corners=range('s.radius','圆角',0,48,' px',radius);
@@ -37,9 +38,9 @@ function blurFields(ctx,ui){
   if(ctx.imagePlate)return ui.range('fx.soften','内容模糊',0,48)+
     '<p class="note">模糊文字和图片。图片底板的透明区域会显示原画面，切回简单模式可调整背景模糊。</p>';
   const path=card?'card.blur':k==='glass'?'v.blur':'fx.blur';
-  const fallback=card?fx.blur??11:widgetBlur({...c,widgetFX:{}},id);
+  const fallback=card?fx.blur??21:widgetBlur({...c,widgetFX:{}},id);
   return ui.range(path,'背景模糊',0,80,' px',fallback)+
-    (card?`<div class="fx-actions fx-inherit"><button type="button" class="btn linklike" data-inherit-blur>跟随组件（${fx.blur??11} px）</button><button type="button" class="btn linklike" data-blur-base>设为组件默认</button></div>`:'')+
+    (card?`<div class="fx-actions fx-inherit"><button type="button" class="btn linklike" data-inherit-blur>跟随组件（${fx.blur??21} px）</button><button type="button" class="btn linklike" data-blur-base>设为组件默认</button></div>`:'')+
     (k==='game'?'<p class="note">边框开关和圆角在「布局」或透明画布的组件设置中调整。</p>':k==='rolling'?'<p class="note">背景模糊只跟随每条文字移动。</p>':
       '<p class="note">模糊组件后面的画面。降低底板不透明度，能更清楚地看到磨砂效果。</p>')+
     ui.range('fx.soften','内容模糊',0,48)+
@@ -203,7 +204,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3}){
     }else if('inheritBlur'in d){
       ctx.card.blur=-1;
     }else if('blurBase'in d){
-      ctx.fx.blur=ctx.card.blur>=0?ctx.card.blur:ctx.fx.blur??11;
+      ctx.fx.blur=ctx.card.blur>=0?ctx.card.blur:ctx.fx.blur??21;
       ctx.card.blur=-1;
       warn('跟随组件的消息类型将使用这个模糊值。');
     }else if('duplicate'in d){

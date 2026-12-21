@@ -1118,7 +1118,7 @@ async function uploadFiles(id,files){
     const file=await upload(files[0],api,(w,h)=>{aspect=w/h});
     if(boardTarget){
       if(c.layers[boardTarget]?.kind!=='board')throw Error('公告板已移除，请重新选择。');
-      designer.update(boardTarget,{file});
+      designer.update(boardTarget,{file,builtin:''});
       toast('已更新公告板背景');
     }else if(existing)designer.update(existing,{file,aspect});
     else designer.add('image',{file,aspect});
@@ -1381,11 +1381,14 @@ async function buttonAction(b){
       editOwner(id,{cardOptions:{...options,[alertKind]:{...options[alertKind],sound:'off',chimeFile:''}}});
       toast('已清除自定义提示音');return;
     }
+    case 'setBoardArt':
+      designer.update(controlOwner(b),{builtin:b.dataset.item||'',file:''});
+      return;
     case 'uploadBoardBg':
       pendingBoardBg=b.dataset.item||controlOwner(b);replaceLayer='';
       return selectFile('selectLayer');
     case 'clearBoardBg':
-      designer.update(b.dataset.item||controlOwner(b),{file:''});
+      designer.update(b.dataset.item||controlOwner(b),{file:'',builtin:''});
       toast('已清除公告板背景');return;
     case 'addLayer':case 'replaceLayer':{
       const kind=act==='addLayer'?b.dataset.item:c.layers[b.dataset.item]?.kind;

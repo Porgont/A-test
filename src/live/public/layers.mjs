@@ -2,7 +2,7 @@ import {rollPresets,cardNames,esc,fmt,slideSize,slideIndex,ratios,widgetTypes,wi
 import {btn,tool,chevron,label,tip,line,number,select,toggle,range,row,segments,group} from './controls.mjs';
 import {art,slotArt,mediaURL} from './stage.mjs';
 import {icon} from './icons.mjs';
-import {isClip,extraTypes} from './widgets.mjs';
+import {isClip,extraTypes,boardArts} from './widgets.mjs';
 import {typeInspector} from './typography.mjs';
 import {hasEffects} from './stylemodel.mjs';
 import {platePanel} from './plateeditor.mjs';
@@ -230,16 +230,21 @@ function extraInspector(v,id,c){
     row(check('showText','显示文字',v))+
     (v.showText?text('label','自定义文字',20,'留空使用默认文案'):'')+
     '<p class="note">配色、圆角、不透明度与发光请在「文字与图层效果 → 图层」中调整。</p>';
-  if(v.kind==='board')return row(check('showHeader','显示顶部标题栏',v)+check('showIcon','显示左侧图标',v))+
-    (v.showHeader!==false?text('heading','公告标题',32,'直播公告'):'')+
-    `<label class="layer-wording">公告内容<textarea rows="4" data-layer-prop="content" maxlength="600" placeholder="输入直播公告，支持换行">${esc(v.content||'')}</textarea></label>`+
-    row(select('align','对齐方式',{left:'左对齐',center:'居中',right:'右对齐'}))+
-    slider('fontSize','正文字号',v,12,56,' px')+
-    `<div class="extra-buttons">${button('uploadBoardBg',id,v.file?'更换背景图':'上传背景图','upload')}${v.file?button('clearBoardBg',id,'清除背景','undo'):''}</div>`+
-    (v.file?select('fit','背景填充',{cover:'铺满裁剪',contain:'完整显示',fill:'拉伸填满'})+
-      slider('bgAlpha','背景图不透明度',v,0,100,'%')+
-      slider('scrim','文字蒙层',v,0,85,'%'):'')+
-    '<p class="note">上传的公告板背景图会随 JSON 备份与独立 HTML 一并保存。底色、圆角与投影在「文字与图层效果 → 图层」中调整。</p>';
+  if(v.kind==='board'){
+    const hasBg=!!(v.file||v.builtin);
+    const active=v.file?'':v.builtin||'';
+    const artBtns=`<button type="button" class="board-art-btn" data-act="setBoardArt" data-item="" aria-pressed="${!hasBg}"><span class="board-art-none">无</span></button>`+
+      boardArts.map(a=>`<button type="button" class="board-art-btn" data-act="setBoardArt" data-item="${a.id}" aria-pressed="${active===a.id}" title="${a.name}"><img src="${globalThis.__puguaResources?.['/art/board-'+a.id+'.png']||'./art/board-'+a.id+'.png'}" alt="${a.name}"><span>${a.name}</span></button>`).join('');
+    return row(check('showHeader','显示顶部标题栏',v)+check('showIcon','显示左侧图标',v))+
+      (v.showHeader!==false?text('heading','公告标题',32,'直播公告'):'')+
+      `<label class="layer-wording">公告内容<textarea rows="4" data-layer-prop="content" maxlength="600" placeholder="输入直播公告，支持换行">${esc(v.content||'')}</textarea></label>`+
+      `<div class="board-art-field"><span>内置背景</span><div class="board-art-grid">${artBtns}</div></div>`+
+      `<div class="extra-buttons">${button('uploadBoardBg',id,v.file?'更换背景图':'上传背景图','upload')}${hasBg?button('clearBoardBg',id,'清除背景','undo'):''}</div>`+
+      (hasBg?select('fit','背景填充',{cover:'铺满裁剪',contain:'完整显示',fill:'拉伸填满'})+
+        slider('bgAlpha','背景图不透明度',v,0,100,'%')+
+        slider('scrim','文字蒙层',v,0,85,'%'):'')+
+      '<p class="note">字体、字号、颜色与描边在下方「文字排版」调整；底板预设、圆角、边框、模糊与投影在「文字与图层效果 → 底板」调整。上传的背景图会随 JSON 备份与独立 HTML 一并保存。</p>';
+  }
   if(v.kind==='pomodoro'){
     const num=(key,label,lo,hi)=>`<label>${label}<input type="number" min="${lo}" max="${hi}" step="1" data-layer-prop="${key}" aria-label="${label}" value="${v[key]}"></label>`;
     return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}

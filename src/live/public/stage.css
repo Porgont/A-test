@@ -492,11 +492,11 @@ body.obs .stage-host{position:fixed;inset:0}
 @keyframes sticker-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes sticker-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6em)}}
 @keyframes sticker-wave{0%,62%,100%{transform:scale(1);opacity:.82}24%{transform:scale(1.22);opacity:1}}
-.live-stage .layer-board{box-shadow:var(--panel-shadow);overflow:hidden}
+.live-stage .layer-board{box-shadow:var(--panel-shadow);overflow:hidden;-webkit-text-stroke:var(--ws-outline,0);paint-order:stroke fill;text-shadow:var(--ws-tshadow,none)}
 .live-stage .board-stage{position:relative;display:flex;flex-direction:column;width:100%;height:100%;padding:20em 24em;box-sizing:border-box;isolation:isolate;overflow:hidden}
 .live-stage .board-bg{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
 .live-stage .board-scrim{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .live-stage .board-head{display:flex;align-items:center;gap:10em;color:var(--ex-accent,#2565ea);padding-bottom:12em;margin-bottom:10em;border-bottom:1.5em solid rgba(255,255,255,.35);flex:none}
 .live-stage .board-head .ico{width:26em;height:26em;flex:none}
-.live-stage .board-head b{font-size:24em;font-weight:750;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.live-stage .board-body{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:var(--ex-type,22em);color:var(--ex-ink,#17345e);font-weight:var(--ws-weight,500)}
+.live-stage .board-head b{font-family:var(--ws-font,inherit);font-size:24em;font-weight:var(--ws-weight,750);font-style:var(--ws-slant,normal);text-decoration-line:var(--ws-lines,none);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-stage .board-body{flex:1;min-height:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;text-align:var(--ex-align,left);line-height:var(--ex-lh,1.55);letter-spacing:var(--ex-ls,0px);font-family:var(--ws-font,inherit);font-size:var(--ex-type,22em);color:var(--ex-ink,#17345e);font-weight:var(--ws-weight,500);font-style:var(--ws-slant,normal);text-decoration-line:var(--ws-lines,none)}

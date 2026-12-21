@@ -13,7 +13,7 @@ const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
 const scripts=['shadows','widgets','plates','core','scenes','icons','resample','stream','extras','stage','crop','plateeditor','stylemodel','styleinputs','cardstyle','typography','controls','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','layerstyle','speech','capture','studio'];
-const art=['pugua.png','coast.png','seasons.png','relay-devmode.png','relay-puzzle.png','relay-menu.png'];
+const art=['pugua.png','coast.png','seasons.png','relay-devmode.png','relay-puzzle.png','relay-menu.png','board-ice.png','board-night.png','board-sakura.png','board-mint.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
 // Explicit inventory. Never walk a live workspace to build a public download.
 export const appFiles=[

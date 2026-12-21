@@ -237,7 +237,7 @@ const extraKey=new RegExp('^('+[...Object.keys(layerTypes),...Object.keys(widget
 const fieldsOf=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source||{},k)).map(k=>[k,source[k]]));
 export const layerKind=(c,id)=>c.layers?.[id]?.kind||id;
 export const captionKinds=['text','countdown','songtitle'];
-export const textWidgets=['chat','title','nameTag','music','clock','timer','liveBadge',...captionKinds,'lyrics','cards','ranking','pomodoro','rolling'];
+export const textWidgets=['chat','title','nameTag','music','clock','timer','liveBadge',...captionKinds,'lyrics','cards','ranking','pomodoro','board','rolling'];
 export const isInstance=(c,id)=>!!c.layers?.[id]&&Object.hasOwn(widgetTypes,c.layers[id].kind);
 export const isHidden=(c,id)=>c.layerState?.[id]?.hidden===true;
 export const isLocked=(c,id)=>c.layerState?.[id]?.locked===true;
@@ -548,7 +548,8 @@ export function widgetSurface(c,id){
   const filled=k==='music'||k==='chat'||titleOverPicture(c,id);
   const alpha=s.alpha??(s.fill||filled?c.glass:k==='nameTag'?90:k==='gallery'||k==='liveBadge'?100:0);
   const border=s.border??(s.borderColor?2:alpha===0?0:k==='gallery'?4:filled||k==='nameTag'?2:0);
-  return {alpha,border,radius:0,...s};
+  const radius=filled||k==='gallery'||k==='nameTag'?15:0;
+  return {alpha,border,radius,...s};
 }
 export function widgetBlur(c,id){
   const effect=c.widgetFX?.[id];

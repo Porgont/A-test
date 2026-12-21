@@ -1721,3 +1721,12 @@ html:lang(en) .single-effects .ev-presets button{flex:1 1 65px;min-width:65px;ov
  .plate-toolbar .select-box{min-width:0}.plate-toolbar .select-box select{height:32px;font-size:12px}
  .plate-form .crop-footer{gap:7px}.plate-form .crop-footer .btn{font-size:12px;padding-inline:9px}
 }
+.board-art-field{display:grid;gap:7px;margin:2px 0}
+.board-art-field>span{font-size:12px;font-weight:600;color:var(--muted)}
+.board-art-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.board-art-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:var(--r-control,10px);background:var(--surface);cursor:pointer;font:inherit;font-size:10px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.board-art-btn:hover{border-color:var(--blue)}
+.board-art-btn[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.board-art-btn img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:block}
+.board-art-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.board-art-none{width:100%;aspect-ratio:16/9;display:grid;place-items:center;border-radius:6px;background:repeating-conic-gradient(rgba(120,140,170,.16) 0 25%,transparent 0 50%) 0 0/8px 8px;color:var(--muted);font-size:11px;font-weight:600}

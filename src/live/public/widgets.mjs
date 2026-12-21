@@ -16,6 +16,12 @@ export const isPictureLayer=kind=>kind==='image'||isClip(kind);
 export const videoId=/^[a-f0-9]{32}\.(?:mp4|webm)$/;
 export const fileId=/^[a-f0-9]{32}\.(?:png|jpg|gif|webp|mp4|webm)$/;
 export const maxVideoBytes=96*1024*1024;
+export const boardArts=[
+  {id:'ice',name:'冰蓝微光'},
+  {id:'night',name:'午夜星河'},
+  {id:'sakura',name:'樱落暖纸'},
+  {id:'mint',name:'薄荷晴空'}
+];
 export const extraLookFields={
   video:['opacity','fit','radius'],gif:['opacity','fit','radius'],
   border:['tone','accent','thickness','radius','glow','style','speed','opacity'],
@@ -24,7 +30,7 @@ export const extraLookFields={
   ranking:['tone','accent','ink','opacity','radius','bars','showFace','showHeader','showRank','showUnit','squareFace','podium'],
   pomodoro:['tone','accent','restColor','ink','opacity','radius','showDaily','progress','showRound'],
   sticker:['tone','accent','ink','opacity','radius','glow','frame','motion','speed','showText'],
-  board:['tone','accent','ink','opacity','radius','fit','bgAlpha','scrim','showHeader','showIcon','align','fontSize']
+  board:['tone','accent','ink','opacity','radius','builtin','fit','bgAlpha','scrim','showHeader','showIcon']
 };
 const bounded=(value,fallback,lo,hi)=>Number.isFinite(value)?Math.min(hi,Math.max(lo,value)):fallback;
 const shortText=(value,max)=>typeof value==='string'?[...value.replace(/[\x00-\x1F\x7F]+/g,' ')].slice(0,max).join(''):'';
@@ -70,6 +76,7 @@ export function cleanExtra(kind,v={},look=false){
     motion:pick('motion',['wave','pulse','float','none']),speed:num('speed',4,1,12)};
   if(kind==='board')return {...card,
     file:typeof v.file==='string'&&/^[a-f0-9]{32}\.(?:png|jpg|gif|webp)$/.test(v.file)?v.file:'',
+    builtin:pick('builtin',['','ice','night','sakura','mint']),
     fit:pick('fit',['cover','contain','fill']),
     bgAlpha:num('bgAlpha',100,0,100),
     scrim:num('scrim',20,0,85),

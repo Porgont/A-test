@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,applySettings,widgetTypes,layerTypes,songTitleText,isPlayingTrack,includesOutput,outputLink,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts,cleanCustomCSS,scopeCSS,buildUserCSS} from '../public/core.mjs';
+import {normalize,applySettings,widgetTypes,layerTypes,widgetSurface,songTitleText,isPlayingTrack,includesOutput,outputLink,createLayer,copyComponent,widgetRect,widgetValue,layerStack,saveLook,useLook,combineGroup,saveGroup,addGroup,batchPlacement,translateBoxes,geometry,outputParts,cleanCustomCSS,scopeCSS,buildUserCSS} from '../public/core.mjs';
 import {layerInspector,layerRows} from '../public/layers.mjs';
 import {cleanExtra,clipMs,changeClip,tomatoAt,changeTomato,InteractionBoard,extraTypes} from '../public/widgets.mjs';
 import {mediaRefs,standaloneConfig} from '../public/files.mjs';
@@ -353,4 +353,15 @@ test('sticker badges, notice boards and glass square corners validate cleanly',(
   assert.ok(mediaRefs(c).includes(id+'.png'));
   assert.match(layerInspector(c,'sticker-1',start),/data-layer-prop="preset"/);
   assert.match(layerInspector(c,'board-1',start),/data-act="uploadBoardBg"/);
+  assert.match(layerInspector(c,'board-1',start),/data-act="setBoardArt"/);
+  assert.match(layerInspector(c,'board-1',start),/data-field="s\.outline"/);
+  assert.equal(cleanExtra('board',{builtin:'sakura'}).builtin,'sakura');
+  assert.equal(cleanExtra('board',{builtin:'unknown'}).builtin,'');
+  // Surface radius defaults must match real rendered CSS corners.
+  const base=normalize({nameTag:true,gallery:true});
+  for(const k of ['chat','music','gallery','nameTag'])assert.equal(widgetSurface(base,k).radius,15,k+' should default to 15px');
+  const glassScene=add(base,'glass',{});
+  assert.equal(widgetSurface(glassScene,'glass-1').radius,0);
+  const imgScene=add(base,'image',{file:id+'.png'});
+  assert.equal(widgetSurface(imgScene,'image-1').radius,0);
 });

@@ -35,8 +35,10 @@ const required={
   glass:['','v.color v.opacity s.radius s.border s.borderColor'],image:['','v.opacity s.radius'],
   video:['','v.opacity v.radius'],gif:['','v.opacity v.radius'],
   vinyl:['',layerArt],spectrum:['',layerArt],border:['',layerArt+' v.radius v.thickness'],
-  sticker:['',layerArt],board:['',layerArt],
-  ranking:[shared+' s.fontSize s.rowGap v.ink v.accent','v.opacity v.tone v.radius'],pomodoro:[shared+' s.fontSize v.ink v.accent v.restColor','v.opacity v.tone v.radius'],
+  sticker:['',layerArt],
+  board:[shared+' s.fontSize v.ink v.accent','v.opacity v.tone v.radius s.border s.borderColor'],
+  ranking:[shared+' s.fontSize s.rowGap v.ink v.accent','v.opacity v.tone v.radius s.border s.borderColor'],
+  pomodoro:[shared+' s.fontSize v.ink v.accent v.restColor','v.opacity v.tone v.radius s.border s.borderColor'],
   game:['','']
 };
 function checkFields(html,names){

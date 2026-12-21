@@ -18,7 +18,7 @@ const stickerLabels={
 };
 export function extraMarkup(v){
   if(v.kind==='board'){
-    return `<div class="board-stage">${v.file?`<img class="board-bg" alt="" draggable="false"><i class="board-scrim"></i>`:''}${v.showHeader!==false?`<header class="board-head">${v.showIcon!==false?icon('logbook',24):''}<b></b></header>`:''}<div class="board-body"></div></div>`;
+    return `<div class="board-stage">${v.file||v.builtin?`<img class="board-bg" alt="" draggable="false"><i class="board-scrim"></i>`:''}${v.showHeader!==false?`<header class="board-head">${v.showIcon!==false?icon('logbook',24):''}<b></b></header>`:''}<div class="board-body"></div></div>`;
   }
   if(v.kind==='sticker'){
     const keys=v.preset==='triple'?['like','coin','fav']:[v.preset];
@@ -58,12 +58,15 @@ export function styleExtra(el,v,g,r,style={}){
     prop('type',size+'em');prop('tracking',ls*unit+'px');
     if(rank){prop('row',row+'em');prop('gap',gap+'em')}
   }else if(v.kind==='board'){
-    s.background=v.file?'transparent':stageColor(v.tone,v.opacity);
+    s.background=stageColor(v.tone,v.opacity);
     s.color=v.ink;
     const unit=Math.min(r.w/380,r.h/220);
     s.fontSize=Math.max(.5*u,unit)+'px';
     prop('ink',v.ink);
     prop('type',(style.fontSize||v.fontSize||22)+'em');
+    prop('lh',style.lineHeight||1.55);
+    prop('ls',((style.letterSpacing??0)*unit)+'px');
+    prop('align',style.align||v.align||'left');
   }else if(v.kind==='sticker'){
     s.background=v.frame==='bare'?'transparent':stageColor(v.tone,v.opacity);
     s.color=v.ink;
@@ -359,10 +362,10 @@ export class ExtraPlayback{
         const headB=el.querySelector('.board-head b');
         if(headB)headB.textContent=v.heading?.trim()||(en?'Notice':'直播公告');
         const body=el.querySelector('.board-body');
-        if(body){body.textContent=v.content||'';body.style.textAlign=v.align||'left'}
+        if(body)body.textContent=v.content||'';
         const bg=el.querySelector('.board-bg');
-        if(bg&&v.file){
-          const src=this.url('/media/'+v.file);
+        const src=v.file?this.url('/media/'+v.file):v.builtin?(globalThis.__puguaResources?.['/art/board-'+v.builtin+'.png']||'./art/board-'+v.builtin+'.png'):'';
+        if(bg&&src){
           if(bg.getAttribute('src')!==src)bg.src=src;
           bg.style.objectFit=v.fit||'cover';
           bg.style.opacity=String((v.bgAlpha??100)/100);

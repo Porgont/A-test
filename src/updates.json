@@ -1,4 +1,5 @@
 [
+  {"version":"3.38","date":"2026-12-22","title":"公告板完整排版、内置底图与圆角修复","notes":["公告板支持完整文字排版/底板/边框/模糊/投影及 4 张内置背景图；修复圆角默认显示 0px。"],"en":["Board styling, built-in art & radius fix","Full board typography/effects, 4 built-in backgrounds & accurate radius defaults."]},
   {"version":"3.37","date":"2026-12-22","title":"互动徽章、公告板与矩形直角","notes":["新增互动徽章与公告板（支持自定义底图）；矩形默认改为直角。"],"en":["Badges, board & square glass","Added Action badge & Notice board; glass defaults to 0px."]},
   {"version":"3.36","date":"2026-12-22","title":"头像补全、分组面板与自动备份","notes":["扩展 1.3.4 /blanc/ 头像、分组折叠、预览、新角标、状态条、窄屏标签、自动备份与提示音上传。"],"en":["Avatars, grouped UI & backups","Ext 1.3.4, grouped UI, previews, status bar, backups & chimes."]},
   {"version":"3.35","date":"2026-12-22","title":"弹幕独立气泡与胶囊徽章","notes":["弹幕列表新增独立气泡（底色/透明度/圆角/间距/描边/阴影）、头像形状与胶囊徽章。"],"en":["Chat bubbles & pill badges","Added chat bubble mode, avatar shapes & pill badges."]},

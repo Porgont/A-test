@@ -24,10 +24,11 @@ function typeFields(ctx,ui){
     `<button type="button" data-type-align="${path}" data-side="${id}" aria-pressed="${value===id}">${label}</button>`).join('')}</div>`;
   const spacing=(owner,height,space)=>range(owner+'.lineHeight','行间距',1,2.4,'',height,.05)+range(owner+'.letterSpacing','字间距',-4,24,' px',space,.5);
   if(isPanel(k)){
-    const clock=k==='pomodoro';
-    return font('s')+range('s.fontSize',clock?'数字字号':'榜单字号',12,120,' px',clock?65:20)+
-      spacing('s',clock?1.35:1.2,clock?-1.5:0)+(clock?'':range('s.rowGap','榜单行距',0,32,' px',8))+
-      color('v.ink','文字颜色')+color('v.accent','强调色')+(clock?color('v.restColor','休息颜色'):'');
+    const clock=k==='pomodoro',board=k==='board';
+    return font('s')+range('s.fontSize',clock?'数字字号':board?'正文字号':'榜单字号',12,120,' px',clock?65:board?22:20)+
+      spacing('s',clock?1.35:board?1.55:1.2,clock?-1.5:0)+
+      (board?align('s.align',ctx.s.align||ctx.v.align||'left'):clock?'':range('s.rowGap','榜单行距',0,32,' px',8))+
+      color('v.ink',board?'正文颜色':'文字颜色')+color('v.accent',board?'标题/图标色':'强调色')+(clock?color('v.restColor','休息颜色'):'');
   }
   if(isCaption(k))return font('v')+range('v.fontSize','字号',8,360)+spacing('v',k==='text'?1.22:1.1,0)+
     align('v.align',ctx.v.align)+color('v.color','文字颜色');

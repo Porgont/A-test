@@ -87,7 +87,7 @@ await check('离线网页包含图片、程序与相对首页',()=>{
   assert(offline.includes('data-home="'+home+'"'));
   assert(offline.includes('class="gate-home" href="'+home+'"'));
   assert(offline.includes('"\/PuguaLive.zip":"data:application/zip;base64,'+zip.toString('base64')+'"'));
-  for(const name of ['pugua','coast','seasons','relay-devmode','relay-puzzle','relay-menu'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
+  for(const name of ['pugua','coast','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
   assert(!offline.includes('src="../assets/offline/'));
 });
 await check('旧立绘配置安全忽略与图片丢失时禁止请求',async()=>{
@@ -117,7 +117,7 @@ await check('静态目录与白名单完全一致',()=>{
     assert(!f.isSymbolicLink());
     return f.isDirectory()?walk(path):[path];
   });
-  const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu'].map(n=>'art/'+n+'.png');
+  const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'].map(n=>'art/'+n+'.png');
   assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs','PuguaLive.zip','version.json',...art].map(n=>'live/'+n).sort());
   assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
