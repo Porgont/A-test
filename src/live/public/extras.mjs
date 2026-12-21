@@ -69,17 +69,25 @@ function drawRanking(el,v,stage){
   const en=stage.c?.language==='en';
   const rows=sample?(en?['Spring Letter','Mint Soda','Cloud Island','Blueberry','Rain']:['春日来信','薄荷汽水','云层小岛','蓝莓气泡','时雨']).map((user,i)=>({user,value:[76,54,39,27,12][i]})):real;
   const top=rows.slice(0,v.limit);
-  const key=[chat?1:0,sample?1:0,en?1:0,v.bars?1:0,v.showFace?1:0,...top.map(r=>r.user+':'+r.value)].join('|');
+  const key=[chat?1:0,sample?1:0,en?1:0,v.bars?1:0,v.showFace?1:0,...top.map(r=>r.user+':'+r.value+':'+(r.face||''))].join('|');
   if(el._rankKey===key)return;
   el._rankKey=key;
   if(en)el.querySelector('header b').textContent=chat?'Top chatters':'Top gifters';
   el.querySelector('header span').textContent=en?(sample?'Demo':'This session'):sample?'示例':'本场';
-  el.querySelector('.rank-list').innerHTML=top.map(({user,value},i)=>`<div class="rank-item">
+  const list=el.querySelector('.rank-list');
+  list.innerHTML=top.map(({user,value,face},i)=>{
+    const avatar=!v.showFace?'':face?`<span class="rank-face"><img alt="" referrerpolicy="no-referrer" decoding="async" src="${esc(face)}"></span>`:sample?userFace(i):'';
+    return `<div class="rank-item">
     ${v.bars?`<i style="width:${Math.round(100*value/Math.max(1,top[0].value))}%"></i>`:''}
-    <em>${String(i+1).padStart(2,'0')}</em>${v.showFace?userFace(i):''}<b>${esc(user)}</b>
-    <strong>${Number(value)}<small> ${en?(chat?'msgs':'gifts'):chat?'条':'件'}</small></strong></div>`).join('')||
+    <em>${String(i+1).padStart(2,'0')}</em>${avatar}<b>${esc(user)}</b>
+    <strong>${Number(value)}<small> ${en?(chat?'msgs':'gifts'):chat?'条':'件'}</small></strong></div>`;
+  }).join('')||
     (en?`<div class="rank-empty">Waiting for the first ${chat?'message':'gift'}</div>`:
     `<div class="rank-empty">等待本场第一${chat?'条弹幕':'份礼物'}</div>`);
+  for(const img of list.querySelectorAll('.rank-face img')){
+    img.onerror=()=>img.parentElement?.remove();
+    if(img.complete&&!img.naturalWidth)img.onerror();
+  }
 }
 function drawDisc(el,v,stage,url){
   const t=stage.state.music?.track,slot=stage.c.imageSlots?.cover;

@@ -182,7 +182,7 @@ function extraInspector(v,id){
     select('shape','频谱形状',{bars:'柱状',wave:'波形',ring:'环形'})+row(check('mirror','镜像显示',v))+
     slider('bars','频段数',v,8,64,'')+slider('gain','灵敏度',v,20,300,'%');
   if(v.kind==='ranking')return select('metric','排名依据',{chat:'弹幕条数',gift:'礼物件数'})+
-    slider('limit','显示人数',v,1,10,' 人')+row(check('bars','显示占比条',v)+check('showFace','显示装饰头像',v))+
+    slider('limit','显示人数',v,1,10,' 人')+row(check('bars','显示占比条',v)+check('showFace','显示头像',v))+
     '<p class="note">按昵称统计连接后收到的新消息。醒目留言计入弹幕，礼物按件数累计。重新发起连接或重启服务后清零。</p>'+
     button('clearRanking',id,'清空本场两个榜单','undo');
   if(v.kind==='pomodoro')return `<div class="extra-buttons">${button('tomatoAction','toggle',v.started?'暂停':v.elapsed?'继续':'开始',v.started?'pause':'play')}

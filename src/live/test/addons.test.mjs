@@ -121,6 +121,12 @@ test('leaderboard separates fresh comments and gifted quantities, with bounded a
   board.add(Array.from({length:16},(_,i)=>({id:'c'+i,user:'u'+i,type:'chat'})));
   assert.equal(board.snapshot().chat.length,10);
   board.reset();assert.deepEqual(board.snapshot(),{chat:[],gift:[]});
+  const face='https://i0.hdslb.com/bfs/face/1234567890abcdef.jpg';
+  assert.ok(board.add([{id:'f1',type:'chat',user:'Alice',profile:{face:'https://evil.example/a.jpg'}}]));
+  assert.deepEqual(board.snapshot().chat,[{user:'Alice',value:1}]);
+  assert.ok(board.add([{id:'f1',type:'chat',user:'Alice',profile:{face}}]));
+  assert.deepEqual(board.snapshot().chat,[{user:'Alice',value:1,face}]);
+  board.reset();
 });
 
 test('groups can move as one unit, align to a reference and keep lock/hidden state',()=>{

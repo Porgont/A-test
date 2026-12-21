@@ -104,6 +104,11 @@ export function changeClip(v,op,now,value){
   return {};
 }
 
+const safeFace=v=>{
+  const s=typeof v==='string'&&v.length<=512?v.trim().split(/[?#]/,1)[0]:'';
+  const m=s.match(/^(?:https?:)?\/\/(i[012]\.hdslb\.com\/bfs\/face\/[a-zA-Z0-9_-]{1,160}\.(?:jpe?g|png|webp|gif|avif)(?:@[A-Za-z0-9_.!-]{1,100})?)$/i);
+  return m&&!/\/noface\./i.test(s)?'https://'+m[1]:'';
+};
 // Aggregate only fresh accepted events. No chat text, identifiers or individual
 // donation amounts are retained in the standings.
 export class InteractionBoard{
@@ -112,9 +117,15 @@ export class InteractionBoard{
   add(rows){
     let changed=false;
     for(const row of rows){
-      if(!['chat','gift','sc'].includes(row.type)||row.history||!row.id||this.seen.has(row.id))continue;
+      if(!['chat','gift','sc'].includes(row.type)||row.history||!row.id)continue;
       const user=String(row.user||'').trim().slice(0,48);
       if(!user||/[*＊]{2,}|^(?:匿名|匿名用户|神秘人|游客|神秘用户)$/.test(user))continue;
+      const face=row.anonymous?'':safeFace(row.profile?.face);
+      if(this.seen.has(row.id)){
+        const existing=this.counts.get(user);
+        if(existing&&face&&existing.face!==face){existing.face=face;changed=true}
+        continue;
+      }
       this.seen.add(row.id);
       if(this.seen.size>2048)this.seen.delete(this.seen.values().next().value);
       let record=this.counts.get(user);
@@ -122,6 +133,7 @@ export class InteractionBoard{
         if(this.counts.size>=20000)continue;
         record={user,chat:0,gift:0};this.counts.set(user,record);
       }
+      if(face&&record.face!==face)record.face=face;
       if(row.type==='gift')record.gift+=Math.round(bounded(row.count,1,1,1000000));
       else record.chat++;
       changed=true;
@@ -133,7 +145,7 @@ export class InteractionBoard{
   }
   snapshot(){
     const values=[...this.counts.values()],top=metric=>values.filter(v=>v[metric]>0)
-      .sort((a,b)=>b[metric]-a[metric]).slice(0,10).map(v=>({user:v.user,value:v[metric]}));
+      .sort((a,b)=>b[metric]-a[metric]).slice(0,10).map(v=>v.face?{user:v.user,value:v[metric],face:v.face}:{user:v.user,value:v[metric]});
     return {chat:top('chat'),gift:top('gift')};
   }
 }

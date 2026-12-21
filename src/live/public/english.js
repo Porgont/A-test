@@ -623,6 +623,7 @@ globalThis.caEnglish={
   "礼物件数": "Gift quantity",
   "显示人数": "Show top",
   "显示占比条": "Show progress bars",
+  "显示头像": "Show avatar",
   "显示装饰头像": "Show avatars",
   "底色": "Background",
   "按昵称统计连接后收到的新消息。醒目留言计入弹幕，礼物按件数累计。重新发起连接或重启服务后清零。": "Counts new messages by nickname since connection. Super Chats count as messages. Gifts are counted by quantity. Restarting the service or starting a new connection resets both boards.",
