@@ -1,5 +1,5 @@
 import {changeClip,changeTomato,isClip,isPictureLayer} from './widgets.mjs';
-import {batchPlacement,translateBoxes,clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,gameAspect,defaults,layerDepth,layerStack,reorderPatch,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt,isHidden,isLocked,copyComponent,alignedRect,layerFlagPatch,arrangePatch,layerKind,instanceConfig,intersection,placeNear,scenes} from './core.mjs';
+import {batchPlacement,translateBoxes,clamp,rect,widgetTypes,widgetOn,widgetRect,widgetValue,fitWidget,gameAspect,defaults,layerDepth,layerStack,reorderPatch,addToFolder,createLayer,fitImage,changeCountdown,remainingMs,parseTime,fmt,isHidden,isLocked,copyComponent,alignedRect,layerFlagPatch,arrangePatch,layerKind,instanceConfig,intersection,placeNear,scenes} from './core.mjs';
 import {filterLibrary,layerInspector,layerInfo,layerName,installLayerSorting} from './layers.mjs';
 import {positionWidget} from './stage.mjs';
 import {refineArtwork} from './resample.mjs';
@@ -32,8 +32,18 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   let multi=false,marked=new Set(),multiScene='';
   const rulers=makeRulers(host,get,commit,dialog,report);
   const transform=transformPanel(stage,get,commit,d=>{
-    const el=current(d.id);if(!el)return;
     stage.key='';
+    if(d.group&&d.members){
+      for(const m of d.members){
+        const el=current(m.id);if(!el)continue;
+        positionWidget(el,m.id,m.box,stage.g,get(),layerDepth(get(),m.id));
+        el.style.rotate=m.pose.turn?m.pose.turn+'deg':'';
+        if(layerKind(get(),m.id)==='game')gameMeasures(m.box);
+      }
+      outline(d.box);
+      return;
+    }
+    const el=current(d.id);if(!el)return;
     positionWidget(el,d.id,d.box,stage.g,get(),layerDepth(get(),d.id));
     el.style.rotate=d.pose.turn?d.pose.turn+'deg':'';
     if(d.game)gameMeasures(d.box);
@@ -43,9 +53,16 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     rulers.cancel();if(transform.active)transform.done();
   }
   function enableTransform(){
+    if(drag||transform.active)return;
+    if(multi&&marked.size>=2){
+      const items=[...marked].filter(id=>!isLocked(get(),id)&&!isHidden(get(),id)).map(id=>{
+        const el=current(id);return el?{id,box:read(el),pose:poseAt(get(),id)}:null;
+      }).filter(Boolean);
+      if(items.length>=2){transform.beginGroup(items);return}
+    }
     const el=selected&&current(selected);
     if(!el||isLocked(get(),selected)||isHidden(get(),selected))throw Error('请先选中一个可移动的图层。');
-    if(!drag&&!transform.active)transform.begin(selected,read(el));
+    transform.begin(selected,read(el));
   }
   const deltaFor=e=>{
     const step=e.shiftKey?10:1;
@@ -80,7 +97,10 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     for(const el of stage.el.querySelectorAll('[data-widget]'))el.classList.toggle('batch-marked',multi&&marked.has(el.dataset.widget));
     for(const b of document.querySelectorAll('[data-act=selectGroup]')){
       const group=c.groups.find(g=>g.id===b.dataset.item);
-      b.setAttribute('aria-pressed',String(!!(multi&&group&&group.items.length===marked.size&&group.items.every(id=>marked.has(id)))));
+      const allSelected=!!(multi&&group&&group.items.length&&group.items.every(id=>marked.has(id)));
+      b.setAttribute('aria-pressed',String(allSelected));
+      b.textContent=allSelected?'取消全选':'全选';
+      b.title=allSelected?'取消选中文件夹内图层':'选中文件夹内全部图层';
     }
     const search=$('#searchLayers');
     if(search&&!search.dataset.ready){search.dataset.ready='1';filterLibrary(search.value)}
@@ -117,12 +137,11 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     return rect((r.left-left)/k,(r.top-top)/k,r.width/k,r.height/k);
   }
   function setFields(r){
-    const fields=$('#partFields');
+    const fields=$('#partFields'),hint=$('#partEmptyHint');
     if(!fields)return;
     fields.hidden=!selected||!r;
+    if(hint)hint.hidden=!fields.hidden;
     if(fields.hidden){fields.replaceChildren();fields.dataset.id='';return}
-    const card=document.querySelector(`[data-card="${selected}"]`);
-    if(card&&card.nextElementSibling!==fields)card.after(fields);
     if(fields.dataset.id!==selected){
       fields.dataset.id=selected;
       fields.innerHTML=layerInspector(get(),selected,stage.now(),getKind(),getRank());
@@ -229,11 +248,14 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(caption&&!c.groups.some(group=>group.items.includes(id)))caption.textContent=layerInfo(get(),id);
     refresh();
   }
-  function reorder(id,to,keyboard=false){
+  function reorder(id,to,keyboard=false,forcedMoving=null){
     const c=get(),order=layerStack(c),from=order.indexOf(id);
     to=clamp(to,0,order.length-1);
-    if(from<0||to===from||isLocked(c,id))return;
-    const moving=multi&&marked.has(id)?order.filter(x=>marked.has(x)&&!isLocked(c,x)):[id];
+    if(from<0||to===from)return;
+    const moving=forcedMoving?.length?order.filter(x=>forcedMoving.includes(x)&&!isLocked(c,x)):
+      multi&&marked.has(id)?order.filter(x=>marked.has(x)&&!isLocked(c,x)):isLocked(c,id)?[]:[id];
+    if(!moving.length)return;
+    let nextOrder;
     if(moving.length>1){
       const rest=order.filter(x=>!moving.includes(x));
       let insertAt=rest.length;
@@ -250,11 +272,44 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       }
       rest.splice(insertAt,0,...moving);
       if(rest.every((x,i)=>x===order[i]))return;
-      commit(reorderPatch(c,rest));
+      nextOrder=rest;
     }else{
-      order.splice(from,1);order.splice(to,0,id);
-      commit(reorderPatch(c,order));
+      order.splice(from,1);order.splice(to,0,moving[0]);
+      nextOrder=order;
     }
+    const patch=reorderPatch(c,nextOrder);
+    // Photoshop behavior: dragging a child layer outside its folder removes it from that folder.
+    if(!forcedMoving?.length&&c.groups.length){
+      const stayIn=(g)=>{
+        const remaining=g.items.filter(x=>nextOrder.includes(x)&&!moving.includes(x));
+        if(!remaining.length)return false;
+        const pos=remaining.map(x=>nextOrder.indexOf(x));
+        const min=Math.min(...pos),max=Math.max(...pos);
+        return moving.every(x=>{const p=nextOrder.indexOf(x);return p>=min-1&&p<=max+1});
+      };
+      let changed=false;
+      const groups=c.groups.map(g=>{
+        const hit=moving.some(x=>g.items.includes(x));
+        if(!hit||stayIn(g))return g;
+        changed=true;
+        return {...g,items:g.items.filter(x=>!moving.includes(x))};
+      });
+      if(changed)patch.groups=groups;
+      // Keep every folder's remaining members contiguous if an outside layer was dropped between them.
+      for(const g of (patch.groups||c.groups)){
+        const mem=nextOrder.filter(x=>g.items.includes(x));
+        if(mem.length<2)continue;
+        const first=nextOrder.indexOf(mem[0]),last=nextOrder.indexOf(mem[mem.length-1]);
+        if(last-first+1!==mem.length){
+          const rest=nextOrder.filter(x=>!mem.includes(x));
+          const at=nextOrder.slice(0,first).filter(x=>!mem.includes(x)).length;
+          rest.splice(at,0,...mem);
+          nextOrder=rest;
+          Object.assign(patch,reorderPatch(c,nextOrder));
+        }
+      }
+    }
+    commit(patch);
     const row=document.querySelector(`[data-card="${id}"] .choose-part`);
     if(keyboard)row?.focus({preventScroll:true});
     if(row&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -265,33 +320,19 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     }
     if(keyboard)row?.scrollIntoView({block:'nearest'});
   }
-  installLayerSorting(reorder);
+  installLayerSorting(reorder,(folderId,ids)=>{
+    const c=get();
+    commit(addToFolder(c,folderId,ids),{label:'移入文件夹'});
+  });
   function showFields(smooth=false,fromCanvas=false){
     const fields=$('#partFields');
     if(!fields||fields.hidden||document.fullscreenElement)return;
-    const card=fields.previousElementSibling;
-    if(!card)return;
     const controls=$('#controls');
     if(controls&&getComputedStyle(controls).overflowY!=='visible'){
-      // offsetParent can skip #controls entirely during a tab transition.
-      // Compare in one coordinate system, relative to the scrollport.
-      const view=controls.getBoundingClientRect(),head=card.getBoundingClientRect();
-      const foot=fields.getBoundingClientRect(),pad=10;
-      const top=head.top-view.top,bottom=foot.bottom-view.top;
-      let delta=0;
-      if(fromCanvas||top<pad||foot.bottom-head.top>controls.clientHeight-2*pad)delta=top-pad;
-      else if(bottom>controls.clientHeight-pad)delta=bottom-controls.clientHeight+pad;
-      if(Math.abs(delta)>1){
-        controls.scrollBy({top:delta,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
-      }
-      return;
+      controls.scrollTo({top:0,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
     }
-    if(fromCanvas)return;
-    const viewport=innerHeight-135;
-    if(card.offsetHeight+fields.offsetHeight+14<viewport){
-      card.scrollIntoView({block:'nearest',behavior:'instant'});
-      fields.scrollIntoView({block:'nearest',behavior:'instant'});
-    }else card.scrollIntoView({block:'start',behavior:'instant'});
+    const card=selected&&document.querySelector(`[data-card="${selected}"]`);
+    if(card&&fromCanvas)card.scrollIntoView({block:'nearest',behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
   }
   function bounds(includeHidden=false){
     const c=get(),s=surface();
@@ -306,12 +347,18 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     note.hidden=!hits.length;
     note.textContent=hits.length?'与'+hits.slice(0,2).map(([id])=>'「'+layerName(c,id)+'」').join('、')+'重叠，可以继续叠放。':'';
   }
+  function pinGame(c,patch){
+    if(!widgetOn(c,'game')||c.widgets.game||patch.widgets?.game||!stage.g?.game)return;
+    const r=stage.g.game;
+    if(r.w>0&&r.h>0)patch.widgets={...(patch.widgets||c.widgets),game:widgetValue(r,stage.g,layerDepth(c,'game'))};
+  }
   function flag(id,prop){
     const c=get();if(!widgetOn(c,id))return;
     cancel();
     const value=!c.layerState?.[id]?.[prop];
     if(value&&selected===id&&prop==='hidden')selected='';
     const patch=layerFlagPatch(c,id,prop,value);
+    if(prop==='hidden'&&id!=='game')pinGame(c,patch);
     if(prop==='locked'&&value&&!c.widgets[id]){
       const el=current(id),r=el?read(el):widgetRect(c,id,stage.g);
       if(r?.w&&r.h){
@@ -393,7 +440,8 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
   function toggle(id){
     const c=get(),on=widgetOn(c,id),patch={};
     if(on&&isLocked(c,id))return;
-    if(on)patch.groups=c.groups.map(g=>({...g,items:g.items.filter(k=>k!==id)})).filter(g=>g.items.length>1);
+    if(id!=='game')pinGame(c,patch);
+    if(on)patch.groups=c.groups.map(g=>({...g,items:g.items.filter(k=>k!==id)})).filter(g=>g.folder||g.items.length>1);
     if(!on||isHidden(c,id))Object.assign(patch,layerFlagPatch(c,id,'hidden',false));
     if(c.layers[id]){
       const layers={...c.layers},widgets={...c.widgets};
@@ -427,7 +475,9 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(act==='markLayer'||act==='pickWidget'&&multi)return switchMark(id);
     if(act==='selectGroup'){
       const g=get().groups.find(g=>g.id===id);
-      if(g)mark(g.items);
+      if(!g)return;
+      const allSelected=multi&&g.items.length&&g.items.every(mid=>marked.has(mid));
+      if(allSelected)mark([],false);else mark(g.items);
       return;
     }
     if(act==='batchAlign'){
@@ -443,7 +493,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(act==='toggleWidget')return toggle(id);
     if(act==='pickWidget'){
       if(selected===id){selected='';refresh();return}
-      select(id);showFields();return;
+      select(id,true);showFields();return;
     }
     if(act==='runCountdown'||act==='resetCountdown')return timer(act==='runCountdown'?'toggle':'reset');
     if(act==='hideWidget')return flag(id,'hidden');

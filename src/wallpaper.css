@@ -2,11 +2,11 @@
 :root[data-wallpaper=custom]{--veil:#edf5ff14}
 :root[data-wallpaper=custom]:is([data-skin=dark],[data-theme=dark]){--veil:#050f242e}
 :root[data-skin][data-wallpaper=custom] body::before,
-:root[data-edition=browser][data-wallpaper=custom] .ambient::before{
+:root[data-edition][data-wallpaper=custom] .ambient::before{
   inset:0;animation:none;transform:none;background:var(--user-wallpaper,none) center/cover no-repeat,var(--sky-base);
 }
 :root[data-skin][data-wallpaper=custom] body::after,
-:root[data-edition=browser][data-wallpaper=custom] .ambient::after{
+:root[data-edition][data-wallpaper=custom] .ambient::after{
   animation:none;inset:0;opacity:1;transform:none;background:var(--veil);
 }
 @supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
@@ -31,7 +31,7 @@
   }
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active),print{
-  :root[data-skin],:root[data-edition=browser]{
+  :root[data-skin],:root[data-edition]{
     --sheet:var(--bg,var(--base,#f6faff))!important;--bar:var(--sheet)!important;
     --surface-blur:none!important;--bar-blur:none!important;
   }
@@ -120,6 +120,6 @@ html:has(#ice-background[open]){overflow:hidden}
   .site .masthead .view-options{gap:0}
   .site .masthead :is(.appearance,.corner-toggle,.wallpaper-toggle,.lang-toggle){width:29px;min-width:29px}
 }
-@media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition=browser] .bar{gap:19px}}
-@media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition=browser] .bar{gap:10px}}
+@media(max-width:1390px){.mast-actions{gap:3px}:root[data-edition] .bar{gap:19px}}
+@media(max-width:1160px){.mast-actions .saved,.mast-actions .bar-sep{display:none}:root[data-edition] .bar{gap:10px}}
 @media(max-width:490px){.mast-actions{gap:0}.mast-actions .tool{width:30px;min-width:30px;padding:0}.copy-group{margin-left:4px}}

@@ -15,12 +15,13 @@ test('fresh projects match three independent 1080p layouts, without media or act
   assert.equal(game.currentScene,'game');
   assert.ok(game.cards&&game.lyrics);
   assert.equal(game.cardOptions.message.on,false);
-  assert.equal(game.rolling,false);
-  assert.ok(!game.layerOrder.includes('rolling'));
+  assert.equal(game.rolling,true);
+  assert.ok(game.layerOrder.includes('rolling'));
   const check=(c,id,expected)=>{
     const {x,y,w,h}=c.widgets[id];
     assert.deepEqual([x*1920,y*1080,w*1920,h*1080].map(Math.round),expected);
   };
+  check(game,'rolling',[20,87,1440,265]);
   check(game,'lyrics',[1478,773,422,287]);
   check(game,'chat',[1478,20,422,472]);
   check(game,'music',[20,916,835,144]);
@@ -79,8 +80,8 @@ test('frosted preset layers share a projection, without changing lyric text shad
   assert.ok(layerDepth(custom,'rolling')>layerDepth(custom,'game'));
   assert.deepEqual(openStudio(structuredClone(custom)),custom);
   const fresh=applySettings(custom,applyTemplate(custom,'game'));
-  assert.equal(fresh.rolling,false);
-  assert.ok(!layerStack(fresh).includes('rolling'));
+  assert.equal(fresh.rolling,true);
+  assert.ok(layerStack(fresh).includes('rolling'));
   assert.ok(layerStack(applySettings(fresh,{rolling:true})).includes('rolling'));
   assert.deepEqual(custom.widgetFX.music.dropShadow,shadowSamples.crisp);
 });

@@ -45,10 +45,10 @@ export function reserveLane(ready,now,width,speed,gap){
   return {lane,delay:at-now};
 }
 const trialRows={
-  message:{user:'微风邮局',text:'晚上好！今天唱哪首歌？'},
+  message:{user:'微风邮局',text:'煮包能唱never gonna give you up吗'},
   gift:{user:'云层小岛',gift:'小花花',count:3,text:'送出 小花花 × 3'},
   guard:{user:'薄荷汽水',profile:{guard:3},text:'开通了舰长'},
-  sc:{user:'春日来信',price:30,text:'今天的直播也很开心，期待下一次见面！'},
+  sc:{user:'春日来信',price:30,text:'给阿姨倒上一杯卡布奇诺'},
   follow:{user:'小鱼干',text:'关注了直播间'}
 };
 // Only pass public data sanitized by chatProfile. The list and cards share badge rules.
@@ -94,9 +94,10 @@ export function cardPalette(c,type,rank=3){
 export function paintPlate(el,item,src){
   const old=el.querySelector('.plate-paper');
   el.classList.toggle('has-plate',!!item);
+  el.classList.toggle('has-frame',!!item?.frame);
   if(!item){
     old?.remove();
-    for(const key of ['url','size','position','insets','left','right'])el.style.removeProperty('--plate-'+key);
+    for(const key of ['url','size','position','insets','left','right','frame'])el.style.removeProperty('--plate-'+key);
     return;
   }
   const paper=old||document.createElement('img');
@@ -109,9 +110,11 @@ export function paintPlate(el,item,src){
     el.style.setProperty('--plate-url','url("'+src+'")');
   }
   paper.style.cssText=plateGeometry(item);
-  const {w,h}=plateSize(item);
+  const {w,h}=plateSize(item),frame=item.frame||(540/98),fh=540/frame;
+  if(item.frame)el.style.setProperty('--plate-frame',String(item.frame));
+  else el.style.removeProperty('--plate-frame');
   el.style.setProperty('--plate-size',w*100+'% '+h*100+'%');
-  el.style.setProperty('--plate-position','calc(50% + '+(540*item.x)+'em) calc(50% + '+(98*item.y)+'em)');
+  el.style.setProperty('--plate-position','calc(50% + '+(540*item.x)+'em) calc(50% + '+(fh*item.y)+'em)');
   el.style.setProperty('--plate-insets',(14+item.shift)+'em '+item.right+'em '+(14-item.shift)+'em '+item.left+'em');
   el.style.setProperty('--plate-left',item.left+'em');el.style.setProperty('--plate-right',item.right+'em');
 }
@@ -142,6 +145,8 @@ export function styleEventCard(el,c){
     '--ev-ornament':s.ornament&&s.alpha>0?'block':'none','--ev-rank':String(s.weight),
     '--ev-ls':s.letterSpacing+'em','--ev-gap':s.rowGap+'em',
     '--ev-body-weight':cardBodyBold(s,type)?'700':'400','--ev-slant':s.italic?'italic':'normal','--ev-lines':textLines(s),
+    '--ev-align':s.align||'left','--ev-jc':({left:'flex-start',center:'center',right:'flex-end'})[s.align]||'flex-start',
+    '--ev-ai':({top:'flex-start',center:'center',bottom:'flex-end'})[s.valign]||'center',
     '--ev-fs':s.nameSize+'em','--ev-size':s.textSize+'em','--ev-count':valueSize+'em'
   };
   for(const [key,value] of Object.entries(vars))el.style.setProperty(key,value);
@@ -254,7 +259,8 @@ export class LiveEffects {
     const roll=visible('rolling')&&root.querySelector('.roll-region');
     const shared=[c.language,c.scene,c.blocked,g.u];
     const rk=roll&&JSON.stringify([...shared,roll.clientWidth,roll.clientHeight,c.rollSpeed,c.rollSize,c.rollStroke,
-      c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollTitles,c.rollMedals,c.rollGifts]);
+      c.rollDensity,c.rollNames,c.rollColor,c.rollFaces,c.rollTitles,c.rollMedals,c.rollGifts,
+      c.rollPlates,c.rollBg,c.rollBgAlpha,c.rollRadius,c.rollBorder,c.rollBorderColor,c.widgetFX?.rolling?.dropShadow]);
     if(this.rk!==rk||!roll)this.clearRoll();
     this.rk=rk;this.c={...c,cardUnit:g.u,stageUnit:g.u};this.g=g;
     if(roll){
@@ -331,6 +337,34 @@ export class LiveEffects {
     if(sample)el.dataset.sample='';
     if(row.id)el.dataset.id=row.id;
     flyBody(el,row,c);
+    const rp=c.rollPlates;
+    const rollDrop=c.widgetFX?.rolling?.dropShadow;
+    if(rollDrop)el.style.setProperty('--fly-box-shadow',projectionCSS(rollDrop,g.u));
+    if(rp?.mode==='simple'){
+      el.classList.add('fly-has-bg');
+      const bg=c.rollBg||(c.skin==='night'?'#0c1b36':'#10264a');
+      el.style.background=stageColor(bg,c.rollBgAlpha??72);
+      el.style.borderRadius=((c.rollRadius??99)*g.u)+'px';
+      if((c.rollBorder||0)>0)el.style.border=`${c.rollBorder*g.u}px solid ${c.rollBorderColor||'#ffffff'}`;
+    }else if(rp?.mode==='image'&&rp.items?.length){
+      this.rollPos=(this.rollPos||0);
+      this.rollSeed??=Math.floor(Math.random()*0x7fffffff);
+      const item=plateAt(rp,this.rollPos++,this.rollSeed);
+      if(item){
+        el.classList.add('fly-has-plate');
+        const shift=(item.shift||0)*0.015;
+        const padL=0.4+Math.max(0,item.left||0)*0.018,padR=0.4+Math.max(0,item.right||0)*0.018;
+        el.style.padding=`${Math.max(0.08,0.24+shift).toFixed(3)}em ${padR.toFixed(3)}em ${Math.max(0.08,0.24-shift).toFixed(3)}em ${padL.toFixed(3)}em`;
+        const clip=document.createElement('span');
+        clip.className='fly-plate-clip';
+        const bgImg=document.createElement('img');
+        bgImg.className='fly-plate-bg plate-paper';bgImg.alt='';bgImg.draggable=false;
+        bgImg.style.cssText=plateGeometry(item);
+        bgImg.src=plateSource(item.file,c.skin==='night');
+        clip.append(bgImg);
+        el.prepend(clip);
+      }
+    }
     track.append(el);
     const width=el.offsetWidth,span=this.trackSpan||(this.trackSpan=track.clientWidth),velocity=c.rollSpeed*g.u;
     const now=performance.now(),lead=1000*span*ahead/velocity;
@@ -351,11 +385,13 @@ export class CardFeed {
   mount(node,c,g){
     this.node=node;if(!node)return;
     this.list=document.createElement('div');this.list.className='event-cards';node.append(this.list);
-    const scale=Math.min(node.clientWidth/540,node.clientHeight/98);
-    this.c={...c,cardUnit:scale||g.u,stageUnit:g.u};
+    const cardH=c.cardHeight||98;
+    const scale=g.u||Math.min(node.clientWidth/540,node.clientHeight/cardH)||1;
+    this.c={...c,cardUnit:scale,stageUnit:g.u};
+    this.list.style.setProperty('--card-h',cardH+'em');
     Object.assign(this.list.style,{fontSize:scale+'px',gap:c.cardGap+'em',
       justifyContent:c.cardAnchor[0]==='b'?'flex-end':'flex-start',alignItems:c.cardAnchor[1]==='r'?'flex-end':'flex-start'});
-    this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(98+c.cardGap)),1,c.cardLimit);
+    this.limit=clamp(Math.floor((node.clientHeight/scale+c.cardGap)/(cardH+c.cardGap)),1,c.cardLimit);
     this.key='';
   }
   receive(rows,seed=false){

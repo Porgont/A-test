@@ -30,12 +30,12 @@ const portraitBoxes={gallery:[109,379,367,144,18],chat:[29,112,422,919,17],
 const portraitOrder=['rolling','lyrics','music','gallery','chat','title','nameTag','clock','liveBadge','game'];
 const layouts={
   game:{
-    cards:true,lyrics:true,
+    cards:true,lyrics:true,rolling:true,
     cardOptions:cardOptions(false),
     cardStyles:projectedCards({radius:15}),cardLimit:3,cardAnchor:'tl',
     lyricsStyle:{bgColor:'#292929',bgOpacity:69,radius:15,color:'#ffffff',activeColor:'#ffffff',fontSize:35,align:'left',shadow:12},
-    layerOrder:['lyrics','gallery','music','chat','cards','title','nameTag','clock','liveBadge','game'],
-    widgets:boxes({cards:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
+    layerOrder:['rolling','lyrics','gallery','music','chat','cards','title','nameTag','clock','liveBadge','game'],
+    widgets:boxes({rolling:[20,87,1440,265,23],cards:[877,936,583,144,19],lyrics:[1478,773,422,287,22],music:[20,916,835,144,20],gallery:[1478,512,422,246,21],chat:[1478,20,422,472,19]}),
     widgetFX:frosted(21,'cards','lyrics','music','gallery','chat'),
     widgetStyles:{music:{radius:15},gallery:{radius:15},chat:{radius:15,fontSize:23,lineHeight:1.2,rowGap:0,textShadow:0}}
   },

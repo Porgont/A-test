@@ -7,7 +7,7 @@ import {
 } from '../public/core.mjs';
 import {stageColor} from '../public/core.mjs';
 import {authorBadges} from '../public/stream.mjs';
-import {connectPane,designPane,mediaPane,tabs} from '../public/ui.mjs';
+import {connectPane,designPane,layersDockPane,mediaPane,shell,tabs} from '../public/ui.mjs';
 import {layerInspector} from '../public/layers.mjs';
 import {Stage} from '../public/stage.mjs';
 import {copyAt} from '../public/precision.mjs';
@@ -27,9 +27,9 @@ test('the layout tab shows only three scene templates, even for layouts saved in
 });
 
 test('global settings lead the layer panel and media keeps only artwork, images and backgrounds',()=>{
-  const c=normalize({}),panel=designPane(c,'parts');
-  assert.equal(panel.match(/data-act="globalLook"/g).length,1);
-  assert.match(panel,/<div class="panel-body">\s*<button [^>]*data-act="globalLook"/);
+  const c=normalize({}),dockShell=shell({draft:true}),panel=layersDockPane(c);
+  assert.equal(dockShell.match(/data-act="globalLook"/g).length,1);
+  assert.match(panel,/data-act="dockTab"/);
   assert.doesNotMatch(tabs.media[1],/图集/);
   for(const sub of ['images','background']){
     const media=mediaPane(c,sub);
@@ -43,7 +43,7 @@ test('global settings lead the layer panel and media keeps only artwork, images 
 
 test('only the layer manager owns adding, removing and showing scene components',()=>{
   const c=normalize({chat:true,rolling:true,cards:true,showGame:false,layerState:{rolling:{hidden:true},cards:{hidden:true}}});
-  const manager=designPane(c,'parts');
+  const manager=layersDockPane(c);
   for(const id of ['chat','rolling','cards']){
     assert.ok(manager.includes('data-act="hideWidget" data-item="'+id+'"'));
     assert.ok(manager.includes('data-act="toggleWidget" data-item="'+id+'"'));
@@ -77,7 +77,7 @@ test('list headers, flying badges and interactive card metadata are edited per i
     for(const key of keys)assert.ok(html.includes('"'+key+'"'),key);
     const extra=copyComponent(c,kind);c=applySettings(c,extra.patch);
     const update=kind==='chat'?{chatHeading:'A&B',chatSubtitle:'',chatStar:false,showFaces:false}:
-      kind==='rolling'?{rollTitles:true,rollFaces:true}:{cardStyles:{...c.cardStyles,message:{...c.cardStyles.message,showMedals:false,picture:'icon'}}};
+      kind==='rolling'?{rollTitles:false,rollFaces:false}:{cardStyles:{...c.cardStyles,message:{...c.cardStyles.message,showMedals:false,picture:'icon'}}};
     c=applySettings(c,instancePatch(c,extra.id,update));
     const view=instanceConfig(c,extra.id);
     for(const [key,value] of Object.entries(update)){
@@ -90,7 +90,7 @@ test('list headers, flying badges and interactive card metadata are edited per i
   const labels=authorBadges(c,profile,c.cardStyles.message);
   assert.match(labels,/房管/);assert.match(labels,/舰长/);assert.match(labels,/A&amp;B/);assert.match(labels,/&lt;test&gt;/);
   assert.equal(c.cardStyles.message.picture,'auto');
-  assert.equal(c.rollTitles,false);
+  assert.equal(c.rollTitles,true);
   const old=normalize({showUser:false,rollFaces:true,rollMedals:true,rollNames:true,cardStyle:{picture:'auto'}});
   assert.equal(old.rollFaces,false);assert.equal(old.cardStyles.message.picture,'icon');assert.equal(old.cardStyles.message.showName,false);
 });

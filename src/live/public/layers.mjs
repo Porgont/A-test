@@ -13,9 +13,9 @@ export function layerName(c,id){
 export function layerInfo(c,id){
   const v=c.layers[id];
   if(isInstance(c,id))return '独立图层';
-  if(id==='game')return (c.widgets.game?'自由摆放':'自动布局')+' · 等比缩放';
-  if(id==='lyrics')return (c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'无底')+(c.widgets.lyrics?' · 自由摆放':'');
-  if(!v)return c.widgets[id]?'自由摆放':'自动布局';
+  if(id==='game')return '等比缩放';
+  if(id==='lyrics')return c.lyricsStyle?.bgOpacity?'颜色底 '+c.lyricsStyle.bgOpacity+'%':'';
+  if(!v)return '';
   if(v.kind==='spectrum')return {bars:'柱状',wave:'波形',ring:'环形'}[v.shape]+' · '+v.bars+' 个频段';
   if(v.kind==='songtitle')return '跟随音乐同步';
   if(v.kind==='vinyl')return v.always?'始终旋转':'跟随播放';
@@ -118,17 +118,15 @@ function libraryItems(c,active){
 function groupPanel(c){
   return `<div class="group-panel">
     <div class="group-heading">
-      <button class="btn linklike" type="button" data-act="multiLayer" aria-pressed="false">${icon('group',16)}多选</button>
-      <button class="btn linklike" type="button" data-act="groupShelf">${icon('layers',16)}组合预设 · ${c.groupPresets.length}</button>
+      <button class="btn linklike" type="button" data-act="newFolder" title="新建图层文件夹">${icon('plus',15)}新建文件夹</button>
+      <button class="btn linklike" type="button" data-act="multiLayer" aria-pressed="false" title="多选图层以对齐、编组或自由变换">${icon('group',15)}多选</button>
+      <button class="btn linklike" type="button" data-act="groupShelf" title="组合预设">${icon('layers',15)}预设 · ${c.groupPresets.length}</button>
+      <button class="btn linklike" type="button" data-act="smartArrange" title="移动未锁定的浮动组件，尽量避免重叠">${icon('scan',15)}智能排列</button>
     </div>
-    ${c.groups.map(g=>`<div class="group-tag">
-      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}">${icon('group',15)}<span translate="no">${esc(g.name)}</span><small>${g.items.length} 层</small></button>
-      <button class="btn tool" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名组" aria-label="重命名组">${icon('pen',15)}</button>
-      <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
-    </div>`).join('')}
     <div class="batch-fields" hidden>
       <button type="button" class="btn secondary full" data-act="pasteStyle">${icon('paste',16)}粘贴样式</button>
       <div class="group-heading"><b id="batchCount"></b>
+        <button class="btn linklike" type="button" data-act="freeTransform">自由变换</button>
         <button class="btn linklike" type="button" data-act="makeGroup">编组</button>
         <button class="btn linklike" type="button" data-act="saveGroup">存为预设</button>
         <button class="btn linklike" type="button" data-act="multiDone">完成</button>
@@ -138,41 +136,63 @@ function groupPanel(c){
     </div></div>`;
 }
 
-export function layerRows(c){
+export function layerRows(c,dockTab='layers'){
   const active=layerStack(c);
-  const list=active.map(id=>{
+  const renderRow=(id,inFolder=false,stackIdx=active.indexOf(id))=>{
     const name=esc(layerName(c,id)),v=c.layers[id],hidden=isHidden(c,id),locked=isLocked(c,id);
     const preview=(v?.kind==='image'||v?.kind==='gif')?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:
       v?.kind==='video'?`<video muted playsinline preload="metadata" src="${mediaURL('/media/'+v.file)}#t=0.1"></video>`:
       icon(widgetInfo(c,id).icon,19);
     const group=c.groups.find(g=>g.items.includes(id));
-    const hint=[group?.name,hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
+    const hint=[inFolder?'':group?.name,hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
     const action=(act,ic,txt,attrs='')=>`<button type="button" class="btn tool" data-act="${act}" data-item="${id}" title="${txt}" aria-label="${attrs==='disabled'&&act==='copyWidget'?txt:txt+name}" ${attrs}>${icon(ic,16)}</button>`;
-    return `<div class="part-card in-use" data-card="${id}" role="listitem" data-locked="${locked}" data-hidden="${hidden}">
+    return `<div class="part-card in-use${inFolder?' in-folder':''}" data-card="${id}" data-stack="${stackIdx}"${inFolder&&group?' data-parent-folder="'+esc(group.id)+'"':''} role="listitem" data-locked="${locked}" data-hidden="${hidden}">
       <button type="button" class="mark-part" data-act="markLayer" data-item="${id}" aria-label="多选${name}" aria-pressed="false">${icon('check',14)}</button>
       <button type="button" class="choose-part" data-act="pickWidget" data-item="${id}" aria-label="选择${name}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="${locked?'已锁定位置和顺序':name+' · 长按拖动调整顺序'}">
         <span class="sort-grip">${grip}</span><span class="layer-icon">${preview}</span>
-        <span class="part-caption"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${name}</b><small ${v?.kind==='text'?'translate="no"':''}>${esc(hint)}</small></span>
+        <span class="part-caption"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${name}</b>${hint?`<small ${v?.kind==='text'?'translate="no"':''}>${esc(hint)}</small>`:''}</span>
       </button>
       ${action('hideWidget',hidden?'eyeOff':'eye',hidden?'显示':'隐藏','aria-pressed="'+hidden+'"')}
       ${action('lockWidget',locked?'lock':'unlock',locked?'解锁':'锁定','aria-pressed="'+locked+'"')}
       ${id==='game'?action('copyWidget','copy','每个布局只能放一个透明画布。','disabled'):action('copyWidget','copy','复制')}
       ${action('toggleWidget','trash','移除',locked?'disabled':'')}
     </div>`;
-  }).join('');
-  return `<button type="button" class="btn secondary full global-look" data-act="globalLook">${icon('adjust',18)}全局设置</button>
-    <p class="note">勾选多个图层，统一修改颜色、圆角、模糊和投影。</p>
-    <div class="parts-heading layer-head"><b>当前图层 <small>${active.length}</small></b>
-    <button class="btn linklike" type="button" data-act="smartArrange" title="移动未锁定的浮动组件，尽量避免重叠">${icon('scan',16)}智能排列</button>
-    <button class="btn linklike" type="button" data-act="showLibrary">${icon('plus',16)}组件库</button></div>
-    <p class="note part-tip">长按调整顺序，多选后可编组。锁定位置后仍可改外观。</p>
-    ${groupPanel(c)}
-    <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请从组件库添加一个组件。</p>'}</div>
-    <div id="partFields" hidden></div>
-    <div class="parts-heading layer-prefs"><label class="layer-check" title="移动时按住 Shift 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
-      <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
-    <div class="component-library" id="layerLibrary">
-      <div class="parts-heading"><b>组件库</b><small>点组件添加，点星标收藏</small></div>
+  };
+  const renderFolder=g=>{
+    const members=active.filter(id=>g.items.includes(id));
+    const idxs=members.map(id=>active.indexOf(id));
+    const start=idxs.length?Math.min(...idxs):-1,end=idxs.length?Math.max(...idxs):-1;
+    const folded=collapsedFolders.has(g.id);
+    return `<div class="folder-card${folded?' is-folded':''}" data-folder="${g.id}" data-members="${esc(members.join(','))}" data-stack="${start}" data-stack-end="${end}" role="listitem">
+      <button class="btn tool folder-fold" type="button" data-act="toggleFolder" data-item="${g.id}" aria-expanded="${!folded}" title="${folded?'展开文件夹':'收起文件夹'}" aria-label="${folded?'展开文件夹':'收起文件夹'}">${icon(folded?'right':'v',14)}</button>
+      <div class="folder-title" title="长按拖动整个文件夹">${icon('group',16)}<b translate="no">${esc(g.name)}</b><small>${members.length} 层</small></div>
+      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}" title="选中文件夹内全部图层" ${members.length?'':'disabled'}>全选</button>
+      <button class="btn linklike" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名文件夹" aria-label="重命名文件夹">${icon('pen',15)}重命名</button>
+      <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
+    </div>${folded?'':members.map(id=>renderRow(id,true,active.indexOf(id))).join('')}`;
+  };
+  const shownFolders=new Set();
+  const blocks=[];
+  for(const g of c.groups)if(!active.some(id=>g.items.includes(id))){shownFolders.add(g.id);blocks.push(renderFolder(g))}
+  for(const id of active){
+    const g=c.groups.find(group=>group.items.includes(id));
+    if(g){
+      if(!shownFolders.has(g.id)){shownFolders.add(g.id);blocks.push(renderFolder(g))}
+    }else blocks.push(renderRow(id,false));
+  }
+  const list=blocks.join('');
+  const onLayers=dockTab!=='library';
+  return `<div class="segments inner-tabs dock-tabs" role="tablist" aria-label="组件管理视图">
+      <button type="button" data-act="dockTab" data-tab="layers" aria-pressed="${onLayers}">当前图层 <small>${active.length}</small></button>
+      <button type="button" data-act="dockTab" data-tab="library" aria-pressed="${!onLayers}">组件库</button>
+    </div>
+    <div class="dock-pane" data-dock-pane="layers"${onLayers?'':' hidden'}>
+      ${groupPanel(c)}
+      <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请切换到「组件库」添加一个组件。</p>'}</div>
+      <div class="parts-heading layer-prefs"><label class="layer-check" title="移动时按住 Shift 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
+        <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
+    </div>
+    <div class="component-library" id="layerLibrary"${onLayers?' hidden':''}>
       <label class="library-search">${icon('search',17)}<input type="search" id="searchLayers" maxlength="48" value="${esc(query)}" placeholder="搜索组件，如 音乐、GIF" aria-label="搜索组件"></label>
       <div class="library-items">${libraryItems(c,active)}</div>
       <p class="note no-matches" hidden>没有匹配的组件，请试试其他关键词。</p>
@@ -269,8 +289,23 @@ function identities(c,keys,titled=true){
   const labels=['显示昵称','显示 B 站头像','显示房管、大航海等头衔','显示粉丝牌和等级'];
   return (titled?'<div class="parts-heading"><b>观众信息</b></div>':'')+keys.map((k,i)=>toggle(k,labels[i],c)).join('');
 }
-function fold(title,body,open=false){
-  return `<details class="inspector-group"${open?' open':''}><summary>${icon('v',15)}<b>${title}</b></summary><div class="inspector-group-body">${body}</div></details>`;
+const openFolds=new Map();
+const collapsedFolders=new Set();
+export function toggleFolder(id){
+  if(collapsedFolders.has(id))collapsedFolders.delete(id);
+  else collapsedFolders.add(id);
+}
+if(globalThis.document)document.addEventListener('toggle',e=>{
+  const d=e.target;
+  if(d?.matches?.('details.inspector-group')){
+    const key=d.dataset.fold||d.querySelector('summary b')?.textContent;
+    if(key)openFolds.set(key,d.open);
+  }
+},true);
+function fold(title,body,open=false,scope=''){
+  const key=scope?scope+':'+title:title;
+  const isOpen=openFolds.has(key)?openFolds.get(key):open;
+  return `<details class="inspector-group" data-fold="${esc(key)}"${isOpen?' open':''}><summary>${icon('v',15)}<b>${title}</b></summary><div class="inspector-group-body">${body}</div></details>`;
 }
 function chatSection(c){
   const viewers=identities(c,['showUser','showFaces','showTitles','showMedals'],false)+
@@ -289,16 +324,20 @@ function chatSection(c){
     (c.chatRowStyle==='bubble'?`<div class="chat-bubble-fields">
       <div class="parts-heading"><span>气泡底色</span><div class="extra-buttons"><input type="color" data-setting="chatRowBg" aria-label="气泡底色" value="${c.chatRowBg||(c.skin==='night'?'#1a2f56':'#ffffff')}"><button type="button" class="btn linklike" data-act="resetChatRowBg" ${c.chatRowBg?'':'disabled'}>默认</button></div></div>
       ${range('chatRowAlpha','气泡不透明度',c,0,100,'%')}
-      ${range('chatRowRadius','气泡圆角',c,0,32,' px')}
-      ${range('chatRowGap','气泡间距',c,0,28,' px')}
+      ${range('chatRowRadius','气泡圆角',c,0,120,' px')}
+      ${range('chatRowGap','气泡间距',c,0,48,' px')}
+      ${range('chatRowPadY','上下内边距',c,0,28,' px')}
+      ${range('chatRowPadX','左右内边距',c,0,40,' px')}
+      ${range('chatRowBlur','气泡高斯模糊',c,0,40,' px')}
       <div class="ws-pair"><label class="layer-check"><input type="checkbox" data-setting="chatRowBorder" ${c.chatRowBorder?'checked':''}>气泡描边</label><label class="layer-check"><input type="checkbox" data-setting="chatRowShadow" ${c.chatRowShadow?'checked':''}>气泡阴影</label></div>
+      ${c.chatRowBorder?range('chatRowBorderW','描边宽度',c,1,12,' px')+`<div class="parts-heading"><span>描边颜色</span><div class="extra-buttons"><input type="color" data-setting="chatRowBorderColor" aria-label="气泡描边颜色" value="${c.chatRowBorderColor||(c.skin==='night'?'#8cb9ff':'#ffffff')}"><button type="button" class="btn linklike" data-act="resetChatRowBorder" ${c.chatRowBorderColor?'':'disabled'}>默认</button></div></div>`:''}
     </div>`:'');
   const rules=(c.showMedals?range('chatMinMedal','粉丝牌最低等级',c,0,999,' 级'):'')+
     toggle('showGift','列表显示礼物、上舰和关注',c)+
     select('chatOrder','消息排序',[['bottom','最新在底部'],['top','最新在顶部']],c.chatOrder)+
     range('maxLines','最多显示',c,1,16,' 条')+
     select('expire','自动淡出',[[0,'保持显示'],[15,'15 秒'],[30,'30 秒'],[60,'1 分钟'],[180,'3 分钟']],c.expire);
-  return fold('观众信息',viewers,true)+fold('气泡与头像外观',look,false)+fold('排序与过滤',rules,false);
+  return fold('观众信息',viewers,true,'chat')+fold('气泡与头像外观',look,false,'chat')+fold('排序与过滤',rules,false,'chat');
 }
 function rollSection(c,id){
   const manual=!!c.widgets[id];
@@ -338,6 +377,7 @@ function cardSection(c,kind,rank,id){
     range('cardVolume','提示音音量',c,0,100,'%')+
     select('cardAnchor','堆叠位置',[['tl','左上方'],['tr','右上方'],['bl','左下方'],['br','右下方']],c.cardAnchor)+
     range('cardLimit','最多同时显示',c,1,16,' 张')+
+    range('cardHeight','单张卡片高度',c,56,360,' px')+
     range('cardGap','卡片间距',c,0,36,' px');
   const filtersAndText=row(number('cardMinPrice','SC 最低金额 (¥)',c,0,10000),number('cardMinGift','礼物最少数量',c,1,10000))+
     `<label class="ws-input"><span>礼物动词</span><input type="text" maxlength="16" data-setting="giftVerb" value="${esc(c.giftVerb||'')}" placeholder="送出"></label>`+
@@ -345,7 +385,7 @@ function cardSection(c,kind,rank,id){
     `<label class="ws-input"><span>关注提示语</span><input type="text" maxlength="32" data-setting="followText" value="${esc(c.followText||'')}" placeholder="关注了直播间"></label>`+
     '<p class="note">卡片过多时优先保留醒目留言。下方可调整所选消息类型的排版、图标和显示信息。</p>'+
     tip('实时连接或开放平台收到互动事件时才会显示礼物、上舰等互动。网页转发和独立浏览器仅提供弹幕。提示音默认关闭，开启后请在直播软件里检查网页音量。');
-  return fold('消息类型与规则',main,true)+fold('堆叠与提示音',stackAndSound,false)+fold('门槛与文案',filtersAndText,false);
+  return fold('消息类型与规则',main,true,'cards')+fold('堆叠与提示音',stackAndSound,false,'cards')+fold('门槛与文案',filtersAndText,false,'cards');
 }
 // Both locations edit the same scene settings. Only one inspector is mounted at a time.
 export function canvasRatio(c){
@@ -415,7 +455,7 @@ function detail(v,id,now,c,owner,type,rank){
     return check('chatHeader','显示顶部标题栏')+(c.chatHeader?
       fold('标题栏设置',`<div class="chat-header-fields">${field('chatHeading','主标题',40)}${field('chatSubtitle','副标题',20)}
         <div class="ws-pair">${check('chatBubble','左侧气泡图标')}${check('chatStar','右侧星星装饰')}</div>
-        ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`,false):'')+
+        ${!c.decor&&c.chatStar?'<p class="note">场景已关闭装饰，右侧星星会跟随隐藏。</p>':''}</div>`,false,'chat'):'')+
       chatSection(c);
   }
   if(!v)return '';
@@ -436,16 +476,17 @@ function detail(v,id,now,c,owner,type,rank){
   return main;
 }
 
-function editorEntry(c,id){
-  const customized=hasEffects(c,id);
+function editorEntry(c,id,canTransform=true){
+  const customized=hasEffects(c,id),hasCSS=!!c.widgetCSS?.[id];
   return `<button type="button" class="btn primary full projection-open" data-act="layerEffects" data-item="${id}">
-    ${icon('palette',22)}<span>文字与图层效果</span>${customized?'<small>已设置</small>':''}${icon('right',17)}
+    ${icon('palette',21)}<span>文字与图层效果</span>${customized?'<small>已设置</small>':''}${icon('right',17)}
     </button>
-    <div class="style-transfer">
+    <div class="part-quick-bar">
+      <button type="button" class="btn secondary" data-act="freeTransform" title="自由变换 (T)" ${canTransform?'':'disabled'}>${icon('xform',15)}<span>变换</span></button>
       <button type="button" class="btn secondary" data-act="copyStyle" title="复制样式 (Ctrl + Alt + C)">${icon('copy',15)}<span>复制样式</span></button>
       <button type="button" class="btn secondary" data-act="pasteStyle" title="粘贴样式 (Ctrl + Alt + V)">${icon('paste',15)}<span>粘贴样式</span></button>
-    </div>
-    <button type="button" class="btn secondary full css-entry" data-act="widgetCSS" data-item="${id}">${icon('pen',15)}<span>CSS 模式</span>${c.widgetCSS?.[id]?'<small>已设置</small>':''}</button>`;
+      <button type="button" class="btn secondary${hasCSS?' is-set':''}" data-act="widgetCSS" data-item="${id}" title="自定义 CSS 模式">${icon('pen',15)}<span>CSS</span></button>
+    </div>`;
 }
 const alignItems=[['left','靠左'],['center','水平居中'],['right','靠右'],['top','靠上'],['middle','垂直居中'],['bottom','靠下']];
 function alignment(c,id){
@@ -460,58 +501,102 @@ export function layerInspector(c,id,now,type='message',rank=3){
   const kind=layerKind(c,id),copy=isInstance(c,id),view=instanceConfig(c,id);
   const locked=isLocked(c,id),hidden=isHidden(c,id);
   const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,id,type,rank);
+  const typo=typeInspector(c,id,kind,type);
+  const toc=[['sec:fx','外观效果']];
+  const folds=[...content.matchAll(/<details class="inspector-group" data-fold="([^"]+)"[^>]*><summary>[\s\S]*?<b>([^<]+)<\/b>/g)];
+  if(folds.length)for(const [,key,title] of folds)toc.push(['fold:'+key,title]);
+  else if(content.trim())toc.push(['sec:detail','参数设置']);
+  if(typo.trim())toc.push(['sec:typo','文字排版']);
+  toc.push(['sec:coords','位置与层级']);
+  const tocBar=`<div class="part-toc" role="navigation" aria-label="组件目录">${toc.map(([target,name])=>`<button type="button" data-act="jumpPartSec" data-item="${esc(target)}">${name}</button>`).join('')}</div>`;
   return `<div class="parts-heading"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${esc(layerName(c,id))}</b>
     <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}重命名</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
+    ${tocBar}
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
-    ${hidden||locked?'':`<button type="button" class="btn secondary full free-transform" data-act="freeTransform" title="自由变换 (T)">${icon('xform',16)}自由变换<kbd>T</kbd></button>`}
-    ${editorEntry(c,id)}
-    ${content}
+    <div class="part-sec" data-toc-sec="fx">
+      ${editorEntry(c,id,!hidden&&!locked)}
+    </div>
+    ${content.trim()?`<div class="part-sec" data-toc-sec="detail">${content}</div>`:''}
     ${['chat','rolling','cards'].includes(kind)?btn('outputs','layers','分离输出','linklike','单独预览或复制链接','data-tab="'+kind+'"'):''}
-    ${typeInspector(c,id,kind,type)}
-    <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
-      `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>
-    <div class="part-ops">${[['lowerWidget','置底'],['downWidget','下移'],['upWidget','上移'],['raiseWidget','置顶'],['resetWidget','复位']].map(([name,label])=>`<button type="button" data-act="${name}" ${locked?'disabled':''}>${label}</button>`).join('')}</div>`;
+    ${typo.trim()?`<div class="part-sec" data-toc-sec="typo">${typo}</div>`:''}
+    <div class="part-sec" data-toc-sec="coords">
+      <div class="part-coords">${Object.entries({x:'X',y:'Y',w:'宽',h:'高'}).map(([k,l])=>
+        `<label>${l} <small>px</small><input type="number" aria-label="组件${l}" data-dim="${k}" min="${k==='w'||k==='h'?1:0}" step="1" ${locked||hidden?'disabled':''}></label>`).join('')}</div>
+      <div class="part-ops">${[['lowerWidget','置底'],['downWidget','下移'],['upWidget','上移'],['raiseWidget','置顶'],['resetWidget','复位']].map(([name,label])=>`<button type="button" data-act="${name}" ${locked?'disabled':''}>${label}</button>`).join('')}</div>
+    </div>`;
 }
 
 // Delay the drag so an ordinary tap still opens the inspector, and short swipes scroll.
 // The real list remains in place until release. Only the floating row and neighbours animate.
-export function installLayerSorting(reorder){
-  let hold,drag,animation,suppress;
-  const rows=()=>Array.from(document.querySelectorAll('.layer-list [data-card]'));
-  const controls=()=>document.getElementById('controls');
+export function installLayerSorting(reorder,onDropFolder=null){
+  let hold=null,drag=null,suppress=0,animation=0,hoverFolder=null;
+  const folders=()=>Array.from(document.querySelectorAll('.layer-list [data-folder]'));
+  const scrollerOf=()=>document.getElementById('layersDock')||document.getElementById('controls');
+  function buildUnits(list,isFolder){
+    const listTop=list.getBoundingClientRect().top,out=[];
+    const kids=Array.from(list.children);
+    for(let i=0;i<kids.length;i++){
+      const el=kids[i];
+      if(el.matches('.folder-card')){
+        const start=Number(el.dataset.stack),end=Number(el.dataset.stackEnd);
+        if(start<0)continue;
+        if(isFolder){
+          const nodes=[el];
+          while(kids[i+1]?.matches('.part-card.in-folder'))nodes.push(kids[++i]);
+          const r0=nodes[0].getBoundingClientRect(),r1=nodes[nodes.length-1].getBoundingClientRect();
+          out.push({nodes,folderId:el.dataset.folder,start,end,top:r0.top-listTop,height:r1.bottom-r0.top,mid:(r0.top+r1.bottom)/2-listTop});
+        }else if(el.classList.contains('is-folded')){
+          const r=el.getBoundingClientRect();
+          out.push({nodes:[el],folderId:el.dataset.folder,start,end,top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop});
+        }
+      }else if(el.matches('.part-card')){
+        if(isFolder&&el.classList.contains('in-folder'))continue;
+        const idx=Number(el.dataset.stack),r=el.getBoundingClientRect();
+        out.push({nodes:[el],cardId:el.dataset.card,start:idx,end:idx,top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop});
+      }
+    }
+    return out;
+  }
   function paint(){
     if(!drag)return;
-    const d=drag,offset=d.startTop-d.list.getBoundingClientRect().top;
+    const d=drag,listTop=d.list.getBoundingClientRect().top;
     const top=d.y-d.grab;
     d.ghost.style.top=top+'px';
-    d.to=Math.max(0,Math.min(d.rows.length-1,Math.round((top-d.origin+offset)/d.step)));
-    if(d.movingIndices.length>1){
-      const movingSet=new Set(d.movingIndices);
-      let insertAt=d.restCount;
-      if(d.to>d.from){
-        for(let i=d.to;i>=0;i--)if(!movingSet.has(i)){insertAt=d.restOrder.indexOf(i)+1;break}else insertAt=0;
-      }else{
-        for(let i=d.to;i<d.rows.length;i++)if(!movingSet.has(i)){insertAt=d.restOrder.indexOf(i);break}else insertAt=d.restCount;
-      }
-      const next=d.restOrder.slice();next.splice(insertAt,0,...d.movingIndices);
-      d.rows.forEach((node,i)=>{
-        const shift=next.indexOf(i)-i;
-        node.style.transform=shift?'translateY('+(shift*d.step)+'px)':'';
-      });
-    }else{
-      d.rows.forEach((node,i)=>{
-        const shift=i===d.from?d.to-i:i>d.from&&i<=d.to?-1:i<d.from&&i>=d.to?1:0;
-        node.style.transform=shift?'translateY('+(shift*d.step)+'px)':'';
-      });
+    const nextHover=onDropFolder?folders().find(f=>{
+      if(d.folderId&&f.dataset.folder===d.folderId)return false;
+      if(!d.folderId&&d.movingUnits.length===1&&d.currentFolder&&f.dataset.folder===d.currentFolder)return false;
+      const r=f.getBoundingClientRect();
+      return d.y>=r.top&&d.y<=r.bottom;
+    })||null:null;
+    if(hoverFolder!==nextHover){
+      hoverFolder?.classList.remove('drop-target');
+      hoverFolder=nextHover;
+      hoverFolder?.classList.add('drop-target');
+    }
+    if(hoverFolder){
+      for(const u of d.units)for(const node of u.nodes)node.style.transform='';
+      return;
+    }
+    const ghostMid=top+d.rowH/2-listTop;
+    let insertAt=0;
+    for(const u of d.restUnits)if(ghostMid>u.mid)insertAt++;
+    d.insertAt=insertAt;
+    const next=d.restUnits.slice();
+    next.splice(insertAt,0,...d.movingUnits);
+    let cursor=d.firstTop;
+    for(const u of next){
+      const shift=cursor-u.top;
+      for(const node of u.nodes)node.style.transform=Math.abs(shift)>0.5?'translateY('+Math.round(shift)+'px)':'';
+      cursor+=u.height+d.gap;
     }
   }
   function autoScroll(){
     if(!drag)return;
     if(!drag.list.isConnected)return end(false);
-    const scroller=controls();
-    const nested=scroller.scrollHeight>scroller.clientHeight+1&&getComputedStyle(scroller).overflowY!=='visible';
+    const scroller=scrollerOf();
+    const nested=scroller&&scroller.scrollHeight>scroller.clientHeight+1&&getComputedStyle(scroller).overflowY!=='visible';
     const view=nested?scroller.getBoundingClientRect():{top:document.querySelector('.mast').offsetHeight,bottom:innerHeight};
     const dy=drag.y<view.top+42?-1:drag.y>view.bottom-42?1:0;
     if(dy){
@@ -523,32 +608,40 @@ export function installLayerSorting(reorder){
   function activate(){
     const d=hold;hold=null;
     if(!d?.row.isConnected)return;
-    const list=d.row.parentElement,items=rows();
-    if(items.length<2)return;
-    const before=d.row.getBoundingClientRect(),scroller=controls();
+    const list=d.row.parentElement,isFolder=!!d.folderId;
+    const before=d.row.getBoundingClientRect(),scroller=scrollerOf();
     list.classList.add('order-active');
     const jump=d.row.getBoundingClientRect().top-before.top;
-    if(jump)(scroller.scrollHeight>scroller.clientHeight+1?scroller:window).scrollBy({top:jump,behavior:'instant'});
+    if(jump&&scroller)(scroller.scrollHeight>scroller.clientHeight+1?scroller:window).scrollBy({top:jump,behavior:'instant'});
+    const units=buildUnits(list,isFolder);
+    const isMarked=!isFolder&&list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
+    const movingUnits=isFolder?units.filter(u=>u.folderId===d.folderId):
+      isMarked?units.filter(u=>u.cardId&&u.nodes[0].dataset.locked!=='true'&&u.nodes[0].querySelector('.mark-part')?.getAttribute('aria-pressed')==='true'):
+      units.filter(u=>u.cardId===d.row.dataset.card);
+    if(units.length<2||!movingUnits.length||movingUnits.length>=units.length){
+      list.classList.remove('order-active');return;
+    }
+    const movingSet=new Set(movingUnits);
+    const restUnits=units.filter(u=>!movingSet.has(u));
+    const origInsertAt=units.slice(0,units.indexOf(movingUnits[0])).filter(u=>!movingSet.has(u)).length;
+    const gap=units.length>1?Math.max(0,units[1].top-(units[0].top+units[0].height)):4;
     const rect=d.row.getBoundingClientRect();
-    const isMarked=list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
-    const movingRows=isMarked?items.filter(n=>n.dataset.locked!=='true'&&n.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true'):[d.row];
-    const movingIndices=movingRows.map(n=>items.indexOf(n));
-    const movingSet=new Set(movingIndices);
-    const restOrder=items.map((_,i)=>i).filter(i=>!movingSet.has(i));
     const ghost=d.row.cloneNode(true);
-    ghost.removeAttribute('data-card');ghost.classList.add('layer-ghost');ghost.setAttribute('aria-hidden','true');
-    if(movingRows.length>1){
+    ghost.removeAttribute('data-card');ghost.removeAttribute('data-folder');
+    ghost.classList.add('layer-ghost');ghost.setAttribute('aria-hidden','true');
+    const count=isFolder?d.memberIds.length:movingUnits.length;
+    if(count>1){
       const badge=document.createElement('span');
-      badge.className='ghost-count';badge.textContent='× '+movingRows.length;
+      badge.className='ghost-count';badge.textContent='× '+count;
       ghost.append(badge);
     }
     ghost.inert=true;
     Object.assign(ghost.style,{top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px'});
     document.body.append(ghost);
-    for(const n of movingRows)n.classList.add('sort-origin');
-    const from=items.indexOf(d.row),origin=items[0].getBoundingClientRect().top;
-    drag={...d,list,ghost,rows:items,movingRows,movingIndices,restOrder,restCount:restOrder.length,from,to:from,grab:d.y-rect.top,origin,startTop:list.getBoundingClientRect().top,
-      step:items[1].getBoundingClientRect().top-origin};
+    d.row.classList.add('sort-origin');
+    for(const u of movingUnits)for(const n of u.nodes)n.classList.add('sort-origin');
+    drag={...d,list,ghost,units,movingUnits,restUnits,origInsertAt,insertAt:origInsertAt,firstTop:units[0].top,gap,
+      grab:d.y-rect.top,rowH:rect.height,currentFolder:d.row.dataset.parentFolder||''};
     try{list.setPointerCapture(d.pointer)}catch{}
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       ghost.animate([{scale:'.98'},{scale:'1.025'},{scale:'1'}],{duration:195});
@@ -560,16 +653,43 @@ export function installLayerSorting(reorder){
     if(hold){clearTimeout(hold.timer);hold=null}
     if(!drag)return;
     const d=drag;drag=null;cancelAnimationFrame(animation);
+    const droppedFolder=hoverFolder?.dataset.folder||'';
+    hoverFolder?.classList.remove('drop-target');hoverFolder=null;
     d.ghost.remove();
-    for(const n of d.movingRows||[d.row])n.classList.remove('sort-origin');
+    d.row.classList.remove('sort-origin');
+    for(const u of d.units)for(const node of u.nodes){node.classList.remove('sort-origin');node.style.transform=''}
     d.list.classList.remove('order-active');
-    for(const node of d.rows)node.style.transform='';
     if(d.list.hasPointerCapture(d.pointer))d.list.releasePointerCapture(d.pointer);
     suppress=performance.now()+300;
-    if(save&&d.to!==d.from&&d.list.isConnected)reorder(d.row.dataset.card,d.to);
+    if(save&&droppedFolder&&droppedFolder!==d.folderId&&onDropFolder&&d.list.isConnected){
+      const ids=d.folderId?d.memberIds:d.movingUnits.map(u=>u.cardId).filter(Boolean);
+      if(ids.length)onDropFolder(droppedFolder,ids);
+      return;
+    }
+    if(save&&d.insertAt!==d.origInsertAt&&d.list.isConnected){
+      let targetStack=0;
+      if(d.insertAt===0)targetStack=0;
+      else if(d.insertAt>=d.restUnits.length)targetStack=d.restUnits[d.restUnits.length-1].end;
+      else targetStack=d.insertAt>d.origInsertAt?d.restUnits[d.insertAt-1].end:d.restUnits[d.insertAt].start;
+      if(d.folderId&&d.memberIds?.length)reorder(d.memberIds[0],targetStack,false,d.memberIds);
+      else reorder(d.row.dataset.card,targetStack);
+    }
   }
   document.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary||drag)return;
+    const folderHead=e.target.closest('.folder-card .folder-title');
+    if(folderHead){
+      const card=folderHead.closest('[data-folder]');
+      if(!card)return;
+      const memberIds=(card.dataset.members||'').split(',').filter(Boolean);
+      if(!memberIds.length){
+        card.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}],{duration:180});
+        return;
+      }
+      end(false);
+      hold={row:card,folderId:card.dataset.folder,memberIds,pointer:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',timer:setTimeout(activate,260)};
+      return;
+    }
     const row=e.target.closest('.layer-list .choose-part')?.closest('[data-card]');
     if(!row||row.dataset.locked==='true')return;
     end(false);
@@ -580,7 +700,7 @@ export function installLayerSorting(reorder){
     if(drag?.pointer===e.pointerId){drag.y=e.clientY;paint();if(e.cancelable)e.preventDefault()}
   });
   document.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
-  document.addEventListener('contextmenu',e=>{if(e.target.closest('.layer-list [data-card]'))e.preventDefault()});
+  document.addEventListener('contextmenu',e=>{if(e.target.closest('.layer-list [data-card],.layer-list [data-folder]'))e.preventDefault()});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
     if(hold?.pointer===e.pointerId||drag?.pointer===e.pointerId)end(type==='pointerup');
   });
@@ -594,8 +714,8 @@ export function installLayerSorting(reorder){
     const card=e.target.closest('.layer-list [data-card]');
     if(!card||!e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.closest('input,textarea,select,[contenteditable]')||!['ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();e.stopImmediatePropagation();
-    const items=rows(),to=items.indexOf(card)+(e.key==='ArrowUp'?-1:1);
-    if(to>=0&&to<items.length)reorder(card.dataset.card,to,true);
+    const cur=Number(card.dataset.stack),dir=e.key==='ArrowUp'?-1:1;
+    if(Number.isFinite(cur))reorder(card.dataset.card,cur+dir,true);
   },true);
   window.addEventListener('blur',()=>end(false));
   window.addEventListener('resize',()=>end(false));

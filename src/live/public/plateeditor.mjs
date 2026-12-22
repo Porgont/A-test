@@ -166,13 +166,30 @@ export async function cropPlate(view,kind,current,file,offset=0,total=1,preferre
   const title=total>1?' · '+(offset+1)+' / '+total:'';
   const url=file?URL.createObjectURL(file):plateSource(current.file,view.skin==='night');
   const image=new Image();
+  const cardH=view.cardHeight||98,cardW=Math.max(120,Math.round((view.widgets?.cards?.w||0.28125)*1920));
+  const cardRatio=clamp(cardW/cardH,.35,12);
+  const frameChoices=[
+    ['card',`跟随卡片 (${cardW}×${cardH})`],
+    ['default','标准横幅 (540×98)'],
+    ['3','宽卡 (3:1)'],
+    ['2','中卡 (2:1)'],
+    ['1.778','宽屏 (16:9)'],
+    ['1.333','卡片 (4:3)'],
+    ['1','方形 (1:1)'],
+    ['0.75','竖卡 (3:4)'],
+    ['image','原图比例']
+  ];
+  const initialChoice=current?.frame?(frameChoices.find(([k])=>Number.isFinite(+k)&&Math.abs(+k-current.frame)<.05)?.[0]||'card'):(Math.abs(cardRatio-plateRatio)>.08?'card':'default');
   box.classList.add('plate-editor');
   box.innerHTML=`<div class="dialog-title"><h2 id="cropTitle">${icon('scan',20)}<span>裁剪卡片背景</span>${title}</h2>
     <button class="btn tool" type="button" data-dismiss aria-label="关闭">${icon('close')}</button></div>
     <div class="dialog-body plate-form">
     <div class="plate-toolbar">
-      <label class="plate-sample" ${Object.keys(types).length===1?'hidden':''}><span>示例</span><div class="select-box"><select aria-label="示例类型">
+      <label class="plate-sample" ${Object.keys(types).length===1?'hidden':''}><span>示例</span><div class="select-box"><select data-sample-type aria-label="示例类型">
         ${Object.entries(types).map(([type,label])=>`<option value="${type}" ${type===first?'selected':''}>${label}</option>`).join('')}
+      </select>${icon('v',14)}</div></label>
+      <label class="plate-sample"><span>裁剪比例</span><div class="select-box"><select data-frame-ratio aria-label="裁剪比例">
+        ${frameChoices.map(([k,label])=>`<option value="${k}" ${k===initialChoice?'selected':''}>${label}</option>`).join('')}
       </select>${icon('v',14)}</div></label>
       <label class="layer-check"><input type="checkbox" data-guide checked>半透明文字参考</label>
       <button type="button" class="btn tool" data-sky aria-label="切换预览底色" title="切换预览底色">${icon('moon',17)}</button>
@@ -189,7 +206,7 @@ export async function cropPlate(view,kind,current,file,offset=0,total=1,preferre
       <button type="button" class="btn linklike" data-reset>${icon('undo',15)}重置</button>
     </div>
     ${plateSlide('zoom','图片缩放',-332,600,0)}
-    <div class="plate-insets"><b>内容位置</b><span>540 × 98</span></div>
+    <div class="plate-insets"><b>内容位置</b><span data-frame-dim>540 × 98</span></div>
     ${plateSlide('left','左边距',0,100,16)}${plateSlide('right','右边距',0,100,20)}${plateSlide('shift','上下偏移',-14,14,0)}
     <div class="crop-footer">
       ${total>1?'<button class="btn linklike" type="button" data-skip>跳过这张</button>':'<span></span>'}
@@ -197,15 +214,20 @@ export async function cropPlate(view,kind,current,file,offset=0,total=1,preferre
       <button type="button" class="btn primary" data-confirm disabled>${offset+1<total?'应用并继续':'应用裁剪'}</button></div>
     </div></div>`;
   const q=s=>box.querySelector(s),frame=q('.plate-window'),list=q('.event-cards');
-  let item,card,width,result=null;
+  let item,card,width,imgRatio=plateRatio,result=null;
+  const activeFrame=()=>item?.frame||plateRatio;
   const sizing=new ResizeObserver(()=>{if(item&&box.open&&frame.clientWidth!==width)showSample()});
   // All pointer coordinates are relative to the exact same frame used on air.
   function showSample(){
-    const type=q('select').value;
+    const type=q('[data-sample-type]').value;
     const row=trialEvent(type,3,view.language);
     if(type==='sc')row.text=view.language==='en'?'Great stream!':'今晚直播好开心！';
+    const curFrame=activeFrame(),fh=Math.round(540/curFrame);
+    frame.style.aspectRatio=String(curFrame);
+    if(q('[data-frame-dim]'))q('[data-frame-dim]').textContent='540 × '+fh;
     width=frame.clientWidth;
     card=createEventCard({...settings,cardUnit:width/540||1,cardPlates:null,cardStyles:{...settings.cardStyles,[type]:{...settings.cardStyles[type],plates:null}}},row);
+    card.style.setProperty('--card-h',fh+'em');
     list.replaceChildren(card);
     const secs=view.cardOptions?.[type]?.seconds||0;
     const digits=card.querySelector('.ev-seconds');
@@ -247,18 +269,25 @@ export async function cropPlate(view,kind,current,file,offset=0,total=1,preferre
     if(!image.naturalWidth||image.naturalWidth*image.naturalHeight>48000000){
       box.close();await done;throw Error('图片无法解码或超过 4800 万像素');
     }
-    const ratio=image.naturalWidth/image.naturalHeight;
-    const base=plateItem({file:current?.file||'',ratio});
-    item=current?{...current,ratio}:base;
+    const ratio=imgRatio=image.naturalWidth/image.naturalHeight;
+    const pickFrame=val=>val==='default'?plateRatio:val==='card'?cardRatio:val==='image'?clamp(ratio,.35,12):clamp(+val||plateRatio,.35,12);
+    const startFrame=current?.frame||pickFrame(q('[data-frame-ratio]').value);
+    const base=plateItem({file:current?.file||'',ratio,frame:startFrame});
+    item=current?plateItem({...current,ratio,frame:current.frame||startFrame}):base;
     showSample();sizing.observe(frame);
-    q('select').onchange=showSample;
+    q('[data-sample-type]').onchange=showSample;
+    q('[data-frame-ratio]').onchange=e=>{
+      const nextFrame=pickFrame(e.target.value);
+      item=plateItem({...item,frame:nextFrame,x:0,y:0,zoom:1});
+      showSample();
+    };
     q('[data-guide]').onchange=e=>frame.classList.toggle('guide',e.target.checked);
     q('[data-sky]').onclick=e=>{
       const dark=frame.classList.toggle('deep');
       e.currentTarget.innerHTML=icon(dark?'sun':'moon',17);
     };
     q('[data-contain]').onclick=()=>centered(1);
-    q('[data-cover]').onclick=()=>centered(Math.max(plateRatio/ratio,ratio/plateRatio));
+    q('[data-cover]').onclick=()=>{const f=activeFrame();centered(Math.max(f/ratio,ratio/f))};
     q('[data-reset]').onclick=()=>redraw(base);
     for(const input of box.querySelectorAll('[data-plate-control]'))input.oninput=()=>{
       const key=input.dataset.plateControl;
@@ -288,8 +317,8 @@ export async function cropPlate(view,kind,current,file,offset=0,total=1,preferre
     frame.onkeydown=e=>{
       const d={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!d)return;
-      e.preventDefault();const step=e.shiftKey?10:1;
-      redraw({...item,x:item.x+d[0]*step/540,y:item.y+d[1]*step/98});
+      e.preventDefault();const step=e.shiftKey?10:1,fh=540/activeFrame();
+      redraw({...item,x:item.x+d[0]*step/540,y:item.y+d[1]*step/fh});
     };
     q('[data-confirm]').disabled=false;
     q('[data-confirm]').onclick=()=>{result=item;box.close()};

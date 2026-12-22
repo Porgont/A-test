@@ -6,7 +6,8 @@ export const plateKinds={ice:'冰川信笺',bloom:'樱花邮票',mint:'薄荷汽
 export const plateDefaults={mode:'simple',order:'cycle',index:0,items:[]};
 const limited=(n,f,a,b)=>Number.isFinite(n)?Math.max(a,Math.min(b,n)):f;
 export function plateSize(item){
-  const r=item.ratio/plateRatio;
+  const target=item.frame||plateRatio;
+  const r=item.ratio/target;
   return {w:Math.min(1,r)*item.zoom,h:Math.min(1,1/r)*item.zoom};
 }
 export function plateItem(v){
@@ -14,6 +15,9 @@ export function plateItem(v){
   const item={file:v.file,ratio:built?plateRatio:limited(v.ratio,plateRatio,.005,200),
     zoom:limited(v.zoom,1,.1,64),left:Math.round(limited(v.left,built?24:16,0,100)),
     right:Math.round(limited(v.right,built?39:20,0,100)),shift:Math.round(limited(v.shift,0,-14,14))};
+  if(!built&&Number.isFinite(v.frame)&&Math.abs(v.frame-plateRatio)>.01){
+    item.frame=Math.round(limited(v.frame,plateRatio,.35,12)*1000)/1000;
+  }
   const {w,h}=plateSize(item);
   // Keep at least a sliver reachable even after a large zoom or an arrow-key nudge.
   const offset=(v,s)=>limited(v,0,-.5-s/2+Math.min(.05,s/2),.5+s/2-Math.min(.05,s/2));

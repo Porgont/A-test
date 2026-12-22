@@ -62,7 +62,7 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
     ctx[target][field]=31;ctx.fx.soften=7;
     assert.equal(!!pages.typeShadow,textWidgets.includes(k));
     assert.equal(!!pages.typeGlow,textWidgets.includes(k));
-    assert.equal(!!pages.dropShadow,k!=='rolling');
+    assert.equal(!!pages.dropShadow,true);
     if(textWidgets.includes(k)){
       const stroke=ctx.card?'card.outline card.outlineInk':k==='rolling'?'v.rollStroke s.outlineColor':
         ['text','countdown','songtitle'].includes(k)?'v.stroke v.strokeColor':'s.outline s.outlineColor';
@@ -253,9 +253,9 @@ test('scene glass reset never removes independent effects or typography',()=>{
 });
 test('card letter spacing and row gap stay with typography and are bounded on import',()=>{
   const ctx=beginLook(normalize({cards:true,cardStyles:{gift:{letterSpacing:2.5,rowGap:9},sc:{rowGap:80,letterSpacing:-19}}}),'cards','gift');
-  assert.equal(ctx.v.cardStyles.sc.rowGap,32);assert.equal(ctx.v.cardStyles.sc.letterSpacing,-10);
+  assert.equal(ctx.v.cardStyles.sc.rowGap,80);assert.equal(ctx.v.cardStyles.sc.letterSpacing,-10);
   duplicateCards(ctx,'effects');
-  assert.equal(ctx.v.cardStyles.sc.rowGap,32);
+  assert.equal(ctx.v.cardStyles.sc.rowGap,80);
   duplicateCards(ctx,'words');
   assert.equal(snapshot(ctx).cardStyles.sc.letterSpacing,2.5);
   assert.equal(snapshot(ctx).cardStyles.sc.rowGap,9);

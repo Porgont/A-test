@@ -369,7 +369,7 @@ test('the local editor has a versioned offline history without a startup dialog 
   assert.ok(version);
   assert.equal(home.split('class="ca-news-open"').length,2);
   assert.ok(home.includes('data-release-id="'+version+'" aria-current="true"'));
-  assert.ok(home.includes('data-release-id="early"'));
+  assert.ok(home.includes('data-release-id="3.0"'));
   assert.doesNotMatch(home,/<dialog[^>]+\sopen[\s=>]/);
   assert.ok(home.includes('src="./updates.js"')&&home.includes('href="./updates.css"'));
   assert.match((await request('/updates.js')).value,/ca-news-query|ca-news-scroll/);

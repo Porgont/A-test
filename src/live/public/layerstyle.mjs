@@ -7,7 +7,7 @@ import {glowControls,projectionControls} from './appearance.mjs';
 import {beginLook,syncLook,lookPatch,lookPreview,effectSections,glowValue,setTypeGlow,isPanel,isArt,clockPreset,panelPreset,restoreSection,shadowValue,setLayerShadow,duplicateCards} from './stylemodel.mjs';
 import {fieldUI,fieldChange,updateField} from './styleinputs.mjs';
 import {cardExample,renderCardExample,cardFields} from './cardstyle.mjs';
-import {plateKinds,plateLimit,plateItem,plateDefaults,reorderPlate} from './plates.mjs';
+import {plateKinds,plateLimit,plateItem,plateSource,plateDefaults,reorderPlate} from './plates.mjs';
 import {cropPlate} from './plateeditor.mjs';
 
 function presets(){
@@ -15,15 +15,54 @@ function presets(){
   return `<div class="ev-presets">${Object.entries(looks).map(([id,label])=>
     `<button type="button" data-look="${id}"><i aria-hidden="true">${icon('spark',14)}<span></span></i>${label}</button>`).join('')}</div>`;
 }
+function rollSurfaceFields(ctx,ui){
+  const {v,c}=ctx,{color,range}=ui;
+  const rp=v.rollPlates||{mode:'none',order:'cycle',index:0,items:[]};
+  const mode=rp.mode||'none',items=rp.items||[],full=items.length>=plateLimit;
+  const sw=(op,opts,sel)=>`<div class="segments inner-tabs plate-options">${Object.entries(opts).map(([k,l])=>
+    `<button type="button" data-roll-plate="${op}" data-arg="${k}" aria-pressed="${k===sel}">${l}</button>`).join('')}</div>`;
+  const thumb=item=>`<span class="plate-thumb checker"><img draggable="false" alt="" class="plate-paper" style="${plateGeometry(plateItem(item))}" src="${esc(plateSource(item.file,c.skin==='night'))}"></span>`;
+  let extra='';
+  if(mode==='simple'){
+    extra=color('v.rollBg','底板颜色',c.skin==='night'?'#0c1b36':'#10264a',true)+
+      range('v.rollBgAlpha','底板不透明度',0,100,'%')+
+      range('v.rollRadius','圆角',0,120,' px')+
+      range('v.rollBorder','边框宽度',0,24,' px')+
+      color('v.rollBorderColor','边框颜色','#ffffff',true);
+  }else if(mode==='image'){
+    const choices=Object.entries(plateKinds).map(([file,label])=>
+      `<button type="button" data-roll-plate="builtin" data-arg="${file}" ${full?'disabled':''}>${thumb({file})}<span>${icon('plus',13)}${label}</span></button>`).join('');
+    const rows=items.map((item,i)=>{
+      const fixed=rp.order==='fixed'&&i===rp.index;
+      return `<li class="plate-row" data-slot="${i}">
+        <button type="button" class="plate-pick" data-roll-plate="pick" data-arg="${i}" aria-pressed="${fixed}" title="固定使用这张背景">
+          ${thumb(item)}<span class="plate-row-title"><i>${i+1}</i><span>${plateKinds[item.file]||'自定义图片'}</span>${fixed?icon('check',14):''}</span>
+        </button>
+        <div class="plate-tools">
+          <button type="button" class="btn tool" data-roll-plate="crop" data-arg="${i}" title="裁剪背景" aria-label="裁剪背景">${icon('scan',16)}</button>
+          <button type="button" class="btn tool" data-roll-plate="up" data-arg="${i}" title="上移" aria-label="上移" ${i===0?'disabled':''}>${icon('up',16)}</button>
+          <button type="button" class="btn tool" data-roll-plate="down" data-arg="${i}" title="下移" aria-label="下移" ${i===items.length-1?'disabled':''}>${icon('v',16)}</button>
+          <button type="button" class="btn tool" data-roll-plate="remove" data-arg="${i}" title="移除" aria-label="移除">${icon('trash',16)}</button>
+        </div></li>`;
+    }).join('');
+    extra=`<button type="button" class="btn full secondary plate-upload" data-roll-plate="upload" ${full?'disabled':''}>${icon('upload',17)}上传底板并裁剪</button>
+      <p class="note">${full?'底板列表已满，移除一张后可继续添加。':'可多选 PNG、WebP、JPG 或 GIF，保留透明区域。单张最大 12 MB。'}</p>
+      <div class="plate-builtins"><div class="plate-head"><b>免费底板</b><span>点击加入列表</span></div><div class="plate-tiles">${choices}</div></div>
+      <div class="plate-head"><b>背景列表</b>${items.length>1?'<span>点缩略图可固定一张</span>':''}</div>
+      ${items.length?`${items.length>1?sw('order',{cycle:'顺序循环',random:'随机',fixed:'固定'},rp.order):''}<ol class="plate-list">${rows}</ol>`:'<p class="plate-blank">还没有背景，弹幕暂按无底板显示。</p>'}`;
+  }
+  return range('v.rollAlpha','不透明度',15,100,'%')+
+    `<section class="plate-controls"><div class="parts-heading"><b>弹幕底板</b>${mode==='image'?`<small>${items.length} / ${plateLimit}</small>`:''}</div>${sw('mode',{none:'无',simple:'简单模式',image:'图片底板'},mode)}${extra}</section>`;
+}
 function surfaceFields(ctx,ui){
   const {k,s,c,id,card}=ctx,{color,range}=ui;
   const opacity=range('v.opacity','不透明度',0,100,'%');
   if(card)return cardFields(ctx,'surface',ui);
-  if(k==='rolling')return range('v.rollAlpha','不透明度',15,100,'%');
+  if(k==='rolling')return rollSurfaceFields(ctx,ui);
   if(k==='image')return opacity+range('s.radius','圆角',0,120);
-  if(k==='video'||k==='gif')return opacity+range('v.radius','圆角',0,160);
+  if(k==='video'||k==='gif')return opacity+range('v.radius','圆角',0,120);
   if(isArt(k))return color('v.tone','主色')+color('v.accent','强调色')+opacity+range('v.glow','发光范围',0,56)+
-    (k==='border'?range('v.thickness','边框宽度',1,80)+range('v.radius','圆角',0,160):'');
+    (k==='border'?range('v.thickness','边框宽度',1,80)+range('v.radius','圆角',0,120):'');
   if(isPanel(k))return presets()+color('v.tone','底板颜色')+opacity+range('v.radius','圆角',0,120)+
     range('s.border','边框宽度',0,24,' px',0)+color('s.borderColor','边框颜色','#ffffff',true);
   const {alpha,border,radius}=widgetSurface({...c,widgetStyles:{...c.widgetStyles,[id]:s}},id);
@@ -205,6 +244,56 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
     if(button===zoom){zoomed=!zoomed;refresh();return}
     if('sky'in d){night=!night;refresh();return}
     before=false;
+    if(d.rollPlate&&ctx.k==='rolling'){
+      const op=d.rollPlate,i=Number(d.arg);
+      const list=ctx.v.rollPlates={mode:'none',order:'cycle',index:0,...(ctx.v.rollPlates||{}),items:[...(ctx.v.rollPlates?.items||[])]};
+      if(op==='mode'){list.mode=['none','simple','image'].includes(d.arg)?d.arg:'none';display();return}
+      if(op==='order'){list.order=['random','fixed'].includes(d.arg)?d.arg:'cycle';display();return}
+      if(op==='builtin'){
+        if(list.items.length>=plateLimit||!Object.hasOwn(plateKinds,d.arg))return;
+        list.items.push(plateItem({file:d.arg}));list.index=list.items.length-1;display();return;
+      }
+      if(op==='pick'&&list.items[i]){list.order='fixed';list.index=i;display();return}
+      if((op==='remove'||op==='up'||op==='down')&&list.items[i]){
+        if(op==='up'&&i===0||op==='down'&&i===list.items.length-1)return;
+        const slot=op==='remove'?-1:i+(op==='down'?1:-1);
+        ctx.v.rollPlates={...reorderPlate(list,i,slot),mode:list.mode};display();return;
+      }
+      if(op==='crop'&&list.items[i]){
+        editPlate(ctx.v,{current:list.items[i],preferred:'message'}).then(edited=>{
+          if(!edited||edited==='skip')return;
+          list.items[i]=plateItem({...edited,file:list.items[i].file});
+          display();
+        }).catch(err=>warn(err.message));
+        return;
+      }
+      if(op==='upload'){
+        if(!saveMedia){warn('当前环境不支持上传图片。');return}
+        const picker=document.createElement('input');
+        picker.type='file';picker.multiple=true;picker.accept='image/png,image/jpeg,image/webp,image/gif';
+        picker.onchange=async()=>{
+          const files=[...(picker.files||[])];if(!files.length)return;
+          try{
+            if(files.length+list.items.length>plateLimit)throw Error('最多添加 12 张弹幕底板，请减少所选图片。');
+            for(const file of files){
+              if(file.size>12*1024*1024)throw Error('单张图片不能超过 12 MB');
+              if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type))throw Error('请选择 PNG、JPEG、WebP 或 GIF 图片');
+            }
+            const added=[];
+            for(const [idx,file] of files.entries()){
+              const cropped=await editPlate(ctx.v,{file,offset:idx,total:files.length,preferred:'message'});
+              if(!cropped)break;
+              if(cropped==='skip')continue;
+              added.push(plateItem({...cropped,file:await saveMedia(file)}));
+            }
+            if(!added.length)return;
+            list.items.push(...added);list.index=list.items.length-1;display();
+          }catch(err){warn(err.message)}
+        };
+        picker.click();return;
+      }
+      return;
+    }
     if(d.fxPlate&&ctx.card){
       const op=d.fxPlate,i=Number(d.arg);
       const list=ctx.card.plates={...plateDefaults,...(ctx.card.plates||{}),items:[...(ctx.card.plates?.items||[])]};

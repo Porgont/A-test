@@ -68,9 +68,15 @@ function skinSection(c){
     ${line}${tip('模糊作用于网页内部的玻璃面板。直播软件里的下层画面会保持清晰。')}
   `;
 }
+export function layersDockPane(c,dockTab='layers'){
+  return `<div class="panel-body">${layerRows(c,dockTab)}</div>`;
+}
 export function designPane(c,sub){
-  return segments('designSub',[['layout','布局'],['style','样式'],['parts','组件']],sub,true,'inner-tabs')+
-   `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):layerRows(c)}</div>`;
+  const quickIds=['chat','cards','rolling'].filter(id=>widgetOn(c,id));
+  const quickBar=quickIds.length?`<div class="part-empty-quick"><span>快速编辑</span><div>${quickIds.map(id=>`<button type="button" class="btn secondary" data-act="pickWidget" data-item="${id}">${esc(layerName(c,id))}</button>`).join('')}</div></div>`:'';
+  const partBody=`<div id="partFields" hidden></div><div id="partEmptyHint" class="part-empty-hint">${icon('layers',28)}<strong>未选中图层</strong><p>在左侧「组件管理」或预览画面中点击任意图层，即可在此调整文字排版、图层效果与参数。</p>${quickBar}<button type="button" class="btn linklike" data-act="globalLook">${icon('adjust',15)}全局设置（批量修改多图层）</button></div>`;
+  return segments('designSub',[['layout','布局'],['style','样式'],['parts','属性']],sub,true,'inner-tabs')+
+   `<div class="panel-body">${sub==='layout'?layoutSection(c):sub==='style'?skinSection(c):partBody}</div>`;
 }
 
 function layerShortcut(c,kind,id){
@@ -252,7 +258,7 @@ export function sceneButtons(c){
 export function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
-     ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(document.documentElement.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
+     ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(globalThis.document?.documentElement?.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
      <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜牌直播工具</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
    </div>
    <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
@@ -265,6 +271,7 @@ export function shell(conn) {
    </div></div></header>
   <div class="mobile-view-tabs" role="tablist" aria-label="移动端视图切换">
     <button type="button" data-act="mobileView" data-item="preview" aria-pressed="true">${icon('monitor',16)}<span>预览</span></button>
+    <button type="button" data-act="mobileView" data-item="layers" aria-pressed="false">${icon('layers',16)}<span>组件</span></button>
     <button type="button" data-act="mobileView" data-item="inspector" aria-pressed="false">${icon('adjust',16)}<span>设置</span></button>
   </div>
   <main class="desk" data-mobile-view="preview">
@@ -301,11 +308,16 @@ export function shell(conn) {
      </section>
      ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div><b>网页版</b><span>在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。</span></div>${btn('obs','','接入 OBS/B站直播姬','linklike')}</section>`:''}
    </section>
+   <aside class="layers-dock glass" aria-label="组件管理">
+    <div class="panel-title"><h2>${icon('layers',20)}<span>组件管理</span></h2><div class="tools">${btn('globalLook','adjust','全局','linklike dock-global-btn','全局设置：同时修改多个图层的颜色、圆角、模糊和投影')}${tool('toggleLayersDock','left','收起/展开组件管理 (L)')}${tool('toPreview','monitor','回到预览')}</div></div>
+    <button type="button" class="dock-rail-btn" data-act="toggleLayersDock" title="展开组件管理 (L)" aria-label="展开组件管理">${icon('right',16)}<span>组件管理</span></button>
+    <div id="layersDock"></div>
+   </aside>
    <aside class="inspector glass">
     <div class="panel-title"><h2 id="panelTitle"></h2><div class="tools">
       <button type="button" class="btn tool" id="stopSpectrum" data-act="spectrumSource" data-item="stop" title="断开声音" aria-label="断开声音" hidden>${icon('mixer',18)}</button>
       <button type="button" class="btn tool" data-say="stop" title="停止弹幕朗读" aria-label="停止弹幕朗读" hidden>${icon('voice',18)}</button>
-      ${tool('toPreview','monitor','回到预览') }${tool('undo','back','撤销 (Ctrl + Z)') }${tool('redo','forward','重做 (Ctrl + Y)') }${tool('historyPanel','logbook','历史记录 (H)')}<span class="bar-sep"></span>${tool('more','more','导入、导出与重置配置')}</div>
+      ${tool('toPreview','monitor','回到预览') }${tool('more','more','导入、导出与重置配置')}</div>
     </div>
     <div id="controls"></div>
    </aside>
@@ -315,6 +327,9 @@ export function shell(conn) {
     <span class="sb-sep"></span>
     <span class="sb-item" id="sbCount">新弹幕 0 条</span>
     <span class="sb-item" id="sbSup" hidden>补收 0 条</span>
+    <span class="sb-sep"></span>
+    <button type="button" class="sb-item sb-demo" id="sbDemo" data-act="toggleDemo" title="点击切换示例画面（开播前建议关闭）"><i></i><b>示例画面已开启</b></button>
+    <span class="sb-item sb-canvas mono" id="sbCanvas"></span>
     <span class="sb-item sb-right" id="sbPreview">预览运行中</span>
   </div>`;
 }

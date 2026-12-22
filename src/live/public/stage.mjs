@@ -7,14 +7,14 @@ import {extraTypes} from './widgets.mjs';
 import {ExtraPlayback,extraMarkup,styleExtra} from './extras.mjs';
 
 const examples=[
-  ['薄荷汽水','晚上好呀！来啦～',0,{admin:true}],
-  ['云层小岛','这个海边也太美了吧',1,{medal:'蒲瓜',level:12}],
-  ['春日来信','今天也是元气满满！',2],
-  ['小熊软糖','想坐这趟列车去看海',4,{guard:3}],
-  ['蓝莓气泡','好喜欢这首歌 ♡',3],
-  ['时雨','前方到站，夏天！',0],
-  ['小鱼干','这个画面好治愈',1],
-  ['白桃乌龙','一起去旅行吧～',2]
+  ['薄荷汽水','这枪法好喵',0,{admin:true}],
+  ['云层小岛','主啵我要点歌',1,{medal:'蒲瓜',level:12}],
+  ['春日来信','给阿姨倒上一杯卡布奇诺',2],
+  ['小熊软糖','何意味',4,{guard:3}],
+  ['蓝莓气泡','乌鸦嘴又发力了',3],
+  ['时雨','都得死！',0],
+  ['小鱼干','梅开二度',1],
+  ['白桃乌龙','AUV~您吉祥~',2]
 ];
 const examplesEN=[
   ['Mint Soda','Good evening everyone!',0,{admin:true}],
@@ -24,21 +24,19 @@ const examplesEN=[
   ['Blueberry','I love this song ♡',3],['Rain','Next stop, summer!',0],
   ['Little Fish','This scene is so peaceful.',1],['Peach Tea','Let’s go together!',2]
 ];
-const lyricsEN=['A breeze across the sea','Follow the coast into the blue','White clouds ride the train','Bring the summer home','Sunset in the window','Waves and our heartbeats','Write a wish beneath the stars','Together on our next trip'];
-const demoLines=['海风轻轻吹过，有你在的夏天','沿着海岸线，向蓝色的远方','列车载着白云，停在海的那边','把风装进口袋，带回一个夏天'];
+const lyricsEN=['Never gonna give you up','Never gonna let you down','Never gonna run around and desert you','Never gonna make you cry','Never gonna say goodbye','Never gonna tell a lie and hurt you'];
+const demoLines=['Never gonna give you up','Never gonna let you down','Never gonna run around and desert you','Never gonna make you cry'];
 const demoLyricLines=[
-  {at:0,word:'海风轻轻吹过，有你在的夏天',sub:''},
-  {at:4,word:'沿着海岸线，向蓝色的远方',sub:''},
-  {at:8,word:'列车载着白云，停在海的那边',sub:''},
-  {at:12,word:'把风装进口袋，带回一个夏天',sub:''},
-  {at:16,word:'橘色晚霞落进，玻璃窗的倒影',sub:''},
-  {at:20,word:'听见远方浪声，和心跳一起慢行',sub:''},
-  {at:24,word:'星光亮起时候，把愿望写进信笺',sub:''},
-  {at:28,word:'下一次的出发，依然并肩向前',sub:''}
+  {at:0,word:'Never gonna give you up',sub:'永远不会放弃你'},
+  {at:4,word:'Never gonna let you down',sub:'永远不会让你失望'},
+  {at:8,word:'Never gonna run around and desert you',sub:'永远不会丢下你不管'},
+  {at:12,word:'Never gonna make you cry',sub:'永远不会让你哭泣'},
+  {at:16,word:'Never gonna say goodbye',sub:'永远不会说再见'},
+  {at:20,word:'Never gonna tell a lie and hurt you',sub:'永远不会用谎言伤害你'}
 ];
 const lyricLinesEN=lyricsEN.map((word,i)=>({at:i*4,word,sub:''}));
 import {sceneMediaURL} from './plates.mjs';
-const demoTrack={title:'夏日来信',artist:'蒲瓜电台',source:'example',duration:216,playing:true,position:0,stamp:0};
+const demoTrack={title:'Never Gonna Give You Up',artist:'Rick Astley',source:'example',duration:213,playing:true,position:0,stamp:0};
 // Shared with card plates, including when rendering an offline export.
 export function mediaURL(path){return sceneMediaURL(path)}
 const box=({x,y,w,h})=>`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
@@ -107,7 +105,10 @@ function chat(c,g){
       `--row-bg:${stageColor(base,alpha)}`,
       `--row-radius:${(Number.isFinite(c.chatRowRadius)?c.chatRowRadius:14)*unit*g.u}px`,
       `--row-gap:${(Number.isFinite(c.chatRowGap)?c.chatRowGap:8)*unit*g.u}px`,
-      `--row-border:${c.chatRowBorder!==false?`1em solid ${c.skin==='night'?'rgba(200,224,255,.22)':'rgba(255,255,255,.88)'}`:'none'}`,
+      `--row-py:${(Number.isFinite(c.chatRowPadY)?c.chatRowPadY:6)*unit*g.u}px`,
+      `--row-px:${(Number.isFinite(c.chatRowPadX)?c.chatRowPadX:10)*unit*g.u}px`,
+      `--row-blur:${c.chatRowBlur>0?`blur(${(c.chatRowBlur*unit*g.u).toFixed(2)}px)`:'none'}`,
+      `--row-border:${c.chatRowBorder!==false?`${Math.max(1,c.chatRowBorderW||1)*unit*g.u}px solid ${c.chatRowBorderColor||(c.skin==='night'?'rgba(200,224,255,.22)':'rgba(255,255,255,.88)')}`:'none'}`,
       `--row-shadow:${c.chatRowShadow!==false?'0 4em 12em rgba(20,62,130,.10)':'none'}`
     ]:[])
   ].join(';');

@@ -41,7 +41,7 @@ export function cleanExtra(kind,v={},look=false){
   const pick=(k,items)=>items.includes(v[k])?v[k]:items[0];
   const stamp=k=>num(k,0,0,9999999999999);
   const tone=color('tone','#397cff'),accent=color('accent','#79e2ff');
-  const radius=num('radius',0,0,160),glow=num('glow',8,0,56),opacity=num('opacity',100,0,100);
+  const radius=num('radius',0,0,120),glow=num('glow',8,0,56),opacity=num('opacity',100,0,100);
   const card={kind,tone:color('tone','#eff7ff'),ink:color('ink','#17345e'),accent:color('accent','#2565ea'),
     opacity:num('opacity',90,0,100),radius:num('radius',15,0,120)};
   if(isClip(kind)){
@@ -71,7 +71,7 @@ export function cleanExtra(kind,v={},look=false){
     preset:pick('preset',['triple','follow','like','coin','fav','charge','guard','share','welcome']),
     frame:pick('frame',['pill','card','bare']),
     tone:color('tone','#eff7ff'),accent:color('accent','#fb7299'),ink:color('ink','#17345e'),
-    opacity:num('opacity',92,0,100),radius:num('radius',46,0,160),glow:num('glow',0,0,56),
+    opacity:num('opacity',92,0,100),radius:num('radius',46,0,120),glow:num('glow',0,0,56),
     showText:bool('showText',true),label:shortText(v.label,20),
     motion:pick('motion',['wave','pulse','float','none']),speed:num('speed',4,1,12)};
   if(kind==='board')return {...card,

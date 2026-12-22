@@ -46,16 +46,11 @@ export function styleExtra(el,v,g,r,style={}){
   if(v.kind==='ranking'||v.kind==='pomodoro'){
     s.background=stageColor(v.tone,v.opacity);
     s.color=v.ink;
-    // Fit the entire row stack or timer to its box, even at the largest
-    // font and spacing. Keep the original 366-unit layout at default settings.
     const rank=v.kind==='ranking',size=style.fontSize||(rank?20:65),gap=style.rowGap??8;
     const lh=style.lineHeight||(rank?1.2:1.34),ls=style.letterSpacing??(rank?0:-size*.02);
     const row=Math.max(50,Math.ceil(size*lh)+10);
-    const h=rank?(v.showHeader!==false?80:36)+v.limit*(row+gap+1):205-(v.showDaily?0:28)-(v.progress?0:13)+Math.max(0,size*lh-87.1);
-    const width=Math.max(366,rank?72+size*8+Math.max(0,ls)*6:44+size*4.5+Math.max(0,ls)*8);
-    const unit=Math.min(r.w/width,r.h/h);
-    s.fontSize=unit+'px';
-    prop('type',size+'em');prop('tracking',ls*unit+'px');
+    s.fontSize=u+'px';
+    prop('type',size+'em');prop('tracking',ls*u+'px');
     if(rank){prop('row',row+'em');prop('gap',gap+'em')}
   }else if(v.kind==='board'){
     s.background=stageColor(v.tone,v.opacity);
@@ -70,8 +65,7 @@ export function styleExtra(el,v,g,r,style={}){
     s.background=v.frame==='bare'?'transparent':stageColor(v.tone,v.opacity);
     s.color=v.ink;
     s.borderRadius=v.frame==='pill'?'999px':(v.radius*u)+'px';
-    const unit=Math.min(r.w/(v.showText?(v.preset==='triple'?260:180):(v.preset==='triple'?175:82)),r.h/72);
-    s.fontSize=unit+'px';
+    s.fontSize=u+'px';
     prop('glow',(v.glow||0)*u+'px');
     prop('dur',(v.speed||4)+'s');
   }else s.opacity=String(v.opacity/100);

@@ -5,7 +5,9 @@ import {compareVersion,nextVersion,releaseFormat} from "./release-version.mjs";
 import {updatesButton,updatesDialog,updatesScript,updatesStyle} from "./updates.mjs";
 
 const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8").replace(/\r\n?/g,"\n");
-const releases=JSON.parse(read("src/updates.json"));
+const recent=JSON.parse(read("src/updates.json"));
+const archived=JSON.parse(read("src/updates-archive.json"));
+const releases=[...recent,...archived];
 const {version,updated}=JSON.parse(read("src/version.json"));
 let pass=0,fail=0;
 function check(name,test){
@@ -47,11 +49,11 @@ check("公告保留全部历史版本，按版本和日期倒排",()=>{
   }
 });
 check("页面只显示已发布公告，当前版本和日期一致",()=>{
-  const start=releases.findIndex(r=>r.version===version);
+  const start=recent.findIndex(r=>r.version===version);
   assert.ok(start>=0,"请在 src/updates.json 添加当前版本的公告");
-  assert.equal(releases[start].date,updated.slice(0,10));
+  assert.equal(recent[start].date,updated.slice(0,10));
   const ids=Array.from(updatesDialog.matchAll(/data-release-id="([^"]+)"/g),m=>m[1]);
-  assert.deepEqual(ids,releases.slice(start).map(r=>r.version||"early"));
+  assert.deepEqual(ids,recent.slice(start).map(r=>r.version||"early"));
   assert.equal(updatesDialog.split('aria-current="true"').length,2);
   assert.ok(updatesDialog.includes('data-release-id="'+version+'" aria-current="true"'));
   assert.doesNotMatch(updatesDialog,/<dialog[^>]+\sopen(?:\s|=|>)/);

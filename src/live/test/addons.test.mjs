@@ -147,8 +147,9 @@ test('groups can move as one unit, align to a reference and keep lock/hidden sta
   for(const k of ['text-1','border-1'])assert.deepEqual(widgetRect(next,k),bounds[k]);
   assert.throws(()=>combineGroup(c,['missing','text-1'],'无效'));
   const regrouped=applySettings(c,combineGroup(c,['glass-1','border-1'],'新组合'));
-  assert.equal(regrouped.groups.length,1);
-  assert.equal(regrouped.groups[0].name,'新组合');
+  assert.equal(regrouped.groups.length,2);
+  assert.deepEqual(regrouped.groups.find(g=>g.name==='新组合').items,['border-1','glass-1']);
+  assert.equal(regrouped.groups[1].name,'新组合');
 });
 test('composite presets clone independent layers, preserve media/position/order and reset clocks',()=>{
   let c=add(add(add(normalize(),'video',{file:id+'.mp4',epoch:start}),'pomodoro',{started:start}),'gif',{file:id+'.gif',epoch:start});
@@ -327,7 +328,7 @@ test('custom CSS mode sanitizes unsafe rules, scopes output, follows parts and s
 test('chat bubble mode options sanitize bounds, copy per instance and render inspector controls',()=>{
   const c=normalize({chatRowStyle:'bubble',chatRowBg:'#eef6ff',chatRowAlpha:120,chatRowRadius:99,chatRowGap:-5,chatRowBorder:false,chatRowShadow:false,chatFaceShape:'rounded',chatTagPill:true});
   assert.equal(c.chatRowStyle,'bubble');assert.equal(c.chatRowBg,'#eef6ff');
-  assert.equal(c.chatRowAlpha,100);assert.equal(c.chatRowRadius,32);assert.equal(c.chatRowGap,0);
+  assert.equal(c.chatRowAlpha,100);assert.equal(c.chatRowRadius,99);assert.equal(c.chatRowGap,0);
   assert.equal(c.chatRowBorder,false);assert.equal(c.chatRowShadow,false);
   assert.equal(c.chatFaceShape,'rounded');assert.equal(c.chatTagPill,true);
   assert.equal(normalize({chatRowStyle:'invalid',chatFaceShape:'star',chatRowBg:'red'}).chatRowStyle,'flat');
@@ -380,8 +381,8 @@ test('interactive card avatarFrame validates and widened ranges apply cleanly',a
   const {cleanCard}=await import('../public/core.mjs');
   assert.equal(cleanCard({avatarFrame:'gold'}).avatarFrame,'gold');
   assert.equal(cleanCard({avatarFrame:'invalid'}).avatarFrame,'');
-  const wide=cleanCard({nameSize:56,textSize:48,valueSize:72,iconSize:120,radius:80,border:16,outline:16,rowGap:32,progressSize:20,letterSpacing:48});
-  assert.equal(wide.nameSize,56);assert.equal(wide.textSize,48);assert.equal(wide.valueSize,72);
-  assert.equal(wide.iconSize,120);assert.equal(wide.radius,80);assert.equal(wide.border,16);
-  assert.equal(wide.outline,16);assert.equal(wide.rowGap,32);assert.equal(wide.progressSize,20);assert.equal(wide.letterSpacing,48);
+  const wide=cleanCard({nameSize:120,textSize:120,valueSize:120,iconSize:160,radius:120,border:24,outline:20,rowGap:80,progressSize:24,letterSpacing:60});
+  assert.equal(wide.nameSize,120);assert.equal(wide.textSize,120);assert.equal(wide.valueSize,120);
+  assert.equal(wide.iconSize,160);assert.equal(wide.radius,120);assert.equal(wide.border,24);
+  assert.equal(wide.outline,20);assert.equal(wide.rowGap,80);assert.equal(wide.progressSize,24);assert.equal(wide.letterSpacing,60);
 });

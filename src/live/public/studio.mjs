@@ -2,11 +2,11 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,cleanLook,applyLook,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,createFolder,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,cleanLook,applyLook,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
-import {layerName,filterLibrary,starComponent,markLayerSeen} from './layers.mjs';
+import {layerName,filterLibrary,starComponent,markLayerSeen,toggleFolder} from './layers.mjs';
 import {editBulkAppearance,copyStyle,pasteStyle} from './appearance.mjs';
 import {EditHistory,showHistory} from './timeline.mjs';
 import {openKeys} from './shortcuts.mjs';
@@ -17,7 +17,7 @@ import {cropImage} from './crop.mjs';
 import {plateAction,addPlateFiles} from './plateeditor.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip} from './controls.mjs';
-import {shell,sceneButtons,designPane,connectPane,musicPane,mediaPane} from './ui.mjs';
+import {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,mediaPane} from './ui.mjs';
 import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
 import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone} from './files.mjs';
 
@@ -136,7 +136,7 @@ if(browserMode){
   window.addEventListener('pageshow',event=>{if(event.persisted)showEditorMode(editorMode())});
 }
 let c,serverConfig,version=0,conn,stage,bili,music,demo=localGet('hoshi-demo','yes')==='yes',previewPaused=localGet('hoshi-preview-paused','no')==='yes',connected=false;
-let tab='design',designSub='layout',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='images';
+let tab='design',designSub='layout',dockTab='layers',dockCollapsed=localGet('pugua.dockCollapsed')==='yes',chatSub='connect',biliMode='public',musicSub='auto',platform='both',mediaSub='images';
 const roomDrafts={public:null,relay:null};
 let alertKind='message',trialRank=3;
 let replayRecent=true,useRoomPage=true;
@@ -303,6 +303,11 @@ function paint(render=false){
   $('#preview').classList.toggle('vertical-output',g.w/g.h<1.28);
   $('#demo').checked=demo;
   $('#demo').title=demo?'开启后演示示例画面和消息。空卡片仅用于定位，不会出现在直播中':'棋盘格表示透明。空卡片只在控制台显示，点新窗口图标查看实际输出';
+  const sbDemo=$('#sbDemo');
+  if(sbDemo){sbDemo.dataset.demo=demo?'on':'off';const b=sbDemo.querySelector('b');if(b)b.textContent=demo?'示例画面已开启':'正式画面'}
+  const sbCanvas=$('#sbCanvas');
+  if(sbCanvas)sbCanvas.textContent=g.w+' × '+g.h;
+  $('.desk')?.classList.toggle('dock-collapsed',dockCollapsed);
   if(voice.reader.blocked!==c.blocked)voice.reader.filter(c.blocked);
   stage.set(c,demo);output?.set(c,false);
   if(changeScene){
@@ -436,6 +441,7 @@ function panelLook(id){
 }
 function drawControls(reset=false){
   const el=$('#controls'),top=el.scrollTop,entry=titleFor[tab];
+  const dock=$('#layersDock'),dockTop=dock?dock.scrollTop:0;
   const list=!reset&&el.querySelector('.gallery-editor .media-list');
   const gallery=list&&{owner:controlOwner(list),top:list.scrollTop};
   const selected='.inner-tabs button[aria-pressed="true"]';
@@ -444,6 +450,30 @@ function drawControls(reset=false){
   el.dataset.page=tab;
   const kind=activeKind(),id=ownerFor(kind),view=instanceConfig(c,id);
   html('#panelTitle',icon(entry[0],21)+entry[1]);
+  if(dock)dock.innerHTML=layersDockPane(c,dockTab);
+  if(el&&!el.dataset.tocSpy){
+    el.dataset.tocSpy='1';
+    let raf=0;
+    el.addEventListener('scroll',()=>{
+      if(raf)return;
+      raf=requestAnimationFrame(()=>{
+        raf=0;
+        const fields=$('#partFields'),toc=fields?.querySelector('.part-toc');
+        if(!fields||fields.hidden||!toc)return;
+        const chips=[...toc.querySelectorAll('button[data-item]')];
+        if(!chips.length)return;
+        const topLine=el.getBoundingClientRect().top+toc.offsetHeight+24;
+        let best=chips[0];
+        for(const chip of chips){
+          const raw=chip.dataset.item||'';
+          const node=raw.startsWith('fold:')?[...fields.querySelectorAll('details.inspector-group')].find(d=>d.dataset.fold===raw.slice(5)):
+            raw.startsWith('sec:')?fields.querySelector(`[data-toc-sec="${raw.slice(4)}"]`):null;
+          if(node&&node.getBoundingClientRect().top<=topLine)best=chip;
+        }
+        for(const chip of chips)chip.setAttribute('aria-current',chip===best?'true':'false');
+      });
+    },{passive:true});
+  }
   if(tab==='design')el.innerHTML=designPane(c,designSub);
   if(tab==='danmu'){
     el.innerHTML=connectPane(view,chatSub,biliMode,bili,conn,chatSub==='speech'?voice.markup(!!draft):'');
@@ -464,6 +494,7 @@ function drawControls(reset=false){
   }
   // Restore after the inspector is inserted. Before that, scrollHeight is too short.
   el.scrollTop=reset?0:top;
+  if(dock)dock.scrollTop=dockTop;
   if(reset){
     const active=el.querySelector(selected);
     if(!changedTab)glide(old,active,'::before');
@@ -1304,6 +1335,14 @@ async function buttonAction(b){
     case 'ungroup':{
       setConfig({groups:c.groups.filter(g=>g.id!==b.dataset.item)});designer.mark([],false);return;
     }
+    case 'newFolder':{
+      setConfig(createFolder(c),'新建文件夹');
+      toast('已新建文件夹，可直接把图层拖进去');return;
+    }
+    case 'toggleFolder':{
+      toggleFolder(b.dataset.item);
+      drawControls();return;
+    }
     case 'multiLayer':case 'multiDone':case 'markLayer':case 'selectGroup':
     case 'fitTarget':case 'clipAction':case 'tomatoAction':return designer.action(act,b.dataset.item);
     case 'batchAlign':return designer.action(act,b.dataset.edge);
@@ -1311,9 +1350,20 @@ async function buttonAction(b){
     case 'clearRanking':return confirmAction('清空本场排行榜？','所有弹幕榜和礼物榜将从下一条新消息重新统计，已收到的聊天记录会保留。','清空',async()=>{
       await api('ranking/reset',{});toast('已清空本场排行榜');
     });
+    case 'dockTab':
+      dockTab=b.dataset.tab==='library'?'library':'layers';
+      drawControls();return;
+    case 'toggleLayersDock':
+      dockCollapsed=!dockCollapsed;
+      localSet('pugua.dockCollapsed',dockCollapsed?'yes':'no');
+      $('.desk')?.classList.toggle('dock-collapsed',dockCollapsed);
+      return;
+    case 'toggleDemo':
+      demo=!demo;localSet('hoshi-demo',demo?'yes':'no');paint();return;
     case 'showLibrary':{
+      dockCollapsed=false;localSet('pugua.dockCollapsed','no');$('.desk')?.classList.remove('dock-collapsed');
+      if(dockTab!=='library'){dockTab='library';drawControls()}
       const library=$('#layerLibrary');if(!library)return;
-      library.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
       if(matchMedia('(pointer:fine)').matches)library.querySelector('input')?.focus({preventScroll:true});
       return;
     }
@@ -1411,8 +1461,10 @@ async function buttonAction(b){
     }
     case 'manageLayer':{
       const id=ownerFor(next);
+      dockCollapsed=false;localSet('pugua.dockCollapsed','no');$('.desk')?.classList.remove('dock-collapsed');
       designer.finish();designSub='parts';navigate('design');
-      if(widgetOn(c,id))return designer.action('pickWidget',id);
+      if(widgetOn(c,id)){dockTab='layers';drawControls();return designer.action('pickWidget',id)}
+      dockTab='library';drawControls();
       // Guide the user to the library without adding or revealing a layer.
       const search=$('#searchLayers');
       if(search?.value){search.value='';filterLibrary('')}
@@ -1424,7 +1476,7 @@ async function buttonAction(b){
       target.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});return;
     }
     case 'mobileView':{
-      const desk=$('.desk'),mode=b.dataset.item==='inspector'?'inspector':'preview';
+      const desk=$('.desk'),mode=['preview','layers','inspector'].includes(b.dataset.item)?b.dataset.item:'preview';
       if(!desk)return;
       desk.dataset.mobileView=mode;
       for(const btnEl of all('.mobile-view-tabs button'))btnEl.setAttribute('aria-pressed',String(btnEl.dataset.item===mode));
@@ -1443,6 +1495,28 @@ async function buttonAction(b){
     case 'setBoardArt':
       designer.update(controlOwner(b),{builtin:b.dataset.item||'',file:''});
       return;
+    case 'jumpPartSec':{
+      const raw=b.dataset.item||'',fields=$('#partFields');
+      if(!fields||!raw)return;
+      let target=null;
+      if(raw.startsWith('fold:')){
+        const key=raw.slice(5);
+        target=[...fields.querySelectorAll('details.inspector-group')].find(d=>d.dataset.fold===key)||null;
+        if(target&&!target.open)target.open=true;
+      }else if(raw.startsWith('sec:')){
+        target=fields.querySelector(`[data-toc-sec="${raw.slice(4)}"]`);
+      }
+      if(!target)return;
+      for(const chip of fields.querySelectorAll('.part-toc button'))chip.setAttribute('aria-current',chip===b?'true':'false');
+      const scroller=$('#controls'),toc=fields.querySelector('.part-toc');
+      const pad=(toc?toc.offsetHeight:0)+12;
+      if(scroller&&getComputedStyle(scroller).overflowY!=='visible'){
+        const delta=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top-pad;
+        scroller.scrollBy({top:delta,behavior:reduced.matches?'instant':'smooth'});
+      }else target.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
+      target.classList.remove('toc-flash');void target.offsetWidth;target.classList.add('toc-flash');
+      return;
+    }
     case 'uploadBoardBg':
       pendingBoardBg=b.dataset.item||controlOwner(b);replaceLayer='';
       return selectFile('selectLayer');
@@ -1673,6 +1747,7 @@ async function buttonAction(b){
       modal.close();toast('已清空 CSS');return;
     }
     case 'resetChatRowBg':editOwner(controlOwner(b),{chatRowBg:''});drawControls();return;
+    case 'resetChatRowBorder':editOwner(controlOwner(b),{chatRowBorderColor:''});drawControls();return;
     case 'resetBadgeDot':editOwner(controlOwner(b),{badgeDotColor:''});drawControls();return;
     case 'resetBg':return setConfig({customBg:''});
     case 'previousImage':return moveImage(controlOwner(b),i,i-1);
@@ -1774,7 +1849,7 @@ document.addEventListener('keydown',e=>{
       e.preventDefault();if(!e.repeat)try{styleAction(key==='c')}catch(err){report(err)}
     }
   }else if(!e.altKey){
-    const act=(key==='?'||key==='？'||e.shiftKey&&e.code==='Slash')?'shortcuts':!e.shiftKey&&({t:'freeTransform',r:'rulers',g:'guideToggle',h:'historyPanel'})[key];
+    const act=(key==='?'||key==='？'||e.shiftKey&&e.code==='Slash')?'shortcuts':!e.shiftKey&&({t:'freeTransform',r:'rulers',g:'guideToggle',h:'historyPanel',l:'toggleLayersDock'})[key];
     if(act){
       e.preventDefault();
       if(!e.repeat)buttonAction({dataset:{act}}).catch(report);

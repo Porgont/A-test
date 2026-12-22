@@ -60,6 +60,7 @@ export function mediaRefs(config){
   // works after importing a scene, a copied layer or a group preset.
   for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
     for(const item of owner?.cardPlates?.items||[])ids.push(item.file);
+    for(const item of owner?.rollPlates?.items||[])ids.push(item.file);
     for(const style of Object.values(owner?.cardStyles||{})){
       for(const item of style?.plates?.items||[])ids.push(item.file);
     }
@@ -155,6 +156,7 @@ export function standaloneConfig(settings){
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
   // Offline HTML has no editor. Avoid including an inactive private image list.
   if(!(cfg.cards&&!isHidden(cfg,'cards'))||cfg.cardPlates?.mode!=='image')delete cfg.cardPlates;
+  if(!(cfg.rolling&&!isHidden(cfg,'rolling'))||cfg.rollPlates?.mode!=='image')delete cfg.rollPlates;
   for(const style of Object.values(cfg.cardStyles||{})){
     if(style.plates?.mode!=='image'||!style.plates.items.length)delete style.plates;
   }

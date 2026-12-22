@@ -100,7 +100,7 @@ test('five independently editable card styles retain tier colors and reject malf
     picture:'picture',showProgress:0,radius:100,textSize:99,weight:5,customCSS:'x'});
   assert.equal(invalid.tint,'');assert.equal(invalid.fill,'');assert.equal(invalid.nameInk,'#123123');
   assert.doesNotMatch(invalid.fontName,/[;<>"]/);assert.equal(invalid.picture,'auto');assert(invalid.showProgress);
-  assert.deepEqual([invalid.blur,invalid.radius,invalid.textSize,invalid.weight,invalid.alpha],[80,80,48,750,0]);assert(!invalid.customCSS);
+  assert.deepEqual([invalid.blur,invalid.radius,invalid.textSize,invalid.weight,invalid.alpha],[80,100,99,750,0]);assert(!invalid.customCSS);
 });
 test('scrolling uses measured tail clearance, a finite queue and even velocity',()=>{
   const ready=[0,0];assert.deepEqual(reserveLane(ready,100,150.5,100,20),{lane:0,delay:0});

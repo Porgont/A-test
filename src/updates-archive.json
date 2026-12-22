@@ -1,0 +1,340 @@
+[
+  {
+    "version": "2.23",
+    "date": "2026-12-14",
+    "title": "计算器页面统一改版",
+    "notes": [
+      "统一导航、磨砂面板、数学插图和交互动效。调整窄屏工作区，并加快三维曲面采样。"
+    ],
+    "en": [
+      "Unified calculator design",
+      "Updated navigation, frosted panels, illustrations, transitions, narrow layouts and 3D sampling."
+    ]
+  },
+  {
+    "version": "2.22",
+    "date": "2026-12-14",
+    "title": "积分输入和图像同屏",
+    "notes": [
+      "重新安排积分页面的输入框、答案和图像，减少在三处之间来回滚动。"
+    ],
+    "en": [
+      "Integrals in one view",
+      "Reduced scrolling between the input, result and plot."
+    ]
+  },
+  {
+    "version": "2.21",
+    "date": "2026-12-10",
+    "title": "微积分结果跟随输入更新",
+    "notes": [
+      "修改表达式后及时更新计算状态，避免旧答案与新输入混在一起。调整默认界面的轮廓和间距。"
+    ],
+    "en": [
+      "Calculus follows edits",
+      "Refresh calculation status as expressions change. Adjusted spacing and outlines."
+    ]
+  },
+  {
+    "version": "2.20",
+    "date": "2026-12-10",
+    "title": "页面切换更简洁",
+    "notes": [
+      "更新默认主题，简化工具之间的过渡动效。"
+    ],
+    "en": [
+      "Simpler transitions",
+      "Refreshed the default theme and transitions between tools."
+    ]
+  },
+  {
+    "version": "2.19",
+    "date": "2026-12-10",
+    "title": "不定积分增加推导过程",
+    "notes": [
+      "积分页增加分步解法，可以对照原式和计算结果查看推导。同步优化电脑端的布局。"
+    ],
+    "en": [
+      "Antiderivative steps",
+      "Follow the integration steps beside the original expression and result. Updated the desktop layout."
+    ]
+  },
+  {
+    "version": "2.18",
+    "date": "2026-10-17",
+    "title": "调整页脚计数器大小",
+    "notes": [
+      "分别调整电脑端和手机端的访问计数器显示尺寸。"
+    ],
+    "en": [
+      "Visitor counter sizes",
+      "Adjusted desktop and mobile counter sizes separately."
+    ]
+  },
+  {
+    "version": "2.17",
+    "date": "2026-10-17",
+    "title": "扩展桌面工作区",
+    "notes": [
+      "加宽首页和函数图像页，调整大屏上的卡片列数、导航宽度和标题大小。"
+    ],
+    "en": [
+      "Wider workspaces",
+      "Widened Home and Graphs and adjusted columns, headers and navigation on large screens."
+    ]
+  },
+  {
+    "version": "2.16",
+    "date": "2026-10-17",
+    "title": "校准隐式曲线性能检查",
+    "notes": [
+      "调整图像绘制的测试时间上限，减少启用过渡动画时的误报。"
+    ],
+    "en": [
+      "Implicit graph performance",
+      "Adjusted test timing to account for page transitions."
+    ]
+  },
+  {
+    "version": "2.15",
+    "date": "2026-10-17",
+    "title": "加入访问计数器",
+    "notes": [
+      "在各页面底部显示访问次数，注明访问统计的范围及本地计算方式。"
+    ],
+    "en": [
+      "Visit counters",
+      "Displayed visit counts and explained their scope and local calculations."
+    ]
+  },
+  {
+    "version": "2.14",
+    "date": "2026-10-17",
+    "title": "内置中文字体",
+    "notes": [
+      "将 Noto Sans SC 的常用汉字打包到站点，缺少本地字体时也能统一显示。"
+    ],
+    "en": [
+      "Bundled Chinese fonts",
+      "Included common Chinese glyphs from Noto Sans SC for devices without a local font."
+    ]
+  },
+  {
+    "version": "2.13",
+    "date": "2026-10-17",
+    "title": "优化中文排版",
+    "notes": [
+      "优先使用设备已安装的中文字体，调整标题字重和字号。"
+    ],
+    "en": [
+      "Chinese typography",
+      "Prefer installed Chinese fonts and adjust heading size and weight."
+    ]
+  },
+  {
+    "version": "2.12",
+    "date": "2026-10-17",
+    "title": "磨砂导航和键盘焦点",
+    "notes": [
+      "优化吸顶导航、卡片阴影、按钮和滚动条。使用键盘时可以更清楚地看到焦点位置。"
+    ],
+    "en": [
+      "Frosted navigation and keyboard focus",
+      "Improved sticky navigation, card shadows, controls, scrollbars and focus visibility."
+    ]
+  },
+  {
+    "version": "2.11",
+    "date": "2026-10-17",
+    "title": "加入页面过渡与按压反馈",
+    "notes": [
+      "为页面切换、结果出现、按钮按压和主题切换加入动效，并适配系统的减少动态效果设置。"
+    ],
+    "en": [
+      "Transitions and press feedback",
+      "Added motion for pages, results, button presses and themes with reduced-motion support."
+    ]
+  },
+  {
+    "version": "2.10",
+    "date": "2026-10-16",
+    "title": "首页卡片自适应排列",
+    "notes": [
+      "根据可用宽度切换卡片列数，修复工具入口超出页面的问题。"
+    ],
+    "en": [
+      "Responsive Home",
+      "Card columns now fit the available width."
+    ]
+  },
+  {
+    "version": "2.9",
+    "date": "2026-10-16",
+    "title": "修复旧主题的控件显示",
+    "notes": [
+      "补齐当时方舟主题的输入框、按钮与焦点颜色，修复部分页面样式不一致的问题。"
+    ],
+    "en": [
+      "Legacy theme fixes",
+      "Corrected field, button and focus colors for the Ark theme."
+    ]
+  },
+  {
+    "version": "2.8",
+    "date": "2026-10-16",
+    "title": "完善隐式曲线绘制",
+    "notes": [
+      "函数图像页完善了隐式方程绘图，并修正导航中当前页面的标识。"
+    ],
+    "en": [
+      "Implicit curves",
+      "Improved implicit graphing and the active navigation marker."
+    ]
+  },
+  {
+    "version": "2.7",
+    "date": "2026-10-16",
+    "title": "修正方程图像的比例",
+    "notes": [
+      "调整方程图像在不同画布比例下的显示。将当时的方舟外观设为默认主题。"
+    ],
+    "en": [
+      "Equation plot proportions",
+      "Adjusted equations for different canvas ratios and made Ark the default at that time."
+    ]
+  },
+  {
+    "version": "2.6",
+    "date": "2026-10-16",
+    "title": "矩阵乘方与正交化",
+    "notes": [
+      "线性代数增加矩阵的 n 次幂和施密特正交化。函数图像页开始支持方程绘图。"
+    ],
+    "en": [
+      "Matrix powers and orthogonalization",
+      "Added matrix powers, Gram–Schmidt and equation plots."
+    ]
+  },
+  {
+    "version": "2.5",
+    "date": "2026-10-16",
+    "title": "调整方舟主题",
+    "notes": [
+      "采用浅色底、黄色标记和直角控件，更新当时的方舟主题。"
+    ],
+    "en": [
+      "Ark theme refresh",
+      "Introduced light surfaces, yellow highlights and square controls."
+    ]
+  },
+  {
+    "version": "2.4",
+    "date": "2026-10-16",
+    "title": "无穷区间上的反常积分",
+    "notes": [
+      "支持积分上限或下限为无穷的情形，改进端点极限的数值估计。"
+    ],
+    "en": [
+      "Improper integrals over infinite intervals",
+      "Supported infinite bounds and improved endpoint estimates."
+    ]
+  },
+  {
+    "version": "2.3",
+    "date": "2026-10-16",
+    "title": "增加三种界面主题",
+    "notes": [
+      "加入方舟、霓虹和终端三种主题。V3.8 起，外观统一为浅色和深色。"
+    ],
+    "en": [
+      "Three themes",
+      "Added Ark, Neon and Terminal. Light and dark modes superseded them in V3.8."
+    ]
+  },
+  {
+    "version": "2.2",
+    "date": "2026-10-16",
+    "title": "手机矩阵键盘与图像清空",
+    "notes": [
+      "手机端输入矩阵时可使用数字键盘，简化行阶梯形结果更加醒目。函数图像支持一键清空，概率公式的上标显示也有调整。"
+    ],
+    "en": [
+      "Mobile matrix input and graph clearing",
+      "Added numeric input, highlighted reduced row echelon form, one-click graph clearing and clearer probability notation."
+    ]
+  },
+  {
+    "version": "2.1",
+    "date": "2026-10-16",
+    "title": "判断反常积分是否收敛",
+    "notes": [
+      "遇到积分区间中的奇点时，区分收敛和发散的情况。"
+    ],
+    "en": [
+      "Improper integral convergence",
+      "Distinguish convergence and divergence at singularities."
+    ]
+  },
+  {
+    "version": "2.0",
+    "date": "2026-10-16",
+    "title": "加入函数图像与概率分布",
+    "notes": [
+      "上线函数图像和概率分布页面。矩阵允许输入字母，增广矩阵可以直接求解方程组。",
+      "定积分支持精确结果以及含 π 和 e 的端点。增加三角函数输入和导数曲线。"
+    ],
+    "en": [
+      "Graphs and probability",
+      "Added graphing, distributions, symbolic matrix entries and direct solutions of augmented systems.",
+      "Added exact definite integrals, bounds involving π and e, trigonometric input and derivative plots."
+    ]
+  },
+  {
+    "version": "1.2",
+    "date": "2026-10-16",
+    "title": "示例公式显示上标",
+    "notes": [
+      "示例按钮用上标显示幂次，点击后仍会填入可计算的表达式。"
+    ],
+    "en": [
+      "Powers in examples",
+      "Example buttons display superscripts and insert parseable expressions."
+    ]
+  },
+  {
+    "version": "1.1",
+    "date": "2026-10-16",
+    "title": "让示例公式更易读",
+    "notes": [
+      "示例按钮改用易读的数学符号，点选后自动填入输入框。"
+    ],
+    "en": [
+      "Readable examples",
+      "Select an example to insert its expression automatically."
+    ]
+  },
+  {
+    "version": "1.0",
+    "date": "2026-10-16",
+    "title": "首页开始记录版本",
+    "notes": [
+      "在「蒲瓜的计算器」首页显示版本和更新时间，导航标出当前页面。"
+    ],
+    "en": [
+      "Home version information",
+      "Show the calculator version, update time and current page."
+    ]
+  },
+  {
+    "version": null,
+    "date": "2026-10-15",
+    "title": "蒲瓜的计算器初版",
+    "notes": [
+      "从矩阵运算和线性变换起步，加入行变换过程、方程组通解与符号键盘。微积分随后拆分为极限、微分和积分三个页面。"
+    ],
+    "en": [
+      "Pugua Calculator begins",
+      "Matrix operations and linear transformations included row steps, general solutions and a symbol keyboard. Calculus later split into limits, derivatives and integrals."
+    ]
+  }
+]

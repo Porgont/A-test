@@ -49,7 +49,7 @@ export function effectSections(k){
   if(isCard(k))pages.words='文字排版';
   if(k==='clock'||k==='timer')pages.typeFx='数字渐变';
   pages.blur='高斯模糊';
-  if(k!=='rolling')pages.dropShadow='组件投影';
+  pages.dropShadow='组件投影';
   if(textWidgets.includes(k)){pages.typeShadow='文字投影';pages.typeGlow='文字外发光'}
   return pages;
 }

@@ -25,9 +25,9 @@ export const appFiles=[
       ...scripts.map(f=>f+'.mjs'),...art.map(f=>'art/'+f)].map(f=>'public/'+f),
   ...['bili','guest-room','core','music','service','device','layers','interaction','components','addons','scenes','editing','styles','plates','gallery-output'].map(f=>'test/'+f+'.test.mjs')
 ];
-const newsFiles=['updates.css','updates.js','updates.json'];
+const newsFiles=['updates.css','updates.js','updates.json','updates-archive.json'];
 export const deliveryFiles=[
-  ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...newsFiles.map(f=>'app/'+f),...appFiles.map(f=>'app/'+f)
+  ...Object.keys(pinned().files).map(destination),'使用说明.txt','app/version.json',...newsFiles.map(f=>'app/'+f),...appFiles.map(f=>'app/'+f),'app/public/display.css','app/public/display.js'
 ];
 export function liveZip(){
   const files=desktopFiles();
@@ -38,11 +38,21 @@ export function liveZip(){
   for(const name of appFiles){
     let bytes=readFileSync(join(source,name));
     if(!name.endsWith('.png')){
-      const text=bytes.toString('utf8').replace(/\r\n/g,'\n');
+      let text=bytes.toString('utf8').replace(/\r\n/g,'\n');
+      if(name==='public/index.html'){
+        text=text
+          .replace('<html lang="zh-CN">','<html lang="zh-CN" data-edition="desktop">')
+          .replace('<link rel="stylesheet" href="./studio.css">','<link rel="stylesheet" href="./studio.css">\n<link rel="stylesheet" href="./display.css">')
+          .replace('<script defer src="./language.js"></script>','<script defer src="./language.js"></script>\n<script defer src="./display.js"></script>');
+      }
       bytes=Buffer.from(name.endsWith('.cmd')?text.replace(/\n/g,'\r\n'):text);
     }
     files.push({path:'app/'+name,bytes});
   }
+  files.push(
+    {path:'app/public/display.css',bytes:Buffer.from(displayStyle+'\n')},
+    {path:'app/public/display.js',bytes:Buffer.from(displayStart+'\n'+displayScript+'\n')}
+  );
   const packed=files.map(({path,bytes})=>({path:'PuguaLive/'+path,bytes,
     compressed:path.endsWith('.png')?undefined:deflateRawSync(bytes)}));
   return Buffer.concat(zipParts(packed));
