@@ -161,7 +161,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
     if(zoom)zoom.setAttribute('aria-pressed',String(zoomed));
     cancelAnimationFrame(raf);
     if(slow){
-      const wait=65-(performance.now()-lastPaint);
+      const wait=55-(performance.now()-lastPaint);
       if(wait>0){
         if(!refreshTimer)refreshTimer=setTimeout(()=>{raf=requestAnimationFrame(paintPreview)},wait);
         return;
@@ -194,7 +194,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);set(e)};
       dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))set(e)};
     }
-    refresh(e.type==='input'&&e.target.type==='color');
+    refresh();
   }
   function update(e){
     if(e.target.matches('[data-lyrics-bg]')){
@@ -232,7 +232,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       setLayerShadow(ctx,page,{...shadow,[key]:value});
       if(key==='angle')one('.fx-dial i').style.transform='rotate('+-value+'deg)';
     }
-    refresh(e.type==='input'&&e.target.type==='color');
+    refresh(e.type==='input'&&(e.target.type==='color'||e.target.type==='range'));
   }
   function syncNumber(key,value){
     for(const el of pane.querySelectorAll('[data-field="'+key+'"]')){

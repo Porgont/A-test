@@ -120,9 +120,9 @@ export function installTypeInspector(get,commit,getKind,report){
         redraw=key.endsWith('.font')||key==='v.rollColor'||key==='card.picture';
       }
       const patch=lookPatch(ctx),opts={render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'};
-      if(e.type==='input'&&e.target.type==='color'&&!redraw){
+      if(e.type==='input'&&(e.target.type==='color'||e.target.type==='range')&&!redraw){
         pendingColor={patch,opts};
-        if(!colorTimer)colorTimer=setTimeout(flushColor,65);
+        if(!colorTimer)colorTimer=setTimeout(flushColor,55);
         return;
       }
       clearTimeout(colorTimer);colorTimer=0;pendingColor=null;

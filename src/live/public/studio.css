@@ -51,9 +51,9 @@ h3{font-size:14px}
 .mono,.coord,output,.time-labels,.dimensions,.reading,.slot-dim{font-variant-numeric:tabular-nums}
 code{font-family:Consolas,"SFMono-Regular",monospace;font-size:13px}
 .ico{flex-shrink:0;vertical-align:middle;display:inline-block}
-.glass{border:1px solid var(--edge);box-shadow:var(--shadow);background:var(--panel);backdrop-filter:blur(38px) saturate(142%);-webkit-backdrop-filter:blur(38px) saturate(142%);border-radius:3px}
+.glass{border:1px solid var(--edge);box-shadow:var(--shadow);background:var(--panel);backdrop-filter:blur(16px) saturate(136%);-webkit-backdrop-filter:blur(16px) saturate(136%);border-radius:3px}
 .mast{width:100%;height:var(--mast);border-bottom:1px solid color-mix(in srgb,var(--edge) 84%,var(--stroke));background:var(--top);
- backdrop-filter:saturate(168%) blur(34px);-webkit-backdrop-filter:saturate(168%) blur(34px);position:sticky;top:0;z-index:5;box-shadow:0 2px 20px #234b9907}
+ backdrop-filter:saturate(150%) blur(16px);-webkit-backdrop-filter:saturate(150%) blur(16px);position:sticky;top:0;z-index:5;box-shadow:0 2px 20px #234b9907}
 .bar,.desk{width:min(var(--limit),100% - 2 * var(--rim));margin-inline:auto}
 .bar,.brand,nav,.mast-actions,.saved,.tools,.preview-actions,.measure-info,.measure,.demo-label,.hotkeys,.flex,.copy-group,.btn,.inline-form,.btns,.dialog-actions{display:flex;align-items:center}
 .bar{height:100%;gap:clamp(24px,3.3vw,66px)}
@@ -105,8 +105,9 @@ nav button[aria-current=page]:after{content:"";position:absolute;inset:auto 1px 
 .part-empty-quick>span{font-size:12px;color:var(--dim)}
 .part-empty-quick>div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .part-empty-quick .btn{min-height:30px;padding:0 11px;font-size:12.5px}
-.workspace{display:flex;flex-direction:column;min-width:0;gap:var(--gap)}
+.workspace{display:flex;flex-direction:column;min-width:0;gap:var(--gap);contain:layout style}
 .preview,.quick,.layers-dock,.inspector{padding:0 var(--pad);min-width:0}
+.layers-dock,.inspector{contain:layout style}
 .panel-title,.dialog-title,.field-label,.group-title,.toggle-line,.sync-row,.lan-url{display:flex;align-items:center;justify-content:space-between}
 .panel-title{height:var(--panel-h);flex:none}
 .preview-title{justify-content:flex-start}

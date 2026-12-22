@@ -102,7 +102,7 @@ export function paintPlate(el,item,src){
   }
   const paper=old||document.createElement('img');
   if(!old){
-    paper.alt='';paper.draggable=false;paper.className='plate-paper';
+    paper.alt='';paper.draggable=false;paper.decoding='async';paper.className='plate-paper';
     el.prepend(paper);
   }
   if(paper.getAttribute('src')!==src){
@@ -358,7 +358,7 @@ export class LiveEffects {
         const clip=document.createElement('span');
         clip.className='fly-plate-clip';
         const bgImg=document.createElement('img');
-        bgImg.className='fly-plate-bg plate-paper';bgImg.alt='';bgImg.draggable=false;
+        bgImg.className='fly-plate-bg plate-paper';bgImg.alt='';bgImg.draggable=false;bgImg.decoding='async';
         bgImg.style.cssText=plateGeometry(item);
         bgImg.src=plateSource(item.file,c.skin==='night');
         clip.append(bgImg);

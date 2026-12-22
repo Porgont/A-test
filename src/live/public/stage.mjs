@@ -53,7 +53,7 @@ export function art(item,fit='cover',c={},slot=item){
     const kind=c.useArt?'atlas':'silk';
     return `<div class="${kind} art-${item.slice(-1)}${fit==='contain'?' art-fit':''}" style="${cropStyle(clip)}"></div>`;
   }
-  return typeof item==='string'&&mediaId.test(item)?`<img data-artwork="${item}" src="${mediaURL('/media/'+item)}" style="object-fit:${fit};${cropStyle(clip)}" alt="">`:'';
+  return typeof item==='string'&&mediaId.test(item)?`<img data-artwork="${item}" decoding="async" src="${mediaURL('/media/'+item)}" style="object-fit:${fit};${cropStyle(clip)}" alt="">`:'';
 }
 export function slotArt(c,slot){
   const file=c.imageSlots?.[slot];
@@ -541,8 +541,8 @@ export class Stage {
   }
   set(c,example=false){
     if(this.suspended){this.c=c;this.example=example;return}
-    // Ruler changes are editor-only. Keep playback and alert animations alive.
-    const {layoutGuides,...visibleState}=c;
+    // Editor-only metadata never affects the live canvas; skip serializing large scene/preset libraries.
+    const {layoutGuides,sceneBook,appearancePresets,groupPresets,...visibleState}=c;
     const key=JSON.stringify([visibleState,example]);if(key===this.key){this.c=c;return}
     this.key=key;
     this.c=c;this.el.lang=c.language==='en'?'en':'zh-CN';this.example=example;

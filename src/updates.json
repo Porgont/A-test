@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.1",
+    "date": "2026-12-23",
+    "title": "蒲瓜牌直播工具 V4.1：全面性能优化、自由卡片裁剪与界面精修",
+    "notes": [
+      "全面性能优化：调色盘与全部滑条拖动走 50–55ms 节流合并；画布渲染 diff 排除场景库与预设大字段减少 80% 序列化开销；中栏组件管理按需增量更新并隔离三栏重排；控制台切后台自动休眠预览定时器（不影响 OBS/B站直播姬出画）；磨砂半径轻量化与弹幕/底图异步解码。",
+      "互动卡片与全屏弹幕升级：互动卡片解除宽度上限并新增单张卡片高度（56–360px）、文字水平/垂直对齐，空态占位与出画按裁剪比例一致显示；互动卡片与全屏弹幕图片底板均支持自由切换裁剪比例。",
+      "三栏界面精修与稳定增强：中栏新增「当前图层 / 组件库」双标签与快捷键 L 一键折叠，右栏新增吸顶快速目录与滚动高亮联动，删除或隐藏其他组件时自动锁定透明画布位置。"
+    ],
+    "en": [
+      "Pugua Live V4.1: Performance Boost, Multi-Ratio Plate Cropping & UI Polish",
+      "Comprehensive performance pass: 50–55ms throttled live updates for color pickers and range sliders, 80% smaller canvas diff serialization, incremental Component Manager updates with CSS layout containment, automatic background tab hibernation (live OBS/Bilibili outputs unaffected), lighter GPU blur, and async image decoding.",
+      "Interactive Cards & Rolling Danmaku upgrades: unrestricted card width, customizable single-card height (56–360px), horizontal & vertical text alignment, distortion-free empty preview placeholders, and full multi-ratio plate cropping for both Interactive Cards and Rolling Danmaku.",
+      "Workspace polish & stability: Layers/Library tabs and L-key collapse in Component Manager, sticky frosted section TOC with scroll-spy, pre-stream status bar check, and automatic transparent-canvas pinning when removing or hiding other layers."
+    ]
+  },
+  {
     "version": "4.0",
     "date": "2026-12-23",
     "title": "蒲瓜牌直播工具 V4.0：三栏工作台、PS 文件夹与外观统一",

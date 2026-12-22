@@ -197,8 +197,10 @@ function setConfig(patch,{render=true,merge='',history=true,label=''}={}){
   }
   const next=applySettings(c,patch),keys=changed(c,next);
   if(!keys.length)return;
-  const encoded=JSON.stringify(next);
-  if(encoded.length>648000&&new Blob([encoded]).size>1900*1024)throw Error('场景数据已满，请先导出并删除不用的场景或预设。');
+  if(!merge){
+    const encoded=JSON.stringify(next);
+    if(encoded.length>648000&&new Blob([encoded]).size>1900*1024)throw Error('场景数据已满，请先导出并删除不用的场景或预设。');
+  }
   if(history)edits.push(c,next,keys,{label,merge});
   c=next;Object.assign(pending,pick(c,keys));
   paint(render);status();clearTimeout(syncTimer);syncTimer=setTimeout(sync,merge?140:15);
@@ -285,7 +287,7 @@ function applyPreviewPause(){
   if(!box||!preview)return;
   preview.classList.toggle('preview-paused',previewPaused);
   box.hidden=!previewPaused;
-  stage?.suspend(previewPaused);
+  stage?.suspend(previewPaused||document.hidden);
   if(toggleBtn){
     toggleBtn.setAttribute('aria-pressed',String(previewPaused));
     toggleBtn.innerHTML=icon(previewPaused?'play':'pause',16)+'<span>'+(previewPaused?'恢复预览':'暂停预览')+'</span>';
@@ -439,6 +441,7 @@ function panelLook(id){
     <div class="look-grid">${defaultCard}${items.map(card).join('')}</div></div>`);
   modal.dataset.lookScene=c.currentScene;
 }
+let lastDockMarkup='';
 function drawControls(reset=false){
   const el=$('#controls'),top=el.scrollTop,entry=titleFor[tab];
   const dock=$('#layersDock'),dockTop=dock?dock.scrollTop:0;
@@ -450,7 +453,10 @@ function drawControls(reset=false){
   el.dataset.page=tab;
   const kind=activeKind(),id=ownerFor(kind),view=instanceConfig(c,id);
   html('#panelTitle',icon(entry[0],21)+entry[1]);
-  if(dock)dock.innerHTML=layersDockPane(c,dockTab);
+  if(dock){
+    const nextDock=layersDockPane(c,dockTab);
+    if(nextDock!==lastDockMarkup){dock.innerHTML=nextDock;lastDockMarkup=nextDock}
+  }
   if(el&&!el.dataset.tocSpy){
     el.dataset.tocSpy='1';
     let raf=0;
@@ -728,7 +734,11 @@ async function boot(){
     onlineStream=draft?draft.listen(onEvent,onConnection):listen('editor',onEvent,onConnection);
     if(conn.missing)toast('有 '+conn.missing+' 张图片已被浏览器清除，请重新上传或导入备份。',true);
     else if(draft&&!conn.canSave)toast('当前浏览器无法保存草稿，离开前请先导出 JSON。',true);
-    setInterval(renderProgress,300);
+    setInterval(()=>{if(!document.hidden)renderProgress()},300);
+    document.addEventListener('visibilitychange',()=>{
+      stage?.suspend(previewPaused||document.hidden);
+      if(!document.hidden)renderProgress();
+    });
     function routeToTab(){
       const target=location.hash.slice(1);
       if(target==='update'&&draft)browserGuide(true);
@@ -1775,11 +1785,11 @@ document.addEventListener('click',e=>{
   if(b.dataset.act==='pickWidget'&&(e.ctrlKey||e.metaKey))return designer.action('markLayer',b.dataset.item);
   buttonAction(b).catch(report);
 });
-let colorInputTimer=0,pendingColorInput=null;
-function flushColorInput(){
-  if(!pendingColorInput)return;
-  clearTimeout(colorInputTimer);colorInputTimer=0;
-  const {el,k,val}=pendingColorInput;pendingColorInput=null;
+let liveInputTimer=0,pendingLiveInput=null;
+function flushLiveInput(){
+  if(!pendingLiveInput)return;
+  clearTimeout(liveInputTimer);liveInputTimer=0;
+  const {el,k,val}=pendingLiveInput;pendingLiveInput=null;
   setField(el,k,val,{render:false,merge:k});
 }
 document.addEventListener('input',e=>{
@@ -1793,12 +1803,15 @@ document.addEventListener('input',e=>{
   if(!k||el.matches('select,[type="checkbox"],[type="number"]')||e.isComposing)return;
   if(el.type==='range'){
     rangeFill(el);put('#'+k+'-val',el.value+el.dataset.unit);
+    pendingLiveInput={el,k,val:readSetting(el)};
+    if(!liveInputTimer)liveInputTimer=setTimeout(flushLiveInput,50);
+    return;
   }
   if(el.type==='color'){
     const code=el.closest('.color-pick')?.querySelector('code');
     if(code)code.textContent=el.value.toUpperCase();
-    pendingColorInput={el,k,val:readSetting(el)};
-    if(!colorInputTimer)colorInputTimer=setTimeout(flushColorInput,65);
+    pendingLiveInput={el,k,val:readSetting(el)};
+    if(!liveInputTimer)liveInputTimer=setTimeout(flushLiveInput,55);
     return;
   }
   setField(el,k,readSetting(el),{render:false,merge:k});
@@ -1829,7 +1842,7 @@ document.addEventListener('change',e=>{
   }
   if(el.id==='progress')return timing('seek',Number(el.value)).catch(report);
   if(k){
-    if(el.type==='color'){clearTimeout(colorInputTimer);colorInputTimer=0;pendingColorInput=null}
+    if(el.type==='color'||el.type==='range'){clearTimeout(liveInputTimer);liveInputTimer=0;pendingLiveInput=null}
     const owner=controlOwner(el),view=instanceConfig(c,owner);
     if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
     const rebuild=el.matches('select,[type="number"]')||['rolling','rollSafe','album','chatHeader','chatStar','showFaces','showIcons','showMedals','badgeDot'].includes(k);
