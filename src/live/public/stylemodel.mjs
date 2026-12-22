@@ -46,6 +46,7 @@ export function letteringState({kind:k,style:s,values:v},type='message'){
 export function effectSections(k){
   const pages={};
   if(k!=='game')pages.surface=ordinaryPlate(k)||isPanel(k)||isCard(k)||k==='glass'?'底板':'图层';
+  if(isCard(k))pages.words='文字排版';
   if(k==='clock'||k==='timer')pages.typeFx='数字渐变';
   pages.blur='高斯模糊';
   if(k!=='rolling')pages.dropShadow='组件投影';

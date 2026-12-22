@@ -48,7 +48,7 @@ for(const k of [...Object.keys(widgetTypes),...Object.keys(layerTypes)]){
   test(k+' separates typography, content, glass, strokes and projections',()=>{
     const [c,id]=example(k),before=structuredClone(c),ctx=beginLook(c,id);
     const panel=typeInspector(c,id,k),pages=effectSections(k);
-    const all=Object.keys(pages).map(page=>layerFields(ctx,page)).join('');
+    const all=Object.keys(pages).filter(page=>!(k==='cards'&&page==='words')).map(page=>layerFields(ctx,page)).join('');
     const [type,surface]=required[k];
     checkFields(panel,type);
     checkFields(all,surface);

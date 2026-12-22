@@ -1,4 +1,4 @@
-import {esc,skins,cardLooks,widgetBlur,widgetSurface,instanceConfig,isHidden,layerFlagPatch,applySettings} from './core.mjs';
+import {esc,skins,cardLooks,cardNames,widgetBlur,widgetSurface,instanceConfig,isHidden,layerFlagPatch,applySettings} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage} from './stage.mjs';
 import {glowSamples,shadowSamples,typeGlowCSS} from './shadows.mjs';
@@ -63,6 +63,7 @@ export function layerFields(ctx,page){
   const ui=fieldUI(ctx);
   if(page==='blur')return blurFields(ctx,ui);
   if(page==='surface')return surfaceFields(ctx,{...ui,presets});
+  if(page==='words'&&ctx.card)return cardFields(ctx,'words',ui)+cardFields(ctx,'stroke',ui);
   if(page==='typeFx')return typeEffects(ctx,ui);
   if(page==='typeGlow')return glowControls(glowValue(ctx.look,ctx.type));
   return projectionControls(shadowValue(ctx,page))+
@@ -86,6 +87,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       <p class="note">预览仅在这里显示。应用设置后，可一次撤销。</p>
     </div>
     <div class="fx-options">
+      ${isCard?'<div class="fx-scope-bar"><span>当前独立编辑</span><b data-fx-scope></b><small>仅影响此类消息</small></div>':''}
       <div class="fx-pages">${nav.join('')}</div>
       <div class="fx-actions"><b data-fx-heading></b><button type="button" class="btn linklike" data-reset-section>${icon('undo',14)}恢复默认</button></div>
       <section data-pane=""></section>
@@ -118,10 +120,15 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       }catch(error){warn(error.message)}
     });
   }
+  const scopeName=()=>ctx.type==='guard'?`上舰 · ${['','总督','提督','舰长'][ctx.rank]}`:cardNames[ctx.type]||ctx.type;
   function display(rebuildDemo=false){
     if(demo&&rebuildDemo)demo.innerHTML=cardExample(ctx.type,ctx.rank,night);
     for(const btn of root.querySelectorAll('[data-fx-page]'))btn.setAttribute('aria-pressed',String(page===btn.dataset.fxPage));
-    one('[data-fx-heading]').textContent=pages[page];
+    const scopeEl=one('[data-fx-scope]');
+    if(scopeEl)scopeEl.textContent=scopeName();
+    one('[data-fx-heading]').textContent=isCard?`${pages[page]} · ${scopeName()}`:pages[page];
+    const dup=one('[data-duplicate]');
+    if(dup)dup.innerHTML=`${icon('copy',15)}将「${pages[page]}」应用到全部类型`;
     pane.dataset.pane=page;
     pane.innerHTML=layerFields(ctx,page);
     const dial=one('.fx-dial');
@@ -158,7 +165,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
     }else if(key.includes('.')){
       updateField(ctx,key,value);
       if(key==='ly.bgOpacity')one('[data-lyrics-bg]').checked=value>0;
-      if(key==='face.gradient')return display();
+      if(key==='face.gradient'||key==='card.font')return display();
       // A newly chosen fill or border color should match the shown numeric values.
       if(key==='s.fill'&&ctx.s.alpha===undefined){
         ctx.s.alpha=c.glass;syncNumber('s.alpha',c.glass);
@@ -263,7 +270,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       ctx.card.blur=-1;
       warn('跟随组件的消息类型将使用这个模糊值。');
     }else if('duplicate'in d){
-      duplicateCards(ctx);warn('已复制到全部消息类型，应用设置后生效。');
+      duplicateCards(ctx,page==='words'?'words':'effects');warn(page==='words'?'已将排版复制到全部消息类型，应用设置后生效。':'已复制到全部消息类型，应用设置后生效。');
     }else if(d.look)panelPreset(ctx,d.look);
     else if(d.clockPreset)clockPreset(ctx,d.clockPreset);
     else if('resetSection'in d)restoreSection(ctx,page);
