@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="4.0" data-zip-bytes="45857122" data-zip-hash="848861deb64a1b46b532f22c0476fef82e3a837598cf994e6fda0d654fdb03d4">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="4.0" data-zip-bytes="45857541" data-zip-hash="db23c7e85a163e205b16d2ba0f69d79549559315590f436b9e903784d46f52d7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10788,6 +10788,13 @@ function typeInspector(c,id,k,type){
 }
 // Continuous edits leave the input node mounted, preserving the caret and scroll.
 function installTypeInspector(get,commit,getKind,report){
+  let colorTimer=0,pendingColor=null;
+  function flushColor(){
+    if(!pendingColor)return;
+    clearTimeout(colorTimer);colorTimer=0;
+    const {patch,opts}=pendingColor;pendingColor=null;
+    commit(patch,opts);
+  }
   function edit(e){
     const box=e.target.closest('#partFields .type-inspector');
     if(!box||e.isComposing)return;
@@ -10797,6 +10804,7 @@ function installTypeInspector(get,commit,getKind,report){
       let redraw=false,key='';
       const ctx=beginLook(get(),id,getKind());
       if(e.type==='click'){
+        flushColor();
         const b=e.target.closest('button')?.dataset;
         if(!b)return;
         if(b.typeAlign)updateField(ctx,b.typeAlign,b.side);
@@ -10830,7 +10838,14 @@ function installTypeInspector(get,commit,getKind,report){
         }
         redraw=key.endsWith('.font')||key==='v.rollColor'||key==='card.picture';
       }
-      commit(lookPatch(ctx),{render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'});
+      const patch=lookPatch(ctx),opts={render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'};
+      if(e.type==='input'&&e.target.type==='color'&&!redraw){
+        pendingColor={patch,opts};
+        if(!colorTimer)colorTimer=setTimeout(flushColor,65);
+        return;
+      }
+      clearTimeout(colorTimer);colorTimer=0;pendingColor=null;
+      commit(patch,opts);
       if(redraw)box.innerHTML=typeContent(beginLook(get(),id,getKind()));
     }catch(error){report(error)}
   }
@@ -14561,24 +14576,35 @@ function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,saveMedia
   const one=q=>root.querySelector(q),pane=one('[data-pane]'),demo=one('[data-samples]');
   const preview=demo?null:new Stage(one('#fx-preview')),compare=one('[data-compare-look]'),zoom=one('[data-zoom-part]');
   const warn=text=>one('.fx-warning').textContent=text;
-  function refresh(){
+  let refreshTimer=0,lastPaint=0;
+  function paintPreview(){
+    refreshTimer=0;lastPaint=performance.now();
+    if(!root.isConnected||!modal.open)return;
+    try{
+      let view=before?c:lookPreview(ctx);
+      if(demo){
+        renderCardExample(demo,instanceConfig(view,id),ctx.type,ctx.rank,night);
+        return;
+      }
+      if(isHidden(view,id))view=applySettings(view,layerFlagPatch(view,id,'hidden',false));
+      preview.focusPart=zoomed?id:'';
+      preview.set(view,true);preview.fit();
+    }catch(error){warn(error.message)}
+  }
+  function refresh(slow=false){
     compare.setAttribute('aria-pressed',String(before));
     compare.textContent=before?'返回修改后':'查看修改前';
     if(zoom)zoom.setAttribute('aria-pressed',String(zoomed));
     cancelAnimationFrame(raf);
-    raf=requestAnimationFrame(()=>{
-      if(!root.isConnected||!modal.open)return;
-      try{
-        let view=before?c:lookPreview(ctx);
-        if(demo){
-          renderCardExample(demo,instanceConfig(view,id),ctx.type,ctx.rank,night);
-          return;
-        }
-        if(isHidden(view,id))view=applySettings(view,layerFlagPatch(view,id,'hidden',false));
-        preview.focusPart=zoomed?id:'';
-        preview.set(view,true);preview.fit();
-      }catch(error){warn(error.message)}
-    });
+    if(slow){
+      const wait=65-(performance.now()-lastPaint);
+      if(wait>0){
+        if(!refreshTimer)refreshTimer=setTimeout(()=>{raf=requestAnimationFrame(paintPreview)},wait);
+        return;
+      }
+    }
+    clearTimeout(refreshTimer);refreshTimer=0;
+    raf=requestAnimationFrame(paintPreview);
   }
   const scopeName=()=>ctx.type==='guard'?`上舰 · ${['','总督','提督','舰长'][ctx.rank]}`:cardNames[ctx.type]||ctx.type;
   function display(rebuildDemo=false){
@@ -14604,7 +14630,7 @@ function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,saveMedia
       dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);set(e)};
       dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))set(e)};
     }
-    refresh();
+    refresh(e.type==='input'&&e.target.type==='color');
   }
   function update(e){
     if(e.target.matches('[data-lyrics-bg]')){
@@ -14642,7 +14668,7 @@ function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,saveMedia
       setLayerShadow(ctx,page,{...shadow,[key]:value});
       if(key==='angle')one('.fx-dial i').style.transform='rotate('+-value+'deg)';
     }
-    refresh();
+    refresh(e.type==='input'&&e.target.type==='color');
   }
   function syncNumber(key,value){
     for(const el of pane.querySelectorAll('[data-field="'+key+'"]')){
@@ -16974,6 +17000,13 @@ document.addEventListener('click',e=>{
   if(b.dataset.act==='pickWidget'&&(e.ctrlKey||e.metaKey))return designer.action('markLayer',b.dataset.item);
   buttonAction(b).catch(report);
 });
+let colorInputTimer=0,pendingColorInput=null;
+function flushColorInput(){
+  if(!pendingColorInput)return;
+  clearTimeout(colorInputTimer);colorInputTimer=0;
+  const {el,k,val}=pendingColorInput;pendingColorInput=null;
+  setField(el,k,val,{render:false,merge:k});
+}
 document.addEventListener('input',e=>{
   const el=e.target, k=el.dataset.setting;
   if(el.id==='searchLayers')return filterLibrary(el.value);
@@ -16986,7 +17019,13 @@ document.addEventListener('input',e=>{
   if(el.type==='range'){
     rangeFill(el);put('#'+k+'-val',el.value+el.dataset.unit);
   }
-  if(el.type==='color')put('.color-pick code',el.value.toUpperCase());
+  if(el.type==='color'){
+    const code=el.closest('.color-pick')?.querySelector('code');
+    if(code)code.textContent=el.value.toUpperCase();
+    pendingColorInput={el,k,val:readSetting(el)};
+    if(!colorInputTimer)colorInputTimer=setTimeout(flushColorInput,65);
+    return;
+  }
   setField(el,k,readSetting(el),{render:false,merge:k});
 });
 document.addEventListener('compositionend',e=>{
@@ -17015,6 +17054,7 @@ document.addEventListener('change',e=>{
   }
   if(el.id==='progress')return timing('seek',Number(el.value)).catch(report);
   if(k){
+    if(el.type==='color'){clearTimeout(colorInputTimer);colorInputTimer=0;pendingColorInput=null}
     const owner=controlOwner(el),view=instanceConfig(c,owner);
     if(el.type==='number'&&!el.value||k==='streamer'&&owner&&!el.value.trim()){el.value=view[k];return}
     const rebuild=el.matches('select,[type="number"]')||['rolling','rollSafe','album','chatHeader','chatStar','showFaces','showIcons','showMedals','badgeDot'].includes(k);

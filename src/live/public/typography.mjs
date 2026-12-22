@@ -69,6 +69,13 @@ export function typeInspector(c,id,k,type){
 }
 // Continuous edits leave the input node mounted, preserving the caret and scroll.
 export function installTypeInspector(get,commit,getKind,report){
+  let colorTimer=0,pendingColor=null;
+  function flushColor(){
+    if(!pendingColor)return;
+    clearTimeout(colorTimer);colorTimer=0;
+    const {patch,opts}=pendingColor;pendingColor=null;
+    commit(patch,opts);
+  }
   function edit(e){
     const box=e.target.closest('#partFields .type-inspector');
     if(!box||e.isComposing)return;
@@ -78,6 +85,7 @@ export function installTypeInspector(get,commit,getKind,report){
       let redraw=false,key='';
       const ctx=beginLook(get(),id,getKind());
       if(e.type==='click'){
+        flushColor();
         const b=e.target.closest('button')?.dataset;
         if(!b)return;
         if(b.typeAlign)updateField(ctx,b.typeAlign,b.side);
@@ -111,7 +119,14 @@ export function installTypeInspector(get,commit,getKind,report){
         }
         redraw=key.endsWith('.font')||key==='v.rollColor'||key==='card.picture';
       }
-      commit(lookPatch(ctx),{render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'});
+      const patch=lookPatch(ctx),opts={render:false,merge:key?id+'-'+ctx.type+'-'+key:'',label:'组件管理'};
+      if(e.type==='input'&&e.target.type==='color'&&!redraw){
+        pendingColor={patch,opts};
+        if(!colorTimer)colorTimer=setTimeout(flushColor,65);
+        return;
+      }
+      clearTimeout(colorTimer);colorTimer=0;pendingColor=null;
+      commit(patch,opts);
       if(redraw)box.innerHTML=typeContent(beginLook(get(),id,getKind()));
     }catch(error){report(error)}
   }

@@ -140,24 +140,35 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
   const one=q=>root.querySelector(q),pane=one('[data-pane]'),demo=one('[data-samples]');
   const preview=demo?null:new Stage(one('#fx-preview')),compare=one('[data-compare-look]'),zoom=one('[data-zoom-part]');
   const warn=text=>one('.fx-warning').textContent=text;
-  function refresh(){
+  let refreshTimer=0,lastPaint=0;
+  function paintPreview(){
+    refreshTimer=0;lastPaint=performance.now();
+    if(!root.isConnected||!modal.open)return;
+    try{
+      let view=before?c:lookPreview(ctx);
+      if(demo){
+        renderCardExample(demo,instanceConfig(view,id),ctx.type,ctx.rank,night);
+        return;
+      }
+      if(isHidden(view,id))view=applySettings(view,layerFlagPatch(view,id,'hidden',false));
+      preview.focusPart=zoomed?id:'';
+      preview.set(view,true);preview.fit();
+    }catch(error){warn(error.message)}
+  }
+  function refresh(slow=false){
     compare.setAttribute('aria-pressed',String(before));
     compare.textContent=before?'返回修改后':'查看修改前';
     if(zoom)zoom.setAttribute('aria-pressed',String(zoomed));
     cancelAnimationFrame(raf);
-    raf=requestAnimationFrame(()=>{
-      if(!root.isConnected||!modal.open)return;
-      try{
-        let view=before?c:lookPreview(ctx);
-        if(demo){
-          renderCardExample(demo,instanceConfig(view,id),ctx.type,ctx.rank,night);
-          return;
-        }
-        if(isHidden(view,id))view=applySettings(view,layerFlagPatch(view,id,'hidden',false));
-        preview.focusPart=zoomed?id:'';
-        preview.set(view,true);preview.fit();
-      }catch(error){warn(error.message)}
-    });
+    if(slow){
+      const wait=65-(performance.now()-lastPaint);
+      if(wait>0){
+        if(!refreshTimer)refreshTimer=setTimeout(()=>{raf=requestAnimationFrame(paintPreview)},wait);
+        return;
+      }
+    }
+    clearTimeout(refreshTimer);refreshTimer=0;
+    raf=requestAnimationFrame(paintPreview);
   }
   const scopeName=()=>ctx.type==='guard'?`上舰 · ${['','总督','提督','舰长'][ctx.rank]}`:cardNames[ctx.type]||ctx.type;
   function display(rebuildDemo=false){
@@ -183,7 +194,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);set(e)};
       dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))set(e)};
     }
-    refresh();
+    refresh(e.type==='input'&&e.target.type==='color');
   }
   function update(e){
     if(e.target.matches('[data-lyrics-bg]')){
@@ -221,7 +232,7 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       setLayerShadow(ctx,page,{...shadow,[key]:value});
       if(key==='angle')one('.fx-dial i').style.transform='rotate('+-value+'deg)';
     }
-    refresh();
+    refresh(e.type==='input'&&e.target.type==='color');
   }
   function syncNumber(key,value){
     for(const el of pane.querySelectorAll('[data-field="'+key+'"]')){
