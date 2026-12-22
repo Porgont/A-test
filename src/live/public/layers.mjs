@@ -5,7 +5,6 @@ import {icon} from './icons.mjs';
 import {isClip,extraTypes,boardArts} from './widgets.mjs';
 import {typeInspector} from './typography.mjs';
 import {hasEffects} from './stylemodel.mjs';
-import {platePanel} from './plateeditor.mjs';
 const grip=icon('grip',18);
 export function layerName(c,id){
   const layer=c.layers[id],label=widgetInfo(c,id).label;
@@ -143,7 +142,9 @@ export function layerRows(c){
   const active=layerStack(c);
   const list=active.map(id=>{
     const name=esc(layerName(c,id)),v=c.layers[id],hidden=isHidden(c,id),locked=isLocked(c,id);
-    const preview=v?.kind==='image'?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:icon(widgetInfo(c,id).icon,19);
+    const preview=(v?.kind==='image'||v?.kind==='gif')?`<img alt="" src="${mediaURL('/media/'+v.file)}">`:
+      v?.kind==='video'?`<video muted playsinline preload="metadata" src="${mediaURL('/media/'+v.file)}#t=0.1"></video>`:
+      icon(widgetInfo(c,id).icon,19);
     const group=c.groups.find(g=>g.items.includes(id));
     const hint=[group?.name,hidden?'已隐藏':'',locked?'已锁定':''].filter(Boolean).join(' · ')||layerInfo(c,id);
     const action=(act,ic,txt,attrs='')=>`<button type="button" class="btn tool" data-act="${act}" data-item="${id}" title="${txt}" aria-label="${attrs==='disabled'&&act==='copyWidget'?txt:txt+name}" ${attrs}>${icon(ic,16)}</button>`;
@@ -192,7 +193,9 @@ function extraInspector(v,id,c){
   const text=(prop,label,max,placeholder='')=>`<label class="ws-input"><span>${label}</span><input type="text" maxlength="${max}" data-layer-prop="${prop}" aria-label="${label}" value="${esc(v[prop]||'')}" placeholder="${placeholder}"></label>`;
   if(clip){
     const video=v.kind==='video',can=video||!!globalThis.ImageDecoder;
-    return `<div class="extra-buttons">
+    const thumb=video?`<div class="media-thumb-card checker"><video muted playsinline preload="metadata" src="${mediaURL('/media/'+v.file)}#t=0.1"></video></div>`:
+      `<div class="media-thumb-card checker"><img alt="" src="${mediaURL('/media/'+v.file)}"></div>`;
+    return thumb+`<div class="extra-buttons">
       ${button('replaceLayer',id,video?'更换视频':'更换 GIF','upload')}
       ${can?button('clipAction','toggle',v.playing?'暂停':'播放',v.playing?'pause':'play')+button('clipAction','restart','从头播放','undo'):''}</div>`+
       (can?row(check('loop','循环播放',v)+check('lock','等比缩放',v))+slider('speed','播放速度',v,25,300,'%'):
@@ -416,7 +419,8 @@ function detail(v,id,now,c,owner,type,rank){
       chatSection(c);
   }
   if(!v)return '';
-  if(v.kind==='image')return `<div class="parts-heading">${check('lock','等比缩放',v,isLocked(c,id))}<button type="button" class="btn linklike" ${isLocked(c,id)?'disabled':''} data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
+  if(v.kind==='image')return `<div class="media-thumb-card checker"><img alt="" src="${mediaURL('/media/'+v.file)}"></div>`+
+    `<div class="parts-heading">${check('lock','等比缩放',v,isLocked(c,id))}<button type="button" class="btn linklike" ${isLocked(c,id)?'disabled':''} data-act="replaceLayer" data-item="${id}">${icon('upload',16)}替换图片</button></div>
     <p class="note">图片保留透明通道。取消等比缩放后，可分别调整宽和高。</p>`;
   if(v.kind==='glass')return `<p class="note">可模糊下方的网页图片、文字和组件。直播软件里的下层画面不受影响。</p>`;
   if(v.kind==='songtitle')return `<p class="note">歌名来自「音乐同步」，可单独使用。切换歌曲后自动更新。</p>
@@ -457,13 +461,12 @@ export function layerInspector(c,id,now,type='message',rank=3){
   const locked=isLocked(c,id),hidden=isHidden(c,id);
   const content=detail(copy?null:c.layers[id],copy?kind:id,now,view,id,type,rank);
   return `<div class="parts-heading"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${esc(layerName(c,id))}</b>
-    <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}</button>
+    <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}重命名</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
     ${hidden||locked?'':`<button type="button" class="btn secondary full free-transform" data-act="freeTransform" title="自由变换 (T)">${icon('xform',16)}自由变换<kbd>T</kbd></button>`}
     ${editorEntry(c,id)}
-    ${kind==='cards'?platePanel(view,kind):''}
     ${content}
     ${['chat','rolling','cards'].includes(kind)?btn('outputs','layers','分离输出','linklike','单独预览或复制链接','data-tab="'+kind+'"'):''}
     ${typeInspector(c,id,kind,type)}
@@ -484,10 +487,25 @@ export function installLayerSorting(reorder){
     const top=d.y-d.grab;
     d.ghost.style.top=top+'px';
     d.to=Math.max(0,Math.min(d.rows.length-1,Math.round((top-d.origin+offset)/d.step)));
-    d.rows.forEach((node,i)=>{
-      const shift=i===d.from?d.to-i:i>d.from&&i<=d.to?-1:i<d.from&&i>=d.to?1:0;
-      node.style.transform=shift?'translateY('+(shift*d.step)+'px)':'';
-    });
+    if(d.movingIndices.length>1){
+      const movingSet=new Set(d.movingIndices);
+      let insertAt=d.restCount;
+      if(d.to>d.from){
+        for(let i=d.to;i>=0;i--)if(!movingSet.has(i)){insertAt=d.restOrder.indexOf(i)+1;break}else insertAt=0;
+      }else{
+        for(let i=d.to;i<d.rows.length;i++)if(!movingSet.has(i)){insertAt=d.restOrder.indexOf(i);break}else insertAt=d.restCount;
+      }
+      const next=d.restOrder.slice();next.splice(insertAt,0,...d.movingIndices);
+      d.rows.forEach((node,i)=>{
+        const shift=next.indexOf(i)-i;
+        node.style.transform=shift?'translateY('+(shift*d.step)+'px)':'';
+      });
+    }else{
+      d.rows.forEach((node,i)=>{
+        const shift=i===d.from?d.to-i:i>d.from&&i<=d.to?-1:i<d.from&&i>=d.to?1:0;
+        node.style.transform=shift?'translateY('+(shift*d.step)+'px)':'';
+      });
+    }
   }
   function autoScroll(){
     if(!drag)return;
@@ -512,13 +530,24 @@ export function installLayerSorting(reorder){
     const jump=d.row.getBoundingClientRect().top-before.top;
     if(jump)(scroller.scrollHeight>scroller.clientHeight+1?scroller:window).scrollBy({top:jump,behavior:'instant'});
     const rect=d.row.getBoundingClientRect();
+    const isMarked=list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
+    const movingRows=isMarked?items.filter(n=>n.dataset.locked!=='true'&&n.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true'):[d.row];
+    const movingIndices=movingRows.map(n=>items.indexOf(n));
+    const movingSet=new Set(movingIndices);
+    const restOrder=items.map((_,i)=>i).filter(i=>!movingSet.has(i));
     const ghost=d.row.cloneNode(true);
     ghost.removeAttribute('data-card');ghost.classList.add('layer-ghost');ghost.setAttribute('aria-hidden','true');
+    if(movingRows.length>1){
+      const badge=document.createElement('span');
+      badge.className='ghost-count';badge.textContent='× '+movingRows.length;
+      ghost.append(badge);
+    }
     ghost.inert=true;
     Object.assign(ghost.style,{top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px'});
-    document.body.append(ghost);d.row.classList.add('sort-origin');
+    document.body.append(ghost);
+    for(const n of movingRows)n.classList.add('sort-origin');
     const from=items.indexOf(d.row),origin=items[0].getBoundingClientRect().top;
-    drag={...d,list,ghost,rows:items,from,to:from,grab:d.y-rect.top,origin,startTop:list.getBoundingClientRect().top,
+    drag={...d,list,ghost,rows:items,movingRows,movingIndices,restOrder,restCount:restOrder.length,from,to:from,grab:d.y-rect.top,origin,startTop:list.getBoundingClientRect().top,
       step:items[1].getBoundingClientRect().top-origin};
     try{list.setPointerCapture(d.pointer)}catch{}
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -531,7 +560,9 @@ export function installLayerSorting(reorder){
     if(hold){clearTimeout(hold.timer);hold=null}
     if(!drag)return;
     const d=drag;drag=null;cancelAnimationFrame(animation);
-    d.ghost.remove();d.row.classList.remove('sort-origin');d.list.classList.remove('order-active');
+    d.ghost.remove();
+    for(const n of d.movingRows||[d.row])n.classList.remove('sort-origin');
+    d.list.classList.remove('order-active');
     for(const node of d.rows)node.style.transform='';
     if(d.list.hasPointerCapture(d.pointer))d.list.releasePointerCapture(d.pointer);
     suppress=performance.now()+300;

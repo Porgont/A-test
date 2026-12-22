@@ -51,13 +51,17 @@ export function textLines(s){
 }
 // Unset keeps the heavier body of legacy membership cards.
 export const cardBodyBold=(style,type)=>style.bold??(type==='guard');
+export const avatarFrames=[
+  ['','无'],['ring','流光蓝环'],['gold','尊贵金冠'],['sakura','樱粉花环'],
+  ['neon','霓虹紫青'],['mint','薄荷双环'],['ribbon','星愿彩带']
+];
 const frostedCard={
   ...letterFlags,bold:null,
   fill:'',tint:'',rank1:'',rank2:'',rank3:'',edge:'',nameInk:'',textInk:'',valueInk:'',shadowInk:'#07224e',outlineInk:'#0d1e34',
   alpha:94,radius:15,border:2,blur:-1,shadow:15,washed:true,ornament:true,
   font:'system',fontName:'',nameSize:28,textSize:24,valueSize:32,weight:750,letterSpacing:0,rowGap:0,outline:0,textShadow:0,
-  picture:'auto',fallbackIcon:false,iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
-  showSeconds:true,showProgress:true,progressSize:4
+  picture:'auto',fallbackIcon:false,avatarFrame:'',iconSize:64,square:false,pictureSide:'left',showName:true,showTitles:true,showMedals:true,showValue:true,showBadge:true,
+  showSeconds:true,showProgress:true,progressSize:4,plates:{...plateDefaults,items:[]}
 };
 export const cardLooks={
   frost:frostedCard,
@@ -68,9 +72,9 @@ export const cardLooks={
   bare:{...frostedCard,alpha:0,radius:0,border:0,shadow:0,blur:0,nameInk:'#ffffff',textInk:'#ffffff',valueInk:'#fff1a8',
     outline:3,textShadow:6,washed:false,ornament:false,picture:'off',showProgress:false}
 };
-const cardNums={alpha:[0,100],radius:[0,50],border:[0,6],blur:[-1,80],shadow:[0,48],nameSize:[18,32],textSize:[16,29],
-  valueSize:[18,42],rowGap:[0,12],outline:[0,6],textShadow:[0,16],iconSize:[32,78],progressSize:[1,10]};
-const cardChoices={font:Object.keys(cardFonts),weight:[400,500,600,700,750,900],picture:['auto','icon','off'],pictureSide:['left','right']};
+const cardNums={alpha:[0,100],radius:[0,80],border:[0,16],blur:[-1,80],shadow:[0,64],nameSize:[14,56],textSize:[12,48],
+  valueSize:[14,72],rowGap:[0,32],outline:[0,16],textShadow:[0,32],iconSize:[24,120],progressSize:[1,20]};
+const cardChoices={font:Object.keys(cardFonts),weight:[400,500,600,700,750,900],picture:['auto','icon','off'],pictureSide:['left','right'],avatarFrame:avatarFrames.map(([id])=>id)};
 export function cleanCard(input){
   const card={...frostedCard};
   if(!input||typeof input!=='object')return card;
@@ -83,10 +87,11 @@ export function cleanCard(input){
     if(cardNums[k]){
       if(Number.isFinite(v))card[k]=clamp(Math.round(v),...cardNums[k]);
     }else if(k==='letterSpacing'){
-      if(Number.isFinite(v))card[k]=Math.round(clamp(v,-4,24)*2)/2;
+      if(Number.isFinite(v))card[k]=Math.round(clamp(v,-10,48)*2)/2;
     }else if(cardChoices[k]){
       if(cardChoices[k].includes(v))card[k]=v;
-    }else if(k==='fontName')card[k]=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
+    }else if(k==='plates')card.plates=cleanPlates(v,mediaId);
+    else if(k==='fontName')card[k]=safeText(v,60).replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim();
     else if(k==='bold'||typeof card[k]==='boolean'){
       if(typeof v==='boolean')card[k]=v;
     }else if(typeof v==='string'&&/^#[\da-f]{6}$/i.test(v))card[k]=v;
@@ -1033,7 +1038,15 @@ function normalizeFields(c={},keys=null) {
       for(const [field,max] of [['angle',360],['power',100],['blur',48]])if(Number.isFinite(v[field]))out[k][field]=clamp(Math.round(v[field]),0,max);
     }else if(k==='cardPlates')out[k]=cleanPlates(v,mediaId);
     else if(k==='cardOptions')out[k]=cleanCardOptions(v);
-    else if(k==='cardStyles')out[k]=cleanCardStyles(v);
+    else if(k==='cardStyles'){
+      out[k]=cleanCardStyles(v);
+      const legacy=c?.cardPlates?.mode==='image'?cleanPlates(c.cardPlates,mediaId):null;
+      if(legacy?.items.length){
+        for(const type of Object.keys(out[k])){
+          if(!v?.[type]?.plates)out[k][type].plates=structuredClone(legacy);
+        }
+      }
+    }
     else if(k==='fromAlerts'){
       if(typeof v==='string'&&legacyAlertId.test(v))out[k]=v;
     }else if(k==='lyricsStyle'){

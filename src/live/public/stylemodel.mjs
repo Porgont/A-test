@@ -23,7 +23,7 @@ export function beginLook(c,id,cardType='message',rank=3){
 export function syncLook(ctx){
   const {kind:k,style:s,values:v,fx}=ctx.look;
   const card=k==='cards'?v.cardStyles[ctx.type]:null;
-  Object.assign(ctx,{s,v,fx,card,imagePlate:!!card&&usingPlates(v.cardPlates),face:k==='timer'?v.timerFace:v.clockFace,ly:v.lyricsStyle});
+  Object.assign(ctx,{s,v,fx,card,imagePlate:!!card&&usingPlates(card.plates),face:k==='timer'?v.timerFace:v.clockFace,ly:v.lyricsStyle});
   return ctx;
 }
 export function lookPatch(ctx){
@@ -94,9 +94,9 @@ function copyCardFields(ctx,next,keys){
   copyKeys(target,next,keys);
   if(ctx.type==='guard'&&keys.includes('tint'))target['rank'+ctx.rank]=next['rank'+ctx.rank];
 }
-const cardSurface=['alpha','fill','tint','washed','ornament','radius','border','edge','blur','shadow','dropShadow'];
+const cardSurface=['plates','alpha','fill','tint','washed','ornament','radius','border','edge','blur','shadow','dropShadow'];
 const cardText=[...lettering,'bold','outlineInk','nameInk','textInk','nameSize','textSize','valueInk','valueSize','font','fontName','weight','letterSpacing','rowGap'];
-const cardDetails=['picture','fallbackIcon','pictureSide','square','showName','showTitles','showMedals','showBadge','showSeconds','showValue','showProgress','progressSize','iconSize'];
+const cardDetails=['picture','fallbackIcon','avatarFrame','pictureSide','square','showName','showTitles','showMedals','showBadge','showSeconds','showValue','showProgress','progressSize','iconSize'];
 // Panel presets never recolor the text, remove its outline, or touch its shadow.
 export function panelPreset(ctx,id){
   const {s,v,k,fx,card,ly,base}=ctx;
@@ -218,7 +218,7 @@ export function hasEffects(c,id){
   if(face&&diff(face,k==='timer'?defaults.timerFace:defaults.clockFace,['start','gradient','end','angle','glow','power','blur']))return true;
   if(ly&&diff(ly,defaultLyricsStyle,['bgColor','bgOpacity','radius','shadow']))return true;
   const cards=k==='cards'?Object.values(v.cardStyles||{}):[];
-  if(cards.some(card=>diff(card,cardLooks.frost,[...cardSurface,'rank1','rank2','rank3','textShadow','shadowInk','typeShadow','typeGlow'])))return true;
+  if(cards.some(card=>card.plates?.mode==='image'||diff(card,cardLooks.frost,[...cardSurface.filter(k=>k!=='plates'),'rank1','rank2','rank3','textShadow','shadowInk','typeShadow','typeGlow'])))return true;
   return diff(v,base.values,['opacity','radius','blur','glow','tone','thickness','rollAlpha','shadow','shadowColor',...(isArt(k)?['accent']:k==='glass'?['color']:[])]);
 }
 

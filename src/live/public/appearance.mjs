@@ -28,7 +28,9 @@ export function supportsStyle(kind,key){
 }
 function imagePlate(c,id){
   const kind=layerKind(c,id);
-  return cards.includes(kind)&&usingPlates(instanceConfig(c,id).cardPlates);
+  if(!cards.includes(kind))return false;
+  const view=instanceConfig(c,id),styles=Object.values(view.cardStyles||{});
+  return styles.length?styles.every(s=>usingPlates(s.plates)):usingPlates(view.cardPlates);
 }
 const simpleSettings=['fill','alpha','radius','border','borderColor','blur'];
 function supportsTarget(c,id,key){

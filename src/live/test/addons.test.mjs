@@ -376,3 +376,12 @@ test('sticker badges, notice boards and glass square corners validate cleanly',(
   assert.equal(bSmall['--ex-ls'],'2px');
   assert.equal(bLarge['--ex-ls'],'2px');
 });
+test('interactive card avatarFrame validates and widened ranges apply cleanly',async()=>{
+  const {cleanCard}=await import('../public/core.mjs');
+  assert.equal(cleanCard({avatarFrame:'gold'}).avatarFrame,'gold');
+  assert.equal(cleanCard({avatarFrame:'invalid'}).avatarFrame,'');
+  const wide=cleanCard({nameSize:56,textSize:48,valueSize:72,iconSize:120,radius:80,border:16,outline:16,rowGap:32,progressSize:20,letterSpacing:48});
+  assert.equal(wide.nameSize,56);assert.equal(wide.textSize,48);assert.equal(wide.valueSize,72);
+  assert.equal(wide.iconSize,120);assert.equal(wide.radius,80);assert.equal(wide.border,16);
+  assert.equal(wide.outline,16);assert.equal(wide.rowGap,32);assert.equal(wide.progressSize,20);assert.equal(wide.letterSpacing,48);
+});

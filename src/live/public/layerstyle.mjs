@@ -7,6 +7,8 @@ import {glowControls,projectionControls} from './appearance.mjs';
 import {beginLook,syncLook,lookPatch,lookPreview,effectSections,glowValue,setTypeGlow,isPanel,isArt,clockPreset,panelPreset,restoreSection,shadowValue,setLayerShadow,duplicateCards} from './stylemodel.mjs';
 import {fieldUI,fieldChange,updateField} from './styleinputs.mjs';
 import {cardExample,renderCardExample,cardFields} from './cardstyle.mjs';
+import {plateKinds,plateLimit,plateItem,plateDefaults,reorderPlate} from './plates.mjs';
+import {cropPlate} from './plateeditor.mjs';
 
 function presets(){
   const looks={auto:'默认',frost:'冰蓝玻璃',midnight:'午夜',clean:'素白',bare:'无底板'};
@@ -68,7 +70,7 @@ export function layerFields(ctx,page){
 }
 
 // Modal state is a private snapshot. Only Apply touches the scene or history.
-export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3}){
+export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,saveMedia=null}){
   if(!id)throw Error('请先选择一个图层。');
   const ctx=beginLook(c,id,alert,rank),pages=effectSections(ctx.k),isCard=!!ctx.card;
   let page=Object.keys(pages)[0],night=c.skin==='night',before=false,zoomed=true,raf=0;
@@ -196,6 +198,59 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3}){
     if(button===zoom){zoomed=!zoomed;refresh();return}
     if('sky'in d){night=!night;refresh();return}
     before=false;
+    if(d.fxPlate&&ctx.card){
+      const op=d.fxPlate,i=Number(d.arg);
+      const list=ctx.card.plates={...plateDefaults,...(ctx.card.plates||{}),items:[...(ctx.card.plates?.items||[])]};
+      if(op==='mode'){list.mode=d.arg==='image'?'image':'simple';syncLook(ctx);display();return}
+      if(op==='order'){list.order=['random','fixed'].includes(d.arg)?d.arg:'cycle';display();return}
+      if(op==='builtin'){
+        if(list.items.length>=plateLimit||!Object.hasOwn(plateKinds,d.arg))return;
+        list.items.push(plateItem({file:d.arg}));list.index=list.items.length-1;
+        syncLook(ctx);display();return;
+      }
+      if(op==='pick'&&list.items[i]){list.order='fixed';list.index=i;syncLook(ctx);display();return}
+      if((op==='remove'||op==='up'||op==='down')&&list.items[i]){
+        if(op==='up'&&i===0||op==='down'&&i===list.items.length-1)return;
+        const slot=op==='remove'?-1:i+(op==='down'?1:-1);
+        ctx.card.plates=reorderPlate(list,i,slot);
+        syncLook(ctx);display();return;
+      }
+      if(op==='crop'&&list.items[i]){
+        cropPlate(instanceConfig(lookPreview(ctx),id),'cards',list.items[i],null,0,1,ctx.type).then(clip=>{
+          if(!clip)return;
+          ctx.card.plates.items[i]=clip;syncLook(ctx);display();
+        }).catch(err=>warn(err.message));
+        return;
+      }
+      if(op==='upload'){
+        if(!saveMedia){warn('当前环境不支持上传图片。');return}
+        const picker=document.createElement('input');
+        picker.type='file';picker.multiple=true;picker.accept='image/png,image/jpeg,image/webp,image/gif';
+        picker.onchange=async()=>{
+          const files=[...(picker.files||[])];
+          if(!files.length)return;
+          try{
+            if(files.length+list.items.length>plateLimit)throw Error('每种消息最多添加 12 张背景，请减少所选图片。');
+            for(const file of files){
+              if(file.size>12*1024*1024)throw Error('单张图片不能超过 12 MB');
+              if(!/^image\/(png|jpeg|webp|gif)$/.test(file.type))throw Error('请选择 PNG、JPEG、WebP 或 GIF 图片');
+            }
+            const pending=[];
+            for(const [idx,file] of files.entries()){
+              const item=await cropPlate(instanceConfig(lookPreview(ctx),id),'cards',null,file,idx,files.length,ctx.type);
+              if(!item)return;
+              if(item!=='skip')pending.push({item,file});
+            }
+            for(const {item,file} of pending)list.items.push({...item,file:await saveMedia(file)});
+            if(pending.length)list.index=list.items.length-1;
+            syncLook(ctx);display();
+          }catch(err){warn(err.message)}
+        };
+        picker.click();
+        return;
+      }
+      return;
+    }
     if(d.fxPage)page=d.fxPage;
     else if(d.kind||d.rank){
       if(d.kind)ctx.type=d.kind;

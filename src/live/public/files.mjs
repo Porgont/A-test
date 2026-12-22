@@ -60,6 +60,9 @@ export function mediaRefs(config){
   // works after importing a scene, a copied layer or a group preset.
   for(const owner of [...scenes,...layers.map(v=>v.options),...(config.appearancePresets||[]).map(p=>p.values)]){
     for(const item of owner?.cardPlates?.items||[])ids.push(item.file);
+    for(const style of Object.values(owner?.cardStyles||{})){
+      for(const item of style?.plates?.items||[])ids.push(item.file);
+    }
   }
   return [...new Set([...files,...ids].filter(x=>fileId.test(x)))];
 }
@@ -152,7 +155,15 @@ export function standaloneConfig(settings){
   if(cfg.scene==='game'||cfg.imageSlots[cfg.scene])cfg.customBg='';
   // Offline HTML has no editor. Avoid including an inactive private image list.
   if(!(cfg.cards&&!isHidden(cfg,'cards'))||cfg.cardPlates?.mode!=='image')delete cfg.cardPlates;
-  for(const v of Object.values(cfg.layers))if(v.options?.cardPlates?.mode==='simple')delete v.options.cardPlates;
+  for(const style of Object.values(cfg.cardStyles||{})){
+    if(style.plates?.mode!=='image'||!style.plates.items.length)delete style.plates;
+  }
+  for(const v of Object.values(cfg.layers)){
+    if(v.options?.cardPlates?.mode==='simple')delete v.options.cardPlates;
+    for(const style of Object.values(v.options?.cardStyles||{})){
+      if(style.plates?.mode!=='image'||!style.plates.items.length)delete style.plates;
+    }
+  }
   if(!cfg.gallery)cfg.galleryItems=[];
   else if(isHidden(cfg,'gallery')&&cfg.galleryItems.length)cfg.galleryItems=['art:0'];
   const used=new Set([cfg.scene]);

@@ -1,9 +1,10 @@
 // Card-specific fields share the same draft, preview and Apply button as the
 // other effects. The selected card type and guard rank are editor state only.
-import {esc,cardNames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
+import {esc,cardNames,avatarFrames,instanceConfig,layerKind,widgetTypes} from './core.mjs';
 import {trialEvent,createEventCard,cardPalette} from './stream.mjs';
 import {icon} from './icons.mjs';
-import {plateAt,plateGeometry,plateSource} from './plates.mjs';
+import {plateAt,plateDefaults,plateGeometry,plateSource} from './plates.mjs';
+import {plateControls} from './plateeditor.mjs';
 
 const segments=(rows,selected,key)=>`<div class="segments inner-tabs ev-${key}">${Object.entries(rows).map(([id,label])=>
   `<button type="button" data-${key}="${id}" aria-pressed="${id===String(selected)}">${label}</button>`).join('')}</div>`;
@@ -13,7 +14,7 @@ export function emptyCard(c,id){
   const kind=layerKind(c,id),view=instanceConfig(c,id),en=c.language==='en';
   const type=Object.keys(cardNames).find(k=>view.cardOptions?.[k]?.on)||'message';
   const style=view.cardStyles[type];
-  const plate=plateAt(view.cardPlates);
+  const plate=plateAt(view.cardStyles?.[type]?.plates||view.cardPlates);
   const label=en?'Interactive cards':widgetTypes[kind].label;
   const name=c.layerState?.[id]?.name||(c.layers[id]?label+' '+id.split('-')[1]:label);
   const tip=en?'Editor only. Hidden when a card appears.':'空卡片只在控制台显示，有消息时自动隐藏';
@@ -79,27 +80,33 @@ export function cardFields(ctx,section,ui){
   const check=(key,label)=>ui.check('card.'+key,label);
   const hasValue=type==='gift'||type==='sc';
   if(section==='surface'){
-    if(ctx.imagePlate)return '<p class="note">图片底板保留原图轮廓。切回简单模式，可调整底色、边框和圆角。</p>'+
+    const plates=card.plates||plateDefaults;
+    const controls=plateControls(plates,c.skin==='night',type);
+    if(plates.mode==='image')return controls+
+      '<p class="note">仅对当前消息类型生效。图片底板保留原图轮廓，切回简单模式可调整底色、边框和圆角。</p>'+
       swatch(type==='guard'?'rank'+rank:'tint',type==='guard'?['','总督','提督','舰长'][rank]+'强调色':'强调色');
-    return ui.presets()+
+    return controls+ui.presets()+
       swatch('fill','底板颜色')+swatch(type==='guard'?'rank'+rank:'tint',type==='guard'?['','总督','提督','舰长'][rank]+'强调色':'强调色')+
-      n('alpha','底板不透明度',0,100,'%')+n('radius','圆角',0,50)+n('border','边框宽度',0,6)+swatch('edge','边框颜色')+
+      n('alpha','底板不透明度',0,100,'%')+n('radius','圆角',0,80)+n('border','边框宽度',0,16)+swatch('edge','边框颜色')+
       `<div class="ws-pair">${check('washed','渐变底色')}${check('ornament','装饰圆环')}</div>`;
   }
-  if(section==='stroke')return n('outline','文字描边',0,6)+swatch('outlineInk','描边颜色');
+  if(section==='stroke')return n('outline','文字描边',0,16)+swatch('outlineInk','描边颜色');
   if(section==='words'){
     return ui.font('card','昵称字重')+swatch('nameInk','昵称颜色')+swatch('textInk','正文颜色')+
-      n('nameSize','昵称字号',18,32)+n('textSize','正文字号',16,29)+
-      ui.range('card.letterSpacing','字间距',-4,24,' px',0,.5)+n('rowGap','昵称与正文间距',0,12)+
-      (hasValue?swatch('valueInk',type==='gift'?'数量颜色':'金额颜色')+n('valueSize',type==='gift'?'数量字号':'金额字号',18,42):'');
+      n('nameSize','昵称字号',14,56)+n('textSize','正文字号',12,48)+
+      ui.range('card.letterSpacing','字间距',-10,48,' px',0,.5)+n('rowGap','昵称与正文间距',0,32)+
+      (hasValue?swatch('valueInk',type==='gift'?'数量颜色':'金额颜色')+n('valueSize',type==='gift'?'数量字号':'金额字号',14,72):'');
   }
+  const frameGrid=card.picture!=='off'?`<div class="frame-pick-field"><span>头像框</span><div class="frame-pick-grid" role="group" aria-label="头像框">${avatarFrames.map(([id,label])=>
+    `<button type="button" class="frame-pick-btn" data-avatar-frame="${id}" aria-pressed="${(card.avatarFrame||'')===id}" title="${label}"><span class="frame-mini ev-icon"${id?` data-frame="${id}"`:''}><i></i></span><span>${label}</span></button>`).join('')}</div></div>`:'';
   return pick('picture',type==='message'?'头像与图标':'图案内容',{auto:'优先显示 B 站头像',icon:'互动图标',off:'隐藏'})+
     (type==='message'&&card.picture==='auto'?check('fallbackIcon','缺少头像时显示备用图标'):'')+
-    pick('pictureSide','图案位置',{left:'左侧',right:'右侧'})+n('iconSize','图案大小',32,78)+
+    frameGrid+
+    pick('pictureSide','图案位置',{left:'左侧',right:'右侧'})+n('iconSize','图案大小',24,120)+
     check('square','方形图案')+check('showName','显示昵称')+
     check('showTitles','显示房管、大航海等头衔')+check('showMedals','显示粉丝牌和等级')+
     (type==='sc'?check('showBadge','显示醒目留言标签')+check('showSeconds','显示剩余秒数'):'')+
     (hasValue?check('showValue',type==='gift'?'显示连击数量':'显示留言金额'):'')+
-    check('showProgress','显示倒计时进度条')+n('progressSize','进度条高度',1,10)+
+    check('showProgress','显示倒计时进度条')+n('progressSize','进度条高度',1,20)+
     (type==='message'?'':'<p class="note">选择「优先显示 B 站头像」后，缺少头像或加载失败时会使用互动图标。</p>');
 }

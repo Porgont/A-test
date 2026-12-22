@@ -1,4 +1,4 @@
-import {plateKinds,plateLimit,plateItem,plateSource,plateSize,plateGeometry,plateRatio,reorderPlate} from './plates.mjs';
+import {plateKinds,plateLimit,plateItem,plateSource,plateSize,plateGeometry,plateRatio,plateDefaults,reorderPlate} from './plates.mjs';
 import {esc,cardNames,clamp,layerKind,instanceConfig} from './core.mjs';
 import {icon} from './icons.mjs';
 import {createEventCard,trialEvent,paintPlate} from './stream.mjs';
@@ -122,13 +122,47 @@ export async function addPlateFiles(target,files,{get,edit,save}){
 
 const plateSlide=(key,label,min,max,value)=>`<label class="plate-range"><span>${label}</span>
   <input type="range" data-plate-control="${key}" min="${min}" max="${max}" value="${value}" step="1" aria-label="${label}"><output></output></label>`;
-async function cropPlate(view,kind,current,file,offset=0,total=1){
+const fxCommand=(op,arg='')=>'data-fx-plate="'+op+'" data-arg="'+arg+'"';
+export function plateControls(list,night,owner='message'){
+  const src=list||plateDefaults,{mode='simple',order='cycle',items=[],index=0}=src;
+  const full=items.length>=plateLimit;
+  const sw=(op,opts,selected)=>`<div class="segments inner-tabs plate-options">${Object.entries(opts).map(([key,label])=>
+    `<button type="button" ${fxCommand(op,key)} aria-pressed="${key===selected}">${label}</button>`).join('')}</div>`;
+  const toolBtn=(op,i,symbol,text,disabled=false)=>`<button type="button" class="btn tool" ${fxCommand(op,i)}
+    title="${text}" aria-label="${text}" ${disabled?'disabled':''}>${icon(symbol,16)}</button>`;
+  const row=(item,i)=>{
+    const fixed=order==='fixed'&&i===index;
+    return `<li class="plate-row" data-slot="${i}">
+      <button type="button" class="plate-pick" ${fxCommand('pick',i)} aria-pressed="${fixed}" title="固定使用这张背景">
+        ${thumbnail(item,night)}<span class="plate-row-title"><i>${i+1}</i><span>${caption(item)}</span>${fixed?icon('check',14):''}</span>
+      </button>
+      <div class="plate-tools">${toolBtn('crop',i,'scan','编辑裁剪')}${toolBtn('up',i,'up','上移背景',i===0)}${toolBtn('down',i,'v','下移背景',i===items.length-1)}${toolBtn('remove',i,'trash','移除背景')}</div>
+    </li>`;
+  };
+  const choices=Object.entries(plateKinds).map(([file,label])=>
+    `<button type="button" ${fxCommand('builtin',file)} ${full?'disabled':''}>${thumbnail(plateItem({file}),night)}
+      <span>${icon('plus',13)}${label}</span></button>`).join('');
+  return `<section class="plate-controls" data-plate-owner="${owner}">
+    <div class="parts-heading"><b>底板模式</b>${mode==='image'?`<small>${items.length} / ${plateLimit}</small>`:''}</div>
+    ${sw('mode',{simple:'简单模式',image:'图片底板'},mode)}
+    ${mode==='simple'?'':`<button type="button" class="btn full secondary plate-upload" ${fxCommand('upload')} ${full?'disabled':''}>${icon('upload',17)}上传背景并裁剪</button>
+      <p class="note">${full?'背景列表已满，移除一张后可以继续添加。':'可多选 PNG、WebP、JPG 或 GIF，保留透明区域。单张最大 12 MB。'}</p>
+      <div class="plate-builtins">
+        <div class="plate-head"><b>免费底板</b><span>点击加入列表</span></div>
+        <div class="plate-tiles">${choices}</div>
+      </div>
+      <div class="plate-head"><b>背景列表</b>${items.length>1?'<span>点缩略图可固定一张</span>':''}</div>
+      ${items.length?`${items.length>1?sw('order',{cycle:'顺序循环',random:'随机',fixed:'固定'},order):''}
+        <ol class="plate-list">${items.map(row).join('')}</ol>`:'<p class="plate-blank">还没有背景，暂用简单模式。</p>'}`}
+  </section>`;
+}
+export async function cropPlate(view,kind,current,file,offset=0,total=1,preferred=''){
   const box=document.getElementById('cropbox');
   if(box.open)throw Error('请先完成当前裁剪。');
   const settings=view;
   const enabled=Object.entries(cardNames).filter(([type])=>view.cardOptions?.[type]?.on);
   const types=Object.fromEntries(enabled.length?enabled:Object.entries(cardNames));
-  const first=Object.keys(types)[0];
+  const first=preferred&&Object.hasOwn(types,preferred)?preferred:Object.keys(types)[0];
   const title=total>1?' · '+(offset+1)+' / '+total:'';
   const url=file?URL.createObjectURL(file):plateSource(current.file,view.skin==='night');
   const image=new Image();
@@ -171,7 +205,7 @@ async function cropPlate(view,kind,current,file,offset=0,total=1){
     const row=trialEvent(type,3,view.language);
     if(type==='sc')row.text=view.language==='en'?'Great stream!':'今晚直播好开心！';
     width=frame.clientWidth;
-    card=createEventCard({...settings,cardUnit:width/540||1,cardPlates:null},row);
+    card=createEventCard({...settings,cardUnit:width/540||1,cardPlates:null,cardStyles:{...settings.cardStyles,[type]:{...settings.cardStyles[type],plates:null}}},row);
     list.replaceChildren(card);
     const secs=view.cardOptions?.[type]?.seconds||0;
     const digits=card.querySelector('.ev-seconds');

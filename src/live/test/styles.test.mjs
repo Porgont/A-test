@@ -253,9 +253,9 @@ test('scene glass reset never removes independent effects or typography',()=>{
 });
 test('card letter spacing and row gap stay with typography and are bounded on import',()=>{
   const ctx=beginLook(normalize({cards:true,cardStyles:{gift:{letterSpacing:2.5,rowGap:9},sc:{rowGap:80,letterSpacing:-19}}}),'cards','gift');
-  assert.equal(ctx.v.cardStyles.sc.rowGap,12);assert.equal(ctx.v.cardStyles.sc.letterSpacing,-4);
+  assert.equal(ctx.v.cardStyles.sc.rowGap,32);assert.equal(ctx.v.cardStyles.sc.letterSpacing,-10);
   duplicateCards(ctx,'effects');
-  assert.equal(ctx.v.cardStyles.sc.rowGap,12);
+  assert.equal(ctx.v.cardStyles.sc.rowGap,32);
   duplicateCards(ctx,'words');
   assert.equal(snapshot(ctx).cardStyles.sc.letterSpacing,2.5);
   assert.equal(snapshot(ctx).cardStyles.sc.rowGap,9);

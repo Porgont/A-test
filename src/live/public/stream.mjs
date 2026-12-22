@@ -158,10 +158,12 @@ export function styleEventCard(el,c){
   const portraitOnly=type==='message'&&s.picture==='auto'&&!s.fallbackIcon;
   toggle('.ev-icon',s.picture!=='off'&&(!portraitOnly||!!el.querySelector('.ev-icon img')));
   toggle('.ev-icon .ico',!portraitOnly);toggle('.ev-icon img',s.picture==='auto');
-  el.querySelector('.ev-icon').style.order=s.pictureSide==='right'?'1':'0';
+  const iconBox=el.querySelector('.ev-icon');
+  iconBox.style.order=s.pictureSide==='right'?'1':'0';
+  if(s.avatarFrame)iconBox.dataset.frame=s.avatarFrame;else delete iconBox.dataset.frame;
   toggle('.ev-user',s.showName||!!el.querySelector('.ev-tags'));toggle('.ev-user b',s.showName);toggle('.ev-badge',s.showBadge);toggle('strong',s.showValue);
   toggle('.ev-seconds',s.showSeconds);toggle('.ev-progress',s.showProgress);
-  const plate=plateAt(c.cardPlates,el.platePosition,el.plateSeed);
+  const plate=plateAt(c.cardStyles?.[type]?.plates||c.cardPlates,el.platePosition,el.plateSeed);
   paintPlate(el,plate,plate&&plateSource(plate.file,c.skin==='night'));
   if(plate&&drop)alphaShadow(el,drop,unit,el);
 }

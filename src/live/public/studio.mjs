@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,cleanLook,applyLook,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -421,11 +421,17 @@ function panelLook(id){
       ${tool('deleteLook','trash','删除预设','data-i="'+i+'" data-item="'+id+'"')}
     </div>`;
   };
+  const defaultCard=`<div class="look-card">
+    <button type="button" class="look-card-apply" data-act="defaultLook" data-item="${id}" title="恢复此组件的默认外观（保留文字、素材、计时进度和位置）">
+      <span class="look-card-thumb" style="--lk-fill:#f4f9ff;--lk-accent:#2565ea;--lk-border:#c9dcf7"><i></i><em></em></span>
+      <strong>默认外观</strong>
+    </button>
+  </div>`;
   dialog('外观预设 · '+esc(layerName(c,id)),`<div class="looks-editor">
     <p class="note">仅保存外观，可在所有场景中用于同类组件。文字、素材、计时进度和位置保持原样。</p>
     <div class="inline-form"><input type="text" id="lookName" aria-label="新预设名称" maxlength="32" autocomplete="off" placeholder="给这个外观起个名字">
     ${btn('saveLook','plus','保存','primary','保存当前外观','data-item="'+id+'"')}</div>
-    <div class="look-grid">${items.map(card).join('')||'<p class="note">还没有保存过这种组件的外观。</p>'}</div></div>`);
+    <div class="look-grid">${defaultCard}${items.map(card).join('')}</div></div>`);
   modal.dataset.lookScene=c.currentScene;
 }
 function drawControls(reset=false){
@@ -940,24 +946,70 @@ function cssDialog(id=''){
     ['.live-flag','.live-flag {\n  border-radius: 999px;\n}']
   ];
   const widgetChips={
-    cards:[['.event-card','.event-card {\n  border-radius: 20px;\n}'],['.ev-user b','.ev-user b {\n  letter-spacing: 0.04em;\n}'],['.ev-caption','.ev-caption {\n  opacity: 0.92;\n}']],
-    chat:[['.chat-head','.chat-head {\n  border-bottom-style: solid;\n}'],['.chat-row','.chat-row {\n  padding-block: 6px;\n}'],['.dm-text','.dm-text {\n  letter-spacing: 0.02em;\n}']],
-    ranking:[['.rank-item','.rank-item {\n  border-radius: 12px;\n}'],['第 1 名','.rank-item:first-child {\n  transform: scale(1.02);\n}'],['.rank-face','.rank-face {\n  border-radius: 25%;\n}']],
-    music:[['.album-art','.album-art {\n  border-radius: 14px;\n}'],['.song','.song {\n  letter-spacing: 0.04em;\n}'],['.timeline','.timeline > div {\n  border-radius: 99px;\n}']],
-    lyrics:[['.lyric-row','.lyric-row {\n  letter-spacing: 0.02em;\n}'],['.is-active','.lyric-row.is-active {\n  text-shadow: 0 0 18px rgba(255,255,255,.55);\n}']],
-    clock:[['b','b {\n  letter-spacing: 0.08em;\n}']],
-    timer:[['b','b {\n  letter-spacing: 0.08em;\n}']],
-    liveBadge:[['span','span {\n  letter-spacing: 0.14em;\n}'],['i','i {\n  box-shadow: 0 0 10px currentColor;\n}']]
+    cards:[
+      ['圆角卡片','.event-card {\n  border-radius: 20px;\n}'],
+      ['流光扫过','@keyframes pgSheen {\n  0% { background-position: -180% 0; }\n  100% { background-position: 180% 0; }\n}\n.event-card {\n  background-image: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.32) 50%, transparent 65%);\n  background-size: 200% 100%;\n  animation: pgSheen 4s linear infinite;\n}'],
+      ['隐藏进度条','.ev-rail {\n  display: none;\n}'],
+      ['大字昵称','.ev-user b {\n  letter-spacing: 0.04em;\n  text-shadow: 0 2px 6px rgba(12,37,76,.18);\n}']
+    ],
+    chat:[
+      ['渐变气泡','.chat-row {\n  padding: 6px 10px;\n  border-radius: 14px;\n  background: linear-gradient(90deg, rgba(255,255,255,.78), rgba(226,240,255,.55));\n  margin-bottom: 6px;\n}'],
+      ['隐藏粉丝牌','.dm-tag {\n  display: none;\n}'],
+      ['发光昵称','.chat-row b {\n  text-shadow: 0 0 8px rgba(56,120,255,.35);\n}'],
+      ['标题栏实线','.chat-head {\n  border-bottom: 2px solid rgba(255,255,255,.7);\n}']
+    ],
+    board:[
+      ['渐变标题','.board-head b {\n  background: linear-gradient(90deg, #2565ea, #ff7ea9);\n  -webkit-background-clip: text;\n  color: transparent;\n}'],
+      ['隐藏分割线','.board-head {\n  border-bottom: none;\n}'],
+      ['内边距加宽','.board-stage {\n  padding: 28px 34px;\n}']
+    ],
+    ranking:[
+      ['圆角行','.rank-item {\n  border-radius: 12px;\n}'],
+      ['第 1 名突出','.rank-item:first-child {\n  transform: scale(1.02);\n  box-shadow: 0 4px 14px rgba(37,101,234,.18);\n}'],
+      ['圆角方形头像','.rank-face {\n  border-radius: 25%;\n}']
+    ],
+    music:[
+      ['圆角封面','.album-art {\n  border-radius: 14px;\n}'],
+      ['歌名字距','.song {\n  letter-spacing: 0.04em;\n}'],
+      ['胶囊进度条','.timeline > div {\n  border-radius: 99px;\n}']
+    ],
+    lyrics:[
+      ['当前行发光','.lyric-row.is-active {\n  text-shadow: 0 0 18px rgba(255,255,255,.65);\n}'],
+      ['歌词字距','.lyric-row {\n  letter-spacing: 0.04em;\n}']
+    ],
+    sticker:[
+      ['柔和光晕','filter: drop-shadow(0 0 12px rgba(255,114,153,.45));'],
+      ['边框加粗','border: 2px solid rgba(255,255,255,.9);']
+    ],
+    pomodoro:[
+      ['进度条圆角','.focus-track {\n  border-radius: 99px;\n}'],
+      ['数字字距','strong {\n  letter-spacing: 0.05em;\n}']
+    ],
+    clock:[['字距加宽','b {\n  letter-spacing: 0.08em;\n}']],
+    timer:[['字距加宽','b {\n  letter-spacing: 0.08em;\n}']],
+    liveBadge:[['字距加宽','span {\n  letter-spacing: 0.14em;\n}'],['圆点发光','i {\n  box-shadow: 0 0 10px currentColor;\n}']]
   };
-  const fallbackChips=[['opacity','opacity: 0.92;'],['filter','filter: saturate(1.18);'],['border','border: 2px solid rgba(255,255,255,.85);']];
+  const selectors={
+    cards:'.event-card 卡片 · .ev-icon 头像框 · .ev-user b 昵称 · .ev-caption 正文 · .ev-rail 进度条 · .ev-progress 进度 · .ev-badge 标签',
+    chat:'.chat-head 标题栏 · .chat-row 单条弹幕 · .dm-face 头像 · .dm-tag 头衔/粉丝牌 · .dm-text 正文',
+    board:'.board-stage 内容区 · .board-head 标题栏 · .board-head b 标题 · .board-body 正文 · .board-bg 背景图',
+    ranking:'.rank-stage 榜单 · .rank-item 单行 · .rank-face 头像 · header 标题栏 · .rank-empty 空提示',
+    music:'.album-art 封面 · .track-meta 歌名行 · .lyric 歌词 · .timeline 进度条 · .waveform 音浪',
+    lyrics:'.lyric-row 歌词行 · .lyric-row.is-active 当前行',
+    sticker:'.sticker-stage 容器 · .sticker-icons 图标组 · .stk-ico 单个图标 · b 文字',
+    pomodoro:'.focus-line 标题行 · strong 倒计时数字 · .focus-track 进度条 · .focus-day 今日统计'
+  };
+  const fallbackChips=[['半透明','opacity: 0.92;'],['鲜艳度','filter: saturate(1.18);'],['描边','border: 2px solid rgba(255,255,255,.85);']];
   const chips=global?globalChips:(widgetChips[kind]||fallbackChips);
   const title=global?'自定义 CSS':'CSS 模式 · '+layerName(c,id);
-  const hint=global?'自动限定在直播画面（.live-stage）内，不影响控制台界面。已自动过滤 @import 和外部 url()，并随当前场景保存。':
-    `可直接写属性（如 opacity: 0.9;），也可写子选择器（如 .item { ... }），自动限定在「${esc(layerName(c,id))}」内。`;
+  const hint=global?'直接叠加在现有样式上（只覆盖你写到的属性，不用重写整个组件；清空即恢复）。自动限定在直播画面内，已过滤 @import 和外部 url()，并随场景保存。':
+    `直接叠加在现有样式上（只覆盖你写到的属性，不用重写整个组件；清空即恢复）。自动限定在「${esc(layerName(c,id))}」内，兼容直播姬（Chromium 105），请用 rgba() 而非 color-mix()。`;
+  const refText=global?'常用组件类名：.chat 弹幕列表 · .event-card 互动卡片 · .layer-board 公告板 · .now-playing 歌曲卡片 · .lyric-row 歌词 · .rank-item 排行榜 · .show-clock 时钟 · .live-flag 直播状态':(selectors[kind]||'');
   dialog(title,`<div class="css-editor" data-target="${esc(id)}">
     <p class="note">${hint}</p>
-    <div class="css-chips" role="group" aria-label="常用片段">${chips.map(([label,code])=>`<button type="button" class="btn secondary" data-act="insertCSSSnippet" data-code="${esc(code)}">+ ${esc(label)}</button>`).join('')}</div>
-    <textarea id="customCSSText" class="css-code" rows="12" maxlength="${limit}" spellcheck="false" aria-label="${esc(title)}" placeholder="${global?'/* 例如：\n.chat { border-radius: 24px; }\n.event-card { border-width: 1px; }\n*/':'/* 例如：\nopacity: 0.95;\nfilter: saturate(1.15);\n*/'}">${esc(current)}</textarea>
+    <div class="css-chips" role="group" aria-label="插入示例">${chips.map(([label,code])=>`<button type="button" class="btn secondary" data-act="insertCSSSnippet" data-code="${esc(code)}">+ ${esc(label)}</button>`).join('')}</div>
+    ${refText?`<details class="css-ref"><summary>常用选择器速查</summary><p>${esc(refText)}</p></details>`:''}
+    <textarea id="customCSSText" class="css-code" rows="12" maxlength="${limit}" spellcheck="false" aria-label="${esc(title)}" placeholder="${global?'/* 点击上方按钮可直接插入示例，例如：\n.chat { border-radius: 24px; }\n.event-card { border-width: 1px; }\n*/':'/* 点击上方按钮可直接插入示例，例如：\nopacity: 0.95;\nfilter: saturate(1.15);\n*/'}">${esc(current)}</textarea>
     <div class="dialog-actions end">
       ${current?btn('clearCSS','trash','清空','secondary'):''}
       ${btn('close','','取消','secondary')}
@@ -1228,7 +1280,7 @@ async function buttonAction(b){
     }
     case 'layerEffects':{
       const id=b.dataset.item||designer.selected;
-      return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,commit:(patch,type,rank)=>{
+      return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,saveMedia:file=>upload(file,api),commit:(patch,type,rank)=>{
         if(layerKind(c,id)==='cards'){alertKind=type;trialRank=rank}
         const previous=c;
         setConfig(patch,{label:'文字与图层效果'});
@@ -1272,6 +1324,13 @@ async function buttonAction(b){
     case 'alignWidget':return designer.action(act,b.dataset.edge);
     case 'hideWidget':case 'lockWidget':case 'copyWidget':return designer.action(act,b.dataset.item);
     case 'lookManager':return panelLook(b.dataset.item);
+    case 'defaultLook':{
+      const id=b.dataset.item;
+      if(modal.dataset.lookScene!==c.currentScene||!widgetOn(c,id))throw Error('图层已切换，请重新选择组件。');
+      const fresh=cleanLook({kind:layerKind(c,id),name:'默认外观'});
+      setConfig(applyLook(c,id,fresh),{label:'恢复默认外观'});
+      modal.close();toast('已恢复默认外观，可撤销');return;
+    }
     case 'saveLook':case 'useLook':case 'deleteLook':{
       const id=b.dataset.item;
       if(modal.dataset.lookScene!==c.currentScene||!widgetOn(c,id))throw Error('图层已切换，请重新选择组件。');

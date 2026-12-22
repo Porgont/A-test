@@ -233,12 +233,36 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     const c=get(),order=layerStack(c),from=order.indexOf(id);
     to=clamp(to,0,order.length-1);
     if(from<0||to===from||isLocked(c,id))return;
-    order.splice(from,1);order.splice(to,0,id);
-    commit(reorderPatch(c,order));
+    const moving=multi&&marked.has(id)?order.filter(x=>marked.has(x)&&!isLocked(c,x)):[id];
+    if(moving.length>1){
+      const rest=order.filter(x=>!moving.includes(x));
+      let insertAt=rest.length;
+      if(to>from){
+        for(let i=to;i>=0;i--){
+          if(!moving.includes(order[i])){insertAt=rest.indexOf(order[i])+1;break}
+          insertAt=0;
+        }
+      }else{
+        for(let i=to;i<order.length;i++){
+          if(!moving.includes(order[i])){insertAt=rest.indexOf(order[i]);break}
+          insertAt=rest.length;
+        }
+      }
+      rest.splice(insertAt,0,...moving);
+      if(rest.every((x,i)=>x===order[i]))return;
+      commit(reorderPatch(c,rest));
+    }else{
+      order.splice(from,1);order.splice(to,0,id);
+      commit(reorderPatch(c,order));
+    }
     const row=document.querySelector(`[data-card="${id}"] .choose-part`);
     if(keyboard)row?.focus({preventScroll:true});
-    if(row&&!matchMedia('(prefers-reduced-motion: reduce)').matches)row.animate(
-      [{transform:'scale(.98)',opacity:.75},{transform:'scale(1)',opacity:1}],{duration:180});
+    if(row&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      for(const mid of moving){
+        const node=document.querySelector(`[data-card="${mid}"] .choose-part`);
+        node?.animate([{transform:'scale(.98)',opacity:.75},{transform:'scale(1)',opacity:1}],{duration:180});
+      }
+    }
     if(keyboard)row?.scrollIntoView({block:'nearest'});
   }
   installLayerSorting(reorder);

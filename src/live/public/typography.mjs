@@ -81,6 +81,7 @@ export function installTypeInspector(get,commit,getKind,report){
         const b=e.target.closest('button')?.dataset;
         if(!b)return;
         if(b.typeAlign)updateField(ctx,b.typeAlign,b.side);
+        else if('avatarFrame'in b)updateField(ctx,'card.avatarFrame',b.avatarFrame);
         else if(b.autoColor){
           const [target,name]=b.autoColor.split('.');
           updateField(ctx,b.autoColor,target==='card'?cardLooks.frost[name]:undefined);
