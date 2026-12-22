@@ -98,7 +98,7 @@ export const defaultLyricsStyle={
   bgColor:'#0c1b36',bgOpacity:0,radius:15,color:'#ffffff',activeColor:'#ffffff',
   fontSize:38,align:'left',shadow:12
 };
-const lyricsNums={bgOpacity:[0,100],radius:[0,48],fontSize:[18,72],shadow:[0,36]};
+const lyricsNums={bgOpacity:[0,100],radius:[0,120],fontSize:[12,140],shadow:[0,64]};
 export function cleanLyricsStyle(input){
   const out={...defaultLyricsStyle};
   if(!input||typeof input!=='object')return out;
@@ -126,8 +126,8 @@ export const widgetLooks={
   bare:{fill:'',alpha:0,radius:0,border:0,borderColor:'',shadow:0,color:'#ffffff',subColor:'#dcebff',outline:2,outlineColor:'#0b1930',textShadow:6,textShadowColor:'#06142a'}
 };
 const widgetStyleNums={
-  alpha:[-1,100],radius:[-1,48],border:[-1,8],shadow:[-1,48],fontSize:[0,120],
-  rowGap:[-1,32],outline:[-1,8],textShadow:[-1,24]
+  alpha:[-1,100],radius:[-1,120],border:[-1,24],shadow:[-1,80],fontSize:[0,300],
+  rowGap:[-1,80],outline:[-1,20],textShadow:[-1,48]
 };
 export function cleanWidgetStyle(input){
   const out={};
@@ -142,12 +142,12 @@ export function cleanWidgetStyle(input){
       }
     }else if(k==='lineHeight'){
       if(Number.isFinite(v)&&v>0){
-        const n=Math.round(clamp(v,1,2.4)*20)/20;
+        const n=Math.round(clamp(v,.8,3.2)*20)/20;
         if(n!==def)out[k]=n;
       }
     }else if(k==='letterSpacing'){
       if(Number.isFinite(v)&&v>-90){
-        const n=Math.round(clamp(v,-4,24)*2)/2;
+        const n=Math.round(clamp(v,-10,60)*2)/2;
         if(n!==def)out[k]=n;
       }
     }else if(typeof def==='boolean'){
@@ -740,7 +740,7 @@ const nums = {
   cardLimit:[1,16],cardGap:[0,36],cardVolume:[0,100],cardMinPrice:[0,10000],cardMinGift:[1,10000],albumPeriod:[3,60],
   lyricsFade:[0,35],lyricsActiveScale:[100,145],lyricsDimOpacity:[10,90],chatMinMedal:[0,999],
   chatRowAlpha:[0,100],chatRowRadius:[0,32],chatRowGap:[0,28],
-  rollSpeed:[60,480],rollSize:[18,64],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,8],
+  rollSpeed:[60,480],rollSize:[12,120],rollDensity:[1,10],rollArea:[10,100],rollAlpha:[15,100],rollStroke:[0,20],
   safeX:[0,95],safeY:[0,95],safeW:[5,100],safeH:[5,100],
   timerStart:[0,9999999999999],timerHeld:[0,999999999],
   customW:[320,7680],customH:[320,7680],gameW:[1,10000],gameH:[1,10000],gameRadius:[0,540],sideSize:[17,32],padding:[8,40],glass:[20,100],

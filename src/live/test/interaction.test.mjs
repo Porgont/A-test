@@ -48,7 +48,7 @@ test('a backup keeps media referenced only by an inactive scene',()=>{
 test('region geometry and preferences are bounded, even after restoring invalid options',()=>{
   const c=normalize({rollDensity:-88,rollAlpha:999,rollStroke:12,safeX:92,safeW:100,safeH:95,safeY:50,
     cards:true,rolling:true,cardOptions:{gift:{seconds:999,motion:'<script>',sound:'external',on:false},sc:{sound:'bell'},other:{}}});
-  assert.deepEqual([c.rollDensity,c.rollAlpha,c.rollStroke,c.safeW,c.safeH],[1,100,8,8,50]);
+  assert.deepEqual([c.rollDensity,c.rollAlpha,c.rollStroke,c.safeW,c.safeH],[1,100,12,8,50]);
   assert.deepEqual(c.cardOptions.gift,{on:false,seconds:120,motion:'slide',sound:'off'});
   assert.equal(c.cardOptions.sc.sound,'bell');assert(!c.cardOptions.other);
   assert.equal(layerStack(c)[0],'rolling');
@@ -163,7 +163,7 @@ test('scrolling lyrics defaults to transparent with scene isolation, clean style
   assert.equal(away.lyrics,false);assert.equal(away.lyricsStyle.bgOpacity,0);
   assert.equal(applySettings(away,copyLayout(away,'game')).lyricsStyle.bgColor,'#123456');
   const bad=cleanLyricsStyle({bgColor:'url(x)',bgOpacity:200,radius:-5,fontSize:999,align:'justify',shadow:99,activeColor:'#abc'});
-  assert.deepEqual(bad,{bgColor:'#0c1b36',bgOpacity:100,radius:0,color:'#ffffff',activeColor:'#ffffff',fontSize:72,align:'left',shadow:36});
+  assert.deepEqual(bad,{bgColor:'#0c1b36',bgOpacity:100,radius:0,color:'#ffffff',activeColor:'#ffffff',fontSize:140,align:'left',shadow:64});
   const lines=lyricLines(parseLrc('[00:02.00] 君の知らない物語\n[00:02.00] 你所不知道的故事\n[00:06.00] \n[00:07.00] \n[00:10.50] 星空の下で\n[00:14.00] '));
   assert.equal(lines.length,3);
   assert.deepEqual(lines[0],{at:2,word:'君の知らない物語',sub:'你所不知道的故事'});
@@ -199,7 +199,7 @@ test('per-widget typography, surface styles and presets are sanitized, sparse an
   assert.deepEqual(away.widgetStyles,{});
   assert.equal(applySettings(away,copyLayout(away,'game')).widgetStyles.clock.fontSize,44);
   const bad=cleanWidgetStyle({font:'bad',fontName:'a";<script>',weight:123,fontSize:999,lineHeight:9,letterSpacing:80,rowGap:100,alpha:-50,radius:200,border:99,fill:'url(x)',color:'#abc',outline:50,textShadow:99});
-  assert.deepEqual(bad,{fontName:'ascript',fontSize:120,lineHeight:2.4,letterSpacing:24,rowGap:32,radius:48,border:8,outline:8,textShadow:24});
+  assert.deepEqual(bad,{fontName:'ascript',fontSize:300,lineHeight:3.2,letterSpacing:60,rowGap:80,radius:120,border:24,outline:20,textShadow:48});
 });
 
 test('empty cards identify the layer without creating messages or changing saved scenes',()=>{

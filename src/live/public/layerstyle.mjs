@@ -18,18 +18,18 @@ function surfaceFields(ctx,ui){
   const opacity=range('v.opacity','不透明度',0,100,'%');
   if(card)return cardFields(ctx,'surface',ui);
   if(k==='rolling')return range('v.rollAlpha','不透明度',15,100,'%');
-  if(k==='image')return opacity+range('s.radius','圆角',0,48);
+  if(k==='image')return opacity+range('s.radius','圆角',0,120);
   if(k==='video'||k==='gif')return opacity+range('v.radius','圆角',0,160);
   if(isArt(k))return color('v.tone','主色')+color('v.accent','强调色')+opacity+range('v.glow','发光范围',0,56)+
     (k==='border'?range('v.thickness','边框宽度',1,80)+range('v.radius','圆角',0,160):'');
-  if(isPanel(k))return presets()+color('v.tone','底板颜色')+opacity+range('v.radius','圆角',0,80)+
-    range('s.border','边框宽度',0,8,' px',0)+color('s.borderColor','边框颜色','#ffffff',true);
+  if(isPanel(k))return presets()+color('v.tone','底板颜色')+opacity+range('v.radius','圆角',0,120)+
+    range('s.border','边框宽度',0,24,' px',0)+color('s.borderColor','边框颜色','#ffffff',true);
   const {alpha,border,radius}=widgetSurface({...c,widgetStyles:{...c.widgetStyles,[id]:s}},id);
-  const outline=range('s.border','边框宽度',0,8,' px',border)+color('s.borderColor','边框颜色','#ffffff',true);
-  const corners=range('s.radius','圆角',0,48,' px',radius);
+  const outline=range('s.border','边框宽度',0,24,' px',border)+color('s.borderColor','边框颜色','#ffffff',true);
+  const corners=range('s.radius','圆角',0,120,' px',radius);
   if(k==='glass')return presets()+color('v.color','填充颜色')+opacity+corners+outline;
   if(k==='lyrics')return presets()+`<label class="layer-check"><input type="checkbox" data-lyrics-bg ${ctx.ly.bgOpacity?'checked':''}>显示颜色底</label>`+
-    color('ly.bgColor','底板颜色')+range('ly.bgOpacity','底板不透明度',0,100,'%')+range('ly.radius','圆角',0,48)+outline;
+    color('ly.bgColor','底板颜色')+range('ly.bgOpacity','底板不透明度',0,100,'%')+range('ly.radius','圆角',0,120)+outline;
   return presets()+color('s.fill','底板颜色',skins[c.skin].paper,true)+range('s.alpha','底板不透明度',0,100,'%',alpha)+corners+outline+
     (ctx.face?'<p class="note">数字默认没有底板，移动或放大时会保留这里的设置。</p>':'');
 }

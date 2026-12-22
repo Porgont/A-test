@@ -364,4 +364,15 @@ test('sticker badges, notice boards and glass square corners validate cleanly',(
   assert.equal(widgetSurface(glassScene,'glass-1').radius,0);
   const imgScene=add(base,'image',{file:id+'.png'});
   assert.equal(widgetSurface(imgScene,'image-1').radius,0);
+  // Board text size must stay anchored to canvas unit u and style.fontSize, not box resize.
+  const bSmall={setProperty(k,v){this[k]=v}},bLarge={setProperty(k,v){this[k]=v}};
+  const bv=cleanExtra('board',{heading:'公告',content:'测试'});
+  styleExtra({style:bSmall},bv,{u:1},{w:240,h:150},{fontSize:22,letterSpacing:2});
+  styleExtra({style:bLarge},bv,{u:1},{w:960,h:600},{fontSize:22,letterSpacing:2});
+  assert.equal(bSmall.fontSize,'1px');
+  assert.equal(bLarge.fontSize,'1px');
+  assert.equal(bSmall['--ex-type'],'22em');
+  assert.equal(bLarge['--ex-type'],'22em');
+  assert.equal(bSmall['--ex-ls'],'2px');
+  assert.equal(bLarge['--ex-ls'],'2px');
 });

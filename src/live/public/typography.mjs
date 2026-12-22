@@ -22,20 +22,20 @@ function typeFields(ctx,ui){
   if(card)return cardFields(ctx,'words',ui);
   const align=(path,value)=>`<div class="layer-align">${Object.entries({left:'左对齐',center:'居中',right:'右对齐'}).map(([id,label])=>
     `<button type="button" data-type-align="${path}" data-side="${id}" aria-pressed="${value===id}">${label}</button>`).join('')}</div>`;
-  const spacing=(owner,height,space)=>range(owner+'.lineHeight','行间距',1,2.4,'',height,.05)+range(owner+'.letterSpacing','字间距',-4,24,' px',space,.5);
+  const spacing=(owner,height,space)=>range(owner+'.lineHeight','行间距',.8,3.2,'',height,.05)+range(owner+'.letterSpacing','字间距',-10,60,' px',space,.5);
   if(isPanel(k)){
     const clock=k==='pomodoro',board=k==='board';
-    return font('s')+range('s.fontSize',clock?'数字字号':board?'正文字号':'榜单字号',12,120,' px',clock?65:board?22:20)+
+    return font('s')+range('s.fontSize',clock?'数字字号':board?'正文字号':'榜单字号',8,300,' px',clock?65:board?22:20)+
       spacing('s',clock?1.35:board?1.55:1.2,clock?-1.5:0)+
-      (board?align('s.align',ctx.s.align||ctx.v.align||'left'):clock?'':range('s.rowGap','榜单行距',0,32,' px',8))+
+      (board?align('s.align',ctx.s.align||ctx.v.align||'left'):clock?'':range('s.rowGap','榜单行距',0,80,' px',8))+
       color('v.ink',board?'正文颜色':'文字颜色')+color('v.accent',board?'标题/图标色':'强调色')+(clock?color('v.restColor','休息颜色'):'');
   }
   if(isCaption(k))return font('v')+range('v.fontSize','字号',8,360)+spacing('v',k==='text'?1.22:1.1,0)+
     align('v.align',ctx.v.align)+color('v.color','文字颜色');
   const [size,lh,ls,label,secondary,gap]=metrics[k],roll=k==='rolling';
-  const fields=font('s')+(ly?range('ly.fontSize','字号',18,72):roll?range('v.rollSize','文字大小',18,64):
-    range('s.fontSize','字号',12,120,' px',k==='chat'?instanceConfig(c,ctx.id).chatSize:size))+
-    spacing('s',lh,ls)+(gap===undefined?'':range('s.rowGap',k==='chat'?'消息间距':'行块间距',0,32,' px',gap));
+  const fields=font('s')+(ly?range('ly.fontSize','字号',12,140):roll?range('v.rollSize','文字大小',12,120):
+    range('s.fontSize','字号',8,300,' px',k==='chat'?instanceConfig(c,ctx.id).chatSize:size))+
+    spacing('s',lh,ls)+(gap===undefined?'':range('s.rowGap',k==='chat'?'消息间距':'行块间距',0,80,' px',gap));
   if(ly)return fields+align('ly.align',ly.align)+color('ly.color',label)+color('ly.activeColor',secondary);
   if(roll&&ctx.s.color)ctx.v.rollColor=false;
   const accent=k==='liveBadge'?'#ffffff':roll?'#c5eaff':
@@ -53,7 +53,7 @@ function typeStroke(ctx,ui){
   if(ctx.card)return cardFields(ctx,'stroke',ui);
   if(isCaption(ctx.k))return ui.range('v.stroke','文字描边',0,16)+ui.color('v.strokeColor','描边颜色');
   const roll=ctx.k==='rolling';
-  return ui.range(roll?'v.rollStroke':'s.outline','文字描边',0,8)+
+  return ui.range(roll?'v.rollStroke':'s.outline','文字描边',0,20)+
     ui.color('s.outlineColor','描边颜色',roll?'#0b152c':'#0d1e34',true);
 }
 function typeContent(ctx){

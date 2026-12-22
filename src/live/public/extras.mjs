@@ -60,12 +60,11 @@ export function styleExtra(el,v,g,r,style={}){
   }else if(v.kind==='board'){
     s.background=stageColor(v.tone,v.opacity);
     s.color=v.ink;
-    const unit=Math.min(r.w/380,r.h/220);
-    s.fontSize=Math.max(.5*u,unit)+'px';
+    s.fontSize=u+'px';
     prop('ink',v.ink);
     prop('type',(style.fontSize||v.fontSize||22)+'em');
     prop('lh',style.lineHeight||1.55);
-    prop('ls',((style.letterSpacing??0)*unit)+'px');
+    prop('ls',((style.letterSpacing??0)*u)+'px');
     prop('align',style.align||v.align||'left');
   }else if(v.kind==='sticker'){
     s.background=v.frame==='bare'?'transparent':stageColor(v.tone,v.opacity);
