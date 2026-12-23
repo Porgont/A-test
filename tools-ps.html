@@ -938,7 +938,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 
 /* 右侧 PS 式面板标签（下划线高亮） */
 .ps-side-tabs{
-  display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:0 4px;
+  display:grid;grid-template-columns:repeat(2,1fr);gap:0;padding:0 4px;
   border-bottom:1px solid var(--ps-border);background:var(--ps-head);flex:none;
 }
 .ps-side-tabs button{
@@ -1432,7 +1432,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-side .ps-dock :is(input,select,button){height:32px!important}
   #ps-color-picker{grid-template-columns:40px 1fr 22px;grid-template-rows:104px 30px}
   .ps-mobile-nav{
-    order:3;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:4px 6px max(4px,env(safe-area-inset-bottom,0px));
+    order:3;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:4px 6px max(4px,env(safe-area-inset-bottom,0px));
     border-top:1px solid var(--ps-border);background:var(--ps-head);flex:none;position:relative;z-index:28;
   }
   .ps-mobile-nav button{
@@ -2504,10 +2504,6 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       </section>
       <div class="ps-side-tabs" role="tablist" aria-label="右侧面板">
         <button type="button" role="tab" data-pane="layers" aria-selected="true">图层</button>
-        <button type="button" role="tab" data-pane="fx" aria-selected="false">图层样式</button>
-        <button type="button" role="tab" data-pane="adjust" aria-selected="false">调整</button>
-        <button type="button" role="tab" data-pane="history" aria-selected="false">历史记录</button>
-        <button type="button" role="tab" data-pane="paths" aria-selected="false">路径</button>
       </div>
 
       <!-- 1. 图层页 -->
@@ -2706,9 +2702,6 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     <div class="ps-mobile-nav" id="ps-mobile-nav">
       <button type="button" data-mpane="canvas-only" aria-pressed="true">画布</button>
       <button type="button" data-mpane="layers" aria-pressed="false">图层</button>
-      <button type="button" data-mpane="fx" aria-pressed="false">样式</button>
-      <button type="button" data-mpane="adjust" aria-pressed="false">调整</button>
-      <button type="button" data-mpane="history" aria-pressed="false">历史</button>
     </div>
   </div>
 </div>
