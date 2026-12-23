@@ -1814,3 +1814,22 @@ html:lang(en) .single-effects .ev-presets button{flex:1 1 65px;min-width:65px;ov
 .fx-scope-bar{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid rgba(37,101,234,.2);background:rgba(37,101,234,.07);font-size:12px;color:var(--muted)}
 .fx-scope-bar b{padding:2px 9px;border-radius:99px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;line-height:1.35}
 .fx-scope-bar small{margin-left:auto;color:var(--blue);font-size:11.5px;font-weight:500}
+
+/* Folder blocks, inspector fold tools and grouped effect tabs */
+.layer-list .folder-block{display:flex;flex-direction:column;gap:4px;min-width:0}
+.layer-list .folder-members{display:flex;flex-direction:column;gap:4px;min-width:0}
+.layer-list .folder-block.is-empty>.folder-card{border-style:dashed;background:var(--inset)}
+.layer-list .folder-block.drop-target>.folder-card{border-color:var(--blue);background:rgba(37,101,234,.14);box-shadow:0 0 0 2px rgba(37,101,234,.25)}
+.inspector-fold-tools{display:flex;align-items:center;gap:6px;margin:0 2px 4px;font-size:12px;color:var(--muted)}
+.inspector-fold-tools span{margin-right:auto}
+.inspector-fold-tools .btn{min-height:22px;padding:0 4px;font-size:12px}
+.fx-pages{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.fx-pages .fx-page-group{flex:0 0 100%;padding:3px 4px 0;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.fx-pages .fx-page-group:first-child{padding-top:0}
+.single-effects .fx-pages:has([data-fx-page=typeGlow]),
+.single-effects .fx-pages:has([data-fx-page=typeShadow]),
+.single-effects .fx-pages:has([data-fx-page=dropShadow]){display:flex;flex-wrap:wrap}
+.single-effects .fx-pages button{flex:1 1 26%;min-width:78px}
+.fx-step-nav{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.fx-step-nav [data-fx-step-label]{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-step-nav .btn{min-height:28px;padding:4px 9px;font-size:12px;display:inline-flex;align-items:center;gap:4px}

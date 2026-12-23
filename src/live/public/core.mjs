@@ -1335,6 +1335,17 @@ export function addToFolder(c,folderId,ids){
   const members=groups.find(g=>g.id===folderId).items;
   return {groups,...packGroupOrder(c,members)};
 }
+export function removeFromFolder(c,ids){
+  const remove=new Set(Array.isArray(ids)?ids:[ids]);
+  if(!remove.size)return {};
+  let changed=false;
+  const groups=c.groups.map(g=>{
+    if(!g.folder||!g.items.some(id=>remove.has(id)))return g;
+    changed=true;
+    return {...g,items:g.items.filter(id=>!remove.has(id))};
+  });
+  return changed?{groups}:{};
+}
 function componentData(c,id){
   if(c.layers[id])return structuredClone(c.layers[id]);
   const options=fieldsOf(c,instanceKeys[id]);

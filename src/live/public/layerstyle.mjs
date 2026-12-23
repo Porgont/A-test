@@ -113,9 +113,15 @@ export function layerFields(ctx,page){
 export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,saveMedia=null}){
   if(!id)throw Error('请先选择一个图层。');
   const ctx=beginLook(c,id,alert,rank),pages=effectSections(ctx.k),isCard=!!ctx.card;
-  let page=Object.keys(pages)[0],night=c.skin==='night',before=false,zoomed=true,raf=0;
+  const keys=Object.keys(pages);
+  let page=keys[0],night=c.skin==='night',before=false,zoomed=true,raf=0;
   let previousOpacity=ctx.ly?.bgOpacity||45;
-  const nav=Object.entries(pages).map(([key,name])=>`<button type="button" data-fx-page="${key}">${name}</button>`);
+  const groups=[['外观',['surface','words']],['模糊',['blur']],['光影',['dropShadow','typeShadow','typeGlow']],['数字',['typeFx']]];
+  const grouped=groups.map(([name,list])=>[name,list.filter(k=>pages[k])]).filter(([,list])=>list.length);
+  const covered=new Set(grouped.flatMap(([,list])=>list));
+  const rest=keys.filter(k=>!covered.has(k));if(rest.length)grouped.push(['其他',rest]);
+  const nav=grouped.map(([name,list])=>`<span class="fx-page-group">${name}</span>`+
+    list.map(key=>`<button type="button" role="tab" data-fx-page="${key}">${pages[key]}</button>`).join('')).join('');
   dialog('文字与图层效果 · '+esc(layerName(c,id)),`<div id="fx-editor" class="single-effects">
     <div class="fx-scene">
       ${isCard?'<div data-samples></div>':'<div id="fx-preview" class="stage-host" aria-hidden="true"></div>'}
@@ -127,7 +133,12 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
     </div>
     <div class="fx-options">
       ${isCard?'<div class="fx-scope-bar"><span>当前独立编辑</span><b data-fx-scope></b><small>仅影响此类消息</small></div>':''}
-      <div class="fx-pages">${nav.join('')}</div>
+      <div class="fx-pages" role="tablist" aria-label="效果分类">${nav}</div>
+      <div class="fx-step-nav">
+        <button type="button" class="btn secondary" data-fx-step="-1">${icon('left',14)}上一项</button>
+        <span data-fx-step-label></span>
+        <button type="button" class="btn secondary" data-fx-step="1">下一项${icon('right',14)}</button>
+      </div>
       <div class="fx-actions"><b data-fx-heading></b><button type="button" class="btn linklike" data-reset-section>${icon('undo',14)}恢复默认</button></div>
       <section data-pane=""></section>
     </div>
@@ -173,7 +184,14 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
   const scopeName=()=>ctx.type==='guard'?`上舰 · ${['','总督','提督','舰长'][ctx.rank]}`:cardNames[ctx.type]||ctx.type;
   function display(rebuildDemo=false){
     if(demo&&rebuildDemo)demo.innerHTML=cardExample(ctx.type,ctx.rank,night);
-    for(const btn of root.querySelectorAll('[data-fx-page]'))btn.setAttribute('aria-pressed',String(page===btn.dataset.fxPage));
+    for(const btn of root.querySelectorAll('[data-fx-page]')){
+      const on=page===btn.dataset.fxPage;
+      btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-selected',String(on));
+    }
+    const idx=keys.indexOf(page),prev=one('[data-fx-step="-1"]'),next=one('[data-fx-step="1"]'),stepLabel=one('[data-fx-step-label]');
+    if(prev)prev.disabled=idx<=0;
+    if(next)next.disabled=idx<0||idx>=keys.length-1;
+    if(stepLabel)stepLabel.textContent=`${idx+1} / ${keys.length} · ${pages[page]}`;
     const scopeEl=one('[data-fx-scope]');
     if(scopeEl)scopeEl.textContent=scopeName();
     one('[data-fx-heading]').textContent=isCard?`${pages[page]} · ${scopeName()}`:pages[page];
@@ -358,7 +376,11 @@ export function editLayerStyle(c,id,{get,commit,dialog,alert='message',rank=3,sa
       }
       return;
     }
-    if(d.fxPage)page=d.fxPage;
+    if('fxStep'in d){
+      const i=keys.indexOf(page)+(Number(d.fxStep)||0);
+      if(i<0||i>=keys.length)return;
+      page=keys[i];
+    }else if(d.fxPage)page=d.fxPage;
     else if(d.kind||d.rank){
       if(d.kind)ctx.type=d.kind;
       if(d.rank)ctx.rank=Number(d.rank);

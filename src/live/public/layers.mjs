@@ -128,6 +128,7 @@ function groupPanel(c){
       <div class="group-heading"><b id="batchCount"></b>
         <button class="btn linklike" type="button" data-act="freeTransform">自由变换</button>
         <button class="btn linklike" type="button" data-act="makeGroup">编组</button>
+        <button class="btn linklike" type="button" data-act="removeFromFolder" data-item="">移出文件夹</button>
         <button class="btn linklike" type="button" data-act="saveGroup">存为预设</button>
         <button class="btn linklike" type="button" data-act="multiDone">完成</button>
       </div>
@@ -162,14 +163,17 @@ export function layerRows(c,dockTab='layers'){
     const members=active.filter(id=>g.items.includes(id));
     const idxs=members.map(id=>active.indexOf(id));
     const start=idxs.length?Math.min(...idxs):-1,end=idxs.length?Math.max(...idxs):-1;
-    const folded=collapsedFolders.has(g.id);
-    return `<div class="folder-card${folded?' is-folded':''}" data-folder="${g.id}" data-members="${esc(members.join(','))}" data-stack="${start}" data-stack-end="${end}" role="listitem">
-      <button class="btn tool folder-fold" type="button" data-act="toggleFolder" data-item="${g.id}" aria-expanded="${!folded}" title="${folded?'展开文件夹':'收起文件夹'}" aria-label="${folded?'展开文件夹':'收起文件夹'}">${icon(folded?'right':'v',14)}</button>
-      <div class="folder-title" title="长按拖动整个文件夹">${icon('group',16)}<b translate="no">${esc(g.name)}</b><small>${members.length} 层</small></div>
-      <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}" title="选中文件夹内全部图层" ${members.length?'':'disabled'}>全选</button>
-      <button class="btn linklike" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名文件夹" aria-label="重命名文件夹">${icon('pen',15)}重命名</button>
-      <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}">解组</button>
-    </div>${folded?'':members.map(id=>renderRow(id,true,active.indexOf(id))).join('')}`;
+    const folded=collapsedFolders.has(g.id),empty=!members.length;
+    return `<section class="folder-block${folded?' is-folded':''}${empty?' is-empty':''}" data-folder-block="${g.id}" role="listitem">
+      <div class="folder-card${folded?' is-folded':''}" data-folder="${g.id}" data-members="${esc(members.join(','))}" data-stack="${start}" data-stack-end="${end}">
+        <button class="btn tool folder-fold" type="button" data-act="toggleFolder" data-item="${g.id}" aria-expanded="${!folded}" title="${folded?'展开文件夹':'收起文件夹'}" aria-label="${folded?'展开文件夹':'收起文件夹'}">${icon(folded?'right':'v',14)}</button>
+        <div class="folder-title" title="${empty?'空文件夹：把图层拖到这里':folded?'长按拖动整个文件夹；展开后可单独拖动图层':'长按拖动整个文件夹'}">${icon('group',16)}<b translate="no">${esc(g.name)}</b><small>${members.length} 层</small></div>
+        <button class="btn linklike" type="button" data-act="selectGroup" data-item="${g.id}" title="选中文件夹内全部图层" ${members.length?'':'disabled'}>全选</button>
+        <button class="btn linklike" type="button" data-act="renameGroup" data-item="${g.id}" title="重命名文件夹" aria-label="重命名文件夹">${icon('pen',15)}重命名</button>
+        <button class="btn linklike" type="button" data-act="ungroup" data-item="${g.id}" title="${empty?'删除空文件夹':'解散文件夹，保留其中图层'}">${empty?'删除':'解组'}</button>
+      </div>
+      ${folded||empty?'':`<div class="folder-members" role="group" aria-label="${esc(g.name)}">${members.map(id=>renderRow(id,true,active.indexOf(id))).join('')}</div>`}
+    </section>`;
   };
   const shownFolders=new Set();
   const blocks=[];
@@ -291,15 +295,21 @@ function identities(c,keys,titled=true){
 }
 const openFolds=new Map();
 const collapsedFolders=new Set();
+try{for(const id of JSON.parse(globalThis.localStorage?.getItem('pugua.foldedFolders')||'[]'))collapsedFolders.add(id)}catch{}
+try{for(const [key,open] of JSON.parse(globalThis.localStorage?.getItem('pugua.inspectorFolds')||'[]'))openFolds.set(key,!!open)}catch{}
 export function toggleFolder(id){
   if(collapsedFolders.has(id))collapsedFolders.delete(id);
   else collapsedFolders.add(id);
+  try{globalThis.localStorage?.setItem('pugua.foldedFolders',JSON.stringify([...collapsedFolders]))}catch{}
 }
 if(globalThis.document)document.addEventListener('toggle',e=>{
   const d=e.target;
   if(d?.matches?.('details.inspector-group')){
     const key=d.dataset.fold||d.querySelector('summary b')?.textContent;
-    if(key)openFolds.set(key,d.open);
+    if(key){
+      openFolds.set(key,d.open);
+      try{globalThis.localStorage?.setItem('pugua.inspectorFolds',JSON.stringify([...openFolds]))}catch{}
+    }
   }
 },true);
 function fold(title,body,open=false,scope=''){
@@ -509,11 +519,17 @@ export function layerInspector(c,id,now,type='message',rank=3){
   if(typo.trim())toc.push(['sec:typo','文字排版']);
   toc.push(['sec:coords','位置与层级']);
   const tocBar=`<div class="part-toc" role="navigation" aria-label="组件目录">${toc.map(([target,name])=>`<button type="button" data-act="jumpPartSec" data-item="${esc(target)}">${name}</button>`).join('')}</div>`;
+  const parentFolder=c.groups.find(g=>g.folder&&g.items.includes(id));
+  const foldTools=content.includes('details class="inspector-group"')?`<div class="inspector-fold-tools">
+    <span>参数分组</span>
+    <button type="button" class="btn linklike" data-act="expandInspector">全部展开</button>
+    <button type="button" class="btn linklike" data-act="collapseInspector">全部收起</button></div>`:'';
   return `<div class="parts-heading"><b ${c.layerState?.[id]?.name?'translate="no"':''}>${esc(layerName(c,id))}</b>
+    ${parentFolder?`<button type="button" class="btn linklike" data-act="removeFromFolder" data-item="${id}" title="移出文件夹「${esc(parentFolder.name)}」，保留图层顺序">${icon('group',15)}移出文件夹</button>`:''}
     <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}重命名</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
-    ${tocBar}
+    ${tocBar}${foldTools}
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
     <div class="part-sec" data-toc-sec="fx">
       ${editorEntry(c,id,!hidden&&!locked)}
@@ -532,29 +548,36 @@ export function layerInspector(c,id,now,type='message',rank=3){
 // The real list remains in place until release. Only the floating row and neighbours animate.
 export function installLayerSorting(reorder,onDropFolder=null){
   let hold=null,drag=null,suppress=0,animation=0,hoverFolder=null;
-  const folders=()=>Array.from(document.querySelectorAll('.layer-list [data-folder]'));
+  const folderBlocks=()=>Array.from(document.querySelectorAll('.layer-list .folder-block[data-folder-block]'));
   const scrollerOf=()=>document.getElementById('layersDock')||document.getElementById('controls');
-  function buildUnits(list,isFolder){
+  function rowUnit(el,listTop){
+    const idx=Number(el.dataset.stack),r=el.getBoundingClientRect();
+    return {nodes:[el],cardId:el.dataset.card,start:idx,end:idx,top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop};
+  }
+  function folderUnit(block,listTop,headerOnly=false){
+    const card=block.querySelector('.folder-card'),r=(headerOnly?card:block).getBoundingClientRect();
+    return {nodes:[headerOnly?card:block],cardId:null,folderId:card?.dataset.folder,
+      start:Number(card?.dataset.stack),end:Number(card?.dataset.stackEnd),
+      top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop};
+  }
+  // Expanded folders that contain a dragged layer are flattened into rows so children
+  // can be reordered or dragged out. Other folders stay one drop-target block.
+  function buildUnits(list,isFolder,movingCards){
     const listTop=list.getBoundingClientRect().top,out=[];
-    const kids=Array.from(list.children);
-    for(let i=0;i<kids.length;i++){
-      const el=kids[i];
-      if(el.matches('.folder-card')){
-        const start=Number(el.dataset.stack),end=Number(el.dataset.stackEnd);
-        if(start<0)continue;
-        if(isFolder){
-          const nodes=[el];
-          while(kids[i+1]?.matches('.part-card.in-folder'))nodes.push(kids[++i]);
-          const r0=nodes[0].getBoundingClientRect(),r1=nodes[nodes.length-1].getBoundingClientRect();
-          out.push({nodes,folderId:el.dataset.folder,start,end,top:r0.top-listTop,height:r1.bottom-r0.top,mid:(r0.top+r1.bottom)/2-listTop});
-        }else if(el.classList.contains('is-folded')){
-          const r=el.getBoundingClientRect();
-          out.push({nodes:[el],folderId:el.dataset.folder,start,end,top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop});
+    for(const el of Array.from(list.children)){
+      if(el.matches('.folder-block')){
+        const card=el.querySelector('.folder-card'),start=Number(card?.dataset.stack);
+        if(start<0||!card)continue;
+        if(isFolder||el.classList.contains('is-folded')||el.classList.contains('is-empty')){
+          out.push(folderUnit(el,listTop));continue;
         }
+        const members=Array.from(el.querySelectorAll('.folder-members > .part-card'));
+        if(members.some(row=>movingCards.has(row.dataset.card))){
+          out.push(folderUnit(el,listTop,true));
+          for(const row of members)out.push(rowUnit(row,listTop));
+        }else out.push(folderUnit(el,listTop));
       }else if(el.matches('.part-card')){
-        if(isFolder&&el.classList.contains('in-folder'))continue;
-        const idx=Number(el.dataset.stack),r=el.getBoundingClientRect();
-        out.push({nodes:[el],cardId:el.dataset.card,start:idx,end:idx,top:r.top-listTop,height:r.height,mid:(r.top+r.bottom)/2-listTop});
+        out.push(rowUnit(el,listTop));
       }
     }
     return out;
@@ -564,16 +587,18 @@ export function installLayerSorting(reorder,onDropFolder=null){
     const d=drag,listTop=d.list.getBoundingClientRect().top;
     const top=d.y-d.grab;
     d.ghost.style.top=top+'px';
-    const nextHover=onDropFolder?folders().find(f=>{
-      if(d.folderId&&f.dataset.folder===d.folderId)return false;
-      if(!d.folderId&&d.movingUnits.length===1&&d.currentFolder&&f.dataset.folder===d.currentFolder)return false;
-      const r=f.getBoundingClientRect();
+    const nextHover=onDropFolder&&!d.folderId?folderBlocks().find(block=>{
+      const fid=block.dataset.folderBlock;
+      if(fid===d.currentFolder)return false;
+      const r=block.getBoundingClientRect();
       return d.y>=r.top&&d.y<=r.bottom;
     })||null:null;
     if(hoverFolder!==nextHover){
       hoverFolder?.classList.remove('drop-target');
+      hoverFolder?.querySelector('.folder-card')?.classList.remove('drop-target');
       hoverFolder=nextHover;
       hoverFolder?.classList.add('drop-target');
+      hoverFolder?.querySelector('.folder-card')?.classList.add('drop-target');
     }
     if(hoverFolder){
       for(const u of d.units)for(const node of u.nodes)node.style.transform='';
@@ -609,21 +634,30 @@ export function installLayerSorting(reorder,onDropFolder=null){
     const d=hold;hold=null;
     if(!d?.row.isConnected)return;
     const list=d.row.parentElement,isFolder=!!d.folderId;
+    let movingCards=new Set();
+    if(!isFolder){
+      const marked=list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
+      if(marked){
+        for(const row of list.querySelectorAll('.part-card.in-use')){
+          if(row.dataset.locked!=='true'&&row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true')movingCards.add(row.dataset.card);
+        }
+      }else movingCards.add(d.row.dataset.card);
+    }
+    if(!movingCards.size&&!isFolder)return;
     const before=d.row.getBoundingClientRect(),scroller=scrollerOf();
     list.classList.add('order-active');
     const jump=d.row.getBoundingClientRect().top-before.top;
     if(jump&&scroller)(scroller.scrollHeight>scroller.clientHeight+1?scroller:window).scrollBy({top:jump,behavior:'instant'});
-    const units=buildUnits(list,isFolder);
-    const isMarked=!isFolder&&list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
+    const units=buildUnits(list,isFolder,movingCards);
     const movingUnits=isFolder?units.filter(u=>u.folderId===d.folderId):
-      isMarked?units.filter(u=>u.cardId&&u.nodes[0].dataset.locked!=='true'&&u.nodes[0].querySelector('.mark-part')?.getAttribute('aria-pressed')==='true'):
-      units.filter(u=>u.cardId===d.row.dataset.card);
+      units.filter(u=>u.cardId&&movingCards.has(u.cardId));
     if(units.length<2||!movingUnits.length||movingUnits.length>=units.length){
       list.classList.remove('order-active');return;
     }
     const movingSet=new Set(movingUnits);
     const restUnits=units.filter(u=>!movingSet.has(u));
-    const origInsertAt=units.slice(0,units.indexOf(movingUnits[0])).filter(u=>!movingSet.has(u)).length;
+    const firstIndex=units.indexOf(movingUnits[0]);
+    const origInsertAt=units.slice(0,firstIndex).filter(u=>!movingSet.has(u)).length;
     const gap=units.length>1?Math.max(0,units[1].top-(units[0].top+units[0].height)):4;
     const rect=d.row.getBoundingClientRect();
     const ghost=d.row.cloneNode(true);
@@ -653,8 +687,10 @@ export function installLayerSorting(reorder,onDropFolder=null){
     if(hold){clearTimeout(hold.timer);hold=null}
     if(!drag)return;
     const d=drag;drag=null;cancelAnimationFrame(animation);
-    const droppedFolder=hoverFolder?.dataset.folder||'';
-    hoverFolder?.classList.remove('drop-target');hoverFolder=null;
+    const droppedFolder=hoverFolder?.dataset.folderBlock||'';
+    hoverFolder?.classList.remove('drop-target');
+    hoverFolder?.querySelector('.folder-card')?.classList.remove('drop-target');
+    hoverFolder=null;
     d.ghost.remove();
     d.row.classList.remove('sort-origin');
     for(const u of d.units)for(const node of u.nodes){node.classList.remove('sort-origin');node.style.transform=''}
@@ -666,12 +702,19 @@ export function installLayerSorting(reorder,onDropFolder=null){
       if(ids.length)onDropFolder(droppedFolder,ids);
       return;
     }
-    if(save&&d.insertAt!==d.origInsertAt&&d.list.isConnected){
+    let leaveFolder=false;
+    if(save&&d.currentFolder&&!d.folderId){
+      const own=d.list.querySelector('.folder-block[data-folder-block="'+d.currentFolder+'"]');
+      const r=own?.getBoundingClientRect();
+      if(r)leaveFolder=d.y<r.top||d.y>r.bottom;
+    }
+    if(save&&(d.insertAt!==d.origInsertAt||leaveFolder)&&d.list.isConnected){
       let targetStack=0;
       if(d.insertAt===0)targetStack=0;
       else if(d.insertAt>=d.restUnits.length)targetStack=d.restUnits[d.restUnits.length-1].end;
       else targetStack=d.insertAt>d.origInsertAt?d.restUnits[d.insertAt-1].end:d.restUnits[d.insertAt].start;
       if(d.folderId&&d.memberIds?.length)reorder(d.memberIds[0],targetStack,false,d.memberIds);
+      else if(leaveFolder)reorder(d.row.dataset.card,targetStack,false,null,true);
       else reorder(d.row.dataset.card,targetStack);
     }
   }
@@ -702,6 +745,7 @@ export function installLayerSorting(reorder,onDropFolder=null){
   document.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
   document.addEventListener('contextmenu',e=>{if(e.target.closest('.layer-list [data-card],.layer-list [data-folder]'))e.preventDefault()});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
+    if(drag?.pointer===e.pointerId&&e.type==='pointerup')drag.y=e.clientY;
     if(hold?.pointer===e.pointerId||drag?.pointer===e.pointerId)end(type==='pointerup');
   });
   document.addEventListener('click',e=>{

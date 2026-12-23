@@ -88,7 +88,11 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(panel){
       panel.hidden=!multi;
       panel.querySelector('#batchCount').textContent='已选 '+marked.size+' 层';
-      for(const b of panel.querySelectorAll('button:not([data-act=multiDone])'))b.disabled=b.dataset.act==='pasteStyle'?!marked.size||!$('#studio').classList.contains('has-copied-style'):marked.size<2;
+      for(const b of panel.querySelectorAll('button:not([data-act=multiDone])')){
+        if(b.dataset.act==='pasteStyle')b.disabled=!marked.size||!$('#studio').classList.contains('has-copied-style');
+        else if(b.dataset.act==='removeFromFolder')b.disabled=!marked.size;
+        else b.disabled=marked.size<2;
+      }
     }
     for(const b of document.querySelectorAll('.mark-part')){
       const on=multi&&marked.has(b.dataset.item);
@@ -248,10 +252,11 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     if(caption&&!c.groups.some(group=>group.items.includes(id)))caption.textContent=layerInfo(get(),id);
     refresh();
   }
-  function reorder(id,to,keyboard=false,forcedMoving=null){
+  function reorder(id,to,keyboard=false,forcedMoving=null,leaveFolder=false){
     const c=get(),order=layerStack(c),from=order.indexOf(id);
+    if(from<0)return;
     to=clamp(to,0,order.length-1);
-    if(from<0||to===from)return;
+    if(from===to&&!leaveFolder)return;
     const moving=forcedMoving?.length?order.filter(x=>forcedMoving.includes(x)&&!isLocked(c,x)):
       multi&&marked.has(id)?order.filter(x=>marked.has(x)&&!isLocked(c,x)):isLocked(c,id)?[]:[id];
     if(!moving.length)return;
@@ -290,7 +295,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
       let changed=false;
       const groups=c.groups.map(g=>{
         const hit=moving.some(x=>g.items.includes(x));
-        if(!hit||stayIn(g))return g;
+        if(!hit||(!leaveFolder&&stayIn(g)))return g;
         changed=true;
         return {...g,items:g.items.filter(x=>!moving.includes(x))};
       });

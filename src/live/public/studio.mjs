@@ -2,7 +2,7 @@ import {createDraft,downloadStudio} from './draft.mjs';
 import {manualEntry,checkLyricsTarget} from './playback.mjs';
 import {devicesPanel,deviceAction,drawDevice} from './devices.mjs';
 import {spectrumControl} from './capture.mjs';
-import {combineGroup,createFolder,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,cleanLook,applyLook,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
+import {combineGroup,createFolder,removeFromFolder,clockLookFor,changeTimer,saveGroup,addGroup,defaults,scenes,normalize,applySettings,sceneName,sceneTemplates,maxCustomScenes,geometry,esc,fmt,parseTime,parseLrc,progress,providers,clamp,slideIndex,slideSize,rollPresets,widgetOn,layerStack,outputLink,outputFamilies,includesOutput,instanceConfig,instancePatch,isInstance,isLocked,isHidden,layerKind,cleanLook,applyLook,saveLook,useLook,widgetRect,widgetValue} from './core.mjs';
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
@@ -1345,6 +1345,16 @@ async function buttonAction(b){
     case 'ungroup':{
       setConfig({groups:c.groups.filter(g=>g.id!==b.dataset.item)});designer.mark([],false);return;
     }
+    case 'removeFromFolder':{
+      const ids=b.dataset.item?[b.dataset.item]:(designer.marked.length?designer.marked:designer.selected?[designer.selected]:[]);
+      const patch=removeFromFolder(c,ids);
+      if(!patch.groups){toast('所选图层不在文件夹中');return}
+      setConfig(patch,{label:'移出文件夹'});return;
+    }
+    case 'expandInspector':case 'collapseInspector':{
+      for(const group of document.querySelectorAll('#partFields details.inspector-group'))group.open=act==='expandInspector';
+      return;
+    }
     case 'newFolder':{
       setConfig(createFolder(c),'新建文件夹');
       toast('已新建文件夹，可直接把图层拖进去');return;
@@ -1864,8 +1874,10 @@ document.addEventListener('keydown',e=>{
     if(designer?.key(e)){e.preventDefault();return}
   }catch(err){e.preventDefault();report(err);return}
   if(e.key==='Escape'&&$('#preview').classList.contains('expanded')){expand();return}
-  if(e.target.closest('input,textarea,select,[contenteditable]')){
-    const act={query:'search',testText:'sendTest',room:'connect',calibrate:'calibrate'}[e.target.id];
+  const field=e.target.closest('input,textarea,select,[contenteditable]');
+  const nonText=!!field?.matches('input[type=range],input[type=checkbox],input[type=radio],input[type=color],select');
+  if(field&&!nonText){
+    const act={query:'search',testText:'sendTest',room:'connect',calibrate:'calibrate'}[field.id];
     if(e.key==='Enter'&&act){e.preventDefault();$('[data-act="'+act+'"]')?.click()}
     return;
   }
@@ -1875,7 +1887,7 @@ document.addEventListener('keydown',e=>{
     else if(designer?.editing&&e.altKey&&!e.shiftKey&&['c','v'].includes(key)){
       e.preventDefault();if(!e.repeat)try{styleAction(key==='c')}catch(err){report(err)}
     }
-  }else if(!e.altKey){
+  }else if(!e.altKey&&!field){
     const act=(key==='?'||key==='？'||e.shiftKey&&e.code==='Slash')?'shortcuts':!e.shiftKey&&({t:'freeTransform',r:'rulers',g:'guideToggle',h:'historyPanel',l:'toggleLayersDock'})[key];
     if(act){
       e.preventDefault();

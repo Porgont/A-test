@@ -660,19 +660,23 @@
     updateSelFloat();
     if(textEdit)positionTextEditor();
   }
+  const isCoarse=()=>matchMedia("(pointer:coarse)").matches;
+  if(isCoarse()){const vpMeta=document.querySelector('meta[name=viewport]');if(vpMeta)vpMeta.content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"}
   function fitView(){
     const vr=canvasArea.getBoundingClientRect();
     if(!vr.width||!vr.height)return;
-    const pad=vr.width<600?16:36;
+    const pad=vr.width<600?12:36;
     const fit=Math.min((vr.width-pad*2)/W,(vr.height-pad*2)/H);
-    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,1.5),0.08,64);
+    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,isCoarse()?2:1.5),0.08,64);
     panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;
+    viewManual=false;
     applyView();
   }
+  let viewManual=false;
   function setZoom(next,cx,cy){
     const vr=canvasArea.getBoundingClientRect();
     const mx=cx!==undefined?cx-vr.left:vr.width/2,my=cy!==undefined?cy-vr.top:vr.height/2;
-    const prev=zoom;zoom=clamp(next,0.08,64);
+    const prev=zoom;zoom=clamp(next,0.08,64);viewManual=true;
     panX=mx-(mx-panX)*(zoom/prev);panY=my-(my-panY)*(zoom/prev);
     applyView();
   }
@@ -2100,6 +2104,12 @@
   }
 
   let caretBlinkTimer=0;
+  function keepTextFocus(){if(!textEdit)return;const ta=textEdit.textarea;if(document.activeElement===ta||isCoarse())return;try{ta.focus({preventScroll:true})}catch{ta.focus()}}
+  function focusTextInput(ta){
+    if(!textEdit||textEdit.textarea!==ta)return false;
+    try{ta.focus({preventScroll:true})}catch{ta.focus()}
+    return document.activeElement===ta;
+  }
   function positionTextFloat(){
     if(!textFloat||!textEdit){if(textFloat)textFloat.hidden=true;return}
     textFloat.hidden=false;
@@ -2251,6 +2261,9 @@
     });
     ta.addEventListener("keyup",syncSelFromTA);
     ta.addEventListener("select",syncSelFromTA);
+    ta.addEventListener("selectionchange",syncSelFromTA);
+    ta.addEventListener("pointerup",()=>setTimeout(syncSelFromTA,0));
+    ta.addEventListener("touchend",()=>setTimeout(syncSelFromTA,40));
     ta.addEventListener("keydown",e=>{
       if(e.isComposing||textEdit?.composing)return;
       if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();commitTextEdit();return}
@@ -2262,10 +2275,14 @@
     clearInterval(caretBlinkTimer);
     caretBlinkTimer=setInterval(()=>{if(textEdit){textEdit.caretOn=!textEdit.caretOn;drawOverlay()}},540);
     syncTextEditLive();syncTextToolbars();renderLayerList();
-    ta.focus();ta.setSelectionRange(td.text.length,td.text.length);
+    const caretPos=td.text.length;
+    const focusNow=()=>{if(!textEdit||textEdit.textarea!==ta)return;focusTextInput(ta);try{ta.setSelectionRange(caretPos,caretPos)}catch{}};
+    focusNow();
+    if(isCoarse())setTimeout(()=>{if(textEdit&&textEdit.textarea===ta&&document.activeElement!==ta)focusNow()},90);
   }
   function commitTextEdit(){
     if(!textEdit)return;
+    skipResizeFit=performance.now()+400;
     clearInterval(caretBlinkTimer);closeFontPicker(false);
     const te=textEdit;textEdit=null;
     if(te.textarea.value!==te.td.text)spliceTextRuns(te.td,te.td.text,te.textarea.value,te.pendingStyle);
@@ -2287,6 +2304,7 @@
   }
   function cancelTextEdit(){
     if(!textEdit)return;
+    skipResizeFit=performance.now()+400;
     clearInterval(caretBlinkTimer);closeFontPicker(false);
     const te=textEdit;textEdit=null;
     te.el.remove();if(textFloat)textFloat.hidden=true;
@@ -2312,7 +2330,10 @@
       positionTextFloat();
     });
     dragH.addEventListener("pointerup",()=>{fDrag=null});
-    for(const b of textFloat.querySelectorAll("button"))b.onmousedown=e=>e.preventDefault();
+    for(const b of textFloat.querySelectorAll("button")){
+      b.onmousedown=e=>e.preventDefault();
+      b.addEventListener("pointerdown",e=>{if(isCoarse())e.preventDefault()},{passive:false});
+    }
     $("ps-tf-font").onclick=e=>openFontPicker(e.currentTarget);
     $("ps-tf-size").oninput=e=>{const v=clamp(Number(e.target.value)||8,8,400);toolOpts.textSize=v;applyStyleToTextEdit({size:v},true)};
     $("ps-tf-color").oninput=e=>{toolOpts.textColor=e.target.value;applyStyleToTextEdit({color:e.target.value},true)};
@@ -2323,12 +2344,12 @@
       else if(st==="italic")applyStyleToTextEdit({italic:!b.classList.contains("is-on")},true);
       else if(st==="underline")applyStyleToTextEdit({underline:!b.classList.contains("is-on")},true);
       else if(st==="strike")applyStyleToTextEdit({strike:!b.classList.contains("is-on")},true);
-      textEdit.textarea.focus();
+      keepTextFocus();
     };
     for(const b of textFloat.querySelectorAll("[data-tf-act]"))b.onclick=()=>{
       if(b.dataset.tfAct==="ok")commitTextEdit();else cancelTextEdit();
     };
-    window.visualViewport?.addEventListener("resize",positionTextFloat);
+    window.visualViewport?.addEventListener("resize",()=>{positionTextFloat();if(textEdit)positionTextEditor()});
   }
 
   /* ---------- 经典 PS 图层样式弹窗（多实例描边/投影 + 角度盘 + 嵌套渐变编辑器） ---------- */
@@ -4328,7 +4349,7 @@
 
   canvasArea.addEventListener("pointerdown",e=>{
     if(!docs.length)return;
-    if(e.target.closest(".ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
+    if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     if(e.button>1)return;
     const pt0=clientToCanvas(e.clientX,e.clientY);
     if(fillPickMode){
@@ -4499,8 +4520,8 @@
             action={type:"text-select",anchor:textEdit.selStart};
           }
           textEdit.pendingStyle=null;textEdit.caretOn=true;
-          textEdit.textarea.focus();
-          textEdit.textarea.setSelectionRange(Math.min(textEdit.selStart,textEdit.selEnd),Math.max(textEdit.selStart,textEdit.selEnd));
+          focusTextInput(textEdit.textarea);
+          try{textEdit.textarea.setSelectionRange(Math.min(textEdit.selStart,textEdit.selEnd),Math.max(textEdit.selStart,textEdit.selEnd))}catch{}
           syncTextToolbars();drawOverlay();return;
         }
         commitTextEdit();
@@ -4687,7 +4708,7 @@
       const nextZoom=clamp(pinchState.zoom*(dist/pinchState.dist),0.08,64),scale=nextZoom/pinchState.zoom;
       zoom=nextZoom;
       panX=(cx-vr.left)-(pinchState.cx-vr.left-pinchState.panX)*scale;
-      panY=(cy-vr.top)-(pinchState.cy-vr.top-pinchState.panY)*scale;
+      panY=(cy-vr.top)-(pinchState.cy-vr.top-pinchState.panY)*scale;viewManual=true;
       applyView();return;
     }
     if(!action)return;
@@ -4770,7 +4791,7 @@
       const path=new Path2D();path.addPath(action.original.path,new DOMMatrix().translate(dx,dy));
       selection={mask,path};drawOverlay();return;
     }
-    if(action.type==="pan"){panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);applyView();return}
+    if(action.type==="pan"){panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);viewManual=true;applyView();return}
     if(action.type==="guide"){
       action.guide.pos=Math.round(action.guide.axis==="h"?pt.y:pt.x);
       updateHud(pt.x,pt.y);drawOverlay();return;
@@ -5007,7 +5028,7 @@
     if(e.type==="pointercancel"&&cancelTextResize())return;
     const act=action;action=null;dragPreview=null;smartLines=[];cropSnapX=null;cropSnapY=null;
     if(act.type.startsWith("text-resize-")&&act.layer){if(act.dirty)changed("调整文本框");return}
-    if(act.type==="text-select"||act.type.startsWith("text-resize-")){if(textEdit)textEdit.textarea.focus();return}
+    if(act.type==="text-select"||act.type.startsWith("text-resize-")){keepTextFocus();return}
     if(act.type==="sample"){ring.style.display="none";return}
     if(act.type==="zoom"){if(!act.drag)setZoom(act.z*(act.out?0.8:1.25),act.x,act.y);return}
     if(act.type==="marquee"){marquee(act);return}
@@ -5082,9 +5103,9 @@
     if(e.altKey){
       setZoom(zoom*(e.deltaY>0?0.9:1.11),e.clientX,e.clientY);
     }else if(e.ctrlKey||e.metaKey||e.shiftKey){
-      panX-=(e.deltaY||e.deltaX);applyView();
+      panX-=(e.deltaY||e.deltaX);viewManual=true;applyView();
     }else{
-      panY-=e.deltaY;panX-=e.deltaX;applyView();
+      panY-=e.deltaY;panX-=e.deltaX;viewManual=true;applyView();
     }
   },{passive:false});
 
@@ -7367,7 +7388,29 @@
   setTool("brush");
   renderDocTabs();
   renderLayerList();
-  window.addEventListener("resize",()=>{if(docs.length)fitView()});
+  let viewportResizeTimer=0,skipResizeFit=0;
+  function handleViewportResize(){
+    if(!docs.length)return;
+    if(performance.now()<skipResizeFit)return;
+    // 软键盘弹出/收起只影响可视区域，不应重算缩放，否则输入框会失焦、画面会跳。
+    if(textEdit||document.activeElement?.matches?.("textarea,input,select")){
+      clearTimeout(viewportResizeTimer);
+      positionTextFloat();if(textEdit)positionTextEditor();return;
+    }
+    clearTimeout(viewportResizeTimer);
+    viewportResizeTimer=setTimeout(()=>{
+      if(!docs.length)return;
+      const vr=canvasArea.getBoundingClientRect();if(!vr.width||!vr.height)return;
+      if(viewManual){
+        // 旋转/窗口变化时保留用户当前缩放比例，只把画布重新居中。
+        panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;applyView();
+      }else fitView();
+      if(textEdit)positionTextEditor();positionTextFloat();
+    },isCoarse()?120:60);
+  }
+  window.addEventListener("resize",handleViewportResize);
+  window.addEventListener("orientationchange",handleViewportResize);
+  window.visualViewport?.addEventListener("resize",()=>{if(textEdit){positionTextEditor();positionTextFloat()}});
 })();
 
 

@@ -1392,9 +1392,9 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 #ps-tone-fields canvas{width:min(290px,70vw,48vh);height:auto;max-width:none!important;max-height:none!important;object-fit:fill!important;justify-self:center;border:1px solid var(--ps-border);border-radius:4px;cursor:crosshair;touch-action:none}
 #ps-tone-fields small{text-align:center;color:var(--ps-dim);font-size:11.5px}
 
-/* ---------- 移动端响应式（<= 900px） ---------- */
-@media(max-width:900px){
-  .ps-app{height:100dvh;min-height:0;border-radius:0}
+/* ---------- 移动端响应式（<= 900px，或矮屏横屏触控） ---------- */
+@media(max-width:900px), (max-height:560px) and (pointer:coarse){
+  .ps-app{height:100dvh;max-height:100dvh;min-height:0;border-radius:0}
   .ps-menubar{height:auto;flex-wrap:wrap;padding:4px 6px;row-gap:4px;overflow:visible}
   .ps-menu-list{order:5;flex-basis:100%;overflow-x:auto;scrollbar-width:none;padding:1px 0 2px}
   .ps-menu-list::-webkit-scrollbar{display:none}
@@ -1418,11 +1418,11 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-tool[aria-pressed=true]::before{display:none}
   .ps-swatches{margin-top:0;margin-left:auto;padding-top:0;height:38px;width:46px}
   .ps-swatch.fg{top:4px}
-  .ps-viewport{order:1;min-height:220px}
+  .ps-viewport{order:1;min-height:120px;min-width:0}
   .ps-statusbar{height:28px;min-height:28px}
   .ps-status-right button{padding:0 5px}
   .ps-side{
-    position:absolute;left:0;right:0;bottom:46px;width:100%;height:58%;max-height:58%;z-index:16;
+    position:absolute;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom,0px));width:100%;height:58%;max-height:calc(100% - 86px - env(safe-area-inset-bottom,0px));z-index:26;
     border-left:0;border-top:1px solid var(--ps-border);border-radius:12px 12px 0 0;
     box-shadow:0 -12px 36px rgba(0,0,0,.5);transform:translateY(112%);transition:transform .22s ease;
   }
@@ -1432,8 +1432,8 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-side .ps-dock :is(input,select,button){height:32px!important}
   #ps-color-picker{grid-template-columns:40px 1fr 22px;grid-template-rows:104px 30px}
   .ps-mobile-nav{
-    order:3;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:4px 6px;
-    border-top:1px solid var(--ps-border);background:var(--ps-head);flex:none;
+    order:3;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:4px 6px max(4px,env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--ps-border);background:var(--ps-head);flex:none;position:relative;z-index:28;
   }
   .ps-mobile-nav button{
     height:34px;border-radius:5px;font-size:11.5px;font-weight:550;color:var(--ps-dim);background:transparent;padding:0 2px;border:1px solid transparent;
@@ -1445,6 +1445,59 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-scroll-x,.ps-scroll-y{display:none}
   .ps-modal{max-width:calc(100vw - 16px)}
   .ps-toast{bottom:40px}
+}
+/* ---------- 手机触控：锁定页面视口，文本编辑支持原生选字 ---------- */
+@media(pointer:coarse){
+  html:has(body > .ps-page){height:100%;overflow:hidden}
+  body:has(> .ps-page){position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+  .ps-page{position:fixed;inset:0;width:100%;height:100%!important;max-height:100%!important;touch-action:manipulation}
+  .ps-page main.utility{flex:1;min-height:0;height:100%}
+  .ps-app{height:100%!important;max-height:100%!important;min-height:0!important;touch-action:manipulation}
+  .ps-text-editor{pointer-events:auto;z-index:24}
+  .ps-text-editor textarea{
+    pointer-events:auto!important;opacity:1!important;color:transparent!important;-webkit-text-fill-color:transparent!important;
+    caret-color:#69a7ff;font-size:16px!important;line-height:1.25;user-select:text!important;-webkit-user-select:text!important;
+    touch-action:auto;resize:none;
+  }
+  .ps-text-editor textarea::selection{background:rgba(75,141,248,.42);color:transparent}
+  .ps-text-editor textarea::-moz-selection{background:rgba(75,141,248,.42);color:transparent}
+  .ps-modal :is(input,select,textarea){font-size:16px!important}
+}
+
+/* ---------- 矮屏横屏（20:9 / 21:9 等手机横屏） ---------- */
+@media(orientation:landscape) and (max-height:600px){
+  .ps-menubar{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-height:34px;height:34px;gap:4px;padding:2px max(6px,env(safe-area-inset-right,0px)) 2px max(6px,env(safe-area-inset-left,0px));scrollbar-width:none}
+  .ps-menubar::-webkit-scrollbar{display:none}
+  .ps-menubar .ps-brand{display:none}
+  .ps-menubar .ps-menu-list{order:0;flex:1 1 auto;flex-wrap:nowrap;overflow:visible;gap:1px}
+  .ps-menubar button[data-menu]{height:26px;padding:0 6px;font-size:11.5px;white-space:nowrap}
+  .ps-menubar .ps-quick{order:2;flex:none;flex-wrap:nowrap;gap:3px}
+  .ps-menubar .ps-quick button{height:26px;padding:0 6px;font-size:11px;white-space:nowrap}
+  .ps-opts{min-height:32px;height:32px;padding:0 6px;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .ps-opts::-webkit-scrollbar{display:none}
+  .ps-opts .ps-swatches{height:24px}
+  .ps-body{flex-direction:column;position:relative;overflow:hidden;min-height:0}
+  .ps-viewport{order:1;flex:1;width:auto;min-width:0;min-height:0;margin-left:44px}
+  .ps-doc-tabs{height:26px;min-height:26px}
+  .ps-statusbar{height:24px;min-height:24px;font-size:10.5px}
+  .ps-tools{
+    position:absolute;left:0;top:0;bottom:34px;z-index:22;width:44px;height:auto;flex-direction:column;flex-wrap:nowrap;
+    overflow-y:auto;overflow-x:hidden;border-right:1px solid var(--ps-border);border-top:0;padding:4px 2px;gap:2px;background:var(--ps-panel);
+  }
+  .ps-tool{width:38px;height:34px;flex:none}
+  .ps-mobile-nav{order:3;height:34px;padding:2px max(6px,env(safe-area-inset-right,0px)) max(2px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));gap:2px;flex:none}
+  .ps-mobile-nav button{height:28px;font-size:11px;padding:0 2px}
+  .ps-side{
+    left:auto;right:0;top:0;bottom:34px;width:min(340px,44vw);height:auto;max-height:none;z-index:27;
+    border-left:1px solid var(--ps-border);border-top:0;border-radius:12px 0 0 12px;
+    box-shadow:-12px 0 36px rgba(0,0,0,.5);transform:translateX(105%);
+  }
+  .ps-side.is-open{transform:translateX(0)}
+  .ps-side-drawer-head{position:sticky;top:0;z-index:2}
+  .ps-text-float{max-width:calc(100vw - 56px);overflow-x:auto}
+  .ps-empty-home{padding:8px;justify-content:flex-start}
+  .ps-empty-home .ps-empty-hero{padding:8px 12px;gap:4px}
+  .ps-empty-home .ps-empty-tpls{display:none}
 }
 /* 固定的工具箱主栏、计算器副栏和可搜索的工具目录。 */
 .site .masthead{
@@ -2451,9 +2504,9 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       </section>
       <div class="ps-side-tabs" role="tablist" aria-label="右侧面板">
         <button type="button" role="tab" data-pane="layers" aria-selected="true">图层</button>
-        <button type="button" role="tab" data-pane="fx" aria-selected="false">样式</button>
-        <button type="button" role="tab" data-pane="adjust" aria-selected="false">调色</button>
-        <button type="button" role="tab" data-pane="history" aria-selected="false">历史</button>
+        <button type="button" role="tab" data-pane="fx" aria-selected="false">图层样式</button>
+        <button type="button" role="tab" data-pane="adjust" aria-selected="false">调整</button>
+        <button type="button" role="tab" data-pane="history" aria-selected="false">历史记录</button>
         <button type="button" role="tab" data-pane="paths" aria-selected="false">路径</button>
       </div>
 
@@ -2654,7 +2707,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       <button type="button" data-mpane="canvas-only" aria-pressed="true">画布</button>
       <button type="button" data-mpane="layers" aria-pressed="false">图层</button>
       <button type="button" data-mpane="fx" aria-pressed="false">样式</button>
-      <button type="button" data-mpane="adjust" aria-pressed="false">调色</button>
+      <button type="button" data-mpane="adjust" aria-pressed="false">调整</button>
       <button type="button" data-mpane="history" aria-pressed="false">历史</button>
     </div>
   </div>
@@ -3910,19 +3963,23 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     updateSelFloat();
     if(textEdit)positionTextEditor();
   }
+  const isCoarse=()=>matchMedia("(pointer:coarse)").matches;
+  if(isCoarse()){const vpMeta=document.querySelector('meta[name=viewport]');if(vpMeta)vpMeta.content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"}
   function fitView(){
     const vr=canvasArea.getBoundingClientRect();
     if(!vr.width||!vr.height)return;
-    const pad=vr.width<600?16:36;
+    const pad=vr.width<600?12:36;
     const fit=Math.min((vr.width-pad*2)/W,(vr.height-pad*2)/H);
-    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,1.5),0.08,64);
+    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,isCoarse()?2:1.5),0.08,64);
     panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;
+    viewManual=false;
     applyView();
   }
+  let viewManual=false;
   function setZoom(next,cx,cy){
     const vr=canvasArea.getBoundingClientRect();
     const mx=cx!==undefined?cx-vr.left:vr.width/2,my=cy!==undefined?cy-vr.top:vr.height/2;
-    const prev=zoom;zoom=clamp(next,0.08,64);
+    const prev=zoom;zoom=clamp(next,0.08,64);viewManual=true;
     panX=mx-(mx-panX)*(zoom/prev);panY=my-(my-panY)*(zoom/prev);
     applyView();
   }
@@ -5350,6 +5407,12 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
 
   let caretBlinkTimer=0;
+  function keepTextFocus(){if(!textEdit)return;const ta=textEdit.textarea;if(document.activeElement===ta||isCoarse())return;try{ta.focus({preventScroll:true})}catch{ta.focus()}}
+  function focusTextInput(ta){
+    if(!textEdit||textEdit.textarea!==ta)return false;
+    try{ta.focus({preventScroll:true})}catch{ta.focus()}
+    return document.activeElement===ta;
+  }
   function positionTextFloat(){
     if(!textFloat||!textEdit){if(textFloat)textFloat.hidden=true;return}
     textFloat.hidden=false;
@@ -5501,6 +5564,9 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     });
     ta.addEventListener("keyup",syncSelFromTA);
     ta.addEventListener("select",syncSelFromTA);
+    ta.addEventListener("selectionchange",syncSelFromTA);
+    ta.addEventListener("pointerup",()=>setTimeout(syncSelFromTA,0));
+    ta.addEventListener("touchend",()=>setTimeout(syncSelFromTA,40));
     ta.addEventListener("keydown",e=>{
       if(e.isComposing||textEdit?.composing)return;
       if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();commitTextEdit();return}
@@ -5512,10 +5578,14 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     clearInterval(caretBlinkTimer);
     caretBlinkTimer=setInterval(()=>{if(textEdit){textEdit.caretOn=!textEdit.caretOn;drawOverlay()}},540);
     syncTextEditLive();syncTextToolbars();renderLayerList();
-    ta.focus();ta.setSelectionRange(td.text.length,td.text.length);
+    const caretPos=td.text.length;
+    const focusNow=()=>{if(!textEdit||textEdit.textarea!==ta)return;focusTextInput(ta);try{ta.setSelectionRange(caretPos,caretPos)}catch{}};
+    focusNow();
+    if(isCoarse())setTimeout(()=>{if(textEdit&&textEdit.textarea===ta&&document.activeElement!==ta)focusNow()},90);
   }
   function commitTextEdit(){
     if(!textEdit)return;
+    skipResizeFit=performance.now()+400;
     clearInterval(caretBlinkTimer);closeFontPicker(false);
     const te=textEdit;textEdit=null;
     if(te.textarea.value!==te.td.text)spliceTextRuns(te.td,te.td.text,te.textarea.value,te.pendingStyle);
@@ -5537,6 +5607,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   function cancelTextEdit(){
     if(!textEdit)return;
+    skipResizeFit=performance.now()+400;
     clearInterval(caretBlinkTimer);closeFontPicker(false);
     const te=textEdit;textEdit=null;
     te.el.remove();if(textFloat)textFloat.hidden=true;
@@ -5562,7 +5633,10 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       positionTextFloat();
     });
     dragH.addEventListener("pointerup",()=>{fDrag=null});
-    for(const b of textFloat.querySelectorAll("button"))b.onmousedown=e=>e.preventDefault();
+    for(const b of textFloat.querySelectorAll("button")){
+      b.onmousedown=e=>e.preventDefault();
+      b.addEventListener("pointerdown",e=>{if(isCoarse())e.preventDefault()},{passive:false});
+    }
     $("ps-tf-font").onclick=e=>openFontPicker(e.currentTarget);
     $("ps-tf-size").oninput=e=>{const v=clamp(Number(e.target.value)||8,8,400);toolOpts.textSize=v;applyStyleToTextEdit({size:v},true)};
     $("ps-tf-color").oninput=e=>{toolOpts.textColor=e.target.value;applyStyleToTextEdit({color:e.target.value},true)};
@@ -5573,12 +5647,12 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       else if(st==="italic")applyStyleToTextEdit({italic:!b.classList.contains("is-on")},true);
       else if(st==="underline")applyStyleToTextEdit({underline:!b.classList.contains("is-on")},true);
       else if(st==="strike")applyStyleToTextEdit({strike:!b.classList.contains("is-on")},true);
-      textEdit.textarea.focus();
+      keepTextFocus();
     };
     for(const b of textFloat.querySelectorAll("[data-tf-act]"))b.onclick=()=>{
       if(b.dataset.tfAct==="ok")commitTextEdit();else cancelTextEdit();
     };
-    window.visualViewport?.addEventListener("resize",positionTextFloat);
+    window.visualViewport?.addEventListener("resize",()=>{positionTextFloat();if(textEdit)positionTextEditor()});
   }
 
   /* ---------- 经典 PS 图层样式弹窗（多实例描边/投影 + 角度盘 + 嵌套渐变编辑器） ---------- */
@@ -7578,7 +7652,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
 
   canvasArea.addEventListener("pointerdown",e=>{
     if(!docs.length)return;
-    if(e.target.closest(".ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
+    if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     if(e.button>1)return;
     const pt0=clientToCanvas(e.clientX,e.clientY);
     if(fillPickMode){
@@ -7749,8 +7823,8 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
             action={type:"text-select",anchor:textEdit.selStart};
           }
           textEdit.pendingStyle=null;textEdit.caretOn=true;
-          textEdit.textarea.focus();
-          textEdit.textarea.setSelectionRange(Math.min(textEdit.selStart,textEdit.selEnd),Math.max(textEdit.selStart,textEdit.selEnd));
+          focusTextInput(textEdit.textarea);
+          try{textEdit.textarea.setSelectionRange(Math.min(textEdit.selStart,textEdit.selEnd),Math.max(textEdit.selStart,textEdit.selEnd))}catch{}
           syncTextToolbars();drawOverlay();return;
         }
         commitTextEdit();
@@ -7937,7 +8011,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const nextZoom=clamp(pinchState.zoom*(dist/pinchState.dist),0.08,64),scale=nextZoom/pinchState.zoom;
       zoom=nextZoom;
       panX=(cx-vr.left)-(pinchState.cx-vr.left-pinchState.panX)*scale;
-      panY=(cy-vr.top)-(pinchState.cy-vr.top-pinchState.panY)*scale;
+      panY=(cy-vr.top)-(pinchState.cy-vr.top-pinchState.panY)*scale;viewManual=true;
       applyView();return;
     }
     if(!action)return;
@@ -8020,7 +8094,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const path=new Path2D();path.addPath(action.original.path,new DOMMatrix().translate(dx,dy));
       selection={mask,path};drawOverlay();return;
     }
-    if(action.type==="pan"){panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);applyView();return}
+    if(action.type==="pan"){panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);viewManual=true;applyView();return}
     if(action.type==="guide"){
       action.guide.pos=Math.round(action.guide.axis==="h"?pt.y:pt.x);
       updateHud(pt.x,pt.y);drawOverlay();return;
@@ -8257,7 +8331,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     if(e.type==="pointercancel"&&cancelTextResize())return;
     const act=action;action=null;dragPreview=null;smartLines=[];cropSnapX=null;cropSnapY=null;
     if(act.type.startsWith("text-resize-")&&act.layer){if(act.dirty)changed("调整文本框");return}
-    if(act.type==="text-select"||act.type.startsWith("text-resize-")){if(textEdit)textEdit.textarea.focus();return}
+    if(act.type==="text-select"||act.type.startsWith("text-resize-")){keepTextFocus();return}
     if(act.type==="sample"){ring.style.display="none";return}
     if(act.type==="zoom"){if(!act.drag)setZoom(act.z*(act.out?0.8:1.25),act.x,act.y);return}
     if(act.type==="marquee"){marquee(act);return}
@@ -8332,9 +8406,9 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     if(e.altKey){
       setZoom(zoom*(e.deltaY>0?0.9:1.11),e.clientX,e.clientY);
     }else if(e.ctrlKey||e.metaKey||e.shiftKey){
-      panX-=(e.deltaY||e.deltaX);applyView();
+      panX-=(e.deltaY||e.deltaX);viewManual=true;applyView();
     }else{
-      panY-=e.deltaY;panX-=e.deltaX;applyView();
+      panY-=e.deltaY;panX-=e.deltaX;viewManual=true;applyView();
     }
   },{passive:false});
 
@@ -10617,7 +10691,29 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   setTool("brush");
   renderDocTabs();
   renderLayerList();
-  window.addEventListener("resize",()=>{if(docs.length)fitView()});
+  let viewportResizeTimer=0,skipResizeFit=0;
+  function handleViewportResize(){
+    if(!docs.length)return;
+    if(performance.now()<skipResizeFit)return;
+    // 软键盘弹出/收起只影响可视区域，不应重算缩放，否则输入框会失焦、画面会跳。
+    if(textEdit||document.activeElement?.matches?.("textarea,input,select")){
+      clearTimeout(viewportResizeTimer);
+      positionTextFloat();if(textEdit)positionTextEditor();return;
+    }
+    clearTimeout(viewportResizeTimer);
+    viewportResizeTimer=setTimeout(()=>{
+      if(!docs.length)return;
+      const vr=canvasArea.getBoundingClientRect();if(!vr.width||!vr.height)return;
+      if(viewManual){
+        // 旋转/窗口变化时保留用户当前缩放比例，只把画布重新居中。
+        panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;applyView();
+      }else fitView();
+      if(textEdit)positionTextEditor();positionTextFloat();
+    },isCoarse()?120:60);
+  }
+  window.addEventListener("resize",handleViewportResize);
+  window.addEventListener("orientationchange",handleViewportResize);
+  window.visualViewport?.addEventListener("resize",()=>{if(textEdit){positionTextEditor();positionTextFloat()}});
 })();
 // 每个分区保留独立的输入、结果和文件状态。
 (function(){
