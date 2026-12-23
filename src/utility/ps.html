@@ -215,7 +215,54 @@
     </div>
 
     <!-- 右侧属性/图层面板 -->
-    <aside class="ps-side" id="ps-side" aria-label="图层、样式、调色与历史面板">
+    <aside class="ps-side" id="ps-side" aria-label="颜色、属性与图层面板">
+      <section class="ps-dock" id="ps-palette">
+        <div class="ps-dock-head">
+          <button data-palette="color" aria-pressed="true">颜色</button><button data-palette="swatches">色板</button><button data-palette="grad">渐变</button><button data-palette="pattern">图案</button>
+          <button id="ps-palette-toggle" aria-expanded="true" aria-label="展开或收起颜色面板">⌃</button>
+        </div>
+        <div id="ps-palette-body">
+          <div id="ps-color-picker">
+            <div class="ps-color-pair"><button title="前景色" id="ps-pick-fg"></button><button title="背景色" id="ps-pick-bg"></button><button title="交换前景色和背景色" id="ps-pick-swap">⇄</button></div>
+            <div id="ps-pick-sv" aria-label="饱和度与亮度" tabindex="0"><i></i></div>
+            <div id="ps-pick-h" aria-label="色相" tabindex="0"><i></i></div>
+            <div class="ps-color-values"><input id="ps-pick-hex" aria-label="十六进制色值" maxlength="7"><button id="ps-save-chip">＋ 色板</button><button id="ps-ink">用于文字</button></div>
+          </div>
+          <div id="ps-chip-grid" hidden></div>
+        </div>
+      </section>
+      <section class="ps-dock" id="ps-properties" hidden>
+        <div class="ps-dock-head"><button id="ps-prop-toggle" aria-expanded="true" aria-controls="ps-prop-body">▾ 文字属性</button><button data-jump="1">字符</button><button data-jump="2">选项</button><button data-jump="3">段落</button><button id="ps-edit-type">编辑文字</button></div>
+        <div id="ps-prop-body">
+          <details open><summary>变换</summary>
+            <div class="ps-prop-grid">
+              <label>宽 W<input data-frame="w" type="number" min="18" max="32768"></label><label>X<input data-frame="x" type="number"></label>
+              <label>高 H<input data-frame="h" type="number" min="24" max="32768"></label><label>Y<input data-frame="y" type="number"></label>
+              <label>角度°<input data-frame="angle" type="number" step="0.1"></label>
+              <div><button data-frame="flipX" title="水平翻转">↔</button><button data-frame="flipY" title="垂直翻转">↕</button></div>
+            </div>
+          </details>
+          <details open><summary>字符</summary>
+            <div class="ps-prop-grid">
+              <select data-char="font" aria-label="字体"></select>
+              <select data-char="weight" aria-label="字重"><option value="400">常规</option><option value="700">粗体</option><option value="900">特粗</option></select>
+              <label>字号<input data-char="size" type="number" min="8" max="400"></label>
+              <label>行距 %<input data-char="leading" type="number" min="50" max="400"></label>
+              <label>字距 px<input data-char="tracking" type="number" min="-20" max="100"></label>
+              <label>颜色<input data-char="color" type="color"></label>
+            </div>
+          </details>
+          <details open><summary>文字选项</summary>
+            <div><button data-char="weight" title="粗体"><b>B</b></button><button data-char="italic" title="斜体"><i>I</i></button><button data-char="caps" data-choice="all" title="全部大写">TT</button><button data-char="caps" data-choice="small" title="小型大写">T<small>T</small></button><button data-char="script" data-choice="super" title="上标">Tⁱ</button><button data-char="script" data-choice="sub" title="下标">T₁</button><button data-char="underline" title="下划线"><u>U</u></button><button data-char="strike" title="删除线"><s>S</s></button></div>
+          </details>
+          <details open><summary>段落</summary>
+            <div id="ps-paragraph-icons" role="group" aria-label="段落对齐方式"></div>
+          </details>
+          <details open><summary>项目符号和编号</summary>
+            <div><button data-list="bullet">• 项目符号</button><button data-list="number">1. 编号</button></div>
+          </details>
+        </div>
+      </section>
       <div class="ps-side-tabs" role="tablist">
         <button type="button" role="tab" data-pane="layers" aria-selected="true">图层</button>
         <button type="button" role="tab" data-pane="fx" aria-selected="false">样式FX</button>
