@@ -19,7 +19,7 @@ function checkBackground(page,html){
     html.includes("--bar-blur:blur(9px)")&&html.includes("--surface-blur:none")&&html.includes("prefers-reduced-transparency:reduce"));
 }
 const skins = ["dark","light"];
-const runtime = new Set(["--cols"]);
+const runtime = new Set(["--cols","--pure"]);
 let pass = 0, fail = 0;
 function check(label, ok, note = "") {
   if (ok) pass++;
