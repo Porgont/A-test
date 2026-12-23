@@ -14,7 +14,7 @@
 
 ## 工具箱维护者
 
-常规构建从已提交的干净 `live/PuguaLive.zip` 复用经核验的二进制文件，无需安装 .NET SDK。校验值记录在 `src/live/desktop/pins.json`。构建只收录指定清单中的文件，禁止用个人版、带图定制包或运行后的目录替代干净包。
+常规构建从已提交的干净 `live/PuguaLive-<版本号>.zip`（如 `PuguaLive-4.2.zip`）复用经核验的二进制文件，无需安装 .NET SDK。校验值记录在 `src/live/desktop/pins.json`。构建只收录指定清单中的文件，禁止用个人版、带图定制包或运行后的目录替代干净包。
 
 1. 重新编译启动器时，在 Windows x64 准备 .NET SDK 和 .NET Framework 4.8。把上述原始二进制和许可文件按清单中的名称放入忽略提交的 `assets/offline/desktop/`。核对 ZIP 的摘要，用 `Get-AuthenticodeSignature` 核对 Node.js 程序签名。
 2. 在仓库根目录用 PowerShell 运行 `./test/compile-live.ps1`。核对编译器输出的 `Launcher.exe` 摘要。使用下列命令计算编译输入摘要，并在复核改动后同步更新 `pins.json` 的 `sources` 和文件摘要。

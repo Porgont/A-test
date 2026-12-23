@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="4.2" data-zip-bytes="45861916" data-zip-hash="89c459f77d8c8f0c3d04f7ede88fb83c0b4df81a4e864d7081af8a3f454b6629">
+<html lang="zh-CN" data-edition="browser" data-home="../index.html" data-release="4.2" data-zip-name="PuguaLive-4.2.zip" data-zip-bytes="45862060" data-zip-hash="4765a0a39455ffb7ffaf87158b7555cd22c3e1850bfd2c71f4cdc39c3449e85d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14394,7 +14394,10 @@ async function downloadStudio(c,include,progress){
       seed.push({path:'PuguaLive/data/media/'+id,bytes});
     }
   }
-  const src=mediaURL('/PuguaLive.zip');
+  const zipName=document.documentElement.dataset.zipName||'PuguaLive.zip';
+  const release=document.documentElement.dataset.release||'';
+  const baseName='PuguaLive'+(release?'-'+release:'');
+  const src=mediaURL('/'+zipName);
   let base;
   if(src.startsWith('data:application/zip;base64,')){
     const str=src.slice(src.indexOf(',')+1);
@@ -14409,7 +14412,7 @@ async function downloadStudio(c,include,progress){
   }
   const file=new Blob(zipParts(seed,base),{type:'application/zip'});
   const link=document.createElement('a');link.href=URL.createObjectURL(file);
-  link.download=include?'PuguaLive-我的场景.zip':'PuguaLive.zip';
+  link.download=include?baseName+'-我的场景.zip':baseName+'.zip';
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 }
 
@@ -15347,6 +15350,8 @@ const {btn,tool,tip}=modules.controls;
 const {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,mediaPane}=modules.ui;
 const {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign}=modules.scenes;
 const {backup,restore,importScene,upload,uploadClip,decodeFile,standalone}=modules.files;
+
+const appZipBase='PuguaLive'+(globalThis.document?.documentElement?.dataset.release?'-'+globalThis.document.documentElement.dataset.release:'');
 
 const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
 const val=id=>document.getElementById(id)?.value?.trim()??'';
@@ -16408,7 +16413,7 @@ function relayDialog(start=false,forRoom=''){
   </div>`;
   const install=`
     ${guideStep(1,'找到解压后的本地版',`
-      <p>在「下载」里找到 <b>PuguaLive.zip</b> 或 <b>PuguaLive-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
+      <p>在「下载」里找到 <b>${appZipBase}.zip</b> 或 <b>${appZipBase}-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
       <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜牌直播工具.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
       <div class="relay-tree" aria-label="解压后的 PuguaLive 文件夹，打开 app 后选择 browser-bridge">
         <div class="folder">PuguaLive</div>

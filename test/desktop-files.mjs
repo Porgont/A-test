@@ -43,7 +43,7 @@ export function desktopFiles({preferArchive=false}={}){
     let bytes;
     if(!preferArchive&&existsSync(file))bytes=readFileSync(file);
     else{
-      zip??=get('live/PuguaLive.zip');
+      zip??=get((()=>{const version=JSON.parse(get('src/version.json')).version,current='live/PuguaLive-'+version+'.zip';return existsSync(join(root,current))?current:'live/PuguaLive.zip'})());
       bytes=fromZip(zip,name);
     }
     if(!bytes||digest(bytes)!==hash)

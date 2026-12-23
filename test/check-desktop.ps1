@@ -6,7 +6,9 @@ $cache=Join-Path $root 'assets\offline\desktop'
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $dir=Join-Path $PSScriptRoot ('_desktop\qa-'+[Guid]::NewGuid().ToString('N'))
-[IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $root 'live\PuguaLive.zip'),$dir)
+$ver=(Get-Content (Join-Path $root 'src\version.json') -Raw | ConvertFrom-Json).version
+$zip=Join-Path $root "live\PuguaLive-$ver.zip"
+[IO.Compression.ZipFile]::ExtractToDirectory($zip,$dir)
 $pkg=Join-Path $dir 'PuguaLive'
 if (Test-Path -LiteralPath (Join-Path $pkg 'data')){throw 'Use the public build'}
 Copy-Item -LiteralPath (Join-Path $cache 'DesktopSmoke.exe') -Destination $pkg

@@ -114,7 +114,10 @@ export async function downloadStudio(c,include,progress){
       seed.push({path:'PuguaLive/data/media/'+id,bytes});
     }
   }
-  const src=mediaURL('/PuguaLive.zip');
+  const zipName=document.documentElement.dataset.zipName||'PuguaLive.zip';
+  const release=document.documentElement.dataset.release||'';
+  const baseName='PuguaLive'+(release?'-'+release:'');
+  const src=mediaURL('/'+zipName);
   let base;
   if(src.startsWith('data:application/zip;base64,')){
     const str=src.slice(src.indexOf(',')+1);
@@ -129,6 +132,6 @@ export async function downloadStudio(c,include,progress){
   }
   const file=new Blob(zipParts(seed,base),{type:'application/zip'});
   const link=document.createElement('a');link.href=URL.createObjectURL(file);
-  link.download=include?'PuguaLive-我的场景.zip':'PuguaLive.zip';
+  link.download=include?baseName+'-我的场景.zip':baseName+'.zip';
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 }

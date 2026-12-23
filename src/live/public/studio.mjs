@@ -21,6 +21,8 @@ import {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,media
 import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
 import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone} from './files.mjs';
 
+const appZipBase='PuguaLive'+(globalThis.document?.documentElement?.dataset.release?'-'+globalThis.document.documentElement.dataset.release:'');
+
 const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
 const val=id=>document.getElementById(id)?.value?.trim()??'';
 const html=(sel,value)=>{const el=$(sel);if(el)el.innerHTML=value};
@@ -1081,7 +1083,7 @@ function relayDialog(start=false,forRoom=''){
   </div>`;
   const install=`
     ${guideStep(1,'找到解压后的本地版',`
-      <p>在「下载」里找到 <b>PuguaLive.zip</b> 或 <b>PuguaLive-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
+      <p>在「下载」里找到 <b>${appZipBase}.zip</b> 或 <b>${appZipBase}-我的场景.zip</b>。右击压缩包，选「全部解压缩」，再点「提取」。已解压可以直接打开原来的文件夹。</p>
       <p>打开 <b>PuguaLive</b>，直到看到「蒲瓜牌直播工具.exe」。它旁边的 <b>app</b> 文件夹里就有 <b>browser-bridge</b>。</p>
       <div class="relay-tree" aria-label="解压后的 PuguaLive 文件夹，打开 app 后选择 browser-bridge">
         <div class="folder">PuguaLive</div>

@@ -17,7 +17,8 @@ const service=join(root,'src/live');
 const bytes=name=>readFileSync(join(root,name));
 const read=name=>bytes(name).toString('utf8').replace(/\r\n/g,'\n');
 const version=JSON.parse(read('src/version.json')).version;
-const page=read('live/index.html'),zip=bytes('live/PuguaLive.zip');
+const zipName='PuguaLive-'+version+'.zip';
+const page=read('live/index.html'),zip=bytes('live/'+zipName);
 let pass=0,fail=0;
 async function check(label,test){
   try{await test();pass++}catch(e){fail++;console.error(label,String(e.stdout||e.stderr||e.message).slice(-1400))}
@@ -34,6 +35,7 @@ await check('入口路径与浏览器版本',()=>{
   assert.equal(route('live'),'live/index.html');
   assert(page===browserPage({version}),'请重新运行构建脚本');
   assert(page.includes('data-release="'+version+'"')&&page.includes('data-edition="browser"'));
+  assert(page.includes('data-zip-name="'+zipName+'"'));
   assert(page.includes('data-home="../index.html"')&&page.includes('aria-label="返回首页"'));
   assert(!page.includes('src="./studio.mjs"'));
 });
@@ -57,7 +59,7 @@ await check('下载进度、断流重试和乱序分段重组',async()=>{
   const meta={zipHash:sha(sample),zipBytes:sample.length};
   const seen=[],history=[];
   const load=async(src,options)=>{
-    assert.equal(src,'./PuguaLive.zip');assert.equal(options.credentials,'omit');
+    assert.equal(src,'./'+zipName);assert.equal(options.credentials,'omit');
     const [,from,to]=/^bytes=(\d+)-(\d+)$/.exec(options.headers.Range).map(Number);
     const attempt=seen.includes(from);
     seen.push(from);
@@ -65,7 +67,7 @@ await check('下载进度、断流重试和乱序分段重组',async()=>{
     const stop=from===block&&!attempt?to-321:to+1;
     return new Response(sample.subarray(from,stop),{status:206,headers:{'Content-Range':'bytes '+from+'-'+to+'/'+sample.length}});
   };
-  const result=await fetchStudioZip('./PuguaLive.zip',meta,n=>history.push(n),load);
+  const result=await fetchStudioZip('./'+zipName,meta,n=>history.push(n),load);
   assert(Buffer.from(result).equals(sample));
   assert.equal(seen.length,8);assert.equal(history[0],0);assert.equal(history.at(-1),100);
   assert(history.length>4&&history.every((n,i)=>i===0||n>history[i-1]));
@@ -86,7 +88,7 @@ await check('离线网页包含图片、程序与相对首页',()=>{
   const home=chinese('index'),offline=browserPage({offline:true,home,version});
   assert(offline.includes('data-home="'+home+'"'));
   assert(offline.includes('class="gate-home" href="'+home+'"'));
-  assert(offline.includes('"\/PuguaLive.zip":"data:application/zip;base64,'+zip.toString('base64')+'"'));
+  assert(offline.includes('"/'+zipName+'":"data:application/zip;base64,'+zip.toString('base64')+'"'));
   for(const name of ['pugua','coast','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'])assert(offline.includes('"/art/'+name+'.png":"data:image/png;base64,'));
   assert(!offline.includes('src="../assets/offline/'));
 });
@@ -118,7 +120,7 @@ await check('静态目录与白名单完全一致',()=>{
     return f.isDirectory()?walk(path):[path];
   });
   const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'].map(n=>'art/'+n+'.png');
-  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs','PuguaLive.zip','version.json',...art].map(n=>'live/'+n).sort());
+  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs',zipName,'version.json',...art].map(n=>'live/'+n).sort());
   assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
   assert(read('live/resample.mjs')===read('src/live/public/resample.mjs'));

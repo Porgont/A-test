@@ -3,7 +3,7 @@ import {displayStart,displayStyle,displayScript} from './display.mjs';
 import {legalMarkup,legalStyle,legalScript} from './legal.mjs';
 import {updatesButton,updatesDialog,updatesScript,updatesStyle} from './updates.mjs';
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -85,17 +85,19 @@ const fileSetup=`if(location.protocol==='file:'){
     document.head.append(s);
   });
 }\n`;
-function bundledResources(){
+const zipName=version=>'PuguaLive-'+version+'.zip';
+function bundledResources(version){
   const files={};
   for(const name of art)files['/art/'+name]=dataURL('image/png',readFileSync(join(source,'public/art',name)));
-  files['/PuguaLive.zip']=dataURL('application/zip',readFileSync(join(out,'PuguaLive.zip')));
+  files['/'+zipName(version)]=dataURL('application/zip',readFileSync(join(out,zipName(version))));
   return files;
 }
 export function browserPage({offline=false,home='../index.html',version=''}={}){
+  if(!version)version=JSON.parse(readFileSync(join(root,'src/version.json'),'utf8')).version;
   const sources=Object.fromEntries(['shadows.mjs','widgets.mjs','plates.mjs','core.mjs','icons.mjs','stream.mjs','extras.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
-  const resources=offline?bundledResources():{};
-  const zip=offline?null:readFileSync(join(out,'PuguaLive.zip'));
-  const integrity=zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'';
+  const resources=offline?bundledResources(version):{};
+  const zip=offline?null:readFileSync(join(out,zipName(version)));
+  const integrity=' data-zip-name="'+zipName(version)+'"'+(zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'');
   const script='const modules=Object.create(null);\nglobalThis.__puguaSources='+literal(sources)+';\n'+
     'globalThis.__puguaResources='+literal(resources)+';\n'+(offline?'':fileSetup)+inlineGraph().replace(/<\/script/gi,'<\\/script');
   let stage=pub('stage.css');
@@ -129,12 +131,13 @@ export function buildLive(ver){
   mkdirSync(join(out,'art'),{recursive:true});
   for(const name of art)copyFileSync(join(source,'public/art',name),join(out,'art',name));
   copyFileSync(join(source,'public/resample.mjs'),join(out,'resample.mjs'));
-  writeFileSync(join(out,'PuguaLive.zip'),liveZip());
+  for(const name of readdirSync(out))if(/^PuguaLive(?:-[0-9.]+)?\.zip$/.test(name))unlinkSync(join(out,name));
+  writeFileSync(join(out,zipName(ver.version)),liveZip());
   writeFileSync(join(out,'version.json'),read('../version.json'));
   const cache=join(root,'assets/offline');
   mkdirSync(cache,{recursive:true});
-  writeFileSync(join(cache,'pugua-live.js'),'Object.assign(globalThis.__puguaResources,'+literal(bundledResources())+');\n');
+  writeFileSync(join(cache,'pugua-live.js'),'Object.assign(globalThis.__puguaResources,'+literal(bundledResources(ver.version))+');\n');
   writeFileSync(join(out,'shortcuts.html'),shortcutPage());
   writeFileSync(join(out,'index.html'),browserPage({version:ver.version}));
-  console.log('wrote live/index.html and public desktop bundle');
+  console.log('wrote live/index.html and public desktop bundle '+zipName(ver.version));
 }
