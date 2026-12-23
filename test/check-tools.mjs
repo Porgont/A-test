@@ -21,11 +21,11 @@ import {libraries,lazyAssets} from "./build-tools.mjs";
 import {statSync} from "node:fs";
 const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key))]));
 const tiles={
-  index:[...top.slice(1),...standalone,"ysm"],calculator:math.slice(2)
+  index:[...top.slice(1),"ps",...standalone,"ysm"],calculator:math.slice(2)
 };
 test("首页主卡和底排默认顺序",()=>{
   const ids=[...html.index.matchAll(/class="pick portal-item tile-([a-z]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(ids,["calculator","live","ysm","image","video","qrcode","convert","uuid","pack","manifest"]);
+  assert.deepEqual(ids,["calculator","live","ysm","image","video","ps","qrcode","convert","uuid","pack","manifest"]);
   assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,5);
 });
 test("YSM 首页与全部工具共用三色立方体",()=>{
@@ -109,6 +109,7 @@ for(const id of utilities){
 }
 const controls={
   image:"file-input run-btn max-w max-h whitebg-input whitebg-run download-all",
+  ps:"ps-app ps-display ps-tools ps-layer-list ps-blend-mode ps-export-btn ps-new-btn",
   video:"v-file-input v-mode-quick v-run-btn v-mode-pro p-file-input p-run p-cancel p-save p-log",
   convert:"audio pdf data b64 md imgconv sub radix",pack:"pack downloads history rules faq pack-file pack-build",
   uuid:"uuid-run uuid-count uuid-out uuid-copy uuid-clear",

@@ -18,6 +18,7 @@ export const registry = {
   calculus:["微积分","微积分","∫","微积分计算器"],
   live:["直播","蒲瓜牌直播工具","live","蒲瓜牌直播工具"],
   image:["图片","图片处理","image","图片处理"],
+  ps:["PS","Photoshop","ps","Photoshop"],
   video:["视频","视频处理","video","视频处理"],
   convert:["转换","格式转换","convert","格式转换"],
   qrcode:["二维码","二维码生成器","qrcode","二维码生成器"],
@@ -28,7 +29,7 @@ export const registry = {
 // Full-screen editors keep their own controls instead of wrapping the output in the page header.
 export const standalone = ["live"];
 export const sharedPages = Object.keys(registry).filter(k=>!standalone.includes(k));
-export const utilities = ["image","video","convert","qrcode","uuid","pack","manifest"];
+export const utilities = ["image","ps","video","convert","qrcode","uuid","pack","manifest"];
 // 顶栏仅保留这些常用入口。注册新页面时，分类目录会自动收录它。
 export const top = ["index","calculator","image","video","convert","qrcode","uuid","pack","manifest"];
 export const math = ["index","calculator","space","algebra","transform","limits","deriv","integral","graph","stats","equation","sequence","plane"];
@@ -39,7 +40,7 @@ export const subTitles={
 };
 const categories={
   "数学计算":math.slice(2),
-  "媒体与文件":["image","video","live","convert"],
+  "媒体与文件":["image","ps","video","live","convert"],
   "日常生成":["qrcode","uuid"],
   "资源包":["pack","manifest","ysm"]
 };
@@ -49,6 +50,7 @@ export const keywords={
   ysm:"YSM 模型 Minecraft Yes Steve Model Asu",
   live:"直播 直播间 直播边框 OBS B站直播姬 文字图层 倒计时 毛玻璃 弹幕姬 B站 哔哩哔哩 bilibili 音乐 同步歌词 LRC 滚动图集 立绘 Pugua Live",
   image:"缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp",
+  ps:"Photoshop PS 修图 画笔 图层 抠图 魔棒 裁剪 滤镜 调色 橡皮擦 混合模式 绘图 透明",
   video:"视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码",convert:"转换 换算 文件",
   uuid:"随机 唯一 标识符 生成器 guid",qrcode:"二维码 扫码 qr code 链接",manifest:"资源包 行为包 清单 uuid",
   pack:"压缩包 批量改名 目录 结构 检查 模板 zip 7z Minecraft",graph:"画图 绘图 曲面 方程 二维 三维",
@@ -98,6 +100,7 @@ export const icons = {
   index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
   calculator:'<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/>',
   image:'<rect x="2.5" y="3" width="19" height="18" rx="2"/><circle cx="8" cy="8.5" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/>',
+  ps:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 16V8h3a2.2 2.2 0 0 1 0 4.4h-3M16.5 10.6c-.4-.6-1-.9-1.8-.9-1 0-1.7.5-1.7 1.3 0 1.8 3.6 1.1 3.6 3.2 0 1-.8 1.8-2 1.8-1 0-1.7-.4-2.1-1"/>',
   video:'<rect x="2" y="4" width="14" height="16" rx="2"/><path d="m16 10 6-4v12l-6-4M7 9l4 3-4 3z"/>',
   convert:'<path d="M3 7h17l-5-5m6 15H4l5 5"/>',
   uuid:'<path d="M10 3 6 21M18 3l-4 18M3 9h19M2 15h19"/>',

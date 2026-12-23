@@ -8,7 +8,7 @@ import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(join(root,"src",file),"utf8").trimEnd();
 const bundles={
-  image:["toolbox"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
+  image:["toolbox"],ps:["ps-tool"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
   pack:["resources","pack-audit"],uuid:["uuid-tool"],qrcode:["qrcode-tool"],manifest:["manifest-tool"]
 };
 export const libraries={
@@ -49,6 +49,7 @@ function portal(){
     calculator:"方程、数列、几何、矩阵与微积分等 11 项",
     live:"直播边框、实时弹幕与同步歌词",
     image:"批量缩放、压缩、透明背景转白底",
+    ps:"多图层画笔、魔棒抠图、裁剪调色与滤镜",
     video:"查看参数、裁切画面、调整码率与转码",
     convert:"音频提取、PDF 转 Word 等 8 项转换",
     qrcode:"文字或链接生成二维码，可下载 PNG",
@@ -64,7 +65,7 @@ function portal(){
       (math ? surface() : "")+'<span class="tile-copy"><strong>'+(externalTools[id]?.title??registry[id][1])+'</strong><span>'+descriptions[id]+'</span></span></a>';
   }
   return '<div class="main-tools">'+["calculator","live","ysm","image","video"].map(tile).join("\n")+
-    '</div><div class="more-tools">'+["qrcode","convert","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
+    '</div><div class="more-tools">'+["ps","qrcode","convert","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
 }
 function localWrappers(){
   const dir=join(root,"assets","offline");
@@ -99,7 +100,7 @@ export function buildTools(ver){
       MAIN_CLASS:study?"study "+id+"-workspace":portalPage?"portal":space?"space-workspace":menu[id]?"utility tabbed":"utility",
       BASE_THEMES:themes,THEME:controls,VERSION:ver.version,UPDATED:ver.updated,
       CONTENT:study?read(id+".html"):portalPage?portal():space?read("geometry.html"):utilityContent(id),
-      FOOTNOTE:portalPage?"":"<span>"+(study?"计算在本机完成，不上传计算内容。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。")+"</span>",
+      FOOTNOTE:(portalPage||id==="ps")?"":"<span>"+(study?"计算在本机完成，不上传计算内容。":space?"空间直角坐标系 · 角度以度为单位":"仅在本机处理，不上传文件或输入内容。")+"</span>",
       LIBRARIES:study?.engine?'<script id="'+(id==="sequence"?"series":id==="plane"?"curve":"equation")+'Engine">\n'+code(study.engine)+'\n</script>':(libraries[id]||[]).map(f=>'<script src="assets/vendor/'+f+'"></script>').join("\n"),
       FUNCTIONS:study?code(study.scripts):portalPage?"":space?code(["study-math","equation-roots","geo-values","geometry-core","geometry-view","geometry"]):
         [...bundles[id].map(f=>read("utility/"+f+".js")),read("utility/controls.js")].join("\n")
