@@ -977,7 +977,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 @media(pointer:coarse){
   html:has(body > .ps-page){height:100%;overflow:hidden}
   body:has(> .ps-page){position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
-  .ps-page{position:fixed;inset:0;width:100%;height:100%!important;max-height:100%!important;touch-action:manipulation}
+  .ps-page{position:fixed;left:0;right:0;top:var(--ps-vv-top,0px)!important;bottom:auto!important;width:100%;height:var(--ps-vv-height,100dvh)!important;max-height:var(--ps-vv-height,100dvh)!important;touch-action:manipulation}
   .ps-page main.utility{flex:1;min-height:0;height:100%}
   .ps-app{height:100%!important;max-height:100%!important;min-height:0!important;touch-action:manipulation}
   .ps-side .ps-side-tabs{display:none!important}
@@ -1040,5 +1040,35 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-empty-home{padding:8px;justify-content:flex-start}
   .ps-empty-home .ps-empty-hero{padding:8px 12px;gap:4px}
   .ps-empty-home .ps-empty-tpls{display:none}
+}
+
+/* 超长手机（超过 21:9，浏览器栏占位后可视高度很矮） */
+@media(orientation:landscape) and (max-height:420px){
+  .ps-menubar{min-height:28px;height:28px;padding:1px max(4px,env(safe-area-inset-right,0px)) 1px max(4px,env(safe-area-inset-left,0px))}
+  .ps-menubar .ps-home-link{width:24px;height:24px}
+  .ps-menubar button[data-menu]{height:24px;padding:0 3px;font-size:10.5px}
+  .ps-menubar .ps-quick button{width:24px;height:24px}
+  .ps-menubar .ps-bar-right .ps-ico-btn{width:24px;height:24px}
+  .ps-menubar #ps-export-btn{height:24px;padding:0 6px;font-size:10.5px}
+  .ps-opts{min-height:28px;max-height:56px;padding:1px 4px;gap:1px 6px}
+  .ps-opts .ps-opt{height:22px;font-size:10.5px}
+  .ps-opts button,.ps-opts select,.ps-opts input[type=number]{height:22px;font-size:10.5px;padding:0 4px}
+  .ps-opts .ps-swatches{height:22px}
+  .ps-tools{width:38px;bottom:30px;padding:2px 1px;gap:1px}
+  .ps-tool{width:34px;height:30px}
+  .ps-viewport{margin-left:38px}
+  .ps-doc-tabs{height:24px;min-height:24px}
+  .ps-statusbar{height:22px;min-height:22px;font-size:10px}
+  .ps-mobile-nav{height:30px;padding:1px max(4px,env(safe-area-inset-right,0px)) max(1px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+  .ps-mobile-nav button{height:24px;font-size:10.5px}
+  .ps-side{width:min(300px,42vw);bottom:30px;padding-top:2px}
+  .ps-side .ps-layer-controls{gap:2px;margin-bottom:2px}
+  .ps-side .ps-layer-controls .ps-field-head{font-size:10px}
+  .ps-side .ps-layer-controls .ps-field select,.ps-side .ps-layer-controls select{height:24px;font-size:11px}
+  .ps-side .ps-line-slider{gap:4px}
+  .ps-side .ps-layer-controls input[type=range]{height:12px}
+  .ps-side .ps-locks .ps-btn{height:22px;padding:0 5px;font-size:10px}
+  .ps-side .ps-layer-list .ps-layer-item{min-height:32px;padding:2px 4px}
+  .ps-side .ps-layer-bar .ps-btn{height:26px}
 }
 

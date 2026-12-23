@@ -7389,6 +7389,17 @@
   renderDocTabs();
   renderLayerList();
   let viewportResizeTimer=0,skipResizeFit=0;
+  function syncVisibleViewport(){
+    const vv=window.visualViewport;
+    if(!vv||!isCoarse())return;
+    // 键盘弹出时保持整页高度，否则输入区域会被压扁、失焦。
+    if(textEdit||document.activeElement?.matches?.("textarea,input,select"))return;
+    document.documentElement.style.setProperty("--ps-vv-height",vv.height+"px");
+    document.documentElement.style.setProperty("--ps-vv-top",Math.max(0,vv.offsetTop)+"px");
+  }
+  syncVisibleViewport();
+  window.visualViewport?.addEventListener("resize",syncVisibleViewport);
+  window.visualViewport?.addEventListener("scroll",syncVisibleViewport);
   function handleViewportResize(){
     if(!docs.length)return;
     if(performance.now()<skipResizeFit)return;
