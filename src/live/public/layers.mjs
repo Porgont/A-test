@@ -633,7 +633,7 @@ export function installLayerSorting(reorder,onDropFolder=null){
   function activate(){
     const d=hold;hold=null;
     if(!d?.row.isConnected)return;
-    const list=d.row.parentElement,isFolder=!!d.folderId;
+    const isFolder=!!d.folderId,list=isFolder?d.row.closest('.layer-list'):d.row.parentElement;
     let movingCards=new Set();
     if(!isFolder){
       const marked=list.classList.contains('multi-mode')&&d.row.querySelector('.mark-part')?.getAttribute('aria-pressed')==='true';
