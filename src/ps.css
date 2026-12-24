@@ -87,6 +87,8 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-app :is(input[type=text],input[type=number],input[type=search],input:not([type]),select):focus,.ps-modal :is(input[type=text],input[type=number],input[type=search],input:not([type]),select):focus{
   border-color:var(--ps-accent);box-shadow:0 0 0 2px var(--ps-accent-soft);
 }
+/* 工具箱通用表单会把控件撑到 44px 高，PS 编辑器内统一交还给各控件自己的紧凑高度 */
+.ps-app :is(input[type=text],input[type=number],input[type=search],input:not([type]),select){min-height:0!important}
 .ps-app select,.ps-modal select{
   appearance:none;-webkit-appearance:none;padding-right:20px!important;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%239a9aa4' stroke-width='1.6' stroke-linecap='round'/></svg>");
@@ -491,10 +493,15 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 #ps-paragraph-icons button:hover{background:var(--ps-hover);color:var(--ps-text)}
 #ps-paragraph-icons button[aria-pressed=true]{background:var(--ps-accent-soft);border-color:var(--ps-accent);color:var(--ps-accent)}
 #ps-paragraph-icons svg,.ps-align-grp svg{pointer-events:none}
-.ps-dock details>.ps-prop-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}
+.ps-dock details>.ps-prop-grid,#ps-inspector-props .ps-prop-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;align-items:center}
 .ps-prop-grid label{display:flex;align-items:center;gap:4px;color:var(--ps-dim);white-space:nowrap;min-width:0}
 .ps-prop-grid input{width:100%;flex:1}
 .ps-prop-grid select{width:100%}
+/* 属性面板的变换 4 项：标签固定宽度，让 2×2 输入框等宽对齐且保持紧凑 */
+#ps-inspector-props .ps-prop-grid label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px;font-size:11px}
+#ps-inspector-props .ps-prop-grid input[type=number]{height:24px;padding:0 6px!important;font-size:11.5px;line-height:22px;min-width:0}
+#ps-inspector-props .ps-prop-grid input[type=number]::-webkit-inner-spin-button{opacity:0}
+#ps-inspector-props .ps-prop-grid label:hover input[type=number]::-webkit-inner-spin-button{opacity:1}
 .ps-dock details>div button{height:26px;background:var(--ps-panel-2);border:1px solid var(--ps-border);color:var(--ps-text);border-radius:4px;padding:0 7px}
 .ps-dock details>div button[aria-pressed=true]{background:var(--ps-accent-soft);border-color:var(--ps-accent);color:var(--ps-accent)}
 

@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.6.2",
+    "date": "2026-12-25",
+    "title": "V4.6.2：属性面板与文字选项栏控件尺寸修复",
+    "notes": [
+      "修复网页版 PS 属性面板「变换」区域宽 W / X / 高 H / Y 输入框被撑成整行超宽的问题：恢复为紧凑的 2×2 等宽网格，四个输入框统一为 24 像素高并去除多余内边距。",
+      "修复文字选项栏等处的下拉框与输入框被通用表单样式撑到 44 像素高的问题，PS 编辑器内的控件恢复紧凑尺寸，与旁边按钮对齐。"
+    ],
+    "en": [
+      "V4.6.2: Compact Property Panel and Text Options Bar Controls",
+      "Fixed the Transform fields (W / X / H / Y) in the web PS Properties panel being stretched into oversized full-width rows: they are now a compact 2×2 equal-width grid with 24px-tall inputs and no excess padding.",
+      "Fixed dropdowns and inputs in the text options bar and elsewhere being forced to 44px height by the shared form styles; controls in the PS editor are compact again and align with adjacent buttons."
+    ]
+  },
+  {
     "version": "4.6.1",
     "date": "2026-12-25",
     "title": "V4.6.1：PSD 导出兼容修复与毛玻璃转为普通样式",
