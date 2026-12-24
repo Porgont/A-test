@@ -1843,6 +1843,100 @@
     }
     throw lastErr||Error("font download failed");
   }
+  /* ---------- 通用确认弹窗（字体下载确认 / 外部链接跳转确认） ---------- */
+  const builtinDlConsent=new Set();
+  let psConfirmEl=null,psConfirmResolver=null,psConfirmQueue=Promise.resolve();
+  function formatFontSize(bytes){
+    const n=Number(bytes)||0;
+    if(!n)return "";
+    if(n>=1048576)return (n/1048576).toFixed(n>=10485760?0:1)+" MB";
+    return Math.max(1,Math.round(n/1024))+" KB";
+  }
+  function ensurePsConfirmDialog(){
+    if(psConfirmEl&&psConfirmEl.isConnected)return psConfirmEl;
+    const dlg=document.createElement("dialog");dlg.id="ps-confirm-dialog";dlg.className="ps-modal ps-confirm-modal";
+    dlg.innerHTML=`<div class="ps-modal-head"><h3></h3><button type="button" class="ps-btn icon-only" data-ps-confirm-cancel aria-label="关闭">✕</button></div><div class="ps-modal-body"><p class="ps-confirm-msg"></p><div class="ps-confirm-detail"><b class="ps-confirm-title"></b><span class="ps-confirm-url"></span></div><div class="ps-confirm-note"></div></div><div class="ps-modal-foot"><button type="button" class="ps-btn" data-ps-confirm-cancel>取消</button><button type="button" class="ps-btn primary" data-ps-confirm-ok>确定</button></div>`;
+    document.body.appendChild(dlg);
+    try{makeDraggableDialog(dlg)}catch{}
+    dlg.querySelectorAll("[data-ps-confirm-cancel]").forEach(b=>b.onclick=()=>closePsConfirm(false));
+    dlg.querySelector("[data-ps-confirm-ok]").onclick=()=>closePsConfirm(true);
+    dlg.addEventListener("cancel",e=>{e.preventDefault();closePsConfirm(false)});
+    dlg.addEventListener("click",e=>{if(e.target===dlg)closePsConfirm(false)});
+    psConfirmEl=dlg;return dlg;
+  }
+  function closePsConfirm(ok){
+    if(!psConfirmEl?.open)return;
+    const r=psConfirmResolver;psConfirmResolver=null;
+    try{psConfirmEl.close()}catch{}
+    if(r)r(!!ok);
+  }
+  function psConfirm(opts={}){
+    return new Promise(resolve=>{
+      psConfirmQueue=psConfirmQueue.then(()=>new Promise(res=>{
+        const dlg=ensurePsConfirmDialog();
+        dlg.querySelector("h3").textContent=opts.title||"请确认";
+        dlg.querySelector(".ps-confirm-msg").textContent=opts.message||"";
+        const detail=dlg.querySelector(".ps-confirm-detail");
+        const titleEl=dlg.querySelector(".ps-confirm-title"),urlEl=dlg.querySelector(".ps-confirm-url");
+        if(opts.detailTitle||opts.detailUrl){
+          detail.hidden=false;
+          titleEl.textContent=opts.detailTitle||"";titleEl.hidden=!opts.detailTitle;
+          urlEl.textContent=opts.detailUrl||"";urlEl.hidden=!opts.detailUrl;
+        }else detail.hidden=true;
+        const note=dlg.querySelector(".ps-confirm-note");
+        note.textContent=opts.note||"";note.hidden=!opts.note;
+        dlg.querySelector("[data-ps-confirm-ok]").textContent=opts.confirmText||"确定";
+        dlg.querySelectorAll("[data-ps-confirm-cancel]:not(.icon-only)").forEach(b=>b.textContent=opts.cancelText||"取消");
+        psConfirmResolver=res;
+        try{dlg.showModal()}catch{psConfirmResolver=null;res(false);return}
+        setTimeout(()=>{if(psConfirmEl?.open)dlg.querySelector("[data-ps-confirm-ok]").focus()},30);
+      })).then(resolve,()=>resolve(false));
+    });
+  }
+  async function confirmBuiltinFontDownload(def,w,meta){
+    if(builtinDlConsent.has(def.family))return true;
+    const size=formatFontSize(meta?.size);
+    const singleW=builtinSingleFileWeight(def);
+    const weightNote=def.variable?(def.variableRange?`可变字重 ${def.variableRange.replace(" ","–")}`:"可变字体"):singleW?"":`字重 ${WEIGHT_STYLE_LABELS[Number(w)]||w}`;
+    const ok=await psConfirm({
+      title:"确认下载字体",
+      message:`当前使用的「${def.family}」还没有下载到本机。首次选用需要下载${size?`约 ${size} `:""}的字体文件，是否继续？`,
+      detailTitle:`${def.family}${weightNote?` · ${weightNote}`:""}`,
+      detailUrl:`字体文件：${meta?.file||"字体资源"}${size?`（${size}）`:""}`,
+      note:"下载完成后会自动应用到文字，并缓存在当前浏览器中，之后离线也能继续使用。",
+      confirmText:"下载并使用",
+      cancelText:"取消"
+    });
+    if(ok)builtinDlConsent.add(def.family);
+    return ok;
+  }
+  function builtinFontNeedsDownload(family,weight){
+    const def=builtinWebFontDef(family);
+    if(!def)return null;
+    if(importedFonts.some(f=>f.family===family&&f.loaded!==false))return null;
+    const w=normalizeTextWeight(def.family,weight);
+    const singleW=builtinSingleFileWeight(def);
+    const key=def.variable?builtinFontKey(def.family,"var"):builtinFontKey(def.family,singleW||w);
+    if(builtinFontLoadedKeys.has(builtinFontKey(def.family,w))||builtinFontLoadedKeys.has(key))return null;
+    return {family:def.family,weight:w};
+  }
+  async function ensureBuiltinFontsForText(td){
+    if(!td)return true;
+    const seen=new Set(),items=[];
+    const add=(f,w)=>{
+      if(!f||!builtinWebFontDef(f))return;
+      if(importedFonts.some(x=>x.family===f&&x.loaded!==false))return;
+      const nw=normalizeTextWeight(f,w),k=f+"|"+nw;
+      if(seen.has(k))return;seen.add(k);items.push([f,nw]);
+    };
+    add(td.font,td.weight);
+    for(const r of td.runs||[])add(r.font,r.weight??td.weight);
+    for(const [f,w] of items){
+      const need=builtinFontNeedsDownload(f,w);
+      if(need){const ok=await ensureBuiltinFont(need.family,need.weight,true);if(!ok)return false}
+    }
+    return true;
+  }
   async function ensureBuiltinFont(family,weight="400",force=false){
     const def=builtinWebFontDef(family);
     if(!def)return Promise.resolve(false);
@@ -1859,6 +1953,8 @@
       try{
         let buf=await readBuiltinFontFromCache(key);
         if(!buf){
+          const confirmed=await confirmBuiltinFontDownload(def,w,meta);
+          if(!confirmed){builtinFontPromises.delete(key);return false}
           updateBuiltinDownload(key,def,w,0,meta.size,"loading");
           buf=await fetchBuiltinFontBuffer(def,w,meta,key);
           try{await saveBuiltinFontCache({key,family:def.family,weight:def.variable?(def.variableRange||"100 900"):fileW,fileName:meta.file,buffer:buf,addedAt:Date.now()})}catch{}
@@ -1892,11 +1988,23 @@
   }
   function openFontDownload(url,label){
     if(!url)return;
-    try{
-      const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.style.display="none";
-      document.body.appendChild(a);a.click();a.remove();
-      toast(`已打开${label||"字体"}字体下载页，下载后点「+ 导入本地字体」导入`);
-    }catch{toast("无法打开下载页，请手动访问："+url)}
+    const name=label||"字体";
+    psConfirm({
+      title:"确认打开外部链接",
+      message:`即将打开「${name}」的字体下载页面，是否继续？`,
+      detailTitle:name,
+      detailUrl:url,
+      note:"该页面由第三方网站提供，将在新标签页中打开；下载后的字体文件需要点「导入本地字体」导入使用。",
+      confirmText:"打开下载页",
+      cancelText:"取消"
+    }).then(ok=>{
+      if(!ok)return;
+      try{
+        const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.style.display="none";
+        document.body.appendChild(a);a.click();a.remove();
+        toast(`已打开${name}字体下载页，下载后点「+ 导入本地字体」导入`);
+      }catch{toast("无法打开下载页，请手动访问："+url)}
+    });
   }
   function findOptionalFont(cands){
     return OPTIONAL_SYSTEM_FONTS.find(o=>[o.family,o.label||"",...(o.aliases||[])].some(a=>cands.some(c=>String(c).toLowerCase()===String(a).toLowerCase())));
@@ -2197,16 +2305,25 @@
   const fontPop=$("ps-font-pop"),fontListEl=$("ps-font-list"),fontSearchEl=$("ps-font-search"),textFloat=$("ps-text-float");
   let fontTab="all",fontHoverPrev=null,fontHiIdx=-1;
   function applyFontChoice(family,commit=true){
-    toolOpts.textFont=family;
-    toolOpts.textWeight=normalizeTextWeight(family,toolOpts.textWeight);
-    if(builtinWebFontDef(family))ensureBuiltinFont(family,toolOpts.textWeight,true);
-    if(textEdit){
-      applyStyleToTextEdit({font:family,weight:toolOpts.textWeight},commit);
-    }else if(commit){
-      markRecentFont(family);renderToolOpts();
-    }
-    if($("ps-tf-font"))$("ps-tf-font").textContent=family;
-    const topBtn=$("ps-font-pick-btn");if(topBtn)topBtn.textContent=family;
+    const importedLoaded=importedFonts.some(f=>f.family===family&&f.loaded!==false);
+    const def=!importedLoaded?builtinWebFontDef(family):null;
+    const applyNow=()=>{
+      toolOpts.textFont=family;
+      toolOpts.textWeight=normalizeTextWeight(family,toolOpts.textWeight);
+      if(textEdit){
+        applyStyleToTextEdit({font:family,weight:toolOpts.textWeight},commit);
+      }else if(commit){
+        markRecentFont(family);renderToolOpts();
+      }
+      if($("ps-tf-font"))$("ps-tf-font").textContent=family;
+      const topBtn=$("ps-font-pick-btn");if(topBtn)topBtn.textContent=family;
+    };
+    if(!def){applyNow();return Promise.resolve(true)}
+    const weight=normalizeTextWeight(family,toolOpts.textWeight);
+    return ensureBuiltinFont(family,weight,true).then(ok=>{
+      if(!ok){try{syncTextToolbars()}catch{};return false}
+      applyNow();return true;
+    });
   }
   function filteredFonts(){
     const q=(fontSearchEl?.value||"").trim().toLowerCase();
@@ -2775,6 +2892,24 @@
   }
   function applyStyleToTextEdit(patch,commitPref=true){
     if(!textEdit)return;
+    const need=[];
+    if(patch.font&&builtinWebFontDef(patch.font)){
+      const n=builtinFontNeedsDownload(patch.font,patch.weight??textEdit.td?.weight??toolOpts.textWeight);
+      if(n)need.push(n);
+    }
+    if(patch.weight!==undefined){
+      const f=patch.font??textEdit.td?.font??toolOpts.textFont;
+      const n=builtinFontNeedsDownload(f,patch.weight);
+      if(n&&!need.some(x=>x.family===n.family&&x.weight===n.weight))need.push(n);
+    }
+    if(need.length){
+      ensureBuiltinFont(need[0].family,need[0].weight,true).then(ok=>{
+        if(!textEdit)return;
+        if(ok)applyStyleToTextEdit(patch,commitPref);
+        else{try{syncTextToolbars()}catch{}}
+      });
+      return;
+    }
     if(patch.font&&builtinWebFontDef(patch.font))ensureBuiltinFont(patch.font,patch.weight??textEdit.td?.weight??toolOpts.textWeight,true);
     if(patch.weight!==undefined){
       const f=patch.font??textEdit.td?.font??toolOpts.textFont;
@@ -2799,11 +2934,18 @@
     syncTextEditLive();
     if(commitPref)syncTextToolbars();
   }
-  function openTextEditor(x,y,w,h,existingLayer,mode="paragraph"){
+  function openTextEditor(x,y,w,h,existingLayer,mode="paragraph",prechecked=false){
     if(existingLayer?.textData?.missingFonts?.length){
       focusLayers([existingLayer]);renderLayerList();
       toast("该文字图层缺少字体，请先导入字体或用其他字体替换");
       openMissingFontDialog(existingLayer);return;
+    }
+    if(!prechecked){
+      const checkTd=existingLayer?.textData||{font:toolOpts.textFont,weight:normalizeTextWeight(toolOpts.textFont,toolOpts.textWeight),runs:[]};
+      ensureBuiltinFontsForText(checkTd).then(ok=>{
+        if(ok)openTextEditor(x,y,w,h,existingLayer,mode,true);
+      });
+      return;
     }
     commitTextEdit();
     let layer=existingLayer||null,origTd=null,td;

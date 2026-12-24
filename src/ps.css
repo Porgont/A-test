@@ -652,6 +652,13 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-modal .ps-field-head{color:var(--ps-dim);font-size:11.5px}
 .ps-modal .ps-field input[type=number],.ps-modal .ps-field input[type=text],.ps-modal .ps-field select{height:30px;font-size:12.5px;border-radius:5px;padding:0 8px}
 .ps-modal .ps-field select{padding-right:22px!important}
+.ps-modal.ps-confirm-modal{width:min(460px,94vw)}
+.ps-confirm-msg{margin:0;font-size:13px;line-height:1.65;color:var(--ps-text)}
+.ps-confirm-detail{display:flex;flex-direction:column;gap:4px;padding:9px 10px;border:1px solid var(--ps-border);border-radius:6px;background:var(--ps-panel-2);font-size:11.5px;line-height:1.5;word-break:break-all}
+.ps-confirm-detail[hidden],.ps-confirm-note[hidden]{display:none}
+.ps-confirm-title{font-weight:600;color:var(--ps-text);font-size:12px}
+.ps-confirm-url{color:var(--ps-dim);font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:11px;word-break:break-all}
+.ps-confirm-note{font-size:11.5px;line-height:1.6;color:var(--ps-dim)}
 .ps-toast{
   position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:25;
   padding:7px 14px;border-radius:6px;font-size:12px;font-weight:500;

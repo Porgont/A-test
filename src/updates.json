@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.5.2",
+    "date": "2026-12-24",
+    "title": "V4.5.2：字体下载与外链确认弹窗",
+    "notes": [
+      "首次选用未下载的内置字体前会弹出「确认下载字体」窗口，展示字体名、字重、文件大小与缓存说明，确认后才开始下载并显示进度；取消不会发起下载，也不会改变当前字体。同一字体家族在当前页面确认一次后，切换其他字重不再重复询问。",
+      "点击阿里巴巴、创客贴、方正、庞门正道等外部字体下载入口前会弹出「确认打开外部链接」窗口，展示字体名和完整网址，确认后才在新标签页打开；取消不会跳转。"
+    ],
+    "en": [
+      "V4.5.2: Confirmation Dialogs for Font Downloads and External Links",
+      "Selecting a built-in font that is not downloaded yet now shows a “Confirm font download” dialog with the font name, weight, file size and caching notes; the download starts only after confirmation with the progress card, while Cancel aborts without downloading or changing the current font. Confirming a font family once per page session skips the prompt for its other weights.",
+      "Clicking external font download entries (Alibaba, Chuangkit, Founder, PangMenZhengDao, etc.) now shows a “Confirm opening external link” dialog with the font name and full URL; the page opens in a new tab only after confirmation."
+    ]
+  },
+  {
     "version": "4.5.1",
     "date": "2026-12-24",
     "title": "V4.5.1：字体下载进度提示更醒目",
