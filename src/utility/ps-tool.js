@@ -523,7 +523,7 @@
     if(xform)commitTransform();
     const list=extend?layers.filter(chosen):[];
     if(l&&!list.includes(l))list.push(l);else if(l)list.splice(list.indexOf(l),1);
-    focusLayers(list);syncLayerControls();syncFXQuickPane();drawOverlay();
+    focusLayers(list);syncLayerControls();syncFXQuickPane();drawOverlay();renderToolOpts();
   }
   function insertLayer(l){
     const cur=activeLayer();
@@ -4661,6 +4661,8 @@
         }
       }
     }
+    const clipBase=new Map(),clipBaseIds=new Set();
+    {let cb=null;for(const l of layers){if(!l.clipped)cb=null;if(l.isFolder)continue;if(l.clipped){if(cb&&cb.folderId===l.folderId){clipBase.set(l.id,cb.id);clipBaseIds.add(cb.id)}}else cb=l}}
     for(let i=layers.length-1;i>=0;i--){
       const l=layers[i];
       if(q){if(!matched.has(l.id))continue}
@@ -4764,7 +4766,18 @@
       }
       sm.textContent=statusBits.join(" · ");
       sm.hidden=!statusBits.length;
-      meta.append(b,sm);
+      const nameRow=document.createElement("div");nameRow.className="ps-layer-name-row";
+      if(l.clipped||clipBaseIds.has(l.id)){
+        const link=document.createElement("span");
+        const isBase=clipBaseIds.has(l.id)&&!l.clipped;
+        link.className="ps-layer-clip-link"+(isBase?" is-base":" is-clipped");
+        const tip=isBase?"剪贴蒙版基底：上方剪贴图层以此为裁切基底":"剪贴蒙版：按下方基底图层的透明度裁切";
+        link.title=tip;link.setAttribute("aria-label",tip);
+        link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/></svg>';
+        nameRow.append(link);
+      }
+      nameRow.append(b);
+      meta.append(nameRow,sm);
       el.append(meta);
 
       if(hasAnyFX(l.fx)){
@@ -6557,9 +6570,14 @@
     }
     const units=rootLayerUnits();
     for(const u of units)pushUnit(u);
-    const recordCount=recChunks.filter(x=>x instanceof Uint8Array&&x.length===2).length; // 仅用于调试，不参与结构
+    const psdCount=l=>(!l||l.isFolder||l.adjustment||!l.fx?.backdropBlur?.on)?1:2;
     let layerRecCount=0;
-    for(const u of units){if(u.folder){layerRecCount+=u.list.slice(0,-1).filter(k=>!k.isFolder).length+2}else layerRecCount++}
+    for(const u of units){
+      if(u.folder){
+        layerRecCount+=2;
+        for(const k of u.list.slice(0,-1)){if(!k.isFolder)layerRecCount+=psdCount(k)}
+      }else layerRecCount+=psdCount(u.list[0]);
+    }
     const header=new Uint8Array(26),hv=new DataView(header.buffer);
     header.set([56,66,80,83]);hv.setUint16(4,1);hv.setUint16(12,4);hv.setUint32(14,h);hv.setUint32(18,w);hv.setUint16(22,8);hv.setUint16(24,3);
     const body=[I16(-layerRecCount),...recChunks,...chanChunks];
@@ -7196,7 +7214,7 @@
     }
     syncToolGroups();
     canvasArea.style.cursor=t==="hand"?"grab":t==="move"?"move":t==="text"?"text":t==="eyedropper"?"copy":"crosshair";
-    if(t==="crop")cropRect=fitCropRatio(toolOpts.cropRatio);
+    if(t==="crop"){cropRect=fitCropRatio(toolOpts.cropRatio);resetCropFieldInputs();}
     if(t!=="crop")cropRect=null;
     renderToolOpts();drawOverlay();
   }

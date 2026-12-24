@@ -1854,6 +1854,8 @@
     "文字图层 · 双击编辑文字": "Text layer · double-click to edit text",
     "点击编辑图层蒙版（黑画笔擦除 / 白画笔恢复）": "Click to edit the layer mask (black brush erases / white brush restores)",
     "剪贴蒙版": "Clipping mask",
+    "剪贴蒙版基底：上方剪贴图层以此为裁切基底": "Clipping mask base: upper clipped layers use this layer as the clipping base",
+    "剪贴蒙版：按下方基底图层的透明度裁切": "Clipping mask: clipped to the transparency of the base layer below",
     "锁透明": "Lock transparent",
     "锁位置": "Lock position",
     "调整": "Adjustment",
