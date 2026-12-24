@@ -315,6 +315,50 @@
   }
   function makeCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
   function cloneCanvas(src){if(!src)return null;const c=makeCanvas(src.width,src.height);c.getContext("2d").drawImage(src,0,0);return c}
+  let smartSourceSeq=1;
+  function matrixToArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f]}
+  function matrixFromArray(a){return new DOMMatrix(Array.isArray(a)&&a.length===6?a:[1,0,0,1,0,0])}
+  function smartStateMeta(l){
+    if(!l?.smart)return null;
+    return {
+      sourceId:l.smart.sourceId,
+      matrix:[...l.smart.matrix],
+      sourceW:l.smart.sourceW||l.smart.source?.width||0,
+      sourceH:l.smart.sourceH||l.smart.source?.height||0,
+      version:l.smart.version||1
+    };
+  }
+  function collectSmartSources(list,previous=null){
+    const out=[];
+    const seen=new Map();
+    const oldSources=new Map((previous?.smartSources||[]).map(s=>[s.id,s]));
+    for(const l of list){
+      if(!l?.smart?.source||seen.has(l.smart.sourceId))continue;
+      const id=l.smart.sourceId,version=l.smart.version||1;
+      const old=oldSources.get(id);
+      const reusable=old&&old.version===version&&old.canvas&&old.canvas.width===l.smart.source.width&&old.canvas.height===l.smart.source.height;
+      const entry=reusable?old:{id,version,canvas:cloneCanvas(l.smart.source)};
+      seen.set(id,entry);
+      out.push(entry);
+    }
+    return out;
+  }
+  function renderSmartLayer(l){
+    if(!l?.smart?.source)return;
+    const source=l.smart.source,m=matrixFromArray(l.smart.matrix);
+    const c=makeCanvas(W,H),ctx=c.getContext("2d");
+    ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
+    applyInterp(ctx);
+    ctx.drawImage(source,0,0);
+    l.canvas=c;l.ctx=ctx;
+    if(l.backing?.canvas){
+      const bc=l.backing.canvas.getContext("2d");
+      bc.clearRect(0,0,l.backing.canvas.width,l.backing.canvas.height);
+      bc.save();bc.translate(-l.backing.x,-l.backing.y);
+      bc.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);applyInterp(bc);
+      bc.drawImage(source,0,0);bc.restore();
+    }
+  }
   function hexToRgb(hex){const h=(hex||"#000000").replace("#","");return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0]}
   function rgbToHex(r,g,b){return "#"+[r,g,b].map(x=>clamp(Math.round(x),0,255).toString(16).padStart(2,"0")).join("")}
   function rgbaStr(hex,op){const [r,g,b]=hexToRgb(hex);return `rgba(${r},${g},${b},${clamp(op,0,100)/100})`}
@@ -389,11 +433,20 @@
     if(cur.isFolder)cur.folded=false;
     layers.splice(activeIdx+(cur.isFolder?0:1),0,l);focusLayers([l]);
   }
-  function copyLayers(){
+  function copyLayers(opts={}){
+    const linkedSmart=opts.linkedSmart===true;
     const originals=layers.filter(chosen),members=targets(),copies=new Map();
     for(const l of layers.filter(l=>chosen(l)||members.includes(l))){
       const canvas=cloneCanvas(l.canvas),mask=cloneCanvas(l.mask);
-      copies.set(l,{...l,id:layerSeq++,name:l.name+" 副本",canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&{...l.textData},shapeData:cloneShapeData(l.shapeData)});
+      const smart=l.smart?(linkedSmart?{
+        ...l.smart,
+        matrix:[...l.smart.matrix],
+        source:l.smart.source,
+        version:l.smart.version||1
+      }:null):null;
+      const copy={...l,id:layerSeq++,name:l.name+" 副本",canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&{...l.textData},shapeData:cloneShapeData(l.shapeData),smart};
+      if(smart)renderSmartLayer(copy);
+      copies.set(l,copy);
     }
     for(const [l,c] of copies){
       if(copies.has(parent(l))){c.folderId=copies.get(parent(l)).id;continue}
@@ -401,9 +454,10 @@
       layers.splice(layers.indexOf(l)+1,0,...kids,c);
     }
     focusLayers(originals.map(l=>copies.get(l)));renderLayerList();
+    return [...copies.values()];
   }
   function extraState(l){
-    return {alphaLock:!!l.alphaLock,lockPos:!!l.lockPos,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null};
+    return {alphaLock:!!l.alphaLock,lockPos:!!l.lockPos,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null,smart:smartStateMeta(l)};
   }
   /* ---------- 空启动屏 & 多文档标签隔离管理 ---------- */
   const docTabsEl=$("ps-doc-tabs"),emptyHomeEl=$("ps-empty-home");
@@ -536,7 +590,8 @@
         mask:f?.layer===l&&f.editingMask?f.baseCanvas:
           (prior.get(l.id)?.mask&&previous.floating?.layerId!==l.id?prior.get(l.id).mask:cloneCanvas(l.mask)),
         backing:l.backing?(prior.get(l.id)?.backing||{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}):null
-      }))
+      })),
+      smartSources:collectSmartSources(layers,previous)
     };
     history=history.slice(0,histIdx+1);
     history.push(snap);
@@ -547,6 +602,7 @@
       const h=history[i];
       count(h.selMask);count(h.lastSelection);count(h.floating?.origMask);count(h.floating?.floatCanvas);
       for(const l of h.layers){count(l.canvas);count(l.mask);count(l.backing?.canvas);count(l.backing?.mask)}
+      for(const s of h.smartSources||[])count(s.canvas);
       if(history.length-i>MAX_HIST||(history.length-i>3&&bytes>768*1024*1024)){history.splice(0,i+1);break}
     }
     histIdx=history.length-1;
@@ -562,15 +618,22 @@
     W=snap.W;H=snap.H;editingMask=!!snap.editingMask;
     dirty=snap.dirty;lastSelection=snap.lastSelection;
     selection=snap.selMask?maskSelection(cloneCanvas(snap.selMask)):null;
+    const smartSourceMap=new Map((snap.smartSources||[]).map(s=>[s.id,cloneCanvas(s.canvas)]));
     layers=snap.layers.map(l=>{
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
-      return {
+      const restored={
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null
       };
+      if(restored.smart){
+        const source=smartSourceMap.get(restored.smart.sourceId);
+        if(source)restored.smart={...restored.smart,source};
+        else restored.smart=null;
+      }
+      return restored;
     });
     activeIdx=clamp(snap.activeIdx,-1,layers.length-1);
     histIdx=idx;
@@ -591,7 +654,8 @@
         canvas:(l.isFolder||l.adjustment)?null:cloneCanvas(l.canvas),
         mask:cloneCanvas(l.mask),
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null
-      }))
+      })),
+      smartSources:collectSmartSources(layers)
     };
   }
   function snapApply(snap){
@@ -600,12 +664,19 @@
     W=snap.W;H=snap.H;editingMask=!!snap.editingMask;
     dirty=!!snap.dirty;lastSelection=snap.lastSelection;
     selection=snap.selMask?maskSelection(cloneCanvas(snap.selMask)):null;
+    const smartSourceMap=new Map((snap.smartSources||[]).map(s=>[s.id,cloneCanvas(s.canvas)]));
     layers=snap.layers.map(l=>{
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
-      return {id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+      const restored={id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null};
+      if(restored.smart){
+        const source=smartSourceMap.get(restored.smart.sourceId);
+        if(source)restored.smart={...restored.smart,source};
+        else restored.smart=null;
+      }
+      return restored;
     });
     activeIdx=clamp(snap.activeIdx,-1,layers.length-1);
     syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();
@@ -1448,10 +1519,40 @@
       if(!full)c.fillRect(0,0,out.width,out.height);
       c.clearRect(-b.x,-b.y,W,H);c.drawImage(visible,-b.x,-b.y);return out;
     }
-    return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask)};
+    return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
+      smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
   function mapLayer(item,m,keep=false){
     const {l,b,src,ms,td}=item,sx=b?.x||0,sy=b?.y||0;
+    if(l.smart&&item.smartSource){
+      const initial=matrixFromArray(item.smartMatrix);
+      const next=m.multiply(initial);
+      const sw=item.smartSource.width,sh=item.smartSource.height;
+      const pts=[[0,0],[sw,0],[sw,sh],[0,sh]].map(([x,y])=>next.transformPoint({x,y}));
+      const x=Math.floor(Math.min(0,...pts.map(p=>p.x))),y=Math.floor(Math.min(0,...pts.map(p=>p.y)));
+      const w=Math.ceil(Math.max(W,...pts.map(p=>p.x)))-x,h=Math.ceil(Math.max(H,...pts.map(p=>p.y)))-y;
+      const paint=(image,matrix,dx,dy,width,height,ix=0,iy=0)=>{
+        if(!image)return null;
+        const c=makeCanvas(width,height),ctx=c.getContext("2d");
+        ctx.translate(-dx,-dy);ctx.transform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f);
+        applyInterp(ctx);ctx.drawImage(image,ix,iy);return c;
+      };
+      l.canvas=paint(item.smartSource,next,0,0,W,H);l.ctx=l.canvas.getContext("2d");
+      if(ms){
+        const maskCanvas=paint(ms,m,0,0,W,H,sx,sy);
+        l.mask=maskCanvas;l.maskCtx=maskCanvas.getContext("2d");
+      }else{
+        l.mask=null;l.maskCtx=null;
+      }
+      const overflow=keep&&(w>W||h>H||pts.some(p=>p.x<0||p.y<0||p.x>W||p.y>H));
+      l.backing=overflow?{
+        x,y,
+        canvas:paint(item.smartSource,next,x,y,w,h),
+        mask:ms?paint(ms,m,x,y,w,h,sx,sy):null
+      }:null;
+      l.smart.matrix=matrixToArray(next);
+      return;
+    }
     const pts=[sx,sx+src.width].flatMap(x=>[sy,sy+src.height].map(y=>m.transformPoint({x,y})));
     const x=Math.floor(Math.min(0,...pts.map(p=>p.x))),y=Math.floor(Math.min(0,...pts.map(p=>p.y)));
     const w=Math.ceil(Math.max(W,...pts.map(p=>p.x)))-x,h=Math.ceil(Math.max(H,...pts.map(p=>p.y)))-y;
@@ -1601,8 +1702,14 @@
       targetCtx.clearRect(0,0,W,H);targetCtx.drawImage(xform.origCanvas,0,0);
       selection=maskSelection(cloneCanvas(xform.origMask));
     }else{
-      for(const {l,canvas,mask,td,b} of xform.items)
+      for(const {l,canvas,mask,td,b,smartSource,smartMatrix,smartVersion} of xform.items){
         Object.assign(l,{canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),textData:td,backing:b});
+        if(l.smart&&smartSource){
+          l.smart.source=smartSource;
+          l.smart.matrix=[...smartMatrix];
+          l.smart.version=smartVersion;
+        }
+      }
     }
     finishTransform();
   }
@@ -3426,8 +3533,13 @@
     if(src.isFolder&&(to===src||to.folderId===src.id)){toast("不能把图层组复制到它自己里面");return}
     if(src.isFolder&&to.id===src.id)return;
     const prev=activeLayer();
-    focusLayers([src]);copyLayers();
+    focusLayers([src]);copyLayers({linkedSmart:true});
     const copy=activeLayer();
+    if(copy?.smart){
+      copy.smart.matrix[4]+=12;
+      copy.smart.matrix[5]+=12;
+      renderSmartLayer(copy);
+    }
     if(copy&&copy!==to)reorder(copy,to,above,into,"复制图层（Alt 拖动）");
     else if(copy)changed("复制图层（Alt 拖动）");
     else if(prev)focusLayers([prev]);
@@ -3487,6 +3599,147 @@
     }
     l.clipped=!l.clipped;changed(l.clipped?"创建剪贴蒙版":"释放剪贴蒙版");
   }
+
+  /* ---------- 智能对象：原始像素源、链接副本、内容编辑与栅格化 ---------- */
+  function convertToSmartObject(l=activeLayer()){
+    if(!l){toast("请先选择要转换的图层");return}
+    if(l.isFolder){toast("图层组不能转换为智能对象");return}
+    if(l.adjustment){toast("调整图层暂不支持转换为智能对象");return}
+    if(l.smart){toast("该图层已经是智能对象");return}
+    commitTransform();commitTextEdit();
+    const base=snapshot(l);
+    const bounds=findContentBounds(base.src,true);
+    if(!bounds||!hasOpaquePixels(base.src)){
+      toast("当前图层没有可转换的像素内容");return;
+    }
+    const source=makeCanvas(bounds.w,bounds.h);
+    source.getContext("2d").drawImage(base.src,bounds.x,bounds.y,bounds.w,bounds.h,0,0,bounds.w,bounds.h);
+    const ox=(base.b?.x||0)+bounds.x,oy=(base.b?.y||0)+bounds.y;
+    l.smart={
+      sourceId:`ps-smart-${smartSourceSeq++}`,
+      source,
+      matrix:[1,0,0,1,ox,oy],
+      sourceW:bounds.w,
+      sourceH:bounds.h,
+      version:1
+    };
+    l.textData=null;
+    l.shapeData=null;
+    renderSmartLayer(l);
+    render();renderLayerList();
+    pushHistory("转换为智能对象");
+    toast("已转换为智能对象，缩放、旋转和翻转都会保留原始清晰度");
+  }
+  function rasterizeSmartLayers(list){
+    const targets=(list||layers.filter(l=>chosen(l))).filter(l=>l?.smart&&!l.isFolder);
+    if(!targets.length){toast("当前图层不是智能对象");return}
+    commitTransform();
+    for(const l of targets)l.smart=null;
+    render();renderLayerList();
+    pushHistory(targets.length>1?"栅格化多个智能对象":"栅格化智能对象");
+    toast("已栅格化，当前变换结果已烘焙为普通像素图层");
+  }
+  let smartEdit=null;
+  function closeSmartEditor(){
+    const dlg=$("ps-smart-dialog");
+    if(dlg?.open)dlg.close();
+    smartEdit=null;
+  }
+  function openSmartEditor(l=activeLayer()){
+    if(!l?.smart?.source){toast("请选择智能对象图层");return}
+    commitTransform();commitTextEdit();
+    const source=l.smart.source;
+    const canvas=$("ps-smart-canvas");
+    canvas.width=source.width;canvas.height=source.height;
+    const ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(source,0,0);
+    smartEdit={
+      layer:l,sourceId:l.smart.sourceId,
+      original:cloneCanvas(source),canvas,ctx,
+      drawing:false,last:null
+    };
+    $("ps-smart-title").textContent=`编辑智能对象内容 — ${l.name}`;
+    $("ps-smart-color").value=fgColor||"#111111";
+    $("ps-smart-size").value=Math.max(2,Math.min(48,Math.round(source.width/80)));
+    $("ps-smart-size-val").textContent=$("ps-smart-size").value+" px";
+    $("ps-smart-erase").checked=false;
+    $("ps-smart-dialog").showModal();
+  }
+  function smartEditorPoint(e){
+    const canvas=smartEdit.canvas,r=canvas.getBoundingClientRect();
+    return {
+      x:(e.clientX-r.left)*canvas.width/r.width,
+      y:(e.clientY-r.top)*canvas.height/r.height
+    };
+  }
+  function bindSmartEditor(){
+    const canvas=$("ps-smart-canvas");
+    canvas.addEventListener("pointerdown",e=>{
+      if(!smartEdit)return;
+      e.preventDefault();canvas.setPointerCapture(e.pointerId);
+      smartEdit.drawing=true;smartEdit.last=smartEditorPoint(e);
+      const p=smartEdit.last,ctx=smartEdit.ctx;
+      ctx.save();
+      ctx.globalCompositeOperation=$("ps-smart-erase").checked?"destination-out":"source-over";
+      ctx.strokeStyle=$("ps-smart-color").value;
+      ctx.fillStyle=$("ps-smart-color").value;
+      ctx.lineWidth=Number($("ps-smart-size").value)||4;
+      ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.arc(p.x,p.y,ctx.lineWidth/2,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    });
+    canvas.addEventListener("pointermove",e=>{
+      if(!smartEdit?.drawing)return;
+      const p=smartEditorPoint(e),ctx=smartEdit.ctx,last=smartEdit.last;
+      ctx.save();
+      ctx.globalCompositeOperation=$("ps-smart-erase").checked?"destination-out":"source-over";
+      ctx.strokeStyle=$("ps-smart-color").value;
+      ctx.lineWidth=Number($("ps-smart-size").value)||4;
+      ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();
+      ctx.restore();
+      smartEdit.last=p;
+    });
+    const stop=()=>{if(smartEdit)smartEdit.drawing=false};
+    canvas.addEventListener("pointerup",stop);
+    canvas.addEventListener("pointercancel",stop);
+    $("ps-smart-size").addEventListener("input",e=>{$("ps-smart-size-val").textContent=e.target.value+" px"});
+    $("ps-smart-reset").onclick=()=>{
+      if(!smartEdit)return;
+      smartEdit.ctx.clearRect(0,0,smartEdit.canvas.width,smartEdit.canvas.height);
+      smartEdit.ctx.drawImage(smartEdit.original,0,0);
+    };
+    $("ps-smart-clear").onclick=()=>{
+      if(!smartEdit)return;
+      smartEdit.ctx.clearRect(0,0,smartEdit.canvas.width,smartEdit.canvas.height);
+    };
+    $("ps-smart-cancel").onclick=closeSmartEditor;
+    $("ps-smart-dialog").addEventListener("cancel",e=>{e.preventDefault();closeSmartEditor()});
+    $("ps-smart-dialog").addEventListener("close",()=>{smartEdit=null});
+    $("ps-smart-apply").onclick=()=>{
+      if(!smartEdit)return;
+      const {layer,canvas,sourceId}=smartEdit;
+      const edited=cloneCanvas(canvas);
+      const target=layer.smart?.source;
+      if(!target){closeSmartEditor();return}
+      const tctx=target.getContext("2d");
+      tctx.clearRect(0,0,target.width,target.height);
+      tctx.drawImage(edited,0,0);
+      const newVersion=(layer.smart.version||1)+1;
+      for(const other of layers){
+        if(other.smart?.sourceId===sourceId){
+          other.smart.version=newVersion;
+          renderSmartLayer(other);
+        }
+      }
+      render();renderLayerList();
+      pushHistory("编辑智能对象内容");
+      closeSmartEditor();
+      toast("智能对象内容已更新，所有链接副本已同步");
+    };
+  }
+  bindSmartEditor();
   /* ---------- 图层编组 / 排序 / 相邻选择（PS 标准快捷键） ---------- */
   function rootLayerUnits(){
     const folderIds=new Set(layers.filter(l=>l.isFolder).map(l=>l.id));
@@ -3664,6 +3917,8 @@
       canFx&&{label:"混合选项…",run:()=>openStyleDialog(l)},
       l.textData&&{label:"编辑文字…",run:()=>{setTool("text");const t=l.textData;openTextEditor(t.x,t.y,t.w,t.h,l)}},
       l.textData&&{label:"栅格化文字",run:()=>{commitTextEdit();l.textData=null;changed("栅格化文字")}},
+      {label:l.smart?"编辑智能对象内容…":"转换为智能对象",disabled:l.isFolder||!!l.adjustment,run:()=>l.smart?openSmartEditor(l):convertToSmartObject(l)},
+      {label:"栅格化智能对象",disabled:!l.smart,run:()=>rasterizeSmartLayers([l])},
       l.adjustment&&{label:"编辑调整…",run:()=>toneDialog(l.adjustment.kind,l)},
       canFx&&{label:"拷贝图层样式",disabled:!hasFx,run:()=>{copiedFX=cloneFX(l.fx);toast("已拷贝图层样式")}},
       canFx&&{label:"粘贴图层样式",disabled:!copiedFX,run:()=>{for(const t of targets()){if(!t.adjustment)t.fx=cloneFX(copiedFX)}changed("粘贴图层样式");toast("已粘贴图层样式")}},
@@ -3790,6 +4045,16 @@
         }
         thumbWrap.append(tc);
         if(l.textData){const tb=document.createElement("span");tb.className="ps-layer-badge";tb.textContent="T";thumbWrap.title="文字图层 · 双击编辑文字";thumbWrap.replaceChildren(tb)}
+        if(l.smart){
+          thumbWrap.title="智能对象 · 双击缩略图编辑内容";
+          const sb=document.createElement("button");
+          sb.type="button";sb.className="ps-smart-badge";
+          sb.title="智能对象 · 双击编辑内容";
+          sb.setAttribute("aria-label","编辑智能对象内容");
+          sb.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>';
+          sb.onclick=e=>{e.stopPropagation();selectRow(l,false);openSmartEditor(l)};
+          thumbWrap.append(sb);
+        }
         if(l.adjustment)thumbWrap.append("◐");
         el.append(thumbWrap);
 
@@ -3813,6 +4078,7 @@
       if(l.alphaLock)statusBits.push("锁透明");
       if(l.lockPos)statusBits.push("锁位置");
       if(l.isFolder)statusBits.push("组");
+      if(l.smart)statusBits.push("智能对象");
       if(l.adjustment)statusBits.push("调整");
       if(l.opacity!==100)statusBits.push(l.opacity+"%");
       if(l.blend&&l.blend!=="source-over"){
@@ -3844,6 +4110,9 @@
         if(e.target.closest("b"))return rename(l);
         if(e.target.closest("button,.mask-thumb"))return;
         if(l.adjustment)return toneDialog(l.adjustment.kind,l);
+        if(l.smart&&e.target.closest(".main-thumb")){
+          openSmartEditor(l);return;
+        }
         if(l.textData&&e.target.closest(".main-thumb")){
           setTool("text");const t=l.textData;openTextEditor(t.x,t.y,t.w,t.h,l);
         }else if(!l.isFolder)openStyleDialog(l);
@@ -6398,7 +6667,7 @@
         if(Math.hypot(pt.x-action.sx,pt.y-action.sy)*zoom<2)return;
         const movable=targets().filter(l=>!l.lockPos);
         if(!movable.length){action=null;toast("所选图层已锁定位置");return}
-        if(action.copy)copyLayers();
+        if(action.copy)copyLayers({linkedSmart:true});
         const moveList=targets().filter(l=>!l.lockPos);
         action.items=moveList.map(snapshot);action.bounds=unionBounds(moveList);action.snapTargets=collectSnapTargets();
       }
@@ -7249,7 +7518,7 @@
       return;
     }
     if(file.name?.endsWith(".json")){
-      file.text().then(txt=>{
+      file.text().then(async txt=>{
         const proj=JSON.parse(txt);
         if(!proj?.W||!proj?.H||!Array.isArray(proj.layers))throw Error("无效工程");
         if(![proj.W,proj.H].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!proj.layers.length)throw Error("无效工程尺寸或图层");
@@ -7259,6 +7528,12 @@
           const img=new Image();img.src=url;await img.decode();
           const c=makeCanvas(img.width,img.height);c.getContext("2d").drawImage(img,0,0);return c;
         }
+        const smartSourceMap=new Map();
+        await Promise.all((Array.isArray(proj.smartSources)?proj.smartSources:[]).map(async source=>{
+          if(!source?.id||!source.data)return;
+          const canvas=await decode(source.data);
+          smartSourceMap.set(source.id,{...source,canvas});
+        }));
         return Promise.all(proj.layers.map(async item=>{
           const b=item.backing;
           const backing=b?{x:b.x,y:b.y,canvas:await decode(b.canvas),mask:await decode(b.mask)}:null;
@@ -7276,6 +7551,11 @@
               visible:item.visible!==false,opacity:item.opacity??100,blend:item.blend||"source-over",fx:cloneFX(item.fx),textData:item.textData?migrateTextData(item.textData):null});
             if(item.id)l.id=ids.get(item.id);
             if(canvas){l.canvas=canvas;l.ctx=canvas.getContext("2d")}
+            if(l.smart){
+              const source=smartSourceMap.get(l.smart.sourceId);
+              if(source?.canvas)l.smart={...l.smart,source:source.canvas,version:source.version||l.smart.version||1};
+              else l.smart=null;
+            }
             l.mask=mask;l.maskCtx=mask?.getContext("2d");loadedLayers.push(l);
           }
           recordRecentFile(file.name);
@@ -8308,6 +8588,8 @@
         {label:"反相",run:()=>toneDialog("invert")}
       ]},
       {label:l?.clipped?"释放剪贴蒙版":"创建剪贴蒙版",kbd:"Ctrl+Alt+G",disabled:!l||l.isFolder,run:toggleClip},
+      {label:l?.smart?"编辑智能对象内容…":"转换为智能对象",disabled:!l||l.isFolder||!!l.adjustment,run:()=>l?.smart?openSmartEditor(l):convertToSmartObject(l)},
+      {label:"栅格化智能对象",disabled:!l?.smart,run:()=>rasterizeSmartLayers([l])},
       "---",
       {label:"对齐图层到画布",children:[
         {label:"左对齐",run:()=>alignLayers("left")},
@@ -8525,7 +8807,19 @@
       return;
     }
     if(fmt==="project"){
-      const proj={W,H,layers:layers.map(l=>({...extraState(l),id:l.id,folded:l.folded,folderId:l.folderId,backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:l.backing.canvas.toDataURL(),mask:l.backing.mask?.toDataURL()}:null,name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,fx:l.fx,textData:l.textData,data:l.isFolder?"":l.canvas.toDataURL("image/png"),mask:l.mask?l.mask.toDataURL("image/png"):""}))};
+      const smartSourceMap=new Map();
+      for(const l of layers){
+        if(l.smart?.source&&!smartSourceMap.has(l.smart.sourceId)){
+          smartSourceMap.set(l.smart.sourceId,{
+            id:l.smart.sourceId,
+            version:l.smart.version||1,
+            width:l.smart.source.width,
+            height:l.smart.source.height,
+            data:l.smart.source.toDataURL("image/png")
+          });
+        }
+      }
+      const proj={format:"pugua-ps-project",version:2,W,H,smartSources:[...smartSourceMap.values()],layers:layers.map(l=>({...extraState(l),id:l.id,folded:l.folded,folderId:l.folderId,backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:l.backing.canvas.toDataURL(),mask:l.backing.mask?.toDataURL()}:null,name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,fx:l.fx,textData:l.textData,data:l.isFolder?"":l.canvas.toDataURL("image/png"),mask:l.mask?l.mask.toDataURL("image/png"):""}))};
       const blob=new Blob([JSON.stringify(proj)],{type:"application/json"}),a=document.createElement("a");
       a.href=URL.createObjectURL(blob);a.download=name+".pugua-ps.json";a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),4000);expDlg.close();toast("已导出多层工程");return;
@@ -8750,7 +9044,12 @@
     const l=createLayer("图层 "+(layers.length+1),"transparent");
     insertLayer(l);changed("新建图层");
   };
-  $("ps-layer-dup").onclick=()=>{copyLayers();changed("复制图层")};
+  $("ps-layer-dup").onclick=()=>{
+    const hadSmart=layers.some(l=>chosen(l)&&l.smart);
+    copyLayers();
+    changed("复制图层");
+    if(hadSmart)toast("已创建独立像素副本；按住 Alt 拖动智能对象可创建链接副本");
+  };
   $("ps-layer-merge").onclick=()=>{
     if(activeIdx<=0){toast("已是最底层，无法向下合并");return}
     const top=layers[activeIdx],bot=layers[activeIdx-1];

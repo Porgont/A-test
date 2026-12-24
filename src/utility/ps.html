@@ -1126,6 +1126,36 @@
     <button type="button" class="ps-btn primary" id="ps-export-confirm">下载保存</button>
   </div>
 </dialog>
+
+<dialog class="ps-modal ps-smart-dialog" id="ps-smart-dialog">
+  <div class="ps-modal-head">
+    <h3 id="ps-smart-title">编辑智能对象内容</h3>
+    <button type="button" class="ps-btn icon-only" data-close-modal aria-label="关闭">✕</button>
+  </div>
+  <div class="ps-modal-body">
+    <div class="ps-smart-toolbar">
+      <label class="ps-smart-color-label" title="画笔颜色">颜色
+        <input type="color" id="ps-smart-color" value="#111111">
+      </label>
+      <label class="ps-smart-size-label" title="画笔大小">大小
+        <input type="range" id="ps-smart-size" min="1" max="200" value="12">
+        <output id="ps-smart-size-val">12 px</output>
+      </label>
+      <label class="ps-check-row"><input type="checkbox" id="ps-smart-erase"> 橡皮擦</label>
+      <span class="ps-smart-toolbar-spacer"></span>
+      <button type="button" class="ps-btn" id="ps-smart-reset">重置原图</button>
+      <button type="button" class="ps-btn" id="ps-smart-clear">清空内容</button>
+    </div>
+    <div class="ps-smart-canvas-wrap">
+      <canvas id="ps-smart-canvas" width="512" height="512" aria-label="智能对象内容编辑画布"></canvas>
+    </div>
+    <p class="ps-smart-hint">在原始像素分辨率上绘制；应用后，所有链接副本会同步更新。取消不会修改源内容。</p>
+  </div>
+  <div class="ps-modal-foot">
+    <button type="button" class="ps-btn" id="ps-smart-cancel">取消</button>
+    <button type="button" class="ps-btn primary" id="ps-smart-apply">应用到所有链接实例</button>
+  </div>
+</dialog>
 <dialog class="ps-modal" id="ps-tone">
   <div class="ps-modal-head"><h3 id="ps-tone-title"></h3><button type="button" class="ps-btn" id="ps-tone-close">✕</button></div>
   <div id="ps-tone-fields"></div>
