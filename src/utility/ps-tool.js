@@ -509,11 +509,13 @@
   /* ---------- 图层模型 ---------- */
   function createLayer(name,fill,opts){
     const canvas=makeCanvas(W,H),ctx=canvas.getContext("2d");
-    if(fill&&fill!=="transparent"){ctx.fillStyle=fill;ctx.fillRect(0,0,W,H)}
+    const solid=!!fill&&fill!=="transparent";
+    if(solid){ctx.fillStyle=fill;ctx.fillRect(0,0,W,H)}
     return Object.assign({
       id:layerSeq++,name:name||("图层 "+layerSeq),canvas,ctx,mask:null,maskCtx:null,
       visible:true,opacity:100,blend:"source-over",fx:defaultFX(),
-      isFolder:false,folded:false,folderId:0,textData:null
+      isFolder:false,folded:false,folderId:0,textData:null,
+      _solid:solid,_solidBox:solid?{x:0,y:0,w:W,h:H}:null
     },opts||{});
   }
   function activeLayer(){return layers[activeIdx]}
@@ -739,6 +741,7 @@
       selMask:f?null:selection?cloneCanvas(maskOf(selection)):null,
       layers:layers.map(l=>({
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas:(l.isFolder||l.adjustment)?null:f?.layer===l&&!f.editingMask?f.baseCanvas:
@@ -781,6 +784,7 @@
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
       const restored={
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
@@ -807,6 +811,7 @@
       selMask:selection?cloneCanvas(maskOf(selection)):null,
       layers:layers.map(l=>({
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas:(l.isFolder||l.adjustment)?null:cloneCanvas(l.canvas),
@@ -826,6 +831,7 @@
     layers=snap.layers.map(l=>{
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
       const restored={id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null};
@@ -994,7 +1000,12 @@
   }
   bindScrollbar(scrollXEl,scrollXThumb,"x");
   bindScrollbar(scrollYEl,scrollYThumb,"y");
+  let sizePreviewKey="";
   function sizePreview(){
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const key=W+"x"+H+"@"+zoom+"|"+dpr;
+    if(key===sizePreviewKey)return;
+    sizePreviewKey=key;
     checker.style.width=W*zoom+"px";checker.style.height=H*zoom+"px";
     display.style.imageRendering=zoom>=1?"pixelated":"auto";
     overlay.style.imageRendering=zoom>=1?"pixelated":"auto";
@@ -1002,17 +1013,22 @@
   }
   // 视口专用显示层：按真实屏幕像素（缩放 × devicePixelRatio）重采样，避免 CSS 直接拉伸低分辨率画布导致发虚。
   // 缩小（<100%）使用高质量平滑下采样；放大（>=100%）关闭平滑，保持 PS 式清晰像素块。
-  function paintView(){
+  let viewPaintKey="";
+  function paintView(force=false){
     if(!viewCtx||!viewCanvas)return;
-    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);return}
+    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);viewPaintKey="";return}
     const dpr=Math.min(2,window.devicePixelRatio||1);
     const outW=Math.max(1,Math.round(W*zoom*dpr)),outH=Math.max(1,Math.round(H*zoom*dpr));
+    // 平移只改 stage 的 translate，不改变视口位图内容；复用缩放后的位图，避免每帧对整张大图重新采样
+    const key=W+"x"+H+"@"+zoom+"|"+dpr+"|"+outW+"x"+outH;
+    if(!force&&key===viewPaintKey&&viewCanvas.width===outW&&viewCanvas.height===outH)return;
     if(viewCanvas.width!==outW||viewCanvas.height!==outH){viewCanvas.width=outW;viewCanvas.height=outH}
     viewCtx.setTransform(1,0,0,1,0,0);
     viewCtx.clearRect(0,0,outW,outH);
     if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
     else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
     viewCtx.drawImage(display,0,0,W,H,0,0,outW,outH);
+    viewPaintKey=key;
   }
   function applyView(){
     const b=viewBounds();
@@ -1021,8 +1037,7 @@
     sizePreview();
     paintView();
     stageWrap.style.transform=`translate3d(${Math.round(panX)}px,${Math.round(panY)}px,0)`;
-    zoomRead.textContent=Math.round(zoom*100)+"%";
-    updateDocTab();
+    if(shownZoom!==zoom){shownZoom=zoom;zoomRead.textContent=Math.round(zoom*100)+"%";updateDocTab()}
     drawRulers();
     syncScrollbars();
     updateSelFloat();
@@ -1041,7 +1056,7 @@
     viewManual=false;
     applyView();
   }
-  let viewManual=false;
+  let viewManual=false,shownZoom=-1;
   function setZoom(next,cx,cy){
     const vr=canvasArea.getBoundingClientRect();
     const mx=cx!==undefined?cx-vr.left:vr.width/2,my=cy!==undefined?cy-vr.top:vr.height/2;
@@ -1285,6 +1300,7 @@
   }
   function render(){
     if(!docs.length)return;
+    invalidateLayerBounds();
     dctx.clearRect(0,0,W,H);
     const hiddenFolders=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
     let base=null;
@@ -1303,7 +1319,7 @@
     if(action?.type!=="move-sel-pixels")updateActiveThumb();
     if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
     drawOverlay();
-    paintView();
+    paintView(true);
   }
 
   /* ---------- 选区路径与覆盖层（蚂蚁线 / 自由变换框 / 裁剪框） ---------- */
@@ -1412,8 +1428,10 @@
     else drawOverlay();
   }
   function withSelection(ctx,fn){
-    const locked=activeLayer()?.alphaLock&&ctx===activeLayer().ctx;
+    const al=activeLayer();
+    const locked=al?.alphaLock&&ctx===al.ctx;
     if(!selection&&!locked){ctx.save();fn(ctx);ctx.restore();return}
+    if(selection&&(ctx===al?.ctx||ctx===al?.maskCtx))dropLayerSolid(al);
     const next=cloneCanvas(ctx.canvas),nc=next.getContext("2d");
     fn(nc);
     if(selection){
@@ -1921,6 +1939,24 @@
       const l=layers[i];
       if(l.isFolder||!l.visible||l.opacity<=0)continue;
       if(l.folderId&&hiddenFolders.has(l.folderId))continue;
+      // 文字 / 形状 / 实心矩形图层直接按几何边界或包围盒命中，避免在超大画布上读取整张像素
+      if(l.textData){
+        const local=new DOMMatrix(l.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
+        if(inBox(local,l.textData))return l;
+        continue;
+      }
+      if(l.shapeData&&!l._shapeClipped){
+        const b=shapeBounds(l.shapeData);
+        if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return l;
+        continue;
+      }
+      if(l._solid&&!l.mask){
+        const b=solidLayerBounds(l);
+        if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return l;
+        continue;
+      }
+      const cb=layerContentBounds(l);
+      if(cb&&(ix<cb.x-r||ix>=cb.x+cb.w+r||iy<cb.y-r||iy>=cb.y+cb.h+r))continue;
       const d=l.ctx.getImageData(x0,y0,bw,bh).data;
       let hit=false;
       for(let k=3;k<d.length;k+=4)if(d[k]>10){hit=true;break}
@@ -1934,15 +1970,34 @@
     }
     return null;
   }
+  // 32 位读取 + 四边扫描：不透明/满幅图片从边缘第一行就能命中，避免整幅逐像素 4 倍索引运算
   function findContentBounds(canvas,strict){
     const cw=canvas.width,ch=canvas.height;
-    const d=canvas.getContext("2d").getImageData(0,0,cw,ch).data;
-    let minX=cw,minY=ch,maxX=-1,maxY=-1;
-    for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(d[(y*cw+x)*4+3]>6){
-      if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+    if(!cw||!ch)return strict?null:{x:0,y:0,w:0,h:0};
+    let img;
+    try{img=canvas.getContext("2d").getImageData(0,0,cw,ch)}catch{return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)}}
+    const u=new Uint32Array(img.data.buffer,img.data.byteOffset,cw*ch);
+    const hit=v=>(v>>>24)>6;
+    let top=0;
+    outerTop:for(;top<ch;top++){
+      const off=top*cw;
+      for(let x=0;x<cw;x++)if(hit(u[off+x]))break outerTop;
     }
-    if(maxX<minX)return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)};
-    return {x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
+    if(top>=ch)return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)};
+    let bot=ch-1;
+    outerBot:for(;bot>top;bot--){
+      const off=bot*cw;
+      for(let x=0;x<cw;x++)if(hit(u[off+x]))break outerBot;
+    }
+    let left=0;
+    outerLeft:for(;left<cw;left++){
+      for(let y=top;y<=bot;y++)if(hit(u[y*cw+left]))break outerLeft;
+    }
+    let right=cw-1;
+    outerRight:for(;right>left;right--){
+      for(let y=top;y<=bot;y++)if(hit(u[y*cw+right]))break outerRight;
+    }
+    return {x:left,y:top,w:right-left+1,h:bot-top+1};
   }
   // 以画布对象为键缓存有效像素包围盒（移动/变换会生成新画布对象，缓存自动失效）
   const alphaBoundsCache=new WeakMap();
@@ -1952,13 +2007,56 @@
     if(b===undefined){try{b=findContentBounds(canvas,true)}catch{b=null}alphaBoundsCache.set(canvas,b)}
     return b;
   }
+  let layerBoundsEpoch=1;
+  const layerBoundsMemo=new WeakMap();
+  function invalidateLayerBounds(){layerBoundsEpoch++}
+  function shapeBounds(sd){
+    if(!sd)return null;
+    if(clamp((sd.opacity??100),0,100)<=0)return null;
+    const st=sd.type||"rect",sw=sd.strokeOn?Math.max(0,Number(sd.strokeWidth)||0):0;
+    let ax0,ay0,ax1,ay1;
+    if(st==="line"||st==="arrow"){
+      const a=sd.p0||{x:sd.x,y:sd.y},b=sd.p1||{x:sd.x+sd.w,y:sd.y+sd.h};
+      const pad=sw/2+(st==="arrow"?Math.max(12,sw*3.5):0)+1;
+      ax0=Math.min(a.x,b.x)-pad;ay0=Math.min(a.y,b.y)-pad;ax1=Math.max(a.x,b.x)+pad;ay1=Math.max(a.y,b.y)+pad;
+    }else{
+      const align=sd.strokeAlign||"center";
+      const pad=!sw?0:align==="inside"?(st==="rect"||st==="roundrect"||st==="ellipse"?0:sw/2):align==="outside"?sw:sw/2;
+      ax0=sd.x-pad;ay0=sd.y-pad;ax1=sd.x+sd.w+pad;ay1=sd.y+sd.h+pad;
+    }
+    let x0=ax0,y0=ay0,x1=ax1,y1=ay1;
+    if(sd.angle){
+      const cx=sd.x+sd.w/2,cy=sd.y+sd.h/2,rad=sd.angle*Math.PI/180,co=Math.cos(rad),si=Math.sin(rad);
+      const pts=[[ax0,ay0],[ax1,ay0],[ax1,ay1],[ax0,ay1]].map(([x,y])=>{const dx=x-cx,dy=y-cy;return [cx+dx*co-dy*si,cy+dx*si+dy*co]});
+      x0=Math.min(...pts.map(p=>p[0]));x1=Math.max(...pts.map(p=>p[0]));y0=Math.min(...pts.map(p=>p[1]));y1=Math.max(...pts.map(p=>p[1]));
+    }
+    const bx0=clamp(Math.floor(x0),0,W),by0=clamp(Math.floor(y0),0,H),bx1=clamp(Math.ceil(x1),0,W),by1=clamp(Math.ceil(y1),0,H);
+    return bx1>bx0&&by1>by0?{x:bx0,y:by0,w:bx1-bx0,h:by1-by0}:null;
+  }
+  // 完全不透明的实心图层（如 JPEG 照片、纯色填充）：内容就是一块矩形，移动后也能直接算出包围盒，无需回读像素
+  function solidLayerBounds(l){
+    if(!l?._solid||l.mask)return null;
+    const b=l._solidBox;
+    if(!b)return null;
+    const x0=clamp(Math.floor(b.x),0,W),y0=clamp(Math.floor(b.y),0,H),x1=clamp(Math.ceil(b.x+b.w),0,W),y1=clamp(Math.ceil(b.y+b.h),0,H);
+    return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:null;
+  }
+  function dropLayerSolid(l){if(l){l._solid=false;l._solidBox=null}}
   function layerContentBounds(l){
+    if(!l||l.isFolder)return null;
     if(l.textData)return textBoxBounds(l.textData);
+    if(l.shapeData&&!l._shapeClipped)return shapeBounds(l.shapeData);
+    if(l._solid&&!l.mask)return solidLayerBounds(l);
+    const memo=layerBoundsMemo.get(l);
+    if(memo&&memo.epoch===layerBoundsEpoch)return memo.box;
+    let box=null;
     if(l.backing?.canvas){
       const b=findContentBounds(l.backing.canvas,true);
-      if(b)return {x:b.x+l.backing.x,y:b.y+l.backing.y,w:b.w,h:b.h};
+      if(b)box={x:b.x+l.backing.x,y:b.y+l.backing.y,w:b.w,h:b.h};
     }
-    return findContentBounds(l.canvas,true);
+    if(!box)box=findContentBounds(l.canvas,true);
+    layerBoundsMemo.set(l,{epoch:layerBoundsEpoch,box});
+    return box;
   }
   function textBoxBounds(td){
     if(!td)return null;
@@ -1972,6 +2070,8 @@
   // 透明孔洞（例如中间擦空 / 蒙版挖空的矩形、圆环）。孔洞边缘与中心同样作为对齐线。
   function layerSnapProfile(l){
     if(l.textData){const b=textBoxBounds(l.textData);return b?{bounds:b,holes:[]}:null}
+    if(l.shapeData&&!l._shapeClipped){const b=shapeBounds(l.shapeData);return b?{bounds:b,holes:[]}:null}
+    if(l._solid&&!l.mask){const b=solidLayerBounds(l);return b?{bounds:b,holes:[]}:null}
     const raw=layerContentBounds(l);
     if(!raw)return null;
     const src=l.backing?.canvas?{canvas:l.backing.canvas,mask:l.backing.mask,x:l.backing.x,y:l.backing.y}
@@ -2053,6 +2153,7 @@
       c.clearRect(-b.x,-b.y,W,H);c.drawImage(visible,-b.x,-b.y);return out;
     }
     return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
+      solidBox:l._solid&&l._solidBox?{...l._solidBox}:null,
       sd:l.shapeData?{...l.shapeData,radii:l.shapeData.radii?[...l.shapeData.radii]:undefined,p0:l.shapeData.p0?{...l.shapeData.p0}:undefined,p1:l.shapeData.p1?{...l.shapeData.p1}:undefined}:null,
       smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
@@ -2105,9 +2206,15 @@
       else ctx.drawImage(image,sx,sy);
       ctx.restore();return c;
     }
-    if(item._cb===undefined){try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
+    if(item._cb===undefined){
+      if(!b&&!l._shapeClipped&&(l.textData||l.shapeData||l._solid)){
+        const lb=layerContentBounds(l);
+        item._cb=lb?{x:lb.x,y:lb.y,w:lb.w,h:lb.h}:null;
+      }else{try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
+    }
     if(item._mb===undefined){try{item._mb=ms?findContentBounds(ms,true):null}catch{item._mb=null}}
     l.canvas=draw(src,0,0,W,H,item._cb,l.canvas);l.ctx=l.canvas.getContext("2d");l.mask=draw(ms,0,0,W,H,item._mb,l.mask);l.maskCtx=l.mask?.getContext("2d");
+    alphaBoundsCache.delete(l.canvas);
     let needBack=false;
     if(keep&&(w>W||h>H)){
       if(b)needBack=true;
@@ -2120,6 +2227,12 @@
       }
     }
     l.backing=needBack?{x,y,canvas:draw(src,x,y,w,h),mask:draw(ms,x,y,w,h)}:null;
+    // 不透明实心图层（照片/纯色）做平移或轴对齐缩放后，内容矩形可直接精确变换，无需扫描像素
+    if(item.solidBox&&Math.abs(m.b)<1e-6&&Math.abs(m.c)<1e-6){
+      const sb=item.solidBox,pts=[[sb.x,sb.y],[sb.x+sb.w,sb.y],[sb.x+sb.w,sb.y+sb.h],[sb.x,sb.y+sb.h]].map(([px,py])=>m.transformPoint({x:px,y:py}));
+      const nx0=Math.min(...pts.map(p=>p.x)),ny0=Math.min(...pts.map(p=>p.y)),nx1=Math.max(...pts.map(p=>p.x)),ny1=Math.max(...pts.map(p=>p.y));
+      l._solid=true;l._solidBox={x:nx0,y:ny0,w:Math.max(0,nx1-nx0),h:Math.max(0,ny1-ny0)};
+    }else if(l._solid)dropLayerSolid(l);
     if(td){
       const a=m.multiply(new DOMMatrix(td.matrix)).translate(td.x,td.y);
       const nextTd={...td,runs:td.runs?td.runs.map(r=>({...r})):undefined,x:0,y:0,matrix:[a.a,a.b,a.c,a.d,a.e,a.f]};
@@ -4976,8 +5089,14 @@
   /* 画笔/橡皮擦的“单笔不透明度封顶”笔画引擎（Photoshop 语义）：
      同一笔内先按流量累积覆盖率，再整笔按不透明度一次性合成；同一笔来回涂不会超过设定不透明度，流量只负责笔内累积。 */
   function brushCoverageStamp(act,x,y,size,mul){
-    for(const [sx,sy] of symmetryPoints(x,y))
+    const pad=Math.ceil(size*0.5)+3;
+    for(const [sx,sy] of symmetryPoints(x,y)){
       stampBrush(act.covCtx,sx,sy,size,act.hd,100,act.erase?"#ffffff":act.col,false,act.shape,act.flow,"source-over",mul);
+      if(act.dirty){
+        if(sx-pad<act.dirty.x0)act.dirty.x0=sx-pad;if(sx+pad>act.dirty.x1)act.dirty.x1=sx+pad;
+        if(sy-pad<act.dirty.y0)act.dirty.y0=sy-pad;if(sy+pad>act.dirty.y1)act.dirty.y1=sy+pad;
+      }else act.dirty={x0:sx-pad,y0:sy-pad,x1:sx+pad,y1:sy+pad};
+    }
   }
   function brushCoverageLine(act,x0,y0,x1,y1,size,mul){
     const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(0.75,size*clamp((act.spacing??18)/100,0.02,2)),n=Math.max(1,Math.ceil(dist/step));
@@ -4985,6 +5104,28 @@
   }
   function applyBrushCoverage(act){
     if(!act||!act.drawCtx||!act.base||!act.cov)return;
+    const al=activeLayer();
+    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
+    const locked=!!al?.alphaLock&&act.drawCtx===al.ctx;
+    const dirty=act.dirty;act.dirty=null;
+    if(!selection&&!locked&&dirty){
+      // 只重绘本帧新增笔触覆盖的小块区域，大画布画笔不再每帧整幅复制底图和覆盖率画布
+      const x0=clamp(Math.floor(dirty.x0),0,W),y0=clamp(Math.floor(dirty.y0),0,H),x1=clamp(Math.ceil(dirty.x1),0,W),y1=clamp(Math.ceil(dirty.y1),0,H);
+      if(x1>x0&&y1>y0){
+        const c=act.drawCtx,sw=x1-x0,sh=y1-y0,alpha=clamp((act.op??100)/100,0,1);
+        c.save();
+        c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
+        c.clearRect(x0,y0,sw,sh);
+        c.drawImage(act.base,x0,y0,sw,sh,x0,y0,sw,sh);
+        if(alpha>0){
+          if(act.erase){c.globalCompositeOperation="destination-out";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
+          else{c.globalCompositeOperation=act.mode||"source-over";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
+        }
+        c.restore();
+      }
+      alphaBoundsCache.delete(act.drawCtx.canvas);
+      return;
+    }
     withSelection(act.drawCtx,c=>{
       c.save();
       c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
@@ -4997,6 +5138,7 @@
       }
       c.restore();
     });
+    alphaBoundsCache.delete(act.drawCtx.canvas);
   }
   /* ---------- 颜色替换 / 混合器画笔 ---------- */
   function rgbToHsl(r,g,b){
@@ -5122,6 +5264,8 @@
   // 把覆盖率 Layer 一次性合成到目标图层/蒙版（保留选区与透明锁；支持混合模式、不透明度、蒙版擦除）
   function applyPencilCoverage(act){
     if(!act||!act.drawCtx||!act.base||!act.cov)return;
+    const al=activeLayer();
+    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
     withSelection(act.drawCtx,c=>{
       c.save();
       c.globalCompositeOperation="source-over";c.globalAlpha=1;
@@ -5135,6 +5279,7 @@
       }
       c.restore();
     });
+    alphaBoundsCache.delete(act.drawCtx.canvas);
   }
   function stampClone(ctx,dx,dy,sx,sy,size){
     const r=size/2;
@@ -6709,6 +6854,7 @@
   }
   function renderShapeLayer(l,useSelection=false){
     if(!l?.shapeData)return;
+    l._shapeClipped=!!useSelection;
     const paint=c=>{c.save();drawShapeData(c,l.shapeData);c.restore()};
     if(useSelection)withSelection(l.ctx,paint);
     else{l.ctx.clearRect(0,0,W,H);paint(l.ctx)}
@@ -7681,7 +7827,7 @@
           tc.globalCompositeOperation="destination-in";tc.drawImage(m,-sb.x,-sb.y);
           if(hasOpaquePixels(tightFloat)){
             const base=cloneCanvas(targetCanvas);
-            if(!e.altKey){const bc=base.getContext("2d");bc.globalCompositeOperation="destination-out";bc.drawImage(m,0,0)}
+            if(!e.altKey){dropLayerSolid(layer);const bc=base.getContext("2d");bc.globalCompositeOperation="destination-out";bc.drawImage(m,0,0)}
             const origPath=selection.path||maskSelection(m).path;
             const fb=findContentBounds(tightFloat,true);
             selFloatBuf={
@@ -7763,6 +7909,13 @@
   });
 
   canvasArea.addEventListener("pointermove",e=>{
+    // 手形/空格平移：跳过笔刷光标、坐标换算与状态栏文本更新，避免每帧触发多次布局读取
+    if(action?.type==="pan"&&pointers.size<2){
+      if(!pointers.has(e.pointerId))return;
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      brushCursor.style.display="none";
+      panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);viewManual=true;applyView();return;
+    }
     updateBrushCursor(e);
     const pt=clientToCanvas(e.clientX,e.clientY);
     updateHud(pt.x,pt.y);
@@ -8346,6 +8499,7 @@
     if(!hasOpaquePixels(patch)){toast("当前图层选区为空");return}
     const nl=createLayer(l.name+" 剪切","transparent");
     nl.ctx.drawImage(patch,0,0);
+    dropLayerSolid(l);
     l.ctx.save();l.ctx.globalCompositeOperation="destination-out";l.ctx.drawImage(m,0,0);l.ctx.restore();
     if(l.backing?.canvas){
       const bc=l.backing.canvas.getContext("2d");
@@ -8375,6 +8529,7 @@
     const out=m?extractMasked(l.canvas,m):cloneCanvas(l.canvas);
     if(!hasOpaquePixels(out)){toast("当前图层选区为空");return}
     appClip={canvas:out,w:W,h:H};
+    dropLayerSolid(l);
     if(m){l.ctx.save();l.ctx.globalCompositeOperation="destination-out";l.ctx.drawImage(m,0,0);l.ctx.restore()}
     else l.ctx.clearRect(0,0,W,H);
     changed("剪切选区");toast("已剪切到剪贴板");
@@ -8914,17 +9069,21 @@
     img.onload=()=>{
       URL.revokeObjectURL(url);
       const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
+      const isJpeg=file.type==="image/jpeg"||/\.jpe?g$/i.test(file.name||"");
       if(asNewDoc||!docs.length){
         const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
         W=nw;H=nh;
         const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
+        if(isJpeg){l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh}}
         recordRecentFile(file.name||"图片.png");
         openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l]});
         setTool("move");
       }else{
         const l=createLayer(nm,"transparent");
         const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
-        l.ctx.drawImage(img,Math.round((W-dw)/2),Math.round((H-dh)/2),dw,dh);
+        const dx=Math.round((W-dw)/2),dy=Math.round((H-dh)/2);
+        l.ctx.drawImage(img,dx,dy,dw,dh);
+        if(isJpeg){l._solid=true;l._solidBox={x:dx,y:dy,w:dw,h:dh}}
         insertLayer(l);
         render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
       }
@@ -11226,7 +11385,7 @@
         }else if(k==="fit"){transformLayer("fit")}
         else if(k==="clear"){
           if(l.isFolder||l.textData){toast("文字图层和文件夹不能直接清空像素");return}
-          l.ctx.clearRect(0,0,W,H);l.backing=null;changed("清空当前层");
+          l.ctx.clearRect(0,0,W,H);l.backing=null;dropLayerSolid(l);changed("清空当前层");
         }else if(k==="dup"){copyLayers();changed("复制图层")}
       });
       // 形状属性面板交互

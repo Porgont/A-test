@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.4",
+    "date": "2026-12-25",
+    "title": "V4.6.4：大图交互性能优化",
+    "notes": [
+      "大幅优化超大图片（如 5586×3144）的图层选择、移动、画笔与形状拾取：对不透明照片/纯色图层、形状与文字图层直接使用几何包围盒，不再在点击或拖动时整幅回读像素，消除首次拖动与切换图层时的卡顿。",
+      "画笔/橡皮擦每帧只重绘新增笔触覆盖的小块区域；手形/空格平移只移动画布视图，不再反复重采样整张视口位图或反复刷新布局。",
+      "移动/变换、橡皮擦、清空图层与撤销恢复都会同步维护快速包围盒状态，保证属性面板数值与吸附边界准确。"
+    ],
+    "en": [
+      "V4.6.4: Large-Document Interaction Performance",
+      "Greatly improved layer selection, moving, painting and shape picking on very large images (e.g. 5586×3144): opaque photo/solid-fill, shape and text layers now use geometric bounds instead of reading back the whole canvas on click or drag, removing the hitch on first drag and layer selection.",
+      "Brush and eraser now repaint only the small region touched by new strokes each frame; Hand tool / Space panning only moves the canvas view instead of resampling the entire view bitmap and forcing layout updates every frame.",
+      "Move/transform, eraser, clearing layers and undo/redo all keep the fast-bounds state in sync so Properties values and snapping edges stay accurate."
+    ]
+  },
+  {
     "version": "4.6.3",
     "date": "2026-12-25",
     "title": "V4.6.3：PS 控件文字裁切修复",

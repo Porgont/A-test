@@ -3929,10 +3929,10 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   <div class="site-footer"><footer class="foot box-foot">
     <span class="ver"><!-- SITE_NEWS_BUTTON -->
 <button type="button" class="ca-news-open" aria-haspopup="dialog" aria-controls="ca-updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 8h4l10-4v16L8 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm4 0v8m-3 0 1.5 5H10l-1.5-4.8M21 9.5a5 5 0 0 1 0 5"/></svg>更新公告</button>
-<!-- /SITE_NEWS_BUTTON -->V4.6.3　更新于 2026-12-25 04:37</span>
+<!-- /SITE_NEWS_BUTTON -->V4.6.4　更新于 2026-12-25 05:04</span>
   </footer><div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>
 <!-- SITE_NEWS -->
-<dialog id="ca-updates" aria-labelledby="cte"><div class="chd"><div class="chg"><h2 id="cte">更新公告</h2><span role="status" aria-live="polite" id="cct">共 12 条</span><button type="button" class="cce" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="cfd"><label><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="cqy" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label><div class="cfs" role="group" aria-label="按版本筛选"><button type="button" data-s="all" aria-pressed="true">全部</button><button type="button" data-s="4" aria-pressed="false">V4.x</button><button type="button" data-s="3" aria-pressed="false">V3.x</button></div></div></div><div class="csl" tabindex="0" role="region" aria-label="历次更新"><ol><li data-release-id="4.6.3" aria-current="true"><b>V4.6.3</b><span>当前版本</span><time>2026-12-25</time><h3 data-en="V4.6.3: Fix Clipped Text in PS Controls">V4.6.3：PS 控件文字裁切修复</h3><p data-en="Fixed the layer Blend Mode dropdown appearing blank and the clipped layer-search placeholder after the previous compact-layout update: the shared oversized form styles from the toolbox are now excluded from the PS editor, so PS controls use their own compact styling.">修复上一版紧凑化后图层面板「混合模式」下拉框文字被裁掉显得空白、图层搜索框占位文字偏上的问题：把工具箱通用大尺寸表单样式从 PS 编辑器内部排除，改由 PS 自己的紧凑控件样式接管。<p data-en="Restored the intended compact padding and widths for inputs and dropdowns across PS; the Properties panel, text options bar, New Document dialog and mobile panels were rechecked.">恢复 PS 内输入框与下拉框原本的紧凑内边距和宽度，属性面板、文字选项栏、新建文档弹窗及移动端面板均已重新核对。<li data-release-id="4.6.2"><b>V4.6.2</b><time>2026-12-25</time><h3 data-en="V4.6.2: Compact Property Panel and Text Options Bar Controls">V4.6.2：属性面板与文字选项栏控件尺寸修复</h3><p data-en="Fixed the Transform fields (W / X / H / Y) in the web PS Properties panel being stretched into oversized full-width rows: they are now a compact 2×2 equal-width grid with 24px-tall inputs and no excess padding.">修复网页版 PS 属性面板「变换」区域宽 W / X / 高 H / Y 输入框被撑成整行超宽的问题：恢复为紧凑的 2×2 等宽网格，四个输入框统一为 24 像素高并去除多余内边距。<p data-en="Fixed dropdowns and inputs in the text options bar and elsewhere being forced to 44px height by the shared form styles; controls in the PS editor are compact again and align with adjacent buttons.">修复文字选项栏等处的下拉框与输入框被通用表单样式撑到 44 像素高的问题，PS 编辑器内的控件恢复紧凑尺寸，与旁边按钮对齐。<li data-release-id="4.6.1"><b>V4.6.1</b><time>2026-12-25</time><h3 data-en="V4.6.1: PSD Export Compatibility Fixes and Glass-to-Normal Workflow">V4.6.1：PSD 导出兼容修复与毛玻璃转为普通样式</h3><p data-en="Fixed layered PSDs that Photoshop rejected as incompatible: layer info alignment, layer flags, Unicode layer names and layer effect descriptors now follow the Photoshop format, and clipped masks and blurred copies are written with the correct structure.">修复导出的分层 PSD 在 Photoshop 中提示「与这个版本的 Photoshop 不兼容」而打不开的问题：按 Photoshop 规范修正图层段对齐、图层标记、Unicode 图层名与图层效果描述符，补齐剪贴蒙版与模糊副本的导出结构。<p data-en="Improved the glass preset workflow: a new Convert to normal layers button freezes live backdrop blur into base image + rectangle + clipped Gaussian-blurred copy; clipped layers show a chain icon; a first-time notice explains how presets relate to normal layers; PSD export and Save As automatically convert glass layers so Photoshop shows the same result.">毛玻璃预设工作流完善：新增「转为普通样式」按钮，把实时毛玻璃固化为「底图 + 矩形 + 剪贴的高斯模糊副本」；剪贴蒙版图层显示链条标记；首次使用毛玻璃预设会弹出说明，讲清预设与普通样式的关系；导出或存储为 PSD 时会自动转为普通样式，保证 Photoshop 中打开效果一致。<p data-en="Large-canvas experience and interaction fixes: moving clipped blur layers is faster, history snapshots only copy changed layers so undo steps are no longer dropped after converting or moving; free-transform aspect lock, crop ratio and width×height×resolution fields starting blank, shape size fields refreshing on layer switch, vertical text rotation defaults and crop undo were also fixed.">大画布体验与交互修复：移动剪贴模糊图层更快，历史快照只复制变化的图层，转换与移动后不再丢撤销步骤；同时修复自由变换等比例链锁、裁剪比例与宽×高×分辨率输入框默认留空、切换形状时尺寸栏刷新、直排文字默认旋转和裁剪撤销等问题。<li data-release-id="4.6"><b>V4.6</b><time>2026-12-24</time><h3 data-en="V4.6: English Interface for Web PS and Basic Smart Objects">V4.6：网页版 PS 英文界面与基础智能对象</h3><p data-en="The web version of PS now ships an English interface: an EN/中 switch in the top bar translates menus, tooltips, panels, dialogs, the font list and hint messages. The choice is remembered and persists after refresh, while text the user types and layer names keep their original language.">网页版 PS 英文版上线：顶栏新增 EN/中 切换，菜单、工具提示、面板、对话框、字体列表与提示消息同步翻译；语言选择会被记住，刷新后保持，而用户输入的文字与图层名称始终保留原文。<p data-en="Basic Smart Objects arrive in web PS: a layer can be converted to a Smart Object for non-destructive move, scale and rotate; double-click to edit its source content, Alt-drag to create linked duplicates, and rasterize at any time. Smart Objects are preserved when saving and opening project JSON. External linked Smart Objects and full Smart Filters are not supported yet.">网页版 PS 基础智能对象：图层可转换为智能对象，移动、缩放与旋转均为无损变换；双击即可编辑源内容，按住 Alt 拖动可创建链接副本，编辑源内容后所有链接实例同步更新，并可随时栅格化。工程 JSON 的保存与打开会保留智能对象；暂不支持外部链接智能对象与完整智能滤镜。<p data-en="Live-tool release notes are split: the web live tool is frozen at V4.3, while the desktop edition gets its own version line and is downloaded directly from the Releases page of the GitHub repository Porgont/PuguaLive. The Toolbox keeps its entry point to the web live edition.">直播工具公告拆分：网页版直播工具冻结在 V4.3，本地版拆为独立版本线并改为从 GitHub 仓库 Porgont/PuguaLive 的 Releases 直接下载；工具箱继续保留网页版直播入口。<li data-release-id="4.5.2"><b>V4.5.2</b><time>2026-12-24</time><h3 data-en="V4.5.2: Confirmation Dialogs for Font Downloads and External Links">V4.5.2：字体下载与外链确认弹窗</h3><p data-en="Selecting a built-in font that is not downloaded yet now shows a “Confirm font download” dialog with the font name, weight, file size and caching notes; the download starts only after confirmation with the progress card, while Cancel aborts without downloading or changing the current font. Confirming a font family once per page session skips the prompt for its other weights.">首次选用未下载的内置字体前会弹出「确认下载字体」窗口，展示字体名、字重、文件大小与缓存说明，确认后才开始下载并显示进度；取消不会发起下载，也不会改变当前字体。同一字体家族在当前页面确认一次后，切换其他字重不再重复询问。<p data-en="Clicking external font download entries (Alibaba, Chuangkit, Founder, PangMenZhengDao, etc.) now shows a “Confirm opening external link” dialog with the font name and full URL; the page opens in a new tab only after confirmation.">点击阿里巴巴、创客贴、方正、庞门正道等外部字体下载入口前会弹出「确认打开外部链接」窗口，展示字体名和完整网址，确认后才在新标签页打开；取消不会跳转。<li data-release-id="4.5.1"><b>V4.5.1</b><time>2026-12-24</time><h3 data-en="V4.5.1: More Prominent Font Download Progress">V4.5.1：字体下载进度提示更醒目</h3><p data-en="On-demand font downloads now show a prominent card centered at the top with the font name, percentage and a large progress bar, plus a clear “the font will be applied automatically when the download finishes” note; completion shows “downloaded and applied” and failures show a retry hint, so switching fonts no longer looks like nothing happened.">字体按需下载的进度提示改为顶部居中的醒目卡片：显示字体名称、百分比和大号进度条，并明确提示「下载完成后会自动应用字体」；完成时显示「已下载并应用」，失败时给出重试提示，切换字体时不再误以为没有生效。<li data-release-id="4.5"><b>V4.5</b><time>2026-12-24</time><h3 data-en="V4.5: Web Photoshop On-Demand Free Commercial Fonts and Expanded Font Library">V4.5：网页版 PS 免费商用字体按需下载与字体库扩充</h3><p data-en="Web Photoshop font system upgrade: added Source Han Sans, Source Han Serif, Smiley Sans and Inter, with variable and official weight support; all built-in fonts (HarmonyOS Sans, LogoSC Unbounded Sans and the new fonts) now download on demand when first selected and are cached in the browser for offline use, with a progress bar in the bottom-right corner and no duplicate downloads when switching weights.">网页版 PS 字体系统升级：新增思源黑体、思源宋体、得意黑、Inter 四款免费商用字体，支持可变字重与官方字重；所有内置字体（HarmonyOS Sans、标小智无界黑及新增字体）改为首次选用才按需下载并缓存到浏览器，之后离线可用，下载时右下角显示进度条，切换字重不再重复下载。<p data-en="The font list now shows a “Free Commercial” tag and offers download links for Alibaba PuHuiTi, Chuangkit JingangTi, Founder Hei/ShuSong/FangSong/Kai and PangMenZhengDao Title: fonts whose licenses restrict redistribution are not bundled and can be imported after downloading; license notices and font descriptions are updated accordingly.">字体列表新增「免费商用」标签，并为阿里巴巴普惠体、创客贴金刚体、方正黑体/书宋/仿宋/楷体、庞门正道标题体提供下载入口：限制再分发的字体不随软件打包，点击下载并导入后即可使用；许可声明与字体说明同步补充。<p data-en="Performance and size optimization: the Photoshop single page shrank from about 69.5 MB to about 3 MB and no longer loads all font files on page entry; fixed duplicate downloads when switching weights of single-weight fonts and reused cached weights.">性能与体积优化：Photoshop 单页体积从约 69.5 MB 降至约 3 MB，进入页面不再加载全部字体文件；修复单字重字体切换字重时重复下载的问题，并复用已缓存字重。<li data-release-id="4.4"><b>V4.4</b><time>2026-12-24</time><h3 data-en="V4.4: Web Photoshop Workspace Rework, PSD Layer Effects Read/Write and Shape Properties">V4.4：网页版 PS 工作区重构、PSD 图层样式读写与形状属性</h3><p data-en="Web Photoshop workspace and interaction upgrade: the right sidebar is grouped into Color/Swatches/Gradients/Patterns, Properties/Adjustments/Library and Layers/Channels/Paths; tool groups open flyout menus on hover, right-click or long-press, with Shapes and Brush split into dedicated tools; added Preferences (Interface/Tools/Export), Window menu panel toggles with F6/F7/F8 shortcuts, and scrollable drawers for mobile portrait and landscape.">网页版 PS 工作区与交互升级：右侧按颜色/色板/渐变/图案、属性/调整/库、图层/通道/路径分块排布，工具组支持悬停、右键或手机长按弹出飞出菜单，形状与画笔大类拆分到独立工具；新增首选项（界面/工具/导出）、窗口菜单面板显隐与 F6/F7/F8 等快捷键，手机横竖屏面板改为抽屉式滚动。<p data-en="Expanded PSD support: import now keeps layer groups, warns about missing fonts with local font replacement, and reads Drop Shadow, Inner Shadow, Outer Glow, Inner Glow, Color Overlay, Gradient Overlay and Stroke; PSD export writes layer effects back, the Export As preview is centered and fully visible, and layer order after opening a PSD is fixed.">PSD 读写能力补齐：导入支持图层分组、缺失字体提示与本地字体替换，并读取投影、内阴影、外发光、内发光、颜色叠加、渐变叠加、描边等图层效果；导出 PSD 会写回图层样式，导出为弹窗预览改为完整居中显示；修复打开 PSD 后图层顺序颠倒的问题。<p data-en="Shape and layer workflow upgrades: Rectangle and other shape tools create editable shape layers with W/H/X/Y, fill and stroke color/width/alignment, four corner radii and rotation in the Properties panel, plus a Pathfinder for multiple selected shapes; layers can be duplicated with Alt-drag and fx styles copied with Alt-drag between layers; thumbnail caching and rendering performance improved.">形状与图层操作增强：矩形等形状工具生成形状图层，可在属性面板调整宽高/位置、填充与描边颜色/宽度/对齐、四角圆角与角度，并支持多选形状的路径查找器；图层面板支持按住 Alt 拖动复制图层、按住 Alt 拖动 fx 复制整套图层样式；同时优化图层缩略图缓存与渲染性能。<li data-release-id="4.3"><b>V4.3</b><time>2026-12-24</time><h3 data-en="V4.3: Web Photoshop Symmetry Drawing, Pixel Grid and Layer Search">V4.3：网页版 PS 对称绘制、像素网格与图层搜索</h3><p data-en="Web Photoshop pixel-art and layer workflow upgrades: added Left-Right / Top-Bottom / Four-way mirror symmetry drawing with on-canvas axes for Brush, Pencil and both Eraser modes; added a pixel grid toggle that shows 1px fine grid and 8px emphasis lines at 400% zoom and above without affecting exports; added live layer search that auto-reveals matching layers inside folders and restores the list when cleared.">网页版 PS 像素画与图层效率升级：画笔、铅笔与橡皮擦（含画笔/铅笔模式）新增「左右 / 上下 / 四向」镜像对称绘制并显示对称轴；新增像素网格开关（放大到 400% 以上显示 1px 细网格与 8px 强调线，不参与导出）；图层面板新增即时搜索过滤，文件夹内匹配图层会自动展开显示，清空搜索恢复原列表。<li data-release-id="4.2"><b>V4.2</b><time>2026-12-24</time><h3 data-en="V4.2: Mobile-ready Web Photoshop, Pencil/Eraser Upgrades">V4.2：网页版 PS 手机全屏适配、铅笔/橡皮擦升级</h3><p data-en="Web Photoshop tools and UI: added a Pencil tool and Brush/Pencil modes for the Eraser, with soft-edge blending for the Brush and crisp pixel drawing for the Pencil so 1px stays 1px; updated shortcuts, default black text, white transparent-grid in dark mode, expanded color dock by default, and the new title.">网页版 PS 工具与界面升级：新增铅笔工具与橡皮擦「画笔 / 铅笔」双模式，区分普通笔的柔边混合与铅笔的硬边像素绘制，1px 不再画成多个像素；快捷键、文字默认黑色、暗色模式白色透明网格、默认展开颜色面板与「Conium Acid 的网页版 PS」标题同步更新。<p data-en="Web Photoshop mobile support: portrait now exposes the Layers panel with a simplified Canvas / Layers bar; landscape, 20:9 / 21:9 and ultra-wide screens adapt to the visible viewport, keeping top quick actions and options visible, the Color/Swatches dock expandable in the right drawer, and modal actions such as Cancel/Create always on screen; mobile text editing keeps the keyboard stable and supports native text selection.">网页版 PS 手机适配：竖屏可直接打开图层面板并精简为「画布 / 图层」；横屏、20:9 / 21:9 及更扁的超长屏按实际可视区域自适应，顶栏快捷按钮与选项栏完整显示，颜色面板/色板可在右侧抽屉展开，新建文档等弹窗底部按钮始终可见；手机文字编辑键盘稳定不闪退并支持原生选字。<li data-release-id="3.1"><b>V3.1</b><time>2026-12-16</time><h3 data-en="Equations, sequences and plane geometry">解方程、数列与平面几何</h3><p data-en="Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.">解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。<p data-en="Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math.">更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。<li data-release-id="3.0"><b>V3.0</b><time>2026-12-14</time><h3 data-en="From Pugua Calculator to Conium Acid's Toolbox">从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p data-en="Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.">新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。<p data-en="Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks.">数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。</ol><div class="cey" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div></div></dialog>
+<dialog id="ca-updates" aria-labelledby="cte"><div class="chd"><div class="chg"><h2 id="cte">更新公告</h2><span role="status" aria-live="polite" id="cct">共 13 条</span><button type="button" class="cce" aria-label="关闭更新公告"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="cfd"><label><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="cqy" type="search" aria-label="搜索版本或功能" placeholder="搜索版本或功能" autocomplete="off" spellcheck="false"></label><div class="cfs" role="group" aria-label="按版本筛选"><button type="button" data-s="all" aria-pressed="true">全部</button><button type="button" data-s="4" aria-pressed="false">V4.x</button><button type="button" data-s="3" aria-pressed="false">V3.x</button></div></div></div><div class="csl" tabindex="0" role="region" aria-label="历次更新"><ol><li data-release-id="4.6.4" aria-current="true"><b>V4.6.4</b><span>当前版本</span><time>2026-12-25</time><h3 data-en="V4.6.4: Large-Document Interaction Performance">V4.6.4：大图交互性能优化</h3><p data-en="Greatly improved layer selection, moving, painting and shape picking on very large images (e.g. 5586×3144): opaque photo/solid-fill, shape and text layers now use geometric bounds instead of reading back the whole canvas on click or drag, removing the hitch on first drag and layer selection.">大幅优化超大图片（如 5586×3144）的图层选择、移动、画笔与形状拾取：对不透明照片/纯色图层、形状与文字图层直接使用几何包围盒，不再在点击或拖动时整幅回读像素，消除首次拖动与切换图层时的卡顿。<p data-en="Brush and eraser now repaint only the small region touched by new strokes each frame; Hand tool / Space panning only moves the canvas view instead of resampling the entire view bitmap and forcing layout updates every frame.">画笔/橡皮擦每帧只重绘新增笔触覆盖的小块区域；手形/空格平移只移动画布视图，不再反复重采样整张视口位图或反复刷新布局。<p data-en="Move/transform, eraser, clearing layers and undo/redo all keep the fast-bounds state in sync so Properties values and snapping edges stay accurate.">移动/变换、橡皮擦、清空图层与撤销恢复都会同步维护快速包围盒状态，保证属性面板数值与吸附边界准确。<li data-release-id="4.6.3"><b>V4.6.3</b><time>2026-12-25</time><h3 data-en="V4.6.3: Fix Clipped Text in PS Controls">V4.6.3：PS 控件文字裁切修复</h3><p data-en="Fixed the layer Blend Mode dropdown appearing blank and the clipped layer-search placeholder after the previous compact-layout update: the shared oversized form styles from the toolbox are now excluded from the PS editor, so PS controls use their own compact styling.">修复上一版紧凑化后图层面板「混合模式」下拉框文字被裁掉显得空白、图层搜索框占位文字偏上的问题：把工具箱通用大尺寸表单样式从 PS 编辑器内部排除，改由 PS 自己的紧凑控件样式接管。<p data-en="Restored the intended compact padding and widths for inputs and dropdowns across PS; the Properties panel, text options bar, New Document dialog and mobile panels were rechecked.">恢复 PS 内输入框与下拉框原本的紧凑内边距和宽度，属性面板、文字选项栏、新建文档弹窗及移动端面板均已重新核对。<li data-release-id="4.6.2"><b>V4.6.2</b><time>2026-12-25</time><h3 data-en="V4.6.2: Compact Property Panel and Text Options Bar Controls">V4.6.2：属性面板与文字选项栏控件尺寸修复</h3><p data-en="Fixed the Transform fields (W / X / H / Y) in the web PS Properties panel being stretched into oversized full-width rows: they are now a compact 2×2 equal-width grid with 24px-tall inputs and no excess padding.">修复网页版 PS 属性面板「变换」区域宽 W / X / 高 H / Y 输入框被撑成整行超宽的问题：恢复为紧凑的 2×2 等宽网格，四个输入框统一为 24 像素高并去除多余内边距。<p data-en="Fixed dropdowns and inputs in the text options bar and elsewhere being forced to 44px height by the shared form styles; controls in the PS editor are compact again and align with adjacent buttons.">修复文字选项栏等处的下拉框与输入框被通用表单样式撑到 44 像素高的问题，PS 编辑器内的控件恢复紧凑尺寸，与旁边按钮对齐。<li data-release-id="4.6.1"><b>V4.6.1</b><time>2026-12-25</time><h3 data-en="V4.6.1: PSD Export Compatibility Fixes and Glass-to-Normal Workflow">V4.6.1：PSD 导出兼容修复与毛玻璃转为普通样式</h3><p data-en="Fixed layered PSDs that Photoshop rejected as incompatible: layer info alignment, layer flags, Unicode layer names and layer effect descriptors now follow the Photoshop format, and clipped masks and blurred copies are written with the correct structure.">修复导出的分层 PSD 在 Photoshop 中提示「与这个版本的 Photoshop 不兼容」而打不开的问题：按 Photoshop 规范修正图层段对齐、图层标记、Unicode 图层名与图层效果描述符，补齐剪贴蒙版与模糊副本的导出结构。<p data-en="Improved the glass preset workflow: a new Convert to normal layers button freezes live backdrop blur into base image + rectangle + clipped Gaussian-blurred copy; clipped layers show a chain icon; a first-time notice explains how presets relate to normal layers; PSD export and Save As automatically convert glass layers so Photoshop shows the same result.">毛玻璃预设工作流完善：新增「转为普通样式」按钮，把实时毛玻璃固化为「底图 + 矩形 + 剪贴的高斯模糊副本」；剪贴蒙版图层显示链条标记；首次使用毛玻璃预设会弹出说明，讲清预设与普通样式的关系；导出或存储为 PSD 时会自动转为普通样式，保证 Photoshop 中打开效果一致。<p data-en="Large-canvas experience and interaction fixes: moving clipped blur layers is faster, history snapshots only copy changed layers so undo steps are no longer dropped after converting or moving; free-transform aspect lock, crop ratio and width×height×resolution fields starting blank, shape size fields refreshing on layer switch, vertical text rotation defaults and crop undo were also fixed.">大画布体验与交互修复：移动剪贴模糊图层更快，历史快照只复制变化的图层，转换与移动后不再丢撤销步骤；同时修复自由变换等比例链锁、裁剪比例与宽×高×分辨率输入框默认留空、切换形状时尺寸栏刷新、直排文字默认旋转和裁剪撤销等问题。<li data-release-id="4.6"><b>V4.6</b><time>2026-12-24</time><h3 data-en="V4.6: English Interface for Web PS and Basic Smart Objects">V4.6：网页版 PS 英文界面与基础智能对象</h3><p data-en="The web version of PS now ships an English interface: an EN/中 switch in the top bar translates menus, tooltips, panels, dialogs, the font list and hint messages. The choice is remembered and persists after refresh, while text the user types and layer names keep their original language.">网页版 PS 英文版上线：顶栏新增 EN/中 切换，菜单、工具提示、面板、对话框、字体列表与提示消息同步翻译；语言选择会被记住，刷新后保持，而用户输入的文字与图层名称始终保留原文。<p data-en="Basic Smart Objects arrive in web PS: a layer can be converted to a Smart Object for non-destructive move, scale and rotate; double-click to edit its source content, Alt-drag to create linked duplicates, and rasterize at any time. Smart Objects are preserved when saving and opening project JSON. External linked Smart Objects and full Smart Filters are not supported yet.">网页版 PS 基础智能对象：图层可转换为智能对象，移动、缩放与旋转均为无损变换；双击即可编辑源内容，按住 Alt 拖动可创建链接副本，编辑源内容后所有链接实例同步更新，并可随时栅格化。工程 JSON 的保存与打开会保留智能对象；暂不支持外部链接智能对象与完整智能滤镜。<p data-en="Live-tool release notes are split: the web live tool is frozen at V4.3, while the desktop edition gets its own version line and is downloaded directly from the Releases page of the GitHub repository Porgont/PuguaLive. The Toolbox keeps its entry point to the web live edition.">直播工具公告拆分：网页版直播工具冻结在 V4.3，本地版拆为独立版本线并改为从 GitHub 仓库 Porgont/PuguaLive 的 Releases 直接下载；工具箱继续保留网页版直播入口。<li data-release-id="4.5.2"><b>V4.5.2</b><time>2026-12-24</time><h3 data-en="V4.5.2: Confirmation Dialogs for Font Downloads and External Links">V4.5.2：字体下载与外链确认弹窗</h3><p data-en="Selecting a built-in font that is not downloaded yet now shows a “Confirm font download” dialog with the font name, weight, file size and caching notes; the download starts only after confirmation with the progress card, while Cancel aborts without downloading or changing the current font. Confirming a font family once per page session skips the prompt for its other weights.">首次选用未下载的内置字体前会弹出「确认下载字体」窗口，展示字体名、字重、文件大小与缓存说明，确认后才开始下载并显示进度；取消不会发起下载，也不会改变当前字体。同一字体家族在当前页面确认一次后，切换其他字重不再重复询问。<p data-en="Clicking external font download entries (Alibaba, Chuangkit, Founder, PangMenZhengDao, etc.) now shows a “Confirm opening external link” dialog with the font name and full URL; the page opens in a new tab only after confirmation.">点击阿里巴巴、创客贴、方正、庞门正道等外部字体下载入口前会弹出「确认打开外部链接」窗口，展示字体名和完整网址，确认后才在新标签页打开；取消不会跳转。<li data-release-id="4.5.1"><b>V4.5.1</b><time>2026-12-24</time><h3 data-en="V4.5.1: More Prominent Font Download Progress">V4.5.1：字体下载进度提示更醒目</h3><p data-en="On-demand font downloads now show a prominent card centered at the top with the font name, percentage and a large progress bar, plus a clear “the font will be applied automatically when the download finishes” note; completion shows “downloaded and applied” and failures show a retry hint, so switching fonts no longer looks like nothing happened.">字体按需下载的进度提示改为顶部居中的醒目卡片：显示字体名称、百分比和大号进度条，并明确提示「下载完成后会自动应用字体」；完成时显示「已下载并应用」，失败时给出重试提示，切换字体时不再误以为没有生效。<li data-release-id="4.5"><b>V4.5</b><time>2026-12-24</time><h3 data-en="V4.5: Web Photoshop On-Demand Free Commercial Fonts and Expanded Font Library">V4.5：网页版 PS 免费商用字体按需下载与字体库扩充</h3><p data-en="Web Photoshop font system upgrade: added Source Han Sans, Source Han Serif, Smiley Sans and Inter, with variable and official weight support; all built-in fonts (HarmonyOS Sans, LogoSC Unbounded Sans and the new fonts) now download on demand when first selected and are cached in the browser for offline use, with a progress bar in the bottom-right corner and no duplicate downloads when switching weights.">网页版 PS 字体系统升级：新增思源黑体、思源宋体、得意黑、Inter 四款免费商用字体，支持可变字重与官方字重；所有内置字体（HarmonyOS Sans、标小智无界黑及新增字体）改为首次选用才按需下载并缓存到浏览器，之后离线可用，下载时右下角显示进度条，切换字重不再重复下载。<p data-en="The font list now shows a “Free Commercial” tag and offers download links for Alibaba PuHuiTi, Chuangkit JingangTi, Founder Hei/ShuSong/FangSong/Kai and PangMenZhengDao Title: fonts whose licenses restrict redistribution are not bundled and can be imported after downloading; license notices and font descriptions are updated accordingly.">字体列表新增「免费商用」标签，并为阿里巴巴普惠体、创客贴金刚体、方正黑体/书宋/仿宋/楷体、庞门正道标题体提供下载入口：限制再分发的字体不随软件打包，点击下载并导入后即可使用；许可声明与字体说明同步补充。<p data-en="Performance and size optimization: the Photoshop single page shrank from about 69.5 MB to about 3 MB and no longer loads all font files on page entry; fixed duplicate downloads when switching weights of single-weight fonts and reused cached weights.">性能与体积优化：Photoshop 单页体积从约 69.5 MB 降至约 3 MB，进入页面不再加载全部字体文件；修复单字重字体切换字重时重复下载的问题，并复用已缓存字重。<li data-release-id="4.4"><b>V4.4</b><time>2026-12-24</time><h3 data-en="V4.4: Web Photoshop Workspace Rework, PSD Layer Effects Read/Write and Shape Properties">V4.4：网页版 PS 工作区重构、PSD 图层样式读写与形状属性</h3><p data-en="Web Photoshop workspace and interaction upgrade: the right sidebar is grouped into Color/Swatches/Gradients/Patterns, Properties/Adjustments/Library and Layers/Channels/Paths; tool groups open flyout menus on hover, right-click or long-press, with Shapes and Brush split into dedicated tools; added Preferences (Interface/Tools/Export), Window menu panel toggles with F6/F7/F8 shortcuts, and scrollable drawers for mobile portrait and landscape.">网页版 PS 工作区与交互升级：右侧按颜色/色板/渐变/图案、属性/调整/库、图层/通道/路径分块排布，工具组支持悬停、右键或手机长按弹出飞出菜单，形状与画笔大类拆分到独立工具；新增首选项（界面/工具/导出）、窗口菜单面板显隐与 F6/F7/F8 等快捷键，手机横竖屏面板改为抽屉式滚动。<p data-en="Expanded PSD support: import now keeps layer groups, warns about missing fonts with local font replacement, and reads Drop Shadow, Inner Shadow, Outer Glow, Inner Glow, Color Overlay, Gradient Overlay and Stroke; PSD export writes layer effects back, the Export As preview is centered and fully visible, and layer order after opening a PSD is fixed.">PSD 读写能力补齐：导入支持图层分组、缺失字体提示与本地字体替换，并读取投影、内阴影、外发光、内发光、颜色叠加、渐变叠加、描边等图层效果；导出 PSD 会写回图层样式，导出为弹窗预览改为完整居中显示；修复打开 PSD 后图层顺序颠倒的问题。<p data-en="Shape and layer workflow upgrades: Rectangle and other shape tools create editable shape layers with W/H/X/Y, fill and stroke color/width/alignment, four corner radii and rotation in the Properties panel, plus a Pathfinder for multiple selected shapes; layers can be duplicated with Alt-drag and fx styles copied with Alt-drag between layers; thumbnail caching and rendering performance improved.">形状与图层操作增强：矩形等形状工具生成形状图层，可在属性面板调整宽高/位置、填充与描边颜色/宽度/对齐、四角圆角与角度，并支持多选形状的路径查找器；图层面板支持按住 Alt 拖动复制图层、按住 Alt 拖动 fx 复制整套图层样式；同时优化图层缩略图缓存与渲染性能。<li data-release-id="4.3"><b>V4.3</b><time>2026-12-24</time><h3 data-en="V4.3: Web Photoshop Symmetry Drawing, Pixel Grid and Layer Search">V4.3：网页版 PS 对称绘制、像素网格与图层搜索</h3><p data-en="Web Photoshop pixel-art and layer workflow upgrades: added Left-Right / Top-Bottom / Four-way mirror symmetry drawing with on-canvas axes for Brush, Pencil and both Eraser modes; added a pixel grid toggle that shows 1px fine grid and 8px emphasis lines at 400% zoom and above without affecting exports; added live layer search that auto-reveals matching layers inside folders and restores the list when cleared.">网页版 PS 像素画与图层效率升级：画笔、铅笔与橡皮擦（含画笔/铅笔模式）新增「左右 / 上下 / 四向」镜像对称绘制并显示对称轴；新增像素网格开关（放大到 400% 以上显示 1px 细网格与 8px 强调线，不参与导出）；图层面板新增即时搜索过滤，文件夹内匹配图层会自动展开显示，清空搜索恢复原列表。<li data-release-id="4.2"><b>V4.2</b><time>2026-12-24</time><h3 data-en="V4.2: Mobile-ready Web Photoshop, Pencil/Eraser Upgrades">V4.2：网页版 PS 手机全屏适配、铅笔/橡皮擦升级</h3><p data-en="Web Photoshop tools and UI: added a Pencil tool and Brush/Pencil modes for the Eraser, with soft-edge blending for the Brush and crisp pixel drawing for the Pencil so 1px stays 1px; updated shortcuts, default black text, white transparent-grid in dark mode, expanded color dock by default, and the new title.">网页版 PS 工具与界面升级：新增铅笔工具与橡皮擦「画笔 / 铅笔」双模式，区分普通笔的柔边混合与铅笔的硬边像素绘制，1px 不再画成多个像素；快捷键、文字默认黑色、暗色模式白色透明网格、默认展开颜色面板与「Conium Acid 的网页版 PS」标题同步更新。<p data-en="Web Photoshop mobile support: portrait now exposes the Layers panel with a simplified Canvas / Layers bar; landscape, 20:9 / 21:9 and ultra-wide screens adapt to the visible viewport, keeping top quick actions and options visible, the Color/Swatches dock expandable in the right drawer, and modal actions such as Cancel/Create always on screen; mobile text editing keeps the keyboard stable and supports native text selection.">网页版 PS 手机适配：竖屏可直接打开图层面板并精简为「画布 / 图层」；横屏、20:9 / 21:9 及更扁的超长屏按实际可视区域自适应，顶栏快捷按钮与选项栏完整显示，颜色面板/色板可在右侧抽屉展开，新建文档等弹窗底部按钮始终可见；手机文字编辑键盘稳定不闪退并支持原生选字。<li data-release-id="3.1"><b>V3.1</b><time>2026-12-16</time><h3 data-en="Equations, sequences and plane geometry">解方程、数列与平面几何</h3><p data-en="Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.">解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。<p data-en="Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math.">更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。<li data-release-id="3.0"><b>V3.0</b><time>2026-12-14</time><h3 data-en="From Pugua Calculator to Conium Acid's Toolbox">从「蒲瓜的计算器」到「Conium Acid 的工具箱」</h3><p data-en="Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.">新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。<p data-en="Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks.">数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。</ol><div class="cey" hidden><strong>没有匹配的更新</strong><button type="button">查看全部更新</button></div></div></dialog>
 <!-- /SITE_NEWS -->
 <!-- SITE_LEGAL -->
 <div class="ca-legal">
@@ -4570,11 +4570,13 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   /* ---------- 图层模型 ---------- */
   function createLayer(name,fill,opts){
     const canvas=makeCanvas(W,H),ctx=canvas.getContext("2d");
-    if(fill&&fill!=="transparent"){ctx.fillStyle=fill;ctx.fillRect(0,0,W,H)}
+    const solid=!!fill&&fill!=="transparent";
+    if(solid){ctx.fillStyle=fill;ctx.fillRect(0,0,W,H)}
     return Object.assign({
       id:layerSeq++,name:name||("图层 "+layerSeq),canvas,ctx,mask:null,maskCtx:null,
       visible:true,opacity:100,blend:"source-over",fx:defaultFX(),
-      isFolder:false,folded:false,folderId:0,textData:null
+      isFolder:false,folded:false,folderId:0,textData:null,
+      _solid:solid,_solidBox:solid?{x:0,y:0,w:W,h:H}:null
     },opts||{});
   }
   function activeLayer(){return layers[activeIdx]}
@@ -4800,6 +4802,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       selMask:f?null:selection?cloneCanvas(maskOf(selection)):null,
       layers:layers.map(l=>({
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas:(l.isFolder||l.adjustment)?null:f?.layer===l&&!f.editingMask?f.baseCanvas:
@@ -4842,6 +4845,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
       const restored={
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
@@ -4868,6 +4872,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       selMask:selection?cloneCanvas(maskOf(selection)):null,
       layers:layers.map(l=>({
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas:(l.isFolder||l.adjustment)?null:cloneCanvas(l.canvas),
@@ -4887,6 +4892,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     layers=snap.layers.map(l=>{
       const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
       const restored={id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+        _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null};
@@ -5055,7 +5061,12 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   bindScrollbar(scrollXEl,scrollXThumb,"x");
   bindScrollbar(scrollYEl,scrollYThumb,"y");
+  let sizePreviewKey="";
   function sizePreview(){
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const key=W+"x"+H+"@"+zoom+"|"+dpr;
+    if(key===sizePreviewKey)return;
+    sizePreviewKey=key;
     checker.style.width=W*zoom+"px";checker.style.height=H*zoom+"px";
     display.style.imageRendering=zoom>=1?"pixelated":"auto";
     overlay.style.imageRendering=zoom>=1?"pixelated":"auto";
@@ -5063,17 +5074,22 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   // 视口专用显示层：按真实屏幕像素（缩放 × devicePixelRatio）重采样，避免 CSS 直接拉伸低分辨率画布导致发虚。
   // 缩小（<100%）使用高质量平滑下采样；放大（>=100%）关闭平滑，保持 PS 式清晰像素块。
-  function paintView(){
+  let viewPaintKey="";
+  function paintView(force=false){
     if(!viewCtx||!viewCanvas)return;
-    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);return}
+    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);viewPaintKey="";return}
     const dpr=Math.min(2,window.devicePixelRatio||1);
     const outW=Math.max(1,Math.round(W*zoom*dpr)),outH=Math.max(1,Math.round(H*zoom*dpr));
+    // 平移只改 stage 的 translate，不改变视口位图内容；复用缩放后的位图，避免每帧对整张大图重新采样
+    const key=W+"x"+H+"@"+zoom+"|"+dpr+"|"+outW+"x"+outH;
+    if(!force&&key===viewPaintKey&&viewCanvas.width===outW&&viewCanvas.height===outH)return;
     if(viewCanvas.width!==outW||viewCanvas.height!==outH){viewCanvas.width=outW;viewCanvas.height=outH}
     viewCtx.setTransform(1,0,0,1,0,0);
     viewCtx.clearRect(0,0,outW,outH);
     if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
     else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
     viewCtx.drawImage(display,0,0,W,H,0,0,outW,outH);
+    viewPaintKey=key;
   }
   function applyView(){
     const b=viewBounds();
@@ -5082,8 +5098,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     sizePreview();
     paintView();
     stageWrap.style.transform=`translate3d(${Math.round(panX)}px,${Math.round(panY)}px,0)`;
-    zoomRead.textContent=Math.round(zoom*100)+"%";
-    updateDocTab();
+    if(shownZoom!==zoom){shownZoom=zoom;zoomRead.textContent=Math.round(zoom*100)+"%";updateDocTab()}
     drawRulers();
     syncScrollbars();
     updateSelFloat();
@@ -5102,7 +5117,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     viewManual=false;
     applyView();
   }
-  let viewManual=false;
+  let viewManual=false,shownZoom=-1;
   function setZoom(next,cx,cy){
     const vr=canvasArea.getBoundingClientRect();
     const mx=cx!==undefined?cx-vr.left:vr.width/2,my=cy!==undefined?cy-vr.top:vr.height/2;
@@ -5346,6 +5361,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   function render(){
     if(!docs.length)return;
+    invalidateLayerBounds();
     dctx.clearRect(0,0,W,H);
     const hiddenFolders=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
     let base=null;
@@ -5364,7 +5380,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     if(action?.type!=="move-sel-pixels")updateActiveThumb();
     if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
     drawOverlay();
-    paintView();
+    paintView(true);
   }
 
   /* ---------- 选区路径与覆盖层（蚂蚁线 / 自由变换框 / 裁剪框） ---------- */
@@ -5473,8 +5489,10 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     else drawOverlay();
   }
   function withSelection(ctx,fn){
-    const locked=activeLayer()?.alphaLock&&ctx===activeLayer().ctx;
+    const al=activeLayer();
+    const locked=al?.alphaLock&&ctx===al.ctx;
     if(!selection&&!locked){ctx.save();fn(ctx);ctx.restore();return}
+    if(selection&&(ctx===al?.ctx||ctx===al?.maskCtx))dropLayerSolid(al);
     const next=cloneCanvas(ctx.canvas),nc=next.getContext("2d");
     fn(nc);
     if(selection){
@@ -5982,6 +6000,24 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const l=layers[i];
       if(l.isFolder||!l.visible||l.opacity<=0)continue;
       if(l.folderId&&hiddenFolders.has(l.folderId))continue;
+      // 文字 / 形状 / 实心矩形图层直接按几何边界或包围盒命中，避免在超大画布上读取整张像素
+      if(l.textData){
+        const local=new DOMMatrix(l.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
+        if(inBox(local,l.textData))return l;
+        continue;
+      }
+      if(l.shapeData&&!l._shapeClipped){
+        const b=shapeBounds(l.shapeData);
+        if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return l;
+        continue;
+      }
+      if(l._solid&&!l.mask){
+        const b=solidLayerBounds(l);
+        if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return l;
+        continue;
+      }
+      const cb=layerContentBounds(l);
+      if(cb&&(ix<cb.x-r||ix>=cb.x+cb.w+r||iy<cb.y-r||iy>=cb.y+cb.h+r))continue;
       const d=l.ctx.getImageData(x0,y0,bw,bh).data;
       let hit=false;
       for(let k=3;k<d.length;k+=4)if(d[k]>10){hit=true;break}
@@ -5995,15 +6031,34 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     }
     return null;
   }
+  // 32 位读取 + 四边扫描：不透明/满幅图片从边缘第一行就能命中，避免整幅逐像素 4 倍索引运算
   function findContentBounds(canvas,strict){
     const cw=canvas.width,ch=canvas.height;
-    const d=canvas.getContext("2d").getImageData(0,0,cw,ch).data;
-    let minX=cw,minY=ch,maxX=-1,maxY=-1;
-    for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(d[(y*cw+x)*4+3]>6){
-      if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+    if(!cw||!ch)return strict?null:{x:0,y:0,w:0,h:0};
+    let img;
+    try{img=canvas.getContext("2d").getImageData(0,0,cw,ch)}catch{return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)}}
+    const u=new Uint32Array(img.data.buffer,img.data.byteOffset,cw*ch);
+    const hit=v=>(v>>>24)>6;
+    let top=0;
+    outerTop:for(;top<ch;top++){
+      const off=top*cw;
+      for(let x=0;x<cw;x++)if(hit(u[off+x]))break outerTop;
     }
-    if(maxX<minX)return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)};
-    return {x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
+    if(top>=ch)return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)};
+    let bot=ch-1;
+    outerBot:for(;bot>top;bot--){
+      const off=bot*cw;
+      for(let x=0;x<cw;x++)if(hit(u[off+x]))break outerBot;
+    }
+    let left=0;
+    outerLeft:for(;left<cw;left++){
+      for(let y=top;y<=bot;y++)if(hit(u[y*cw+left]))break outerLeft;
+    }
+    let right=cw-1;
+    outerRight:for(;right>left;right--){
+      for(let y=top;y<=bot;y++)if(hit(u[y*cw+right]))break outerRight;
+    }
+    return {x:left,y:top,w:right-left+1,h:bot-top+1};
   }
   // 以画布对象为键缓存有效像素包围盒（移动/变换会生成新画布对象，缓存自动失效）
   const alphaBoundsCache=new WeakMap();
@@ -6013,13 +6068,56 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     if(b===undefined){try{b=findContentBounds(canvas,true)}catch{b=null}alphaBoundsCache.set(canvas,b)}
     return b;
   }
+  let layerBoundsEpoch=1;
+  const layerBoundsMemo=new WeakMap();
+  function invalidateLayerBounds(){layerBoundsEpoch++}
+  function shapeBounds(sd){
+    if(!sd)return null;
+    if(clamp((sd.opacity??100),0,100)<=0)return null;
+    const st=sd.type||"rect",sw=sd.strokeOn?Math.max(0,Number(sd.strokeWidth)||0):0;
+    let ax0,ay0,ax1,ay1;
+    if(st==="line"||st==="arrow"){
+      const a=sd.p0||{x:sd.x,y:sd.y},b=sd.p1||{x:sd.x+sd.w,y:sd.y+sd.h};
+      const pad=sw/2+(st==="arrow"?Math.max(12,sw*3.5):0)+1;
+      ax0=Math.min(a.x,b.x)-pad;ay0=Math.min(a.y,b.y)-pad;ax1=Math.max(a.x,b.x)+pad;ay1=Math.max(a.y,b.y)+pad;
+    }else{
+      const align=sd.strokeAlign||"center";
+      const pad=!sw?0:align==="inside"?(st==="rect"||st==="roundrect"||st==="ellipse"?0:sw/2):align==="outside"?sw:sw/2;
+      ax0=sd.x-pad;ay0=sd.y-pad;ax1=sd.x+sd.w+pad;ay1=sd.y+sd.h+pad;
+    }
+    let x0=ax0,y0=ay0,x1=ax1,y1=ay1;
+    if(sd.angle){
+      const cx=sd.x+sd.w/2,cy=sd.y+sd.h/2,rad=sd.angle*Math.PI/180,co=Math.cos(rad),si=Math.sin(rad);
+      const pts=[[ax0,ay0],[ax1,ay0],[ax1,ay1],[ax0,ay1]].map(([x,y])=>{const dx=x-cx,dy=y-cy;return [cx+dx*co-dy*si,cy+dx*si+dy*co]});
+      x0=Math.min(...pts.map(p=>p[0]));x1=Math.max(...pts.map(p=>p[0]));y0=Math.min(...pts.map(p=>p[1]));y1=Math.max(...pts.map(p=>p[1]));
+    }
+    const bx0=clamp(Math.floor(x0),0,W),by0=clamp(Math.floor(y0),0,H),bx1=clamp(Math.ceil(x1),0,W),by1=clamp(Math.ceil(y1),0,H);
+    return bx1>bx0&&by1>by0?{x:bx0,y:by0,w:bx1-bx0,h:by1-by0}:null;
+  }
+  // 完全不透明的实心图层（如 JPEG 照片、纯色填充）：内容就是一块矩形，移动后也能直接算出包围盒，无需回读像素
+  function solidLayerBounds(l){
+    if(!l?._solid||l.mask)return null;
+    const b=l._solidBox;
+    if(!b)return null;
+    const x0=clamp(Math.floor(b.x),0,W),y0=clamp(Math.floor(b.y),0,H),x1=clamp(Math.ceil(b.x+b.w),0,W),y1=clamp(Math.ceil(b.y+b.h),0,H);
+    return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:null;
+  }
+  function dropLayerSolid(l){if(l){l._solid=false;l._solidBox=null}}
   function layerContentBounds(l){
+    if(!l||l.isFolder)return null;
     if(l.textData)return textBoxBounds(l.textData);
+    if(l.shapeData&&!l._shapeClipped)return shapeBounds(l.shapeData);
+    if(l._solid&&!l.mask)return solidLayerBounds(l);
+    const memo=layerBoundsMemo.get(l);
+    if(memo&&memo.epoch===layerBoundsEpoch)return memo.box;
+    let box=null;
     if(l.backing?.canvas){
       const b=findContentBounds(l.backing.canvas,true);
-      if(b)return {x:b.x+l.backing.x,y:b.y+l.backing.y,w:b.w,h:b.h};
+      if(b)box={x:b.x+l.backing.x,y:b.y+l.backing.y,w:b.w,h:b.h};
     }
-    return findContentBounds(l.canvas,true);
+    if(!box)box=findContentBounds(l.canvas,true);
+    layerBoundsMemo.set(l,{epoch:layerBoundsEpoch,box});
+    return box;
   }
   function textBoxBounds(td){
     if(!td)return null;
@@ -6033,6 +6131,8 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   // 透明孔洞（例如中间擦空 / 蒙版挖空的矩形、圆环）。孔洞边缘与中心同样作为对齐线。
   function layerSnapProfile(l){
     if(l.textData){const b=textBoxBounds(l.textData);return b?{bounds:b,holes:[]}:null}
+    if(l.shapeData&&!l._shapeClipped){const b=shapeBounds(l.shapeData);return b?{bounds:b,holes:[]}:null}
+    if(l._solid&&!l.mask){const b=solidLayerBounds(l);return b?{bounds:b,holes:[]}:null}
     const raw=layerContentBounds(l);
     if(!raw)return null;
     const src=l.backing?.canvas?{canvas:l.backing.canvas,mask:l.backing.mask,x:l.backing.x,y:l.backing.y}
@@ -6114,6 +6214,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       c.clearRect(-b.x,-b.y,W,H);c.drawImage(visible,-b.x,-b.y);return out;
     }
     return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
+      solidBox:l._solid&&l._solidBox?{...l._solidBox}:null,
       sd:l.shapeData?{...l.shapeData,radii:l.shapeData.radii?[...l.shapeData.radii]:undefined,p0:l.shapeData.p0?{...l.shapeData.p0}:undefined,p1:l.shapeData.p1?{...l.shapeData.p1}:undefined}:null,
       smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
@@ -6166,9 +6267,15 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       else ctx.drawImage(image,sx,sy);
       ctx.restore();return c;
     }
-    if(item._cb===undefined){try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
+    if(item._cb===undefined){
+      if(!b&&!l._shapeClipped&&(l.textData||l.shapeData||l._solid)){
+        const lb=layerContentBounds(l);
+        item._cb=lb?{x:lb.x,y:lb.y,w:lb.w,h:lb.h}:null;
+      }else{try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
+    }
     if(item._mb===undefined){try{item._mb=ms?findContentBounds(ms,true):null}catch{item._mb=null}}
     l.canvas=draw(src,0,0,W,H,item._cb,l.canvas);l.ctx=l.canvas.getContext("2d");l.mask=draw(ms,0,0,W,H,item._mb,l.mask);l.maskCtx=l.mask?.getContext("2d");
+    alphaBoundsCache.delete(l.canvas);
     let needBack=false;
     if(keep&&(w>W||h>H)){
       if(b)needBack=true;
@@ -6181,6 +6288,12 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       }
     }
     l.backing=needBack?{x,y,canvas:draw(src,x,y,w,h),mask:draw(ms,x,y,w,h)}:null;
+    // 不透明实心图层（照片/纯色）做平移或轴对齐缩放后，内容矩形可直接精确变换，无需扫描像素
+    if(item.solidBox&&Math.abs(m.b)<1e-6&&Math.abs(m.c)<1e-6){
+      const sb=item.solidBox,pts=[[sb.x,sb.y],[sb.x+sb.w,sb.y],[sb.x+sb.w,sb.y+sb.h],[sb.x,sb.y+sb.h]].map(([px,py])=>m.transformPoint({x:px,y:py}));
+      const nx0=Math.min(...pts.map(p=>p.x)),ny0=Math.min(...pts.map(p=>p.y)),nx1=Math.max(...pts.map(p=>p.x)),ny1=Math.max(...pts.map(p=>p.y));
+      l._solid=true;l._solidBox={x:nx0,y:ny0,w:Math.max(0,nx1-nx0),h:Math.max(0,ny1-ny0)};
+    }else if(l._solid)dropLayerSolid(l);
     if(td){
       const a=m.multiply(new DOMMatrix(td.matrix)).translate(td.x,td.y);
       const nextTd={...td,runs:td.runs?td.runs.map(r=>({...r})):undefined,x:0,y:0,matrix:[a.a,a.b,a.c,a.d,a.e,a.f]};
@@ -9037,8 +9150,14 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   /* 画笔/橡皮擦的“单笔不透明度封顶”笔画引擎（Photoshop 语义）：
      同一笔内先按流量累积覆盖率，再整笔按不透明度一次性合成；同一笔来回涂不会超过设定不透明度，流量只负责笔内累积。 */
   function brushCoverageStamp(act,x,y,size,mul){
-    for(const [sx,sy] of symmetryPoints(x,y))
+    const pad=Math.ceil(size*0.5)+3;
+    for(const [sx,sy] of symmetryPoints(x,y)){
       stampBrush(act.covCtx,sx,sy,size,act.hd,100,act.erase?"#ffffff":act.col,false,act.shape,act.flow,"source-over",mul);
+      if(act.dirty){
+        if(sx-pad<act.dirty.x0)act.dirty.x0=sx-pad;if(sx+pad>act.dirty.x1)act.dirty.x1=sx+pad;
+        if(sy-pad<act.dirty.y0)act.dirty.y0=sy-pad;if(sy+pad>act.dirty.y1)act.dirty.y1=sy+pad;
+      }else act.dirty={x0:sx-pad,y0:sy-pad,x1:sx+pad,y1:sy+pad};
+    }
   }
   function brushCoverageLine(act,x0,y0,x1,y1,size,mul){
     const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(0.75,size*clamp((act.spacing??18)/100,0.02,2)),n=Math.max(1,Math.ceil(dist/step));
@@ -9046,6 +9165,28 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   function applyBrushCoverage(act){
     if(!act||!act.drawCtx||!act.base||!act.cov)return;
+    const al=activeLayer();
+    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
+    const locked=!!al?.alphaLock&&act.drawCtx===al.ctx;
+    const dirty=act.dirty;act.dirty=null;
+    if(!selection&&!locked&&dirty){
+      // 只重绘本帧新增笔触覆盖的小块区域，大画布画笔不再每帧整幅复制底图和覆盖率画布
+      const x0=clamp(Math.floor(dirty.x0),0,W),y0=clamp(Math.floor(dirty.y0),0,H),x1=clamp(Math.ceil(dirty.x1),0,W),y1=clamp(Math.ceil(dirty.y1),0,H);
+      if(x1>x0&&y1>y0){
+        const c=act.drawCtx,sw=x1-x0,sh=y1-y0,alpha=clamp((act.op??100)/100,0,1);
+        c.save();
+        c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
+        c.clearRect(x0,y0,sw,sh);
+        c.drawImage(act.base,x0,y0,sw,sh,x0,y0,sw,sh);
+        if(alpha>0){
+          if(act.erase){c.globalCompositeOperation="destination-out";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
+          else{c.globalCompositeOperation=act.mode||"source-over";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
+        }
+        c.restore();
+      }
+      alphaBoundsCache.delete(act.drawCtx.canvas);
+      return;
+    }
     withSelection(act.drawCtx,c=>{
       c.save();
       c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
@@ -9058,6 +9199,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       }
       c.restore();
     });
+    alphaBoundsCache.delete(act.drawCtx.canvas);
   }
   /* ---------- 颜色替换 / 混合器画笔 ---------- */
   function rgbToHsl(r,g,b){
@@ -9183,6 +9325,8 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   // 把覆盖率 Layer 一次性合成到目标图层/蒙版（保留选区与透明锁；支持混合模式、不透明度、蒙版擦除）
   function applyPencilCoverage(act){
     if(!act||!act.drawCtx||!act.base||!act.cov)return;
+    const al=activeLayer();
+    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
     withSelection(act.drawCtx,c=>{
       c.save();
       c.globalCompositeOperation="source-over";c.globalAlpha=1;
@@ -9196,6 +9340,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       }
       c.restore();
     });
+    alphaBoundsCache.delete(act.drawCtx.canvas);
   }
   function stampClone(ctx,dx,dy,sx,sy,size){
     const r=size/2;
@@ -10770,6 +10915,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   }
   function renderShapeLayer(l,useSelection=false){
     if(!l?.shapeData)return;
+    l._shapeClipped=!!useSelection;
     const paint=c=>{c.save();drawShapeData(c,l.shapeData);c.restore()};
     if(useSelection)withSelection(l.ctx,paint);
     else{l.ctx.clearRect(0,0,W,H);paint(l.ctx)}
@@ -11742,7 +11888,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
           tc.globalCompositeOperation="destination-in";tc.drawImage(m,-sb.x,-sb.y);
           if(hasOpaquePixels(tightFloat)){
             const base=cloneCanvas(targetCanvas);
-            if(!e.altKey){const bc=base.getContext("2d");bc.globalCompositeOperation="destination-out";bc.drawImage(m,0,0)}
+            if(!e.altKey){dropLayerSolid(layer);const bc=base.getContext("2d");bc.globalCompositeOperation="destination-out";bc.drawImage(m,0,0)}
             const origPath=selection.path||maskSelection(m).path;
             const fb=findContentBounds(tightFloat,true);
             selFloatBuf={
@@ -11824,6 +11970,13 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
   });
 
   canvasArea.addEventListener("pointermove",e=>{
+    // 手形/空格平移：跳过笔刷光标、坐标换算与状态栏文本更新，避免每帧触发多次布局读取
+    if(action?.type==="pan"&&pointers.size<2){
+      if(!pointers.has(e.pointerId))return;
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      brushCursor.style.display="none";
+      panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);viewManual=true;applyView();return;
+    }
     updateBrushCursor(e);
     const pt=clientToCanvas(e.clientX,e.clientY);
     updateHud(pt.x,pt.y);
@@ -12407,6 +12560,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     if(!hasOpaquePixels(patch)){toast("当前图层选区为空");return}
     const nl=createLayer(l.name+" 剪切","transparent");
     nl.ctx.drawImage(patch,0,0);
+    dropLayerSolid(l);
     l.ctx.save();l.ctx.globalCompositeOperation="destination-out";l.ctx.drawImage(m,0,0);l.ctx.restore();
     if(l.backing?.canvas){
       const bc=l.backing.canvas.getContext("2d");
@@ -12436,6 +12590,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     const out=m?extractMasked(l.canvas,m):cloneCanvas(l.canvas);
     if(!hasOpaquePixels(out)){toast("当前图层选区为空");return}
     appClip={canvas:out,w:W,h:H};
+    dropLayerSolid(l);
     if(m){l.ctx.save();l.ctx.globalCompositeOperation="destination-out";l.ctx.drawImage(m,0,0);l.ctx.restore()}
     else l.ctx.clearRect(0,0,W,H);
     changed("剪切选区");toast("已剪切到剪贴板");
@@ -12975,17 +13130,21 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     img.onload=()=>{
       URL.revokeObjectURL(url);
       const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
+      const isJpeg=file.type==="image/jpeg"||/\.jpe?g$/i.test(file.name||"");
       if(asNewDoc||!docs.length){
         const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
         W=nw;H=nh;
         const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
+        if(isJpeg){l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh}}
         recordRecentFile(file.name||"图片.png");
         openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l]});
         setTool("move");
       }else{
         const l=createLayer(nm,"transparent");
         const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
-        l.ctx.drawImage(img,Math.round((W-dw)/2),Math.round((H-dh)/2),dw,dh);
+        const dx=Math.round((W-dw)/2),dy=Math.round((H-dh)/2);
+        l.ctx.drawImage(img,dx,dy,dw,dh);
+        if(isJpeg){l._solid=true;l._solidBox={x:dx,y:dy,w:dw,h:dh}}
         insertLayer(l);
         render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
       }
@@ -15287,7 +15446,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
         }else if(k==="fit"){transformLayer("fit")}
         else if(k==="clear"){
           if(l.isFolder||l.textData){toast("文字图层和文件夹不能直接清空像素");return}
-          l.ctx.clearRect(0,0,W,H);l.backing=null;changed("清空当前层");
+          l.ctx.clearRect(0,0,W,H);l.backing=null;dropLayerSolid(l);changed("清空当前层");
         }else if(k==="dup"){copyLayers();changed("复制图层")}
       });
       // 形状属性面板交互
