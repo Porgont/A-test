@@ -306,11 +306,24 @@
                   <div class="ps-shape-row"><label class="ps-shape-lab">描边</label><span class="ps-shape-swatch ps-shape-stroke-swatch"><input type="color" id="ps-shape-stroke" title="描边颜色"></span><label class="ps-shape-inline"><input type="checkbox" id="ps-shape-stroke-on"> 启用</label></div>
                   <div class="ps-shape-row ps-shape-stroke-opts"><label class="ps-shape-lab">宽度</label><input type="number" id="ps-shape-stroke-w" min="0" max="500" step="1" title="描边宽度"><span>像素</span></div>
                   <div class="ps-shape-row"><label class="ps-shape-lab">对齐</label><div class="ps-shape-align" id="ps-shape-align" role="group" aria-label="描边对齐"><button type="button" data-shape-align="inside" title="内部">▣</button><button type="button" data-shape-align="center" title="居中">▣</button><button type="button" data-shape-align="outside" title="外部">▣</button></div></div>
-                  <div class="ps-shape-row"><label class="ps-shape-lab">圆角</label><div class="ps-shape-corners">
-                    <label title="左上圆角"><input type="number" id="ps-shape-r0" min="0" step="1"></label><label title="右上圆角"><input type="number" id="ps-shape-r1" min="0" step="1"></label>
-                    <label title="左下圆角"><input type="number" id="ps-shape-r2" min="0" step="1"></label><label title="右下圆角"><input type="number" id="ps-shape-r3" min="0" step="1"></label>
-                    <button type="button" id="ps-shape-link" title="同时修改四个圆角" aria-pressed="true">🔗</button>
-                  </div></div>
+                  <div class="ps-shape-row ps-shape-corners-row"><label class="ps-shape-lab">圆角</label>
+                    <div class="ps-corners-widget">
+                      <button type="button" id="ps-shape-link" class="ps-corner-link" title="同时修改四个圆角（按下联动，不按分别设置）" aria-pressed="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 7H8a5 5 0 0 0 0 10h2"/><path d="M14 7h2a5 5 0 0 1 0 10h-2"/><path d="M8.5 12h7"/></svg></button>
+                      <div class="ps-corners-main">
+                        <div class="ps-corner-grid">
+                          <span class="ps-corner-ico" title="左上圆角" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 16V10A5 5 0 0 1 10 5H16"/></svg></span>
+                          <label class="ps-corner-field" title="左上圆角"><input type="number" id="ps-shape-r0" min="0" step="1" aria-label="左上圆角"><span>像素</span></label>
+                          <label class="ps-corner-field" title="右上圆角"><input type="number" id="ps-shape-r1" min="0" step="1" aria-label="右上圆角"><span>像素</span></label>
+                          <span class="ps-corner-ico" title="右上圆角" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 5H10A5 5 0 0 1 15 10V16"/></svg></span>
+                          <span class="ps-corner-ico" title="左下圆角" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 4V10A5 5 0 0 0 10 15H16"/></svg></span>
+                          <label class="ps-corner-field" title="左下圆角"><input type="number" id="ps-shape-r2" min="0" step="1" aria-label="左下圆角"><span>像素</span></label>
+                          <label class="ps-corner-field" title="右下圆角"><input type="number" id="ps-shape-r3" min="0" step="1" aria-label="右下圆角"><span>像素</span></label>
+                          <span class="ps-corner-ico" title="右下圆角" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M15 4V10A5 5 0 0 1 10 15H4"/></svg></span>
+                        </div>
+                        <div class="ps-corner-summary" id="ps-shape-r-summary" title="四角圆角（左上 / 右上 / 左下 / 右下）">0像素 0像素 0像素 0像素</div>
+                      </div>
+                    </div>
+                  </div>
                   <div class="ps-shape-row"><label class="ps-shape-lab">角度</label><input type="number" id="ps-shape-angle" step="0.1" title="旋转角度"><span>°</span></div>
                 </div>
               </details>
@@ -332,6 +345,7 @@
                 <button type="button" data-glass="dark">暗色玻璃</button>
                 <button type="button" data-glass="strong">强磨砂</button>
                 <button type="button" data-glass="neon">霓虹玻璃</button>
+                <button type="button" data-glass="off" class="ps-glass-off" title="关闭背景模糊并恢复套用预设前的外观">关闭</button>
               </div>
               <div class="ps-glass-opts" id="ps-glass-opts" hidden>
                 <label>模糊半径 <input type="range" id="ps-glass-radius" min="0" max="100" step="1"><output id="ps-glass-radius-out">14px</output></label>

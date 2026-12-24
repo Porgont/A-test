@@ -101,10 +101,10 @@
     mosaicSize:32,mosaicMode:"mosaic",mosaicStrength:12,
     tolerance:32,
     gradType:"linear",gradPresetIdx:0,gradReverse:false,gradDither:false,
-    shapeType:"rect",shapeFill:true,shapeStroke:true,shapeWidth:4,shapeSides:5,shapePoints:5,shapeInner:48,shapeCustom:"heart",
+    shapeType:"rect",shapeFill:true,shapeStroke:true,shapeWidth:4,shapeSides:5,shapePoints:5,shapeInner:48,shapeCustom:"heart",shapeLockRatio:true,
     replaceSize:36,replaceHard:80,replaceTol:32,replaceOpacity:100,replaceMode:"hue",
     mixerSize:42,mixerHard:20,mixerMix:50,mixerWet:35,mixerFlow:60,
-    textFont:DEFAULT_TEXT_FONT,textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,textVerticalLatin:false,
+    textFont:DEFAULT_TEXT_FONT,textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,textVerticalLatin:true,
     cropRatio:"free",cropPreset:"custom",cropPpi:300,cropDelete:true,cropFill:"transparent",textDir:"horizontal"
   };
 
@@ -340,9 +340,22 @@
     neon:{label:"霓虹玻璃",radius:14,tint:"#6d28d9",tintOpacity:32,stroke:{color:"#a78bfa",size:1.8,opacity:85},shadow:{opacity:28,dist:8,size:20}}
   };
   function applyGlassPreset(l,key){
-    const pr=GLASS_PRESETS[key];if(!pr)return;
     if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return}
     commitTextEdit();commitTransform();
+    if(key==="off"){
+      if(l._glassBase){l.fx=l._glassBase;delete l._glassBase}
+      else{
+        const fx=normalizeFX(l.fx);
+        fx.backdropBlur={on:false,radius:0,tint:"#ffffff",tintOpacity:0};
+        if(fx.fillOpacity===0)fx.fillOpacity=100;
+        l.fx=fx;
+      }
+      render();syncInspectorProps();syncFXQuickPane();changed("关闭背景模糊");
+      toast("已关闭背景模糊 · 毛玻璃预设");
+      return;
+    }
+    const pr=GLASS_PRESETS[key];if(!pr)return;
+    if(!l.fx?.backdropBlur?.on)l._glassBase=cloneFX(l.fx||defaultFX());
     const fx=normalizeFX(l.fx);
     fx.backdropBlur={on:true,radius:pr.radius,tint:pr.tint,tintOpacity:pr.tintOpacity};
     fx.fillOpacity=0;
@@ -1444,7 +1457,8 @@
     if(m){const w=+m[1],h=+m[2];if(w>0&&h>0)return {ratio:w/h,w,h,ppi:toolOpts.cropPpi||300,label:`${w} : ${h}`,name:`${w} : ${h}`}}
     return null;
   }
-  function cropPresetValue(){return CROP_RATIO_PRESETS[toolOpts.cropPreset]||CROP_SIZE_PRESETS[toolOpts.cropPreset]||cropCustomPresets.some(p=>"custom:"+p.id===toolOpts.cropPreset)?toolOpts.cropPreset:"custom"}
+  function cropPresetValue(){const v=toolOpts.cropPreset;return v==="custom"||v==="dimensions"||CROP_RATIO_PRESETS[v]||CROP_SIZE_PRESETS[v]||cropCustomPresets.some(p=>"custom:"+p.id===v)?v:"custom"}
+  function resetCropFieldInputs(){toolOpts.cropInputW="";toolOpts.cropInputH="";toolOpts.cropInputPpi=""}
   function applyCropPreset(val){
     const v=String(val||"custom");
     if(v==="__new"){
@@ -1465,62 +1479,81 @@
       cropCustomPresets.splice(idx,1);saveCropCustomPresets();toolOpts.cropPreset="custom";renderToolOpts();return;
     }
     if(v==="dimensions"){
-      toolOpts.cropPreset="dimensions";toolOpts.cropRatio=cropRect?String(cropRect.w/Math.max(1,cropRect.h)):"free";
+      // 仿 PS：宽度、高度、分辨率输入框默认留空等用户填写，不沿用当前裁剪框数值
+      toolOpts.cropPreset="dimensions";toolOpts.cropRatio="free";resetCropFieldInputs();
       renderToolOpts();drawOverlay();return;
     }
     if(v==="original"){
+      resetCropFieldInputs();
       const r=W/Math.max(1,H);toolOpts.cropPreset="original";toolOpts.cropRatio=String(r);
       cropRect=fitCropRatio(toolOpts.cropRatio);renderToolOpts();drawOverlay();return;
     }
     if(CROP_RATIO_PRESETS[v]){
+      resetCropFieldInputs();
       const p=CROP_RATIO_PRESETS[v],r=p.w/p.h;
       toolOpts.cropPreset=v;toolOpts.cropRatio=String(r);cropRect=fitCropRatio(toolOpts.cropRatio);
       renderToolOpts();drawOverlay();return;
     }
     if(v==="front"){
+      resetCropFieldInputs();
       const other=docs.find(d=>d.id!==activeDocId)||{W,H};
       const fw=other.W,fh=other.H;toolOpts.cropPreset="front";toolOpts.cropRatio=String(fw/Math.max(1,fh));
       setCropRectSizeCentered(fw,fh,W/2,H/2);renderToolOpts();drawOverlay();return;
     }
     if(CROP_SIZE_PRESETS[v]){
+      resetCropFieldInputs();
       const p=CROP_SIZE_PRESETS[v];toolOpts.cropPreset=v;toolOpts.cropPpi=p.ppi;toolOpts.cropRatio=String(p.w/p.h);
       setCropRectSizeCentered(p.w,p.h,W/2,H/2);renderToolOpts();drawOverlay();return;
     }
     if(v.startsWith("custom:")){
       const p=cropCustomPresets.find(x=>"custom:"+x.id===v);
       if(p){
+        resetCropFieldInputs();
         toolOpts.cropPreset=v;toolOpts.cropPpi=p.ppi||toolOpts.cropPpi||300;
         if(p.ratio){toolOpts.cropRatio=String(p.ratio);cropRect=fitCropRatio(toolOpts.cropRatio)}
         else{const pw=p.w||p.h*(p.ratio||1),ph=p.h||pw/(p.ratio||1);toolOpts.cropRatio=String(pw/Math.max(1,ph));setCropRectSizeCentered(pw,ph,W/2,H/2)}
         renderToolOpts();drawOverlay();return;
       }
     }
-    // 自定义比例：保留当前裁剪框，解除锁定
-    toolOpts.cropPreset="custom";toolOpts.cropRatio=cropRect?String(cropRect.w/Math.max(1,cropRect.h)):"free";
+    // 自定义比例（“比例”）：保留当前裁剪框，解除锁定；宽高输入框留空等用户填写
+    toolOpts.cropPreset="custom";toolOpts.cropRatio="free";resetCropFieldInputs();
     renderToolOpts();drawOverlay();
   }
   function cropFieldValues(){
     const p=cropPresetValue();
-    if(toolOpts.cropPreset==="dimensions"||CROP_SIZE_PRESETS[p])return [cropRect?Math.round(cropRect.w):W,cropRect?Math.round(cropRect.h):H];
+    if(p==="dimensions"||p==="custom")return [toolOpts.cropInputW??"",toolOpts.cropInputH??""];
+    if(CROP_SIZE_PRESETS[p])return [cropRect?Math.round(cropRect.w):W,cropRect?Math.round(cropRect.h):H];
     if(CROP_RATIO_PRESETS[p])return [CROP_RATIO_PRESETS[p].w,CROP_RATIO_PRESETS[p].h];
     return cropRectRatioTerms(cropRect||{w:W,h:H});
+  }
+  function cropFieldPpiValue(){
+    const p=cropPresetValue();
+    if(p==="dimensions")return toolOpts.cropInputPpi??"";
+    return toolOpts.cropPpi||300;
   }
   function syncCropFieldInputs(){
     if(!$("ps-crop-w"))return;
     const [vw,vh]=cropFieldValues();
     $("ps-crop-w").value=vw;$("ps-crop-h").value=vh;
-    if($("ps-crop-ppi"))$("ps-crop-ppi").value=toolOpts.cropPpi||300;
+    if($("ps-crop-ppi"))$("ps-crop-ppi").value=cropFieldPpiValue();
   }
   function updateCropFromFields(){
     if(!cropRect)return;
-    const vw=Number($("ps-crop-w")?.value)||0,vh=Number($("ps-crop-h")?.value)||0;
+    const rawW=$("ps-crop-w")?.value.trim(),rawH=$("ps-crop-h")?.value.trim();
+    const vw=Number(rawW)||0,vh=Number(rawH)||0;
+    const blankMode=["dimensions","custom"].includes(cropPresetValue());
+    if(blankMode){toolOpts.cropInputW=rawW||"";toolOpts.cropInputH=rawH||""}
     if(vw<=0||vh<=0)return;
-    const dim=toolOpts.cropPreset==="dimensions"||!!CROP_SIZE_PRESETS[toolOpts.cropPreset];
+    const dim=toolOpts.cropPreset==="dimensions"||!!CROP_SIZE_PRESETS[cropPresetValue()];
     if(dim){
       const cx=cropRect.x+cropRect.w/2,cy=cropRect.y+cropRect.h/2;
       setCropRectSizeCentered(vw,vh,cx,cy);
       toolOpts.cropRatio=String(cropRect.w/cropRect.h);
-      if($("ps-crop-ppi"))toolOpts.cropPpi=clamp(Number($("ps-crop-ppi").value)||300,36,1200);
+      if($("ps-crop-ppi")){
+        const pv=$("ps-crop-ppi").value.trim();
+        if(toolOpts.cropPreset==="dimensions")toolOpts.cropInputPpi=pv;
+        toolOpts.cropPpi=clamp(Number(pv)||300,36,1200);
+      }
     }else{
       const r=vw/vh;
       if(CROP_RATIO_PRESETS[toolOpts.cropPreset])toolOpts.cropPreset="custom";
@@ -2064,7 +2097,7 @@
       xform={
         selTransform:true,layer:l,editingMask:!!(editingMask&&l.mask),
         origCanvas:cloneCanvas(drawCanvas),baseCanvas:base,floatCanvas:floated,origMask:m,
-        bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false
+        bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false,lockRatio:true
       };
       $("ps-xform-btn").classList.add("is-on");renderToolOpts();updateSelFloat();drawOverlay();return;
     }
@@ -2072,7 +2105,7 @@
     if(!movable.length){toast(activeLayer()?"所选图层已锁定位置":"请先选择图层");return}
     const b=unionBounds(movable);
     if(!b){toast("请选择有内容的图层");return}
-    xform={items:movable.map(snapshot),bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false};
+    xform={items:movable.map(snapshot),bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false,lockRatio:true};
     $("ps-xform-btn").classList.add("is-on");renderToolOpts();updateSelFloat();drawOverlay();
   }
   function startTransformSelection(){
@@ -2083,7 +2116,7 @@
     if(!b){toast("选区为空");return}
     xform={
       selectionOnly:true,origMask:m,
-      bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false
+      bx:b.x,by:b.y,bw:b.w,bh:b.h,ocx:b.x+b.w/2,ocy:b.y+b.h/2,cx:b.x+b.w/2,cy:b.y+b.h/2,sx:1,sy:1,rot:0,flipX:false,flipY:false,lockRatio:true
     };
     $("ps-xform-btn").classList.add("is-on");renderToolOpts();updateSelFloat();drawOverlay();
   }
@@ -2159,16 +2192,21 @@
     xform.cx=xform.ocx??xform.cx;xform.cy=xform.ocy??xform.cy;
     paintTransform();drawOverlay();renderToolOpts();
   }
+  function linkRatioBtn(id,on,title){
+    return `<button type="button" class="ps-link-btn${on?" is-on":""}" id="${id}" aria-pressed="${on}" title="${title}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 7H8a5 5 0 0 0 0 10h2"/><path d="M14 7h2a5 5 0 0 1 0 10h-2"/><path d="M8.5 12h7"/></svg></button>`;
+  }
   function setXformWidth(v){
     if(!xform||!isFinite(v)||v<=0)return;
     const cur=xform.bw*xform.sx,k=clamp(v/cur,0.01/xform.sx,20/xform.sx);
-    xform.sx=clamp(xform.sx*k,0.01,20);xform.sy=clamp(xform.sy*k,0.01,20);
+    if(xform.lockRatio!==false){xform.sx=clamp(xform.sx*k,0.01,20);xform.sy=clamp(xform.sy*k,0.01,20)}
+    else xform.sx=clamp(xform.sx*k,0.01,20);
     paintTransform();drawOverlay();renderToolOpts();
   }
   function setXformHeight(v){
     if(!xform||!isFinite(v)||v<=0)return;
     const cur=xform.bh*xform.sy,k=clamp(v/cur,0.01/xform.sy,20/xform.sy);
-    xform.sx=clamp(xform.sx*k,0.01,20);xform.sy=clamp(xform.sy*k,0.01,20);
+    if(xform.lockRatio!==false){xform.sx=clamp(xform.sx*k,0.01,20);xform.sy=clamp(xform.sy*k,0.01,20)}
+    else xform.sy=clamp(xform.sy*k,0.01,20);
     paintTransform();drawOverlay();renderToolOpts();
   }
   function setXformAngle(deg){
@@ -3173,7 +3211,7 @@
     const lines=[],glyphs=[];
     if(m.direction==="vertical"){
       // 直排（仿 PS）：每列自上而下；段落框满一列后自动换到左侧新列，列顺序严格从右往左。
-      // 中文与全角字符逐字正立；英文/数字默认同样正立（可用“旋转英文”开启 PS 标准垂直罗马对齐的 90° 旋转）。
+      // 中文与全角字符逐字正立；英文/数字默认按 PS 标准垂直罗马对齐旋转 90°（取消勾选“旋转英文”可改为正立逐字向下）。
       const maxColH=isPara?Math.max(24,m.h-8):Infinity;
       const rotateLatin=!!m.verticalLatinRotate;
       const isHalfwidth=ch=>ch!==" "&&/^[\u0000-\u024F\u2000-\u206F]+$/.test(ch);
@@ -6507,7 +6545,7 @@
       const baseFx=normalizeFX(cloneFX(l.fx));baseFx.fillOpacity=0;baseFx.backdropBlur={on:false,radius:0,tint:"#ffffff",tintOpacity:0};
       pushPixelLayer({...l,fx:baseFx});
       const snapCtx=makeCanvas(w,h);backdropBlurLayer(l,below,100,snapCtx.getContext("2d"));
-      pushPixelLayer({name:"下方快照 · "+(l.name||"毛玻璃"),blend:l.blend||"source-over",opacity:l.opacity??100,clipped:true,visible:l.visible,fx:null,mask:null,colorLabel:null,alphaLock:false,lockPos:false,ctx:snapCtx});
+      pushPixelLayer({name:"下方快照 · "+(l.name||"毛玻璃"),blend:l.blend||"source-over",opacity:l.opacity??100,clipped:true,visible:l.visible,fx:null,mask:null,colorLabel:null,alphaLock:false,lockPos:false},snapCtx);
     }
     // 自底向上写入：与内部 layers 数组一致，不再 reverse()
     function pushUnit(u){
@@ -6558,6 +6596,18 @@
     const paint=c=>{c.save();drawShapeData(c,l.shapeData);c.restore()};
     if(useSelection)withSelection(l.ctx,paint);
     else{l.ctx.clearRect(0,0,W,H);paint(l.ctx)}
+  }
+  function setShapeSize(axis,v){
+    const l=activeLayer(),sd=l?.shapeData;
+    if(!l||!sd||l.isFolder||l.adjustment||l.lockPos||!isFinite(v)||v<=0)return;
+    if(sd.type==="line"||sd.type==="arrow")return;
+    const cw=Math.max(0.01,Number(sd.w)||1),ch=Math.max(0.01,Number(sd.h)||1),cx=sd.x+cw/2,cy=sd.y+ch/2;
+    const lock=toolOpts.shapeLockRatio!==false;
+    let nw=cw,nh=ch;
+    if(axis==="w"){nw=clamp(v,1,16384);nh=lock?nw*ch/cw:ch}
+    else{nh=clamp(v,1,16384);nw=lock?nh*cw/ch:cw}
+    sd.x=cx-nw/2;sd.y=cy-nh/2;sd.w=nw;sd.h=nh;
+    renderShapeLayer(l);render();syncInspectorProps();renderToolOpts();pushHistory("更改形状尺寸");
   }
   function drawShapeData(ctx,sd){
     const st=sd.type||"rect",x=sd.x,y=sd.y,w=Math.max(0.01,sd.w),h=Math.max(0.01,sd.h),cx=x+w/2,cy=y+h/2,rx=Math.max(0.01,w/2),ry=Math.max(0.01,h/2);
@@ -6670,13 +6720,16 @@
     else if(!optsBar.style.minHeight)optsBar.style.minHeight=optsBar.getBoundingClientRect().height+"px";
     if(xform){
       const deg=Math.round((xform.rot*180/Math.PI+360)%360);
+      const locked=xform.lockRatio!==false;
       optsBar.innerHTML=`<span class="ps-opt-tag">自由变换</span>
-        <span class="ps-opt"><label>W</label><input type="number" id="ps-xf-w" min="1" max="65536" step="1" value="${Math.round(xform.bw*xform.sx)}" style="width:72px" title="宽度（等比联动高度）"><small>px</small></span>
-        <span class="ps-opt"><label>H</label><input type="number" id="ps-xf-h" min="1" max="65536" step="1" value="${Math.round(xform.bh*xform.sy)}" style="width:72px" title="高度（等比联动宽度）"><small>px</small></span>
+        <span class="ps-opt"><label>W</label><input type="number" id="ps-xf-w" min="1" max="65536" step="1" value="${Math.round(xform.bw*xform.sx)}" style="width:72px" title="${locked?"宽度（等比联动高度）":"宽度（独立调整）"}"><small>px</small></span>
+        ${linkRatioBtn("ps-xf-link",locked,"保持长宽比（按下等比，不按可变比例）")}
+        <span class="ps-opt"><label>H</label><input type="number" id="ps-xf-h" min="1" max="65536" step="1" value="${Math.round(xform.bh*xform.sy)}" style="width:72px" title="${locked?"高度（等比联动宽度）":"高度（独立调整）"}"><small>px</small></span>
         <span class="ps-opt"><label>∠</label><input type="number" id="ps-xf-a" min="-360" max="360" step="0.1" value="${deg}" style="width:66px" title="旋转角度"><small>°</small></span>
         <button type="button" class="ps-btn" id="ps-xf-cancel" style="height:28px">⊘ 取消</button>
-        <button type="button" class="ps-btn primary" id="ps-xf-ok" style="height:28px">✓ 确认变换</button><span class="ps-opt">${freeTextTransform(xform)?"自由缩放 · Shift 等比":"等比缩放 · Shift 自由"} · Alt 从中心 · 右键翻转/旋转 · 双击确认</span>`;
+        <button type="button" class="ps-btn primary" id="ps-xf-ok" style="height:28px">✓ 确认变换</button><span class="ps-opt">${locked?"已锁定长宽比 · 拖动角点等比、边点单轴；Shift 临时自由":"自由缩放 · 拖动角点可分别改宽高；Shift 临时等比"} · Alt 从中心 · 右键翻转/旋转 · 双击确认</span>`;
       $("ps-xf-ok").onclick=commitTransform;$("ps-xf-cancel").onclick=cancelTransform;
+      $("ps-xf-link").onclick=()=>{xform.lockRatio=!locked;renderToolOpts();drawOverlay()};
       $("ps-xf-w").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformWidth(v);else renderToolOpts()};
       $("ps-xf-h").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformHeight(v);else renderToolOpts()};
       $("ps-xf-a").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformAngle(v);else renderToolOpts()};
@@ -6694,7 +6747,7 @@
         <label class="ps-opt"><input type="checkbox" data-opt="textUnderline" ${toolOpts.textUnderline?"checked":""}><u>下划线</u></label>
         <label class="ps-opt"><input type="checkbox" data-opt="textStrike" ${toolOpts.textStrike?"checked":""}><s>删除线</s></label>
         <label class="ps-opt">方向 <select data-opt="textDir"><option value="horizontal"${toolOpts.textDir!=="vertical"?" selected":""}>横排</option><option value="vertical"${toolOpts.textDir==="vertical"?" selected":""}>直排</option></select></label>
-        ${toolOpts.textDir==="vertical"?`<label class="ps-opt" title="直排时把英文/数字旋转 90° 沿列向下（PS 标准垂直罗马对齐方式）；默认关闭，英文保持正立逐字向下"><input type="checkbox" data-opt="textVerticalLatin" ${toolOpts.textVerticalLatin?"checked":""}> 旋转英文</label>`:""}
+        ${toolOpts.textDir==="vertical"?`<label class="ps-opt" title="直排时把英文/数字旋转 90° 沿列向下（PS 标准垂直罗马对齐方式）；默认开启，取消勾选后英文保持正立逐字向下"><input type="checkbox" data-opt="textVerticalLatin" ${toolOpts.textVerticalLatin?"checked":""}> 旋转英文</label>`:""}
         <label class="ps-opt">样式预设 <select data-opt="textStylePreset"><option value="">自定义</option>${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("")}</select></label>
         <label class="ps-opt">行距 <input type="number" data-opt="textLeading" min="50" max="400" value="${toolOpts.textLeading}">%</label>
         <label class="ps-opt">字距 <input type="number" data-opt="textTracking" min="-20" max="100" value="${toolOpts.textTracking}">px</label>
@@ -6712,6 +6765,9 @@
       const cw=cropRect?Math.round(cropRect.w):W,ch=cropRect?Math.round(cropRect.h):H;
       const preset=cropPresetValue(),[fieldW,fieldH]=cropFieldValues();
       const isDimPreset=preset==="dimensions"||!!CROP_SIZE_PRESETS[preset];
+      const blankFields=preset==="custom"||preset==="dimensions";
+      const placeholderW=preset==="dimensions"?"宽度":preset==="custom"?"比例宽":"";
+      const placeholderH=preset==="dimensions"?"高度":preset==="custom"?"比例高":"";
       const opt=(v,label)=>`<option value="${v}"${preset===v?" selected":""}>${label}</option>`;
       const savedOpts=cropCustomPresets.map(p=>opt("custom:"+p.id,p.name)).join("");
       html+=`<span class="ps-opt"><select data-opt="cropPreset" aria-label="裁剪预设" title="裁剪预设（仿 Photoshop：比例、宽×高×分辨率、原始比例、常用比例、前面的图像、新建/删除预设）" style="max-width:210px">
@@ -6721,8 +6777,8 @@
           ${savedOpts?`<optgroup label="自定义裁剪预设">${savedOpts}</optgroup>`:""}
           ${opt("__new","新建裁剪预设…")}${opt("__delete","删除裁剪预设…")}
         </select></span>
-        <span class="ps-opt"><input type="number" id="ps-crop-w" value="${fieldW}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪宽度（像素，可大于画布以扩展）":"比例宽度"}"><button type="button" class="ps-btn icon-only" id="ps-crop-swap" title="交换宽高" style="height:26px;width:26px">⇄</button><input type="number" id="ps-crop-h" value="${fieldH}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪高度（像素，可大于画布以扩展）":"比例高度"}"></span>
-        ${isDimPreset?`<span class="ps-opt"><label>分辨率</label><input type="number" id="ps-crop-ppi" value="${toolOpts.cropPpi||300}" min="36" max="1200" style="width:58px"><small style="color:var(--muted)">ppi</small></span>`:""}
+        <span class="ps-opt"><input type="number" id="ps-crop-w" value="${fieldW}" placeholder="${placeholderW}" aria-label="${placeholderW||"裁剪宽度"}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪宽度（像素，可大于画布以扩展）":"比例宽度"}"><button type="button" class="ps-btn icon-only" id="ps-crop-swap" title="交换宽高" style="height:26px;width:26px">⇄</button><input type="number" id="ps-crop-h" value="${fieldH}" placeholder="${placeholderH}" aria-label="${placeholderH||"裁剪高度"}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪高度（像素，可大于画布以扩展）":"比例高度"}"></span>
+        ${isDimPreset?`<span class="ps-opt"><label>分辨率</label><input type="number" id="ps-crop-ppi" value="${cropFieldPpiValue()}" placeholder="分辨率" aria-label="分辨率" min="36" max="1200" style="width:58px"><small style="color:var(--muted)">ppi</small></span>`:""}
         <button type="button" class="ps-btn" id="ps-crop-clear" title="清除裁剪预设与比例，恢复整幅画布">清除</button>
         <span class="ps-opt"><label><input type="checkbox" data-opt="cropDelete"${toolOpts.cropDelete?" checked":""}> 删除裁剪的像素</label></span>
         <label class="ps-opt">拉直 <input type="number" id="ps-angle" min="-180" max="180" step="0.1" value="${cropAngle}">°</label>
@@ -6853,6 +6909,13 @@
           <span class="ps-opt"><label><input type="checkbox" data-opt="shapeStroke"${toolOpts.shapeStroke?" checked":""}> 描边</label></span>`;
       }
       html+=`<span class="ps-opt"><label>线宽</label><input type="range" data-opt="shapeWidth" min="1" max="40" value="${toolOpts.shapeWidth}"><output>${toolOpts.shapeWidth}px</output></span>`;
+      const activeShape=activeLayer(),sdShape=activeShape?.shapeData&&!activeShape.isFolder&&!["line","arrow"].includes(activeShape.shapeData.type)?activeShape.shapeData:null;
+      if(sdShape){
+        const slock=toolOpts.shapeLockRatio!==false;
+        html+=`<span class="ps-opt"><label>W</label><input type="number" id="ps-shape-opt-w" min="1" max="16384" step="1" value="${Math.round(sdShape.w)}" style="width:72px" title="${slock?"宽度（等比联动高度）":"宽度（独立调整）"}"><small>px</small></span>
+          ${linkRatioBtn("ps-shape-opt-link",slock,"保持长宽比（按下等比，不按可变比例）")}
+          <span class="ps-opt"><label>H</label><input type="number" id="ps-shape-opt-h" min="1" max="16384" step="1" value="${Math.round(sdShape.h)}" style="width:72px" title="${slock?"高度（等比联动宽度）":"高度（独立调整）"}"><small>px</small></span>`;
+      }
     }else if(tool==="move"){
       html+=`<span class="ps-opt"><label><input type="checkbox" data-opt="autoSelect"${toolOpts.autoSelect?" checked":""}> 自动选择</label></span>
         <span class="ps-opt"><label><input type="checkbox" data-opt="showTransform"${toolOpts.showTransform?" checked":""}> 显示变换控件</label></span>
@@ -6988,7 +7051,12 @@
     };
     if($("ps-crop-w")){
       $("ps-crop-w").onchange=$("ps-crop-h").onchange=updateCropFromFields;
-      if($("ps-crop-ppi"))$("ps-crop-ppi").onchange=()=>{toolOpts.cropPpi=clamp(Number($("ps-crop-ppi").value)||300,36,1200);drawOverlay()};
+      if($("ps-crop-ppi"))$("ps-crop-ppi").onchange=()=>{const raw=$("ps-crop-ppi").value.trim();if(toolOpts.cropPreset==="dimensions")toolOpts.cropInputPpi=raw;toolOpts.cropPpi=clamp(Number(raw)||300,36,1200);drawOverlay()};
+    }
+    if($("ps-shape-opt-link")){
+      $("ps-shape-opt-link").onclick=()=>{toolOpts.shapeLockRatio=toolOpts.shapeLockRatio===false;renderToolOpts()};
+      $("ps-shape-opt-w").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setShapeSize("w",v);else renderToolOpts()};
+      $("ps-shape-opt-h").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setShapeSize("h",v);else renderToolOpts()};
     }
     for(const b of optsBar.querySelectorAll("[data-selmode]"))b.onclick=()=>{
       toolOpts.selMode=b.dataset.selmode;
@@ -7728,7 +7796,8 @@
         const hx=mode.includes("w")?-1:mode.includes("e")?1:0,hy=mode.includes("n")?-1:mode.includes("s")?1:0;
         const k=e.altKey?2:1,w=st.bw*st.sx,h=st.bh*st.sy;
         let rx=1+k*hx*(dx*c+dy*s)/w,ry=1+k*hy*(dy*c-dx*s)/h;
-        const uniform=freeTextTransform(st)?e.shiftKey:!e.shiftKey;
+        const corner=!!(hx&&hy),locked=st.lockRatio!==false;
+        const uniform=corner?(e.shiftKey?!locked:locked):false;
         if(uniform)rx=ry=hx&&hy?(rx*w*w+ry*h*h)/(w*w+h*h):hx?rx:ry;
         // 用对侧锚点到拖动手柄的向量计算比例，吸附时保持锚点不动。
         const vx=(hx*w*c-hy*h*s)/k,vy=(hx*w*s+hy*h*c)/k;
@@ -8076,7 +8145,7 @@
         const shape=createLayer("形状 "+layerSeq,"transparent");
         shape.shapeData=shapeDataFromTool(act.sx,act.sy,act.ex,act.ey);
         renderShapeLayer(shape,true);
-        insertLayer(shape);changed("新建形状图层");
+        insertLayer(shape);changed("新建形状图层");renderToolOpts();
       }else drawOverlay();
     }else if(act.type==="gradient"){
       if(Math.hypot(act.ex-act.sx,act.ey-act.sy)>2){drawGradient(editingMask&&layer.maskCtx||layer.ctx,act.sx,act.sy,act.ex,act.ey);render();pushHistory("渐变填充")}else drawOverlay();
@@ -8112,6 +8181,7 @@
     syncCanvasSize();fitView();if(tool==="crop")setTool("move");changed(label);
   }
   function applyCrop(){
+    if($("ps-crop-w")&&$("ps-crop-h"))updateCropFromFields();
     if(!cropRect||cropRect.w<4||cropRect.h<4){toast("请先拖动选择裁剪区域");return}
     const {x,y,w,h}=cropRect;
     const nw=Math.round(w),nh=Math.round(h);
@@ -10201,8 +10271,13 @@
       if(!v.trim()){toast("文件名不能为空");return}
       base=v.trim().replace(/\.(psd|psb)$/i,"");
     }
-    const blob=exportPSD({name:base,trackName:!copy,silent:true});
-    if(blob)toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);
+    try{
+      const blob=exportPSD({name:base,trackName:!copy,silent:true});
+      if(blob)toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);
+    }catch(err){
+      console.error(err);
+      toast("PSD 导出失败："+(err?.message||err));
+    }
   }
   $("ps-export-btn").onclick=()=>{commitTransform();commitTextEdit();expDlg.showModal()};
   $("ps-export-fmt").onchange=e=>{$("ps-export-qual-wrap").hidden=["image/png","project","psd"].includes(e.target.value)};
@@ -10214,8 +10289,13 @@
   function doExportConfirmed(name,fmt){
     if(fmt==="psd"){
       const base=name.replace(/\.psd$/i,"")||"pugua-ps-artwork";
-      const blob=exportPSD({name:base,trackName:false,silent:true});
-      if(blob){expDlg.close();toast(`已导出分层 PSD：${base}.psd`)}
+      try{
+        const blob=exportPSD({name:base,trackName:false,silent:true});
+        if(blob){expDlg.close();toast(`已导出分层 PSD：${base}.psd`)}
+      }catch(err){
+        console.error(err);
+        toast("PSD 导出失败："+(err?.message||err));
+      }
       return;
     }
     if(fmt==="project"){
@@ -10896,6 +10976,7 @@
         setVal("ps-shape-angle",Math.round((Number(sd.angle)||0)*10)/10);
         const rr=sd.radii||[0,0,0,0],map={r0:0,r1:1,r2:3,r3:2};
         for(const [id,idx] of Object.entries(map))setVal("ps-shape-"+id,Math.round(Number(rr[idx])||0));
+        const rsum=$("ps-shape-r-summary");if(rsum)rsum.textContent=[rr[0],rr[1],rr[3],rr[2]].map(v=>Math.round(Number(v)||0)+"像素").join(" ");
         for(const b of $("ps-shape-align")?.querySelectorAll("[data-shape-align]")||[])b.setAttribute("aria-pressed",String((sd.strokeAlign||"center")===b.dataset.shapeAlign));
         $("ps-shape-link")?.setAttribute("aria-pressed",String(sd.linked!==false));
       }
@@ -10908,6 +10989,7 @@
         const bb=l.fx?.backdropBlur;const on=!!bb?.on;
         $("ps-glass-opts").hidden=!on;
         for(const btn of $("ps-glass-presets").querySelectorAll("[data-glass]")){
+          if(btn.dataset.glass==="off"){btn.classList.remove("is-on");continue}
           const pr=GLASS_PRESETS[btn.dataset.glass];
           btn.classList.toggle("is-on",on&&Math.abs((bb.radius||0)-(pr?.radius||0))<0.6&&Math.round((bb.tintOpacity??0))===pr.tintOpacity);
         }
