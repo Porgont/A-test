@@ -365,7 +365,7 @@
     if(pr.shadow){fx.dropShadows=[{on:true,color:"#0a1938",opacity:pr.shadow.opacity,angle:120,dist:pr.shadow.dist,spread:0,size:pr.shadow.size}];fx.dropShadow=fx.dropShadows[0]}
     else{fx.dropShadows=[defaultDropShadow()];fx.dropShadow=fx.dropShadows[0]}
     l.fx=fx;render();syncInspectorProps();syncFXQuickPane();
-    changed("毛玻璃预设 · "+pr.label);
+    histChangedIds=new Set();changed("毛玻璃预设 · "+pr.label);
     toast("已套用「"+pr.label+"」：仅模糊形状下方内容，可继续调半径");
   }
   function glassBelowSnapshot(idx){
@@ -385,9 +385,10 @@
     }
     return c;
   }
-  function materializeGlassLayer(l=activeLayer()){
-    if(!l||!l.fx?.backdropBlur?.on){toast("请先选择已套用背景模糊的图层");return}
-    const idx=layers.indexOf(l);if(idx<0)return;
+  function materializeGlassLayer(l=activeLayer(),opts={}){
+    const silent=!!opts?.silent;
+    if(!l||!l.fx?.backdropBlur?.on){if(!silent)toast("请先选择已套用背景模糊的图层");return false}
+    const idx=layers.indexOf(l);if(idx<0)return false;
     commitTextEdit();commitTransform();
     const bb=l.fx.backdropBlur;
     const below=glassBelowSnapshot(idx);
@@ -414,9 +415,10 @@
     let pos=idx+1;
     while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
     layers.splice(pos,0,nl);
-    focusLayers([l]);
-    changed("转为普通样式");
-    toast("已还原为普通图层：底图 + 矩形 + 剪贴的高斯模糊副本");
+    if(!silent)focusLayers([l]);
+    histChangedIds=new Set([nl.id]);changed("转为普通样式");
+    if(!silent)toast("已还原为普通图层：底图 + 矩形 + 剪贴的高斯模糊副本");
+    return true;
   }
   let copiedFX=null,soloBackup=null;
 
@@ -717,6 +719,9 @@
   }
 
   /* ---------- 历史记录 ---------- */
+  // 大型画布（如上万像素照片）每份历史若全量克隆所有图层会瞬间吃满内存并提前丢弃旧步骤；
+  // 只改动部分图层的操作（移动、转为普通样式等）可显式声明改动图层，其余图层复用上一份历史的画布。
+  let histChangedIds=null;
   function pushHistory(label,f=null,selectionOnly=false){
     if(!f)commitSelFloat();
     if(adjBackup){adjBackup=null;resetAdjSliders()}
@@ -724,6 +729,8 @@
     const previous=history[histIdx];
     const reuse=selectionOnly||!!f;
     const prior=new Map(reuse&&previous?previous.layers.map(l=>[l.id,l]):[]);
+    const changedIds=histChangedIds;histChangedIds=null;
+    const shared=new Map(!reuse&&changedIds&&previous?previous.layers.map(l=>[l.id,l]):[]);
     // 不保存活动图层引用或可写预览缓冲。浮动步骤仅记录偏移与不可变素材。
     const floating=f?{...f,layerId:f.layer.id,layer:null,liveMask:null}:null;
     const snap={
@@ -735,10 +742,12 @@
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         canvas:(l.isFolder||l.adjustment)?null:f?.layer===l&&!f.editingMask?f.baseCanvas:
-          (prior.get(l.id)?.canvas&&previous.floating?.layerId!==l.id?prior.get(l.id).canvas:cloneCanvas(l.canvas)),
+          (prior.get(l.id)?.canvas&&previous.floating?.layerId!==l.id?prior.get(l.id).canvas:
+            (shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating?shared.get(l.id).canvas:cloneCanvas(l.canvas))),
         mask:f?.layer===l&&f.editingMask?f.baseCanvas:
-          (prior.get(l.id)?.mask&&previous.floating?.layerId!==l.id?prior.get(l.id).mask:cloneCanvas(l.mask)),
-        backing:l.backing?(prior.get(l.id)?.backing||{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}):null
+          (prior.get(l.id)?.mask&&previous.floating?.layerId!==l.id?prior.get(l.id).mask:
+            (shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating?shared.get(l.id).mask:cloneCanvas(l.mask))),
+        backing:l.backing?(prior.get(l.id)?.backing||(shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating&&shared.get(l.id).backing)||{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}):null
       })),
       smartSources:collectSmartSources(layers,previous)
     };
@@ -1193,14 +1202,26 @@
   function drawLayerWithFX(targetCtx,l,opacity,base){
     const fx=(l.fx&&Array.isArray(l.fx.strokes)&&Array.isArray(l.fx.dropShadows))?l.fx:(l.fx=normalizeFX(l.fx));
     let src=(l.mask||hasAnyFX(fx)||(fx.fillOpacity??100)<100)?renderLayerComposite(l):l.canvas;
+    let silhouette=src;
+    const hasExtFX=fx.dropShadows.some(d=>d.on)||fx.outerGlow?.on||fx.strokes.some(s=>s.on);
     if(l.clipped&&base){
+      // 快速路径：剪贴层自身无样式/蒙版时，只在基底内容包围盒内做裁切合成，避免每帧分配整张画布（大图移动时非常关键）
+      const bb=cachedAlphaBounds(base.canvas);
+      if(bb&&!hasAnyFX(fx)&&!l.mask){
+        const c=makeCanvas(bb.w,bb.h),cc=c.getContext("2d");
+        cc.drawImage(src,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
+        cc.globalCompositeOperation="destination-in";cc.globalAlpha=base.opacity/100;
+        cc.drawImage(base.canvas,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
+        cc.globalAlpha=1;if(base.mask)cc.drawImage(base.mask,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
+        targetCtx.save();targetCtx.globalAlpha=opacity;targetCtx.globalCompositeOperation=l.blend||"source-over";
+        targetCtx.drawImage(c,bb.x,bb.y);targetCtx.restore();
+        return;
+      }
       const c=makeCanvas(W,H),ctx=c.getContext("2d");
       ctx.drawImage(src,0,0);ctx.globalCompositeOperation="destination-in";
       ctx.globalAlpha=base.opacity/100;ctx.drawImage(base.canvas,0,0);
-      ctx.globalAlpha=1;if(base.mask)ctx.drawImage(base.mask,0,0);src=c;
+      ctx.globalAlpha=1;if(base.mask)ctx.drawImage(base.mask,0,0);src=c;silhouette=src;
     }
-    let silhouette=src;
-    const hasExtFX=fx.dropShadows.some(d=>d.on)||fx.outerGlow?.on||fx.strokes.some(s=>s.on);
     if((fx.fillOpacity??100)<100&&!l.clipped&&hasExtFX){
       silhouette=l.canvas;
       if(l.mask){
@@ -1923,6 +1944,14 @@
     if(maxX<minX)return strict?null:{x:Math.round(cw*0.2),y:Math.round(ch*0.2),w:Math.round(cw*0.6),h:Math.round(ch*0.6)};
     return {x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
   }
+  // 以画布对象为键缓存有效像素包围盒（移动/变换会生成新画布对象，缓存自动失效）
+  const alphaBoundsCache=new WeakMap();
+  function cachedAlphaBounds(canvas){
+    if(!canvas)return null;
+    let b=alphaBoundsCache.get(canvas);
+    if(b===undefined){try{b=findContentBounds(canvas,true)}catch{b=null}alphaBoundsCache.set(canvas,b)}
+    return b;
+  }
   function layerContentBounds(l){
     if(l.textData)return textBoxBounds(l.textData);
     if(l.backing?.canvas){
@@ -2061,10 +2090,15 @@
     const pts=[sx,sx+src.width].flatMap(x=>[sy,sy+src.height].map(y=>m.transformPoint({x,y})));
     const x=Math.floor(Math.min(0,...pts.map(p=>p.x))),y=Math.floor(Math.min(0,...pts.map(p=>p.y)));
     const w=Math.ceil(Math.max(W,...pts.map(p=>p.x)))-x,h=Math.ceil(Math.max(H,...pts.map(p=>p.y)))-y;
-    function draw(image,dx=0,dy=0,width=W,height=H,sub=null){
+    function draw(image,dx=0,dy=0,width=W,height=H,sub=null,reuse=null){
       if(!image)return null;
-      const c=makeCanvas(width,height),ctx=c.getContext("2d");
-      ctx.save();ctx.translate(-dx,-dy);ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
+      // 拖动过程中复用上一步生成的中间画布，避免每个 pointermove 都新分配整张 W×H 画布（大图明显掉帧）
+      let c=reuse&&reuse!==item.canvas&&reuse!==item.mask&&reuse.width===width&&reuse.height===height?reuse:null;
+      if(!c)c=makeCanvas(width,height);
+      const ctx=c.getContext("2d");
+      ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+      if(c===reuse)ctx.clearRect(0,0,width,height);
+      ctx.translate(-dx,-dy);ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
       applyInterp(ctx);
       // 只绘制有像素的内容包围盒（栅格化文字等小面积图层缩放时大幅提速）
       if(sub&&sub.w>0&&sub.h>0&&(sub.w<image.width||sub.h<image.height))ctx.drawImage(image,sx+sub.x,sy+sub.y,sub.w,sub.h,sx+sub.x,sy+sub.y,sub.w,sub.h);
@@ -2073,7 +2107,7 @@
     }
     if(item._cb===undefined){try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
     if(item._mb===undefined){try{item._mb=ms?findContentBounds(ms,true):null}catch{item._mb=null}}
-    l.canvas=draw(src,0,0,W,H,item._cb);l.ctx=l.canvas.getContext("2d");l.mask=draw(ms,0,0,W,H,item._mb);l.maskCtx=l.mask?.getContext("2d");
+    l.canvas=draw(src,0,0,W,H,item._cb,l.canvas);l.ctx=l.canvas.getContext("2d");l.mask=draw(ms,0,0,W,H,item._mb,l.mask);l.maskCtx=l.mask?.getContext("2d");
     let needBack=false;
     if(keep&&(w>W||h>H)){
       if(b)needBack=true;
@@ -6521,6 +6555,11 @@
   function exportPSD(opts={}){
     if(!docs.length)return;
     commitTransform();commitTextEdit();render();
+    // PSD 导出要求毛玻璃图层必须是普通样式：导出前自动把仍在用实时背景模糊的图层转换为「底图 + 矩形 + 剪贴的高斯模糊副本」
+    const liveGlass=layers.filter(l=>!l.isFolder&&!l.adjustment&&l.fx?.backdropBlur?.on);
+    let autoConverted=0;
+    for(const g of liveGlass){if(materializeGlassLayer(g,{silent:true}))autoConverted++}
+    if(autoConverted){commitTransform();commitTextEdit();render()}
     const w=W,h=H,total=w*h;
     const pixLayers=layers.filter(l=>!l.isFolder&&!l.adjustment);
     if(!pixLayers.length){toast("没有可导出的像素图层");return}
@@ -6610,7 +6649,10 @@
     function pushLayerOrGlass(l){
       if(!l||l.isFolder||l.adjustment||!l.fx?.backdropBlur?.on){pushPixelLayer(l);return}
       const idx=layers.indexOf(l),below=glassBelowCanvas(idx);
-      const baseFx=normalizeFX(cloneFX(l.fx));baseFx.fillOpacity=0;baseFx.backdropBlur={on:false,radius:0,tint:"#ffffff",tintOpacity:0};
+      // Photoshop 的剪贴组在基底图层填充不透明度为 0 时不会显示上方剪贴内容（网页端不受此限），
+      // 因此导出时与「转为普通样式」保持同一结构：基底恢复为不透明填充，模糊快照剪贴在基底上方。
+      const prevFill=l._glassBase?.fillOpacity;
+      const baseFx=normalizeFX(cloneFX(l.fx));baseFx.fillOpacity=(prevFill==null||prevFill===0)?100:prevFill;baseFx.backdropBlur={on:false,radius:0,tint:"#ffffff",tintOpacity:0};
       pushPixelLayer({...l,fx:baseFx});
       const snapCtx=makeCanvas(w,h);backdropBlurLayer(l,below,100,snapCtx.getContext("2d"));
       pushPixelLayer({name:"下方快照 · "+(l.name||"毛玻璃"),blend:l.blend||"source-over",opacity:l.opacity??100,clipped:true,visible:l.visible,fx:null,mask:null,colorLabel:null,alphaLock:false,lockPos:false},snapCtx);
@@ -8201,6 +8243,7 @@
         else if(act.type==="move"){
       if(act.items){
         moveItems(act.items,act.lastDx,act.lastDy,true);
+        histChangedIds=new Set(act.items.map(i=>i.l.id));
         render();renderLayerList();pushHistory(act.copy?"复制并移动":"移动图层");
       }
       drawOverlay();
@@ -10303,7 +10346,7 @@
     if(W*H>16000000)issues.push({level:"warn",text:"画布像素超过 1600 万，导出与浏览器渲染可能较慢或内存不足"});
     const glass=layers.filter(l=>l?.fx?.backdropBlur?.on&&!l.isFolder);
     if(glass.length){
-      if(fmt==="psd")issues.push({level:"warn",text:"检测到 "+glass.length+" 个背景模糊（毛玻璃）图层：PSD 会导出为「形状基底 + 剪贴的模糊快照层」，不是实时智能滤镜；在 Photoshop 中修改下方背景后快照不会自动重算"});
+      if(fmt==="psd")issues.push({level:"warn",text:"检测到 "+glass.length+" 个背景模糊（毛玻璃）图层：导出 PSD 前会自动转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本），与手动点「转为普通样式」结果相同"});
       else issues.push({level:"info",text:"背景模糊效果已实时渲染并会烘焙进导出图像"});
     }
     const miss=missingFontsInDoc?missingFontsInDoc():[];

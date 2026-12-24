@@ -3282,7 +3282,7 @@
     "输入命令、工具或滤镜名称，例如：高斯模糊 / 直排 / 导出 PSD": "Search commands, tools or filters, e.g. Gaussian Blur / Vertical / Export PSD",
     "画布像素超过 1600 万，导出与浏览器渲染可能较慢或内存不足": "Canvas exceeds 16 million pixels; export and rendering may be slow or run out of memory",
     "检测到": "Detected ",
-    "个背景模糊（毛玻璃）图层：PSD 会导出为「形状基底 + 剪贴的模糊快照层」，不是实时智能滤镜；在 Photoshop 中修改下方背景后快照不会自动重算": " background-blur (glass) layer(s): PSD export writes ‘shape base + clipped blurred snapshot layer’, not a live smart filter; changing content below in Photoshop will not refresh the snapshot",
+  "个背景模糊（毛玻璃）图层：导出 PSD 前会自动转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本），与手动点「转为普通样式」结果相同": " background-blur (glass) layer(s): before PSD export they are automatically converted to normal layers (base image + rectangle + clipped Gaussian-blurred copy), the same result as clicking “Convert to normal layers”",
     "背景模糊效果已实时渲染并会烘焙进导出图像": "Background blur is rendered live and will be baked into the exported image",
     "文档有缺少字体的文字图层：": "Document has text layers with missing fonts: ",
     "；文字将按替代字体或原 PSD 像素导出": "; text will export using fallback fonts or original PSD pixels",
