@@ -142,12 +142,16 @@
       <button type="button" class="ps-tool" data-tool="pen" aria-pressed="false" title="钢笔工具：点击添加锚点，拖动调整贝塞尔手柄 (P)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 19 7-7-4-4-7 7z"/><path d="m12 19-2 2 2-2 2 2"/><path d="M15 8V3l4 1-1 4z"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="ps-tool-name">钢笔</span><kbd>P</kbd>
       </button>
-      <button type="button" class="ps-tool" data-tool="text" aria-pressed="false" title="文字工具：拖动拉框输入文字 (T)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg><span class="ps-tool-name">文字</span><kbd>T</kbd>
-      </button>
-      <button type="button" class="ps-tool" data-tool="vtext" aria-pressed="false" title="直排文字工具：从上到下竖排，按列从右往左换列 (T)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M12 4v16M17 4v10M17 18v2"/></svg><span class="ps-tool-name">直排文字</span><kbd>⇧T</kbd>
-      </button>
+      <div class="ps-tool-group" data-tool-group="text">
+        <button type="button" class="ps-tool ps-tool-main" data-tool="text" data-group-main="text" aria-pressed="false" title="文字工具组 (T 当前方向 · Shift+T 切换横排/直排 · 悬停 / 右键 / 长按展开)">
+          <span class="ps-tool-ico" data-group-ico="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg></span><span class="ps-tool-name" data-group-name="text">横排文字</span><kbd>T</kbd>
+          <span class="ps-tool-caret" aria-hidden="true">◢</span>
+        </button>
+        <div class="ps-tool-flyout" data-tool-flyout="text" role="menu" hidden>
+          <button type="button" role="menuitem" data-subtool="text" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg><span>横排文字工具</span><kbd>T</kbd></button>
+          <button type="button" role="menuitem" data-subtool="vtext" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M12 4v16M17 4v10M17 18v2"/></svg><span>直排文字工具</span><kbd>⇧T</kbd></button>
+        </div>
+      </div>
       <button type="button" class="ps-tool" data-tool="eyedropper" aria-pressed="false" title="吸管取色 (I)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m19 5-4-4-2 2 1 1-9 9-2 5 5-2 9-9 1 1z"/></svg><span class="ps-tool-name">吸管</span><kbd>I</kbd>
       </button>
@@ -180,9 +184,11 @@
         <div class="ps-stage-wrap" id="ps-stage-wrap">
           <div class="ps-checker" id="ps-checker">
             <canvas id="ps-display"></canvas>
+            <canvas id="ps-view" aria-hidden="true"></canvas>
             <canvas id="ps-overlay"></canvas>
           </div>
         </div>
+        <canvas class="ps-crop-screen" id="ps-crop-screen" aria-hidden="true"></canvas>
         <div class="ps-sel-float" id="ps-sel-float" hidden role="toolbar" aria-label="选区浮动操作栏">
           <button type="button" data-sf="cut" title="通过剪切的图层 (Ctrl+Alt+Shift+J)">通过剪切</button>
           <button type="button" data-sf="copy" title="通过拷贝的图层 (Ctrl+J)">通过拷贝</button>

@@ -6,7 +6,9 @@
 
   const $=id=>document.getElementById(id);
   const display=$("ps-display"),dctx=display.getContext("2d");
+  const viewCanvas=$("ps-view"),viewCtx=viewCanvas?viewCanvas.getContext("2d"):null;
   const overlay=$("ps-overlay"),octx=overlay.getContext("2d");
+  const cropScreen=$("ps-crop-screen"),cropSctx=cropScreen?cropScreen.getContext("2d"):null;
   const canvasArea=$("ps-canvas-area"),stageWrap=$("ps-stage-wrap"),checker=$("ps-checker");
   const optsBar=$("ps-opts"),layerListEl=$("ps-layer-list"),hud=$("ps-hud"),toastEl=$("ps-toast");
   const sideEl=$("ps-side"),zoomRead=$("ps-zoom-read"),brushCursor=$("ps-brush-cursor");
@@ -102,8 +104,8 @@
     shapeType:"rect",shapeFill:true,shapeStroke:true,shapeWidth:4,shapeSides:5,shapePoints:5,shapeInner:48,shapeCustom:"heart",
     replaceSize:36,replaceHard:80,replaceTol:32,replaceOpacity:100,replaceMode:"hue",
     mixerSize:42,mixerHard:20,mixerMix:50,mixerWet:35,mixerFlow:60,
-    textFont:DEFAULT_TEXT_FONT,textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,
-    cropRatio:"free",cropDelete:true,cropFill:"transparent",textDir:"horizontal"
+    textFont:DEFAULT_TEXT_FONT,textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,textVerticalLatin:false,
+    cropRatio:"free",cropPreset:"custom",cropPpi:300,cropDelete:true,cropFill:"transparent",textDir:"horizontal"
   };
 
   const BRUSH_GROUP=["brush","pencil","replaceColor","mixer"];
@@ -140,6 +142,20 @@
         main.setAttribute("aria-pressed",String(BRUSH_GROUP.includes(tool)));
       }
       for(const b of bg.querySelectorAll("[data-subtool]"))b.setAttribute("aria-pressed",String(b.dataset.subtool===cur));
+    }
+    const tg=document.querySelector('.ps-tool-group[data-tool-group="text"]');
+    if(tg){
+      const cur=toolOpts.textDir==="vertical"?"vtext":"text";
+      const src=tg.querySelector(`[data-subtool="${cur}"]`)||tg.querySelector('[data-subtool="text"]');
+      const main=tg.querySelector("[data-group-main]");
+      if(src&&main){
+        const ico=main.querySelector(".ps-tool-ico"),nm=main.querySelector(".ps-tool-name");
+        if(ico)ico.innerHTML=src.querySelector("svg")?.outerHTML||"";
+        if(nm)nm.textContent=cur==="vtext"?"直排文字":"横排文字";
+        main.dataset.tool=cur;
+        main.setAttribute("aria-pressed",String(tool==="text"));
+      }
+      for(const b of tg.querySelectorAll("[data-subtool]"))b.setAttribute("aria-pressed",String(b.dataset.subtool===cur));
     }
     const sg=document.querySelector('.ps-tool-group[data-tool-group="shape"]');
     if(sg){
@@ -190,6 +206,7 @@
         if(lpFired){lpFired=false;e.preventDefault();e.stopPropagation();return}
         const grp=group.dataset.toolGroup;
         if(grp==="brush"){lastBrushTool=lastBrushTool||"brush";setTool(lastBrushTool)}
+        else if(grp==="text"){selectTextTool(toolOpts.textDir==="vertical"?"vertical":"horizontal")}
         else if(grp==="shape"){setTool("shape");renderToolOpts()}
         closeToolFlyouts();
       });
@@ -199,6 +216,9 @@
         if(group.dataset.toolGroup==="brush"){
           const bt=b.dataset.subtool;if(!BRUSH_GROUP.includes(bt))return;
           lastBrushTool=bt;setTool(bt);
+        }else if(group.dataset.toolGroup==="text"){
+          const st=b.dataset.subtool;if(st!=="text"&&st!=="vtext")return;
+          selectTextTool(st==="vtext"?"vertical":"horizontal");
         }else{
           const st=b.dataset.shaper;if(!SHAPE_CYCLE.includes(st))return;
           toolOpts.shapeType=st;setTool("shape");renderToolOpts();
@@ -377,6 +397,15 @@
   function smartRenderedSource(l){
     const base=l.smart.source;
     const filters=(Array.isArray(l.smart.filters)?l.smart.filters:[]).filter(f=>f.on!==false);
+    if(l.smart.preview&&filterState?.layer===l&&filterState.smartPreviewBase){
+      const pb=filterState.smartPreviewBase,pv=l.smart.preview;
+      const sp=scaledFilterParams(pv.kind,pv.params,pb.scale);
+      const out=filterImageData(pv.kind,{...sp,_seed:pv.seed||1},pb.pw,pb.ph,pb.data);
+      const small=makeCanvas(pb.pw,pb.ph);
+      small.getContext("2d").putImageData(new ImageData(out,pb.pw,pb.ph),0,0);
+      small._isPreview=true;small._targetW=pb.width;small._targetH=pb.height;
+      return small;
+    }
     if(l.smart.preview)filters.push({...l.smart.preview,on:true,preview:true});
     if(!filters.length)return base;
     let c=cloneCanvas(base),img=c.getContext("2d").getImageData(0,0,c.width,c.height);
@@ -392,17 +421,20 @@
   function renderSmartLayer(l){
     if(!l?.smart?.source)return;
     const source=smartRenderedSource(l),m=matrixFromArray(l.smart.matrix);
+    const sw=source._targetW||source.width,sh=source._targetH||source.height;
     const c=makeCanvas(W,H),ctx=c.getContext("2d");
     ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
     applyInterp(ctx);
-    ctx.drawImage(source,0,0);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(source,0,0,sw,sh);
     l.canvas=c;l.ctx=ctx;
     if(l.backing?.canvas){
       const bc=l.backing.canvas.getContext("2d");
       bc.clearRect(0,0,l.backing.canvas.width,l.backing.canvas.height);
       bc.save();bc.translate(-l.backing.x,-l.backing.y);
       bc.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);applyInterp(bc);
-      bc.drawImage(source,0,0);bc.restore();
+      bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality="high";
+      bc.drawImage(source,0,0,sw,sh);bc.restore();
     }
   }
   function hexToRgb(hex){const h=(hex||"#000000").replace("#","");return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0]}
@@ -894,12 +926,28 @@
     checker.style.width=W*zoom+"px";checker.style.height=H*zoom+"px";
     display.style.imageRendering=zoom>=1?"pixelated":"auto";
     overlay.style.imageRendering=zoom>=1?"pixelated":"auto";
+    if(viewCanvas)viewCanvas.style.imageRendering=zoom>=1?"pixelated":"auto";
+  }
+  // 视口专用显示层：按真实屏幕像素（缩放 × devicePixelRatio）重采样，避免 CSS 直接拉伸低分辨率画布导致发虚。
+  // 缩小（<100%）使用高质量平滑下采样；放大（>=100%）关闭平滑，保持 PS 式清晰像素块。
+  function paintView(){
+    if(!viewCtx||!viewCanvas)return;
+    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);return}
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const outW=Math.max(1,Math.round(W*zoom*dpr)),outH=Math.max(1,Math.round(H*zoom*dpr));
+    if(viewCanvas.width!==outW||viewCanvas.height!==outH){viewCanvas.width=outW;viewCanvas.height=outH}
+    viewCtx.setTransform(1,0,0,1,0,0);
+    viewCtx.clearRect(0,0,outW,outH);
+    if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
+    else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
+    viewCtx.drawImage(display,0,0,W,H,0,0,outW,outH);
   }
   function applyView(){
     const b=viewBounds();
     panX=clamp(panX,b.minX,b.maxX);
     panY=clamp(panY,b.minY,b.maxY);
     sizePreview();
+    paintView();
     stageWrap.style.transform=`translate3d(${Math.round(panX)}px,${Math.round(panY)}px,0)`;
     zoomRead.textContent=Math.round(zoom*100)+"%";
     updateDocTab();
@@ -1123,25 +1171,27 @@
   function backdropBlurLayer(l,belowCanvas,opacity=100,targetCtx=null){
     const b=l.fx?.backdropBlur;if(!b?.on)return null;
     const dst=targetCtx||dctx,radius=Math.max(0,Number(b.radius||14));
-    const blurred=makeCanvas(W,H),bc=blurred.getContext("2d");
-    bc.filter=radius>0?`blur(${radius}px)`:"none";bc.drawImage(belowCanvas,0,0);bc.filter="none";
-    const clip=makeCanvas(W,H),cc=clip.getContext("2d");
-    cc.drawImage(l.canvas,0,0);
-    if(l.mask){cc.globalCompositeOperation="destination-in";cc.drawImage(l.mask,0,0)}
-    bc.globalCompositeOperation="destination-in";bc.drawImage(clip,0,0);
+    // 每次重绘都直接读取当前已经画好的下方内容；图层移动/下方内容变化时自动跟随，不缓存快照
+    const out=makeCanvas(W,H),oc=out.getContext("2d");
+    if(radius>0){
+      const pad=Math.max(2,Math.ceil(radius*2));
+      const ext=makeCanvas(W+pad*2,H+pad*2),ec=ext.getContext("2d");
+      drawPaddedImage(ec,belowCanvas,W,H,pad);
+      oc.filter=`blur(${radius}px)`;oc.drawImage(ext,-pad,-pad);oc.filter="none";
+    }else oc.drawImage(belowCanvas,0,0);
+    // 只保留当前玻璃图层形状范围内（含蒙版）的模糊像素
+    oc.globalCompositeOperation="destination-in";oc.drawImage(l.canvas,0,0);
+    if(l.mask){oc.globalCompositeOperation="destination-in";oc.drawImage(l.mask,0,0)}
     if((b.tintOpacity??0)>0){
       const tint=makeCanvas(W,H),tc=tint.getContext("2d");
+      tc.globalAlpha=clamp((b.tintOpacity??35)/100,0,1);
       tc.fillStyle=b.tint||"#ffffff";tc.fillRect(0,0,W,H);
-      tc.globalCompositeOperation="destination-in";tc.drawImage(clip,0,0);
-      tc.globalAlpha=clamp((b.tintOpacity??35)/100,0,1);tc.globalCompositeOperation="source-atop";
-      // draw tint over blurred, clipped to shape
-      const comp=makeCanvas(W,H),coc=comp.getContext("2d");coc.drawImage(blurred,0,0);
-      coc.globalAlpha=clamp((b.tintOpacity??35)/100,0,1);coc.drawImage(tint,0,0);
-      dst.save();dst.globalAlpha=opacity;dst.drawImage(comp,0,0);dst.restore();
-    }else{
-      dst.save();dst.globalAlpha=opacity;dst.drawImage(blurred,0,0);dst.restore();
+      tc.globalAlpha=1;tc.globalCompositeOperation="destination-in";tc.drawImage(l.canvas,0,0);
+      if(l.mask){tc.globalCompositeOperation="destination-in";tc.drawImage(l.mask,0,0)}
+      oc.globalCompositeOperation="source-over";oc.drawImage(tint,0,0);
     }
-    return blurred;
+    dst.save();dst.globalAlpha=opacity;dst.drawImage(out,0,0);dst.restore();
+    return out;
   }
   function glassLayerIsolated(l,belowCanvas){
     const out=makeCanvas(W,H);const tmpBelow=belowCanvas||makeCanvas(W,H);
@@ -1169,6 +1219,7 @@
     if(action?.type!=="move-sel-pixels")updateActiveThumb();
     if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
     drawOverlay();
+    paintView();
   }
 
   /* ---------- 选区路径与覆盖层（蚂蚁线 / 自由变换框 / 裁剪框） ---------- */
@@ -1346,6 +1397,138 @@
     if(ch>H){ch=H;cw=Math.round(H*r)}
     return {x:Math.round((W-cw)/2),y:Math.round((H-ch)/2),w:Math.max(8,cw),h:Math.max(8,ch)};
   }
+  /* ---------- 裁剪预设（仿 PS 比例 / 宽×高×分辨率 / 尺寸预设 / 自定义预设） ---------- */
+  const CROP_RATIO_PRESETS={
+    "1:1":{label:"1 : 1（方形）",w:1,h:1},
+    "4:5":{label:"4 : 5（8 : 10）",w:4,h:5},
+    "5:7":{label:"5 : 7",w:5,h:7},
+    "2:3":{label:"2 : 3（4 : 6）",w:2,h:3},
+    "16:9":{label:"16 : 9",w:16,h:9}
+  };
+  const CROP_SIZE_PRESETS={
+    "4x5in300":{label:"4 x 5 英寸 300 ppi",w:1200,h:1500,ppi:300},
+    "8.5x11in300":{label:"8.5 x 11 英寸 300 ppi",w:2550,h:3300,ppi:300},
+    "1024x768px92":{label:"1024 x 768 像素 92 ppi",w:1024,h:768,ppi:92},
+    "1280x800px113":{label:"1280 x 800 像素 113 ppi",w:1280,h:800,ppi:113},
+    "1366x768px135":{label:"1366 x 768 像素 135 ppi",w:1366,h:768,ppi:135}
+  };
+  const CROP_PRESET_KEY="ps-crop-presets-v1";
+  let cropCustomPresets=[];
+  try{const raw=localStorage.getItem(CROP_PRESET_KEY);if(raw)cropCustomPresets=JSON.parse(raw)||[]}catch{}
+  function saveCropCustomPresets(){try{localStorage.setItem(CROP_PRESET_KEY,JSON.stringify(cropCustomPresets))}catch{}}
+  function cropGcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t}return a||1}
+  function cropRectRatioTerms(r){
+    const w=Math.max(1,Math.round(r.w)),h=Math.max(1,Math.round(r.h)),g=cropGcd(w,h);
+    return [Math.max(1,Math.round(w/g)),Math.max(1,Math.round(h/g))];
+  }
+  function setCropRectSizeCentered(w,h,cx=W/2,cy=H/2){
+    w=clamp(Math.round(w)||8,8,16384);h=clamp(Math.round(h)||8,8,16384);
+    cropRect={x:Math.round(cx-w/2),y:Math.round(cy-h/2),w,h};
+  }
+  function fitCropRectToAspect(r,preserveArea=false){
+    r=Number(r)||1;
+    if(!cropRect||preserveArea){
+      const cx=cropRect?cropRect.x+cropRect.w/2:W/2,cy=cropRect?cropRect.y+cropRect.h/2:H/2;
+      let cw,ch;
+      if(preserveArea&&cropRect){const area=Math.max(64,cropRect.w*cropRect.h);cw=Math.sqrt(area*r);ch=cw/r}
+      else{cw=W;ch=W/r;if(ch>H){ch=H;cw=H*r}}
+      if(cw>16384){cw=16384;ch=cw/r}if(ch>16384){ch=16384;cw=ch*r}
+      cropRect={x:Math.round(cx-cw/2),y:Math.round(cy-ch/2),w:Math.max(8,Math.round(cw)),h:Math.max(8,Math.round(ch))};
+    }
+  }
+  function parseCropPresetInput(raw){
+    const s=String(raw||"").trim();
+    let m=s.match(/^(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)(?:\s*[@,，]?\s*(\d+)\s*(?:ppi)?)?$/i);
+    if(m){const w=clamp(Math.round(+m[1]),8,16384),h=clamp(Math.round(+m[2]),8,16384),ppi=m[3]?clamp(Math.round(+m[3]),36,1200):300;return {w,h,ppi,label:`${w} x ${h} 像素 ${ppi} ppi`,name:`${w} x ${h} 像素 ${ppi} ppi`}}
+    m=s.match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
+    if(m){const w=+m[1],h=+m[2];if(w>0&&h>0)return {ratio:w/h,w,h,ppi:toolOpts.cropPpi||300,label:`${w} : ${h}`,name:`${w} : ${h}`}}
+    return null;
+  }
+  function cropPresetValue(){return CROP_RATIO_PRESETS[toolOpts.cropPreset]||CROP_SIZE_PRESETS[toolOpts.cropPreset]||cropCustomPresets.some(p=>"custom:"+p.id===toolOpts.cropPreset)?toolOpts.cropPreset:"custom"}
+  function applyCropPreset(val){
+    const v=String(val||"custom");
+    if(v==="__new"){
+      const raw=prompt("新建裁剪预设（输入 宽x高 或 比例，如 1200x800、4:3）：","");
+      const p=parseCropPresetInput(raw);if(!p){toast("裁剪预设格式无效，请输入如 1200x800 或 4:3");return}
+      const item={id:"p"+Date.now().toString(36),...p};
+      cropCustomPresets.push(item);saveCropCustomPresets();
+      toolOpts.cropPreset="custom:"+item.id;
+      applyCropPreset(toolOpts.cropPreset);return;
+    }
+    if(v==="__delete"){
+      if(!cropCustomPresets.length){toast("还没有自定义裁剪预设");return}
+      const names=cropCustomPresets.map(p=>p.name);
+      const ans=prompt("删除哪个裁剪预设？（输入名称）\n"+names.join("\n"),names.at(-1));
+      if(ans==null)return;
+      const idx=cropCustomPresets.findIndex(p=>p.name===ans.trim());
+      if(idx<0){toast("没有找到该预设");return}
+      cropCustomPresets.splice(idx,1);saveCropCustomPresets();toolOpts.cropPreset="custom";renderToolOpts();return;
+    }
+    if(v==="dimensions"){
+      toolOpts.cropPreset="dimensions";toolOpts.cropRatio=cropRect?String(cropRect.w/Math.max(1,cropRect.h)):"free";
+      renderToolOpts();drawOverlay();return;
+    }
+    if(v==="original"){
+      const r=W/Math.max(1,H);toolOpts.cropPreset="original";toolOpts.cropRatio=String(r);
+      cropRect=fitCropRatio(toolOpts.cropRatio);renderToolOpts();drawOverlay();return;
+    }
+    if(CROP_RATIO_PRESETS[v]){
+      const p=CROP_RATIO_PRESETS[v],r=p.w/p.h;
+      toolOpts.cropPreset=v;toolOpts.cropRatio=String(r);cropRect=fitCropRatio(toolOpts.cropRatio);
+      renderToolOpts();drawOverlay();return;
+    }
+    if(v==="front"){
+      const other=docs.find(d=>d.id!==activeDocId)||{W,H};
+      const fw=other.W,fh=other.H;toolOpts.cropPreset="front";toolOpts.cropRatio=String(fw/Math.max(1,fh));
+      setCropRectSizeCentered(fw,fh,W/2,H/2);renderToolOpts();drawOverlay();return;
+    }
+    if(CROP_SIZE_PRESETS[v]){
+      const p=CROP_SIZE_PRESETS[v];toolOpts.cropPreset=v;toolOpts.cropPpi=p.ppi;toolOpts.cropRatio=String(p.w/p.h);
+      setCropRectSizeCentered(p.w,p.h,W/2,H/2);renderToolOpts();drawOverlay();return;
+    }
+    if(v.startsWith("custom:")){
+      const p=cropCustomPresets.find(x=>"custom:"+x.id===v);
+      if(p){
+        toolOpts.cropPreset=v;toolOpts.cropPpi=p.ppi||toolOpts.cropPpi||300;
+        if(p.ratio){toolOpts.cropRatio=String(p.ratio);cropRect=fitCropRatio(toolOpts.cropRatio)}
+        else{const pw=p.w||p.h*(p.ratio||1),ph=p.h||pw/(p.ratio||1);toolOpts.cropRatio=String(pw/Math.max(1,ph));setCropRectSizeCentered(pw,ph,W/2,H/2)}
+        renderToolOpts();drawOverlay();return;
+      }
+    }
+    // 自定义比例：保留当前裁剪框，解除锁定
+    toolOpts.cropPreset="custom";toolOpts.cropRatio=cropRect?String(cropRect.w/Math.max(1,cropRect.h)):"free";
+    renderToolOpts();drawOverlay();
+  }
+  function cropFieldValues(){
+    const p=cropPresetValue();
+    if(toolOpts.cropPreset==="dimensions"||CROP_SIZE_PRESETS[p])return [cropRect?Math.round(cropRect.w):W,cropRect?Math.round(cropRect.h):H];
+    if(CROP_RATIO_PRESETS[p])return [CROP_RATIO_PRESETS[p].w,CROP_RATIO_PRESETS[p].h];
+    return cropRectRatioTerms(cropRect||{w:W,h:H});
+  }
+  function syncCropFieldInputs(){
+    if(!$("ps-crop-w"))return;
+    const [vw,vh]=cropFieldValues();
+    $("ps-crop-w").value=vw;$("ps-crop-h").value=vh;
+    if($("ps-crop-ppi"))$("ps-crop-ppi").value=toolOpts.cropPpi||300;
+  }
+  function updateCropFromFields(){
+    if(!cropRect)return;
+    const vw=Number($("ps-crop-w")?.value)||0,vh=Number($("ps-crop-h")?.value)||0;
+    if(vw<=0||vh<=0)return;
+    const dim=toolOpts.cropPreset==="dimensions"||!!CROP_SIZE_PRESETS[toolOpts.cropPreset];
+    if(dim){
+      const cx=cropRect.x+cropRect.w/2,cy=cropRect.y+cropRect.h/2;
+      setCropRectSizeCentered(vw,vh,cx,cy);
+      toolOpts.cropRatio=String(cropRect.w/cropRect.h);
+      if($("ps-crop-ppi"))toolOpts.cropPpi=clamp(Number($("ps-crop-ppi").value)||300,36,1200);
+    }else{
+      const r=vw/vh;
+      if(CROP_RATIO_PRESETS[toolOpts.cropPreset])toolOpts.cropPreset="custom";
+      toolOpts.cropRatio=String(r);
+      fitCropRectToAspect(r,true);
+    }
+    drawOverlay();
+  }
   function drawTransformBox(hs){
     const r=5/zoom;
     octx.save();
@@ -1423,39 +1606,9 @@
       if(selection.path)octx.stroke(selection.path);else{traceSelectionPath(octx,selection);octx.stroke()}
       octx.restore();
     }
+    // 裁剪框允许超出原画布：改由覆盖整个视口的屏幕层绘制（见 drawCropScreenOverlay），主覆盖层不再裁切它
     if(tool==="crop"&&cropRect&&cropRect.w>0&&cropRect.h>0){
-      octx.save();
-      octx.fillStyle="rgba(6,16,36,0.52)";octx.fillRect(0,0,W,H);
-      octx.clearRect(cropRect.x,cropRect.y,cropRect.w,cropRect.h);
-      octx.strokeStyle="#ffffff";octx.lineWidth=Math.max(1.5,2/zoom);
-      octx.strokeRect(cropRect.x,cropRect.y,cropRect.w,cropRect.h);
-      octx.strokeStyle="rgba(255,255,255,0.45)";octx.lineWidth=Math.max(0.8,1/zoom);
-      for(let i=1;i<=2;i++){
-        const gx=cropRect.x+cropRect.w*i/3,gy=cropRect.y+cropRect.h*i/3;
-        octx.beginPath();octx.moveTo(gx,cropRect.y);octx.lineTo(gx,cropRect.y+cropRect.h);
-        octx.moveTo(cropRect.x,gy);octx.lineTo(cropRect.x+cropRect.w,gy);octx.stroke();
-      }
-      // 经典 PS 裁剪 8 手柄（角点 L 型加粗 + 边中点横竖杠）
-      const hl=Math.min(18/zoom,cropRect.w/4,cropRect.h/4),ht=Math.max(3,4.2/zoom);
-      octx.strokeStyle="#38bdf8";octx.lineWidth=ht;octx.lineCap="square";
-      const x1=cropRect.x,y1=cropRect.y,x2=cropRect.x+cropRect.w,y2=cropRect.y+cropRect.h,mx=(x1+x2)/2,my=(y1+y2)/2;
-      octx.beginPath();
-      octx.moveTo(x1,y1+hl);octx.lineTo(x1,y1);octx.lineTo(x1+hl,y1);
-      octx.moveTo(x2-hl,y1);octx.lineTo(x2,y1);octx.lineTo(x2,y1+hl);
-      octx.moveTo(x1,y2-hl);octx.lineTo(x1,y2);octx.lineTo(x1+hl,y2);
-      octx.moveTo(x2-hl,y2);octx.lineTo(x2,y2);octx.lineTo(x2,y2-hl);
-      octx.moveTo(mx-hl*0.7,y1);octx.lineTo(mx+hl*0.7,y1);
-      octx.moveTo(mx-hl*0.7,y2);octx.lineTo(mx+hl*0.7,y2);
-      octx.moveTo(x1,my-hl*0.7);octx.lineTo(x1,my+hl*0.7);
-      octx.moveTo(x2,my-hl*0.7);octx.lineTo(x2,my+hl*0.7);
-      octx.stroke();
-      if(cropSnapX!=null||cropSnapY!=null){
-        octx.strokeStyle="#ff2bd6";octx.lineWidth=Math.max(1,1.4/zoom);octx.beginPath();
-        if(cropSnapX!=null){octx.moveTo(cropSnapX,0);octx.lineTo(cropSnapX,H)}
-        if(cropSnapY!=null){octx.moveTo(0,cropSnapY);octx.lineTo(W,cropSnapY)}
-        octx.stroke();
-      }
-      octx.restore();
+      // 兼容旧逻辑：主覆盖层不绘制裁剪框，避免超出画布部分被裁掉
     }
     if(xform){
       drawTransformBox(getXformHandles());
@@ -1514,6 +1667,55 @@
       octx.restore();
     }
     if(dragPreview)dragPreview(octx,lw);
+    drawCropScreenOverlay();
+  }
+  /* 裁剪屏幕层：把裁剪框画在整个视口上（而非仅画布范围），拉出原画布外时仍能看到边框与手柄 */
+  function drawCropScreenOverlay(){
+    if(!cropScreen||!cropSctx)return;
+    const active=tool==="crop"&&cropRect&&cropRect.w>0&&cropRect.h>0;
+    canvasArea.classList.toggle("is-cropping",!!active);
+    if(!active){cropSctx.setTransform(1,0,0,1,0,0);cropSctx.clearRect(0,0,cropScreen.width,cropScreen.height);return}
+    const vr=canvasArea.getBoundingClientRect();
+    if(!vr.width||!vr.height)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const sw=Math.max(1,Math.round(vr.width*dpr)),sh=Math.max(1,Math.round(vr.height*dpr));
+    if(cropScreen.width!==sw||cropScreen.height!==sh){cropScreen.width=sw;cropScreen.height=sh}
+    const c=cropSctx;
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,sw,sh);
+    c.setTransform(dpr*zoom,0,0,dpr*zoom,dpr*panX,dpr*panY);
+    const ox=showRulers?20:0,oy=showRulers?20:0;
+    const vx0=(ox-panX)/zoom,vy0=(oy-panY)/zoom,vx1=(vr.width-panX)/zoom,vy1=(vr.height-panY)/zoom;
+    const r=cropRect,x1=r.x,y1=r.y,x2=r.x+r.w,y2=r.y+r.h;
+    c.save();
+    c.beginPath();c.rect(vx0,vy0,vx1-vx0,vy1-vy0);c.rect(x1,y1,r.w,r.h);
+    c.fillStyle="rgba(6,16,36,0.52)";c.fill("evenodd");
+    c.strokeStyle="#ffffff";c.lineWidth=Math.max(1.5,2/zoom);
+    c.strokeRect(x1,y1,r.w,r.h);
+    c.strokeStyle="rgba(255,255,255,0.45)";c.lineWidth=Math.max(0.8,1/zoom);
+    for(let i=1;i<=2;i++){
+      const gx=x1+r.w*i/3,gy=y1+r.h*i/3;
+      c.beginPath();c.moveTo(gx,y1);c.lineTo(gx,y2);c.moveTo(x1,gy);c.lineTo(x2,gy);c.stroke();
+    }
+    const hl=Math.min(18/zoom,r.w/4,r.h/4),ht=Math.max(3,4.2/zoom);
+    c.strokeStyle="#38bdf8";c.lineWidth=ht;c.lineCap="square";
+    const mx=(x1+x2)/2,my=(y1+y2)/2;
+    c.beginPath();
+    c.moveTo(x1,y1+hl);c.lineTo(x1,y1);c.lineTo(x1+hl,y1);
+    c.moveTo(x2-hl,y1);c.lineTo(x2,y1);c.lineTo(x2,y1+hl);
+    c.moveTo(x1,y2-hl);c.lineTo(x1,y2);c.lineTo(x1+hl,y2);
+    c.moveTo(x2-hl,y2);c.lineTo(x2,y2);c.lineTo(x2,y2-hl);
+    c.moveTo(mx-hl*0.7,y1);c.lineTo(mx+hl*0.7,y1);
+    c.moveTo(mx-hl*0.7,y2);c.lineTo(mx+hl*0.7,y2);
+    c.moveTo(x1,my-hl*0.7);c.lineTo(x1,my+hl*0.7);
+    c.moveTo(x2,my-hl*0.7);c.lineTo(x2,my+hl*0.7);
+    c.stroke();
+    if(cropSnapX!=null||cropSnapY!=null){
+      c.strokeStyle="#ff2bd6";c.lineWidth=Math.max(1,1.4/zoom);c.beginPath();
+      if(cropSnapX!=null){c.moveTo(cropSnapX,vy0);c.lineTo(cropSnapX,vy1)}
+      if(cropSnapY!=null){c.moveTo(vx0,cropSnapY);c.lineTo(vx1,cropSnapY)}
+      c.stroke();
+    }
+    c.restore();
   }
   let lastAnts=0;
   function tickAnts(time){
@@ -1739,6 +1941,7 @@
       c.clearRect(-b.x,-b.y,W,H);c.drawImage(visible,-b.x,-b.y);return out;
     }
     return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
+      sd:l.shapeData?{...l.shapeData,radii:l.shapeData.radii?[...l.shapeData.radii]:undefined,p0:l.shapeData.p0?{...l.shapeData.p0}:undefined,p1:l.shapeData.p1?{...l.shapeData.p1}:undefined}:null,
       smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
   function mapLayer(item,m,keep=false){
@@ -1811,11 +2014,19 @@
       drawTextToLayer(l,l.textData);
     }
     if(l.shapeData){
-      const sd=l.shapeData,cx0=sd.x+sd.w/2,cy0=sd.y+sd.h/2;
-      const c=m.transformPoint({x:cx0,y:cy0}),ux=m.transformPoint({x:cx0+sd.w/2,y:cy0}),uy=m.transformPoint({x:cx0,y:cy0+sd.h/2});
-      const dx=ux.x-c.x,dy=ux.y-c.y,nx=Math.max(1,Math.hypot(dx,dy)),ny=Math.max(1,Math.hypot(uy.x-c.x,uy.y-c.y));
-      sd.w=nx;sd.h=ny;sd.x=c.x-nx/2;sd.y=c.y-ny/2;sd.angle=Math.atan2(dy,dx)*180/Math.PI;
-      if(sd.p0&&sd.p1){const a=m.transformPoint(sd.p0),b=m.transformPoint(sd.p1);sd.p0=a;sd.p1=b}
+      const base=item.sd||l.shapeData;
+      const sd={...base,radii:base.radii?[...base.radii]:undefined,p0:base.p0?{...base.p0}:undefined,p1:base.p1?{...base.p1}:undefined};
+      const cx0=base.x+base.w/2,cy0=base.y+base.h/2,a0=(base.angle||0)*Math.PI/180,ca0=Math.cos(a0),sa0=Math.sin(a0);
+      const c=m.transformPoint({x:cx0,y:cy0});
+      const ux=m.transformPoint({x:cx0+ca0*base.w/2,y:cy0+sa0*base.w/2});
+      const uy=m.transformPoint({x:cx0-sa0*base.h/2,y:cy0+ca0*base.h/2});
+      const dx=ux.x-c.x,dy=ux.y-c.y;
+      // 半轴长变换回全宽高：右缘点距离中心是 w/2，需乘 2；并始终基于变换开始时的原始形状计算，避免拖动中反复叠加
+      const nx=Math.max(1,Math.hypot(dx,dy)*2),ny=Math.max(1,Math.hypot(uy.x-c.x,uy.y-c.y)*2);
+      sd.w=nx;sd.h=ny;sd.x=c.x-nx/2;sd.y=c.y-ny/2;
+      sd.angle=Math.atan2(dy,dx)*180/Math.PI;
+      if(sd.p0&&sd.p1){sd.p0=m.transformPoint(base.p0);sd.p1=m.transformPoint(base.p1)}
+      l.shapeData=sd;
       renderShapeLayer(l);
     }
   }
@@ -2884,6 +3095,7 @@
       align:td.align||"left",leading:Number(td.leading??125),
       warp:td.warp||"none",warpBend:Number(td.warpBend??50),
       direction:td.direction==="vertical"?"vertical":"horizontal",
+      verticalLatinRotate:!!td.verticalLatinRotate,
       matrix:td.matrix?[...td.matrix]:undefined,
       missingFonts:Array.isArray(td.missingFonts)?[...td.missingFonts]:[],
       fontUsage:Array.isArray(td.fontUsage)?td.fontUsage.slice():[],
@@ -2960,44 +3172,67 @@
     const m=migrateTextData(td),text=m.text,isPara=m.mode!=="point",maxW=Math.max(16,m.w-8);
     const lines=[],glyphs=[];
     if(m.direction==="vertical"){
-      const rawCols=[[]];let col=[];
+      // 直排（仿 PS）：每列自上而下；段落框满一列后自动换到左侧新列，列顺序严格从右往左。
+      // 中文与全角字符逐字正立；英文/数字默认同样正立（可用“旋转英文”开启 PS 标准垂直罗马对齐的 90° 旋转）。
+      const maxColH=isPara?Math.max(24,m.h-8):Infinity;
+      const rotateLatin=!!m.verticalLatinRotate;
+      const isHalfwidth=ch=>ch!==" "&&/^[\u0000-\u024F\u2000-\u206F]+$/.test(ch);
+      const rawCols=[[]];
+      let col=rawCols[0],colH=0;
+      const startCol=()=>{col=[];rawCols.push(col);colH=0};
       for(let i=0;i<text.length;){
         const cp=text.codePointAt(i),chLen=cp>0xffff?2:1,ch=text.slice(i,i+chLen);
         if(ch==="\r"){i+=chLen;continue}
-        if(ch==="\n"){col.push({start:i,end:i+chLen,ch:"\n",w:0,st:styleAt(m,i)});rawCols[rawCols.length-1]=col;col=[];rawCols.push(col);i+=chLen;continue}
+        if(ch==="\n"){
+          col.push({start:i,end:i+chLen,ch:"\n",w:0,st:styleAt(m,i)});
+          startCol();i+=chLen;continue;
+        }
         const st=styleAt(m,i),glyph=st.caps?ch.toUpperCase():ch;
         const scale=(st.caps==="small"&&glyph!==ch?0.76:1)*(st.script?0.65:1);
         const face=scale===1?st:{...st,size:st.size*scale};
         ctx.font=fontString(face);
         const cw=Math.max(0.5,ctx.measureText(glyph).width);
-        const adv=st.size*(m.leading??125)/100;
-        col.push({start:i,end:i+chLen,ch:glyph,w:cw,adv,st,face});
+        const rot=rotateLatin&&isHalfwidth(glyph);
+        const tracking=Number(st.tracking)||0;
+        const adv=rot?Math.max(1,cw+tracking):st.size*(m.leading??125)/100+tracking;
+        // 段落直排：当前列放不下就另起一列（向左流动）；点文字不自动换列，由回车换列
+        if(isPara&&colH+adv>maxColH+0.01&&col.some(g=>g.ch!=="\n"))startCol();
+        col.push({start:i,end:i+chLen,ch:glyph,w:cw,adv,st,face,rot});
+        colH+=adv;
         i+=chLen;
       }
-      rawCols[rawCols.length-1]=col;
+      if(rawCols[rawCols.length-1].length===0&&rawCols.length>1)rawCols.pop();
       if(!rawCols.length)rawCols.push([]);
-      let x=m.x+m.w-4,maxColW=0,maxColH=0;
-      rawCols.forEach((items,colIdx)=>{
+      const baseRight=m.x+m.w-4;
+      let cursorX=baseRight,maxColW=0,maxColHUsed=0,overflow=false;
+      for(let colIdx=0;colIdx<rawCols.length;colIdx++){
+        const items=rawCols[colIdx];
         const visible=items.filter(g=>g.ch!=="\n");
         const maxSize=visible.length?Math.max(...visible.map(g=>g.st.size)):(items[0]?.st.size||m.size);
-        const colW=maxSize;
-        x-=colW;
+        const colW=Math.max(maxSize,...visible.filter(g=>g.rot).map(g=>g.st.size));
+        const x=cursorX-colW;
+        // 段落框宽度不足以容纳下一列时视为溢出（首列始终保留）
+        if(isPara&&colIdx>0&&x<m.x+1){overflow=true;break}
         let y=m.y+4;
-        const colRec={lineIdx:colIdx,y:0,h:colW,startX:x,width:colW,items:[],bottom:0,vertical:true};
+        const colRec={lineIdx:colIdx,y:m.y+4,h:colW,startX:x,width:colW,items:[],bottom:0,vertical:true};
         for(const g of items){
           const adv=g.adv||g.st.size*(m.leading??125)/100;
-          const rec={...g,x:x+(colW-g.w)/2,y,h:adv,baselineY:y+g.st.size*0.82,lineIdx:colIdx,vertical:true};
-          colRec.items.push(rec);if(g.ch!=="\n")glyphs.push(rec);
+          if(g.ch==="\n"){
+            const rec={...g,x,y,h:Math.max(1,adv),w:colW,baselineY:y+g.st.size*0.82,lineIdx:colIdx,vertical:true};
+            colRec.items.push(rec);y+=adv;continue;
+          }
+          const rot=!!g.rot,visW=rot?g.st.size:g.w;
+          const rec={...g,rot,x:x+(colW-visW)/2,y,w:visW,h:adv,baselineY:y+g.st.size*0.82,lineIdx:colIdx,vertical:true};
+          colRec.items.push(rec);glyphs.push(rec);
           y+=adv;
         }
         colRec.bottom=y;colRec.x=colRec.startX=x;
         lines.push(colRec);
-        maxColW=Math.max(maxColW,colW);maxColH=Math.max(maxColH,y-m.y-4);
-        x-=Math.max(2,4);
-        if(!isPara||x<m.x)return;
-      });
-      const totalW=(m.x+m.w-4)-x-4;
-      return {lines,glyphs,totalH:maxColH+16,maxLineW:totalW,overflow:false,visibleLines:lines.length,vertical:true};
+        maxColW=Math.max(maxColW,colW);maxColHUsed=Math.max(maxColHUsed,y-m.y-4);
+        cursorX=x-Math.max(2,(m.leading??125)/100*maxSize-colW);
+      }
+      const totalW=Math.max(0,baseRight-Math.min(...lines.map(l=>l.x)));
+      return {lines,glyphs,totalH:maxColHUsed+16,maxLineW:totalW,overflow,visibleLines:lines.length,vertical:true};
     }
     const rawLines=[];
     let curLine=[],curW=0,i=0;
@@ -3069,14 +3304,36 @@
     layer.ctx.clearRect(0,0,W,H);
     const layout=layoutRichText(layer.ctx,m);
     if(m.mode==="point"&&!m.psdText&&!(m.missingFonts&&m.missingFonts.length)){
+      const prevRight=td.x+td.w;
       td.w=Math.max(60,Math.ceil(layout.maxLineW+12));
       td.h=Math.max(m.size*1.4,Math.ceil(layout.totalH));
+      // 直排点文字保持右边缘（第一列起点）不动，新增列向左延伸
+      if(m.direction==="vertical")td.x=Math.max(0,prevRight-td.w);
     }
     layer.ctx.save();
     if(m.matrix)layer.ctx.transform(...m.matrix);
     clipParagraph(layer.ctx,m);
     layer.ctx.textBaseline="alphabetic";
     layer.ctx.textAlign="left";
+    const paintGlyph=(c,g,ox=0,oy=0)=>{
+      const st=g.face;
+      c.font=fontString(st);c.fillStyle=st.color;
+      if(g.rot){
+        const cx=g.x+g.w/2+ox;
+        const bx=cx-st.size*0.30-(g.st.baseline||0)*0.6;
+        c.save();c.translate(bx,g.y+oy);c.rotate(Math.PI/2);
+        c.fillText(g.ch,0,0);
+        const lw=Math.max(1,st.size*0.06);
+        if(st.underline)c.fillRect(0,Math.max(1,st.size*0.08),g.glyphW||g.h,lw);
+        if(st.strike)c.fillRect(0,-st.size*0.28,g.glyphW||g.h,lw);
+        c.restore();
+        return;
+      }
+      const base=g.baselineY+(g.st.baseline||0)+g.st.size*(st.script==="super"?-0.29:st.script==="sub"?0.14:0)+oy;
+      c.fillText(g.ch,g.x+ox,base);
+      if(st.underline)c.fillRect(g.x+ox,base+Math.max(1,st.size*0.08),g.w,Math.max(1,st.size*0.06));
+      if(st.strike)c.fillRect(g.x+ox,base-st.size*0.28,g.w,Math.max(1,st.size*0.06));
+    };
     if(m.warp&&m.warp!=="none"){
       // 文字变形：先把文字栅格化到临时画布，再按列切片做弧形/凸起/波浪/旗帜弯曲
       const boxX=Math.floor(m.x-10),boxY=Math.floor(m.y-10);
@@ -3086,12 +3343,7 @@
       tc.textBaseline="alphabetic";tc.textAlign="left";
       for(const g of layout.glyphs){
         if(g.lineIdx>=layout.visibleLines||g.ch==="\n")continue;
-        const st=g.face,baseline=g.baselineY+(g.st.baseline||0)+g.st.size*(st.script==="super"?-0.29:st.script==="sub"?0.14:0);
-        tc.font=fontString(st);tc.fillStyle=st.color;
-        const gx=g.x-boxX,gy=baseline-boxY;
-        tc.fillText(g.ch,gx,gy);
-        if(st.underline)tc.fillRect(gx,gy+Math.max(1,st.size*0.08),g.w,Math.max(1,st.size*0.06));
-        if(st.strike)tc.fillRect(gx,gy-st.size*0.28,g.w,Math.max(1,st.size*0.06));
+        paintGlyph(tc,g,-boxX,-boxY);
       }
       const bend=(m.warpBend??50)/100,amp=bh*0.24*bend;
       const warp=m.warp;
@@ -3110,17 +3362,7 @@
     for(const g of layout.glyphs){
       if(g.lineIdx>=layout.visibleLines)break;
       if(g.ch==="\n")continue;
-      const st=g.face;
-      const baseline=g.baselineY+(g.st.baseline||0)+g.st.size*(st.script==="super"?-0.29:st.script==="sub"?0.14:0);
-      layer.ctx.font=fontString(st);
-      layer.ctx.fillStyle=st.color;
-      layer.ctx.fillText(g.ch,g.x,baseline);
-      if(st.underline){
-        layer.ctx.fillRect(g.x,baseline+Math.max(1,st.size*0.08),g.w,Math.max(1,st.size*0.06));
-      }
-      if(st.strike){
-        layer.ctx.fillRect(g.x,baseline-st.size*0.28,g.w,Math.max(1,st.size*0.06));
-      }
+      paintGlyph(layer.ctx,g);
     }
     layer.ctx.restore();realignPsd();
     return layout;
@@ -3482,6 +3724,7 @@
       toolOpts.textLeading=td.leading??125;toolOpts.textTracking=td.tracking??0;
       toolOpts.textWarp=td.warp||"none";toolOpts.textWarpBend=td.warpBend??50;
       toolOpts.textDir=td.direction==="vertical"?"vertical":"horizontal";
+      toolOpts.textVerticalLatin=!!td.verticalLatinRotate;
       renderToolOpts();
     }else{
       td=migrateTextData({
@@ -3491,7 +3734,7 @@
         size:toolOpts.textSize,align:toolOpts.textAlign,color:toolOpts.textColor,
         leading:toolOpts.textLeading,tracking:toolOpts.textTracking,
         warp:toolOpts.textWarp,warpBend:toolOpts.textWarpBend,
-        direction:toolOpts.textDir||"horizontal"
+        direction:toolOpts.textDir||"horizontal",verticalLatinRotate:!!toolOpts.textVerticalLatin
       });
       layer=createLayer("文字图层 "+layerSeq,"transparent",{textData:td});
       insertLayer(layer);
@@ -5103,6 +5346,55 @@
     offset:{name:"位移",fields:[["dx","水平",-500,500,1," px",60],["dy","垂直",-500,500,1," px",60]]}
   };
   let filterState=null;
+  const FILTER_HEAVY=new Set(["clouds","diffClouds","wind","motion","radial","spin","ripple","twirl","wave","pinch","spherize","maximum","minimum","lensFlare"]);
+  const FILTER_PREVIEW_PX={median:70000,dust:70000,clouds:130000,diffClouds:130000,wind:130000,motion:180000,radial:180000,spin:180000,lensFlare:180000};
+  function filterPreviewMaxPx(kind){return FILTER_PREVIEW_PX[kind]||(FILTER_HEAVY.has(kind)?180000:520000)}
+  function canvasBlurData(src,w,h,sigma){
+    const c=makeCanvas(w,h),ctx=c.getContext("2d",{willReadFrequently:true});
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(src),w,h),0,0);
+    const pad=Math.max(2,Math.ceil(sigma*2));
+    const ext=makeCanvas(w+pad*2,h+pad*2),ec=ext.getContext("2d",{willReadFrequently:true});
+    drawPaddedImage(ec,c,w,h,pad);
+    const out=makeCanvas(w,h),oc=out.getContext("2d",{willReadFrequently:true});
+    oc.filter=`blur(${Math.max(0.01,sigma)}px)`;oc.drawImage(ext,-pad,-pad);oc.filter="none";
+    return oc.getImageData(0,0,w,h).data;
+  }
+  // 把边缘像素向外拉伸补齐，避免气泡/模糊采样到透明区域出现黑边；只需 1 次整图 + 8 条薄边，性能比 3x3 整图复制好很多
+  function drawPaddedImage(ctx,src,w,h,pad){
+    const ox=pad,oy=pad;
+    ctx.drawImage(src,0,0,w,h,ox,oy,w,h);
+    if(pad<=0)return;
+    ctx.drawImage(src,0,0,1,1,0,0,pad,pad);
+    ctx.drawImage(src,w-1,0,1,1,ox+w,0,pad,pad);
+    ctx.drawImage(src,0,h-1,1,1,0,oy+h,pad,pad);
+    ctx.drawImage(src,w-1,h-1,1,1,ox+w,oy+h,pad,pad);
+    ctx.drawImage(src,0,0,1,h,0,oy,pad,h);
+    ctx.drawImage(src,w-1,0,1,h,ox+w,oy,pad,h);
+    ctx.drawImage(src,0,0,w,1,ox,0,w,pad);
+    ctx.drawImage(src,0,h-1,w,1,ox,oy+h,w,pad);
+  }
+  function filterPreviewSize(kind){
+    const maxPx=filterPreviewMaxPx(kind),total=Math.max(1,W*H);
+    const scale=total<=maxPx?1:Math.sqrt(maxPx/total);
+    return {scale,pw:Math.max(1,Math.round(W*scale)),ph:Math.max(1,Math.round(H*scale))};
+  }
+  function scaledFilterParams(kind,params,scale){
+    const out={...params};
+    if(scale>=0.999)return out;
+    for(const f of (FILTER_DEFS[kind]?.fields||[])){
+      const val=Number(out[f[0]]);
+      if(!Number.isFinite(val))continue;
+      const unit=f[5]||"";
+      if(unit.includes("px")&&f[0]!=="threshold")out[f[0]]=Math.max(f[2],val*scale);
+    }
+    return out;
+  }
+  function makeFilterPreviewSource(srcCanvas,kind){
+    const {scale,pw,ph}=filterPreviewSize(kind),c=makeCanvas(pw,ph),ctx=c.getContext("2d",{willReadFrequently:true});
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(srcCanvas,0,0,W,H,0,0,pw,ph);
+    return {canvas:c,pw,ph,scale,data:ctx.getImageData(0,0,pw,ph).data};
+  }
   function boxBlurData(src,w,h,r){
     r=Math.max(0,Math.round(r));if(r<=0)return new Uint8ClampedArray(src);
     const tmp=new Float32Array(src.length),out=new Uint8ClampedArray(src.length),win=2*r+1;
@@ -5130,9 +5422,9 @@
   function filterImageData(kind,p,w,h,src){
     const n=w*h,out=new Uint8ClampedArray(src);
     if(kind==="gaussian"){
-      const r=Math.round(p.radius*0.55);if(r<=0)return out;
-      let d=src;for(let i=0;i<3;i++)d=boxBlurData(d,w,h,r);
-      return new Uint8ClampedArray(d);
+      // 原生高斯模糊（Skia/GPU 加速）；sigma 约等于原三次盒式模糊的等效半径
+      if(!(p.radius>0))return out;
+      return new Uint8ClampedArray(canvasBlurData(src,w,h,Math.max(0.25,p.radius*0.55)));
     }
     if(kind==="motion"){
       const a=p.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),len=Math.max(1,p.distance),steps=Math.min(20,Math.max(3,Math.round(len/2))),half=len/2;
@@ -5159,7 +5451,7 @@
       return out;
     }
     if(kind==="usm"){
-      const blur=boxBlurData(src,w,h,p.radius),amt=p.amount/100,thr=p.threshold;
+      const blur=canvasBlurData(src,w,h,Math.max(0.35,p.radius*0.58)),amt=p.amount/100,thr=p.threshold;
       for(let i=0;i<src.length;i+=4){
         for(let c=0;c<3;c++){
           const diff=src[i+c]-blur[i+c];
@@ -5201,26 +5493,34 @@
       return out;
     }
     if(kind==="smartSharpen"||kind==="sharpen"){
-      const blur=boxBlurData(src,w,h,Math.max(1,p.radius)),amt=(p.amount||100)/100;
+      const blur=canvasBlurData(src,w,h,Math.max(0.35,p.radius*0.58)),amt=(p.amount||100)/100;
       for(let i=0;i<src.length;i+=4)for(let c=0;c<3;c++)out[i+c]=clamp(src[i+c]+(src[i+c]-blur[i+c])*amt,0,255);
       return out;
     }
     if(kind==="median"||kind==="dust"){
-      const rr=Math.max(1,Math.min(6,Math.round(p.radius))),thr=kind==="dust"?p.threshold:0;
-      const ar=[];
+      const rr=Math.max(1,Math.min(6,Math.round(p.radius))),thr=kind==="dust"?p.threshold:0,count=(rr*2+1)**2,mid=count>>1;
+      // 直方图中位数：比每像素排序 (2r+1)^2 个数快一个数量级，拖动滑杆时不再卡顿
+      const hr=new Uint16Array(256),hg=new Uint16Array(256),hb=new Uint16Array(256);
+      const median=h=>{let sum=0;for(let v=0;v<256;v++){sum+=h[v];if(sum>mid)return v}return 255};
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        for(let c=0;c<3;c++){
-          ar.length=0;
-          for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++)ar.push(src[(clamp(y+dy,0,h-1)*w+clamp(x+dx,0,w-1))*4+c]);
-          ar.sort((a,b)=>a-b);const med=ar[ar.length>>1],q=(y*w+x)*4;
-          out[q+c]=Math.abs(src[q+c]-med)>=thr?med:src[q+c];
+        hr.fill(0);hg.fill(0);hb.fill(0);
+        const y0=Math.max(0,y-rr),y1=Math.min(h-1,y+rr),x0=Math.max(0,x-rr),x1=Math.min(w-1,x+rr);
+        for(let yy=y0;yy<=y1;yy++){
+          const row=yy*w;
+          for(let xx=x0;xx<=x1;xx++){const q=(row+xx)*4;hr[src[q]]++;hg[src[q+1]]++;hb[src[q+2]]++}
         }
-        const q=(y*w+x)*4;out[q+3]=src[q+3];
+        const q=(y*w+x)*4,mr=median(hr),mg=median(hg),mb=median(hb);
+        if(kind==="dust"){
+          out[q]=Math.abs(src[q]-mr)>=thr?mr:src[q];
+          out[q+1]=Math.abs(src[q+1]-mg)>=thr?mg:src[q+1];
+          out[q+2]=Math.abs(src[q+2]-mb)>=thr?mb:src[q+2];
+        }else{out[q]=mr;out[q+1]=mg;out[q+2]=mb}
+        out[q+3]=src[q+3];
       }
       return out;
     }
     if(kind==="reduceNoise"){
-      const blur=boxBlurData(src,w,h,2),k=(p.strength||45)/100,det=(p.preserve||45)/100,thr=8+det*46;
+      const blur=canvasBlurData(src,w,h,1.2),k=(p.strength||45)/100,det=(p.preserve||45)/100,thr=8+det*46;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const q=(y*w+x)*4,d=Math.abs(src[q]-blur[q])+Math.abs(src[q+1]-blur[q+1])+Math.abs(src[q+2]-blur[q+2]);
         const m=d/3>thr?k*Math.max(0.15,1-d/765):k*0.7;
@@ -5349,7 +5649,7 @@
       return out;
     }
     if(kind==="highPass"){
-      const blur=boxBlurData(src,w,h,Math.max(1,p.radius||4));
+      const blur=canvasBlurData(src,w,h,Math.max(0.35,(p.radius||4)*0.58));
       for(let i=0;i<src.length;i+=4)for(let c=0;c<3;c++)out[i+c]=clamp(128+(src[i+c]-blur[i+c]),0,255);
       return out;
     }
@@ -5378,17 +5678,63 @@
     }
     return out;
   }
+  let filterPreviewRaf=0;
+  function cancelFilterPreview(){
+    if(filterPreviewRaf){cancelAnimationFrame(filterPreviewRaf);filterPreviewRaf=0}
+  }
+  function buildSmartPreviewBase(l,kind){
+    const src=l.smart.source,sw=src.width,sh=src.height,total=Math.max(1,sw*sh);
+    const maxPx=filterPreviewMaxPx(kind),scale=total<=maxPx?1:Math.sqrt(maxPx/total);
+    const pw=Math.max(1,Math.round(sw*scale)),ph=Math.max(1,Math.round(sh*scale));
+    const c=makeCanvas(pw,ph),ctx=c.getContext("2d",{willReadFrequently:true});
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    ctx.drawImage(src,0,0,sw,sh,0,0,pw,ph);
+    let img=ctx.getImageData(0,0,pw,ph);
+    for(const f of (Array.isArray(l.smart.filters)?l.smart.filters:[]).filter(f=>f.on!==false)){
+      if(!FILTER_DEFS[f.kind])continue;
+      const sp=scaledFilterParams(f.kind,f.params,scale);
+      const out=filterImageData(f.kind,{...sp,_seed:f.seed||1},pw,ph,img.data);
+      img=new ImageData(out,pw,ph);
+    }
+    return {pw,ph,scale,width:sw,height:sh,data:img.data};
+  }
+  function applyFilterPreviewToLayer(st,smallCanvas){
+    const l=st.layer;
+    if(selection?.mask){
+      l.ctx.putImageData(st.base,0,0);
+      const tmp=makeCanvas(W,H),tc=tmp.getContext("2d");
+      tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";
+      tc.drawImage(smallCanvas,0,0,W,H);
+      tc.globalCompositeOperation="destination-in";tc.drawImage(maskOf(selection),0,0);
+      l.ctx.drawImage(tmp,0,0);
+    }else{
+      l.ctx.clearRect(0,0,W,H);
+      l.ctx.imageSmoothingEnabled=true;l.ctx.imageSmoothingQuality="high";
+      l.ctx.drawImage(smallCanvas,0,0,W,H);
+    }
+  }
   function previewFilter(){
     if(!filterState)return;
-    const {kind,params,layer,base,isSmart}=filterState;
+    const st=filterState,{kind,params,layer,isSmart}=st;
     if(isSmart){
-      layer.smart.preview={kind,params:{...params},seed:Math.random()*1000};
+      layer.smart.preview={kind,params:{...params},seed:params._seed||1};
       renderSmartLayer(layer);render();return;
     }
-    const out=filterImageData(kind,params,W,H,base.data);
-    layer.ctx.putImageData(base,0,0);
-    withSelection(layer.ctx,c=>c.putImageData(new ImageData(out,W,H),0,0));
+    const pv=st.previewBase;if(!pv)return;
+    // 拖动滑杆时在降低后的分辨率上计算，避免大画布每个 input 事件都全量跑卷积；确定时再按原始分辨率应用一次。
+    const out=filterImageData(kind,params,pv.pw,pv.ph,pv.data);
+    const small=makeCanvas(pv.pw,pv.ph);
+    small.getContext("2d").putImageData(new ImageData(out,pv.pw,pv.ph),0,0);
+    applyFilterPreviewToLayer(st,small);
+    st.previewFull=pv.pw===W&&pv.ph===H;st.dirty=false;
     render();
+  }
+  function scheduleFilterPreview(){
+    if(!filterState||filterPreviewRaf)return;
+    filterPreviewRaf=requestAnimationFrame(()=>{
+      filterPreviewRaf=0;
+      if(filterState)previewFilter();
+    });
   }
   function openFilterDialog(kind,editSmart=null){
     if(protectText(false))return;
@@ -5401,14 +5747,16 @@
     const base=isSmart?null:l.ctx.getImageData(0,0,W,H);
     const params={};for(const f of def.fields)params[f[0]]=(editSmart?.params?.[f[0]])??(lastFilterParams?.kind===kind?lastFilterParams.params[f[0]]:undefined)??f[6];
     params._seed=editSmart?.seed||Math.random()*1000;
-    filterState={kind,def,params,layer:l,base,isSmart,editSmart};
+    const previewBase=isSmart?null:makeFilterPreviewSource(l.canvas,kind);
+    const smartPreviewBase=isSmart?buildSmartPreviewBase(l,kind):null;
+    filterState={kind,def,params,layer:l,base,isSmart,editSmart,previewBase,smartPreviewBase,previewFull:false,dirty:true};
     $("ps-filter-title").textContent=def.name;
     const wrap=$("ps-filter-fields");wrap.innerHTML="";
     for(const [key,title,min,max,step,unit] of def.fields){
       const lab=document.createElement("label");lab.innerHTML=`${title}<input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
       const inp=lab.querySelector("input"),out=lab.querySelector("output");
       inp.value=params[key];out.textContent=params[key]+unit;
-      inp.oninput=()=>{params[key]=+inp.value;out.textContent=inp.value+unit;previewFilter()};
+      inp.oninput=()=>{params[key]=+inp.value;out.textContent=inp.value+unit;if(filterState){filterState.dirty=true;scheduleFilterPreview()}};
       wrap.append(lab);
     }
     const hint=document.createElement("small");hint.textContent=isSmart?"拖动滑杆实时预览：滤镜会作为可开关、可重调的智能滤镜挂在智能对象上。":"拖动滑杆实时预览（仅作用于当前图层与选区范围）。确定后可 Ctrl+F 重复上次滤镜。";wrap.append(hint);
@@ -5416,6 +5764,7 @@
   }
   function closeFilterDialog(apply){
     if(!filterState)return;
+    cancelFilterPreview();
     const st=filterState;filterState=null;if(filterDlg.open)filterDlg.close();
     if(apply){
       const p={...st.params};delete p._seed;
@@ -5427,6 +5776,12 @@
         delete sl.smart.preview;renderSmartLayer(sl);render();
         pushHistory((st.editSmart?"重调智能滤镜 · ":"智能滤镜 · ")+st.def.name);toast("已应用智能滤镜："+st.def.name);
       }else{
+        // 预览可能是降分辨率版本；确认时按文档原始分辨率重算一次，保证最终像素质量
+        if(st.dirty||!st.previewFull){
+          const out=filterImageData(st.kind,st.params,W,H,st.base.data);
+          st.layer.ctx.putImageData(st.base,0,0);
+          withSelection(st.layer.ctx,c=>c.putImageData(new ImageData(out,W,H),0,0));
+        }
         render();pushHistory("滤镜 · "+st.def.name);toast("已应用 "+st.def.name);
       }
     }else{
@@ -5438,11 +5793,12 @@
   $("ps-filter-ok").onclick=()=>closeFilterDialog(true);
   $("ps-filter-reset").onclick=()=>{
     if(!filterState)return;
+    cancelFilterPreview();
     const wrap=$("ps-filter-fields");filterState.def.fields.forEach((f,i)=>{
       filterState.params[f[0]]=f[6];
       const inp=wrap.querySelectorAll("input[type=range]")[i];if(inp){inp.value=f[6];inp.nextElementSibling.textContent=f[6]+f[5]}
     });
-    previewFilter();
+    filterState.dirty=true;previewFilter();
   };
   filterDlg.addEventListener("cancel",e=>{e.preventDefault();closeFilterDialog(false)});
   function repeatLastFilter(){
@@ -6338,6 +6694,7 @@
         <label class="ps-opt"><input type="checkbox" data-opt="textUnderline" ${toolOpts.textUnderline?"checked":""}><u>下划线</u></label>
         <label class="ps-opt"><input type="checkbox" data-opt="textStrike" ${toolOpts.textStrike?"checked":""}><s>删除线</s></label>
         <label class="ps-opt">方向 <select data-opt="textDir"><option value="horizontal"${toolOpts.textDir!=="vertical"?" selected":""}>横排</option><option value="vertical"${toolOpts.textDir==="vertical"?" selected":""}>直排</option></select></label>
+        ${toolOpts.textDir==="vertical"?`<label class="ps-opt" title="直排时把英文/数字旋转 90° 沿列向下（PS 标准垂直罗马对齐方式）；默认关闭，英文保持正立逐字向下"><input type="checkbox" data-opt="textVerticalLatin" ${toolOpts.textVerticalLatin?"checked":""}> 旋转英文</label>`:""}
         <label class="ps-opt">样式预设 <select data-opt="textStylePreset"><option value="">自定义</option>${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("")}</select></label>
         <label class="ps-opt">行距 <input type="number" data-opt="textLeading" min="50" max="400" value="${toolOpts.textLeading}">%</label>
         <label class="ps-opt">字距 <input type="number" data-opt="textTracking" min="-20" max="100" value="${toolOpts.textTracking}">px</label>
@@ -6351,17 +6708,30 @@
         <button type="button" class="ps-btn primary icon-only" id="ps-text-ok" title="确认文字 (Ctrl+Enter)">✓</button>
         <span class="ps-opt" style="color:var(--muted);font-size:11.5px">单击创建点文字 · 拖动拉段落框</span>`;
     }else if(tool==="crop"){
-      // 1:1 仿 PS 裁剪顶部栏
+      // 1:1 仿 PS 裁剪顶部栏：预设下拉（比例 / 宽 x 高 x 分辨率 / 原始比例 / 常用比例 / 前面的图像 / 尺寸 preset / 新建与删除预设）
       const cw=cropRect?Math.round(cropRect.w):W,ch=cropRect?Math.round(cropRect.h):H;
-      html+=`<span class="ps-opt"><select data-opt="cropRatio"><option value="free"${toolOpts.cropRatio==="free"?" selected":""}>宽 × 高</option><option value="1"${toolOpts.cropRatio==="1"?" selected":""}>1:1 方形</option><option value="1.7778"${toolOpts.cropRatio==="1.7778"?" selected":""}>16:9 宽屏</option><option value="1.3333"${toolOpts.cropRatio==="1.3333"?" selected":""}>4:3</option><option value="0.5625"${toolOpts.cropRatio==="0.5625"?" selected":""}>9:16 竖屏</option></select></span>
-        <span class="ps-opt"><input type="number" id="ps-crop-w" value="${cw}" min="4" max="8192" style="width:66px"><button type="button" class="ps-btn icon-only" id="ps-crop-swap" title="交换宽高" style="height:26px;width:26px">⇄</button><input type="number" id="ps-crop-h" value="${ch}" min="4" max="8192" style="width:66px"></span>
+      const preset=cropPresetValue(),[fieldW,fieldH]=cropFieldValues();
+      const isDimPreset=preset==="dimensions"||!!CROP_SIZE_PRESETS[preset];
+      const opt=(v,label)=>`<option value="${v}"${preset===v?" selected":""}>${label}</option>`;
+      const savedOpts=cropCustomPresets.map(p=>opt("custom:"+p.id,p.name)).join("");
+      html+=`<span class="ps-opt"><select data-opt="cropPreset" aria-label="裁剪预设" title="裁剪预设（仿 Photoshop：比例、宽×高×分辨率、原始比例、常用比例、前面的图像、新建/删除预设）" style="max-width:210px">
+          ${opt("custom","比例")}${opt("dimensions","宽 x 高 x 分辨率")}
+          <optgroup label="常用比例">${opt("original","原始比例")}${opt("1:1","1 : 1（方形）")}${opt("4:5","4 : 5（8 : 10）")}${opt("5:7","5 : 7")}${opt("2:3","2 : 3（4 : 6）")}${opt("16:9","16 : 9")}</optgroup>
+          <optgroup label="前面的图像">${opt("4x5in300","4 x 5 英寸 300 ppi")}${opt("8.5x11in300","8.5 x 11 英寸 300 ppi")}${opt("1024x768px92","1024 x 768 像素 92 ppi")}${opt("1280x800px113","1280 x 800 像素 113 ppi")}${opt("1366x768px135","1366 x 768 像素 135 ppi")}</optgroup>
+          ${savedOpts?`<optgroup label="自定义裁剪预设">${savedOpts}</optgroup>`:""}
+          ${opt("__new","新建裁剪预设…")}${opt("__delete","删除裁剪预设…")}
+        </select></span>
+        <span class="ps-opt"><input type="number" id="ps-crop-w" value="${fieldW}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪宽度（像素，可大于画布以扩展）":"比例宽度"}"><button type="button" class="ps-btn icon-only" id="ps-crop-swap" title="交换宽高" style="height:26px;width:26px">⇄</button><input type="number" id="ps-crop-h" value="${fieldH}" min="1" max="16384" style="width:66px" title="${isDimPreset?"裁剪高度（像素，可大于画布以扩展）":"比例高度"}"></span>
+        ${isDimPreset?`<span class="ps-opt"><label>分辨率</label><input type="number" id="ps-crop-ppi" value="${toolOpts.cropPpi||300}" min="36" max="1200" style="width:58px"><small style="color:var(--muted)">ppi</small></span>`:""}
+        <button type="button" class="ps-btn" id="ps-crop-clear" title="清除裁剪预设与比例，恢复整幅画布">清除</button>
         <span class="ps-opt"><label><input type="checkbox" data-opt="cropDelete"${toolOpts.cropDelete?" checked":""}> 删除裁剪的像素</label></span>
         <label class="ps-opt">拉直 <input type="number" id="ps-angle" min="-180" max="180" step="0.1" value="${cropAngle}">°</label>
         ${layers.some(l=>l.backing)?'<button class="ps-btn" id="ps-reveal">显示全部</button>':""}
         <span class="ps-opt"><label>填充</label><select data-opt="cropFill"><option value="transparent"${toolOpts.cropFill==="transparent"?" selected":""}>透明</option><option value="bg"${toolOpts.cropFill==="bg"?" selected":""}>背景色</option></select></span>
         <button type="button" class="ps-btn icon-only" id="ps-crop-reset" title="重置裁剪框">↺</button>
         <button type="button" class="ps-btn icon-only" id="ps-crop-cancel" title="取消">⊘</button>
-        <button type="button" class="ps-btn primary icon-only" id="ps-crop-apply" title="确认裁剪 (Enter)">✓</button>`;
+        <button type="button" class="ps-btn primary icon-only" id="ps-crop-apply" title="确认裁剪 (Enter)">✓</button>
+        <span class="ps-opt" style="color:var(--muted);font-size:11.5px">拖动手柄可拉出画布外扩展画布</span>`;
     }else if(tool==="brush"||tool==="eraser"){
       const p=tool==="brush"?"brush":"eraser",isBrush=tool==="brush";
       const eraserPencil=!isBrush&&toolOpts.eraserType==="pencil";
@@ -6518,6 +6888,7 @@
           if(inp.nextElementSibling?.tagName==="OUTPUT")inp.nextElementSibling.textContent=inp.value+(k.includes("Size")||k==="shapeWidth"?"px":k.includes("Hard")||k.includes("Opacity")||k.includes("Bend")?"%":"");
         }else toolOpts[k]=inp.value;
         if(k==="lassoMode"){polygon=null;dragPreview=null;$("ps-close-poly").hidden=inp.value!=="polygon";drawOverlay()}
+        if(k==="cropPreset"){applyCropPreset(toolOpts.cropPreset);return}
         if(k==="cropRatio"){cropRect=fitCropRatio(toolOpts.cropRatio);renderToolOpts();drawOverlay();return}
         if(k==="showTransform"){drawOverlay();return}
         if(k==="gradReverse"){renderToolOpts();return}
@@ -6545,16 +6916,22 @@
           else{const tl=activeLayer();if(tl?.textData){tl.textData.warp=toolOpts.textWarp;tl.textData.warpBend=toolOpts.textWarpBend;drawTextToLayer(tl,tl.textData);changed("文字变形")}}
           return;
         }
+        if(k==="textDir"){
+          const dir=toolOpts.textDir==="vertical"?"vertical":"horizontal";
+          if(textEdit){textEdit.td.direction=dir;syncTextEditLive();drawOverlay()}
+          else{const tl=activeLayer();if(tl?.textData){tl.textData.direction=dir;drawTextToLayer(tl,tl.textData);changed("文字方向")}}
+          syncToolGroups();renderToolOpts();
+          return;
+        }
+        if(k==="textVerticalLatin"){
+          if(textEdit){textEdit.td.verticalLatinRotate=!!toolOpts.textVerticalLatin;syncTextEditLive();drawOverlay()}
+          else{const tl=activeLayer();if(tl?.textData){tl.textData.verticalLatinRotate=!!toolOpts.textVerticalLatin;drawTextToLayer(tl,tl.textData);changed("竖排英文方向")}}
+          return;
+        }
         if(textEdit){
           const mapOpt={textFont:"font",textWeight:"weight",textSize:"size",textColor:"color",textItalic:"italic",textUnderline:"underline",textStrike:"strike",textLeading:"leading",textTracking:"tracking"};
           if(k==="textStylePreset"){
             if(inp.value)applyTextStylePreset(inp.value);else renderToolOpts();
-            return;
-          }
-          if(k==="textDir"){
-            const dir=toolOpts.textDir==="vertical"?"vertical":"horizontal";
-            if(textEdit){textEdit.td.direction=dir;syncTextEditLive();drawOverlay()}
-            else{const tl=activeLayer();if(tl?.textData){tl.textData.direction=dir;drawTextToLayer(tl,tl.textData);changed("文字方向")}}
             return;
           }
           if(mapOpt[k])applyStyleToTextEdit({[mapOpt[k]]:toolOpts[k]},true);
@@ -6599,9 +6976,20 @@
     if($("ps-angle"))$("ps-angle").oninput=e=>rotateCrop(+e.target.value);
     if($("ps-reveal"))$("ps-reveal").onclick=revealAll;
     if($("ps-crop-cancel"))$("ps-crop-cancel").onclick=()=>{cropRect=null;setTool("move")};
-    if($("ps-crop-reset"))$("ps-crop-reset").onclick=()=>{rotateCrop(0);toolOpts.cropRatio="free";cropRect={x:0,y:0,w:W,h:H};renderToolOpts();drawOverlay()};
-    if($("ps-crop-swap"))$("ps-crop-swap").onclick=()=>{if(cropRect){const t=cropRect.w;cropRect.w=clamp(cropRect.h,8,W);cropRect.h=clamp(t,8,H);cropRect.x=clamp(Math.round((W-cropRect.w)/2),0,W-cropRect.w);cropRect.y=clamp(Math.round((H-cropRect.h)/2),0,H-cropRect.h);renderToolOpts();drawOverlay()}};
-    if($("ps-crop-w"))$("ps-crop-w").onchange=$("ps-crop-h").onchange=()=>{if(cropRect){cropRect.w=clamp(Number($("ps-crop-w").value)||100,8,W);cropRect.h=clamp(Number($("ps-crop-h").value)||100,8,H);cropRect.x=clamp(cropRect.x,0,W-cropRect.w);cropRect.y=clamp(cropRect.y,0,H-cropRect.h);drawOverlay()}};
+    if($("ps-crop-reset"))$("ps-crop-reset").onclick=()=>{rotateCrop(0);toolOpts.cropPreset="custom";toolOpts.cropRatio="free";cropRect={x:0,y:0,w:W,h:H};renderToolOpts();drawOverlay()};
+    if($("ps-crop-clear"))$("ps-crop-clear").onclick=()=>{toolOpts.cropPreset="custom";toolOpts.cropRatio="free";renderToolOpts();drawOverlay()};
+    if($("ps-crop-swap"))$("ps-crop-swap").onclick=()=>{
+      if(!cropRect)return;
+      const t=cropRect.w,cx=cropRect.x+cropRect.w/2,cy=cropRect.y+cropRect.h/2;
+      cropRect={x:Math.round(cx-cropRect.h/2),y:Math.round(cy-cropRect.w/2),w:cropRect.h,h:t};
+      toolOpts.cropRatio=String(cropRect.w/Math.max(1,cropRect.h));
+      if(!["dimensions","custom"].includes(toolOpts.cropPreset))toolOpts.cropPreset="custom";
+      renderToolOpts();drawOverlay();
+    };
+    if($("ps-crop-w")){
+      $("ps-crop-w").onchange=$("ps-crop-h").onchange=updateCropFromFields;
+      if($("ps-crop-ppi"))$("ps-crop-ppi").onchange=()=>{toolOpts.cropPpi=clamp(Number($("ps-crop-ppi").value)||300,36,1200);drawOverlay()};
+    }
     for(const b of optsBar.querySelectorAll("[data-selmode]"))b.onclick=()=>{
       toolOpts.selMode=b.dataset.selmode;
       for(const x of optsBar.querySelectorAll("[data-selmode]"))x.setAttribute("aria-pressed",String(x===b));
@@ -6715,6 +7103,11 @@
       if(e.target.closest("#ps-brush-pop,#ps-brush-pop-btn"))return;
       closeBrushPop();
     },true);
+  }
+  function selectTextTool(dir){
+    toolOpts.textDir=dir==="vertical"?"vertical":"horizontal";
+    if(tool==="text"){syncToolGroups();renderToolOpts();drawOverlay();}
+    else setTool(dir==="vertical"?"vtext":"text");
   }
   function setTool(t){
     commitSelFloat();
@@ -7166,12 +7559,12 @@
         // 框外普通点击/拖动改为重新拉出裁剪框，只有按住 Alt 拖动框外才会旋转（避免误旋转画面）
         const sp=snapPoint(pt.x,pt.y,snapT,bypass);
         cropSnapX=sp.lineX;cropSnapY=sp.lineY;
-        cropRect={x:clamp(Math.round(sp.x),0,W),y:clamp(Math.round(sp.y),0,H),w:0,h:0};
+        cropRect={x:Math.round(sp.x),y:Math.round(sp.y),w:0,h:0};
         action={type:"crop-new",sx:sp.x,sy:sp.y,snapTargets:snapT,startLineX:sp.lineX,startLineY:sp.lineY};drawOverlay();return;
       }
       const sp=snapPoint(pt.x,pt.y,snapT,bypass);
       cropSnapX=sp.lineX;cropSnapY=sp.lineY;
-      cropRect={x:clamp(Math.round(sp.x),0,W),y:clamp(Math.round(sp.y),0,H),w:0,h:0};
+      cropRect={x:Math.round(sp.x),y:Math.round(sp.y),w:0,h:0};
       action={type:"crop-new",sx:sp.x,sy:sp.y,snapTargets:snapT,startLineX:sp.lineX,startLineY:sp.lineY};drawOverlay();return;
     }
     if(tool==="shape"||tool==="gradient"){
@@ -7481,20 +7874,21 @@
         $("ps-angle").value=cropAngle;
       }else if(mode==="move"){
         const st=action.start;
-        const nx=clamp(st.x+pt.x-action.sx,0,W-st.w),ny=clamp(st.y+pt.y-action.sy,0,H-st.h);
-        let bx=nx,by=ny,lineX=null,lineY=null;
+        const nx=st.x+pt.x-action.sx,ny=st.y+pt.y-action.sy;
+        let bx=clamp(nx,-st.w+16,W-16),by=clamp(ny,-st.h+16,H-16),lineX=null,lineY=null;
         if(canSnap){
           let bd=thr+0.001;
           for(const g of tg.xs)for(const off of [0,st.w/2,st.w]){
-            const cand=g-off,d=Math.abs(nx-cand);if(d<=thr&&d<bd&&cand>=-0.01&&cand<=W-st.w+0.01){bd=d;bx=cand;lineX=g}
+            const cand=g-off,d=Math.abs(nx-cand);if(d<=thr&&d<bd){bd=d;bx=cand;lineX=g}
           }
           bd=thr+0.001;
           for(const g of tg.ys)for(const off of [0,st.h/2,st.h]){
-            const cand=g-off,d=Math.abs(ny-cand);if(d<=thr&&d<bd&&cand>=-0.01&&cand<=H-st.h+0.01){bd=d;by=cand;lineY=g}
+            const cand=g-off,d=Math.abs(ny-cand);if(d<=thr&&d<bd){bd=d;by=cand;lineY=g}
           }
         }
+        bx=clamp(bx,-st.w+16,W-16);by=clamp(by,-st.h+16,H-16);
         cropSnapX=lineX;cropSnapY=lineY;
-        cropRect={x:Math.round(clamp(bx,0,W-st.w)),y:Math.round(clamp(by,0,H-st.h)),w:st.w,h:st.h};
+        cropRect={x:Math.round(bx),y:Math.round(by),w:st.w,h:st.h};
       }else if(mode==="new"){
         const sx0=action.sx,sy0=action.sy;
         let dx=pt.x-sx0,dy=pt.y-sy0;
@@ -7515,38 +7909,42 @@
         }
         cropSnapX=lineX;cropSnapY=lineY;
         const px=sx0+dx,py=sy0+dy;
-        const x=clamp(Math.min(sx0,px),0,W),y=clamp(Math.min(sy0,py),0,H);
-        const ex=clamp(Math.max(sx0,px),0,W),ey=clamp(Math.max(sy0,py),0,H);
-        cropRect={x:Math.round(x),y:Math.round(y),w:Math.max(8,Math.round(ex-x)),h:Math.max(8,Math.round(ey-y))};
+        // 允许拉出画布外：裁剪框坐标不再限制在 0..W / 0..H，应用时直接扩展画布
+        const x=Math.min(sx0,px),y=Math.min(sy0,py);
+        const ex=Math.max(sx0,px),ey=Math.max(sy0,py);
+        cropRect={x:Math.round(x),y:Math.round(y),w:clamp(Math.round(ex-x),8,16384),h:clamp(Math.round(ey-y),8,16384)};
       }else if(e.altKey){
         const st=action.start,cx=st.x+st.w/2,cy=st.y+st.h/2;
         let w=/w|e/.test(mode)?Math.abs(pt.x-cx)*2:st.w,h=/s|n/.test(mode)?Math.abs(pt.y-cy)*2:st.h;
-        const maxW=2*Math.min(cx,W-cx),maxH=2*Math.min(cy,H-cy);
-        w=clamp(w,8,maxW);h=clamp(h,8,maxH);
+        w=clamp(w,8,16384);h=clamp(h,8,16384);
         if(toolOpts.cropRatio!=="free"){
-          const r=+toolOpts.cropRatio;w=Math.min(maxW,maxH*r,/w|e/.test(mode)?w:h*r);h=w/r;
+          const r=+toolOpts.cropRatio;w=Math.min(16384,16384*r,/w|e/.test(mode)?w:h*r);h=w/r;
+          if(h>16384){h=16384;w=h*r}
         }
         cropSnapX=null;cropSnapY=null;
         cropRect={x:Math.round(cx-w/2),y:Math.round(cy-h/2),w:Math.round(w),h:Math.round(h)};
       }else{
         const st=action.start;
         let x1=st.x,y1=st.y,x2=st.x+st.w,y2=st.y+st.h;
-        if(mode.includes("w"))x1=clamp(Math.round(pt.x),0,x2-8);
-        if(mode.includes("e"))x2=clamp(Math.round(pt.x),x1+8,W);
-        if(mode.includes("n"))y1=clamp(Math.round(pt.y),0,y2-8);
-        if(mode.includes("s"))y2=clamp(Math.round(pt.y),y1+8,H);
+        if(mode.includes("w"))x1=Math.min(Math.round(pt.x),x2-8);
+        if(mode.includes("e"))x2=Math.max(Math.round(pt.x),x1+8);
+        if(mode.includes("n"))y1=Math.min(Math.round(pt.y),y2-8);
+        if(mode.includes("s"))y2=Math.max(Math.round(pt.y),y1+8);
+        if(x2-x1>16384)x2=x1+16384;if(y2-y1>16384)y2=y1+16384;
         cropSnapX=null;cropSnapY=null;
         if(toolOpts.cropRatio==="free"){
           if(canSnap){
-            if(mode.includes("w")){const r=cropSnapEdge(x1,"v",thr,tg);if(r.hit!=null&&r.val>=0&&r.val<=x2-8){x1=r.val;cropSnapX=r.hit}}
-            if(mode.includes("e")){const r=cropSnapEdge(x2,"v",thr,tg);if(r.hit!=null&&r.val>=x1+8&&r.val<=W){x2=r.val;cropSnapX=r.hit}}
-            if(mode.includes("n")){const r=cropSnapEdge(y1,"h",thr,tg);if(r.hit!=null&&r.val>=0&&r.val<=y2-8){y1=r.val;cropSnapY=r.hit}}
-            if(mode.includes("s")){const r=cropSnapEdge(y2,"h",thr,tg);if(r.hit!=null&&r.val>=y1+8&&r.val<=H){y2=r.val;cropSnapY=r.hit}}
+            if(mode.includes("w")){const r=cropSnapEdge(x1,"v",thr,tg);if(r.hit!=null&&r.val<=x2-8&&x2-r.val<=16384){x1=r.val;cropSnapX=r.hit}}
+            if(mode.includes("e")){const r=cropSnapEdge(x2,"v",thr,tg);if(r.hit!=null&&r.val>=x1+8&&r.val-x1<=16384){x2=r.val;cropSnapX=r.hit}}
+            if(mode.includes("n")){const r=cropSnapEdge(y1,"h",thr,tg);if(r.hit!=null&&r.val<=y2-8&&y2-r.val<=16384){y1=r.val;cropSnapY=r.hit}}
+            if(mode.includes("s")){const r=cropSnapEdge(y2,"h",thr,tg);if(r.hit!=null&&r.val>=y1+8&&r.val-y1<=16384){y2=r.val;cropSnapY=r.hit}}
           }
         }else{
           const r=Number(toolOpts.cropRatio);
-          if(mode==="n"||mode==="s"){const nw=Math.round((y2-y1)*r),cx=(x1+x2)/2;x1=clamp(Math.round(cx-nw/2),0,W-8);x2=clamp(x1+nw,x1+8,W)}
-          else{const nh=Math.round((x2-x1)/r);if(mode.includes("n"))y1=clamp(y2-nh,0,y2-8);else y2=clamp(y1+nh,y1+8,H)}
+          if(mode==="n"||mode==="s"){const nw=Math.round((y2-y1)*r),cx=(x1+x2)/2;x1=Math.round(cx-nw/2);x2=x1+nw}
+          else{const nh=Math.round((x2-x1)/r);if(mode.includes("n"))y1=y2-nh;else y2=y1+nh}
+          if(x2-x1>16384){const cx=(x1+x2)/2;x1=Math.round(cx-8192);x2=x1+16384}
+          if(y2-y1>16384){const cy=(y1+y2)/2;y1=Math.round(cy-8192);y2=y1+16384}
           if(canSnap){
             const hx=(mode.includes("w")||mode.includes("e"))?cropSnapEdge(mode.includes("w")?x1:x2,"v",thr,tg):{val:0,hit:null};
             const hy=(mode.includes("n")||mode.includes("s"))?cropSnapEdge(mode.includes("n")?y1:y2,"h",thr,tg):{val:0,hit:null};
@@ -7555,24 +7953,24 @@
             const cx=(x1+x2)/2,cy=(y1+y2)/2;
             if(dx<=dy&&hx.hit!=null){
               const nx=hx.val,nw=mode.includes("w")?x2-nx:nx-x1,nh=nw/r;
-              if(nw>=8&&nh>=8&&nx>=0&&nx<=W){
+              if(nw>=8&&nh>=8&&nw<=16384&&nh<=16384){
                 if(mode.includes("w"))x1=nx;else x2=nx;
                 if(mode.includes("n"))y1=y2-nh;else if(mode.includes("s"))y2=y1+nh;else{y1=cy-nh/2;y2=cy+nh/2}
-                if(y1>=0&&y2<=H)cropSnapX=hx.hit;else{x1=st.x;x2=st.x+st.w;y1=st.y;y2=st.y+st.h}
+                cropSnapX=hx.hit;
               }
             }else if(hy.hit!=null){
               const ny=hy.val,nh=mode.includes("n")?y2-ny:ny-y1,nw=nh*r;
-              if(nw>=8&&nh>=8&&ny>=0&&ny<=H){
+              if(nw>=8&&nh>=8&&nw<=16384&&nh<=16384){
                 if(mode.includes("n"))y1=ny;else y2=ny;
                 if(mode.includes("w"))x1=x2-nw;else if(mode.includes("e"))x2=x1+nw;else{x1=cx-nw/2;x2=cx+nw/2}
-                if(x1>=0&&x2<=W)cropSnapY=hy.hit;else{x1=st.x;x2=st.x+st.w;y1=st.y;y2=st.y+st.h}
+                cropSnapY=hy.hit;
               }
             }
           }
         }
         cropRect={x:Math.round(x1),y:Math.round(y1),w:Math.max(8,Math.round(x2-x1)),h:Math.max(8,Math.round(y2-y1))};
       }
-      if($("ps-crop-w")){$("ps-crop-w").value=cropRect.w;$("ps-crop-h").value=cropRect.h}
+      syncCropFieldInputs();
       drawOverlay();
     }else if(action.type==="shape"){
       let ex=pt.x,ey=pt.y,hitX=null,hitY=null;
@@ -7670,9 +8068,9 @@
     else if(act.type==="text-box"){
       const x=Math.min(act.sx,act.ex),y=Math.min(act.sy,act.ey);
       const bw=Math.abs(act.ex-act.sx),bh=Math.abs(act.ey-act.sy);
-      const isPoint=bw<14&&bh<14;
+      const isPoint=bw<14&&bh<14,vertical=toolOpts.textDir==="vertical";
       drawOverlay();
-      openTextEditor(x,y,isPoint?220:bw,isPoint?toolOpts.textSize*1.6:bh,null,isPoint?"point":"paragraph");
+      openTextEditor(x,y,isPoint?(vertical?Math.max(24,toolOpts.textSize+8):220):bw,isPoint?toolOpts.textSize*1.6:bh,null,isPoint?"point":"paragraph");
     }else if(act.type==="shape"){
       if(Math.hypot(act.ex-act.sx,act.ey-act.sy)>2){
         const shape=createLayer("形状 "+layerSeq,"transparent");
@@ -7716,9 +8114,11 @@
   function applyCrop(){
     if(!cropRect||cropRect.w<4||cropRect.h<4){toast("请先拖动选择裁剪区域");return}
     const {x,y,w,h}=cropRect;
+    const nw=Math.round(w),nh=Math.round(h);
+    if(nw>16384||nh>16384){toast("裁剪后的画布不能超过 16384 像素");return}
     const m=new DOMMatrix().translate(W/2-x,H/2-y).rotate(cropAngle).translate(-W/2,-H/2);
-    reframe(Math.round(w),Math.round(h),m,!toolOpts.cropDelete,"裁剪画布",toolOpts.cropFill==="bg");
-    toast("已裁剪为 "+W+" × "+H);
+    reframe(nw,nh,m,!toolOpts.cropDelete,"裁剪画布",toolOpts.cropFill==="bg");
+    toast((nw>W||nh>H||x<0||y<0?"已扩展画布为 ":"已裁剪为 ")+W+" × "+H);
   }
   function revealAll(){
     const b=layers.map(l=>l.backing).filter(Boolean);
@@ -8319,7 +8719,34 @@
       }).catch(err=>toast("PSD 打开失败："+err.message));
       return;
     }
+    if(file.name?.endsWith(".json")){
+      file.text().then(async txt=>{await loadProjectObject(JSON.parse(txt),file.name)}).catch(err=>toast("打开失败："+err.message));
+      return;
+    }
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
+      if(asNewDoc||!docs.length){
+        const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
+        W=nw;H=nh;
+        const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
+        recordRecentFile(file.name||"图片.png");
+        openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l]});
+        setTool("move");
+      }else{
+        const l=createLayer(nm,"transparent");
+        const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
+        l.ctx.drawImage(img,Math.round((W-dw)/2),Math.round((H-dh)/2),dw,dh);
+        insertLayer(l);
+        render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
+      }
+      toast("已载入 "+nm);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);toast("无法读取该图片")};
+    img.src=url;
   }
+
   async function loadProjectObject(proj,fileName="自动保存工程"){
     if(!proj?.W||!proj?.H||!Array.isArray(proj.layers))throw Error("无效工程");
     if(![proj.W,proj.H].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!proj.layers.length)throw Error("无效工程尺寸或图层");
@@ -8365,35 +8792,6 @@
     const missing=[...new Set(layers.flatMap(l=>l.textData?.fontDeps||[]).filter(f=>f&&!loadedSet.has(f)))];
     setTool("move");
     if(missing.length)toast(`缺少字体：${missing.join("、")}，可点击「+字体」导入本地字体恢复`);
-  }
-
-  function loadImageFile(file,asNewDoc){
-    if(file.name?.endsWith(".json")){
-      file.text().then(async txt=>{await loadProjectObject(JSON.parse(txt),file.name)}).catch(err=>toast("打开失败："+err.message));
-      return;
-    }
-    const url=URL.createObjectURL(file),img=new Image();
-    img.onload=()=>{
-      URL.revokeObjectURL(url);
-      const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
-      if(asNewDoc||!docs.length){
-        const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
-        W=nw;H=nh;
-        const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
-        recordRecentFile(file.name||"图片.png");
-        openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l]});
-        setTool("move");
-      }else{
-        const l=createLayer(nm,"transparent");
-        const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
-        l.ctx.drawImage(img,Math.round((W-dw)/2),Math.round((H-dh)/2),dw,dh);
-        insertLayer(l);
-        render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
-      }
-      toast("已载入 "+nm);
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);toast("无法读取该图片")};
-    img.src=url;
   }
 
   // Ctrl+V 系统剪贴板直接粘贴图片为新图层！
@@ -10249,7 +10647,7 @@
     const map={v:"move",m:"select",l:"lasso",w:"wand",c:"crop",b:"brush",n:"pencil",e:"eraser",s:"clone",g:"fill",k:"gradient",u:"shape",t:"text",p:"pen",j:"heal",y:"histbrush",i:"eyedropper",h:"hand",z:"zoom"};
     if(map[k]){
       e.preventDefault();
-      if(k==="t"){setTool(e.shiftKey?"vtext":"text");return}
+      if(k==="t"){if(e.shiftKey)selectTextTool(toolOpts.textDir==="vertical"?"horizontal":"vertical");else selectTextTool(toolOpts.textDir==="vertical"?"vertical":"horizontal");return}
       if(k==="u"&&tool==="shape"){
         const cur=SHAPE_CYCLE.includes(toolOpts.shapeType)?toolOpts.shapeType:"rect";
         toolOpts.shapeType=SHAPE_CYCLE[(SHAPE_CYCLE.indexOf(cur)+1)%SHAPE_CYCLE.length];
