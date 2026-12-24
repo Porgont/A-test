@@ -16,7 +16,7 @@ const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const service=join(root,'src/live');
 const bytes=name=>readFileSync(join(root,name));
 const read=name=>bytes(name).toString('utf8').replace(/\r\n/g,'\n');
-const version=JSON.parse(read('src/version.json')).version;
+const version=JSON.parse(read('src/live/version.json')).version;
 const zipName='PuguaLive-'+version+'.zip';
 const page=read('live/index.html'),zip=bytes('live/'+zipName);
 let pass=0,fail=0;
@@ -132,7 +132,7 @@ await check('托盘启动系统默认浏览器控制台',()=>{
   assert(page.includes('左键单击右下角的蒲瓜图标')&&!page.includes('双击右下角蒲瓜图标'));
   assert(host.includes('Program.Shell(service.Address)')&&host.includes('退出直播工具并停止服务'));
   assert(page.includes('双击「蒲瓜牌直播工具.exe」')&&page.includes('系统默认浏览器')&&!page.includes('WebView2'));
-  assert.equal(read('live/version.json'),read('src/version.json'));
+  assert.equal(read('live/version.json'),read('src/live/version.json'));
 });
 await check('从已发布压缩包独立恢复 x64 启动器和固定版本的运行库',()=>{
   const binaries=desktopFiles({preferArchive:true});

@@ -90,7 +90,7 @@ export async function createDraft(){
       case 'music/manual':music.manual(body);break;
       case 'music/control':music.control(body.action,body.value,body.expectedTrack);break;
       case 'music/clear':music.clear();break;
-      default:throw Error('这项功能需要本地版，请点击「下载本地版」。');
+      default:throw Error('这项功能需要本地版，请从 GitHub Releases 下载，或在接入指南中生成带当前场景的定制 ZIP。');
     }
     return {ok:true};
   }

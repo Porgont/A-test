@@ -47,7 +47,7 @@ function surface(){
 function portal(){
   const descriptions={
     calculator:"方程、数列、几何、矩阵与微积分等 11 项",
-    live:"直播边框、实时弹幕与同步歌词",
+    live:"网页版已冻结 · 本地版 V4.3 从 GitHub Releases 下载",
     image:"批量缩放、压缩、透明背景转白底",
     ps:"多图层画笔、魔棒抠图、裁剪调色与滤镜",
     video:"查看参数、裁切画面、调整码率与转码",
@@ -112,6 +112,6 @@ export function buildTools(ver){
     writeFileSync(join(root,route(id)),html);
   }
   localWrappers();
-  buildLive(ver);
+  buildLive();
   console.log("wrote toolbox, calculators and "+utilities.length+" utilities");
 }

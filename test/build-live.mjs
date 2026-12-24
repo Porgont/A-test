@@ -1,7 +1,8 @@
 // The browser editor and the authenticated Node service use the same studio and renderer.
 import {displayStart,displayStyle,displayScript} from './display.mjs';
 import {legalMarkup,legalStyle,legalScript} from './legal.mjs';
-import {updatesButton,updatesDialog,updatesScript,updatesStyle} from './updates.mjs';
+import {updatesScript,updatesStyle} from './updates.mjs';
+import {releaseDialog,updatesButton} from '../src/live/lib/news.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
@@ -15,6 +16,33 @@ const pub=f=>read('public/'+f);
 const scripts=['shadows','widgets','plates','core','scenes','icons','resample','stream','extras','stage','crop','plateeditor','stylemodel','styleinputs','cardstyle','typography','controls','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','layerstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png','relay-devmode.png','relay-puzzle.png','relay-menu.png','board-ice.png','board-night.png','board-sakura.png','board-mint.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
+// 直播工具使用独立版本线（src/live/version.json）和独立公告（src/live/updates*.json）。
+// 公告子流程合入前，单独工作树临时回退到工具箱 src/updates*.json，仅用于本地构建测试。
+const toolboxSrc=join(root,'src');
+const liveVersion=()=>JSON.parse(read('version.json'));
+function liveDataPath(name){
+  const local=join(source,name);
+  return existsSync(local)?local:join(toolboxSrc,name);
+}
+function liveHistory(){
+  const recentPath=join(source,'updates.json');
+  if(existsSync(recentPath)){
+    const recent=JSON.parse(readFileSync(recentPath,'utf8'));
+    const archivePath=join(source,'updates-archive.json');
+    const archive=existsSync(archivePath)?JSON.parse(readFileSync(archivePath,'utf8')):[];
+    return [...(Array.isArray(recent)?recent:[]),...(Array.isArray(archive)?archive:[])];
+  }
+  const recent=JSON.parse(readFileSync(join(toolboxSrc,'updates.json'),'utf8'));
+  const archivePath=join(toolboxSrc,'updates-archive.json');
+  const archive=existsSync(archivePath)?JSON.parse(readFileSync(archivePath,'utf8')):[];
+  return [...(Array.isArray(recent)?recent:[]),...(Array.isArray(archive)?archive:[])];
+}
+// 与 test/updates.mjs 相同的内联压缩：把公告类名替换成随页内联的短名，保持样式/脚本一致。
+const shrinkNews=s=>s
+  .replace(/ca-news-(head|heading|count|close|scroll|empty|title|query|enter|veil)\b/g,(_,k)=>'c'+k[0]+k.at(-1))
+  .replace(/\bca-(find|filters)\b/g,(_,k)=>'c'+k[0]+k.at(-1))
+  .replace(/\bdata-series\b/g,'data-s')
+  .replace(/\.dataset\.series\b/g,'.dataset.s');
 // Explicit inventory. Never walk a live workspace to build a public download.
 export const appFiles=[
   'docs/NODE.md','README.md','package.json','start.cmd','stop.cmd','launcher.mjs','server.mjs','tools/player.ps1',
@@ -33,8 +61,13 @@ export function liveZip(){
   const files=desktopFiles();
   const instructions=read('desktop/Readme.txt').replace(/\n/g,'\r\n');
   files.push({path:'使用说明.txt',bytes:Buffer.from('\uFEFF'+instructions)},
-    {path:'app/version.json',bytes:Buffer.from(read('../version.json'))});
-  for(const name of newsFiles)files.push({path:'app/'+name,bytes:Buffer.from(read('../'+name))});
+    {path:'app/version.json',bytes:Buffer.from(read('version.json'))});
+  for(const name of newsFiles){
+    const bytes=name.endsWith('.json')
+      ?readFileSync(liveDataPath(name))
+      :Buffer.from(read('../'+name));
+    files.push({path:'app/'+name,bytes});
+  }
   for(const name of appFiles){
     let bytes=readFileSync(join(source,name));
     if(!name.endsWith('.png')){
@@ -93,7 +126,7 @@ function bundledResources(version){
   return files;
 }
 export function browserPage({offline=false,home='../index.html',version=''}={}){
-  if(!version)version=JSON.parse(readFileSync(join(root,'src/version.json'),'utf8')).version;
+  if(!version)version=liveVersion().version;
   const sources=Object.fromEntries(['shadows.mjs','widgets.mjs','plates.mjs','core.mjs','icons.mjs','stream.mjs','extras.mjs','stage.mjs','resample.mjs','stage.css'].map(f=>[f,pub(f)]));
   const resources=offline?bundledResources(version):{};
   const zip=offline?null:readFileSync(join(out,zipName(version)));
@@ -115,7 +148,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('<script defer src="./launch.js"></script>','')
     .replace('<script defer src="./english.js"></script>','')
     .replace('<script defer src="./language.js"></script>','')
-    .replace('</footer>',()=>updatesButton+'</footer>\n'+legalMarkup({live:true,offline})+'\n'+updatesDialog)
+    .replace('</footer>',()=>updatesButton+'</footer>\n'+legalMarkup({live:true,offline})+'\n'+shrinkNews(releaseDialog(liveHistory(),version)))
     .replaceAll('./art/pugua.png',resources['/art/pugua.png']||'./art/pugua.png')
     .replace('正在连接直播控制台…','正在打开本机草稿…')
     .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+pub('english.js')+'\n'+pub('language.js')+'\n'+script+setup+'\n</script>');
@@ -127,13 +160,14 @@ export function shortcutPage(){
     .replace('<link rel="stylesheet" href="./shortcuts.css">',()=>'<style>'+pub('shortcuts.css')+'</style>')
     .replace('<script type="module" src="./shortcuts.mjs"></script>',()=>'<script type="module">'+pub('shortcuts.mjs')+'</script>');
 }
-export function buildLive(ver){
+export function buildLive(){
+  const ver=liveVersion();
   mkdirSync(join(out,'art'),{recursive:true});
   for(const name of art)copyFileSync(join(source,'public/art',name),join(out,'art',name));
   copyFileSync(join(source,'public/resample.mjs'),join(out,'resample.mjs'));
   for(const name of readdirSync(out))if(/^PuguaLive(?:-[0-9.]+)?\.zip$/.test(name))unlinkSync(join(out,name));
   writeFileSync(join(out,zipName(ver.version)),liveZip());
-  writeFileSync(join(out,'version.json'),read('../version.json'));
+  writeFileSync(join(out,'version.json'),read('version.json'));
   const cache=join(root,'assets/offline');
   mkdirSync(cache,{recursive:true});
   writeFileSync(join(cache,'pugua-live.js'),'Object.assign(globalThis.__puguaResources,'+literal(bundledResources(ver.version))+');\n');

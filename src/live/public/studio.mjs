@@ -17,7 +17,7 @@ import {cropImage} from './crop.mjs';
 import {plateAction,addPlateFiles} from './plateeditor.mjs';
 import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip} from './controls.mjs';
-import {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,mediaPane} from './ui.mjs';
+import {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,mediaPane,LIVE_VERSION,LIVE_RELEASES_URL,LIVE_DOWNLOAD_URL} from './ui.mjs';
 import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
 import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone,mediaRefs} from './files.mjs';
 import {moveCustomScene} from './scenes.mjs';
@@ -951,10 +951,15 @@ function browserGuide(upgrade=false){
       <div>${icon('layout',20)}<b>网页版 · 当前</b><p>排版、换图、试发弹幕。草稿存在这个浏览器，不能直接连接直播间或桌面播放器。</p></div>
       <div>${icon('monitor',20)}<b>本地版 · 开播用</b><p>在直播电脑上运行，接收真实弹幕、同步歌词，给 OBS/B站直播姬提供实时画面。</p></div>
     </div>
-    ${guideStep(1,upgrade?'下载更新包':'把画面带到直播电脑',`
-      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上所有场景、预设和素材，下载后请自己保管</label>
-      ${btn('bundle','download','下载本地版','primary full')}
-      <p class="note">Windows x64 免安装，约 41 MB，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
+    ${guideStep(1,upgrade?'下载更新包':'下载本地版（V4.3 冻结版）',`
+      <div class="live-callout"><strong>网页版已冻结在 V4.3</strong><p>网页版仅保留在线排版、试弹幕与预览，后续功能更新只随本地版独立版本线发布。标准独立包从 GitHub Releases 下载；带当前场景和素材的定制包由本页基于随网页冻结的 PuguaLive-${LIVE_VERSION}.zip 在本机生成。</p></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0">
+        <a class="btn primary full" href="${LIVE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;flex:1 1 240px">${icon('download',17)}<span>下载标准独立包 PuguaLive-${LIVE_VERSION}.zip</span></a>
+        <a class="btn linklike" href="${LIVE_RELEASES_URL}" target="_blank" rel="noopener noreferrer">查看 GitHub Releases 全部版本 ↗</a>
+      </div>
+      <label class="checkline" ${upgrade?'hidden':''}><input type="checkbox" id="carryDraft" ${upgrade?'':'checked'}>带上所有场景、预设和素材，生成定制 ZIP（PuguaLive-${LIVE_VERSION}-我的场景.zip），下载后请自己保管</label>
+      ${btn('bundle','download','生成带当前场景的定制 ZIP','primary full')}
+      <p class="note">勾选后，浏览器会把当前草稿的场景、预设和素材注入随网页冻结的 PuguaLive-${LIVE_VERSION}.zip，生成带图定制包；不勾选则下载未含个人素材的标准包。定制包只在本机生成，不会上传素材。Windows x64 免安装，另加图片、GIF 和视频。网页和本地版各自保存，之后的修改不会自动互传。</p>`)}
     ${guideStep(2,'解压，双击「蒲瓜牌直播工具.exe」',`
       <p>完整解压 ZIP，打开 <code>PuguaLive</code> 文件夹。运行环境已随包附带，无需安装 Node.js。</p>
       <p>启动后会自动用系统默认浏览器打开本地控制台。使用音频频谱或弹幕朗读时，请保持控制台打开。</p>
@@ -1185,6 +1190,7 @@ function applyDensity(){
 }
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
+    ${draft?btn('obs','download','下载本地版或生成定制 ZIP','secondary full'):''}
     ${btn('preflight','check','开播前检查','secondary full')}
     ${btn('openSnapshots','logbook','本地快照与恢复','secondary full')}
     ${btn('toggleDensity','monitor',document.documentElement.dataset.density==='compact'?'界面密度：紧凑（点击切换舒适）':'界面密度：舒适（点击切换紧凑）','secondary full')}

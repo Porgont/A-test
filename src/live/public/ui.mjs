@@ -7,6 +7,10 @@ import {layerRows,layerName,canvasRatio,canvasAppearance} from './layers.mjs';
 import {sceneOverrides} from './stylemodel.mjs';
 import {scenes,sceneName,skins,canvases,geometry,resolution,titleOf,esc,fmt,providers,widgetOn,isHidden} from './core.mjs';
 import {btn,tool,chevron,value,label,tip,line,input,field,textInput,number,select,toggle,range,row,segments,group} from './controls.mjs';
+// 直播工具独立版本线：网页版冻结在 V4.3，本地版统一从独立 GitHub 仓库 Releases 下载。
+export const LIVE_VERSION='4.3';
+export const LIVE_RELEASES_URL='https://github.com/Porgont/PuguaLive/releases/latest';
+export const LIVE_DOWNLOAD_URL='https://github.com/Porgont/PuguaLive/releases/download/v4.3/PuguaLive-4.3.zip';
 export const tabs={design:['layout','场景编辑'],danmu:['chat','弹幕连接'],music:['note','音乐同步'],media:['images','素材管理']};
 function layoutThumb(name){
   const blocks=name==='game'?[[5,5,46,3],[5,11,46,21],[5,35,26,5],[33,35,18,5],[54,5,17,16],[54,23,17,7],[54,32,17,8]]:
@@ -268,14 +272,14 @@ export function shell(conn) {
  return `<header class="mast"><div class="bar">
    <div class="tool-heading">
      ${conn.draft||conn.publicMode?`<a class="toolbox-back" href="${esc(globalThis.document?.documentElement?.dataset.home||'https://cal.pugua.net/')}" aria-label="返回首页" title="返回 Conium Acid 的工具箱首页">${icon('homeArrow',18)}返回首页</a>`:''}
-     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜牌直播工具</h1><span class="edition-name">${conn.draft?'网页版':conn.publicMode?'自建服务':'本地版'}</span></div>
+     <div class="brand"><img src="${mediaURL('/art/pugua.png')}" alt=""><h1>蒲瓜牌直播工具</h1><span class="edition-name">${conn.draft?'网页版 · 已冻结':conn.publicMode?'自建服务':'本地版'}</span></div>
    </div>
    <nav aria-label="控制台">${Object.entries(tabs).map(([k,[ic,l]])=>`<button data-act="nav" data-tab="${k}">${icon(ic,19)}<span>${l}</span></button>`).join('')}</nav>
    <div class="mast-actions">
     ${conn.device?'<button class="device-state" type="button" id="deviceIndicator" hidden data-act="devices"></button>':''}
     <div class="saved" id="saved" role="status">${icon(conn.draft?'check':'cloud',18)}<span>同步中</span></div>
     <span class="bar-sep"></span><button type="button" class="tool lang-toggle" title="Switch to English" aria-label="Switch to English" lang="en">EN</button>${tool('theme','moon','切换深浅外观') }${tool('help','help','OBS/B站直播姬 接入指南')}
-    ${conn.draft?`<div class="copy-group">${btn('obs','monitor','下载本地版','primary')}<button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
+    ${conn.draft?`<div class="copy-group"><a class="btn primary" href="${LIVE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" title="下载本地版（GitHub Releases 直链）" aria-label="下载本地版（GitHub Releases 直链）" style="text-decoration:none">${icon('monitor',17)}<span>下载本地版</span></a><button type="button" data-act="more" class="drop" title="导入与导出" aria-label="导入与导出">${chevron()}</button></div>`:
     `<div class="copy-group"><button type="button" data-act="copy" aria-label="复制 OBS/B站直播姬 链接" title="复制 OBS/B站直播姬 链接" class="btn primary">${icon('copy',17)}<span>复制<span class="obs-name"> OBS/B站直播姬 </span> 链接</span></button><button type="button" data-act="outputs" class="drop" title="分离输出与接入指南" aria-label="分离输出与接入指南">${chevron()}</button></div>`}
    </div></div></header>
   <div class="mobile-view-tabs" role="tablist" aria-label="移动端视图切换">
@@ -315,7 +319,7 @@ export function shell(conn) {
        </div></div>
        <div class="scene-options ca-scene-switcher" id="sceneOptions"></div>
      </section>
-     ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div><b>网页版</b><span>在这里排版、试效果。接收真实弹幕、同步桌面音乐，请在直播电脑上运行本地版。</span></div>${btn('obs','','接入 OBS/B站直播姬','linklike')}</section>`:''}
+     ${conn.draft?`<section class="edition-note glass">${icon('monitor',18)}<div class="edition-note-copy"><b>网页版 · 已冻结（V4.3）</b><span>网页版仅保留在线排版、试弹幕与预览；后续功能更新只随本地版独立版本线发布。下载本地版请前往 GitHub Releases，也可以在接入指南里生成带当前场景与素材的定制 ZIP。</span><div class="edition-note-actions" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px"><a class="btn primary" href="${LIVE_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${icon('download',16)}<span>下载本地版 V4.3</span></a><a class="btn linklike" href="${LIVE_RELEASES_URL}" target="_blank" rel="noopener noreferrer">GitHub Releases 页面 ↗</a>${btn('obs','download','生成带当前场景的定制 ZIP','linklike')}</div></div></section>`:''}
    </section>
    <aside class="layers-dock glass" aria-label="组件管理">
     <div class="panel-title"><h2>${icon('layers',20)}<span>组件管理</span></h2><div class="tools">${btn('globalLook','adjust','全局','linklike dock-global-btn','全局设置：同时修改多个图层的颜色、圆角、模糊和投影')}${tool('toggleLayersDock','left','收起/展开组件管理 (L)')}${tool('toPreview','monitor','回到预览')}</div></div>

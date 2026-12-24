@@ -17,13 +17,25 @@ import {Bili,messageForScreen,roomHostPortrait} from './lib/bili.mjs';
 import {hasRoomBrowser,roomPage} from './lib/room-page.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url)), web=path.join(root,'public');
-// Only the three packaged release assets are served. In the source tree
-// they sit alongside the other toolbox assets, one level above src/live.
-const releaseRoot=fs.existsSync(path.join(root,'updates.json'))?root:
-  path.basename(root)==='live'&&path.basename(path.dirname(root))==='src'?path.dirname(root):root;
+// 直播工具使用独立版本线：源码树 src/live 与桌面包 app/ 都直接携带 version.json 与 updates*.json。
+// updates.css/js 是共用的公告展示资源，源码树中位于 src/ 下，本地开发时回退一级目录。
+const releaseRoot=root;
 const release=load(path.join(releaseRoot,'version.json'),{}).version;
+function loadLiveHistory(){
+  const recentPath=path.join(releaseRoot,'updates.json');
+  if(fs.existsSync(recentPath)){
+    const recent=load(recentPath,[]);
+    const archive=load(path.join(releaseRoot,'updates-archive.json'),[]);
+    return [...(Array.isArray(recent)?recent:[]),...(Array.isArray(archive)?archive:[])];
+  }
+  // 直播独立公告合入前，单独工作树临时回退工具箱公告；正式桌面包始终携带自己的 updates.json。
+  const toolbox=path.join(releaseRoot,'..');
+  const recent=load(path.join(toolbox,'updates.json'),[]);
+  const archive=load(path.join(toolbox,'updates-archive.json'),[]);
+  return [...(Array.isArray(recent)?recent:[]),...(Array.isArray(archive)?archive:[])];
+}
 const studioHTML=Buffer.from(desktopIndex(fs.readFileSync(path.join(web,'index.html'),'utf8'),
-  load(path.join(releaseRoot,'updates.json'),[]),release));
+  loadLiveHistory(),release));
 const port=Number(process.env.PORT||17860);
 const portable=process.env.PUGUA_DESKTOP==='1'&&!process.env.HOSHI_ORIGIN;
 const published=process.env.HOSHI_ORIGIN?new URL(process.env.HOSHI_ORIGIN):null;
@@ -376,7 +388,10 @@ async function route(req,res){
       if(!reader)throw fail('请先配对',401);
       if(!portrait)throw fail('已关闭内置立绘',404);
     }
-    if(rel==='updates.css'||rel==='updates.js')return download(req,res,path.join(releaseRoot,rel));
+    if(rel==='updates.css'||rel==='updates.js'){
+      const local=path.join(releaseRoot,rel);
+      return download(req,res,fs.existsSync(local)?local:path.join(root,'..',rel));
+    }
     if(rel==='index.html'){
       if(admin&&local)setCookie(res,'hoshiControl',session);
       res.writeHead(200,{'Content-Type':mime['.html'],'Content-Length':studioHTML.length,'Cache-Control':'no-cache'});
