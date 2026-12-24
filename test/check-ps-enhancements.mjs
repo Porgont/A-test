@@ -191,6 +191,15 @@ test("构建后的 tools-ps.html 包含本次 PS 增强结构", () => {
   assert.match(builtHtml, /id="ps-immerse-btn"[^>]*aria-pressed="false"/);
 });
 
+// ---------- 首选项弹窗布局 ----------
+test("首选项弹窗保持左导航右内容的两栏布局，不被通用 .ps-modal-body 覆盖为纵向", () => {
+  const rules = cssRules(psCss, ".ps-pref-body");
+  const rowRule = rules.find(item => /flex-direction:\s*row/.test(item.body));
+  assert.ok(rowRule, "首选项主体缺少 flex-direction:row");
+  assert.ok(/\.ps-modal\s*>\s*\.ps-modal-body\.ps-pref-body/.test(rowRule.selector), "首选项主体需要更高优先级，避免被后面的 .ps-modal-body 覆盖");
+  assert.match(builtHtml, /\.ps-modal > \.ps-modal-body\.ps-pref-body\{[^}]*flex-direction:row/);
+});
+
 test("PS 脚本源码可被 JS 解析（不执行浏览器 API）", () => {
   // 仅语法解析；IIFE 内部的 document 访问不会在 new Function 构造时执行。
   new Function(psJs);

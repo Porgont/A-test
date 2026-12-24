@@ -20,7 +20,7 @@ const encode=f=>readFileSync(join(root,f)).toString("base64");
 const liveLogo=encode("live/art/pugua.png");
 const outputName=key=>ios?(key==="live"?"live.html":route(key)):chinese(key);
 function offline(id){
-  if(id==="live")return browserPage({offline:true,home:outputName("index"),version:JSON.parse(readFileSync(join(root,"src/version.json"),"utf8")).version});
+  if(id==="live")return browserPage({offline:true,home:outputName("index")});
   let html=readFileSync(join(root,route(id)),"utf8");
   for(const key of pages){
     if(ios&&key!=='live')continue;

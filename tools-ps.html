@@ -775,8 +775,9 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 /* ---------- 首选项弹窗（常规页） & 图像/画布大小 ---------- */
 .ps-modal.ps-pref-modal{width:min(820px,96vw)}
 .ps-modal.ps-size-modal{width:min(380px,94vw)}
-.ps-pref-body{display:flex;gap:0;padding:0!important;min-height:360px;max-height:74vh}
-.ps-pref-side{width:190px;flex:none;border-right:1px solid var(--ps-border);background:var(--ps-head);display:flex;flex-direction:column;padding:8px 6px;gap:1px;overflow-y:auto}
+.ps-modal > .ps-modal-body.ps-pref-body{display:flex;flex-direction:row;align-items:stretch;gap:0;padding:0!important;min-height:360px;max-height:74vh;overflow:hidden}
+.ps-modal > .ps-modal-body.ps-pref-body .ps-pref-side{width:190px;flex:none;border-right:1px solid var(--ps-border);background:var(--ps-head);display:flex;flex-direction:column;padding:8px 6px;gap:1px;overflow-y:auto;min-height:0}
+.ps-modal > .ps-modal-body.ps-pref-body .ps-pref-main{flex:1;min-width:0;padding:14px 18px;overflow-y:auto;min-height:0}
 .ps-pref-side button{height:28px;border:0;border-radius:4px;background:transparent;color:var(--ps-text);text-align:left;padding:0 10px;font-size:12.5px;cursor:pointer}
 .ps-pref-side button:hover:not(:disabled){background:var(--ps-hover)}
 .ps-pref-side button.is-active{background:var(--ps-accent-strong);color:#fff}
@@ -1654,6 +1655,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-modal > .ps-modal-head{height:34px;min-height:34px;flex:none;padding:0 8px 0 12px}
   .ps-modal > .ps-modal-head h3{font-size:12.5px}
   .ps-modal > .ps-modal-body{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;gap:8px}
+  .ps-modal > .ps-modal-body.ps-pref-body{flex:1;max-height:none;min-height:0;overflow:hidden;padding:0!important}
   .ps-modal > .ps-modal-foot{flex:none;padding:6px 10px;gap:6px;position:relative;z-index:2}
   .ps-modal > .ps-modal-foot .ps-btn{height:28px;padding:0 14px;font-size:12px}
   .ps-modal.ps-new-modal{width:min(820px,calc(100vw - 10px));max-height:calc(var(--ps-vv-height,100dvh) - 10px)!important}
