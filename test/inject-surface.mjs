@@ -68,7 +68,11 @@ function block(html, token, value, markup = false) {
 const english=JSON.parse(source("english.json"));
 export function localization(page){
   const lexicon=JSON.stringify({...english.shared,...english[page]}).replaceAll("<","\\u003c");
-  return ["globalThis.caEnglish="+lexicon+";",source("phrases.js"),source("live/public/language.js")].join("\n");
+  const scripts=["globalThis.caEnglish="+lexicon+";",source("phrases.js")];
+  // PS-only Han-safe dynamic-message rules and user layer-name protection.
+  if(page==="ps")scripts.push(source("ps-english.js"));
+  scripts.push(source("live/public/language.js"));
+  return scripts.join("\n");
 }
 
 export function withSurface(raw, page) {
@@ -134,7 +138,7 @@ export function withSurface(raw, page) {
   else if (page === "index") sheet.push("portal.css");
   else if (page === "space") sheet.push("geometry.css");
   else if (["plane","equation","sequence"].includes(page)) sheet.push("study.css",page+".css");
-  else if (utilities.includes(page)) { sheet.push("utility.css"); if (page === "ps") sheet.push("ps.css"); }
+  else if (utilities.includes(page)) { sheet.push("utility.css"); if (page === "ps") { sheet.push("ps.css"); sheet.push("ps-english.css"); } }
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
   if(keyboard)sheet.push("math-keyboard.css");
   if(page==="plane")sheet.push("plane-curves.css");

@@ -1,0 +1,31 @@
+/*
+ * PS-only English overlay styling.
+ *
+ * The global site masthead (which contains the original .lang-toggle) is
+ * hidden by src/ps.css for the fullscreen editor. ps-english.js injects a
+ * compact switch into the PS menu bar's right action cluster.
+ */
+.ps-bar-right .ps-lang-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 30px;
+  padding: 0 10px;
+  margin-right: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.2px;
+  border-radius: 7px;
+  white-space: nowrap;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(140, 140, 152, 0.55);
+}
+
+.ps-bar-right .ps-lang-toggle:hover {
+  background: rgba(140, 140, 152, 0.18);
+  filter: none;
+}
