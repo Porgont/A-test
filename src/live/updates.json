@@ -1,0 +1,64 @@
+[
+  {
+    "version": "4.3",
+    "date": "2026-12-24",
+    "title": "蒲瓜牌直播工具 V4.3：独立版本线与直播工作流增强",
+    "notes": [
+      "独立版本线：本地版版本号从工具箱拆出，当前为 V4.3；网页版冻结在 V4.3，仅保留在线排版、试弹幕与预览，后续功能更新只随本地版独立版本线发布。",
+      "下载与更新：本地版改为从独立 GitHub 仓库 Porgont/PuguaLive 的 Releases 直接下载（https://github.com/Porgont/PuguaLive/releases/latest），网页版右上角提供下载直链；原有的 data 文件夹迁移与 JSON 迁移方式继续可用。",
+      "图层面板与组件管理增强：支持图层筛选、文件夹一键展开/收起、拖拽插入指示线、图层与文件夹右键菜单及双击重命名；检查器新增属性搜索，画布右键可直接呼出对应组件菜单；场景缩略图列表支持上下移动与复制；配置管理新增开播前检查、本地快照恢复以及舒适/紧凑界面密度切换。",
+      "风格与弹幕测试：样式页新增 6 套整体风格预设（晴空蓝、星夜蓝、薄荷绿、樱花粉、暗夜霓虹、极简黑白）；草稿模式的弹幕连接新增「连发 5 条 / 停止连发」测试队列，方便开播前验证弹幕显示效果。"
+    ],
+    "en": [
+      "Pugua Live V4.3: Independent Version Line and Live Workflow Upgrades",
+      "Independent version line: the desktop edition's version number is split from the Toolbox and is currently V4.3. The web edition is frozen at V4.3 and keeps only online layout, danmaku testing and preview; future feature updates ship only with the desktop edition's own version line.",
+      "Downloads and updates: the desktop edition is downloaded directly from the Releases page of the standalone GitHub repository Porgont/PuguaLive (https://github.com/Porgont/PuguaLive/releases/latest), and the top-right corner of the web edition offers a direct link. The existing data-folder and JSON migration methods remain available.",
+      "Layer panel and component management upgrades: layer filtering, one-click expand/collapse for folders, drag insertion indicators, right-click menus for layers and folders with double-click rename; property search in the inspector; a canvas right-click menu for the matching component; move up/down and duplicate in the scene thumbnail list; Configuration Manager adds pre-stream checks, local snapshot restore and Comfortable/Compact interface density.",
+      "Styles and danmaku testing: the style page adds six overall presets (Sky Blue, Starry Night, Mint Green, Cherry Blossom, Neon Night and Minimal Mono); draft-mode danmaku connections add a Send 5 / Stop burst test queue for verifying chat effects before going live."
+    ]
+  },
+  {
+    "version": "4.2",
+    "date": "2026-12-24",
+    "title": "蒲瓜牌直播工具 V4.2：图层文件夹拖动与检查器精修",
+    "notes": [
+      "直播工具图层面板与组件管理精修：修复文件夹装入图层后无法整体拖动的问题，支持文件夹整组拖动、展开后拖入/拖出图层、折叠状态记忆、空文件夹删除与「移出文件夹」；文字与图层效果弹窗按外观/模糊/光影/数字分组并支持上下项切换，检查器支持全部展开/收起，滑块等控件聚焦时仍可撤销重做。"
+    ],
+    "en": [
+      "Pugua Live V4.2: Layer Folder Dragging and Inspector Polish",
+      "Pugua Live layer panel and inspector polish: fixed folders with layers being undraggable, added whole-folder dragging, drag-in/drag-out while expanded, remembered collapse state, empty-folder deletion and Remove from Folder; grouped Text & Layer Effects into sections with previous/next navigation, added Expand/Collapse All, and kept Undo/Redo working while sliders and other controls are focused."
+    ]
+  },
+  {
+    "version": "4.1",
+    "date": "2026-12-23",
+    "title": "蒲瓜牌直播工具 V4.1：全面性能优化、自由卡片裁剪与界面精修",
+    "notes": [
+      "全面性能优化：调色盘与全部滑条拖动走 50–55ms 节流合并；画布渲染 diff 排除场景库与预设大字段减少 80% 序列化开销；中栏组件管理按需增量更新并隔离三栏重排；控制台切后台自动休眠预览定时器（不影响 OBS/B站直播姬出画）；磨砂半径轻量化与弹幕/底图异步解码。",
+      "互动卡片与全屏弹幕升级：互动卡片解除宽度上限并新增单张卡片高度（56–360px）、文字水平/垂直对齐，空态占位与出画按裁剪比例一致显示；互动卡片与全屏弹幕图片底板均支持自由切换裁剪比例。",
+      "三栏界面精修与稳定增强：中栏新增「当前图层 / 组件库」双标签与快捷键 L 一键折叠，右栏新增吸顶快速目录与滚动高亮联动，删除或隐藏其他组件时自动锁定透明画布位置。"
+    ],
+    "en": [
+      "Pugua Live V4.1: Performance Boost, Multi-Ratio Plate Cropping & UI Polish",
+      "Comprehensive performance pass: 50–55ms throttled live updates for color pickers and range sliders, 80% smaller canvas diff serialization, incremental Component Manager updates with CSS layout containment, automatic background tab hibernation (live OBS/Bilibili outputs unaffected), lighter GPU blur, and async image decoding.",
+      "Interactive Cards & Rolling Danmaku upgrades: unrestricted card width, customizable single-card height (56–360px), horizontal & vertical text alignment, distortion-free empty preview placeholders, and full multi-ratio plate cropping for both Interactive Cards and Rolling Danmaku.",
+      "Workspace polish & stability: Layers/Library tabs and L-key collapse in Component Manager, sticky frosted section TOC with scroll-spy, pre-stream status bar check, and automatic transparent-canvas pinning when removing or hiding other layers."
+    ]
+  },
+  {
+    "version": "4.0",
+    "date": "2026-12-23",
+    "title": "蒲瓜牌直播工具 V4.0：三栏工作台、PS 文件夹与外观统一",
+    "notes": [
+      "控制台升级为三栏类 PS 布局（左实时预览、中独立组件管理、右场景与组件属性），本地版与网页版统一 16px 圆角轻磨砂外观及圆角/直角、壁纸切换。",
+      "完善 PS 风格图层文件夹（新建置顶、拖入/拖出自动移出、收起/展开、折叠态整体拖动、全选/取消全选、重命名）与多选自由变换。",
+      "互动卡片支持按消息类型独立设置不规则图片底板与 6 款内置头像框，全屏弹幕支持图片/简单底板与组件投影，弹幕列表独立气泡与自定义 CSS 模式全面增强；历史更新公告拆分为 updates.json 与 updates-archive.json。"
+    ],
+    "en": [
+      "Pugua Live V4.0: 3-Column Studio, PS Folders & Unified UI",
+      "Upgraded to a 3-column PS-style workspace (Preview | Component Manager | Inspector) and unified the 16px rounded frosted UI, corner toggle, and wallpaper picker across desktop and web.",
+      "Polished PS-style layer folders (top creation, drag in/out, collapse/expand, collapsed-folder dragging, select/unselect all, rename) and multi-layer Free Transform.",
+      "Added per-type irregular image plates and 6 avatar frames for Interactive Cards, plates and drop shadows for Rolling Danmaku, expanded chat bubbles and CSS mode, and archived V1.x–V2.x release notes into updates-archive.json."
+    ]
+  }
+]
