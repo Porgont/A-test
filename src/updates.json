@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.5.1",
+    "date": "2026-12-24",
+    "title": "V4.5.1：字体下载进度提示更醒目",
+    "notes": [
+      "字体按需下载的进度提示改为顶部居中的醒目卡片：显示字体名称、百分比和大号进度条，并明确提示「下载完成后会自动应用字体」；完成时显示「已下载并应用」，失败时给出重试提示，切换字体时不再误以为没有生效。"
+    ],
+    "en": [
+      "V4.5.1: More Prominent Font Download Progress",
+      "On-demand font downloads now show a prominent card centered at the top with the font name, percentage and a large progress bar, plus a clear “the font will be applied automatically when the download finishes” note; completion shows “downloaded and applied” and failures show a retry hint, so switching fonts no longer looks like nothing happened."
+    ]
+  },
+  {
     "version": "4.5",
     "date": "2026-12-24",
     "title": "V4.5：网页版 PS 免费商用字体按需下载与字体库扩充",

@@ -1763,20 +1763,24 @@
   function builtinFontKey(family,weight){return family+"|"+weight}
   function getFontDlHud(){
     if(builtinDlEl&&builtinDlEl.isConnected)return builtinDlEl;
-    const el=document.createElement("div");el.id="ps-font-dl";el.className="ps-font-dl";el.hidden=true;
-    el.innerHTML=`<div class="ps-font-dl-top"><span class="ps-font-dl-name"></span><span class="ps-font-dl-pct"></span></div><div class="ps-font-dl-bar"><i></i></div>`;
+    const el=document.createElement("div");el.id="ps-font-dl";el.className="ps-font-dl";el.hidden=true;el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+    el.innerHTML=`<div class="ps-font-dl-top"><span class="ps-font-dl-ico" aria-hidden="true">↓</span><div class="ps-font-dl-info"><div class="ps-font-dl-name"></div><div class="ps-font-dl-sub"></div></div><span class="ps-font-dl-pct"></span></div><div class="ps-font-dl-bar"><i></i></div>`;
     document.body.appendChild(el);builtinDlEl=el;return el;
   }
   function paintFontDownload(){
     if(!builtinDlKey)return;
     const st=builtinDownloadState.get(builtinDlKey);if(!st)return;
     const el=getFontDlHud();el.hidden=false;
-    el.classList.toggle("is-done",st.status==="done");
-    el.classList.toggle("is-error",st.status==="error");
-    const pct=st.status==="done"?100:st.total?Math.min(100,Math.max(0,Math.round(st.loaded/st.total*100))):0;
-    el.querySelector(".ps-font-dl-name").textContent=st.status==="done"?`${st.label} 已缓存`:st.status==="error"?`${st.label} 下载失败`:`正在下载 ${st.label}`;
-    el.querySelector(".ps-font-dl-pct").textContent=st.status==="done"?"✓":st.status==="error"?"!":pct+"%";
-    el.querySelector(".ps-font-dl-bar i").style.width=(st.status==="error"?100:pct)+"%";
+    const isDone=st.status==="done",isError=st.status==="error";
+    el.classList.toggle("is-loading",!isDone&&!isError);
+    el.classList.toggle("is-done",isDone);
+    el.classList.toggle("is-error",isError);
+    const pct=isDone?100:st.total?Math.min(100,Math.max(0,Math.round(st.loaded/st.total*100))):0;
+    el.querySelector(".ps-font-dl-ico").textContent=isDone?"✓":isError?"!":"↓";
+    el.querySelector(".ps-font-dl-name").textContent=isDone?`${st.label} 已下载并应用`:isError?`${st.label} 下载失败`:`正在下载 ${st.label}`;
+    el.querySelector(".ps-font-dl-sub").textContent=isDone?"字体已缓存到浏览器，下次使用无需再次下载":isError?"请检查网络后重试，或暂时使用其他字体":"下载完成后会自动应用字体，请稍候…";
+    el.querySelector(".ps-font-dl-pct").textContent=isDone?"✓":isError?"!":pct+"%";
+    el.querySelector(".ps-font-dl-bar i").style.width=(isError?100:pct)+"%";
   }
   function builtinSingleFileWeight(def){
     if(!def||def.variable)return 0;
@@ -1800,7 +1804,7 @@
     clearTimeout(builtinDlTimer);
     builtinDlTimer=setTimeout(()=>{
       if(builtinDlKey===key&&builtinDownloadState.get(key)?.status===status&&builtinDlEl)builtinDlEl.hidden=true;
-    },status==="done"?1200:4500);
+    },status==="done"?1800:6000);
     if(status==="error"){
       console.warn("字体下载失败",builtinDlLabel(def,w));
       toast(`字体下载失败：${builtinDlLabel(def,w)}，请检查网络后重试`);

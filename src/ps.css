@@ -1,19 +1,34 @@
 /* Photoshop 网页修图工作台 — 专业深色工作区（适配桌面端 + 移动端，可切换浅色界面） */
 /* 免费商用字体：首次选用时按需下载并缓存到 IndexedDB，具体许可见第三方声明 */
-.ps-font-dl{position:fixed;right:18px;bottom:18px;z-index:13000;width:270px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:10px;background:rgba(28,30,35,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 34px rgba(0,0,0,.38);color:#e8ecf2;font:12px/1.4 "Pugua Sans","Microsoft YaHei",sans-serif;pointer-events:none}
+.ps-font-dl{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:13500;width:min(480px,calc(100vw - 28px));padding:13px 15px 14px;border-radius:14px;background:rgba(24,27,34,.97);border:1px solid rgba(105,160,255,.5);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 4px rgba(63,132,245,.14);color:#f0f4fa;font:13px/1.45 "Pugua Sans","Microsoft YaHei",sans-serif;pointer-events:none;animation:psFontDlIn .18s ease-out}
+@keyframes psFontDlIn{from{opacity:0;transform:translate(-50%,-8px) scale(.98)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 .ps-font-dl[hidden]{display:none}
-.ps-font-dl-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}
-.ps-font-dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ps-font-dl-pct{flex:none;color:#9cc2ff;font-variant-numeric:tabular-nums}
-.ps-font-dl-bar{height:5px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden}
-.ps-font-dl-bar i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3f84f5,#8acbff);transition:width .12s linear}
+.ps-font-dl-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ps-font-dl-ico{width:30px;height:30px;border-radius:9px;background:rgba(63,132,245,.22);color:#a9c9ff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;flex:none}
+.ps-font-dl.is-loading .ps-font-dl-ico{animation:psFontDlPulse 1s ease-in-out infinite}
+@keyframes psFontDlPulse{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+.ps-font-dl-info{flex:1;min-width:0}
+.ps-font-dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13.5px}
+.ps-font-dl-sub{margin-top:2px;color:#aeb9ca;font-size:11.5px;line-height:1.35}
+.ps-font-dl-pct{flex:none;color:#9cc2ff;font-variant-numeric:tabular-nums;font-size:16px;font-weight:700;min-width:48px;text-align:right}
+.ps-font-dl-bar{height:9px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
+.ps-font-dl-bar i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2f7df6,#66b3ff,#9bd8ff);background-size:200% 100%;transition:width .12s linear}
+.ps-font-dl.is-loading .ps-font-dl-bar i{animation:psFontDlShimmer 1.1s linear infinite}
+@keyframes psFontDlShimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.ps-font-dl.is-done{border-color:rgba(57,200,122,.55);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 4px rgba(57,200,122,.14)}
+.ps-font-dl.is-done .ps-font-dl-ico{background:rgba(57,200,122,.2);color:#7fe3b0}
 .ps-font-dl.is-done .ps-font-dl-bar i{background:#39c87a}
 .ps-font-dl.is-done .ps-font-dl-pct{color:#7fe3b0}
+.ps-font-dl.is-error{border-color:rgba(224,90,90,.6)}
+.ps-font-dl.is-error .ps-font-dl-ico{background:rgba(224,90,90,.2);color:#ff9aa6}
 .ps-font-dl.is-error .ps-font-dl-bar i{background:#e05a5a}
 .ps-font-dl.is-error .ps-font-dl-pct{color:#ff9aa6}
-:root[data-ps-theme=light] .ps-font-dl{background:rgba(255,255,255,.98);border-color:#d2d7e0;color:#1d2229;box-shadow:0 12px 30px rgba(15,25,45,.2)}
+:root[data-ps-theme=light] .ps-font-dl{background:rgba(255,255,255,.98);border-color:#b9cdf5;color:#1d2229;box-shadow:0 14px 36px rgba(15,25,45,.24),0 0 0 4px rgba(63,132,245,.1)}
+:root[data-ps-theme=light] .ps-font-dl-sub{color:#5a6474}
+:root[data-ps-theme=light] .ps-font-dl-ico{background:rgba(63,132,245,.13);color:#1d4ed8}
 :root[data-ps-theme=light] .ps-font-dl-bar{background:rgba(15,25,45,.12)}
 :root[data-ps-theme=light] .ps-font-dl-pct{color:#1d4ed8}
+@media (prefers-reduced-motion: reduce){.ps-font-dl,.ps-font-dl-ico,.ps-font-dl-bar i{animation:none!important}}
 .ps-page{max-width:none!important;padding:0!important;margin:0!important;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
 .ps-page > .masthead,.ps-page > .site-footer{display:none!important}
 .ps-page main.utility{max-width:none;padding:0;margin:0;flex:1;min-height:0;display:flex;flex-direction:column}
