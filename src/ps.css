@@ -880,6 +880,8 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-font-item .tag.tag-builtin{background:rgba(75,141,248,.2);color:#a9c9ff}
 .ps-font-item .tag.tag-get{background:rgba(52,199,123,.18);color:#7fe3b0}
 .ps-font-item .tag.tag-free{background:rgba(255,183,66,.18);color:#ffd28a}
+.ps-font-item .tag.tag-rec{background:rgba(120,146,255,.24);color:#c7d4ff}
+:root[data-ps-theme=light] .ps-font-item .tag.tag-rec{background:rgba(59,91,219,.12);color:#2f4bb8}
 :root[data-ps-theme=light] .ps-font-item .tag.tag-builtin{color:#1d4ed8}
 :root[data-ps-theme=light] .ps-font-item .tag.tag-get{color:#0f7a4d}
 :root[data-ps-theme=light] .ps-font-item .tag.tag-free{background:rgba(210,130,0,.12);color:#8a5600}
@@ -1340,3 +1342,26 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-pathfinder{display:flex;gap:6px;padding:2px 0}
 .ps-pathfinder button{width:34px;height:28px;border:1px solid var(--ps-border);border-radius:4px;background:var(--ps-input);color:var(--ps-text);font-size:12px;cursor:pointer}
 .ps-pathfinder button:hover{border-color:var(--ps-accent);background:var(--ps-accent-soft);color:var(--ps-accent)}
+
+/* ---------- 动效统一（V4.6）：轻量、短时、只动 transform / opacity ---------- */
+@keyframes psPopIn{from{opacity:0;transform:translateY(-4px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes psDialogIn{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes psVeilIn{from{opacity:0}to{opacity:1}}
+@keyframes psToastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes psPaneIn{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.ps-pop:not([hidden]),.ps-menu-drop:not([hidden]),.ps-submenu-drop:not([hidden]),.ps-font-pop:not([hidden]),.ps-tool-flyout:not([hidden]),.ps-brush-pop:not([hidden]){animation:psPopIn .15s cubic-bezier(.2,.7,.3,1);transform-origin:top left}
+.ps-modal[open]{animation:psDialogIn .19s cubic-bezier(.2,.75,.25,1)}
+.ps-modal[open]::backdrop{animation:psVeilIn .16s ease-out}
+.ps-toast:not([hidden]){animation:psToastIn .18s cubic-bezier(.2,.75,.25,1)}
+.ps-tool,.ps-btn,.ps-ico-btn,.ps-doc-tab,.ps-layer-item,.ps-menu-item,.ps-font-item,.ps-tab,.ps-panel-tabs>button,.ps-status-right button{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease,opacity .16s ease}
+.ps-btn:active:not(:disabled),.ps-ico-btn:active:not(:disabled){transform:scale(.93)}
+.ps-tool:active{transform:scale(.94)}
+.ps-layer-item:hover{border-color:rgba(75,141,248,.28)}
+.ps-layer-item:active{cursor:grabbing}
+.ps-modal-foot .ps-btn{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .1s ease,box-shadow .16s ease}
+.ps-panel-block,.ps-side-pane .ps-inspector-pane{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){
+  .ps-pop:not([hidden]),.ps-menu-drop:not([hidden]),.ps-submenu-drop:not([hidden]),.ps-font-pop:not([hidden]),.ps-tool-flyout:not([hidden]),.ps-brush-pop:not([hidden]),.ps-modal[open],.ps-modal[open]::backdrop,.ps-toast:not([hidden]){animation:none!important}
+  .ps-tool,.ps-btn,.ps-ico-btn,.ps-doc-tab,.ps-layer-item,.ps-menu-item,.ps-font-item,.ps-tab,.ps-panel-tabs>button,.ps-status-right button{transition:none!important}
+  .ps-panel-block,.ps-side-pane .ps-inspector-pane{scroll-behavior:auto!important}
+}

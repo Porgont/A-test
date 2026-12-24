@@ -84,6 +84,7 @@
   const scrollXThumb=$("ps-scroll-x-thumb"),scrollYThumb=$("ps-scroll-y-thumb");
   const fillDlg=$("ps-fill-dialog"),strokeDlg=$("ps-stroke-dialog");
 
+  const DEFAULT_TEXT_FONT="HarmonyOS Sans SC",FALLBACK_TEXT_FONT="Microsoft YaHei",FONT_LAST_KEY="ps-text-last-font-v1";
   const toolOpts={
     feather:0,lassoMode:"free",textLeading:125,textTracking:0,
     autoSelect:true,showTransform:false,alignTo:"canvas",
@@ -99,7 +100,7 @@
     shapeType:"rect",shapeFill:true,shapeStroke:true,shapeWidth:4,shapeSides:5,shapePoints:5,shapeInner:48,shapeCustom:"heart",
     replaceSize:36,replaceHard:80,replaceTol:32,replaceOpacity:100,replaceMode:"hue",
     mixerSize:42,mixerHard:20,mixerMix:50,mixerWet:35,mixerFlow:60,
-    textFont:"Microsoft YaHei",textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,
+    textFont:DEFAULT_TEXT_FONT,textWeight:"400",textItalic:false,textUnderline:false,textStrike:false,textSize:48,textAlign:"left",textColor:"#000000",textWarp:"none",textWarpBend:50,
     cropRatio:"free",cropDelete:true,cropFill:"transparent"
   };
 
@@ -1664,16 +1665,16 @@
     "https://cdn.jsdelivr.net/gh/Porgont/A-test@main/assets/ps-fonts/"
   ];
   const BUILTIN_WEB_FONTS=[
-    {family:"标小智无界黑",aliases:["LogoSC Unbounded Sans","LogoSCUnboundedSans-Regular","Unbounded Sans","标小智无界黑 Regular"],files:{
-      400:{file:"LogoSCUnboundedSans-Regular.ttf",size:2836736}
-    }},
-    {family:"HarmonyOS Sans SC",aliases:["HarmonyOS Sans","HarmonyOS_Sans_SC","HarmonyOS_Sans_SC_Regular","HarmonyOS Sans SC Regular"],files:{
+    {family:"HarmonyOS Sans SC",recommended:true,aliases:["HarmonyOS Sans","HarmonyOS_Sans_SC","HarmonyOS_Sans_SC_Regular","HarmonyOS Sans SC Regular"],files:{
       100:{file:"HarmonyOS_Sans_SC_Thin.ttf",size:8408996},
       300:{file:"HarmonyOS_Sans_SC_Light.ttf",size:8336364},
       400:{file:"HarmonyOS_Sans_SC_Regular.ttf",size:8261128},
       500:{file:"HarmonyOS_Sans_SC_Medium.ttf",size:8227312},
       700:{file:"HarmonyOS_Sans_SC_Bold.ttf",size:8158996},
       900:{file:"HarmonyOS_Sans_SC_Black.ttf",size:8125608}
+    }},
+    {family:"标小智无界黑",aliases:["LogoSC Unbounded Sans","LogoSCUnboundedSans-Regular","Unbounded Sans","标小智无界黑 Regular"],files:{
+      400:{file:"LogoSCUnboundedSans-Regular.ttf",size:2836736}
     }},
     {family:"思源黑体",aliases:["Source Han Sans CN","Source Han Sans CN VF","思源黑体 CN VF","思源黑体 CN","Source Han Sans SC","SourceHanSansCN","SourceHanSansCNVF-ExtraLight"],variable:true,variableRange:"250 900",files:{
       400:{file:"SourceHanSansCN-VF.ttf",size:17749860,urls:[
@@ -1798,7 +1799,7 @@
     builtinDlKey=key;clearTimeout(builtinDlTimer);
     paintFontDownload();
   }
-  function settleBuiltinDownload(key,def,w,status){
+  function settleBuiltinDownload(key,def,w,status,quiet=false){
     const cur=builtinDownloadState.get(key),total=cur?.total||cur?.loaded||0;
     updateBuiltinDownload(key,def,w,status==="done"?total:(cur?.loaded||0),total,status);
     clearTimeout(builtinDlTimer);
@@ -1807,7 +1808,7 @@
     },status==="done"?1800:6000);
     if(status==="error"){
       console.warn("字体下载失败",builtinDlLabel(def,w));
-      toast(`字体下载失败：${builtinDlLabel(def,w)}，请检查网络后重试`);
+      if(!quiet)toast(`字体下载失败：${builtinDlLabel(def,w)}，请检查网络后重试`);
     }
   }
   function builtinFontUrls(meta){
@@ -1933,11 +1934,15 @@
     for(const r of td.runs||[])add(r.font,r.weight??td.weight);
     for(const [f,w] of items){
       const need=builtinFontNeedsDownload(f,w);
-      if(need){const ok=await ensureBuiltinFont(need.family,need.weight,true);if(!ok)return false}
+      if(need){
+        // 默认字体由后台静默准备，不阻塞编辑；加载完后自动重绘图层。
+        if(need.family===DEFAULT_TEXT_FONT){preloadDefaultFont();continue}
+        const ok=await ensureBuiltinFont(need.family,need.weight,true);if(!ok)return false;
+      }
     }
     return true;
   }
-  async function ensureBuiltinFont(family,weight="400",force=false){
+  async function ensureBuiltinFont(family,weight="400",force=false,opts={}){
     const def=builtinWebFontDef(family);
     if(!def)return Promise.resolve(false);
     const w=normalizeTextWeight(def.family,weight),wkey=builtinFontKey(def.family,w);
@@ -1953,27 +1958,42 @@
       try{
         let buf=await readBuiltinFontFromCache(key);
         if(!buf){
-          const confirmed=await confirmBuiltinFontDownload(def,w,meta);
-          if(!confirmed){builtinFontPromises.delete(key);return false}
+          const skipConfirm=!!opts.skipConfirm||def.family===DEFAULT_TEXT_FONT;
+          if(!skipConfirm){
+            const confirmed=await confirmBuiltinFontDownload(def,w,meta);
+            if(!confirmed){builtinFontPromises.delete(key);return false}
+          }
           updateBuiltinDownload(key,def,w,0,meta.size,"loading");
           buf=await fetchBuiltinFontBuffer(def,w,meta,key);
           try{await saveBuiltinFontCache({key,family:def.family,weight:def.variable?(def.variableRange||"100 900"):fileW,fileName:meta.file,buffer:buf,addedAt:Date.now()})}catch{}
         }
         await registerBuiltinFace(def,key,def.variable?Number(w):fileW,buf);
         builtinFontFailedAt.delete(key);
-        settleBuiltinDownload(key,def,w,"done");
+        settleBuiltinDownload(key,def,w,"done",!!opts.quietError);
         try{rerenderAllTextLayers()}catch{}
         try{if($("ps-font-pop")&&!$("ps-font-pop").hidden)renderFontPicker()}catch{}
         return true;
       }catch{
         builtinFontFailedAt.set(key,Date.now());
         builtinFontPromises.delete(key);
-        settleBuiltinDownload(key,def,w,"error");
+        settleBuiltinDownload(key,def,w,"error",!!opts.quietError);
         return false;
       }
     })();
     builtinFontPromises.set(key,p);
     return p;
+  }
+  let defaultFontPreloadTimer=0;
+  function preloadDefaultFont(){
+    if(!builtinWebFontDef(DEFAULT_TEXT_FONT))return;
+    if(defaultFontPreloadTimer){clearTimeout(defaultFontPreloadTimer);defaultFontPreloadTimer=0}
+    if(builtinFontLoadedKeys.has(builtinFontKey(DEFAULT_TEXT_FONT,"400")))return;
+    // 默认字体在后台静默准备：不弹确认框；完成/失败用顶部进度卡片提示，失败时画布继续使用系统回退字体。
+    ensureBuiltinFont(DEFAULT_TEXT_FONT,"400",false,{skipConfirm:true,quietError:true});
+  }
+  function scheduleDefaultFontPreload(delay=350){
+    clearTimeout(defaultFontPreloadTimer);
+    defaultFontPreloadTimer=setTimeout(()=>{defaultFontPreloadTimer=0;preloadDefaultFont()},delay);
   }
   function optionalSystemFonts(){
     if(optionalFontsCache)return optionalFontsCache;
@@ -2015,6 +2035,11 @@
     const savedMeta=JSON.parse(localStorage.getItem(FONT_META_KEY)||"[]");
     if(Array.isArray(savedMeta))importedFonts=savedMeta.filter(x=>x?.family).map(x=>({family:x.family,fileName:x.fileName||x.family,addedAt:x.addedAt||0,aliases:Array.isArray(x.aliases)?x.aliases:[],loaded:false}));
   }catch{}
+  // 记住用户上次选用的字体；首次使用或记录无效时回到默认的 HarmonyOS Sans SC
+  try{
+    const last=localStorage.getItem(FONT_LAST_KEY)||"";
+    if(last&&(BUILTIN_FONTS.includes(last)||builtinWebFontDef(last)||importedFonts.some(f=>f.family===last)||findOptionalFont([last])))toolOpts.textFont=last;
+  }catch{}
   function saveFontMeta(){
     try{localStorage.setItem(FONT_META_KEY,JSON.stringify(importedFonts.map(({family,fileName,addedAt,aliases})=>({family,fileName,addedAt,aliases:aliases||[]}))))}catch{}
   }
@@ -2039,7 +2064,7 @@
   function allFonts(){
     const seen=new Set(),out=[];
     for(const f of importedFonts){if(!seen.has(f.family)){seen.add(f.family);const opt=findOptionalFont([f.family,...(f.aliases||[])]);out.push({family:f.family,custom:true,fileName:f.fileName,aliases:f.aliases||[],free:!!opt?.free,freeNote:opt?.freeNote||"",loaded:f.loaded!==false})}}
-    for(const f of BUILTIN_WEB_FONTS){if(!seen.has(f.family)){seen.add(f.family);out.push({family:f.family,builtin:true,free:true,aliases:f.aliases||[],loaded:true})}}
+    for(const f of BUILTIN_WEB_FONTS){if(!seen.has(f.family)){seen.add(f.family);out.push({family:f.family,builtin:true,recommended:!!f.recommended,free:true,aliases:f.aliases||[],loaded:true})}}
     for(const f of BUILTIN_FONTS){if(!seen.has(f)){seen.add(f);out.push({family:f,custom:false,loaded:true})}}
     for(const f of optionalSystemFonts()){if(!seen.has(f.family)){seen.add(f.family);out.push(f)}}
     const installedOpt=new Set(optionalSystemFonts().map(f=>f.optionalId||f.family));
@@ -2310,6 +2335,7 @@
     const applyNow=()=>{
       toolOpts.textFont=family;
       toolOpts.textWeight=normalizeTextWeight(family,toolOpts.textWeight);
+      if(commit){try{localStorage.setItem(FONT_LAST_KEY,family)}catch{}}
       if(textEdit){
         applyStyleToTextEdit({font:family,weight:toolOpts.textWeight},commit);
       }else if(commit){
@@ -2349,8 +2375,9 @@
       row.className="ps-font-item"+(toolOpts.textFont===f.family?" is-cur":"")+(idx===fontHiIdx?" is-hi":"")+(f.downloadOnly?" is-download":"");
       row.dataset.family=f.family;
       row.dataset.download=f.downloadOnly?"1":"";
+      const recTag=f.recommended?`<span class="tag tag-rec" title="默认推荐字体：现代中文字形，免费商用">推荐</span>`:"";
       const freeTag=f.free?`<span class="tag tag-free" title="${f.freeNote||"可免费商用，具体范围以官方许可为准"}">免费商用</span>`:"";
-      const tagHtml=freeTag+(f.downloadOnly?'<span class="tag tag-get" title="点击打开字体下载页">下载</span>':f.builtin?'<span class="tag tag-builtin" title="免费商用字体，首次选用按需下载并缓存">内置</span>':f.custom?(f.loaded?'<span class="tag">本地</span>':'<span class="tag" title="点击重新选择该字体文件载入">待载入</span>'):f.optional?'<span class="tag" title="检测到本机已安装">本机</span>':"");
+      const tagHtml=(f.downloadOnly?"":recTag)+freeTag+(f.downloadOnly?'<span class="tag tag-get" title="点击打开字体下载页">下载</span>':f.builtin?'<span class="tag tag-builtin" title="免费商用字体，首次选用按需下载并缓存">内置</span>':f.custom?(f.loaded?'<span class="tag">本地</span>':'<span class="tag" title="点击重新选择该字体文件载入">待载入</span>'):f.optional?'<span class="tag" title="检测到本机已安装">本机</span>':"");
       const dlBtn=f.downloadUrl&&!f.downloadOnly?`<button type="button" class="dl" title="打开官方下载页">⤓</button>`:"";
       row.innerHTML=`<span class="name" style="font-family:'${f.family}','Microsoft YaHei',sans-serif">${rowName}</span>${tagHtml}${dlBtn}<button type="button" class="fav" title="收藏/取消收藏">${favFonts.has(f.family)?"★":"☆"}</button>${f.custom?'<button type="button" class="del" title="移除本地字体">✕</button>':""}`;
       row.onmouseenter=()=>{
@@ -2902,14 +2929,17 @@
       const n=builtinFontNeedsDownload(f,patch.weight);
       if(n&&!need.some(x=>x.family===n.family&&x.weight===n.weight))need.push(n);
     }
-    if(need.length){
-      ensureBuiltinFont(need[0].family,need[0].weight,true).then(ok=>{
+    const pending=need.filter(n=>n.family!==DEFAULT_TEXT_FONT);
+    if(pending.length)need.forEach(n=>{if(n.family===DEFAULT_TEXT_FONT)preloadDefaultFont()});
+    if(pending.length){
+      ensureBuiltinFont(pending[0].family,pending[0].weight,true).then(ok=>{
         if(!textEdit)return;
         if(ok)applyStyleToTextEdit(patch,commitPref);
         else{try{syncTextToolbars()}catch{}}
       });
       return;
     }
+    if(need.some(n=>n.family===DEFAULT_TEXT_FONT))preloadDefaultFont();
     if(patch.font&&builtinWebFontDef(patch.font))ensureBuiltinFont(patch.font,patch.weight??textEdit.td?.weight??toolOpts.textWeight,true);
     if(patch.weight!==undefined){
       const f=patch.font??textEdit.td?.font??toolOpts.textFont;
@@ -8351,7 +8381,8 @@
       {label:"清除参考线",disabled:!guides.length,run:()=>$("ps-clear-guides-btn").click()},
       "---",
       {label:"深色专业界面",checked:psTheme==="dark",run:()=>{if(psTheme!=="dark")$("ps-theme-btn").click()}},
-      {label:"浅色界面",checked:psTheme==="light",run:()=>{if(psTheme!=="light")$("ps-theme-btn").click()}}
+      {label:"浅色界面",checked:psTheme==="light",run:()=>{if(psTheme!=="light")$("ps-theme-btn").click()}},
+      {label:"全屏",kbd:"F11",checked:!!document.fullscreenElement,run:toggleFullscreen}
     ];
     if(key==="window")return [
       {label:"颜色",checked:!$("ps-palette-body")?.hidden&&!app.classList.contains("is-immersive"),run:()=>{app.classList.remove("is-immersive");toggleDock("palette")}},
@@ -8427,11 +8458,28 @@
   }
   function toggleImmersive(){
     const on=app.classList.toggle("is-immersive");
-    $("ps-immerse-btn")?.classList.toggle("is-on",on);
     requestAnimationFrame(()=>{drawRulers();syncScrollbars();updateSelFloat()});
   }
+  async function toggleFullscreen(){
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen()}
+      else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen()}
+      else{toast("当前浏览器不支持网页全屏，请按 F11")}
+    }catch{toast("浏览器阻止了全屏请求，请再点一次或按 F11")}
+  }
+  function syncFullscreenButton(){
+    const on=!!document.fullscreenElement,btn=$("ps-immerse-btn");
+    if(btn){
+      btn.classList.toggle("is-on",on);
+      btn.setAttribute("aria-pressed",String(on));
+      btn.title=on?"退出全屏 (Esc)":"全屏 (F11)";
+      btn.setAttribute("aria-label",on?"退出全屏":"切换全屏");
+    }
+    requestAnimationFrame(()=>{drawRulers();syncScrollbars();updateSelFloat()});
+  }
+  document.addEventListener("fullscreenchange",syncFullscreenButton);
   if(menubarEl){
-    $("ps-immerse-btn").onclick=toggleImmersive;
+    $("ps-immerse-btn").onclick=toggleFullscreen;
     $("ps-theme-btn").onclick=()=>{
       applyPsTheme(psTheme==="dark"?"light":"dark",true);
       prefs.uiScheme=psTheme;savePrefs();
@@ -9447,6 +9495,8 @@
   setupToolGroups();
   syncEmptyState();
   setTool("brush");
+  if(toolOpts.textFont===DEFAULT_TEXT_FONT)scheduleDefaultFontPreload(350);
+  window.addEventListener("online",()=>{if(toolOpts.textFont===DEFAULT_TEXT_FONT&&builtinFontNeedsDownload(DEFAULT_TEXT_FONT,"400"))preloadDefaultFont()});
   renderDocTabs();
   renderLayerList();
   let viewportResizeTimer=0,skipResizeFit=0;
