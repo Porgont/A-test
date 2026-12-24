@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.1",
+    "date": "2026-12-25",
+    "title": "V4.6.1：PSD 导出兼容修复与毛玻璃转为普通样式",
+    "notes": [
+      "修复导出的分层 PSD 在 Photoshop 中提示「与这个版本的 Photoshop 不兼容」而打不开的问题：按 Photoshop 规范修正图层段对齐、图层标记、Unicode 图层名与图层效果描述符，补齐剪贴蒙版与模糊副本的导出结构。",
+      "毛玻璃预设工作流完善：新增「转为普通样式」按钮，把实时毛玻璃固化为「底图 + 矩形 + 剪贴的高斯模糊副本」；剪贴蒙版图层显示链条标记；首次使用毛玻璃预设会弹出说明，讲清预设与普通样式的关系；导出或存储为 PSD 时会自动转为普通样式，保证 Photoshop 中打开效果一致。",
+      "大画布体验与交互修复：移动剪贴模糊图层更快，历史快照只复制变化的图层，转换与移动后不再丢撤销步骤；同时修复自由变换等比例链锁、裁剪比例与宽×高×分辨率输入框默认留空、切换形状时尺寸栏刷新、直排文字默认旋转和裁剪撤销等问题。"
+    ],
+    "en": [
+      "V4.6.1: PSD Export Compatibility Fixes and Glass-to-Normal Workflow",
+      "Fixed layered PSDs that Photoshop rejected as incompatible: layer info alignment, layer flags, Unicode layer names and layer effect descriptors now follow the Photoshop format, and clipped masks and blurred copies are written with the correct structure.",
+      "Improved the glass preset workflow: a new Convert to normal layers button freezes live backdrop blur into base image + rectangle + clipped Gaussian-blurred copy; clipped layers show a chain icon; a first-time notice explains how presets relate to normal layers; PSD export and Save As automatically convert glass layers so Photoshop shows the same result.",
+      "Large-canvas experience and interaction fixes: moving clipped blur layers is faster, history snapshots only copy changed layers so undo steps are no longer dropped after converting or moving; free-transform aspect lock, crop ratio and width×height×resolution fields starting blank, shape size fields refreshing on layer switch, vertical text rotation defaults and crop undo were also fixed."
+    ]
+  },
+  {
     "version": "4.6",
     "date": "2026-12-24",
     "title": "V4.6：网页版 PS 英文界面与基础智能对象",

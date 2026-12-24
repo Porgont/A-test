@@ -10372,9 +10372,9 @@
       glassHintDlg=document.createElement("dialog");glassHintDlg.className="ps-dialog";glassHintDlg.id="ps-glass-hint-dialog";
       glassHintDlg.innerHTML='<div class="ps-dialog-head"><h3>毛玻璃预设说明</h3><button type="button" data-gh-cancel title="关闭">×</button></div>'+
         '<div class="ps-dialog-body"><div class="ps-glass-hint">'+
-        '<p>毛玻璃预设是实时背景模糊：它会持续读取并模糊形状下方的内容，移动形状后模糊区域会自动跟随。</p>'+
-        '<p>导出或存储为 PSD 时，会自动把它转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本）；在 Photoshop 里修改下方内容不会自动刷新，也可以随时手动点「转为普通样式」。</p>'+
-        '<p>大画布上实时模糊可能较慢，调好后可以转为普通样式，或点「关闭」取消。</p>'+
+        '<p>预设只是实时效果：毛玻璃预设（仅模糊、轻磨砂、毛玻璃白等）是在形状上启用实时背景模糊并设置不同的模糊半径与染色，不改变图层结构；移动形状时模糊区域会自动跟随。</p>'+
+        '<p>「转为普通样式」不是另一个预设，而是把当前预设的效果固化成 Photoshop 式的普通图层结构：最底下是底图，上面是矩形，最上面是剪贴的高斯模糊副本。转换后外观与当前预设一致，但不再实时跟随下方内容，可以像普通图层一样移动和导出。</p>'+
+        '<p>导出或存储为 PSD 时必须使用这种普通样式，所以会自动转换；平时也可以随时手动点「转为普通样式」，或点「关闭」取消背景模糊。大画布上实时模糊可能较慢，调好后可以转为普通样式或点「关闭」取消。</p>'+
         '<label><input type="checkbox" id="ps-glass-hint-off"> 不再提示</label>'+
         '</div></div>'+
         '<div class="ps-dialog-foot"><button type="button" class="ps-btn" data-gh-cancel>取消</button><span style="flex:1"></span><button type="button" class="ps-btn primary" data-gh-ok>了解并应用</button></div>';
