@@ -10363,6 +10363,34 @@
     return issues;
   }
   let preflightDlg=null,preflightNext=null;
+  /* ---------- 毛玻璃预设首次提示 ---------- */
+  let glassHintDlg=null,glassHintNext=null;
+  const GLASS_HINT_KEY="ps-glass-hint-off";
+  function glassHintOff(){try{return localStorage.getItem(GLASS_HINT_KEY)==="1"}catch{return false}}
+  function showGlassHint(next){
+    if(!glassHintDlg){
+      glassHintDlg=document.createElement("dialog");glassHintDlg.className="ps-dialog";glassHintDlg.id="ps-glass-hint-dialog";
+      glassHintDlg.innerHTML='<div class="ps-dialog-head"><h3>毛玻璃预设说明</h3><button type="button" data-gh-cancel title="关闭">×</button></div>'+
+        '<div class="ps-dialog-body"><div class="ps-glass-hint">'+
+        '<p>毛玻璃预设是实时背景模糊：它会持续读取并模糊形状下方的内容，移动形状后模糊区域会自动跟随。</p>'+
+        '<p>导出或存储为 PSD 时，会自动把它转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本）；在 Photoshop 里修改下方内容不会自动刷新，也可以随时手动点「转为普通样式」。</p>'+
+        '<p>大画布上实时模糊可能较慢，调好后可以转为普通样式，或点「关闭」取消。</p>'+
+        '<label><input type="checkbox" id="ps-glass-hint-off"> 不再提示</label>'+
+        '</div></div>'+
+        '<div class="ps-dialog-foot"><button type="button" class="ps-btn" data-gh-cancel>取消</button><span style="flex:1"></span><button type="button" class="ps-btn primary" data-gh-ok>了解并应用</button></div>';
+      document.body.append(glassHintDlg);
+      glassHintDlg.addEventListener("click",e=>{
+        if(e.target.closest("[data-gh-cancel]")){glassHintDlg.close();glassHintNext=null}
+        else if(e.target.closest("[data-gh-ok]")){const fn=glassHintNext;glassHintDlg.close();glassHintNext=null;if(fn)setTimeout(fn,20)}
+      });
+      glassHintDlg.addEventListener("change",e=>{
+        if(e.target.id!=="ps-glass-hint-off")return;
+        try{if(e.target.checked)localStorage.setItem(GLASS_HINT_KEY,"1");else localStorage.removeItem(GLASS_HINT_KEY)}catch{}
+      });
+    }
+    const off=glassHintDlg.querySelector("#ps-glass-hint-off");if(off)off.checked=glassHintOff();
+    glassHintNext=next;glassHintDlg.showModal();
+  }
   function showPreflight(fmt,next){
     const issues=collectPreflight(fmt);const blocking=issues.some(x=>x.level==="error");
     if(!preflightDlg){
@@ -11124,7 +11152,9 @@
       $("ps-glass-bake")?.addEventListener("click",()=>materializeGlassLayer(activeLayer()));
       $("ps-glass-presets")?.addEventListener("click",e=>{
         const btn=e.target.closest("[data-glass]");if(!btn)return;
-        applyGlassPreset(activeLayer(),btn.dataset.glass);
+        const l=activeLayer(),key=btn.dataset.glass;
+        if(key!=="off"&&l&&!l.isFolder&&!l.adjustment&&!l.fx?.backdropBlur?.on&&!glassHintOff()){showGlassHint(()=>applyGlassPreset(activeLayer(),key));return}
+        applyGlassPreset(l,key);
       });
       const glassLive=(id,outId,key,unit,label)=>{
         const el=$(id);if(!el)return;

@@ -1474,3 +1474,6 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-pf-row.is-error b{background:#dc2626;color:#fff}
 .ps-pf-row.is-ok b{background:#15803d;color:#fff}
 .ps-pf-row.is-info b{background:#2563eb;color:#fff}
+.ps-glass-hint{display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.65;max-width:460px}
+.ps-glass-hint p{margin:0}
+.ps-glass-hint label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;color:var(--muted,#9aa3b5)}

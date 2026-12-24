@@ -3347,6 +3347,12 @@
     "清除裁剪预设与比例，恢复整幅画布": "Clear crop preset and ratio, restore full canvas",
     "竖排英文方向": "Vertical Latin direction",
     "裁剪后的画布不能超过 16384 像素": "Cropped canvas cannot exceed 16384 pixels",
-    "已扩展画布为": "Canvas expanded to"
+    "已扩展画布为": "Canvas expanded to",
+    "毛玻璃预设说明": "Glass preset notice",
+    "毛玻璃预设是实时背景模糊：它会持续读取并模糊形状下方的内容，移动形状后模糊区域会自动跟随。": "Glass presets use live backdrop blur: they continuously read and blur whatever is below the shape, and the blurred area follows when you move the shape.",
+    "导出或存储为 PSD 时，会自动把它转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本）；在 Photoshop 里修改下方内容不会自动刷新，也可以随时手动点「转为普通样式」。": "When exporting or saving as PSD, it is automatically converted to normal layers (base image + rectangle + clipped Gaussian-blurred copy). In Photoshop, changing content below will not refresh the blur. You can also click “Convert to normal layers” at any time.",
+    "大画布上实时模糊可能较慢，调好后可以转为普通样式，或点「关闭」取消。": "Live blur may be slow on large canvases. When you are done adjusting, convert it to normal layers or click “Turn off” to cancel.",
+    "不再提示": "Don't show again",
+    "了解并应用": "Got it, apply"
   }
 }
