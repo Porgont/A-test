@@ -1,5 +1,5 @@
 // 中文单页副本与现有 iOS 外壳使用同一套离线资源。iOS 保留 index.html 等原路径。
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -30,6 +30,7 @@ function offline(id){
   }
   html=html.replaceAll('src="live/art/pugua.png"','src="data:image/png;base64,'+liveLogo+'"');
   html=html.replaceAll('url("assets/pugua-sans.woff2")','url("data:font/woff2;base64,'+font+'")');
+  // PS 免费字体改为按需下载并缓存，离线单页不再内联 assets/ps-fonts 字体文件
   html=html.replace(/<script src="(assets\/vendor\/[\w/.-]+)"><\/script>/g,
     (_,file)=>'<script src="data:text/javascript;base64,'+encode(file)+'"></script>');
   html=html.replace(/href="(assets\/vendor\/[\w/.-]+\.txt)"/g,(_,file)=>

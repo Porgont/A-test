@@ -27,7 +27,7 @@ check("正式使用许可和第三方声明",()=>{
   assert.doesNotMatch(content,/<dialog[^>]+\sopen(?:\s|=|>)/);
   assert.doesNotMatch(legalScript,/\.click\(|setTimeout\(/);
   assert.match(legalScript,/button\.addEventListener\("click",/);
-  assert.equal(content.split('class="ca-package"').length-1,12);
+  assert.equal(content.split('class="ca-package"').length-1,20);
   assert.equal(content.split('class="ca-clause"').length-1,6);
   for(const link of content.matchAll(/<a [^>]*href="https:[^>]+>/g))assert.match(link[0],/target="_blank" rel="noopener noreferrer"/);
 });

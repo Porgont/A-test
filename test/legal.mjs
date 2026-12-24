@@ -9,7 +9,9 @@ const originals=[
   "licenses/ffmpeg-wasm.txt","licenses/mp4box.txt","lamejs/LICENSE.txt",
   "pdfjs/LICENSE.txt","docx/LICENSE.txt","marked/LICENSE.txt","licenses/Turndown.txt",
   "7z-wasm/License.txt","7z-wasm/unRarLicense.txt","licenses/qrcode-generator.txt",
-  "licenses/NotoSansSC-OFL.txt","licenses/GPL-2.0.txt","licenses/LGPL-2.1.txt",
+  "licenses/NotoSansSC-OFL.txt","licenses/UnboundedSans-OFL.txt","licenses/HarmonyOS-Sans-LICENSE.txt",
+  "licenses/SmileySans-OFL.txt","licenses/SourceHanSans-OFL.txt","licenses/SourceHanSerif-OFL.txt","licenses/Inter-OFL.txt",
+  "licenses/GPL-2.0.txt","licenses/LGPL-2.1.txt",
   "licenses/GPL-3.0.txt","licenses/LGPL-3.0.txt"
 ];
 const bundleName="THIRD_PARTY_LICENSES.txt";

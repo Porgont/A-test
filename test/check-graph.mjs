@@ -66,8 +66,8 @@ check("拖动排序样式和脚本各一份，体积不超过 24 KB",
   [orderJS,orderCSS].every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&orderBytes<=24*1024);
 // 单独计量新增共享组件。图像工具和原有目录的预算不变。
 const legal=[legalMarkup(),legalStyle,legalScript],legalBytes=Buffer.byteLength(legal.join(""));
-check("许可正文、样式和脚本各一份，总计不超过 28 KB",
-  legal.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&legalBytes<=28*1024,legalBytes+" B");
+check("许可正文、样式和脚本各一份，总计不超过 36 KB",
+  legal.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&legalBytes<=36*1024,legalBytes+" B");
 const display=[displayStart,displayScript,displayStyle],displayBytes=Buffer.byteLength(display.join(""));
 check("共享背景与边角设置只有一份，总计不超过 26 KB",
   display.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&displayBytes<=26*1024,displayBytes+" B");
@@ -75,11 +75,11 @@ const news=[updatesButton,updatesDialog,updatesStyle,updatesScript],newsBytes=Bu
 // Bill English translations to the same shared language budget, including
 // the data-en attributes on release notes. All existing limits still apply.
 const newsEN=Buffer.byteLength((updatesDialog.match(/ data-en="[^"]*"/g)||[]).join(""));
-check("公告入口、历史记录、样式和脚本各一份，原文总计不超过 36 KB",
-  news.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&newsBytes-newsEN<=36*1024,(newsBytes-newsEN)+" B");
+check("公告入口、历史记录、样式和脚本各一份，原文总计不超过 40 KB",
+  news.every(s=>count(page.replace(/\r\n?/g,"\n"),s)===1)&&newsBytes-newsEN<=40*1024,(newsBytes-newsEN)+" B");
 const english=localization("graph"),englishBytes=Buffer.byteLength(english);
-check("图像页的中英文切换、词库和公告翻译各一份，总计不超过 56 KB",
-  count(page.replace(/\r\n?/g,"\n"),english)===1&&newsEN>0&&englishBytes+newsEN<=56*1024,(englishBytes+newsEN)+" B");
+check("图像页的中英文切换、词库和公告翻译各一份，总计不超过 64 KB",
+  count(page.replace(/\r\n?/g,"\n"),english)===1&&newsEN>0&&englishBytes+newsEN<=64*1024,(englishBytes+newsEN)+" B");
 const graphKB=Math.round((Buffer.byteLength(page)-legalBytes-displayBytes-newsBytes-englishBytes)/1024)-orderBytes/1024;
 check("页面和引擎体积，工具目录、拖动、许可、公告、语言和外观设置分别计量",graphKB>=100 && graphKB-navBytes/1024<=175 && graphKB<=205,kb+" KB");
 

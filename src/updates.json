@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.5",
+    "date": "2026-12-24",
+    "title": "V4.5：网页版 PS 免费商用字体按需下载与字体库扩充",
+    "notes": [
+      "网页版 PS 字体系统升级：新增思源黑体、思源宋体、得意黑、Inter 四款免费商用字体，支持可变字重与官方字重；所有内置字体（HarmonyOS Sans、标小智无界黑及新增字体）改为首次选用才按需下载并缓存到浏览器，之后离线可用，下载时右下角显示进度条，切换字重不再重复下载。",
+      "字体列表新增「免费商用」标签，并为阿里巴巴普惠体、创客贴金刚体、方正黑体/书宋/仿宋/楷体、庞门正道标题体提供下载入口：限制再分发的字体不随软件打包，点击下载并导入后即可使用；许可声明与字体说明同步补充。",
+      "性能与体积优化：Photoshop 单页体积从约 69.5 MB 降至约 3 MB，进入页面不再加载全部字体文件；修复单字重字体切换字重时重复下载的问题，并复用已缓存字重。"
+    ],
+    "en": [
+      "V4.5: Web Photoshop On-Demand Free Commercial Fonts and Expanded Font Library",
+      "Web Photoshop font system upgrade: added Source Han Sans, Source Han Serif, Smiley Sans and Inter, with variable and official weight support; all built-in fonts (HarmonyOS Sans, LogoSC Unbounded Sans and the new fonts) now download on demand when first selected and are cached in the browser for offline use, with a progress bar in the bottom-right corner and no duplicate downloads when switching weights.",
+      "The font list now shows a “Free Commercial” tag and offers download links for Alibaba PuHuiTi, Chuangkit JingangTi, Founder Hei/ShuSong/FangSong/Kai and PangMenZhengDao Title: fonts whose licenses restrict redistribution are not bundled and can be imported after downloading; license notices and font descriptions are updated accordingly.",
+      "Performance and size optimization: the Photoshop single page shrank from about 69.5 MB to about 3 MB and no longer loads all font files on page entry; fixed duplicate downloads when switching weights of single-weight fonts and reused cached weights."
+    ]
+  },
+  {
     "version": "4.4",
     "date": "2026-12-24",
     "title": "V4.4：网页版 PS 工作区重构、PSD 图层样式读写与形状属性",

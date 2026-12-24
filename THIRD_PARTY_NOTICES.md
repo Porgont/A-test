@@ -72,6 +72,54 @@ PDF 转 Word 时提取文本。使用 Mozilla 及贡献者的 pdfjs-dist 6.4.299
 
 [字体项目](https://github.com/notofonts/noto-cjk) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
 
+### 标小智无界黑 / LogoSC Unbounded Sans | SIL OFL 1.1
+
+网页版 PS 提供的免费商用标题字体，字体文件为 LogoSCUnboundedSans-Regular.ttf，首次选用时按需下载并缓存到浏览器。© 2022–2023 The Unbounded Sans Project Authors；标小智是上海婷平网络科技有限公司的注册商标。字体文件未作修改，随项目资源分发。
+
+[字体项目](https://github.com/NightFurySL2001/unbounded-sans) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
+
+### HarmonyOS Sans SC | HarmonyOS Sans 字体许可协议
+
+网页版 PS 提供 HarmonyOS Sans SC 六个字重（Thin / Light / Regular / Medium / Bold / Black，文件为 HarmonyOS_Sans_SC_*.ttf），首次选用时按需下载并缓存到浏览器，© 2021 Huawei Device Co., Ltd.。本软件使用了 HarmonyOS Sans 字体，字体文件未作修改，依据 HarmonyOS Sans Fonts License Agreement 随项目资源提供。使用该字体不代表华为对本软件的认可或背书。
+
+[官方页面](https://developer.huawei.com/consumer/cn/design/resource-V1/) · [许可原文](https://developer.huawei.com/consumer/cn/forum/topic/0202165330236802552?fid=0109140870620153026)
+
+### 思源黑体 / Source Han Sans CN | SIL OFL 1.1
+
+网页版 PS 提供思源黑体可变字体（SourceHanSansCN-VF.ttf，字重 250–900），首次选用时从 Adobe 官方仓库按需下载并缓存到浏览器，不随本软件打包分发。© 2014–2021 Adobe (http://www.adobe.com/)，保留字体名称为 Source。字体文件未作修改。
+
+[字体项目](https://github.com/adobe-fonts/source-han-sans) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
+
+### 思源宋体 / Source Han Serif CN | SIL OFL 1.1
+
+网页版 PS 提供思源宋体可变字体（SourceHanSerifCN-VF.ttf，字重 250–900），首次选用时从 Adobe 官方仓库按需下载并缓存到浏览器，不随本软件打包分发。© 2014–2021 Adobe (http://www.adobe.com/)，保留字体名称为 Source。字体文件未作修改。
+
+[字体项目](https://github.com/adobe-fonts/source-han-serif) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
+
+### 得意黑 / Smiley Sans | SIL OFL 1.1
+
+网页版 PS 提供得意黑（SmileySans-Oblique.ttf），首次选用时按需下载并缓存到浏览器。© 2022 atelier-anchor；字体文件未作修改，许可原文见 assets/vendor/licenses/SmileySans-OFL.txt。
+
+[字体项目](https://github.com/atelier-anchor/smiley-sans) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
+
+### Inter | SIL OFL 1.1
+
+网页版 PS 提供 Inter 可变字体（InterVariable.ttf，字重 100–900），首次选用时从 Inter 官方仓库按需下载并缓存到浏览器，不随本软件打包分发。© The Inter Project Authors；字体文件未作修改。
+
+[字体项目](https://github.com/rsms/inter) · [许可原文](https://openfontlicense.org/open-font-license-official-text/)
+
+### 方正黑体 / 方正书宋 / 方正仿宋 / 方正楷体 | 方正免费字体许可（仅商业发布）
+
+上述四款方正字体不随本软件打包或托管，仅在字体列表中提供方正字库官方页面链接，用户自行下载、安装或导入。方正免费字体仅限商业发布使用，不包含嵌入式用途、APP 嵌入及 WebFont / 在线云字库调用；具体授权范围以方正字库官方说明为准。
+
+[方正字体授权说明](https://www.foundertype.com/index.php/About/powerbus) · [官方帮助](https://www.foundertype.com/plusHelp.html)
+
+### 庞门正道标题体 | 免费商用（不可嵌入、商标、转售）
+
+庞门正道标题体不随本软件打包或托管，仅在字体列表中提供下载说明页链接，用户自行下载、安装或导入。该字体免费商用，但禁止修改、用于商标、转售品及嵌入式用途；具体授权范围以字体作者说明为准。
+
+[字体说明与下载页](https://www.100font.com/thread-89.htm)
+
 ## 直播与外部服务
 
 ### Node.js | MIT 及随附许可
