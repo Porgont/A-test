@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.4",
+    "date": "2026-12-24",
+    "title": "V4.4：网页版 PS 工作区重构、PSD 图层样式读写与形状属性",
+    "notes": [
+      "网页版 PS 工作区与交互升级：右侧按颜色/色板/渐变/图案、属性/调整/库、图层/通道/路径分块排布，工具组支持悬停、右键或手机长按弹出飞出菜单，形状与画笔大类拆分到独立工具；新增首选项（界面/工具/导出）、窗口菜单面板显隐与 F6/F7/F8 等快捷键，手机横竖屏面板改为抽屉式滚动。",
+      "PSD 读写能力补齐：导入支持图层分组、缺失字体提示与本地字体替换，并读取投影、内阴影、外发光、内发光、颜色叠加、渐变叠加、描边等图层效果；导出 PSD 会写回图层样式，导出为弹窗预览改为完整居中显示；修复打开 PSD 后图层顺序颠倒的问题。",
+      "形状与图层操作增强：矩形等形状工具生成形状图层，可在属性面板调整宽高/位置、填充与描边颜色/宽度/对齐、四角圆角与角度，并支持多选形状的路径查找器；图层面板支持按住 Alt 拖动复制图层、按住 Alt 拖动 fx 复制整套图层样式；同时优化图层缩略图缓存与渲染性能。"
+    ],
+    "en": [
+      "V4.4: Web Photoshop Workspace Rework, PSD Layer Effects Read/Write and Shape Properties",
+      "Web Photoshop workspace and interaction upgrade: the right sidebar is grouped into Color/Swatches/Gradients/Patterns, Properties/Adjustments/Library and Layers/Channels/Paths; tool groups open flyout menus on hover, right-click or long-press, with Shapes and Brush split into dedicated tools; added Preferences (Interface/Tools/Export), Window menu panel toggles with F6/F7/F8 shortcuts, and scrollable drawers for mobile portrait and landscape.",
+      "Expanded PSD support: import now keeps layer groups, warns about missing fonts with local font replacement, and reads Drop Shadow, Inner Shadow, Outer Glow, Inner Glow, Color Overlay, Gradient Overlay and Stroke; PSD export writes layer effects back, the Export As preview is centered and fully visible, and layer order after opening a PSD is fixed.",
+      "Shape and layer workflow upgrades: Rectangle and other shape tools create editable shape layers with W/H/X/Y, fill and stroke color/width/alignment, four corner radii and rotation in the Properties panel, plus a Pathfinder for multiple selected shapes; layers can be duplicated with Alt-drag and fx styles copied with Alt-drag between layers; thumbnail caching and rendering performance improved."
+    ]
+  },
+  {
     "version": "4.3",
     "date": "2026-12-24",
     "title": "V4.3：网页版 PS 对称绘制、像素网格与图层搜索，直播工具效率增强",

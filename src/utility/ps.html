@@ -89,12 +89,18 @@
       <button type="button" class="ps-tool" data-tool="crop" aria-pressed="false" title="裁剪画布 (C)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg><span class="ps-tool-name">裁剪</span><kbd>C</kbd>
       </button>
-      <button type="button" class="ps-tool" data-tool="brush" aria-pressed="true" title="画笔 (B，Shift+B 切换铅笔)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4z"/><path d="M7 18c-1.5 0-3 1-3 2.5 2 0 4-.5 5-2"/></svg><span class="ps-tool-name">画笔</span><kbd>B</kbd>
-      </button>
-      <button type="button" class="ps-tool" data-tool="pencil" aria-pressed="false" title="铅笔：硬边像素笔，1px 精确单像素，无抗锯齿 (N / Shift+B)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m4 20 1.2-4.2L16.6 4.4a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3L9.2 19.8 5 20Z"/><path d="m14.8 6.2 3 3M5.2 15.8l3 3"/></svg><span class="ps-tool-name">铅笔</span><kbd>N</kbd>
-      </button>
+      <div class="ps-tool-group" data-tool-group="brush">
+        <button type="button" class="ps-tool ps-tool-main" data-tool="brush" data-group-main="brush" aria-pressed="true" title="画笔工具组 (B / Shift+B 切换 · 悬停 / 右键 / 长按展开)">
+          <span class="ps-tool-ico" data-group-ico="brush"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4z"/><path d="M7 18c-1.5 0-3 1-3 2.5 2 0 4-.5 5-2"/></svg></span><span class="ps-tool-name" data-group-name="brush">画笔</span><kbd>B</kbd>
+          <span class="ps-tool-caret" aria-hidden="true">◢</span>
+        </button>
+        <div class="ps-tool-flyout" data-tool-flyout="brush" role="menu" hidden>
+          <button type="button" role="menuitem" data-subtool="brush" data-tool="brush" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4z"/><path d="M7 18c-1.5 0-3 1-3 2.5 2 0 4-.5 5-2"/></svg><span>画笔工具</span><kbd>B</kbd></button>
+          <button type="button" role="menuitem" data-subtool="pencil" data-tool="pencil" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m4 20 1.2-4.2L16.6 4.4a1.6 1.6 0 0 1 2.3 0l1.7 1.7a1.6 1.6 0 0 1 0 2.3L9.2 19.8 5 20Z"/><path d="m14.8 6.2 3 3M5.2 15.8l3 3"/></svg><span>铅笔工具</span><kbd>N</kbd></button>
+          <button type="button" role="menuitem" data-subtool="replaceColor" data-tool="replaceColor" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4z"/><path d="M4 20h5M14 20h6" stroke-linecap="round"/><circle cx="6.5" cy="8.5" r="2.2"/></svg><span>颜色替换工具</span></button>
+          <button type="button" role="menuitem" data-subtool="mixer" data-tool="mixer" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19c2-6 5-9 9-9 3 0 4 2 7 2"/><path d="M15 4c1.8 2.3 3 4 3 5.6A3 3 0 0 1 12 9.6C12 8 13.2 6.3 15 4Z"/></svg><span>混合器画笔工具</span><kbd>⇧B</kbd></button>
+        </div>
+      </div>
       <button type="button" class="ps-tool" data-tool="eraser" aria-pressed="false" title="橡皮擦：支持画笔 / 铅笔模式 (E)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8l9.2-9.2a2 2 0 0 1 2.8 0l5.6 5.6a2 2 0 0 1 0 2.8L12 21z"/><path d="M12 21h9M9.5 8.5l6 6"/></svg><span class="ps-tool-name">橡皮</span><kbd>E</kbd>
       </button>
@@ -116,9 +122,23 @@
       <button type="button" class="ps-tool" data-tool="gradient" aria-pressed="false" title="渐变填充 (K)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M11 4v16M15 4v16" opacity=".5"/></svg><span class="ps-tool-name">渐变</span><kbd>K</kbd>
       </button>
-      <button type="button" class="ps-tool" data-tool="shape" aria-pressed="false" title="形状工具 (U)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="9" height="9" rx="1.5"/><circle cx="16.5" cy="16.5" r="4.5"/></svg><span class="ps-tool-name">形状</span><kbd>U</kbd>
-      </button>
+      <div class="ps-tool-group" data-tool-group="shape">
+        <button type="button" class="ps-tool ps-tool-main" data-tool="shape" data-group-main="shape" aria-pressed="false" title="形状工具组 (U 切换 · 悬停 / 右键 / 长按展开)">
+          <span class="ps-tool-ico" data-group-ico="shape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="9" height="9" rx="1.5"/><circle cx="16.5" cy="16.5" r="4.5"/></svg></span><span class="ps-tool-name" data-group-name="shape">矩形工具</span><kbd>U</kbd>
+          <span class="ps-tool-caret" aria-hidden="true">◢</span>
+        </button>
+        <div class="ps-tool-flyout ps-tool-flyout-wide" data-tool-flyout="shape" role="menu" hidden>
+          <button type="button" role="menuitem" data-shaper="rect" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg><span>矩形工具</span><kbd>U</kbd></button>
+          <button type="button" role="menuitem" data-shaper="roundrect" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="5" width="16" height="14" rx="5"/></svg><span>圆角矩形工具</span></button>
+          <button type="button" role="menuitem" data-shaper="ellipse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg><span>椭圆工具</span></button>
+          <button type="button" role="menuitem" data-shaper="triangle" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 4 21 19H3z"/></svg><span>三角形工具</span></button>
+          <button type="button" role="menuitem" data-shaper="polygon" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3 8 6-3 10H7L4 9z"/></svg><span>多边形工具</span></button>
+          <button type="button" role="menuitem" data-shaper="star" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9L6.6 20l1-6.1L3.2 9.5l6.1-.9z"/></svg><span>星形工具</span></button>
+          <button type="button" role="menuitem" data-shaper="line" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20 20 4"/></svg><span>直线工具</span></button>
+          <button type="button" role="menuitem" data-shaper="arrow" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 20 4M20 4h-7M20 4v7"/></svg><span>箭头工具</span></button>
+          <button type="button" role="menuitem" data-shaper="custom" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 7a4 4 0 0 1 7 3.5C19 15.6 12 20 12 20Z"/></svg><span>自定形状工具</span></button>
+        </div>
+      </div>
       <button type="button" class="ps-tool" data-tool="pen" aria-pressed="false" title="钢笔工具：点击添加锚点，拖动调整贝塞尔手柄 (P)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 19 7-7-4-4-7 7z"/><path d="m12 19-2 2 2-2 2 2"/><path d="M15 8V3l4 1-1 4z"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="ps-tool-name">钢笔</span><kbd>P</kbd>
       </button>
@@ -233,7 +253,7 @@
 
     <!-- 右侧属性/图层面板 -->
     <aside class="ps-side" id="ps-side" aria-label="颜色、属性与图层面板">
-      <section class="ps-dock" id="ps-palette">
+      <section class="ps-dock ps-panel-block ps-block-color" id="ps-palette">
         <div class="ps-dock-head">
           <button data-palette="color" aria-pressed="true">颜色</button><button data-palette="swatches">色板</button><button data-palette="grad">渐变</button><button data-palette="pattern">图案</button>
           <button id="ps-palette-toggle" aria-expanded="true" aria-label="收起颜色面板" title="展开 / 收起颜色面板">⌃</button>
@@ -248,7 +268,68 @@
           <div id="ps-chip-grid" hidden></div>
         </div>
       </section>
-      <section class="ps-dock" id="ps-properties" hidden>
+      <div class="ps-panel-resizer" data-resize="color" title="拖动调整颜色区高度" role="separator" aria-orientation="horizontal"></div>
+      <section class="ps-panel-block ps-block-inspector" id="ps-block-inspector">
+        <div class="ps-panel-tabs" role="tablist" aria-label="属性、调整与库">
+          <button type="button" data-inspector-tab="props" aria-selected="true">属性</button>
+          <button type="button" data-inspector-tab="adjust" aria-selected="false">调整</button>
+          <button type="button" data-inspector-tab="library" aria-selected="false">库</button>
+          <button type="button" class="ps-block-toggle" data-block-toggle="inspector" aria-expanded="true" title="折叠 / 展开属性区">⌃</button>
+        </div>
+        <div class="ps-panel-body" id="ps-inspector-body">
+          <div class="ps-inspector-pane" id="ps-inspector-props">
+            <div class="ps-prop-layer-head"><span id="ps-prop-layer-icon">▣</span><b id="ps-prop-layer-name">未选择图层</b><small id="ps-prop-layer-meta"></small></div>
+            <details open><summary>变换</summary>
+              <div class="ps-prop-grid" id="ps-layer-transform">
+                <label>宽 W<input data-lframe="w" type="number" step="1"></label><label>X<input data-lframe="x" type="number" step="1"></label>
+                <label>高 H<input data-lframe="h" type="number" step="1"></label><label>Y<input data-lframe="y" type="number" step="1"></label>
+                <div class="ps-prop-flip"><button type="button" data-lframe="flipX" title="水平翻转当前图层">↔ 水平翻转</button><button type="button" data-lframe="flipY" title="垂直翻转当前图层">↕ 垂直翻转</button></div>
+              </div>
+            </details>
+            <div class="ps-shape-props" id="ps-shape-props" hidden>
+              <div class="ps-shape-title"><span class="ps-shape-ico">⬚</span><b>形状属性</b></div>
+              <details open><summary>外观</summary>
+                <div class="ps-shape-appearance">
+                  <div class="ps-shape-row"><label class="ps-shape-lab">填充</label><span class="ps-shape-swatch"><input type="color" id="ps-shape-fill" title="填充颜色"></span><label class="ps-shape-inline"><input type="checkbox" id="ps-shape-fill-on"> 启用</label></div>
+                  <div class="ps-shape-row"><label class="ps-shape-lab">描边</label><span class="ps-shape-swatch ps-shape-stroke-swatch"><input type="color" id="ps-shape-stroke" title="描边颜色"></span><label class="ps-shape-inline"><input type="checkbox" id="ps-shape-stroke-on"> 启用</label></div>
+                  <div class="ps-shape-row ps-shape-stroke-opts"><label class="ps-shape-lab">宽度</label><input type="number" id="ps-shape-stroke-w" min="0" max="500" step="1" title="描边宽度"><span>像素</span></div>
+                  <div class="ps-shape-row"><label class="ps-shape-lab">对齐</label><div class="ps-shape-align" id="ps-shape-align" role="group" aria-label="描边对齐"><button type="button" data-shape-align="inside" title="内部">▣</button><button type="button" data-shape-align="center" title="居中">▣</button><button type="button" data-shape-align="outside" title="外部">▣</button></div></div>
+                  <div class="ps-shape-row"><label class="ps-shape-lab">圆角</label><div class="ps-shape-corners">
+                    <label title="左上圆角"><input type="number" id="ps-shape-r0" min="0" step="1"></label><label title="右上圆角"><input type="number" id="ps-shape-r1" min="0" step="1"></label>
+                    <label title="左下圆角"><input type="number" id="ps-shape-r2" min="0" step="1"></label><label title="右下圆角"><input type="number" id="ps-shape-r3" min="0" step="1"></label>
+                    <button type="button" id="ps-shape-link" title="同时修改四个圆角" aria-pressed="true">🔗</button>
+                  </div></div>
+                  <div class="ps-shape-row"><label class="ps-shape-lab">角度</label><input type="number" id="ps-shape-angle" step="0.1" title="旋转角度"><span>°</span></div>
+                </div>
+              </details>
+              <details open><summary>路径查找器</summary>
+                <div class="ps-pathfinder" id="ps-shape-pathfinder" role="group" aria-label="路径查找器">
+                  <button type="button" data-shape-op="merge" title="合并形状">◼◼</button>
+                  <button type="button" data-shape-op="subtract" title="减去顶层形状">◼◻</button>
+                  <button type="button" data-shape-op="intersect" title="与形状区域相交">◨</button>
+                  <button type="button" data-shape-op="exclude" title="排除重叠形状">▣</button>
+                </div>
+              </details>
+            </div>
+            <details open><summary>对齐</summary>
+              <div class="ps-align-quick" id="ps-prop-align" role="group" aria-label="对齐图层到画布或选区">
+                <button type="button" data-lalign="left" title="左对齐">左</button>
+                <button type="button" data-lalign="hcenter" title="水平居中">中</button>
+                <button type="button" data-lalign="right" title="右对齐">右</button>
+                <button type="button" data-lalign="top" title="顶对齐">上</button>
+                <button type="button" data-lalign="vcenter" title="垂直居中">中</button>
+                <button type="button" data-lalign="bottom" title="底对齐">下</button>
+              </div>
+            </details>
+            <details open><summary>快速操作</summary>
+              <div class="ps-quick-actions" id="ps-prop-quick">
+                <button type="button" data-quick="center">居中到画布</button>
+                <button type="button" data-quick="fit">铺满画布</button>
+                <button type="button" data-quick="clear">清空当前层</button>
+                <button type="button" data-quick="dup">复制图层</button>
+              </div>
+            </details>
+            <div class="ps-dock ps-text-props" id="ps-properties" hidden>
         <div class="ps-dock-head"><button id="ps-prop-toggle" aria-expanded="true" aria-controls="ps-prop-body">▾ 文字属性</button><button data-jump="1">字符</button><button data-jump="2">选项</button><button data-jump="3">段落</button><button id="ps-edit-type">编辑文字</button></div>
         <div id="ps-prop-body">
           <details open><summary>变换</summary>
@@ -280,10 +361,22 @@
             <div><button data-list="bullet">• 项目符号</button><button data-list="number">1. 编号</button></div>
           </details>
         </div>
+            </div>
+          </div>
+          <div class="ps-inspector-pane" id="ps-inspector-adjust" hidden></div>
+          <div class="ps-inspector-pane" id="ps-inspector-library" hidden></div>
+        </div>
       </section>
-      <div class="ps-side-tabs" role="tablist" aria-label="右侧面板">
-        <button type="button" role="tab" data-pane="layers" aria-selected="true">图层</button>
-      </div>
+      <div class="ps-panel-resizer" data-resize="inspector" title="拖动调整属性区高度" role="separator" aria-orientation="horizontal"></div>
+      <section class="ps-panel-block ps-block-layers" id="ps-block-layers">
+        <div class="ps-panel-tabs" role="tablist" aria-label="图层、通道与路径">
+          <button type="button" data-layer-tab="layers" aria-selected="true">图层</button>
+          <button type="button" data-layer-tab="channels" aria-selected="false">通道</button>
+          <button type="button" data-layer-tab="paths" aria-selected="false">路径</button>
+          <button type="button" data-layer-tab="history" aria-selected="false" hidden>历史</button>
+          <button type="button" class="ps-block-toggle" data-block-toggle="layers" aria-expanded="true" title="折叠 / 展开图层区">⌃</button>
+        </div>
+        <div class="ps-panel-body" id="ps-bottom-body">
 
       <!-- 1. 图层页 -->
       <div class="ps-side-pane" id="ps-pane-layers">
@@ -480,6 +573,18 @@
         <div class="ps-section-title">已保存的路径</div>
         <div class="ps-hist-list" id="ps-path-list"></div>
       </div>
+      <div class="ps-side-pane" id="ps-pane-channels" hidden>
+        <div class="ps-section-title">通道</div>
+        <div class="ps-channel-list" id="ps-channel-list">
+          <div class="ps-channel-row is-active" data-channel="rgb"><span class="ps-channel-thumb" id="ps-ch-rgb"></span><b>RGB</b><small>复合通道</small></div>
+          <div class="ps-channel-row" data-channel="r"><span class="ps-channel-thumb" id="ps-ch-r"></span><b>红</b><small>Red</small></div>
+          <div class="ps-channel-row" data-channel="g"><span class="ps-channel-thumb" id="ps-ch-g"></span><b>绿</b><small>Green</small></div>
+          <div class="ps-channel-row" data-channel="b"><span class="ps-channel-thumb" id="ps-ch-b"></span><b>蓝</b><small>Blue</small></div>
+        </div>
+        <p class="ps-grad-hint">通道面板显示当前文档的复合通道与 R/G/B 单色通道缩略图，图层蒙版和 Alpha 通道以缩略图保留在图层行上。</p>
+      </div>
+        </div>
+      </section>
     </aside>
 
     <!-- 移动端底部快捷抽屉切换 -->
@@ -607,44 +712,119 @@
   <div class="ps-brush-pop-foot">Shift 连直线 · Alt 临时吸管 · [ ] 调大小 · 右键/双击可快速选择</div>
 </div>
 
-<!-- 首选项（先只保留「常规」页） -->
+<!-- PSD 缺失字体提示（仿 Photoshop 缺失字体流程） -->
+<dialog class="ps-modal ps-missing-font-modal" id="ps-missing-font-dialog">
+  <div class="ps-modal-head"><h3>缺失字体</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
+  <div class="ps-modal-body">
+    <p class="ps-missing-summary" id="ps-missing-summary">这个 PSD 中的部分文字图层使用了本机没有的字体。可以导入字体文件、映射到已有字体，或先保留 PSD 原始像素预览。</p>
+    <div class="ps-missing-list" id="ps-missing-list"></div>
+    <div class="ps-grad-hint">导入的 TTF / OTF 字体会自动读取字体内部名称并永久保存到本地字体库；处理后可用原字体重新编辑文字图层，不会先用默认字体破坏版式。</div>
+  </div>
+  <div class="ps-modal-foot">
+    <button type="button" class="ps-btn" id="ps-missing-skip">暂用原像素预览</button>
+    <button type="button" class="ps-btn primary" id="ps-missing-apply">应用并重新排版</button>
+  </div>
+</dialog>
+<input type="file" id="ps-missing-font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
+
+<!-- 首选项（常规 / 界面 / 工具 / 导出 / 性能） -->
 <dialog class="ps-modal ps-pref-modal" id="ps-pref-dialog">
   <div class="ps-modal-head"><h3>首选项</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
   <div class="ps-modal-body ps-pref-body">
     <div class="ps-pref-side">
       <button type="button" class="is-active" data-pref-cat="general">常规</button>
-      <button type="button" disabled>界面</button><button type="button" disabled>工作区</button><button type="button" disabled>通知</button><button type="button" disabled>工具</button>
-      <button type="button" disabled>历史记录</button><button type="button" disabled>文件处理</button><button type="button" disabled>导出</button><button type="button" disabled>性能</button><button type="button" disabled>暂存盘</button>
+      <button type="button" data-pref-cat="interface">界面</button>
+      <button type="button" data-pref-cat="tools">工具</button>
+      <button type="button" data-pref-cat="export">导出</button>
+      <button type="button" data-pref-cat="perf">性能</button>
+      <button type="button" disabled>工作区</button><button type="button" disabled>通知</button>
+      <button type="button" disabled>历史记录</button><button type="button" disabled>文件处理</button><button type="button" disabled>暂存盘</button>
       <button type="button" disabled>光标</button><button type="button" disabled>透明度与色域</button><button type="button" disabled>单位与标尺</button><button type="button" disabled>参考线、网格和切片</button><button type="button" disabled>增效工具</button><button type="button" disabled>文字</button><button type="button" disabled>技术预览</button>
-      <div class="ps-pref-search"><input type="search" placeholder="搜索首选项" disabled aria-label="搜索首选项"></div>
+      <div class="ps-pref-search"><input type="search" id="ps-pref-search" placeholder="搜索首选项" aria-label="搜索首选项"></div>
     </div>
     <div class="ps-pref-main">
-      <div class="ps-pref-row"><label for="ps-pref-picker">拾色器：</label><select id="ps-pref-picker"><option value="adobe">Adobe</option><option value="system">Windows（系统）</option></select></div>
-      <div class="ps-pref-row"><label for="ps-pref-hud">HUD 拾色器：</label><select id="ps-pref-hud"><option value="hue-s">色相条纹（小）</option><option value="hue-m">色相条纹（中）</option><option value="hue-l">色相条纹（大）</option><option value="wheel">色轮</option></select></div>
-      <div class="ps-pref-row"><label for="ps-pref-interp">图像插值：</label><select id="ps-pref-interp"><option value="nearest">邻近（保留硬边缘）</option><option value="bilinear">两次线性</option><option value="bicubic">两次立方（适用于平滑渐变）</option><option value="bicubicSmooth">两次立方（较平滑）</option><option value="bicubicSharper">两次立方（较锐利）</option></select></div>
-      <div class="ps-pref-checks">
-        <label><input type="checkbox" id="ps-pref-autoupdate"> 自动更新基于所打开文件的文档(A)</label>
-        <label><input type="checkbox" id="ps-pref-sound"> 完成启用声音提示(D)</label>
-        <label><input type="checkbox" id="ps-pref-home"> 自动显示主屏幕</label>
-        <label><input type="checkbox" id="ps-pref-clipboard"> 导出剪贴板(X)</label>
-        <label><input type="checkbox" id="ps-pref-legacynew"> 使用旧版“新建文档”界面(L)</label>
-        <label><input type="checkbox" id="ps-pref-resize-place"> 在置入时调整图像大小(G)</label>
-        <label><input type="checkbox" id="ps-pref-skip-transform"> 置入时跳过变换(K)</label>
-        <label><input type="checkbox" id="ps-pref-smart-place"> 在置入时始终创建智能对象(J)</label>
-        <label><input type="checkbox" id="ps-pref-legacy-xform"> 使用旧版自由变换</label>
-        <label><input type="checkbox" id="ps-pref-newlayer-smear"> 在涂抹时创建新图层</label>
+      <div class="ps-pref-page" data-pref-page="general">
+        <div class="ps-pref-row"><label for="ps-pref-picker">拾色器：</label><select id="ps-pref-picker"><option value="adobe">Adobe</option><option value="system">Windows（系统）</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-hud">HUD 拾色器：</label><select id="ps-pref-hud"><option value="hue-s">色相条纹（小）</option><option value="hue-m">色相条纹（中）</option><option value="hue-l">色相条纹（大）</option><option value="wheel">色轮</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-interp">图像插值：</label><select id="ps-pref-interp"><option value="nearest">邻近（保留硬边缘）</option><option value="bilinear">两次线性</option><option value="bicubic">两次立方（适用于平滑渐变）</option><option value="bicubicSmooth">两次立方（较平滑）</option><option value="bicubicSharper">两次立方（较锐利）</option></select></div>
+        <div class="ps-pref-checks">
+          <label><input type="checkbox" id="ps-pref-autoupdate"> 自动更新基于所打开文件的文档(A)</label>
+          <label><input type="checkbox" id="ps-pref-sound"> 完成启用声音提示(D)</label>
+          <label><input type="checkbox" id="ps-pref-home"> 自动显示主屏幕</label>
+          <label><input type="checkbox" id="ps-pref-clipboard"> 导出剪贴板(X)</label>
+          <label><input type="checkbox" id="ps-pref-legacynew"> 使用旧版“新建文档”界面(L)</label>
+          <label><input type="checkbox" id="ps-pref-resize-place"> 在置入时调整图像大小(G)</label>
+          <label><input type="checkbox" id="ps-pref-skip-transform"> 置入时跳过变换(K)</label>
+          <label><input type="checkbox" id="ps-pref-smart-place"> 在置入时始终创建智能对象(J)</label>
+          <label><input type="checkbox" id="ps-pref-legacy-xform"> 使用旧版自由变换</label>
+          <label><input type="checkbox" id="ps-pref-newlayer-smear"> 在涂抹时创建新图层</label>
+        </div>
+        <div class="ps-pref-notes">
+          <button type="button" class="ps-btn" id="ps-pref-reset-warn">复位所有警告对话框(W)</button>
+          <button type="button" class="ps-btn" id="ps-pref-reset-quit">在退出时重置首选项</button>
+        </div>
+        <div class="ps-grad-hint">「图像插值」会影响缩放、自由变换、图像大小与置入时的重采样质量；选「邻近」可保持像素画硬边缘。</div>
       </div>
-      <div class="ps-pref-notes">
-        <button type="button" class="ps-btn" id="ps-pref-reset-warn">复位所有警告对话框(W)</button>
-        <button type="button" class="ps-btn" id="ps-pref-reset-quit">在退出时重置首选项</button>
+      <div class="ps-pref-page" data-pref-page="interface" hidden>
+        <div class="ps-pref-row"><label>配色方案：</label><div class="ps-pref-schemes" id="ps-pref-schemes"><button type="button" data-ui-scheme="dark" title="深色"><i style="background:#323236"></i><i style="background:#53535b"></i><i style="background:#777782"></i><i style="background:#9b9ba8"></i></button><button type="button" data-ui-scheme="light" title="亮色"><i style="background:#f5f5f7"></i><i style="background:#e4e5ea"></i><i style="background:#c7cad3"></i><i style="background:#a2a7b5"></i></button></div></div>
+        <div class="ps-pref-row"><label for="ps-pref-highlight">高亮颜色：</label><select id="ps-pref-highlight"><option value="blue">蓝色</option><option value="gray">灰色</option><option value="green">绿色</option><option value="purple">紫色</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-neutral">中性颜色模式：</label><select id="ps-pref-neutral"><option value="normal">标准</option><option value="high-contrast">高对比度</option><option value="dimmed">降低对比度</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-uifont">界面字体大小：</label><select id="ps-pref-uifont"><option value="small">小</option><option value="default">默认</option><option value="large">大</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-density">界面密度：</label><select id="ps-pref-density"><option value="comfortable">舒适</option><option value="compact">紧凑</option></select></div>
+        <div class="ps-pref-checks">
+          <label><input type="checkbox" id="ps-pref-dynamic-colors"> 动态颜色滑块</label>
+          <label><input type="checkbox" id="ps-pref-menu-colors"> 显示菜单颜色</label>
+          <label><input type="checkbox" id="ps-pref-simple-menus"> 简化右键菜单</label>
+          <label><input type="checkbox" id="ps-pref-show-tooltips"> 显示工具提示</label>
+        </div>
+        <div class="ps-grad-hint">界面设置会立即应用并自动记住；配色方案控制深色 / 亮色主题，密度影响右侧三块面板的间距和控件高度。</div>
       </div>
-      <div class="ps-grad-hint">「图像插值」会影响缩放、自由变换、图像大小与置入时的重采样质量；选「邻近」可保持像素画硬边缘。</div>
+      <div class="ps-pref-page" data-pref-page="tools" hidden>
+        <div class="ps-pref-checks">
+          <label><input type="checkbox" id="ps-pref-shift-tools"> 使用 Shift 键切换工具组</label>
+          <label><input type="checkbox" id="ps-pref-spring-tools"> 弹簧加载工具快捷键</label>
+          <label><input type="checkbox" id="ps-pref-wheel-zoom"> 使用滚轮缩放</label>
+          <label><input type="checkbox" id="ps-pref-anim-zoom"> 带动画缩放</label>
+          <label><input type="checkbox" id="ps-pref-hud-size"> HUD 调整画笔大小</label>
+          <label><input type="checkbox" id="ps-pref-hud-hard"> HUD 调整画笔硬度</label>
+          <label><input type="checkbox" id="ps-pref-hud-op"> HUD 调整画笔不透明度</label>
+          <label><input type="checkbox" id="ps-pref-mouse-wheel-pan"> 滚轮滚动平移画布</label>
+        </div>
+        <div class="ps-pref-row"><label for="ps-pref-spring-delay">弹簧延迟：</label><input type="number" id="ps-pref-spring-delay" min="0" max="2000" step="50" style="width:90px"><span style="color:var(--muted);font-size:12px">毫秒</span></div>
+        <div class="ps-pref-row"><label for="ps-pref-xform-values">显示变换值：</label><select id="ps-pref-xform-values"><option value="canvas">画布内浮动提示</option><option value="status">状态栏</option><option value="none">不显示</option></select></div>
+        <div class="ps-grad-hint">「使用 Shift 键切换工具组」启用后，按 B / U 在画笔组、形状组内轮换；关闭后 Shift+B / Shift+U 才轮换。</div>
+      </div>
+      <div class="ps-pref-page" data-pref-page="export" hidden>
+        <div class="ps-pref-row"><label for="ps-pref-quick-fmt">快速导出格式：</label><select id="ps-pref-quick-fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option><option value="psd">PSD</option></select></div>
+        <div class="ps-pref-checks">
+          <label><input type="checkbox" id="ps-pref-quick-trans"> 保留透明背景</label>
+          <label><input type="checkbox" id="ps-pref-quick-small"> 导出 8 位小文件</label>
+          <label><input type="checkbox" id="ps-pref-quick-srgb"> 转换为 sRGB</label>
+          <label><input type="checkbox" id="ps-pref-quick-legacy"> 使用旧版“导出为”</label>
+        </div>
+        <div class="ps-pref-row"><label for="ps-pref-quick-meta">元数据：</label><select id="ps-pref-quick-meta"><option value="none">无</option><option value="copyright">版权与联系信息</option><option value="all">全部</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-quick-folder">导出位置：</label><input type="text" id="ps-pref-quick-folder" value="浏览器下载目录" readonly style="flex:1;max-width:260px"></div>
+        <div class="ps-grad-hint">“导出位置”受浏览器安全限制固定为下载目录；快速导出设置会作为「导出」和「存储为」窗口的默认格式与透明度选项。</div>
+        <div class="ps-pref-notes"><button type="button" class="ps-btn" id="ps-pref-quick-run">按当前设置快速导出一次</button></div>
+      </div>
+      <div class="ps-pref-page" data-pref-page="perf" hidden>
+        <div class="ps-pref-row"><label for="ps-pref-hist">历史记录步数：</label><select id="ps-pref-hist"><option value="20">20 步</option><option value="50">50 步（默认）</option><option value="80">80 步</option><option value="120">120 步</option></select></div>
+        <div class="ps-pref-checks">
+          <label><input type="checkbox" id="ps-pref-reduce-motion"> 减少动画与过渡效果</label>
+          <label><input type="checkbox" id="ps-pref-low-mem"> 低内存模式（关闭毛玻璃与重阴影）</label>
+          <label><input type="checkbox" id="ps-pref-fast-grid"> 缓存像素网格图案（推荐）</label>
+          <label><input type="checkbox" id="ps-pref-lazy-thumbs"> 降低非活动图层缩略图刷新频率</label>
+        </div>
+        <div class="ps-grad-hint">历史记录会随步数自动裁剪，并在总内存超过约 768MB 时提前释放旧记录；低内存模式适合手机或超大文档。</div>
+        <div class="ps-pref-notes"><button type="button" class="ps-btn" id="ps-pref-clear-hist">立即清理旧历史记录</button></div>
+      </div>
     </div>
   </div>
   <div class="ps-modal-foot">
-    <button type="button" class="ps-btn" disabled>上一个(P)</button>
-    <button type="button" class="ps-btn" disabled>下一个(N)</button>
+    <button type="button" class="ps-btn" id="ps-pref-prev">上一个(P)</button>
+    <button type="button" class="ps-btn" id="ps-pref-next">下一个(N)</button>
     <span style="flex:1"></span>
+    <button type="button" class="ps-btn" id="ps-pref-reset">复位</button>
     <button type="button" class="ps-btn" data-close-modal>取消</button>
     <button type="button" class="ps-btn primary" id="ps-pref-ok">确定</button>
   </div>
@@ -919,7 +1099,7 @@
 
 <!-- 导出弹窗 -->
 <dialog class="ps-modal" id="ps-export-dialog">
-  <div class="ps-modal-head"><h3>导出图像 / 工程</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
+  <div class="ps-modal-head"><h3 id="ps-export-title">存储为 / 导出</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
   <div class="ps-modal-body">
     <div class="ps-field">
       <div class="ps-field-head"><span>文件名</span></div>
@@ -928,10 +1108,11 @@
     <div class="ps-field">
       <div class="ps-field-head"><span>格式</span></div>
       <select id="ps-export-fmt">
+        <option value="psd">Photoshop（PSD，保留图层/组/蒙版）</option>
         <option value="image/png">PNG（无损，保留透明背景）</option>
         <option value="image/jpeg">JPG（体积小，白底填充）</option>
         <option value="image/webp">WebP（高压缩，保留透明）</option>
-        <option value="project">工程文件（.pugua-ps.json，保留全部图层/蒙版/文字/FX）</option>
+        <option value="project">可编辑工程（.pugua-ps.json，保留全部图层/文字/FX）</option>
       </select>
     </div>
     <div class="ps-field" id="ps-export-qual-wrap">
