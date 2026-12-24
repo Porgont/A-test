@@ -200,6 +200,30 @@ test("首选项弹窗保持左导航右内容的两栏布局，不被通用 .ps-
   assert.match(builtHtml, /\.ps-modal > \.ps-modal-body\.ps-pref-body\{[^}]*flex-direction:row/);
 });
 
+// ---------- 图层吸附（含内部孔洞） ----------
+test("图层吸附特征按有效透明度计算外框，并把内部透明孔洞边缘与中心加入对齐线", () => {
+  assert.match(psJs, /function layerSnapProfile\(l\)\{/);
+  assert.match(psJs, /if\(src\.mask&&src\.mask\.width===cw&&src\.mask\.height===ch\)/);
+  assert.match(psJs, /if\(mimg\)a=a\*mimg\.data\[di\]\/255/);
+  assert.match(psJs, /holes\.push\(\{x:src\.x\+rx0\+lx/);
+  assert.match(psJs, /for\(const h of profile\.holes\)\{[\s\S]*?xs\.push\(h\.x,h\.x\+h\.w\/2,h\.x\+h\.w\)[\s\S]*?ys\.push\(h\.y,h\.y\+h\.h\/2,h\.y\+h\.h\)/);
+  assert.match(psJs, /function collectSnapTargets\(excludeLayerId,opts=\{\}\)\{/);
+});
+
+test("裁剪、选框、形状、参考线、选区与选区像素移动均接入吸附并支持 Ctrl/Cmd 临时关闭", () => {
+  assert.match(psJs, /collectSnapTargets\(null,\{allLayers:true\}\)/);
+  assert.match(psJs, /cropSnapEdge\(sx0\+dx,"v",thr,tg\)/);
+  assert.match(psJs, /cropSnapEdge\(x2,"v",thr,tg\)/);
+  assert.match(psJs, /for\(const off of \[0,st\.w\/2,st\.w\]\)/);
+  assert.match(psJs, /function snapPoint\(x,y,targets,disableSnap\)/);
+  assert.match(psJs, /type:"select",sx:sp\.x,sy:sp\.y[\s\S]*?snapTargets:snapT/);
+  assert.match(psJs, /action\.type==="shape"\)\{[\s\S]*?snapPoint\(ex,ey,action\.snapTargets,false\)/);
+  assert.match(psJs, /if\(action\.snapBounds\)\{[\s\S]*?snapBox\(action\.snapBounds\.x\+dx/);
+  assert.match(psJs, /action\.type==="guide"\)\{[\s\S]*?cropSnapEdge\(pos/);
+  assert.ok(builtHtml.includes("layerSnapProfile"), "构建产物缺少 layerSnapProfile");
+  assert.ok(builtHtml.includes("cropSnapEdge(sx0+dx"), "构建产物缺少裁剪吸附逻辑");
+});
+
 test("PS 脚本源码可被 JS 解析（不执行浏览器 API）", () => {
   // 仅语法解析；IIFE 内部的 document 访问不会在 new Function 构造时执行。
   new Function(psJs);
