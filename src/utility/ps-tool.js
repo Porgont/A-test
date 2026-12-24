@@ -65,7 +65,17 @@
   let textEdit=null; // {el, textarea, x,y,w,h, editingLayerId}
   let cloneSrc=null; // {x,y,offsetX,offsetY,active}
   let spaceDown=false,toastTimer=0,antsOffset=0,adjBackup=null;
-  let showRulers=true,showGuides=true,snapEnabled=true;
+  let showRulers=true,showGuides=true,snapEnabled=true,showPixelGrid=false;
+  let symMode="off",layerSearchQuery="";
+  const SYM_MODES=["off","vertical","horizontal","both"];
+  const SYM_LABELS={off:"对称：关",vertical:"对称：左右",horizontal:"对称：上下",both:"对称：四向"};
+  function symmetryPoints(x,y){
+    const out=[[x,y]];
+    if(symMode==="vertical"||symMode==="both")out.push([W-x,y]);
+    if(symMode==="horizontal"||symMode==="both")out.push([x,H-y]);
+    if(symMode==="both")out.push([W-x,H-y]);
+    return out;
+  }
   let guides=[]; // {axis:'h'|'v', pos:number}
   let smartLines=[]; // {axis:'h'|'v', pos:number}
   const rulerX=$("ps-ruler-x"),rulerY=$("ps-ruler-y");
@@ -659,6 +669,7 @@
     syncScrollbars();
     updateSelFloat();
     if(textEdit)positionTextEditor();
+    drawOverlay();
   }
   const isCoarse=()=>matchMedia("(pointer:coarse)").matches;
   if(isCoarse()){const vpMeta=document.querySelector('meta[name=viewport]');if(vpMeta)vpMeta.content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"}
@@ -1083,6 +1094,26 @@
 
   function drawOverlay(){
     octx.clearRect(0,0,W,H);
+    // 像素网格：只在放大到 400% 以上时显示，每 1px 细线 + 每 8px 强调线；只画在覆盖层，不参与导出
+    if(showPixelGrid&&zoom>=4){
+      const tile=makeCanvas(8,8),tc=tile.getContext("2d");
+      tc.fillStyle="rgba(148,163,184,0.24)";tc.fillRect(0,0,1,8);tc.fillRect(0,0,8,1);
+      octx.save();
+      octx.fillStyle=octx.createPattern(tile,"repeat");octx.fillRect(0,0,W,H);
+      octx.fillStyle="rgba(56,189,248,0.38)";
+      for(let x=8;x<W;x+=8)octx.fillRect(x,0,1,H);
+      for(let y=8;y<H;y+=8)octx.fillRect(0,y,W,1);
+      octx.restore();
+    }
+    if(symMode!=="off"&&["brush","pencil","eraser"].includes(tool)){
+      octx.save();
+      octx.strokeStyle="rgba(56,189,248,0.9)";octx.lineWidth=Math.max(1,1.2/zoom);
+      octx.setLineDash([6/zoom,5/zoom]);
+      octx.beginPath();
+      if(symMode==="vertical"||symMode==="both"){octx.moveTo(W/2,0);octx.lineTo(W/2,H)}
+      if(symMode==="horizontal"||symMode==="both"){octx.moveTo(0,H/2);octx.lineTo(W,H/2)}
+      octx.stroke();octx.restore();
+    }
     const lw=Math.max(1,1.5/zoom);
     if(selection){
       octx.save();
@@ -2901,15 +2932,39 @@
     popup(e,entries);
   }
   layerListEl.addEventListener("click",e=>{if(e.target===layerListEl)selectRow(null,false)});
+  const layerSearchEl=$("ps-layer-search"),layerSearchClear=$("ps-layer-search-clear");
+  if(layerSearchEl){
+    layerSearchEl.addEventListener("input",()=>{
+      layerSearchQuery=layerSearchEl.value;
+      if(layerSearchClear)layerSearchClear.hidden=!layerSearchQuery;
+      renderLayerList();
+    });
+    layerSearchEl.addEventListener("keydown",e=>{if(e.key==="Escape"){layerSearchEl.value="";layerSearchQuery="";if(layerSearchClear)layerSearchClear.hidden=true;renderLayerList();e.stopPropagation()}});
+  }
+  if(layerSearchClear)layerSearchClear.onclick=()=>{layerSearchEl.value="";layerSearchQuery="";layerSearchClear.hidden=true;renderLayerList();layerSearchEl.focus()};
   $("ps-more").onclick=e=>layerMenu(e,activeLayer());
   $("ps-alpha").onclick=()=>{const l=activeLayer();l.alphaLock=!l.alphaLock;changed("锁定透明像素")};
   $("ps-fill").oninput=e=>{activeLayer().fx.fillOpacity=+e.target.value;syncLayerControls();render()};
   $("ps-fill").onchange=()=>pushHistory("图层填充");
   function renderLayerList(){
     layerListEl.innerHTML="";
+    const q=layerSearchQuery.trim().toLowerCase();
+    let matched=null;
+    if(q){
+      matched=new Set();
+      const byId=new Map(layers.map(l=>[l.id,l]));
+      for(const l of layers){
+        if(l.name.toLowerCase().includes(q)){
+          matched.add(l.id);
+          let pid=l.folderId;
+          while(pid&&!matched.has(pid)){matched.add(pid);pid=byId.get(pid)?.folderId||0}
+        }
+      }
+    }
     for(let i=layers.length-1;i>=0;i--){
       const l=layers[i];
-      if(parent(l)?.folded)continue;
+      if(q){if(!matched.has(l.id))continue}
+      else if(parent(l)?.folded)continue;
       const el=document.createElement("div");
       el.className="ps-layer-item"+(i===activeIdx?" is-active":"")+(l.visible?"":" is-hidden")+(l.isFolder?" is-folder":"")+(l.folderId?" in-folder":"");
       el.dataset.id=l.id;el.dataset.idx=i;el.draggable=true;
@@ -2940,7 +2995,7 @@
       }
 
       if(l.isFolder){
-        const ic=document.createElement("button");ic.className="ps-btn";ic.textContent=l.folded?"▸":"▾";
+        const ic=document.createElement("button");ic.className="ps-btn";ic.textContent=(q?false:l.folded)?"▸":"▾";
         ic.title=l.folded?"展开组":"折叠组";ic.onclick=e=>{e.stopPropagation();l.folded=!l.folded;if(l.folded&&parent(activeLayer())===l)focusLayers([l]);renderLayerList();drawOverlay()};
         el.append(ic);
       }else{
@@ -3002,6 +3057,10 @@
         }else if(!l.isFolder)openStyleDialog(l);
       };
       layerListEl.append(el);
+    }
+    if(q&&!layerListEl.childElementCount){
+      const em=document.createElement("div");em.className="ps-layer-empty";em.textContent="没有匹配「"+layerSearchQuery.trim()+"」的图层";
+      layerListEl.append(em);
     }
     syncLayerControls();
   }
@@ -3081,7 +3140,8 @@
   /* 画笔/橡皮擦的“单笔不透明度封顶”笔画引擎（Photoshop 语义）：
      同一笔内先按流量累积覆盖率，再整笔按不透明度一次性合成；同一笔来回涂不会超过设定不透明度，流量只负责笔内累积。 */
   function brushCoverageStamp(act,x,y,size,mul){
-    stampBrush(act.covCtx,x,y,size,act.hd,100,act.erase?"#ffffff":act.col,false,act.shape,act.flow,"source-over",mul);
+    for(const [sx,sy] of symmetryPoints(x,y))
+      stampBrush(act.covCtx,sx,sy,size,act.hd,100,act.erase?"#ffffff":act.col,false,act.shape,act.flow,"source-over",mul);
   }
   function brushCoverageLine(act,x0,y0,x1,y1,size,mul){
     const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(0.75,size*clamp((act.spacing??18)/100,0.02,2)),n=Math.max(1,Math.ceil(dist/step));
@@ -3134,9 +3194,12 @@
   function stampPencilCoverage(covCtx,x,y,size,color,erase,shape,tip){
     if(!covCtx)return;
     const n=Math.max(1,Math.round(size)),t=tip||pencilTip(erase?"#ffffff":color,shape,n);
-    const bx=Math.floor(x),by=Math.floor(y),ox=bx-Math.floor((n-1)/2),oy=by-Math.floor((n-1)/2);
     covCtx.save();covCtx.globalAlpha=1;covCtx.globalCompositeOperation="source-over";covCtx.imageSmoothingEnabled=false;
-    covCtx.drawImage(t,ox,oy);covCtx.restore();
+    for(const [sx,sy] of symmetryPoints(x,y)){
+      const bx=Math.floor(sx),by=Math.floor(sy),ox=bx-Math.floor((n-1)/2),oy=by-Math.floor((n-1)/2);
+      covCtx.drawImage(t,ox,oy);
+    }
+    covCtx.restore();
   }
   function pencilLineCoverage(covCtx,x0,y0,x1,y1,size,color,erase,shape,tip,skipStart){
     if(!covCtx)return;
@@ -3968,6 +4031,7 @@
       if(isBrush)html+=`<span class="ps-opt"><label>平滑</label><input type="range" data-opt="brushSmooth" min="0" max="100" value="${toolOpts.brushSmooth}" style="width:54px"><output>${toolOpts.brushSmooth}%</output></span>`;
       html+=`<span class="ps-opt"><label>笔尖</label><select data-opt="${p}Shape"><option value="round"${toolOpts[p+"Shape"]!=="square"?" selected":""}>${eraserPencil?"像素圆":"圆形"}</option><option value="square"${toolOpts[p+"Shape"]==="square"?" selected":""}>${eraserPencil?"像素方":"正方形"}</option></select></span>`;
       if(eraserPencil)html+=`<span class="ps-opt" title="铅笔模式橡皮擦与铅笔工具相同：无抗锯齿、像素对齐、无硬度/流量">硬边像素擦除 · 无抗锯齿 · 无硬度/流量</span>`;
+      html+=`<button type="button" class="ps-btn${symMode!=="off"?" is-on":""}" id="ps-sym-btn" title="镜像对称绘制：关 / 左右 / 上下 / 四向（围绕画布中心轴）">${SYM_LABELS[symMode]}</button>`;
     }else if(tool==="pencil"){
       const modes=[["source-over","正常"],["multiply","正片叠底"],["screen","滤色"],["overlay","叠加"],["darken","变暗"],["lighten","变亮"],["difference","差值"]];
       html+=`<span class="ps-opt"><label>大小</label><input type="range" data-opt="pencilSize" min="1" max="128" value="${toolOpts.pencilSize}"><output>${toolOpts.pencilSize}px</output></span>
@@ -3975,7 +4039,8 @@
         <span class="ps-opt"><label>不透明度</label><input type="range" data-opt="pencilOpacity" min="1" max="100" value="${toolOpts.pencilOpacity}"><output>${toolOpts.pencilOpacity}%</output></span>
         <span class="ps-opt"><label>笔尖</label><select data-opt="pencilShape"><option value="round"${toolOpts.pencilShape!=="square"?" selected":""}>像素圆</option><option value="square"${toolOpts.pencilShape==="square"?" selected":""}>像素方</option></select></span>
         <span class="ps-opt"><label title="起笔在包含前景色的区域时，改用背景色绘制（Photoshop 铅笔工具特有）"><input type="checkbox" data-opt="pencilAutoErase"${toolOpts.pencilAutoErase?" checked":""}> 自动抹除</label></span>
-        <span class="ps-opt" title="铅笔没有硬度、流量、平滑；与画笔不同，始终无抗锯齿">硬边像素笔 · 无抗锯齿 · 无流量/硬度/平滑</span>`;
+        <span class="ps-opt" title="铅笔没有硬度、流量、平滑；与画笔不同，始终无抗锯齿">硬边像素笔 · 无抗锯齿 · 无流量/硬度/平滑</span>
+        <button type="button" class="ps-btn${symMode!=="off"?" is-on":""}" id="ps-sym-btn" title="镜像对称绘制：关 / 左右 / 上下 / 四向（围绕画布中心轴）">${SYM_LABELS[symMode]}</button>`;
     }else if(tool==="heal"){
       html+=`<span class="ps-opt"><label>大小</label><input type="range" data-opt="healSize" min="4" max="160" value="${toolOpts.healSize}"><output>${toolOpts.healSize}px</output></span>
         <span class="ps-opt"><label>融合</label><input type="range" data-opt="healHard" min="0" max="100" value="${toolOpts.healHard}"><output>${toolOpts.healHard}%</output></span>
@@ -4137,6 +4202,11 @@
       if($("ps-brush-chip"))paintBrushChip($("ps-brush-chip"),tool==="eraser"?toolOpts.eraserShape:toolOpts.brushShape,tool==="eraser"?toolOpts.eraserHard:toolOpts.brushHard);
       if($("ps-brush-pop")&&!$("ps-brush-pop").hidden)syncBrushPop();
     }
+    if($("ps-sym-btn"))$("ps-sym-btn").onclick=()=>{
+      symMode=SYM_MODES[(SYM_MODES.indexOf(symMode)+1)%SYM_MODES.length];
+      renderToolOpts();drawOverlay();
+      toast(symMode==="off"?"已关闭对称绘制":SYM_LABELS[symMode].replace("："," ") + "（围绕画布中心轴镜像）");
+    };
     if($("ps-text-ok")){$("ps-text-ok").onmousedown=e=>e.preventDefault();$("ps-text-ok").onclick=commitTextEdit}
     if($("ps-text-cancel")){$("ps-text-cancel").onmousedown=e=>e.preventDefault();$("ps-text-cancel").onclick=cancelTextEdit}
     if($("ps-crop-apply"))$("ps-crop-apply").onclick=applyCrop;
@@ -5700,6 +5770,11 @@
   $("ps-snap-btn").onclick=()=>{snapEnabled=!snapEnabled;$("ps-snap-btn").classList.toggle("is-on",snapEnabled);toast(snapEnabled?"已开启智能吸附与参考线对齐":"已关闭吸附")};
   $("ps-ruler-btn").onclick=()=>{showRulers=!showRulers;$("ps-ruler-btn").classList.toggle("is-on",showRulers);canvasArea.classList.toggle("no-rulers",!showRulers);drawRulers()};
   $("ps-clear-guides-btn").onclick=()=>{guides=[];drawOverlay();toast("已清除所有手动参考线")};
+  $("ps-grid-btn").onclick=()=>{
+    showPixelGrid=!showPixelGrid;$("ps-grid-btn").classList.toggle("is-on",showPixelGrid);
+    drawOverlay();
+    toast(showPixelGrid?(zoom>=4?"已开启像素网格":"已开启像素网格（放大到 400% 以上显示 1px 网格）"):"已关闭像素网格");
+  };
   $("ps-open-btn").onclick=()=>$("ps-file-open").click();
   $("ps-place-btn").onclick=()=>$("ps-file-place").click();
   $("ps-file-open").onchange=e=>{if(e.target.files[0])loadImageFile(e.target.files[0],true);e.target.value=""};
@@ -6615,6 +6690,8 @@
       {label:"标尺",kbd:"Alt+Shift+Ctrl+R",checked:showRulers,run:()=>$("ps-ruler-btn").click()},
       {label:"对齐吸附",checked:snapEnabled,run:()=>$("ps-snap-btn").click()},
       {label:"显示参考线",kbd:"Ctrl+;",checked:showGuides,run:()=>{showGuides=!showGuides;drawOverlay()}},
+      {label:"像素网格",checked:showPixelGrid,run:()=>$("ps-grid-btn").click()},
+      {label:"对称绘制",checked:symMode!=="off",run:()=>{const i=SYM_MODES.indexOf(symMode);symMode=SYM_MODES[(i+1)%SYM_MODES.length];renderToolOpts();drawOverlay();toast(symMode==="off"?"已关闭对称绘制":SYM_LABELS[symMode].replace("："," "))}},
       {label:"清除参考线",disabled:!guides.length,run:()=>$("ps-clear-guides-btn").click()},
       "---",
       {label:"深色专业界面",checked:psTheme==="dark",run:()=>{if(psTheme!=="dark")$("ps-theme-btn").click()}},

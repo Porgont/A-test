@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.3",
+    "date": "2026-12-24",
+    "title": "V4.3：网页版 PS 对称绘制、像素网格与图层搜索，直播工具效率增强",
+    "notes": [
+      "网页版 PS 像素画与图层效率升级：画笔、铅笔与橡皮擦（含画笔/铅笔模式）新增「左右 / 上下 / 四向」镜像对称绘制并显示对称轴；新增像素网格开关（放大到 400% 以上显示 1px 细网格与 8px 强调线，不参与导出）；图层面板新增即时搜索过滤，文件夹内匹配图层会自动展开显示，清空搜索恢复原列表。",
+      "直播工具图层面板与组件管理增强：新增图层筛选、文件夹一键展开/收起、拖拽插入指示线、图层/文件夹右键菜单与双击重命名；检查器新增属性搜索；画布右键可直接呼出对应组件图层菜单；场景管理升级为缩略图列表并支持上下移动与复制，配置管理新增开播前检查、本地快照恢复与舒适/紧凑界面密度。",
+      "直播工具风格与弹幕测试升级：样式页新增 6 套整体风格预设（晴空蓝、星夜蓝、薄荷绿、樱花粉、暗夜霓虹、极简黑白）；草稿模式弹幕连接新增「连发 5 条 / 停止连发」测试队列，便于开播前快速确认弹幕显示效果与性能表现。"
+    ],
+    "en": [
+      "V4.3: Web Photoshop Symmetry Drawing, Pixel Grid & Layer Search, plus Pugua Live Efficiency Upgrades",
+      "Web Photoshop pixel-art and layer workflow upgrades: added Left-Right / Top-Bottom / Four-way mirror symmetry drawing with on-canvas axes for Brush, Pencil and both Eraser modes; added a pixel grid toggle that shows 1px fine grid and 8px emphasis lines at 400% zoom and above without affecting exports; added live layer search that auto-reveals matching layers inside folders and restores the list when cleared.",
+      "Pugua Live layer panel and inspector upgrades: added layer filtering, one-click Expand/Collapse All folders, drag insertion indicators, right-click context menus for layers/folders with double-click rename; added property search in the inspector; right-clicking on the canvas opens the matching component's layer menu; scene manager now shows thumbnail rows with reorder and duplicate; Configuration Manager adds a Pre-flight Check, local snapshots and Comfortable/Compact density.",
+      "Pugua Live style and danmaku testing upgrades: added 6 one-click overall style presets (Sky Blue, Starry Night, Mint Green, Cherry Blossom, Neon Night, Minimal Mono); draft-mode danmaku connection now includes a Send 5 / Stop burst test queue for quick pre-stream verification."
+    ]
+  },
+  {
     "version": "4.2",
     "date": "2026-12-24",
     "title": "V4.2：网页版 PS 手机全屏适配、铅笔/橡皮擦升级与直播工具图层文件夹精修",

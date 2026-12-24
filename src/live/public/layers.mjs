@@ -6,6 +6,8 @@ import {isClip,extraTypes,boardArts} from './widgets.mjs';
 import {typeInspector} from './typography.mjs';
 import {hasEffects} from './stylemodel.mjs';
 const grip=icon('grip',18);
+export const inspectorUi={query:''};
+let layerFilter='';
 export function layerName(c,id){
   const layer=c.layers[id],label=widgetInfo(c,id).label;
   return c.layerState?.[id]?.name||(layer?label+' '+id.split('-')[1]:label);
@@ -85,6 +87,65 @@ export function filterLibrary(value){
   }
   lib.querySelector('.no-matches').hidden=!!matches;
 }
+export function filterLayers(value=layerFilter){
+  layerFilter=String(value||'').slice(0,36);
+  const list=document.querySelector('.layer-list');if(!list)return;
+  const term=layerFilter.trim().toLowerCase();
+  let matches=0;
+  for(const block of list.children){
+    if(block.matches('.folder-block')){
+      const title=(block.querySelector('.folder-title')?.textContent||'').toLowerCase();
+      const folderMatch=!!term&&title.includes(term);
+      let shown=0;
+      for(const row of block.querySelectorAll('.part-card')){
+        const text=(row.textContent+' '+(row.dataset.card||'')).toLowerCase();
+        const ok=!term||folderMatch||text.includes(term);
+        row.hidden=!ok;if(ok)shown++;
+      }
+      block.hidden=!!term&&!shown&&!folderMatch;
+      if(!block.hidden)matches+=shown||1;
+    }else if(block.matches('.part-card')){
+      const text=(block.textContent+' '+(block.dataset.card||'')).toLowerCase();
+      const ok=!term||text.includes(term);
+      block.hidden=!ok;if(ok)matches++;
+    }
+  }
+  const none=document.querySelector('.no-layer-matches');
+  if(none)none.hidden=!term||matches>0;
+}
+export function filterInspector(value=inspectorUi.query){
+  inspectorUi.query=String(value||'').slice(0,36);
+  const fields=document.getElementById('partFields');if(!fields)return;
+  const term=inspectorUi.query.trim().toLowerCase();
+  const groups=[...fields.querySelectorAll('details.inspector-group')];
+  let matches=0;
+  for(const d of groups){
+    const hay=(d.textContent+' '+[...d.querySelectorAll('input,select,textarea')].map(el=>el.getAttribute('aria-label')||'').join(' ')).toLowerCase();
+    const ok=!term||hay.includes(term);
+    d.hidden=!ok;
+    if(term&&ok){d.open=true;d.dataset.searchOpen='1'}
+    else if(!term&&d.dataset.searchOpen){delete d.dataset.searchOpen;d.open=openFolds.get(d.dataset.fold||d.querySelector('summary b')?.textContent)??d.open}
+    if(ok)matches++;
+  }
+  const none=fields.querySelector('.inspector-no-match');
+  if(none)none.hidden=!term||matches>0;
+  if(term&&!groups.length){
+    for(const sec of fields.querySelectorAll('.part-sec[data-toc-sec="detail"]')){
+      const hay=(sec.textContent+' '+[...sec.querySelectorAll('input,select,textarea')].map(el=>el.getAttribute('aria-label')||'').join(' ')).toLowerCase();
+      sec.hidden=!hay.includes(term);if(!sec.hidden)matches++;
+    }
+    if(none)none.hidden=matches>0;
+  }
+  if(!term){for(const sec of fields.querySelectorAll('.part-sec[data-toc-sec="detail"]'))sec.hidden=false}
+}
+export function setFoldersOpen(open){
+  if(open)collapsedFolders.clear();
+  for(const g of document.querySelectorAll('.folder-block[data-folder-block]')){
+    const id=g.dataset.folderBlock;
+    if(open)collapsedFolders.delete(id);else collapsedFolders.add(id);
+  }
+  try{globalThis.localStorage?.setItem('pugua.foldedFolders',JSON.stringify([...collapsedFolders]))}catch{}
+}
 export function starComponent(c,id){
   if(stars.has(id))stars.delete(id);else stars.add(id);
   try{localStorage.setItem('pugua.favoriteLayers',JSON.stringify([...stars]))}catch{}
@@ -122,6 +183,8 @@ function groupPanel(c){
       <button class="btn linklike" type="button" data-act="multiLayer" aria-pressed="false" title="多选图层以对齐、编组或自由变换">${icon('group',15)}多选</button>
       <button class="btn linklike" type="button" data-act="groupShelf" title="组合预设">${icon('layers',15)}预设 · ${c.groupPresets.length}</button>
       <button class="btn linklike" type="button" data-act="smartArrange" title="移动未锁定的浮动组件，尽量避免重叠">${icon('scan',15)}智能排列</button>
+      ${c.groups.length?`<button class="btn linklike" type="button" data-act="expandFolders" title="展开全部图层文件夹">${icon('v',15)}展开文件夹</button>
+      <button class="btn linklike" type="button" data-act="collapseFolders" title="收起全部图层文件夹">${icon('right',15)}收起文件夹</button>`:''}
     </div>
     <div class="batch-fields" hidden>
       <button type="button" class="btn secondary full" data-act="pasteStyle">${icon('paste',16)}粘贴样式</button>
@@ -192,7 +255,9 @@ export function layerRows(c,dockTab='layers'){
     </div>
     <div class="dock-pane" data-dock-pane="layers"${onLayers?'':' hidden'}>
       ${groupPanel(c)}
+      <label class="library-search layer-search">${icon('search',16)}<input type="search" id="layerFilter" maxlength="36" value="${esc(layerFilter)}" placeholder="筛选当前图层，如 标题、弹幕" aria-label="筛选当前图层"></label>
       <div class="layer-list" role="list" aria-label="从上到下的图层">${list||'<p class="note">请切换到「组件库」添加一个组件。</p>'}</div>
+      <p class="note no-layer-matches" hidden>没有匹配的图层，请换个关键词。</p>
       <div class="parts-heading layer-prefs"><label class="layer-check" title="移动时按住 Shift 暂停吸附"><input type="checkbox" id="snapLayers" checked>吸附辅助线</label>
         <button type="button" class="btn linklike" data-act="resetWidgets" title="仅复位未锁定的图层">${icon('undo',15)}恢复自动布局</button></div>
     </div>
@@ -529,7 +594,9 @@ export function layerInspector(c,id,now,type='message',rank=3){
     <button type="button" class="btn linklike" data-act="renameLayer" data-item="${id}" aria-label="重命名图层" title="重命名图层">${icon('pen',15)}重命名</button>
     <button type="button" class="btn linklike" data-act="lookManager" data-item="${id}">${icon('palette',15)}外观预设</button>
     <button type="button" class="btn linklike" data-act="doneWidget">${icon('check',15)}完成</button></div>
+    <label class="library-search inspector-search">${icon('search',15)}<input type="search" id="inspectorSearch" maxlength="36" value="${esc(inspectorUi.query)}" placeholder="搜索属性，如 描边、圆角、字体" aria-label="搜索属性"></label>
     ${tocBar}${foldTools}
+    <p class="note inspector-no-match" hidden>没有匹配的属性，请换个关键词。</p>
     ${hidden||locked?`<p class="note">${hidden?'已隐藏，点击眼睛图标重新显示。':''}${locked?'解锁后可移动、缩放或调整图层顺序。':''}</p>`:alignment(c,id)}
     <div class="part-sec" data-toc-sec="fx">
       ${editorEntry(c,id,!hidden&&!locked)}
@@ -547,7 +614,11 @@ export function layerInspector(c,id,now,type='message',rank=3){
 // Delay the drag so an ordinary tap still opens the inspector, and short swipes scroll.
 // The real list remains in place until release. Only the floating row and neighbours animate.
 export function installLayerSorting(reorder,onDropFolder=null){
-  let hold=null,drag=null,suppress=0,animation=0,hoverFolder=null;
+  let hold=null,drag=null,suppress=0,animation=0,hoverFolder=null,dropLine=null,menu=null;
+  const closeMenu=()=>{menu?.remove();menu=null};
+  function menuItem(act,id,label,danger=false,extra=''){
+    return `<button type="button" role="menuitem" data-act="${act}" data-item="${id}" ${extra} class="${danger?'danger':''}">${label}</button>`;
+  }
   const folderBlocks=()=>Array.from(document.querySelectorAll('.layer-list .folder-block[data-folder-block]'));
   const scrollerOf=()=>document.getElementById('layersDock')||document.getElementById('controls');
   function rowUnit(el,listTop){
@@ -601,6 +672,7 @@ export function installLayerSorting(reorder,onDropFolder=null){
       hoverFolder?.querySelector('.folder-card')?.classList.add('drop-target');
     }
     if(hoverFolder){
+      if(dropLine)dropLine.hidden=true;
       for(const u of d.units)for(const node of u.nodes)node.style.transform='';
       return;
     }
@@ -610,12 +682,23 @@ export function installLayerSorting(reorder,onDropFolder=null){
     d.insertAt=insertAt;
     const next=d.restUnits.slice();
     next.splice(insertAt,0,...d.movingUnits);
-    let cursor=d.firstTop;
-    for(const u of next){
+    let cursor=d.firstTop,lineLocal=null;
+    for(let i=0;i<next.length;i++){
+      const u=next[i];
+      if(i===insertAt)lineLocal=cursor-d.gap/2;
       const shift=cursor-u.top;
       for(const node of u.nodes)node.style.transform=Math.abs(shift)>0.5?'translateY('+Math.round(shift)+'px)':'';
       cursor+=u.height+d.gap;
     }
+    if(lineLocal==null)lineLocal=d.firstTop+d.rowH;
+    if(!dropLine){
+      dropLine=document.createElement('div');dropLine.className='layer-drop-line';dropLine.setAttribute('aria-hidden','true');
+      document.body.append(dropLine);
+    }
+    const lr=d.list.getBoundingClientRect();
+    dropLine.hidden=false;
+    dropLine.style.left=(lr.left+8)+'px';dropLine.style.width=Math.max(40,lr.width-16)+'px';
+    dropLine.style.top=Math.max(lr.top+1,lr.top+lineLocal)+'px';
   }
   function autoScroll(){
     if(!drag)return;
@@ -692,6 +775,7 @@ export function installLayerSorting(reorder,onDropFolder=null){
     hoverFolder?.querySelector('.folder-card')?.classList.remove('drop-target');
     hoverFolder=null;
     d.ghost.remove();
+    if(dropLine){dropLine.remove();dropLine=null}
     d.row.classList.remove('sort-origin');
     for(const u of d.units)for(const node of u.nodes){node.classList.remove('sort-origin');node.style.transform=''}
     d.list.classList.remove('order-active');
@@ -743,7 +827,53 @@ export function installLayerSorting(reorder,onDropFolder=null){
     if(drag?.pointer===e.pointerId){drag.y=e.clientY;paint();if(e.cancelable)e.preventDefault()}
   });
   document.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
-  document.addEventListener('contextmenu',e=>{if(e.target.closest('.layer-list [data-card],.layer-list [data-folder]'))e.preventDefault()});
+  document.addEventListener('contextmenu',e=>{
+    const card=e.target.closest('.layer-list [data-card]'),folder=e.target.closest('.layer-list [data-folder]');
+    if(!card&&!folder)return;
+    e.preventDefault();closeMenu();
+    const items=[];
+    if(card){
+      const id=card.dataset.card,hidden=card.dataset.hidden==='true',locked=card.dataset.locked==='true';
+      items.push(menuItem('pickWidget',id,'打开设置'));
+      items.push(menuItem('renameLayer',id,'重命名…'));
+      items.push(menuItem('copyWidget',id,'复制图层'));
+      items.push(menuItem('hideWidget',id,hidden?'显示图层':'隐藏图层'));
+      items.push(menuItem('lockWidget',id,locked?'解锁图层':'锁定图层'));
+      if(card.dataset.parentFolder)items.push(menuItem('removeFromFolder',id,'移出文件夹'));
+      items.push('<span class="menu-sep"></span>');
+      items.push(menuItem('toggleWidget',id,'删除图层',true,locked?'disabled':''));
+    }else{
+      const id=folder.dataset.folder,folded=folder.classList.contains('is-folded'),members=(folder.dataset.members||'').split(',').filter(Boolean);
+      items.push(menuItem('selectGroup',id,'选中文件夹内图层','',members.length?'':'disabled'));
+      items.push(menuItem('toggleFolder',id,folded?'展开文件夹':'收起文件夹'));
+      items.push(menuItem('renameGroup',id,'重命名文件夹…'));
+      items.push('<span class="menu-sep"></span>');
+      items.push(menuItem('ungroup',id,members.length?'解散文件夹':'删除空文件夹',true));
+    }
+    menu=document.createElement('div');menu.className='layer-menu';menu.setAttribute('role','menu');
+    menu.innerHTML=items.join('');document.body.append(menu);
+    const r=menu.getBoundingClientRect();
+    menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-r.width-8))+'px';
+    menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-r.height-8))+'px';
+  });
+  document.addEventListener('pointerdown',e=>{if(menu&&!e.target.closest('.layer-menu'))closeMenu()},true);
+  document.addEventListener('click',e=>{if(menu&&e.target.closest('.layer-menu'))setTimeout(closeMenu,0)},true);
+  document.addEventListener('scroll',closeMenu,true);
+  document.addEventListener('dblclick',e=>{
+    const folderTitle=e.target.closest('.layer-list .folder-title');
+    if(folderTitle){
+      const id=folderTitle.closest('[data-folder]')?.dataset.folder;
+      const trigger=document.createElement('button');trigger.type='button';trigger.hidden=true;
+      trigger.dataset.act='renameGroup';trigger.dataset.item=id;document.body.append(trigger);trigger.click();trigger.remove();
+      return;
+    }
+    const caption=e.target.closest('.layer-list .part-caption');
+    if(caption){
+      const card=caption.closest('[data-card]');if(!card||card.dataset.locked==='true')return;
+      const trigger=document.createElement('button');trigger.type='button';trigger.hidden=true;
+      trigger.dataset.act='renameLayer';trigger.dataset.item=card.dataset.card;document.body.append(trigger);trigger.click();trigger.remove();
+    }
+  });
   for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
     if(drag?.pointer===e.pointerId&&e.type==='pointerup')drag.y=e.clientY;
     if(hold?.pointer===e.pointerId||drag?.pointer===e.pointerId)end(type==='pointerup');
@@ -754,6 +884,7 @@ export function installLayerSorting(reorder,onDropFolder=null){
     }
   },true);
   document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&menu){closeMenu();e.stopImmediatePropagation();e.preventDefault();return}
     if(e.key==='Escape'&&drag){end(false);e.stopImmediatePropagation();e.preventDefault();return}
     const card=e.target.closest('.layer-list [data-card]');
     if(!card||!e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.closest('input,textarea,select,[contenteditable]')||!['ArrowUp','ArrowDown'].includes(e.key))return;

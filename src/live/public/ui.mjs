@@ -50,7 +50,14 @@ function backgroundSection(c){
 }
 function skinSection(c){
   const overridden=sceneOverrides(c);
-  return `<div class="field">${label('边框主题')}<div class="skins">${Object.entries(skins).map(([id,s])=>
+  const presets=[
+    ['ice','晴空蓝','ice',''],['night','星夜蓝','night',''],['mint','薄荷绿','mint',''],
+    ['rose','樱花粉','rose',''],['neon','暗夜霓虹','night','#7df9ff'],['mono','极简黑白','ice','#2d3440']
+  ];
+  const activePreset=presets.find(([, ,skin,accent])=>c.skin===skin&&(c.accent||'')===accent)?.[0]||'';
+  return `<div class="field">${label('整体风格预设','<small class="dim">一键换色</small>')}<div class="skin-presets">${presets.map(([id,name,skin,accent])=>
+    `<button type="button" data-act="stylePreset" data-skin="${skin}" data-accent="${accent}" aria-pressed="${activePreset===id}" style="--sw:${accent||skins[skin].accent};--sh:${skins[skin].bg}"><i></i><span>${name}</span>${activePreset===id?icon('check',13):''}</button>`).join('')}</div></div>
+    <div class="field">${label('边框主题')}<div class="skins">${Object.entries(skins).map(([id,s])=>
     `<button ${value('skin',id)} aria-label="${s.name}" title="${s.name}" aria-pressed="${id===c.skin}">
       <i style="--sw:${s.accent};--sh:${s.bg}">${id===c.skin?icon('check'):''}</i><span>${s.name}</span></button>`).join('')}</div></div>
     ${backgroundSection(c)}
@@ -123,7 +130,9 @@ export function connectPane(c,area,mode,bili,conn,voice=''){
   let body='';
   if(area==='speech')body=voice;
   else if(conn.draft){
-    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div><p class="note">仅在预览里显示。请到「场景编辑 → 组件」选择图层，调整头像、头衔和显示方式。</p>`,btn('clearChat','trash','清屏','linklike'))}
+    body=`${group('弹幕测试',`<div class="inline-form">${input('testText','','输入一条测试弹幕','text','maxlength="160" aria-label="测试弹幕"')}${btn('sendTest','','发送','primary')}</div>
+        <div class="inline-form queue-actions">${btn('burstTest','play','连发 5 条','secondary')}${btn('stopBurst','stop','停止连发','linklike')}<small class="dim">按 1.2 秒间隔模拟队列</small></div>
+        <p class="note">仅在预览里显示。请到「场景编辑 → 组件」选择图层，调整头像、头衔和显示方式。</p>`,btn('clearChat','trash','清屏','linklike'))}
       ${line}
       <div class="live-callout"><strong>连接 B 站直播间</strong><p>本地版支持房间号、网页转发和直播开放平台，可把新消息同步到 OBS/B站直播姬。</p>
       <details class="source-options"><summary>本地版怎么选弹幕来源？</summary>${Object.keys(sourceNotes).map(id=>sourceHelp(id,true)).join('')}</details>

@@ -148,6 +148,13 @@ export function applyTemplate(c,id){
   const template=sceneTemplate(id);
   return {...withEditor(c,template),streamer:c.streamer,title:c.title};
 }
+export function moveCustomScene(c,id,dir){
+  const custom=customScenes(c),from=custom.findIndex(e=>e.id===id),to=from+dir;
+  if(from<0||to<0||to>=custom.length)return {};
+  const order=custom.map(e=>e.id);[order[from],order[to]]=[order[to],order[from]];
+  const byId=Object.fromEntries(c.sceneBook.map(e=>[e.id,e]));let i=0;
+  return {sceneBook:c.sceneBook.map(e=>e.id.startsWith('scene-')?byId[order[i++]]:e)};
+}
 export function copySceneDesign(c,id){
   const source=sceneById(c,id);
   return {...structuredClone(takeLayout(source)),galleryItems:source.galleryItems};

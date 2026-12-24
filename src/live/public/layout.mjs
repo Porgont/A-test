@@ -338,6 +338,7 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     }
     const card=selected&&document.querySelector(`[data-card="${selected}"]`);
     if(card&&fromCanvas)card.scrollIntoView({block:'nearest',behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+    document.dispatchEvent(new Event('pugua:fields'));
   }
   function bounds(includeHidden=false){
     const c=get(),s=surface();
@@ -552,6 +553,15 @@ export function createLayoutEditor(stage,get,commit,openParts,showGameMeasures,r
     host.classList.add('dragging-part');
     if(!host.hasPointerCapture(e.pointerId))host.setPointerCapture(e.pointerId);
   }
+  host.addEventListener('contextmenu',e=>{
+    const el=e.target.closest('[data-widget]');if(!el)return;
+    const id=el.dataset.widget;
+    if(isLocked(get(),id)||isHidden(get(),id))return;
+    e.preventDefault();
+    if(selected!==id)select(id,false,false,true);
+    const row=document.querySelector('.layer-list [data-card="'+id.replace(/"/g,'\\"')+'"]');
+    if(row)row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY}));
+  });
   host.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0||e.target.closest('.float-tools'))return;
     const handle=e.target.closest('[data-handle]'),el=e.target.closest('[data-widget]');

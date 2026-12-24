@@ -6,7 +6,7 @@ import {combineGroup,createFolder,removeFromFolder,clockLookFor,changeTimer,save
 import {icon} from './icons.mjs';
 import {Stage,listen,slotArt,mediaURL} from './stage.mjs';
 import {imageLabels} from './core.mjs';
-import {layerName,filterLibrary,starComponent,markLayerSeen,toggleFolder} from './layers.mjs';
+import {layerName,filterLibrary,starComponent,markLayerSeen,toggleFolder,filterLayers,filterInspector,setFoldersOpen,inspectorUi} from './layers.mjs';
 import {editBulkAppearance,copyStyle,pasteStyle} from './appearance.mjs';
 import {EditHistory,showHistory} from './timeline.mjs';
 import {openKeys} from './shortcuts.mjs';
@@ -19,7 +19,8 @@ import {createLayoutEditor} from './layout.mjs';
 import {btn,tool,tip} from './controls.mjs';
 import {shell,sceneButtons,designPane,layersDockPane,connectPane,musicPane,mediaPane} from './ui.mjs';
 import {openStudio,sceneForKey,customScenes,addScene,renameScene,removeScene,sceneById,suggestName,switchScene,applyTemplate,copySceneDesign} from './scenes.mjs';
-import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone} from './files.mjs';
+import {backup,restore,importScene,upload,uploadClip,decodeFile,standalone,mediaRefs} from './files.mjs';
+import {moveCustomScene} from './scenes.mjs';
 
 const appZipBase='PuguaLive'+(globalThis.document?.documentElement?.dataset.release?'-'+globalThis.document.documentElement.dataset.release:'');
 
@@ -206,6 +207,7 @@ function setConfig(patch,{render=true,merge='',history=true,label=''}={}){
   if(history)edits.push(c,next,keys,{label,merge});
   c=next;Object.assign(pending,pick(c,keys));
   paint(render);status();clearTimeout(syncTimer);syncTimer=setTimeout(sync,merge?140:15);
+  scheduleSnapshot();
 }
 function restoreStep(index){
   const next=edits.jump(index,c);if(!next)return;
@@ -495,7 +497,9 @@ function drawControls(reset=false){
   chooseTarget(el,kind);
   if(tab==='music')showTrack();
   if(tab==='danmu')showConnection();
+  filterLayers();
   designer?.refresh();
+  filterInspector();
   if(gallery&&gallery.owner===designer?.selected){
     const current=el.querySelector('.gallery-editor .media-list');
     if(current)current.scrollTop=gallery.top;
@@ -704,7 +708,11 @@ async function boot(){
     $('#boot').hidden=true;$('#studio').hidden=false;
     const language=globalThis.CALanguage;
     if(language&&!language.preferred)language.set(c.language,false);
-    html('#studio',shell(conn));drawDevice(conn);language?.buttons();
+    html('#studio',shell(conn));drawDevice(conn);language?.buttons();applyDensity();
+    lastSnap=JSON.stringify(c);
+    const partFields=$('#partFields');
+    if(partFields&&globalThis.MutationObserver)new MutationObserver(()=>{if(inspectorUi.query)filterInspector()}).observe(partFields,{childList:true,subtree:true});
+    document.addEventListener('pugua:fields',()=>filterInspector());
     $('.toolbox-back')?.addEventListener('click',returnHome);
     html('[data-act="theme"]',icon(isDark()?'sun':'moon',19));
     stage=new Stage($('#stage'));
@@ -863,16 +871,37 @@ function chooseSceneLayout(){
    ).join('')}</div>`);
 }
 function manageScenes(){
-  const rows=customScenes(c).map(({id,name})=>{
-    const attr=`data-item="${id}"`;
-    return `<div class="saved-scene">${btn('chooseScene','layers',name,'linklike',name,attr+' translate="no" aria-pressed="'+(id===c.currentScene)+'"')}
-      ${tool('renameScene','pen','重命名',attr)}${tool('exportScene','download','导出场景',attr)}${tool('removeScene','trash','删除场景',attr)}</div>`;
+  const custom=customScenes(c);
+  const thumb=entry=>{
+    const cfg=entry.config||sceneById(c,entry.id),g=geometry(cfg),ids=layerStack(cfg).filter(id=>!isHidden(cfg,id)).slice(0,14);
+    const blocks=ids.map(id=>{
+      const r=widgetRect(cfg,id,g);if(!r)return '';
+      const x=Math.max(0,Math.min(100,r.x/g.w*100)),y=Math.max(0,Math.min(100,r.y/g.h*100));
+      const w=Math.max(2,Math.min(100-x,r.w/g.w*100)),h=Math.max(2,Math.min(100-y,r.h/g.h*100));
+      return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%;height:${h.toFixed(1)}%"></i>`;
+    }).join('');
+    return `<span class="scene-mini"><em style="aspect-ratio:${g.w}/${g.h}">${blocks}</em></span>`;
+  };
+  const rows=custom.map((entry,index)=>{
+    const {id,name}=entry,cfg=entry.config||sceneById(c,id),g=geometry(cfg),attr=`data-item="${id}"`;
+    return `<div class="saved-scene scene-row${id===c.currentScene?' is-current':''}">
+      <button type="button" class="scene-thumb-btn" data-act="chooseScene" ${attr} title="切换到 ${esc(name)}" aria-pressed="${id===c.currentScene}">${thumb(entry)}</button>
+      <div class="scene-row-main"><button type="button" class="scene-row-name" data-act="chooseScene" ${attr} translate="no">${esc(name)}${id===c.currentScene?' <small>当前</small>':''}</button>
+        <small>${g.w} × ${g.h} · ${layerStack(cfg).length} 个图层</small></div>
+      <div class="scene-row-actions">
+        ${tool('moveSceneUp','v','向上移动','data-step="-1" '+attr+(index===0?' disabled':''))}
+        ${tool('moveSceneDown','v','向下移动','data-step="1" '+attr+(index===custom.length-1?' disabled':''))}
+        ${tool('duplicateScene','copy','复制场景',attr)}
+        ${tool('renameScene','pen','重命名',attr)}
+        ${tool('exportScene','download','导出场景',attr)}
+        ${tool('removeScene','trash','删除场景',attr)}
+      </div></div>`;
   });
   const legacy=Object.keys(c.sceneLayouts).filter(k=>k!=='game'&&k!==c.scene);
   dialog('自定义场景',`<div class="part-header"><b><span>已保存</span> ${rows.length} / ${maxCustomScenes}</b>
       ${btn('export','download','备份全部场景','linklike')}</div>
     <div class="dialog-actions">${btn('saveScene','plus','新建场景','primary')}${btn('importScene','upload','导入场景','secondary')}</div>
-    <p class="note">切换前会自动保存。按 1 切换游戏，2 切换唱歌，0 切换聊天。按 3 至 9 切换前七个自定义场景。</p>
+    <p class="note">切换前会自动保存。按 1 切换游戏，2 切换唱歌，0 切换聊天。按 3 至 9 切换前七个自定义场景。可用箭头调整场景顺序。</p>
     <div class="scene-picks">${rows.join('')||'<p class="note">还没有自定义场景。将当前画面另存一份，或导入已有的场景文件。</p>'}</div>
     <p class="note">可从场景 JSON、全量备份或独立 HTML 导入一份画面。导入会新建场景，不会覆盖已有场景。</p>
     <p class="note">要恢复全部场景，请在「配置管理」中导入完整备份。</p>
@@ -1060,8 +1089,105 @@ function cssDialog(id=''){
     </div></div>`,'wide');
   $('#customCSSText')?.focus({preventScroll:true});
 }
+const stylePresets=[
+  {id:'ice',name:'晴空蓝',skin:'ice',accent:''},
+  {id:'night',name:'星夜蓝',skin:'night',accent:''},
+  {id:'mint',name:'薄荷绿',skin:'mint',accent:''},
+  {id:'rose',name:'樱花粉',skin:'rose',accent:''},
+  {id:'neon',name:'暗夜霓虹',skin:'night',accent:'#7df9ff'},
+  {id:'mono',name:'极简黑白',skin:'ice',accent:'#2d3440'}
+];
+function preflightDialog(){
+  const hidden=layerStack(c).filter(id=>isHidden(c,id)),locked=layerStack(c).filter(id=>isLocked(c,id));
+  const media=mediaRefs(c),missingMedia=draft?Math.max(0,conn?.missing||0):(globalThis.__puguaResources&&media.some(id=>!globalThis.__puguaResources['/media/'+id])?media.filter(id=>!globalThis.__puguaResources['/media/'+id]).length:0);
+  const checks=[];
+  checks.push({
+    state:draft?(conn?.canSave===false?'warn':'ok'):connected?'ok':'warn',
+    title:draft?'草稿保存状态':'配置同步状态',
+    detail:draft?(conn?.canSave===false?'有素材或配置未能完整保存到此浏览器，开播前请导出备份或下载本地版。':'当前草稿已保存在此浏览器。'):connected?'控制台与输出页已同步。':'与直播电脑的连接已断开，正在重试。',
+    act:draft?'export':'more',label:draft?'导出备份':'打开配置管理'
+  });
+  checks.push({
+    state:bili.state==='online'||bili.state==='waiting'?'ok':bili.mode==='idle'?'info':'warn',
+    title:'弹幕与互动连接',
+    detail:bili.mode==='idle'?'尚未连接直播间，观众弹幕和礼物不会进入画面。':bili.state==='online'?'已连接直播间'+(bili.room?' · 房间 '+bili.room:'')+(bili.note?' · '+bili.note:''):(bili.note||'连接中或连接异常，请检查房间号和弹幕来源。'),
+    tab:'danmu',label:'查看弹幕连接'
+  });
+  checks.push({
+    state:missingMedia?'warn':'ok',title:'图片 / 视频素材',
+    detail:missingMedia?`有 ${missingMedia} 个媒体引用在当前环境缺失，对应图层可能无法显示。`:(media.length?`共 ${media.length} 个媒体引用，未发现缺失。`:'当前配置未引用自定义图片或视频。'),
+    tab:media.length?'media':undefined,label:media.length?'打开素材管理':undefined
+  });
+  checks.push({
+    state:hidden.length?'warn':'ok',title:'隐藏图层',
+    detail:hidden.length?`有 ${hidden.length} 个图层处于隐藏状态：${hidden.slice(0,4).map(id=>layerName(c,id)).join('、')}${hidden.length>4?' 等':''}。如果是有意保留可忽略。`:'所有当前场景图层都处于显示状态。',
+    item:hidden[0],label:hidden.length?'定位隐藏图层':undefined
+  });
+  checks.push({
+    state:'info',title:'当前场景信息',
+    detail:`${sceneName(c)} · ${geometry(c).w} × ${geometry(c).h} · ${layerStack(c).length} 个图层${locked.length?'，其中 '+locked.length+' 个已锁定':''}${customScenes(c).length?'；共保存 '+customScenes(c).length+' 个自定义场景':''}。`
+  });
+  const fontOk=!globalThis.document?.fonts||document.fonts.status==='loaded';
+  checks.push({state:fontOk?'ok':'info',title:'字体加载',detail:fontOk?'网页字体已就绪。':'字体仍在加载，建议等加载完成后再开播。'});
+  const rows=checks.map(x=>`<div class="preflight-row is-${x.state}">
+    <span class="preflight-dot" aria-hidden="true"></span>
+    <div><b>${esc(x.title)}</b><p>${esc(x.detail)}</p></div>
+    ${x.act?btn(x.act,'right',x.label||'处理','linklike','',`data-tab="${x.tab||''}"`):x.tab?btn('preflightJump','right',x.label,'linklike','',`data-tab="${x.tab}"`):x.item?btn('preflightJump','right',x.label,'linklike','',`data-item="${x.item}" data-tab="design"`):''}
+  </div>`).join('');
+  const bad=checks.filter(x=>x.state==='warn').length;
+  dialog('开播前检查',`<div class="part-header"><b>${bad?bad+' 项需要留意':'检查通过'}</b><span class="mono">${checks.length} 项</span></div>
+    <div class="preflight-list">${rows}</div>
+    <p class="note">检查在本机完成，不会上传配置或素材。</p>
+    <div class="dialog-actions end">${btn('close','','关闭','secondary')}${btn('openSnapshots','logbook','本地快照','secondary')}</div>`);
+}
+const snapKey='pugua.live.snapshots';let snapshotTimer=0,lastSnap='';
+function readSnapshots(){try{const v=JSON.parse(localStorage.getItem(snapKey)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
+function saveSnapshot(force=false,label='自动快照'){
+  const encoded=JSON.stringify(c);if(!force&&encoded===lastSnap)return;
+  const list=readSnapshots(),now=Date.now();
+  if(!force&&list[0]&&now-list[0].ts<20000)return;
+  list.unshift({ts:now,label,data:encoded});
+  try{localStorage.setItem(snapKey,JSON.stringify(list.slice(0,8)));lastSnap=encoded}catch{}
+}
+function scheduleSnapshot(){
+  clearTimeout(snapshotTimer);
+  snapshotTimer=setTimeout(()=>saveSnapshot(false),1400);
+}
+function snapshotsDialog(){
+  const list=readSnapshots(),time=ts=>{const d=new Date(ts);return d.toLocaleString([], {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})};
+  const rows=list.map((s,i)=>`<div class="saved-scene"><div><b>${esc(s.label||'快照')}</b><small>${time(s.ts)} · ${(s.data.length/1024).toFixed(1)} KB</small></div>
+    ${btn('restoreSnapshot','undo','恢复','secondary','恢复此快照','data-i="'+i+'"')}</div>`).join('');
+  dialog('本地快照',`<p class="note">每次改动后会在这台设备上自动保留最近 8 个版本，可随时恢复；恢复后仍可用 Ctrl + Z 撤销。</p>
+    <div class="dialog-actions">${btn('saveSnapshotNow','plus','立即保存快照','primary')}</div>
+    <div class="scene-picks">${rows||'<p class="note">还没有本地快照，先修改一次配置或点上方按钮立即保存。</p>'}</div>`);
+}
+let burstTimer=0,burstCount=0;
+function stopBurst(){
+  clearTimeout(burstTimer);burstTimer=0;
+  if(burstCount){toast('已停止测试队列');burstCount=0}
+}
+async function runBurst(){
+  stopBurst();
+  const samples=[['薄荷汽水','晚上好！这个画面好清爽'],['小葵','新歌单好听，求歌名'],['路过的猫','主播今天状态不错呀'],['泡芙','哈哈哈哈这个弹幕卡片好可爱'],['星星糖','关注了，下次还来']];
+  burstCount=0;
+  const sendNext=async()=>{
+    if(burstCount>=samples.length){burstCount=0;toast('测试弹幕队列已发送完 5 条');return}
+    const [user,text]=samples[burstCount++];
+    try{await api('chat/send',{text,user})}catch{}
+    burstTimer=setTimeout(sendNext,1200);
+  };
+  sendNext();
+  toast('正在按 1.2 秒间隔发送 5 条测试弹幕');
+}
+function applyDensity(){
+  let value='comfortable';try{value=localStorage.getItem('pugua.live.density')||'comfortable'}catch{}
+  document.documentElement.dataset.density=value;
+}
 function configDialog(){
   dialog('配置管理',`<div class="dialog-menu">
+    ${btn('preflight','check','开播前检查','secondary full')}
+    ${btn('openSnapshots','logbook','本地快照与恢复','secondary full')}
+    ${btn('toggleDensity','monitor',document.documentElement.dataset.density==='compact'?'界面密度：紧凑（点击切换舒适）':'界面密度：舒适（点击切换紧凑）','secondary full')}
     ${btn('outputs','layers',draft?'预览分离输出':'分离输出','secondary full')}
     ${btn('shortcuts','keymap','快捷键与手势','secondary full')}
     ${btn('export','download','导出配置与自定义素材','secondary full')}
@@ -1321,6 +1447,55 @@ async function buttonAction(b){
         setConfig(patch,{label:'批量修改外观'});toast('已批量修改外观，可撤销');
       }});
     }
+    case 'stylePreset':{
+      setConfig({skin:b.dataset.skin||'ice',accent:b.dataset.accent||''});
+      toast('已切换整体风格：'+(b.textContent||'').trim(),false);return;
+    }
+    case 'expandFolders':case 'collapseFolders':{
+      setFoldersOpen(act==='expandFolders');
+      lastDockMarkup='';drawControls();return;
+    }
+    case 'moveSceneUp':case 'moveSceneDown':{
+      const patch=moveCustomScene(c,b.dataset.item,act==='moveSceneUp'?-1:1);
+      if(patch.sceneBook){setConfig(patch,{label:'调整场景顺序'});manageScenes()}
+      return;
+    }
+    case 'duplicateScene':{
+      const entry=c.sceneBook.find(e=>e.id===b.dataset.item);
+      if(!entry)throw Error('找不到这个场景。');
+      const name=suggestName(c,entry.name),patch=addScene(c,name,sceneById(c,entry.id));
+      designer.finish();setConfig(patch,{label:'复制场景'});modal.close();toast('已复制并切换到「'+name+'」');return;
+    }
+    case 'preflight':return preflightDialog();
+    case 'preflightJump':{
+      const id=b.dataset.item,target=b.dataset.tab;
+      modal.close();
+      if(target)navigate(target);
+      if(id){
+        if(tab!=='design'){tab='design';designSub='parts';drawControls(true)}
+        else if(designSub!=='parts'){designSub='parts';drawControls(true)}
+        designer.action('pickWidget',id);
+        toast('已定位到图层：'+layerName(c,id));
+      }
+      return;
+    }
+    case 'openSnapshots':return snapshotsDialog();
+    case 'saveSnapshotNow':saveSnapshot(true,'手动快照');snapshotsDialog();toast('已保存本地快照');return;
+    case 'restoreSnapshot':{
+      const snap=readSnapshots()[i];
+      if(!snap)throw Error('快照已不存在。');
+      const next=normalize(JSON.parse(snap.data));
+      designer.finish();setConfig(next,{label:'恢复本地快照'});
+      modal.close();toast('已恢复到 '+(snap.label||'本地快照')+'，可撤销');return;
+    }
+    case 'toggleDensity':{
+      const next=document.documentElement.dataset.density==='compact'?'comfortable':'compact';
+      document.documentElement.dataset.density=next;
+      try{localStorage.setItem('pugua.live.density',next)}catch{}
+      configDialog();toast(next==='compact'?'已切换为紧凑界面':'已切换为舒适界面');return;
+    }
+    case 'burstTest':return runBurst();
+    case 'stopBurst':return stopBurst();
     case 'layerEffects':{
       const id=b.dataset.item||designer.selected;
       return editLayerStyle(c,id,{get:()=>c,dialog,alert:alertKind,rank:trialRank,saveMedia:file=>upload(file,api),commit:(patch,type,rank)=>{
@@ -1807,6 +1982,8 @@ function flushLiveInput(){
 document.addEventListener('input',e=>{
   const el=e.target, k=el.dataset.setting;
   if(el.id==='searchLayers')return filterLibrary(el.value);
+  if(el.id==='layerFilter'){filterLayers(el.value);return}
+  if(el.id==='inspectorSearch'){filterInspector(el.value);return}
   if(el.id==='room'){roomDrafts[biliMode]=el.value;return}
   if(el.id==='history'){replayRecent=el.checked;return}
   if(el.id==='roomPage'){useRoomPage=el.checked;return}
