@@ -140,6 +140,14 @@ check("直播公告不含工具箱 PS/计算器条目（允许提及网页版冻
 for(const id of Object.keys(registry)){
   check(id+" 更新公告入口、记录和交互",()=>{
     const html=read(route(id));
+    if(id==="live"){
+      // 直播网页使用自己的 V4.3 公告线，不再内联工具箱弹窗。
+      for(const block of [updatesButton,updatesScript,updatesStyle,'id="ca-updates"','data-release-id="4.3"']){
+        assert.equal(html.split(block).length,2,"遗漏或重复 "+block.slice(0,50));
+      }
+      assert.ok(!html.includes('data-release-id="'+version+'"'),"直播公告混入工具箱当前版本");
+      return;
+    }
     for(const block of [updatesButton,updatesDialog,updatesScript,updatesStyle,'id="ca-updates"']){
       assert.equal(html.split(block).length,2,"遗漏或重复 "+block.slice(0,50));
     }

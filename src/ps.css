@@ -1373,6 +1373,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 @keyframes psToastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes psPaneIn{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .ps-pop:not([hidden]),.ps-menu-drop:not([hidden]),.ps-submenu-drop:not([hidden]),.ps-font-pop:not([hidden]),.ps-tool-flyout:not([hidden]),.ps-brush-pop:not([hidden]){animation:psPopIn .15s cubic-bezier(.2,.7,.3,1);transform-origin:top left}
+.ps-side-pane:not([hidden]){animation:psPaneIn .16s cubic-bezier(.2,.7,.3,1)}
 .ps-modal[open]{animation:psDialogIn .19s cubic-bezier(.2,.75,.25,1)}
 .ps-modal[open]::backdrop{animation:psVeilIn .16s ease-out}
 .ps-toast:not([hidden]){animation:psToastIn .18s cubic-bezier(.2,.75,.25,1)}
@@ -1384,7 +1385,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-modal-foot .ps-btn{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .1s ease,box-shadow .16s ease}
 .ps-panel-block,.ps-side-pane .ps-inspector-pane{scroll-behavior:smooth}
 @media (prefers-reduced-motion: reduce){
-  .ps-pop:not([hidden]),.ps-menu-drop:not([hidden]),.ps-submenu-drop:not([hidden]),.ps-font-pop:not([hidden]),.ps-tool-flyout:not([hidden]),.ps-brush-pop:not([hidden]),.ps-modal[open],.ps-modal[open]::backdrop,.ps-toast:not([hidden]){animation:none!important}
+  .ps-pop:not([hidden]),.ps-menu-drop:not([hidden]),.ps-submenu-drop:not([hidden]),.ps-font-pop:not([hidden]),.ps-tool-flyout:not([hidden]),.ps-brush-pop:not([hidden]),.ps-side-pane:not([hidden]),.ps-modal[open],.ps-modal[open]::backdrop,.ps-toast:not([hidden]){animation:none!important}
   .ps-tool,.ps-btn,.ps-ico-btn,.ps-doc-tab,.ps-layer-item,.ps-menu-item,.ps-font-item,.ps-tab,.ps-panel-tabs>button,.ps-status-right button{transition:none!important}
   .ps-panel-block,.ps-side-pane .ps-inspector-pane{scroll-behavior:auto!important}
 }

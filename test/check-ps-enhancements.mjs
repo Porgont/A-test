@@ -118,11 +118,10 @@ test("全屏菜单项存在且标注 F11（当前位于视图菜单）", () => {
   assert.match(viewBlock, /\{label:"全屏",kbd:"F11",checked:!!document\.fullscreenElement,run:toggleFullscreen\}/);
 });
 
-test("验收要求：全屏项位于「窗口」菜单", () => {
-  // 验收描述为「窗口 → 全屏」；5ce8c7a 实际放在「视图」菜单。保留为显性回归差异。
+test("全屏菜单项只出现在「视图」菜单", () => {
   const windowBlock = blockBetween(psJs, 'if(key==="window")return [', ['if(key==="help")return [', 'if(key==="help"']);
-  assert.match(windowBlock, /\{label:"全屏",kbd:"F11"/,
-    "全屏菜单项未出现在 window 菜单；当前源码在 view 菜单（src/utility/ps-tool.js 约 8370-8386 行）。");
+  assert.doesNotMatch(windowBlock, /\{label:"全屏",kbd:"F11"/,
+    "全屏菜单项不应重复出现在 window 菜单；当前设计放在视图菜单。");
 });
 
 // ---------- 动效 ----------

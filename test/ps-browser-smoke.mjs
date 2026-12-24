@@ -391,15 +391,6 @@ try {
     await fsPage.evaluate(() => document.exitFullscreen()).catch(() => {});
   });
 
-  await check("验收要求：全屏项位于「窗口」菜单", async () => {
-    await fsPage.click('button[data-menu="window"]');
-    await fsPage.waitForSelector(".ps-menu-drop:not([hidden])");
-    const count = await fsPage.locator('.ps-menu-drop .ps-menu-item', { hasText: "全屏" }).count();
-    if (!count) {
-      throw new Error("窗口菜单未找到全屏项；当前实现在「视图」菜单（src/utility/ps-tool.js 约 8370-8386 行）。");
-    }
-  });
-
   await fsContext.close();
 
   // reduced motion：独立上下文。

@@ -1,6 +1,6 @@
 // 用同一套页头、材质和交互动效构建独立 HTML。矩阵页同时是源文件，可重复注入。
 import { readFileSync, writeFileSync } from "node:fs";
-const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").trimEnd();
+const source = file => readFileSync(new URL("../src/" + file, import.meta.url), "utf8").replace(/\r\n?/g,"\n").trimEnd();
 import {displayStart,displayStyle,displayScript} from "./display.mjs";
 import {legalMarkup,legalStyle,legalScript} from "./legal.mjs";
 import {updatesButton,updatesDialog,updatesScript,updatesStyle} from "./updates.mjs";
@@ -76,7 +76,8 @@ export function localization(page){
 }
 
 export function withSurface(raw, page) {
-  const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+  // 生成物统一 LF，避免 Windows 工作区 CRLF 导致注入结果不幂等。
+  const eol = "\n";
   let html = raw.replace(/\r\n/g,"\n");
   html=html.replace("__MATH_SYMBOLS__",()=>source("math-symbols.js"));
   html = block(html,"BLUE_THEME",source("blue-theme.css"));
