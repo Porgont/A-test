@@ -368,6 +368,56 @@
     changed("毛玻璃预设 · "+pr.label);
     toast("已套用「"+pr.label+"」：仅模糊形状下方内容，可继续调半径");
   }
+  function glassBelowSnapshot(idx){
+    const c=makeCanvas(W,H),xc=c.getContext("2d");
+    const hidden=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
+    let base=null;
+    for(let i=0;i<idx;i++){
+      const l=layers[i];
+      if(!l.clipped)base=null;
+      if(l.isFolder||!l.visible||l.opacity<=0||hidden.has(l.folderId))continue;
+      if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
+      if(l.adjustment)continue;
+      const op=l.opacity*(parent(l)?.opacity??100)/10000;
+      if(!l.clipped&&l.fx?.backdropBlur?.on){const b=cloneCanvas(xc.canvas);backdropBlurLayer(l,b,op,xc)}
+      if(!l.clipped)base=l;
+      drawLayerWithFX(xc,l,op,l.clipped?base:null);
+    }
+    return c;
+  }
+  function materializeGlassLayer(l=activeLayer()){
+    if(!l||!l.fx?.backdropBlur?.on){toast("请先选择已套用背景模糊的图层");return}
+    const idx=layers.indexOf(l);if(idx<0)return;
+    commitTextEdit();commitTransform();
+    const bb=l.fx.backdropBlur;
+    const below=glassBelowSnapshot(idx);
+    const copy=makeCanvas(W,H),cc=copy.getContext("2d");
+    const radius=Math.max(0,Number(bb.radius||14));
+    if(radius>0){
+      const pad=Math.max(2,Math.ceil(radius*2));
+      const ext=makeCanvas(W+pad*2,H+pad*2),ec=ext.getContext("2d");
+      drawPaddedImage(ec,below,W,H,pad);
+      cc.filter=`blur(${radius}px)`;cc.drawImage(ext,-pad,-pad);cc.filter="none";
+    }else cc.drawImage(below,0,0);
+    if((bb.tintOpacity??0)>0){
+      cc.save();cc.globalAlpha=clamp((bb.tintOpacity??35)/100,0,1);
+      cc.fillStyle=bb.tint||"#ffffff";cc.fillRect(0,0,W,H);cc.restore();
+    }
+    const prevFill=l._glassBase?.fillOpacity;
+    const fx=normalizeFX(l.fx);
+    fx.backdropBlur={on:false,radius:0,tint:"#ffffff",tintOpacity:0};
+    fx.fillOpacity=(prevFill==null||prevFill===0)?100:prevFill;
+    l.fx=fx;delete l._glassBase;
+    const nl=createLayer("高斯模糊副本","transparent");
+    nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
+    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=l.opacity??100;
+    let pos=idx+1;
+    while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
+    layers.splice(pos,0,nl);
+    focusLayers([l]);
+    changed("转为普通样式");
+    toast("已还原为普通图层：底图 + 矩形 + 剪贴的高斯模糊副本");
+  }
   let copiedFX=null,soloBackup=null;
 
   function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
@@ -11006,6 +11056,7 @@
       if(canGlass){
         const bb=l.fx?.backdropBlur;const on=!!bb?.on;
         $("ps-glass-opts").hidden=!on;
+        const bakeBtn=$("ps-glass-bake");if(bakeBtn)bakeBtn.hidden=!on;
         for(const btn of $("ps-glass-presets").querySelectorAll("[data-glass]")){
           if(btn.dataset.glass==="off"){btn.classList.remove("is-on");continue}
           const pr=GLASS_PRESETS[btn.dataset.glass];
@@ -11021,6 +11072,7 @@
     for(const b of $("ps-prop-align")?.querySelectorAll("button")||[])b.disabled=!l||l.isFolder;
     for(const b of $("ps-prop-quick")?.querySelectorAll("button")||[])b.disabled=!l;
     if(!inspectorBound){
+      $("ps-glass-bake")?.addEventListener("click",()=>materializeGlassLayer(activeLayer()));
       $("ps-glass-presets")?.addEventListener("click",e=>{
         const btn=e.target.closest("[data-glass]");if(!btn)return;
         applyGlassPreset(activeLayer(),btn.dataset.glass);
