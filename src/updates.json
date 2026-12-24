@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.6.3",
+    "date": "2026-12-25",
+    "title": "V4.6.3：PS 控件文字裁切修复",
+    "notes": [
+      "修复上一版紧凑化后图层面板「混合模式」下拉框文字被裁掉显得空白、图层搜索框占位文字偏上的问题：把工具箱通用大尺寸表单样式从 PS 编辑器内部排除，改由 PS 自己的紧凑控件样式接管。",
+      "恢复 PS 内输入框与下拉框原本的紧凑内边距和宽度，属性面板、文字选项栏、新建文档弹窗及移动端面板均已重新核对。"
+    ],
+    "en": [
+      "V4.6.3: Fix Clipped Text in PS Controls",
+      "Fixed the layer Blend Mode dropdown appearing blank and the clipped layer-search placeholder after the previous compact-layout update: the shared oversized form styles from the toolbox are now excluded from the PS editor, so PS controls use their own compact styling.",
+      "Restored the intended compact padding and widths for inputs and dropdowns across PS; the Properties panel, text options bar, New Document dialog and mobile panels were rechecked."
+    ]
+  },
+  {
     "version": "4.6.2",
     "date": "2026-12-25",
     "title": "V4.6.2：属性面板与文字选项栏控件尺寸修复",

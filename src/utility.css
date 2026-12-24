@@ -38,7 +38,7 @@
 .utility .preset-row+.note{margin-top:10px}
 .utility .size-row{display:flex;align-items:end;gap:12px;margin-top:14px}
 .utility .size-row>.field{flex:1}
-.utility :is(input:not([type=file],[type=range],[type=checkbox],[type=radio]),select,textarea){
+.utility :is(input:not([type=file],[type=range],[type=checkbox],[type=radio]),select,textarea):where(:not(.ps-app *)){
   width:100%;min-width:0;background:var(--paper);color:var(--fg);border:1px solid var(--edge);border-radius:var(--control-radius);
   font-size:16px;line-height:1.5;padding:9px 12px;min-height:44px;max-width:100%;font-variant-numeric:tabular-nums;
 }
