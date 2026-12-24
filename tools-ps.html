@@ -10347,6 +10347,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     };
     const psAngShadow=a=>((180-Number(a)||0)%360+360)%360;
     const psAngGrad=a=>((360-Number(a)||0)%360+360)%360;
+    const lineContour=()=>obj("ShpC",[["Nm  ",txt("线性")],["Crv ",list([obj("CrPt",[["Hrzn",dbl(0)],["Vrtc",dbl(0)]]),obj("CrPt",[["Hrzn",dbl(255)],["Vrtc",dbl(255)]])])]]);
     const items=[["Scl ",unt("#Prc",100)],["masterFXSwitch",bool(true)]];
     const strokes=(fx.strokes||[]).filter(s=>s&&s.on);
     if(strokes.length){
@@ -10362,9 +10363,9 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     }
     const shadows=(fx.dropShadows||[]).filter(d=>d&&d.on);
     if(shadows.length){
-      const one=d=>obj("DrSh",[["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Mltp")],
+      const one=d=>obj("DrSh",[["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Nrml")],
         ["Clr ",colorObj(d.color)],["Opct",unt("#Prc",clamp(Number(d.opacity??100),0,100))],["uglg",bool(false)],
-        ["lagl",unt("#Ang",psAngShadow(d.angle))],["Dstn",unt("#Pxl",Number(d.dist)||0)],["Ckmt",unt("#Prc",clamp(Number(d.spread)||0,0,100))],["blur",unt("#Pxl",Math.max(0,Number(d.size)||0))],["Nose",unt("#Prc",0)],["layerConceals",bool(true)]]);
+        ["lagl",unt("#Ang",psAngShadow(d.angle))],["Dstn",unt("#Pxl",Number(d.dist)||0)],["Ckmt",unt("#Pxl",Math.max(0,Number(d.spread)||0))],["blur",unt("#Pxl",Math.max(0,Number(d.size)||0))],["Nose",unt("#Prc",0)],["AntA",bool(true)],["TrnS",lineContour()],["layerConceals",bool(true)]]);
       if(shadows.length===1)items.push(["DrSh",one(shadows[0])]);else items.push(["dropShadowMulti",list(shadows.map(one))]);
     }
     const pushFx=(k,cls,arr)=>items.push([k,obj(cls,arr)]);
@@ -10373,7 +10374,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       pushFx("IrSh","IrSh",[
         ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Mltp")],
         ["Clr ",colorObj(d.color)],["Opct",unt("#Prc",clamp(Number(d.opacity??100),0,100))],["uglg",bool(false)],
-        ["lagl",unt("#Ang",psAngShadow(d.angle))],["Dstn",unt("#Pxl",Number(d.dist)||0)],["Ckmt",unt("#Prc",0)],
+        ["lagl",unt("#Ang",psAngShadow(d.angle))],["Dstn",unt("#Pxl",Number(d.dist)||0)],["Ckmt",unt("#Pxl",0)],
         ["blur",unt("#Pxl",Math.max(0,Number(d.size)||0))],["Nose",unt("#Prc",0)]
       ]);
     }
@@ -10381,7 +10382,7 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const g=fx.outerGlow;
       pushFx("OrGl","OrGl",[
         ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Scrn")],
-        ["Clr ",colorObj(g.color)],["Opct",unt("#Prc",clamp(Number(g.opacity??100),0,100))],["Ckmt",unt("#Prc",0)],
+        ["Clr ",colorObj(g.color)],["Opct",unt("#Prc",clamp(Number(g.opacity??100),0,100))],["Ckmt",unt("#Pxl",0)],
         ["blur",unt("#Pxl",Math.max(0,Number(g.size)||0))],["Nose",unt("#Prc",0)]
       ]);
     }
@@ -10389,21 +10390,21 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       const g=fx.innerGlow;
       pushFx("IrGl","IrGl",[
         ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Scrn")],
-        ["Clr ",colorObj(g.color)],["Opct",unt("#Prc",clamp(Number(g.opacity??100),0,100))],["Ckmt",unt("#Prc",0)],
+        ["Clr ",colorObj(g.color)],["Opct",unt("#Prc",clamp(Number(g.opacity??100),0,100))],["Ckmt",unt("#Pxl",0)],
         ["blur",unt("#Pxl",Math.max(0,Number(g.size)||0))],["Nose",unt("#Prc",0)],["glwS",enm("GlwS","SrcE")]
       ]);
     }
     if(fx.colorOverlay?.on){
       const o=fx.colorOverlay;
       pushFx("SoFi","SoFi",[
-        ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","normal")],
+        ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Nrml")],
         ["Opct",unt("#Prc",clamp(Number(o.opacity??100),0,100))],["Clr ",colorObj(o.color)]
       ]);
     }
     if(fx.gradOverlay?.on){
       const g=fx.gradOverlay;
       pushFx("GrFl","GrFl",[
-        ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","normal")],
+        ["enab",bool(true)],["present",bool(true)],["showInDialog",bool(true)],["Md  ",enm("BlnM","Nrml")],
         ["Opct",unt("#Prc",clamp(Number(g.opacity??100),0,100))],["Grad",gradObj(g)],
         ["Angl",unt("#Ang",psAngGrad(g.angle))],["Type",enm("GrdT","Lnr ")],["Rvrs",bool(!!g.reverse)],
         ["Dthr",bool(false)],["Algn",bool(true)],["Scl ",unt("#Prc",clamp(Number(g.scale??100),10,200))],
@@ -10581,23 +10582,31 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     const ASC=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b};
     const blendKey={"source-over":"norm",multiply:"mul ",screen:"scrn",overlay:"over",darken:"dark",lighten:"lite",difference:"diff","soft-light":"sLit","hard-light":"hLit","linear-light":"lLit","vivid-light":"vLit","pin-light":"pLit","color-dodge":"div ","color-burn":"idiv",lighter:"lDd",hue:"hue",saturation:"sat",color:"colr",luminosity:"lum"};
     const labelIdx={"#e5484d":1,"#f76b15":2,"#f5c518":3,"#30a46c":4,"#3e8bed":5,"#8e4ec6":6,"#8b8d98":7};
+    // 与 Photoshop/ag-psd 一致：Pascal 名称只用可打印 ASCII（非 ASCII 用 ? 占位），完整名称交给 luni（UTF-16BE 且块长按 4 字节补齐并计入长度）
+    const pascalBlock=name=>{
+      let nm="";for(const ch of String(name||"图层")){const c=ch.codePointAt(0);nm+=c>=32&&c<=126?ch:"?"}
+      const nmB=ASC(nm.slice(0,255));
+      return [new Uint8Array([nmB.length]),nmB,new Uint8Array((4-((1+nmB.length)%4))%4)];
+    };
+    const luniBlock=name=>{
+      const nm=String(name||"图层"),raw=4+2*nm.length,aligned=(raw+3)&~3,b=new Uint8Array(aligned),v=new DataView(b.buffer);
+      v.setUint32(0,nm.length);for(let i=0;i<nm.length;i++)v.setUint16(4+i*2,nm.charCodeAt(i));
+      return [ASC("8BIM"),ASC("luni"),U32(aligned),b];
+    };
     const recChunks=[],chanChunks=[];
     function nameExtra(name,section){
-      const nm=String(name||"图层"),nmB=ASC(nm.slice(0,255)),ex=[];
+      const ex=[];
       ex.push(U32(0));
       ex.push(U32(0));
-      ex.push(new Uint8Array([nmB.length]),nmB,new Uint8Array((4-((1+nmB.length)%4))%4));
-      const cp=[];for(const ch of nm){const c=ch.charCodeAt(0);cp.push(c>>8,c&255)}
-      const luniBody=[...U32(nm.length),...cp];
-      ex.push(ASC("8BIM"),ASC("luni"),U32(luniBody.length),new Uint8Array(luniBody));
-      if(luniBody.length%2)ex.push(new Uint8Array([0]));
+      ex.push(...pascalBlock(name));
+      ex.push(...luniBlock(name));
       if(section){const b=new Uint8Array(16);const v=new DataView(b.buffer);b.set(ASC("8BIM"),0);b.set(ASC("lsct"),4);v.setUint32(8,4);v.setUint32(12,section);ex.push(b)}
       return ex;
     }
     function pushMarker(section,name){
       const ex=nameExtra(name||"</Layer group>",section);
       const exLen=ex.reduce((s,a)=>s+a.length,0);
-      const rec=[I32(0),I32(0),I32(0),I32(0),U16(0),ASC("8BIM"),ASC("pass"),new Uint8Array([255,0,0,0]),U32(exLen),...ex];
+      const rec=[I32(0),I32(0),I32(0),I32(0),U16(0),ASC("8BIM"),ASC("pass"),new Uint8Array([255,0,8,0]),U32(exLen),...ex];
       recChunks.push(...rec);
     }
     function pushPixelLayer(l,srcCanvas){
@@ -10609,24 +10618,20 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
       chans.push({id:-1,data:A},{id:0,data:R},{id:1,data:G},{id:2,data:B});
       const rec=[I32(0),I32(0),I32(h),I32(w),U16(chans.length)];
       for(const ch of chans)rec.push(I16(ch.id),U32(2+total));
-      rec.push(ASC("8BIM"),ASC(blendKey[l.blend]||"norm"),new Uint8Array([Math.round((l.opacity??100)/100*255),l.clipped?1:0,l.visible?0:2,0]));
+      rec.push(ASC("8BIM"),ASC(blendKey[l.blend]||"norm"),new Uint8Array([Math.round((l.opacity??100)/100*255),l.clipped?1:0,l.visible?8:10,0]));
       const ex=[];
       if(l.mask){
         const md=U32(20);ex.push(md,I32(0),I32(0),I32(h),I32(w),new Uint8Array([0,0,0,0]));
       }else ex.push(U32(0));
       ex.push(U32(0));
-      const nm=String(l.name||"图层"),nmB=ASC(nm.slice(0,255));
-      ex.push(new Uint8Array([nmB.length]),nmB,new Uint8Array((4-((1+nmB.length)%4))%4));
-      const cp=[];for(const ch of nm){const c=ch.charCodeAt(0);cp.push(c>>8,c&255)}
-      const luniBody=[...U32(nm.length),...cp];
-      ex.push(ASC("8BIM"),ASC("luni"),U32(luniBody.length),new Uint8Array(luniBody));
-      if(luniBody.length%2)ex.push(new Uint8Array([0]));
+      ex.push(...pascalBlock(l.name));
+      ex.push(...luniBlock(l.name));
       const locks=(l.alphaLock?1:0)|(l.lockPos?4:0);
       if(locks){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("lspf"),4);const v=new DataView(b.buffer);v.setUint32(8,4);v.setUint32(12,locks);ex.push(b)}
       const fill=Math.round((l.fx?.fillOpacity??100)/100*255);
-      if(fill!==255){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("iOpa"),4);new DataView(b.buffer).setUint32(8,1);b[12]=fill;ex.push(b)}
+      if(fill!==255){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("iOpa"),4);new DataView(b.buffer).setUint32(8,4);b[12]=fill;ex.push(b)}
       const lab=labelIdx[l.colorLabel]||0;
-      if(lab){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("lclr"),4);const v=new DataView(b.buffer);v.setUint32(8,4);v.setUint16(12,lab);v.setUint16(14,0xFFFF);ex.push(b)}
+      if(lab){const b=new Uint8Array(20);b.set(ASC("8BIM"),0);b.set(ASC("lclr"),4);const v=new DataView(b.buffer);v.setUint32(8,8);v.setUint16(12,lab);ex.push(b)}
       if(l.fx){
         try{
           const fxp=psdBuildLfx2Payload(cloneFX(l.fx));
@@ -10682,7 +10687,8 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
     const header=new Uint8Array(26),hv=new DataView(header.buffer);
     header.set([56,66,80,83]);hv.setUint16(4,1);hv.setUint16(12,4);hv.setUint32(14,h);hv.setUint32(18,w);hv.setUint16(22,8);hv.setUint16(24,3);
     const body=[I16(-layerRecCount),...recChunks,...chanChunks];
-    const bodyLen=body.reduce((s,a)=>s+a.length,0),pad=bodyLen%2?new Uint8Array([1]):new Uint8Array(0),declLen=bodyLen+pad.length;
+    // Photoshop 写出的 layer info 段长度必须是 4 的倍数；不足补 0（与真实 PSD / ag-psd 一致）
+    const bodyLen=body.reduce((s,a)=>s+a.length,0),padLen=(4-(bodyLen%4))%4,pad=new Uint8Array(padLen),declLen=bodyLen+padLen;
     const lmChunks=[U32(declLen),...body,pad,U32(0)];
     const lmLen=lmChunks.reduce((s,a)=>s+a.length,0);
     const cr=new Uint8Array(total),cg=new Uint8Array(total),cb=new Uint8Array(total),ca=new Uint8Array(total),dim=dctx.getImageData(0,0,w,h).data;
