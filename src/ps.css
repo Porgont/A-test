@@ -653,6 +653,12 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-layer-eye.is-off{opacity:.4}
 .ps-layer-eye svg{width:15px;height:15px;pointer-events:none}
 .ps-layer-fx-tag{font-size:10px;font-weight:700;font-style:italic;color:#9dc0ff;padding:1px 4px;border-radius:3px;background:var(--ps-accent-soft);flex:none;border:0;cursor:grab;display:inline-flex;align-items:center;user-select:none}
+.ps-layer-item.is-background .ps-layer-meta b{font-style:italic}
+.ps-layer-lock{flex:none;width:20px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:4px;background:transparent;color:#d0d0da;cursor:pointer}
+.ps-layer-lock:hover{color:#fff;background:var(--ps-hover)}
+:root[data-ps-theme=light] .ps-layer-lock{color:#4c5361}
+:root[data-ps-theme=light] .ps-layer-lock:hover{color:#111827}
+.ps-layer-lock svg{width:13px;height:13px;display:block;pointer-events:none}
 .ps-layer-item.is-fx-dragging{opacity:.55}
 .ps-layer-item.is-fx-dragging .ps-layer-fx-tag{outline:1px dashed var(--ps-accent)}
 :root[data-ps-theme=light] .ps-layer-fx-tag{color:var(--ps-accent)}
@@ -1468,6 +1474,34 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-opt .ps-link-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--ps-border);border-radius:5px;background:var(--ps-input);color:var(--ps-dim);cursor:pointer;flex:none}
 .ps-opt .ps-link-btn:hover{color:var(--ps-text);border-color:var(--ps-accent)}
 .ps-opt .ps-link-btn.is-on{background:var(--ps-accent);border-color:var(--ps-accent);color:#fff}
+/* ---------- 自由变换选项栏（仿 Photoshop：参考点九宫格 / X Y / W H / 角度 / 斜切 / 插值 / 取消确认） ---------- */
+.ps-opts.is-xform{gap:5px;padding:0 8px;background:var(--ps-panel)}
+.ps-xf-ref{display:inline-grid;grid-template-columns:repeat(3,5px);grid-template-rows:repeat(3,5px);gap:2px;width:24px;height:24px;padding:2px;flex:none;align-content:center;justify-content:center}
+.ps-xf-ref button{width:5px;height:5px!important;min-width:5px;padding:0!important;margin:0;border:1px solid var(--ps-dim);border-radius:1px!important;background:transparent;opacity:.6;cursor:pointer;transition:background .1s,border-color .1s,opacity .1s}
+.ps-xf-ref button:hover{border-color:var(--ps-text);opacity:1}
+.ps-xf-ref button.is-on{background:var(--ps-text);border-color:var(--ps-text);opacity:1}
+.ps-opts.is-xform .ps-xf-field{gap:3px}
+.ps-opts.is-xform .ps-xf-field label{color:var(--ps-text);font-size:12px;font-weight:500;gap:0;min-width:12px;justify-content:flex-end}
+.ps-opts.is-xform .ps-xf-field input[type=number]{height:26px!important;padding:0 5px!important;border:1px solid var(--ps-border);border-radius:4px;background:var(--ps-input);color:var(--ps-text);font-size:12px;text-align:left;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;-moz-appearance:textfield;appearance:textfield}
+.ps-opts.is-xform .ps-xf-field input[type=number]::-webkit-inner-spin-button,.ps-opts.is-xform .ps-xf-field input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;display:none}
+.ps-opts.is-xform .ps-xf-field input:focus{outline:none;border-color:var(--ps-accent)}
+#ps-xf-x,#ps-xf-y{width:68px!important}
+#ps-xf-w,#ps-xf-h{width:56px!important}
+#ps-xf-a,#ps-xf-sh,#ps-xf-sv{width:56px!important}
+.ps-opts.is-xform .ps-xf-unit{font-size:11px;color:var(--ps-dim);font-weight:400;margin-left:-1px;white-space:nowrap}
+.ps-opts.is-xform .ps-xf-field label.ps-xf-angle-ico{font-size:14px;font-weight:400;color:var(--ps-dim);min-width:14px}
+.ps-opts.is-xform .ps-link-btn{width:24px!important;height:26px!important;border-color:transparent!important;background:transparent!important;color:var(--ps-dim);padding:0}
+.ps-opts.is-xform .ps-link-btn:hover{color:var(--ps-text)}
+.ps-opts.is-xform .ps-link-btn.is-on{background:transparent!important;border-color:transparent!important;color:var(--ps-accent)}
+.ps-opts.is-xform #ps-xf-interp{height:26px!important;min-width:104px!important;max-width:140px;padding:0 18px 0 6px!important;border:1px solid var(--ps-border);border-radius:4px;background-color:var(--ps-input);color:var(--ps-text);font-size:12px;box-sizing:border-box}
+.ps-xf-spacer{flex:1 0 12px!important;min-width:12px;align-self:stretch}
+.ps-opts.is-xform .ps-xf-act{width:28px!important;height:28px!important;flex:none;border-radius:5px}
+.ps-opts.is-xform .ps-xf-act svg{width:19px;height:19px}
+@media (max-width:720px){
+  .ps-opts.is-xform{gap:4px;padding:0 5px}
+  .ps-opts.is-xform .ps-xf-field input[type=number]{height:22px!important;padding:0 4px!important}
+  .ps-opts.is-xform #ps-xf-interp{height:22px!important;min-width:92px!important}
+}
 .ps-glass-presets .ps-glass-off{margin-left:auto;border-style:dashed}
 @media (max-width:720px){.ps-opt .ps-link-btn{width:24px;height:24px}}
 .ps-pathfinder{display:flex;gap:6px;padding:2px 0}
