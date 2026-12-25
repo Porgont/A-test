@@ -5,6 +5,9 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
       <span>工具箱</span>
     </a>
+    <button type="button" class="ps-ico-btn ps-mobile-menu-btn" id="ps-mobile-menu-btn" title="打开菜单" aria-label="打开或收起主菜单" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <span class="ps-sep"></span>
     <div class="ps-menu-list" role="none">
       <button type="button" role="menuitem" data-menu="file">文件(F)</button>
@@ -170,6 +173,10 @@
         </label>
         <button type="button" class="ps-swap-colors" id="ps-swap-colors" title="交换前景与背景色 (X)">⇄</button>
       </div>
+      <button type="button" class="ps-mobile-tools-btn" id="ps-mobile-tools-btn" aria-expanded="false" title="全部工具" aria-label="展开或收起全部工具">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+        <span>全部</span>
+      </button>
     </div>
 
     <!-- 中央画布视口（含 PS 风格文档标签条） -->
@@ -251,6 +258,7 @@
         </div>
         <span class="ps-sep"></span>
         <span class="ps-hud" id="ps-hud">1280 × 720 · X 0, Y 0</span>
+        <button type="button" id="ps-mobile-view-btn" class="ps-mobile-view-btn" aria-expanded="false" title="视图显示选项">视图 ▾</button>
         <div class="ps-status-right">
           <button type="button" id="ps-snap-btn" class="is-on" title="智能参考线与吸附对齐（拖动时按住 Ctrl 临时关闭）">吸附</button>
           <button type="button" id="ps-snap-menu-btn" title="选择吸附对象：画布 / 参考线 / 图层 / 网格">▾</button>
@@ -264,7 +272,15 @@
     </div>
 
     <!-- 右侧属性/图层面板 -->
-    <aside class="ps-side" id="ps-side" aria-label="颜色、属性与图层面板">
+    <aside class="ps-side" id="ps-side" data-mobile-tab="layers" aria-label="颜色、属性与图层面板">
+      <div class="ps-side-mobile-head" id="ps-side-mobile-head">
+        <div class="ps-side-mobile-tabs" role="tablist" aria-label="移动端面板切换">
+          <button type="button" role="tab" data-mobile-panel="layers" aria-selected="true">图层</button>
+          <button type="button" role="tab" data-mobile-panel="props" aria-selected="false">属性</button>
+          <button type="button" role="tab" data-mobile-panel="color" aria-selected="false">颜色</button>
+        </div>
+        <button type="button" class="ps-side-mobile-close" id="ps-side-mobile-close" aria-label="收起面板" title="收起面板">✕</button>
+      </div>
       <section class="ps-dock ps-panel-block ps-block-color" id="ps-palette">
         <div class="ps-dock-head">
           <button data-palette="color" aria-pressed="true">颜色</button><button data-palette="swatches">色板</button><button data-palette="grad">渐变</button><button data-palette="pattern">图案</button>

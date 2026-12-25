@@ -10173,7 +10173,7 @@
     const stage=$("ps-expas-stage"),paneA=$("ps-expas-pane-a"),paneB=$("ps-expas-pane-b");
     paneB.hidden=!st.twoUp;
     const pw=paneA.clientWidth||420,ph=paneA.clientHeight||320;
-    const z=st.zoomMode==="fit"?Math.min((pw-24)/outA.width,(ph-24)/outA.height,1):Number(st.zoomMode)||1;
+    const z=st.zoomMode==="fit"?Math.min((pw-16)/outA.width,(ph-16)/outA.height,1):Number(st.zoomMode)||1;
     const tf=`translate3d(${Math.round(st.panX)}px,${Math.round(st.panY)}px,0) scale(${z}) translate(-50%,-50%)`;
     cvA.style.transform=tf;cvB.style.transform=tf;
     const fmtName=extOfFmt(st.fmt).toUpperCase();
@@ -11281,18 +11281,23 @@
   }
   function showSidePane(name){
     app.classList.remove("is-immersive");
-    if(name==="layers"){sideEl.classList.add("is-open");showLayerTab("layers");toggleDock("palette",false);toggleDock("inspector",false)}
-    else if(name==="adjust"){sideEl.classList.add("is-open");showInspectorTab("adjust");toggleDock("palette",false);toggleDock("layers",false)}
+    if(name==="layers"){sideEl.classList.add("is-open");showLayerTab("layers");setMobileSideTab("layers");toggleDock("palette",false);toggleDock("inspector",false)}
+    else if(name==="adjust"){sideEl.classList.add("is-open");showInspectorTab("adjust");setMobileSideTab("props");toggleDock("palette",false);toggleDock("layers",false)}
     else if(name==="fx"){if(activeLayer())openStyleDialog(activeLayer())}
     else if(name==="history"){openHistoryPanel()}
   }
   if(sideEl.querySelector(".ps-side-tabs"))sideEl.querySelector(".ps-side-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-pane]");if(b)showSidePane(b.dataset.pane)});
   const sideTab=$("ps-side-tab");
+  function setMobileSideTab(name){
+    sideEl.dataset.mobileTab=name;
+    for(const b of sideEl.querySelectorAll("[data-mobile-panel]"))b.setAttribute("aria-selected",String(b.dataset.mobilePanel===name));
+  }
   function setMobileLayers(open){
     sideEl.classList.toggle("is-open",!!open);
     if(sideTab)sideTab.setAttribute("aria-expanded",String(!!open));
     if(open){
       showLayerTab("layers");
+      setMobileSideTab("layers");
       toggleDock("palette",false);toggleDock("inspector",false);toggleDock("layers",true);
       sideEl.scrollTop=0;
     }else{
@@ -11300,6 +11305,37 @@
     }
   }
   sideTab?.addEventListener("click",()=>setMobileLayers(!sideEl.classList.contains("is-open")));
+  // V4.6.9 移动端：底部常用工具坞 + 全部工具面板、抽屉分页、☰ 主菜单与视图浮层
+  for(const sel of ['[data-tool="move"]','[data-tool="select"]','[data-tool-group="brush"]','[data-tool="eraser"]','[data-tool-group="shape"]','[data-tool-group="text"]','[data-tool="hand"]']){
+    app.querySelector(`.ps-tools ${sel}`)?.classList.add("is-mobile-dock");
+  }
+  sideEl.querySelector(".ps-side-mobile-tabs")?.addEventListener("click",e=>{const b=e.target.closest("[data-mobile-panel]");if(b)setMobileSideTab(b.dataset.mobilePanel)});
+  $("ps-side-mobile-close")?.addEventListener("click",()=>setMobileLayers(false));
+  const menubarNode=$("ps-menubar"),mobileMenuBtn=$("ps-mobile-menu-btn");
+  const setMobileMenu=open=>{menubarNode?.classList.toggle("is-mobile-menu-open",!!open);mobileMenuBtn?.setAttribute("aria-expanded",String(!!open))};
+  mobileMenuBtn?.addEventListener("click",e=>{e.stopPropagation();setMobileMenu(!menubarNode.classList.contains("is-mobile-menu-open"))});
+  menubarNode?.querySelectorAll(".ps-menu-list button[data-menu]").forEach(b=>b.addEventListener("click",()=>setMobileMenu(false)));
+  const toolsNode=$("ps-tools"),mobileToolsBtn=$("ps-mobile-tools-btn");
+  const setMobileToolsOpen=open=>{
+    toolsNode?.classList.toggle("is-mobile-open",!!open);
+    mobileToolsBtn?.setAttribute("aria-expanded",String(!!open));
+    const lb=mobileToolsBtn?.querySelector("span");if(lb)lb.textContent=open?"收起":"全部";
+  };
+  mobileToolsBtn?.addEventListener("click",e=>{e.stopPropagation();setMobileToolsOpen(!toolsNode.classList.contains("is-mobile-open"))});
+  toolsNode?.addEventListener("click",e=>{
+    if(!toolsNode.classList.contains("is-mobile-open")||e.target.closest("#ps-mobile-tools-btn"))return;
+    const t=e.target.closest(".ps-tool");if(t)setTimeout(()=>setMobileToolsOpen(false),0);
+  });
+  toolsNode?.querySelectorAll(".ps-tool-flyout [role=menuitem]").forEach(b=>b.addEventListener("click",()=>setMobileToolsOpen(false)));
+  const statusbarNode=$("ps-statusbar"),mobileViewBtn=$("ps-mobile-view-btn");
+  const setMobileView=open=>{statusbarNode?.classList.toggle("is-view-open",!!open);mobileViewBtn?.setAttribute("aria-expanded",String(!!open))};
+  mobileViewBtn?.addEventListener("click",e=>{e.stopPropagation();setMobileView(!statusbarNode.classList.contains("is-view-open"))});
+  document.addEventListener("pointerdown",e=>{
+    const t=e.target instanceof Element?e.target:null;if(!t)return;
+    if(menubarNode?.classList.contains("is-mobile-menu-open")&&!t.closest("#ps-menubar"))setMobileMenu(false);
+    if(toolsNode?.classList.contains("is-mobile-open")&&!t.closest("#ps-tools")&&!t.closest(".ps-tool-flyout"))setMobileToolsOpen(false);
+    if(statusbarNode?.classList.contains("is-view-open")&&!t.closest("#ps-statusbar")&&!t.closest(".ps-pop"))setMobileView(false);
+  },true);
 
   // 修饰键实时高亮顶部选区 4 模式图标
   function syncSelModeTemp(e){
