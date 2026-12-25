@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.11",
+    "date": "2026-12-25",
+    "title": "V4.6.11：更接近 Photoshop 的界面与三项新调整",
+    "notes": [
+      "界面升级：顶部改用经典「Ps」徽标（点击返回工具箱），整体换成更中性的 Adobe 深灰配色，左侧工具栏增加 Photoshop 式分组分隔线，面板与弹窗层次更统一。",
+      "新增三项可编辑的调整图层：色彩平衡（分别调整阴影 / 中间调 / 高光的青红、洋红绿、黄蓝）、照片滤镜（自定义滤镜颜色与浓度）、渐变映射（阴影色到高光色按明度映射）；在「图像 > 调整」「图层 > 新建调整图层」和图层底部调整按钮中都可以使用，支持实时预览与撤销。",
+      "图层搜索右侧新增筛选按钮：可按像素图层、文字、形状、智能对象、调整图层、图层组、带图层样式、有蒙版、已锁定、剪贴蒙版或颜色标签筛选，也可和名称搜索组合使用，再次选择「全部图层」即可清除筛选。"
+    ],
+    "en": [
+      "V4.6.11: Closer-to-Photoshop UI and Three New Adjustments",
+      "Interface refresh: the top-left now uses the classic Ps badge (click to return to the toolbox), the chrome switches to a more neutral Adobe dark-gray palette, the left toolbar gains Photoshop-style group dividers, and panels and dialogs share a more consistent hierarchy.",
+      "Three new editable adjustment layers: Color Balance (separate cyan–red, magenta–green and yellow–blue sliders for shadows, midtones and highlights), Photo Filter (custom filter color and density) and Gradient Map (maps luminance from a shadow color to a highlight color). They are available from Image > Adjustments, Layer > New Adjustment Layer and the layer panel adjustment button, with live preview and undo support.",
+      "A new filter button beside the layer search: filter by pixel layer, text, shape, smart object, adjustment layer, group, layer style, mask, locked, clipping mask or color label, alone or combined with name search. Choose All Layers to clear the filter."
+    ]
+  },
+  {
     "version": "4.6.10",
     "date": "2026-12-25",
     "title": "V4.6.10：移除网页页脚署名",

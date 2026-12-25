@@ -71,7 +71,7 @@
   let showRulers=true,showGuides=true,snapEnabled=true,showPixelGrid=true;
   let gridConfig={show:false,type:"square",size:64,columns:12,gutter:20,margin:40,baseline:24,color:"#38bdf8",opacity:28};
   const snapTo={canvas:true,guides:true,layers:true,grid:true};
-  let symMode="off",layerSearchQuery="";
+  let symMode="off",layerSearchQuery="",layerFilter=null;
   const SYM_MODES=["off","vertical","horizontal","both"];
   const SYM_LABELS={off:"对称：关",vertical:"对称：左右",horizontal:"对称：上下",both:"对称：四向"};
   function symmetryPoints(x,y){
@@ -740,7 +740,8 @@
     const id=docSeq++;
     W=w;H=h;docName=name||("未命名-"+id+".png");dirty=false;
     layers=initLayers||[createLayer("背景",bg==="white"?"#ffffff":bg==="black"?"#000000":bg==="custom"?(bgC||"#ffffff"):"transparent"),createLayer("图层 1","transparent")];
-    activeIdx=initLayers?-1:layers.length-1;multi=new Set();editingMask=false;
+    activeIdx=initLayers?-1:layers.length-1;multi=new Set();editingMask=false;layerFilter=null;
+    {const fb=$("ps-layer-filter-btn");if(fb){fb.classList.remove("is-on");fb.title="筛选图层";fb.setAttribute("aria-label","筛选图层")}}
     history=[];histIdx=-1;selection=null;lastSelection=null;selFloatBuf=null;savedSelections.clear();guides=[];
     snapshots=[];paths=[];activePathIdx=-1;penPath=null;histSourceIdx=0;
     const doc={id,W,H,docName,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,paths:[]};
@@ -5083,19 +5084,53 @@
     layerSearchEl.addEventListener("keydown",e=>{if(e.key==="Escape"){layerSearchEl.value="";layerSearchQuery="";if(layerSearchClear)layerSearchClear.hidden=true;renderLayerList();e.stopPropagation()}});
   }
   if(layerSearchClear)layerSearchClear.onclick=()=>{layerSearchEl.value="";layerSearchQuery="";layerSearchClear.hidden=true;renderLayerList();layerSearchEl.focus()};
+  const LAYER_FILTER_LABELS={all:"全部图层",pixel:"像素图层",text:"文字图层",shape:"形状图层",smart:"智能对象",adjust:"调整图层",folder:"图层组",fx:"带图层样式",mask:"有蒙版",locked:"已锁定",clipped:"剪贴蒙版"};
+  const layerFilterBtn=$("ps-layer-filter-btn");
+  function layerMatchesFilter(l){
+    const f=layerFilter;if(!f)return true;
+    if(f.color)return (l.colorTag||"")===f.color;
+    switch(f.kind){
+      case "pixel":return !l.isFolder&&!l.textData&&!l.shapeData&&!l.smart&&!l.adjustment;
+      case "text":return !!l.textData;
+      case "shape":return !!l.shapeData;
+      case "smart":return !!l.smart;
+      case "adjust":return !!l.adjustment;
+      case "folder":return !!l.isFolder;
+      case "fx":return !l.isFolder&&hasAnyFX(l.fx);
+      case "mask":return !!l.mask;
+      case "locked":return !!(l.alphaLock||l.lockPos);
+      case "clipped":return !!l.clipped;
+      default:return true;
+    }
+  }
+  function syncLayerFilterBtn(){
+    if(!layerFilterBtn)return;
+    const on=!!layerFilter;
+    layerFilterBtn.classList.toggle("is-on",on);
+    const label=on?"筛选图层（已启用）":"筛选图层";
+    layerFilterBtn.title=label;layerFilterBtn.setAttribute("aria-label",label);
+  }
+  if(layerFilterBtn){
+    layerFilterBtn.onclick=e=>{
+      const cur=layerFilter,item=(key)=>({label:(cur?.kind===key?"✓ ":"　")+LAYER_FILTER_LABELS[key],run:()=>{layerFilter=key==="all"?null:{kind:key};syncLayerFilterBtn();renderLayerList()}});
+      const entries=[item("all"),"---",...["pixel","text","shape","smart","adjust","folder"].map(item),item("fx"),item("mask"),item("locked"),item("clipped"),"---",{label:"按颜色标签",disabled:true},{kind:"colors",current:cur?.color||"",onPick:hex=>{layerFilter=hex?{color:hex}:null;syncLayerFilterBtn();renderLayerList()}}];
+      popup(e,entries);
+    };
+    syncLayerFilterBtn();
+  }
   $("ps-more").onclick=e=>layerMenu(e,activeLayer());
   $("ps-alpha").onclick=()=>{const l=activeLayer();l.alphaLock=!l.alphaLock;changed("锁定透明像素")};
   $("ps-fill").oninput=e=>{activeLayer().fx.fillOpacity=+e.target.value;syncLayerControls();render()};
   $("ps-fill").onchange=()=>pushHistory("图层填充");
   function renderLayerList(){
     const frag=document.createDocumentFragment();
-    const q=layerSearchQuery.trim().toLowerCase();
+    const q=layerSearchQuery.trim().toLowerCase(),filtering=!!q||!!layerFilter;
     let matched=null;
-    if(q){
+    if(filtering){
       matched=new Set();
       const byId=new Map(layers.map(l=>[l.id,l]));
       for(const l of layers){
-        if(l.name.toLowerCase().includes(q)){
+        if((!q||l.name.toLowerCase().includes(q))&&layerMatchesFilter(l)){
           matched.add(l.id);
           let pid=l.folderId;
           while(pid&&!matched.has(pid)){matched.add(pid);pid=byId.get(pid)?.folderId||0}
@@ -5106,7 +5141,7 @@
     {let cb=null;for(const l of layers){if(!l.clipped)cb=null;if(l.isFolder)continue;if(l.clipped){if(cb&&cb.folderId===l.folderId){clipBase.set(l.id,cb.id);clipBaseIds.add(cb.id)}}else cb=l}}
     for(let i=layers.length-1;i>=0;i--){
       const l=layers[i];
-      if(q){if(!matched.has(l.id))continue}
+      if(filtering){if(!matched.has(l.id))continue}
       else if(parent(l)?.folded)continue;
       const el=document.createElement("div");
       el.className="ps-layer-item"+(i===activeIdx?" is-active":"")+(l.visible?"":" is-hidden")+(l.isFolder?" is-folder":"")+(l.folderId?" in-folder":"");
@@ -5147,7 +5182,7 @@
       }
 
       if(l.isFolder){
-        const ic=document.createElement("button");ic.className="ps-btn";ic.textContent=(q?false:l.folded)?"▸":"▾";
+        const ic=document.createElement("button");ic.className="ps-btn";ic.textContent=(filtering?false:l.folded)?"▸":"▾";
         ic.title=l.folded?"展开组":"折叠组";ic.onclick=e=>{e.stopPropagation();l.folded=!l.folded;if(l.folded&&parent(activeLayer())===l)focusLayers([l]);renderLayerList();drawOverlay()};
         el.append(ic);
       }else{
@@ -5275,8 +5310,9 @@
       frag.append(el);
     }
     layerListEl.replaceChildren(frag);
-    if(q&&!layerListEl.childElementCount){
-      const em=document.createElement("div");em.className="ps-layer-empty";em.textContent="没有匹配「"+layerSearchQuery.trim()+"」的图层";
+    if(filtering&&!layerListEl.childElementCount){
+      const em=document.createElement("div");em.className="ps-layer-empty";
+      em.textContent=q?"没有匹配「"+layerSearchQuery.trim()+"」的图层":"没有符合筛选条件的图层";
       layerListEl.append(em);
     }
     syncLayerControls();
@@ -10481,12 +10517,12 @@
         {label:"去色",kbd:"Ctrl+Shift+U",run:()=>applyFilter("grayscale")},
         {label:"反相",kbd:"Ctrl+I",run:()=>applyFilter("invert")},
         "---",
-        {label:"色彩平衡…",disabled:true},
+        {label:"色彩平衡…",run:()=>toneDialog("colorBalance")},
         {label:"黑白…",disabled:true},
-        {label:"照片滤镜…",disabled:true},
+        {label:"照片滤镜…",run:()=>toneDialog("photoFilter")},
         {label:"通道混合器…",disabled:true},
         {label:"颜色查找…",disabled:true},
-        {label:"渐变映射…",disabled:true},
+        {label:"渐变映射…",run:()=>toneDialog("gradientMap")},
         {label:"可选颜色…",disabled:true},
         {label:"阴影/高光…",disabled:true},
         {label:"HDR 色调…",disabled:true},
@@ -10549,6 +10585,9 @@
         {label:"曲线…",run:()=>toneDialog("curves")},
         {label:"曝光度…",run:()=>toneDialog("exposure")},
         {label:"色相/饱和度…",run:()=>toneDialog("hsl")},
+        {label:"色彩平衡…",run:()=>toneDialog("colorBalance")},
+        {label:"照片滤镜…",run:()=>toneDialog("photoFilter")},
+        {label:"渐变映射…",run:()=>toneDialog("gradientMap")},
         {label:"阈值…",run:()=>toneDialog("threshold")},
         {label:"海报化…",run:()=>toneDialog("posterize")},
         "---",
@@ -11041,6 +11080,13 @@
     bright:{name:"亮度/对比度",initial:{kind:"bright",bright:0,contrast:0},fields:[["bright","亮度",-150,150,1,""],["contrast","对比度",-100,100,1,""]]},
     exposure:{name:"曝光度",initial:{kind:"exposure",exp:0,offset:0,gamma:1},fields:[["exp","曝光度",-5,5,0.05," EV"],["offset","位移",-0.5,0.5,0.01,""],["gamma","灰度系数",0.1,10,0.01,""]]},
     hsl:{name:"色相/饱和度",initial:{kind:"hsl",hue:0,sat:0,light:0},fields:[["hue","色相",-180,180,1,"°"],["sat","饱和度",-100,100,1,""],["light","明度",-100,100,1,""]]},
+    colorBalance:{name:"色彩平衡",initial:{kind:"colorBalance",s0:0,s1:0,s2:0,m0:0,m1:0,m2:0,h0:0,h1:0,h2:0},fields:[
+      ["s0","阴影 青↔红",-100,100,1,""],["s1","阴影 洋红↔绿",-100,100,1,""],["s2","阴影 黄↔蓝",-100,100,1,""],
+      ["m0","中间调 青↔红",-100,100,1,""],["m1","中间调 洋红↔绿",-100,100,1,""],["m2","中间调 黄↔蓝",-100,100,1,""],
+      ["h0","高光 青↔红",-100,100,1,""],["h1","高光 洋红↔绿",-100,100,1,""],["h2","高光 黄↔蓝",-100,100,1,""]
+    ]},
+    photoFilter:{name:"照片滤镜",initial:{kind:"photoFilter",color:"#ec8a00",density:35},fields:[["density","浓度",1,100,1,"%"]]},
+    gradientMap:{name:"渐变映射",initial:{kind:"gradientMap",from:"#000000",to:"#ffffff"},fields:[]},
     threshold:{name:"阈值",initial:{kind:"threshold",level:128},fields:[["level","阈值色阶",1,255,1,""]]},
     posterize:{name:"海报化",initial:{kind:"posterize",levels:4},fields:[["levels","色阶数",2,64,1,""]]},
     desat:{name:"去色",initial:{kind:"desat"},fields:[]},
@@ -11090,7 +11136,7 @@
       for(let n=0;n<256;n++)lut[n]=Math.round(Math.round(n/255*(lv-1))/(lv-1)*255);
     }else if(kind==="invert"){
       for(let n=0;n<256;n++)lut[n]=255-n;
-    }else if(kind==="desat"||kind==="hsl"){
+    }else if(kind==="desat"||kind==="hsl"||kind==="colorBalance"||kind==="photoFilter"||kind==="gradientMap"){
       for(let n=0;n<256;n++)lut[n]=n;
     }else throw Error("无效调整");
     return lut;
@@ -11110,6 +11156,39 @@
         h=(h+dh+1)%1;s=clamp(s*sf,0,1);lg=dl>=0?lg+(1-lg)*dl:lg*(1+dl);
         const [r,g,b]=hslToRgb(h,s,clamp(lg,0,1));
         d[i]+=(r-d[i])*k;d[i+1]+=(g-d[i+1])*k;d[i+2]+=(b-d[i+2])*k;
+      }
+      dctx.putImageData(image,0,0);return;
+    }
+    if(adj.kind==="colorBalance"){
+      const v=k=>clamp(Number(adj[k])||0,-100,100),sh=[v("s0"),v("s1"),v("s2")],md=[v("m0"),v("m1"),v("m2")],hi=[v("h0"),v("h1"),v("h2")];
+      for(let i=0;i<d.length;i+=4){
+        if(!d[i+3])continue;
+        let k=amount;for(const mask of masks)k*=mask[i+3]/255;
+        if(k<=0)continue;
+        const L=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255,ws=(1-L)*(1-L),wh=L*L,wm=Math.max(0,1-ws-wh);
+        for(let c=0;c<3;c++)d[i+c]=clamp(d[i+c]+(ws*sh[c]+wm*md[c]+wh*hi[c])*.55*k,0,255);
+      }
+      dctx.putImageData(image,0,0);return;
+    }
+    const toneRGB=(v,fb)=>{const m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(v||""));return m?[parseInt(m[1],16),parseInt(m[2],16),parseInt(m[3],16)]:fb};
+    if(adj.kind==="photoFilter"){
+      const fc=toneRGB(adj.color,[236,138,0]),dens=clamp(Number(adj.density)||0,0,100)/100*.75;
+      for(let i=0;i<d.length;i+=4){
+        if(!d[i+3])continue;
+        let k=amount;for(const mask of masks)k*=mask[i+3]/255;
+        if(k<=0)continue;
+        for(let c=0;c<3;c++)d[i+c]+=(fc[c]-d[i+c])*dens*k;
+      }
+      dctx.putImageData(image,0,0);return;
+    }
+    if(adj.kind==="gradientMap"){
+      const lo=toneRGB(adj.from,[0,0,0]),up=toneRGB(adj.to,[255,255,255]);
+      for(let i=0;i<d.length;i+=4){
+        if(!d[i+3])continue;
+        let k=amount;for(const mask of masks)k*=mask[i+3]/255;
+        if(k<=0)continue;
+        const L=clamp((d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255,0,1);
+        for(let c=0;c<3;c++)d[i+c]+=(lo[c]+(up[c]-lo[c])*L-d[i+c])*k;
       }
       dctx.putImageData(image,0,0);return;
     }
@@ -11186,7 +11265,17 @@
         graph.onpointerup=graph.onpointercancel=()=>{index=-1};draw();
       }else{
         const defs=def.fields||[];
-        if(!defs.length){const note=document.createElement("small");note.textContent="该调整没有可调参数，点击「确定」即可应用到下方图层。";fields.append(note)}
+        const colorRow=(key,title)=>{
+          const label=document.createElement("label");label.className="ps-tone-color-row";
+          const cap=document.createElement("span");cap.textContent=title;
+          const input=document.createElement("input");input.type="color";input.id="ps-adjf-"+key;input.value=a[key]||"#000000";
+          const out=document.createElement("output");out.textContent=input.value;
+          input.oninput=()=>{a[key]=input.value;out.textContent=input.value;preview()};
+          label.append(cap,input,out);fields.append(label);
+        };
+        if(kind==="photoFilter")colorRow("color","滤镜颜色");
+        if(kind==="gradientMap"){colorRow("from","阴影颜色");colorRow("to","高光颜色")}
+        if(!defs.length&&kind!=="gradientMap"){const note=document.createElement("small");note.textContent="该调整没有可调参数，点击「确定」即可应用到下方图层。";fields.append(note)}
         for(const [key,title,min,max,step,unit] of defs){
           const label=document.createElement("label");
           label.innerHTML=`${title}<input id="ps-adjf-${key}" type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
@@ -11216,8 +11305,9 @@
     }],
     ["色阶…    Ctrl+L",()=>toneDialog("levels")],["曲线…    Ctrl+M",()=>toneDialog("curves")],
     ["亮度/对比度…",()=>toneDialog("bright")],["曝光度…",()=>toneDialog("exposure")],
-    ["色相/饱和度…    Ctrl+Alt+U",()=>toneDialog("hsl")],["阈值…",()=>toneDialog("threshold")],
-    ["海报化…",()=>toneDialog("posterize")],"---",
+    ["色相/饱和度…    Ctrl+Alt+U",()=>toneDialog("hsl")],["色彩平衡…",()=>toneDialog("colorBalance")],
+    ["照片滤镜…",()=>toneDialog("photoFilter")],["渐变映射…",()=>toneDialog("gradientMap")],
+    ["阈值…",()=>toneDialog("threshold")],["海报化…",()=>toneDialog("posterize")],"---",
     ["去色",()=>toneDialog("desat")],["反相",()=>toneDialog("invert")]
   ]);
   $("ps-layer-folder").onclick=()=>{

@@ -2,8 +2,7 @@
   <!-- 顶部：品牌 + 菜单 + 快捷操作 + 界面设置（单行 36px） -->
   <div class="ps-menubar" id="ps-menubar" role="menubar" aria-label="Photoshop 主菜单">
     <a class="ps-ico-btn ps-home-link" href="index.html" title="返回 Conium Acid 的工具箱首页" aria-label="返回工具箱首页">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
-      <span>工具箱</span>
+      <b class="ps-brand-mark" aria-hidden="true">Ps</b>
     </a>
     <button type="button" class="ps-ico-btn ps-mobile-menu-btn" id="ps-mobile-menu-btn" title="打开菜单" aria-label="打开或收起主菜单" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -77,6 +76,7 @@
       <button type="button" class="ps-tool" data-tool="move" aria-pressed="false" title="移动 / 变换 (V)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 3l14 9-6.5 1.5L9.5 20z"/></svg><span class="ps-tool-name">移动</span><kbd>V</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <button type="button" class="ps-tool" data-tool="select" aria-pressed="false" title="选框工具：矩形 / 椭圆 (M)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-dasharray="3 2.5"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span class="ps-tool-name">选框</span><kbd>M</kbd>
       </button>
@@ -89,9 +89,11 @@
       <button type="button" class="ps-tool" data-tool="quick" aria-pressed="false" title="快速选择：在目标上涂抹自动生长选区 (Shift+W)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z" stroke-dasharray="3 2"/><path d="m16 16 5 5"/><path d="M11 8v6M8 11h6" stroke-width="1.6"/></svg><span class="ps-tool-name">快速选择</span><kbd>⇧W</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <button type="button" class="ps-tool" data-tool="crop" aria-pressed="false" title="裁剪画布 (C)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg><span class="ps-tool-name">裁剪</span><kbd>C</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <div class="ps-tool-group" data-tool-group="brush">
         <button type="button" class="ps-tool ps-tool-main" data-tool="brush" data-group-main="brush" aria-pressed="true" title="画笔工具组 (B / Shift+B 切换 · 悬停 / 右键 / 长按展开)">
           <span class="ps-tool-ico" data-group-ico="brush"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L11 17l-4 1 1-4z"/><path d="M7 18c-1.5 0-3 1-3 2.5 2 0 4-.5 5-2"/></svg></span><span class="ps-tool-name" data-group-name="brush">画笔</span><kbd>B</kbd>
@@ -119,12 +121,14 @@
       <button type="button" class="ps-tool" data-tool="histbrush" aria-pressed="false" title="历史记录画笔：把历史源状态涂抹回来 (Y)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span class="ps-tool-name">历史画笔</span><kbd>Y</kbd>
       </button>
-            <button type="button" class="ps-tool" data-tool="fill" aria-pressed="false" title="油漆桶填充 (G)">
+      <span class="ps-tool-sep" aria-hidden="true"></span>
+      <button type="button" class="ps-tool" data-tool="fill" aria-pressed="false" title="油漆桶填充 (G)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m19 11-8-8-8.5 8.5a2.1 2.1 0 0 0 0 3l5 5a2.1 2.1 0 0 0 3 0z"/><path d="M5 2 11 8M2 13h15"/><path d="M20 15s2 2.2 2 3.5a2 2 0 0 1-4 0c0-1.3 2-3.5 2-3.5z"/></svg><span class="ps-tool-name">填充</span><kbd>G</kbd>
       </button>
       <button type="button" class="ps-tool" data-tool="gradient" aria-pressed="false" title="渐变填充 (K)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M11 4v16M15 4v16" opacity=".5"/></svg><span class="ps-tool-name">渐变</span><kbd>K</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <div class="ps-tool-group" data-tool-group="shape">
         <button type="button" class="ps-tool ps-tool-main" data-tool="shape" data-group-main="shape" aria-pressed="false" title="形状工具组 (U 切换 · 悬停 / 右键 / 长按展开)">
           <span class="ps-tool-ico" data-group-ico="shape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="9" height="9" rx="1.5"/><circle cx="16.5" cy="16.5" r="4.5"/></svg></span><span class="ps-tool-name" data-group-name="shape">矩形工具</span><kbd>U</kbd>
@@ -145,6 +149,7 @@
       <button type="button" class="ps-tool" data-tool="pen" aria-pressed="false" title="钢笔工具：点击添加锚点，拖动调整贝塞尔手柄 (P)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 19 7-7-4-4-7 7z"/><path d="m12 19-2 2 2-2 2 2"/><path d="M15 8V3l4 1-1 4z"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="ps-tool-name">钢笔</span><kbd>P</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <div class="ps-tool-group" data-tool-group="text">
         <button type="button" class="ps-tool ps-tool-main" data-tool="text" data-group-main="text" aria-pressed="false" title="文字工具组 (T 当前方向 · Shift+T 切换横排/直排 · 悬停 / 右键 / 长按展开)">
           <span class="ps-tool-ico" data-group-ico="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg></span><span class="ps-tool-name" data-group-name="text">横排文字</span><kbd>T</kbd>
@@ -155,14 +160,17 @@
           <button type="button" role="menuitem" data-subtool="vtext" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v16M12 4v16M17 4v10M17 18v2"/></svg><span>直排文字工具</span><kbd>⇧T</kbd></button>
         </div>
       </div>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <button type="button" class="ps-tool" data-tool="eyedropper" aria-pressed="false" title="吸管取色 (I)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m19 5-4-4-2 2 1 1-9 9-2 5 5-2 9-9 1 1z"/></svg><span class="ps-tool-name">吸管</span><kbd>I</kbd>
       </button>
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <button type="button" class="ps-tool" data-tool="hand" aria-pressed="false" title="抓手平移画布 (H / 空格)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12l-1.8-1.8a1.5 1.5 0 0 0-2.1 2.1l4.7 5.7A5 5 0 0 0 13.7 20H15a5 5 0 0 0 5-5v-4a1.5 1.5 0 0 0-2 0z"/></svg><span class="ps-tool-name">抓手</span><kbd>H</kbd>
       </button>
       <button type="button" class="ps-tool" data-tool="zoom" title="缩放 (Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7M6 10h8M10 6v8"/></svg><span class="ps-tool-name">缩放</span><kbd>Z</kbd></button>
 
+      <span class="ps-tool-sep" aria-hidden="true"></span>
       <!-- 前景色 / 背景色 -->
       <div class="ps-swatches" title="前景色 / 背景色 (X 交换, D 重置)">
         <label class="ps-swatch fg" id="ps-fg-swatch" style="background:#1c5bdc" title="前景色">
@@ -452,9 +460,15 @@
           <div class="ps-locks"><button type="button" class="ps-btn" id="ps-alpha" title="锁定透明像素" aria-pressed="false">锁透明</button><button type="button" class="ps-btn" id="ps-more" aria-label="图层菜单">•••</button></div>
         </div>
 
-        <div class="ps-layer-search">
-          <input type="search" id="ps-layer-search" placeholder="搜索图层…" aria-label="搜索图层" autocomplete="off">
-          <button type="button" id="ps-layer-search-clear" title="清除搜索" aria-label="清除图层搜索" hidden>×</button>
+        <div class="ps-layer-tools">
+          <div class="ps-layer-search">
+            <input type="search" id="ps-layer-search" placeholder="搜索图层…" aria-label="搜索图层" autocomplete="off">
+            <button type="button" id="ps-layer-search-clear" title="清除搜索" aria-label="清除图层搜索" hidden>×</button>
+          </div>
+          <button type="button" class="ps-layer-filter-btn" id="ps-layer-filter-btn" title="筛选图层" aria-label="筛选图层" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.6l-3.6 1.8v-7.4z"/></svg>
+            <i aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="ps-layer-list" id="ps-layer-list" role="list"></div>
