@@ -1,5 +1,27 @@
 [
   {
+    "version": "4.6.15",
+    "date": "2026-12-25",
+    "title": "V4.6.15：PSD 文字与效果保真写回、最近使用项、自动保存与全屏幕适配",
+    "notes": [
+      "PSD 文字保真继续补齐：支持解析字重/伪粗体、伪斜体、下划线、删除线、大小写、字距与多行行距；打开 PSD 后未修改的文字层在导出时会原样写回原始 TySh 文字引擎块和原始图层矩形，Photoshop 重新打开仍是可编辑文字，字体、字形和排版保持原样；移动、改字或涂抹后会自动失效，不会写回粘贴到旧位置。",
+      "PSD 图层效果保真：重写内阴影与内发光渲染，支持阻塞/扩展、角度、距离和只在形状内部着色；未修改的图层样式在导出时原样写回 lfx2/lrFX 原始描述符，完整保留斜面浮雕、光泽、图案叠加等暂未建模的效果，避免导出丢效果。",
+      "修复新建文档弹窗预设区不能往下滑：预设列表与右侧说明改为独立可滚动区域，桌面和手机横竖屏都能滚到「移动设备」等分类的最后一行。",
+      "主页空状态新增「最近使用项」：自动保存最近打开或保存的工程缩略图、尺寸与时间，点击可直接重新打开，支持一键清除记录。",
+      "「文件」菜单新增「自动保存」勾选开关（默认开启）：关闭后停止定时与页面隐藏恢复快照并清理旧快照，开关状态在本机持久保留。",
+      "手机竖屏底部工具栏适配不同屏幕比例：常用工具按屏宽弹性收缩，色板与「全部」按钮固定保留，不再在窄屏/安卓手机上把「全部」挤出屏幕；展开后 32 个工具全部平铺，「收起」按钮固定在右下角，已覆盖 320～430px 宽度的常见竖屏。"
+    ],
+    "en": [
+      "V4.6.15: Lossless PSD Text/Effects Write-back, Recent Items, Auto Save and Full Screen Adaptation",
+      "PSD text fidelity improved further: parses font weight/faux bold, faux italic, underline, strikethrough, caps, tracking and multi-line leading. Unmodified imported text layers write back their original TySh text-engine block and original layer rectangle on export, so Photoshop reopens them as editable text with the original font, glyphs and layout; moving, editing or painting on the text invalidates the write-back so stale text is never pasted at the old position.",
+      "PSD layer-effect fidelity: rewrote inner shadow and inner glow rendering with choke/spread, angle, distance and inside-only coverage; unmodified layer styles write back their original lfx2/lrFX descriptors on export, preserving bevel, satin, pattern overlay and other not-yet-modeled effects without loss.",
+      "Fixed the New Document preset area not scrolling: the preset list and detail panel are now independently scrollable so desktop and mobile portrait/landscape can reach the last row of categories such as Mobile.",
+      "Added Recent Items to the empty home screen: stores thumbnails, size and time for recently opened or saved projects, reopens them with a click, and supports clearing all records.",
+      "Added an Auto Save checkbox in the File menu (on by default): turning it off stops scheduled and page-hide recovery snapshots and clears the latest snapshot, and the state persists locally.",
+      "Mobile portrait bottom toolbar now adapts to different screen ratios: common tools shrink elastically with screen width while the color swatch and All button stay pinned and visible, no longer pushed off-screen on narrow/Android phones. The expanded panel tiles all 32 tools with a fixed bottom-right Collapse button, verified across common portrait widths from 320 to 430px."
+    ]
+  },
+  {
     "version": "4.6.14",
     "date": "2026-12-25",
     "title": "V4.6.14：PSD 图层效果高保真，手机端操作与形状智能对象",

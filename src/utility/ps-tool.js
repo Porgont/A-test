@@ -719,6 +719,63 @@
     recentFiles=[name,...recentFiles.filter(x=>x!==name)].slice(0,8);
     try{localStorage.setItem(RECENT_FILES_KEY,JSON.stringify(recentFiles))}catch{}
   }
+  /* ---------- 主页「最近使用项」：缩略图 + IndexedDB 工程快照，点击可直接重新打开 ---------- */
+  const RECENT_ITEMS_KEY="ps-recent-items-v1";
+  let recentItems=[];
+  try{recentItems=JSON.parse(localStorage.getItem(RECENT_ITEMS_KEY)||"[]").filter(x=>x&&x.id&&x.name)}catch{}
+  function renderRecentHome(){
+    const wrap=$("ps-recent"),grid=$("ps-recent-grid");if(!wrap||!grid)return;
+    recentItems=recentItems.filter(x=>x&&x.id&&x.name);
+    wrap.hidden=!recentItems.length;grid.innerHTML="";
+    for(const it of recentItems){
+      const card=document.createElement("button");card.type="button";card.className="ps-recent-card";card.title="打开 "+it.name;
+      const th=document.createElement("div");th.className="ps-recent-thumb";
+      if(it.thumb){const img=document.createElement("img");img.alt="";img.src=it.thumb;th.append(img)}
+      const b=document.createElement("b");b.textContent=it.name;
+      const sm=document.createElement("small");sm.textContent=`${it.kind||"工程"} · ${it.w||"?"} × ${it.h||"?"}`;
+      card.append(th,b,sm);card.onclick=()=>openRecentItem(it.id);grid.append(card);
+    }
+  }
+  async function openRecentItem(id){
+    const it=recentItems.find(x=>x.id===id);if(!it)return;
+    try{
+      toast("正在打开最近使用项…");
+      const rec=await autosaveStore("readonly",st=>st.get("recent:"+id));
+      if(!rec?.proj)throw Error("快照已不存在");
+      await loadProjectObject(rec.proj,it.name);
+    }catch(err){toast("无法打开最近使用项："+(err?.message||err))}
+  }
+  async function saveRecentSnapshot(name){
+    if(!name||!docs.length)return;
+    try{commitTransform();commitTextEdit()}catch{}
+    const old=recentItems.find(x=>x.name===name);
+    const id=old?.id||("r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+    let thumb="";
+    try{
+      const c=document.createElement("canvas");c.width=240;c.height=180;const x=c.getContext("2d");
+      const aw=display.width||W,ah=display.height||H,s=Math.min(240/aw,180/ah);
+      if(aw>0&&ah>0){x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(display,(240-aw*s)/2,(180-ah*s)/2,aw*s,ah*s);thumb=c.toDataURL("image/png")}
+    }catch{}
+    const ext=(String(name).match(/\.([^.]+)$/)||[])[1]||"";
+    const meta={id,name:String(name),w:W,h:H,time:Date.now(),kind:ext?ext.toUpperCase():"工程",thumb};
+    recentItems=[meta,...recentItems.filter(x=>x.name!==name&&x.id!==id)].slice(0,8);
+    for(let n=recentItems.length;n>=1;n--){
+      try{localStorage.setItem(RECENT_ITEMS_KEY,JSON.stringify(recentItems.slice(0,n)));if(n<recentItems.length)recentItems=recentItems.slice(0,n);break}catch{}
+    }
+    renderRecentHome();
+    try{
+      const proj=serializeProject();
+      await autosaveStore("readwrite",st=>st.put({proj,docName:name,savedAt:Date.now()},"recent:"+id));
+    }catch(err){/* 超出配额时保留缩略图记录，不打断编辑 */}
+  }
+  $("ps-recent-clear")?.addEventListener("click",async e=>{
+    e.stopPropagation();
+    const ids=recentItems.map(x=>x.id);recentItems=[];
+    try{localStorage.removeItem(RECENT_ITEMS_KEY)}catch{}
+    try{await autosaveStore("readwrite",st=>{for(const id of ids)st.delete("recent:"+id)})}catch{}
+    renderRecentHome();toast("已清除最近使用记录");
+  });
+  renderRecentHome();
   function snapshotCurrentDoc(){
     const d=docs.find(x=>x.id===activeDocId);if(!d)return;
     Object.assign(d,{
@@ -1298,31 +1355,8 @@
       bctx.globalCompositeOperation="source-over";
       sctx.drawImage(scratchB,0,0);
     }
-    if(fx.innerGlow?.on){
-      bctx.clearRect(0,0,W,H);
-      bctx.drawImage(l.canvas,0,0);
-      bctx.globalCompositeOperation="source-atop";
-      bctx.shadowColor=rgbaStr(fx.innerGlow.color,fx.innerGlow.opacity);
-      bctx.shadowBlur=fx.innerGlow.size||12;
-      bctx.strokeStyle=rgbaStr(fx.innerGlow.color,fx.innerGlow.opacity);
-      bctx.lineWidth=2;bctx.strokeRect(-4,-4,W+8,H+8);
-      bctx.shadowBlur=0;bctx.globalCompositeOperation="source-over";
-      sctx.drawImage(scratchB,0,0);
-    }
-    if(fx.innerShadow?.on){
-      const rad=(fx.innerShadow.angle||120)*Math.PI/180,dist=fx.innerShadow.dist||6;
-      bctx.clearRect(0,0,W,H);
-      bctx.save();
-      bctx.drawImage(l.canvas,0,0);
-      bctx.globalCompositeOperation="source-atop";
-      bctx.shadowColor=rgbaStr(fx.innerShadow.color,fx.innerShadow.opacity);
-      bctx.shadowBlur=fx.innerShadow.size||10;
-      bctx.shadowOffsetX=Math.cos(rad)*dist;bctx.shadowOffsetY=Math.sin(rad)*dist;
-      bctx.globalCompositeOperation="source-in";
-      bctx.drawImage(l.canvas,0,0);
-      bctx.restore();
-      sctx.drawImage(scratchB,0,0);
-    }
+    if(fx.innerGlow?.on)drawInnerEffect(sctx,l.canvas,{...fx.innerGlow,dist:0,angle:0});
+    if(fx.innerShadow?.on)drawInnerEffect(sctx,l.canvas,fx.innerShadow);
     // 2. 应用无损图层蒙版
     if(l.mask){
       sctx.save();
@@ -1353,6 +1387,28 @@
       }
     }
     return out;
+  }
+  function drawInnerEffect(destCtx,shape,o){
+    const sz=Math.max(0,Number(o.size)||0),sp=clamp(Number(o.spread??0),0,100);
+    const spreadPx=sp>0?Math.max(1,Math.round((sp/100)*Math.max(2,sz))):0;
+    const blurPx=Math.max(0,sz*(1-sp/140));
+    // 内阴影/内发光：把形状外部当作投射源，阴影从边缘向形状内部投射，再裁回原形状
+    const hole=makeCanvas(W,H),hc=hole.getContext("2d");
+    hc.fillStyle="#fff";hc.fillRect(0,0,W,H);
+    hc.globalCompositeOperation="destination-out";hc.drawImage(shape,0,0);
+    const source=spreadPx>0?dilateMask(hole,spreadPx,"#ffffff"):hole;
+    const buf=makeCanvas(W,H),bc=buf.getContext("2d");
+    bc.save();
+    bc.shadowColor=rgbaStr(o.color,o.opacity);
+    bc.shadowBlur=blurPx;
+    const rad=(o.angle||0)*Math.PI/180,dist=Number(o.dist)||0;
+    bc.shadowOffsetX=Math.cos(rad)*dist;bc.shadowOffsetY=Math.sin(rad)*dist;
+    bc.drawImage(source,0,0);
+    bc.restore();
+    bc.globalCompositeOperation="destination-out";bc.drawImage(source,0,0);
+    bc.globalCompositeOperation="destination-in";bc.drawImage(shape,0,0);
+    bc.globalCompositeOperation="source-over";
+    destCtx.drawImage(buf,0,0);
   }
   function drawStrokeInstance(destCtx,silhouette,st){
     if(!st?.on||!(st.size>0))return;
@@ -6667,7 +6723,12 @@
             const de=psdMatchDouble(ts,d,0x3c,0x3e);
             const seg=psdLatin(ts,d,de);
             const get=(k,def=0)=>{const m=seg.match(new RegExp("\\/"+k+"\\s+(-?[0-9.]+)"));return m?fmtNum(m[1]):def};
-            blocks.push({font:Math.round(get("Font",0)),size:get("FontSize",0),tracking:get("Tracking",0),baseline:get("BaselineShift",0),leading:get("Leading",0),fauxBold:get("FauxBold",0),fauxItalic:get("FauxItalic",0)});
+            const getFlag=(k,def=false)=>{const m=seg.match(new RegExp("\\/"+k+"\\s+(true|false|1|0)\\b"));return m?(m[1]==="true"||m[1]==="1"):def};
+            const capCode=Math.round(get("FontCaps",0));
+            blocks.push({font:Math.round(get("Font",0)),size:get("FontSize",0),tracking:get("Tracking",0),baseline:get("BaselineShift",0),leading:get("Leading",0),
+              fauxBold:getFlag("FauxBold",false),fauxItalic:getFlag("FauxItalic",false),
+              underline:getFlag("Underline",false),strike:getFlag("Strikethrough",false),
+              caps:capCode===1?"small":capCode>=2?"all":"",script:""});
             i=Math.max(i+1,de);
           }
         }
@@ -6698,6 +6759,9 @@
     let autoLeading=125;
     const alm=lat.match(/\/AutoLeading\s+([0-9.]+)/);
     if(alm&&alm[1]>30&&alm[1]<400)autoLeading=Math.round(alm[1]);
+    // 多行文字保真：优先读取 StyleRun 里的绝对 Leading（px）并换算成字号百分比
+    const leadB=sr.blocks.find(b=>(b.leading||0)>0&&(b.size||0)>0);
+    if(leadB){const lp=Math.round(leadB.leading/leadB.size*1000)/10;if(lp>=55&&lp<=400)autoLeading=lp}
     const fallbackFontMatch=lat.match(/\/FontSet[\s\S]{0,4000}?\/Name\s*\(([^)]+)\)/);
     const fallbackFont=fallbackFontMatch?fallbackFontMatch[1].replace(/^\//,"").replace(/\u0000/g,"").replace(/^þÿ/,"").trim():"MicrosoftYaHei-Regular";
     const fontAt=idx=>fonts[idx]||fonts[0]||fallbackFont;
@@ -6721,7 +6785,7 @@
     const R=r.planes[0],G=r.planes[1],B=r.planes[2],A=r.planes[-1],n=R?R.length:0;
     if(R&&G&&B){const step=Math.max(1,Math.floor(n/4000));for(let k=0;k<n;k+=step){if(A&&A[k]<=32)continue;rs+=R[k];gs+=G[k];bs+=B[k];cnt++}}
     const color=cnt>0?rgbToHex(Math.round(rs/cnt),Math.round(gs/cnt),Math.round(bs/cnt)):"#000000";
-    const blocks=sr.blocks.length?sr.blocks:[{font:0,size,tracking:0,baseline:0,fauxBold:0,fauxItalic:0}];
+    const blocks=sr.blocks.length?sr.blocks:[{font:0,size,tracking:0,baseline:0,fauxBold:false,fauxItalic:false,underline:false,strike:false,caps:"",script:""}];
     const lens=sr.lens.length?sr.lens:[text.length];
     const runs=[],used=new Map();
     let pos=0,ri=0;
@@ -6738,8 +6802,10 @@
       // PS 的 Tracking 单位是 1/1000 em，而网页端为像素：按当前字号换算，避免导入后一编辑就严重重叠
       const runTracking=Math.round((st.tracking||0)*runSize/1000*10)/10;
       runs.push({
-        start:pos,end,font:available?resolved.family:psName,psFont:psName,weight:String(fs.weight),size:runSize,color,
-        italic:fs.italic||!!st.fauxItalic,underline:false,strike:false,tracking:runTracking,caps:"",script:"",
+        start:pos,end,font:available?resolved.family:psName,psFont:psName,
+        weight:String(st.fauxBold&&Number(fs.weight)<600?700:fs.weight),size:runSize,color,
+        italic:fs.italic||!!st.fauxItalic,underline:!!st.underline,strike:!!st.strike,tracking:runTracking,
+        caps:st.caps||"",script:st.script||"",
         baseline:Math.round(st.baseline||0),missing:!available,resolvedFamily:resolved.family
       });
       pos=end;ri++;
@@ -7155,7 +7221,9 @@
         alphaLock:!!(r.locks&1),lockPos:!!(r.locks&4||r.locks&2),
         colorLabel:LABEL_COLORS[r.label]||"",mask:maskCanvas,
         fillOpacity:Math.round(r.fillOp/255*100),
-        textData:r.textData||null,fx:r.fx||null
+        textData:r.textData||null,fx:r.fx||null,
+        rawTysh:r.tysh||null,rawLfx2:r.lfxRaw||null,rawLrFx:r.lrFxRaw||null,
+        rawRect:r.planes?{left:r.left,top:r.top,w:r.lw,h:r.lh}:null
       });
     }
     if(!outLayers.length){
@@ -7230,14 +7298,25 @@
       recChunks.push(...rec);
     }
     function pushPixelLayer(l,srcCanvas){
-      const img=(srcCanvas||l.ctx.canvas).getContext("2d").getImageData(0,0,w,h).data;
-      const A=new Uint8Array(total),R=new Uint8Array(total),G=new Uint8Array(total),B=new Uint8Array(total);
-      for(let i=0;i<total;i++){const q=i*4;R[i]=img[q];G[i]=img[q+1];B[i]=img[q+2];A[i]=img[q+3]}
+      const cv=srcCanvas||l.ctx.canvas;
+      const img=cv.getContext("2d").getImageData(0,0,w,h).data;
+      // 仅当文字内容/位置/变换与样式均未改动且无蒙版时，才原样写回原始 TySh 及原图层矩形
+      let rawTysh=null,tr=null;
+      if(l._psdRaw?.tysh&&l.textData&&l._psdSig?.text&&!l.mask){
+        try{
+          const rr=l._psdRaw.rect;
+          // 移动、缩放、旋转会改 textData 里的 x/y/w/h/matrix，改字改样式也会改签名；缺字回退重绘像素不影响该签名
+          if(JSON.stringify(l.textData)===l._psdSig.text&&rr&&rr.w>0&&rr.h>0&&rr.left>=0&&rr.top>=0&&rr.left+rr.w<=w&&rr.top+rr.h<=h){rawTysh=l._psdRaw.tysh;tr=rr;}
+        }catch{}
+      }
+      const rw=tr?tr.w:w,rh=tr?tr.h:h,rl=tr?tr.left:0,rt=tr?tr.top:0,rtotal=rw*rh;
+      const A=new Uint8Array(rtotal),R=new Uint8Array(rtotal),G=new Uint8Array(rtotal),B=new Uint8Array(rtotal);
+      for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){const q=((rt+yy)*w+rl+xx)*4,i=yy*rw+xx;R[i]=img[q];G[i]=img[q+1];B[i]=img[q+2];A[i]=img[q+3]}
       const chans=[];
       if(l.mask)chans.push({id:-2,data:l.mask.getContext("2d").getImageData(0,0,w,h).data.filter((_,i)=>i%4===3)});
       chans.push({id:-1,data:A},{id:0,data:R},{id:1,data:G},{id:2,data:B});
-      const rec=[I32(0),I32(0),I32(h),I32(w),U16(chans.length)];
-      for(const ch of chans)rec.push(I16(ch.id),U32(2+total));
+      const rec=[I32(rt),I32(rl),I32(rt+rh),I32(rl+rw),U16(chans.length)];
+      for(const ch of chans)rec.push(I16(ch.id),U32(2+rtotal));
       rec.push(ASC("8BIM"),ASC(blendKey[l.blend]||"norm"),new Uint8Array([Math.round((l.opacity??100)/100*255),l.clipped?1:0,l.visible?8:10,0]));
       const ex=[];
       if(l.mask){
@@ -7252,10 +7331,26 @@
       if(fill!==255){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("iOpa"),4);new DataView(b.buffer).setUint32(8,4);b[12]=fill;ex.push(b)}
       const lab=labelIdx[l.colorLabel]||0;
       if(lab){const b=new Uint8Array(20);b.set(ASC("8BIM"),0);b.set(ASC("lclr"),4);const v=new DataView(b.buffer);v.setUint32(8,8);v.setUint16(12,lab);ex.push(b)}
+      // 原始 TySh 文本块原样写回（文字与像素都未编辑时），让 Photoshop 仍按原文字引擎渲染并保持可编辑
+      if(rawTysh){
+        try{
+          const tb=rawTysh;
+          ex.push(ASC("8BIM"),ASC("TySh"),U32(tb.length),tb);if(tb.length%2)ex.push(new Uint8Array([0]));
+        }catch{}
+      }
       if(l.fx){
         try{
-          const fxp=psdBuildLfx2Payload(cloneFX(l.fx));
-          if(fxp){ex.push(ASC("8BIM"),ASC("lfx2"),U32(fxp.length),fxp);if(fxp.length%2)ex.push(new Uint8Array([0]))}
+          const curSig=JSON.stringify(normalizeFX(cloneFX(l.fx)));
+          const rawFx=(l._psdRaw?.lfx2&&l._psdSig?.fx===curSig)?{key:"lfx2",data:l._psdRaw.lfx2}
+            :(l._psdRaw?.lrFx&&l._psdSig?.fx===curSig)?{key:"lrFX",data:l._psdRaw.lrFx}:null;
+          if(rawFx?.data?.length){
+            // 样式未修改：保留 PSD 原始 lfx2/lrFX，完整带上未建模的斜面浮雕、光泽、图案叠加等效果；
+            // 这样导出文件在 Photoshop 中重新打开时仍由原样式描述符渲染。
+            ex.push(ASC("8BIM"),ASC(rawFx.key),U32(rawFx.data.length),rawFx.data);if(rawFx.data.length%2)ex.push(new Uint8Array([0]));
+          }else{
+            const fxp=psdBuildLfx2Payload(cloneFX(l.fx));
+            if(fxp){ex.push(ASC("8BIM"),ASC("lfx2"),U32(fxp.length),fxp);if(fxp.length%2)ex.push(new Uint8Array([0]))}
+          }
         }catch{}
       }
       const exLen=ex.reduce((s,a)=>s+a.length,0);
@@ -9601,6 +9696,17 @@
               td.psdText=true;td.missingFonts=Array.isArray(L.textData.missingFonts)?[...L.textData.missingFonts]:[];l.textData=td;l.textPreviewRaster=true;
             }catch{l.textData=null}
           }
+          // 保存原始 PSD 的 TySh 文本块与 lfx2 图层样式原始描述符：内容未改时导出原样写回，
+          // 这样 Photoshop 能继续按原始文字引擎/全部样式（含暂未建模的斜面浮雕、光泽、图案叠加）渲染。
+          const raw={};
+          if(L.rawTysh&&l.textData)raw.tysh=L.rawTysh.slice();
+          if(L.rawLfx2)raw.lfx2=L.rawLfx2.slice();
+          if(L.rawLrFx&&!raw.lfx2)raw.lrFx=L.rawLrFx.slice();
+          if(Object.keys(raw).length){
+            l._psdRaw=raw;
+            l._psdSig={text:l.textData?JSON.stringify(l.textData):null,fx:l.fx?JSON.stringify(normalizeFX(cloneFX(l.fx))):null};
+            if(L.rawTysh&&L.rawRect)raw.rect=L.rawRect;
+          }
           ls[idx]=l;
         }
         const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true});
@@ -9609,6 +9715,7 @@
         if(doc){doc.activeIdx=topIdx;activeIdx=topIdx;multi.clear()}
         renderLayerList();render();syncLayerControls();updateChannelsPanel();
         recordRecentFile(file.name);
+        setTimeout(()=>saveRecentSnapshot(file.name),260);
         renderDocTabs();
         setTool("move");
         const groupCount=ls.filter(l=>l?.isFolder).length;
@@ -9637,6 +9744,7 @@
         const doc=openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l],useOpenZoom:true});
         if(doc){doc.activeIdx=0;activeIdx=0;multi.clear();renderLayerList();syncLayerControls();updateDocTab()}
         setTool("move");
+        setTimeout(()=>saveRecentSnapshot(file.name||"图片.png"),260);
       }else{
         const l=createLayer(nm,"transparent");
         const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
@@ -9694,6 +9802,7 @@
     }
     recordRecentFile(fileName);
     openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,useOpenZoom:true});
+    setTimeout(()=>saveRecentSnapshot(fileName),320);
     const loadedSet=new Set(allFonts().map(f=>f.family));
     const missing=[...new Set(layers.flatMap(l=>l.textData?.fontDeps||[]).filter(f=>f&&!loadedSet.has(f)))];
     setTool("move");
@@ -10636,6 +10745,7 @@
       {label:"存储为…",kbd:"Alt+Ctrl+S",disabled:!docs.length,run:()=>savePSD(true)},
       {label:"存储副本…",disabled:!docs.length,run:()=>savePSD(true,true)},
       {label:"恢复",disabled:true},
+      {label:"自动保存",checked:autoSaveEnabled,run:()=>setAutoSaveEnabled(!autoSaveEnabled)},
       "---",
       {label:"导出",children:[
         {label:"快速导出为 PNG",run:()=>quickExportPNG("doc")},
@@ -11057,8 +11167,22 @@
     return {format:"pugua-ps-project",version:2,W,H,smartSources:[...smartSourceMap.values()],layers:layers.map(l=>({...extraState(l),id:l.id,folded:l.folded,folderId:l.folderId,backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:l.backing.canvas.toDataURL(),mask:l.backing.mask?.toDataURL()}:null,name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,fx:l.fx,textData:l.textData,data:l.isFolder?"":l.canvas.toDataURL("image/png"),mask:l.mask?l.mask.toDataURL("image/png"):""}))};
   }
   /* ---------- 自动保存与崩溃恢复（IndexedDB） ---------- */
-  const AUTOSAVE_DB="pugua-ps-autosave-v1",AUTOSAVE_DIRTY_KEY="pugua.ps.autosave.dirty";
-  let autosaveTimer=0,autosaveBusy=false,lastAutosaveAt=0;
+  const AUTOSAVE_DB="pugua-ps-autosave-v1",AUTOSAVE_DIRTY_KEY="pugua.ps.autosave.dirty",AUTOSAVE_ENABLED_KEY="pugua.ps.autosave.enabled";
+  let autosaveTimer=0,autosaveBusy=false,lastAutosaveAt=0,autoSaveEnabled=true;
+  try{autoSaveEnabled=localStorage.getItem(AUTOSAVE_ENABLED_KEY)!=="0"}catch{}
+  async function setAutoSaveEnabled(on){
+    autoSaveEnabled=!!on;
+    try{localStorage.setItem(AUTOSAVE_ENABLED_KEY,autoSaveEnabled?"1":"0")}catch{}
+    if(!autoSaveEnabled){
+      clearTimeout(autosaveTimer);autosaveTimer=0;
+      try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}
+      try{await autosaveStore("readwrite",st=>st.delete("latest"))}catch{}
+      toast("已关闭自动保存，不再写入恢复快照");
+    }else{
+      toast("已开启自动保存");
+      if(docs.length&&dirty){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveNow,1200)}
+    }
+  }
   function autosaveDB(){
     return new Promise((res,rej)=>{
       if(!window.indexedDB){rej(new Error("no indexedDB"));return}
@@ -11075,7 +11199,7 @@
     });
   }
   async function autosaveNow(){
-    if(!docs.length||autosaveBusy)return;
+    if(!autoSaveEnabled||!docs.length||autosaveBusy)return;
     autosaveBusy=true;
     try{
       const proj=serializeProject();
@@ -11085,8 +11209,9 @@
     }catch(err){/* 存储空间不足时静默跳过，不打断编辑 */}
     autosaveBusy=false;
   }
-  function scheduleAutosave(){if(!docs.length)return;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveNow,2800)}
+  function scheduleAutosave(){if(!autoSaveEnabled||!docs.length)return;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveNow,2800)}
   async function checkAutosaveRecovery(){
+    if(!autoSaveEnabled)return;
     let dirtyFlag=null;try{dirtyFlag=localStorage.getItem(AUTOSAVE_DIRTY_KEY)}catch{}
     if(dirtyFlag!=="1"||docs.length)return;
     let rec=null;try{rec=await autosaveStore("readonly",st=>st.get("latest"))}catch{}
@@ -11104,8 +11229,8 @@
     });
     dlg.showModal();
   }
-  setInterval(()=>{if(docs.length&&dirty&&Date.now()-lastAutosaveAt>18000)autosaveNow()},18000);
-  window.addEventListener("pagehide",()=>{if(docs.length)autosaveNow();if(!dirty){try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}}});
+  setInterval(()=>{if(autoSaveEnabled&&docs.length&&dirty&&Date.now()-lastAutosaveAt>18000)autosaveNow()},18000);
+  window.addEventListener("pagehide",()=>{if(autoSaveEnabled&&docs.length)autosaveNow();if(!dirty){try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}}});
   setTimeout(()=>checkAutosaveRecovery(),1200);
   /* ---------- 命令搜索（Ctrl+Alt+P） ---------- */
   let cmdDlg=null,cmdItems=[],cmdSel=0;
@@ -11261,7 +11386,7 @@
     }
     try{
       const blob=exportPSD({name:base,trackName:!copy,silent:true});
-      if(blob)toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);
+      if(blob){toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);setTimeout(()=>saveRecentSnapshot(base+".psd"),260)}
     }catch(err){
       console.error(err);
       toast("PSD 导出失败："+(err?.message||err));
