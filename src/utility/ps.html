@@ -255,7 +255,7 @@
           <button type="button" id="ps-snap-btn" class="is-on" title="智能参考线与吸附对齐（拖动时按住 Ctrl 临时关闭）">吸附</button>
           <button type="button" id="ps-snap-menu-btn" title="选择吸附对象：画布 / 参考线 / 图层 / 网格">▾</button>
           <button type="button" id="ps-ruler-btn" class="is-on" title="显示/隐藏标尺，可从标尺拖出辅助线 (Ctrl+Alt+Shift+R)">标尺</button>
-        <button type="button" id="ps-grid-btn" title="显示/隐藏像素网格（放大到 400% 以上显示 1px 网格，不会导出到图片）">像素网格</button>
+        <button type="button" id="ps-grid-btn" class="is-on" title="显示/隐藏像素网格（放大到 400% 以上显示 1px 网格，不会导出到图片）">像素网格</button>
         <button type="button" id="ps-layout-grid-btn" title="布局网格：参考线网格 / 方形网格 / 基线网格与列网格设置">网格设置</button>
           <button type="button" id="ps-clear-guides-btn" title="清除所有手动参考线">清参考线</button>
           <span class="ps-mode-tag" title="颜色模式">RGB/8</span>
@@ -336,13 +336,6 @@
                 </div>
               </details>
             </div>
-            <div class="ps-glass-box" id="ps-glass-box" hidden>
-              <div class="ps-shape-title"><span class="ps-shape-ico">❖</span><b>高斯模糊（普通图层快捷键）</b></div>
-              <div class="ps-glass-presets is-single" id="ps-glass-presets">
-                <button type="button" id="ps-glass-blur-btn" title="在当前图层上方生成剪贴的高斯模糊副本：只模糊该图层下方画面，不添加染色、描边或投影">高斯模糊</button>
-              </div>
-              <small>点一下直接生成普通图层结构：当前形状/文字/像素层 + 上方剪贴的「高斯模糊副本」。不加染色、描边或投影；模糊画面是独立像素层，可单独移动、隐藏、删除或继续用滤镜调整。</small>
-            </div>
             <details open><summary>对齐</summary>
               <div class="ps-align-quick" id="ps-prop-align" role="group" aria-label="对齐图层到画布或选区">
                 <button type="button" data-lalign="left" title="左对齐">左</button>
@@ -393,6 +386,13 @@
             <div><button data-list="bullet">• 项目符号</button><button data-list="number">1. 编号</button></div>
           </details>
         </div>
+            </div>
+            <div class="ps-glass-box" id="ps-glass-box" hidden>
+              <div class="ps-shape-title"><span class="ps-shape-ico">❖</span><b>高斯模糊（普通图层快捷键）</b></div>
+              <div class="ps-glass-presets is-single" id="ps-glass-presets">
+                <button type="button" id="ps-glass-blur-btn" title="在当前图层上方生成剪贴的高斯模糊副本：只模糊该图层下方画面，不添加染色、描边或投影">高斯模糊</button>
+              </div>
+              <small>点一下直接生成普通图层结构：当前形状/文字/像素层 + 上方剪贴的「高斯模糊副本」。不加染色、描边或投影；模糊画面是独立像素层，可单独移动、隐藏、删除或继续用滤镜调整。</small>
             </div>
           </div>
           <div class="ps-inspector-pane" id="ps-inspector-adjust" hidden></div>
@@ -619,11 +619,10 @@
       </section>
     </aside>
 
-    <!-- 移动端底部快捷抽屉切换 -->
-    <div class="ps-mobile-nav" id="ps-mobile-nav">
-      <button type="button" data-mpane="canvas-only" aria-pressed="true">画布</button>
-      <button type="button" data-mpane="layers" aria-pressed="false">图层</button>
-    </div>
+    <!-- 移动端右侧小拉块：展开 / 收起图层面板 -->
+    <button type="button" class="ps-side-tab" id="ps-side-tab" aria-controls="ps-side" aria-expanded="false" title="展开 / 收起图层面板">
+      <span class="ps-side-tab-ico" aria-hidden="true">▤</span><span class="ps-side-tab-label">图层</span><span class="ps-side-tab-arrow" aria-hidden="true">‹</span>
+    </button>
   </div>
 </div>
 

@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.6.7",
+    "date": "2026-12-25",
+    "title": "V4.6.7：像素网格自动显示与移动端图层拉块",
+    "notes": [
+      "放大到 400% 及以上时自动显示像素网格：默认开启「像素网格」，按屏幕像素对齐绘制 1px 细线并在每 8 像素画一条强调线，网格只作用于显示层，不会导出到图片；仍可通过底部「像素网格」按钮随时关闭或重新开启。",
+      "iOS 等不支持 Canvas 原生高斯滤镜的浏览器，在打开高斯模糊滤镜或使用「高斯模糊」快捷按钮时会弹出兼容提示，说明网页已自动改用近似的降采样模糊，并说明与桌面版的差异；弹窗内可勾选「不再提示」。",
+      "属性面板中的「高斯模糊（普通图层快捷键）」整块移到属性面板最底部，不再夹在形状属性与对齐之间；选择形状、文字或像素图层后仍可一键生成剪贴的高斯模糊副本。",
+      "手机端移除底部「画布 / 图层」切换栏，改成贴在屏幕右侧的小拉块（竖排「图层」）：点按即可展开或收起图层面板，横屏时拉块会吸附在抽屉左边缘；释放出的底部高度让画布和工具栏更完整。"
+    ],
+    "en": [
+      "V4.6.7: Automatic Pixel Grid and Mobile Layers Pull Tab",
+      "Zooming to 400% or above now automatically shows the pixel grid: the Pixel Grid toggle is on by default, drawing screen-aligned 1px fine lines with an emphasis line every 8 pixels; the grid is display-only and never exported, and can still be turned off or on with the Pixel Grid button in the status bar.",
+      "On browsers without native Canvas Gaussian filtering (such as iOS Safari), opening the Gaussian Blur filter or using the Gaussian Blur shortcut now shows a compatibility notice explaining that the page automatically falls back to an approximate downsampled blur and how it may differ from desktop; the dialog includes a Do not show again checkbox.",
+      "Moved the whole Gaussian Blur (normal-layer shortcut) block in the Properties panel to the very bottom instead of between shape properties and alignment; selecting a shape, text or pixel layer still creates a clipped Gaussian blur copy in one click.",
+      "Removed the bottom Canvas / Layers bar on phones and replaced it with a small vertical Layers pull tab on the right edge: tap to open or close the Layers panel, and in landscape the tab attaches to the drawer's left edge; the freed bottom space gives the canvas and toolbars more room."
+    ]
+  },
+  {
     "version": "4.6.6",
     "date": "2026-12-25",
     "title": "V4.6.6：打开文件默认缩放统一为 31%",

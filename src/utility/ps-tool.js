@@ -68,7 +68,7 @@
   let textEdit=null; // {el, textarea, x,y,w,h, editingLayerId}
   let cloneSrc=null; // {x,y,offsetX,offsetY,active}
   let spaceDown=false,toastTimer=0,antsOffset=0,adjBackup=null;
-  let showRulers=true,showGuides=true,snapEnabled=true,showPixelGrid=false;
+  let showRulers=true,showGuides=true,snapEnabled=true,showPixelGrid=true;
   let gridConfig={show:false,type:"square",size:64,columns:12,gutter:20,margin:40,baseline:24,color:"#38bdf8",opacity:28};
   const snapTo={canvas:true,guides:true,layers:true,grid:true};
   let symMode="off",layerSearchQuery="";
@@ -980,7 +980,6 @@
   /* ---------- 视口与合成渲染（含蒙版 + 完整 PS 图层样式 FX） ---------- */
   function syncCanvasSize(){
     display.width=W;display.height=H;overlay.width=W;overlay.height=H;
-    gridPatFast=null;gridTileFast=null;
     sizePreview();
     $("ps-resize-w").value=W;$("ps-resize-h").value=H;
     updateHud(0,0);updateDocTab();
@@ -1111,7 +1110,8 @@
     const cap=Math.min(1,maxDim/Math.max(outW,outH),Math.sqrt(maxPx/(outW*outH)));
     if(cap<1){outW=Math.max(1,Math.floor(outW*cap));outH=Math.max(1,Math.floor(outH*cap))}
     const px=Math.round(panX),py=Math.round(panY);
-    const key=W+"x"+H+"@"+zoom+"|"+vw.toFixed(1)+"x"+vh.toFixed(1)+"|"+outW+"x"+outH+"|"+px+","+py;
+    const gridOn=showPixelGrid&&zoom>=4;
+    const key=W+"x"+H+"@"+zoom+"|"+vw.toFixed(1)+"x"+vh.toFixed(1)+"|"+outW+"x"+outH+"|"+px+","+py+"|g"+(gridOn?1:0);
     if(!force&&key===viewPaintKey)return;
     // 画布自身覆盖整个视口，但通过反平移固定在视口坐标系中；只把文档中真正可见的那一块画到对应位置
     viewCanvas.style.left=(-px)+"px";viewCanvas.style.top=(-py)+"px";
@@ -1127,6 +1127,31 @@
       const sx=(dx0-px)/zoom,sy=(dy0-py)/zoom,sw=(dx1-dx0)/zoom,sh=(dy1-dy0)/zoom;
       const kx=outW/vw,ky=outH/vh;
       viewCtx.drawImage(display,sx,sy,sw,sh,dx0*kx,dy0*ky,(dx1-dx0)*kx,(dy1-dy0)*ky);
+    }
+    // 高倍缩放时在显示层直接画 1 像素细网格（每 8 像素一条强调线），屏幕像素对齐且不参与导出
+    if(gridOn){
+      const kx=outW/vw,ky=outH/vh;
+      const xA=Math.round(Math.max(0,px)*kx),xB=Math.round(Math.min(vw,px+stageW)*kx);
+      const yA=Math.round(Math.max(0,py)*ky),yB=Math.round(Math.min(vh,py+stageH)*ky);
+      if(xB>xA&&yB>yA){
+        const fine="rgba(148,163,184,0.42)",major="rgba(56,189,248,0.62)";
+        const docL=Math.max(0,-px/zoom),docR=Math.min(W,(vw-px)/zoom);
+        const i0=Math.ceil(docL),i1=Math.floor(docR);
+        for(let i=i0;i<=i1;i++){
+          const gx=Math.round((px+i*zoom)*kx);
+          if(gx<0||gx>=outW)continue;
+          viewCtx.fillStyle=(i%8===0)?major:fine;
+          viewCtx.fillRect(gx,yA,1,yB-yA);
+        }
+        const docT=Math.max(0,-py/zoom),docB=Math.min(H,(vh-py)/zoom);
+        const j0=Math.ceil(docT),j1=Math.floor(docB);
+        for(let j=j0;j<=j1;j++){
+          const gy=Math.round((py+j*zoom)*ky);
+          if(gy<0||gy>=outH)continue;
+          viewCtx.fillStyle=(j%8===0)?major:fine;
+          viewCtx.fillRect(xA,gy,xB-xA,1);
+        }
+      }
     }
     viewPaintKey=key;
   }
@@ -1774,7 +1799,6 @@
     octx.restore();
   }
 
-  let gridTileFast=null,gridPatFast=null;
   function gridColumnLines(){
     const out=[],cols=Math.max(1,Math.round(gridConfig.columns)),g=Math.max(0,gridConfig.gutter),m=Math.max(0,gridConfig.margin);
     const avail=Math.max(20,W-m*2-g*(cols-1)),cw=avail/cols;
@@ -1800,22 +1824,7 @@
       }
       octx.restore();
     }
-    // 像素网格：只在放大到 400% 以上时显示，每 1px 细线 + 每 8px 强调线；只画在覆盖层，不参与导出
-    if(showPixelGrid&&zoom>=4){
-      const fast=prefs.fastGrid!==false;
-      let pat=null;
-      if(fast&&gridPatFast){pat=gridPatFast}
-      else{
-        const tile=makeCanvas(8,8),tc=tile.getContext("2d");
-        tc.fillStyle="rgba(148,163,184,0.24)";tc.fillRect(0,0,1,8);tc.fillRect(1,0,7,1);
-        tc.fillStyle="rgba(56,189,248,0.38)";tc.fillRect(0,0,1,8);tc.fillRect(0,0,8,1);
-        pat=octx.createPattern(tile,"repeat");
-        if(fast){gridTileFast=tile;gridPatFast=pat}
-      }
-      octx.save();
-      octx.fillStyle=pat;octx.fillRect(0,0,W,H);
-      octx.restore();
-    }
+    // 像素网格已改画在视口显示层（paintView），以获得屏幕像素级 1px 细线
     if(symMode!=="off"&&["brush","pencil","eraser"].includes(tool)){
       octx.save();
       octx.strokeStyle="rgba(56,189,248,0.9)";octx.lineWidth=Math.max(1,1.2/zoom);
@@ -6165,6 +6174,7 @@
     if(adjBackup){adjBackup=null;resetAdjSliders()}
     commitTransform();commitTextEdit();
     const def=FILTER_DEFS[kind];if(!def){toast("未知滤镜");return}
+    if(kind==="gaussian"&&needBlurFallbackNotice()){showBlurFallbackNotice(()=>openFilterDialog(kind,editSmart));return}
     const isSmart=!!l.smart;
     const base=isSmart?null:l.ctx.getImageData(0,0,W,H);
     const params={};for(const f of def.fields)params[f[0]]=(editSmart?.params?.[f[0]])??(lastFilterParams?.kind===kind?lastFilterParams.params[f[0]]:undefined)??f[6];
@@ -6228,6 +6238,7 @@
       if(protectText(false))return;
       const l=activeLayer();if(!l||l.isFolder||l.adjustment){toast("请先选择像素图层或智能对象");return}
       const {kind,params}=lastFilterParams;
+      if(kind==="gaussian"&&needBlurFallbackNotice()){showBlurFallbackNotice(()=>repeatLastFilter());return}
       if(l.smart){
         if(!FILTER_DEFS[kind]){toast("该快捷滤镜不支持智能对象，请先栅格化");return}
         (l.smart.filters=l.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind,params:{...params},on:true,seed:Math.random()*1000});
@@ -9352,7 +9363,7 @@
   $("ps-clear-guides-btn").onclick=()=>{guides=[];drawOverlay();toast("已清除所有手动参考线")};
   $("ps-grid-btn").onclick=()=>{
     showPixelGrid=!showPixelGrid;$("ps-grid-btn").classList.toggle("is-on",showPixelGrid);
-    drawOverlay();
+    drawOverlay();paintView(true);
     toast(showPixelGrid?(zoom>=4?"已开启像素网格":"已开启像素网格（放大到 400% 以上显示 1px 网格）"):"已关闭像素网格");
   };
   let gridDlg=null;
@@ -10717,6 +10728,37 @@
     const off=glassHintDlg.querySelector("#ps-glass-hint-off");if(off)off.checked=glassHintOff();
     glassHintNext=next;glassHintDlg.showModal();
   }
+  /* ---------- 不支持原生高斯滤镜（如 iOS Safari）时的一次性提示 ---------- */
+  let blurFallbackDlg=null,blurFallbackNext=null,blurFallbackShown=false;
+  const BLUR_FALLBACK_KEY="ps-blur-fallback-notice-off";
+  function blurFallbackNoticeOff(){try{return localStorage.getItem(BLUR_FALLBACK_KEY)==="1"}catch{return false}}
+  function needBlurFallbackNotice(){return !supportsCanvasFilter()&&!blurFallbackShown&&!blurFallbackNoticeOff()}
+  function showBlurFallbackNotice(next){
+    blurFallbackShown=true;
+    if(!blurFallbackDlg){
+      blurFallbackDlg=document.createElement("dialog");blurFallbackDlg.className="ps-dialog";blurFallbackDlg.id="ps-blur-fallback-dialog";
+      blurFallbackDlg.innerHTML='<div class="ps-dialog-head"><h3>高斯模糊兼容提示</h3><button type="button" data-bf-cancel title="关闭">×</button></div>'+
+        '<div class="ps-dialog-body"><div class="ps-glass-hint">'+
+        '<p>当前浏览器不支持 Canvas 原生高斯滤镜（常见于 iOS Safari），网页已自动改用近似的降采样模糊。效果接近高斯模糊，但边缘细节和速度可能与桌面版略有差异。</p>'+
+        '<p>生成后仍可像普通图层一样移动、调整或撤销；需要与 Photoshop 完全一致时，建议导出后在桌面版 PS 中处理。</p>'+
+        '<label><input type="checkbox" id="ps-blur-fallback-off"> 不再提示</label>'+
+        '</div></div>'+
+        '<div class="ps-dialog-foot"><span style="flex:1"></span><button type="button" class="ps-btn primary" data-bf-ok>知道了，继续</button></div>';
+      document.body.append(blurFallbackDlg);
+      const finish=run=>{const fn=blurFallbackNext;blurFallbackDlg.close();blurFallbackNext=null;if(run&&fn)setTimeout(fn,20)};
+      blurFallbackDlg.addEventListener("click",e=>{
+        if(e.target.closest("[data-bf-cancel]"))finish(false);
+        else if(e.target.closest("[data-bf-ok]"))finish(true);
+      });
+      blurFallbackDlg.addEventListener("cancel",e=>{e.preventDefault();finish(false)});
+      blurFallbackDlg.addEventListener("change",e=>{
+        if(e.target.id!=="ps-blur-fallback-off")return;
+        try{if(e.target.checked)localStorage.setItem(BLUR_FALLBACK_KEY,"1");else localStorage.removeItem(BLUR_FALLBACK_KEY)}catch{}
+      });
+    }
+    const off=blurFallbackDlg.querySelector("#ps-blur-fallback-off");if(off)off.checked=blurFallbackNoticeOff();
+    blurFallbackNext=next;if(blurFallbackDlg.open)blurFallbackDlg.close();blurFallbackDlg.showModal();
+  }
   function showPreflight(fmt,next){
     const issues=collectPreflight(fmt);const blocking=issues.some(x=>x.level==="error");
     if(!preflightDlg){
@@ -11049,17 +11091,19 @@
     else if(name==="history"){openHistoryPanel()}
   }
   if(sideEl.querySelector(".ps-side-tabs"))sideEl.querySelector(".ps-side-tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-pane]");if(b)showSidePane(b.dataset.pane)});
-  $("ps-mobile-nav").addEventListener("click",e=>{
-    const b=e.target.closest("button[data-mpane]");if(!b)return;
-    const mp=b.dataset.mpane;
-    for(const btn of $("ps-mobile-nav").querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));
-    if(mp==="canvas-only"){sideEl.classList.remove("is-open");toggleDock("palette",true);toggleDock("inspector",true);toggleDock("layers",true)}
-    else{
-      sideEl.classList.add("is-open");showLayerTab("layers");
+  const sideTab=$("ps-side-tab");
+  function setMobileLayers(open){
+    sideEl.classList.toggle("is-open",!!open);
+    if(sideTab)sideTab.setAttribute("aria-expanded",String(!!open));
+    if(open){
+      showLayerTab("layers");
       toggleDock("palette",false);toggleDock("inspector",false);toggleDock("layers",true);
       sideEl.scrollTop=0;
+    }else{
+      toggleDock("palette",true);toggleDock("inspector",true);toggleDock("layers",true);
     }
-  });
+  }
+  sideTab?.addEventListener("click",()=>setMobileLayers(!sideEl.classList.contains("is-open")));
 
   // 修饰键实时高亮顶部选区 4 模式图标
   function syncSelModeTemp(e){
@@ -11474,8 +11518,9 @@
         if(!e.target.closest("#ps-glass-blur-btn"))return;
         const l=activeLayer();
         if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return}
-        if(l.fx?.backdropBlur?.on)materializeGlassLayer(l);
-        else applyGlassShortcut(l);
+        const run=()=>{const l2=activeLayer();if(!l2||l2.isFolder||l2.adjustment)return;if(l2.fx?.backdropBlur?.on)materializeGlassLayer(l2);else applyGlassShortcut(l2)};
+        if(needBlurFallbackNotice()){showBlurFallbackNotice(run);return}
+        run();
       });
       inspectorBound=true;
       boxEl?.addEventListener("change",e=>{
