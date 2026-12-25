@@ -1,0 +1,344 @@
+/* 网页版 PS 内置使用教程：分页介绍、快速切换（顶部/侧边章节 + 上一页/下一页 + 左右方向键） */
+(function(){
+  function init(){
+    if(document.getElementById("ps-guide-dialog"))return;
+
+    const pages=[
+      {
+        id:"start",
+        label:"快速上手",
+        html:`
+          <h2>欢迎使用 Conium Acid 的网页版 PS</h2>
+          <p class="ps-guide-lead">打开浏览器就能用的仿 Photoshop 修图与分层合成工具。图片和 PSD 都在本机浏览器里用 Canvas 计算，不需要安装客户端，也不要求注册账号。</p>
+          <div class="ps-guide-chips">
+            <span>本地处理</span><span>分层 PSD 编辑</span><span>图层样式</span><span>文字变形</span><span>参数滤镜</span><span>手机可用</span>
+          </div>
+          <h3>第一次修图：5 步走</h3>
+          <ol class="ps-guide-steps">
+            <li><b>打开素材</b>：点顶部「打开」选本地图片 / PSD，或把文件直接拖进窗口；也可以按 <kbd>Ctrl</kbd>+<kbd>V</kbd> 粘贴截图为新图层。</li>
+            <li><b>选中要改的地方</b>：左侧选框、套索、魔棒或快速选择，圈出需要处理的区域。</li>
+            <li><b>修改画面</b>：用画笔、橡皮、仿制图章、污点修复直接画；或在右侧「调整」里加一个色相/饱和度、曲线等调整图层。</li>
+            <li><b>加字做效果</b>：选文字工具在画布上点击输入，在顶部文字栏换字体、字号、颜色，点 <b>T⚡</b> 套样式预设。</li>
+            <li><b>保存成果</b>：点右上角「导出」保存 PNG / JPG，或导出分层 PSD、多层工程文件继续编辑。</li>
+          </ol>
+          <h3>认识界面</h3>
+          <div class="ps-guide-grid">
+            <div class="ps-guide-card"><h4>顶部菜单栏</h4><p>文件、编辑、图像、图层、文字、选择、滤镜、视图、窗口、帮助；下方一行是当前工具的选项栏。</p></div>
+            <div class="ps-guide-card"><h4>左侧工具栏</h4><p>移动、选区、裁剪、画笔、修复、渐变、形状、钢笔、文字、吸管、抓手、缩放等；带小三角的工具可以长按展开子工具。</p></div>
+            <div class="ps-guide-card"><h4>中间画布</h4><p>标尺、滚动条和底部缩放条；抓手工具拖动画布，空格/滚轮或底部按钮调整视图。</p></div>
+            <div class="ps-guide-card"><h4>右侧面板</h4><p>上半部分是属性 / 调整 / 库，下半部分是图层 / 通道 / 路径；图层面板底部有 fx、蒙版、新建组、新建图层等按钮。</p></div>
+          </div>
+          <p class="ps-guide-tip">提示：左上角「教程」按钮随时可以回到这里；「帮助」菜单里也有本教程入口。</p>
+        `
+      },
+      {
+        id:"features",
+        label:"功能亮点",
+        html:`
+          <h2>功能亮点</h2>
+          <p class="ps-guide-lead">不是「一键滤镜」玩具，而是一套能在浏览器里完成完整修图和分层合成的工具台。</p>
+          <div class="ps-guide-grid ps-guide-grid-2">
+            <div class="ps-guide-card"><h4>真正的图层体系</h4><p>图层、图层组、蒙版、剪贴蒙版、混合模式、不透明度、锁定、复制、合并、拖拽排序。</p></div>
+            <div class="ps-guide-card"><h4>PSD 往返保真</h4><p>可直接打开分层 PSD；未修改的文字层、图层样式和原始图像资源尽量按原数据写回，再导回 Photoshop 不容易丢效果。</p></div>
+            <div class="ps-guide-card"><h4>仿 PS 界面</h4><p>顶部菜单、左侧工具栏、右侧面板、每个工具的专属选项栏；文字栏与自由变换栏按 Photoshop 布局重做。</p></div>
+            <div class="ps-guide-card"><h4>完整工具集</h4><p>选框、套索、魔棒、快速选择、裁剪、画笔、铅笔、颜色替换、混合器画笔、橡皮、仿制图章、污点修复、修补、历史记录画笔、油漆桶、渐变、形状、钢笔、文字、吸管、抓手、缩放。</p></div>
+            <div class="ps-guide-card"><h4>文字排版</h4><p>横排/直排、字体搜索、在线字体下载并缓存、导入本地字体、字体样式/字号/对齐/颜色、样式预设、文字变形、字符与段落选项。</p></div>
+            <div class="ps-guide-card"><h4>自由变换与变形</h4><p>九宫格参考点、X/Y、W/H、锁链、角度、斜切、插值；17 种 Warp 变形样式、3×3/4×4/5×5 网格、拖拽控制点、扭曲与透视。</p></div>
+            <div class="ps-guide-card"><h4>参数滤镜 + 实时预览</h4><p>八大类滤镜；减少杂色、动感模糊、挤压、波纹、波浪带仿 PS 双栏设置弹窗、滑块、角度盘、预设、实时预览。</p></div>
+            <div class="ps-guide-card"><h4>非破坏调整图层</h4><p>色阶、曲线、亮度/对比度、曝光度、色相/饱和度、色彩平衡、照片滤镜、渐变映射、阈值、海报化、去色、反相。</p></div>
+            <div class="ps-guide-card"><h4>图层样式</h4><p>描边、投影、外发光、内阴影、内发光、颜色叠加、渐变叠加；带实时预览和「预览」开关。</p></div>
+            <div class="ps-guide-card"><h4>智能对象</h4><p>转换为智能对象、编辑智能对象内容、置入外部图片/PSD；缩放旋转变形后可继续回改内部内容。</p></div>
+            <div class="ps-guide-card"><h4>通道与路径</h4><p>图层面板旁可切到通道与路径，配合钢笔、选区存储和蒙版做更细的控制。</p></div>
+            <div class="ps-guide-card"><h4>移动端优化</h4><p>手机竖屏工具栏可横向滑动，可滑动区域显示呼吸箭头提示；从控件/滑杆上起手横拖也能滑动，减少误触。</p></div>
+          </div>
+        `
+      },
+      {
+        id:"paint",
+        label:"图层与修图",
+        html:`
+          <h2>图层、选区与修图</h2>
+          <h3>图层与蒙版</h3>
+          <p>图层面板支持新建、复制（<kbd>Ctrl</kbd>+<kbd>J</kbd>）、删除、重命名、显示/隐藏、拖拽排序、置顶/置底（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>[</kbd>）、编组（<kbd>Ctrl</kbd>+<kbd>G</kbd>）、取消编组（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>）、不透明度、混合模式、锁定和剪贴蒙版（<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>）。</p>
+          <p><b>图层蒙版</b>的规则和 Photoshop 一样：选中蒙版缩略图后，<b>黑色画笔隐藏、白色画笔恢复、灰色半透明</b>，不破坏原图，适合抠图和边缘过渡。<b>剪贴蒙版</b>可把上层内容限制在下层形状范围内，常用于给文字或形状内部填图。</p>
+          <h3>选区与抠图</h3>
+          <ul class="ps-guide-list">
+            <li><b>矩形 / 椭圆选框</b>：拖出规则选区，适合局部调整和取块。</li>
+            <li><b>套索</b>：手绘自由选区。</li>
+            <li><b>魔棒 / 快速选择</b>：按颜色或涂抹自动生长选区，适合纯色背景和简单主体。</li>
+            <li><b>选择并遮住</b>：对发丝、毛绒、半透明边缘进一步优化。</li>
+            <li>选区可以反相、取消选择（<kbd>Ctrl</kbd>+<kbd>D</kbd>）、存为通道；有选区时滤镜、调整、画笔等只作用于选区内。</li>
+          </ul>
+          <h3>绘画与修复</h3>
+          <p>画笔、铅笔、颜色替换、混合器画笔、橡皮擦、仿制图章、污点修复画笔、修补、历史记录画笔、油漆桶、渐变都在左侧工具栏，参数在顶部选项栏调整。</p>
+          <div class="ps-guide-grid">
+            <div class="ps-guide-card"><h4>画笔组</h4><p>大小、硬度、流量、不透明度、平滑、混合模式；可调画笔设置面板。</p></div>
+            <div class="ps-guide-card"><h4>修复组</h4><p>仿制图章去水印、污点修复去痘印杂物、修补工具圈选后拖到干净区域取样。</p></div>
+            <div class="ps-guide-card"><h4>历史记录画笔</h4><p>把局部刷回历史状态，适合局部磨皮或局部还原。</p></div>
+            <div class="ps-guide-card"><h4>渐变与填充</h4><p>渐变编辑器支持自定义色标与方向；油漆桶快速填充相似颜色区域。</p></div>
+          </div>
+          <h3>调色与图层样式</h3>
+          <p><b>调整图层</b>：色阶（<kbd>Ctrl</kbd>+<kbd>L</kbd>）、曲线（<kbd>Ctrl</kbd>+<kbd>M</kbd>）、亮度/对比度、曝光度、色相/饱和度（<kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>U</kbd>）、色彩平衡、照片滤镜、渐变映射、阈值、海报化、去色（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>）、反相（<kbd>Ctrl</kbd>+<kbd>I</kbd>）。随时能改参数、随时关掉。</p>
+          <p><b>图层样式</b>：选中图层点图层面板底部 <b>fx</b>，支持描边、投影、外发光、内阴影、内发光、颜色叠加、渐变叠加，可实时预览或勾选「预览」开关，也能一键清除全部样式。</p>
+          <p class="ps-guide-tip">修人物或产品图时，先复制一层留底，或给图层加蒙版再局部涂抹，随时可以撤回和调整。</p>
+        `
+      },
+      {
+        id:"text",
+        label:"文字与变形",
+        html:`
+          <h2>文字工具与自由变换</h2>
+          <h3>文字工具</h3>
+          <p>选文字工具后在画布上点击（或拖出文本框）即可输入，顶部是仿 Photoshop 的单行文字选项栏：</p>
+          <ul class="ps-guide-list">
+            <li><b>文字方向</b>：切换横排/直排文字。</li>
+            <li><b>字体选择器</b>：搜索字体；可在列表里下载在线字体并缓存到浏览器，也可点「导入字体」选择本地 <b>.ttf / .otf / .woff / .woff2</b> 文件。</li>
+            <li><b>字体样式 / 字号 / 对齐 / 颜色</b>：和 PS 一样从左到右排列。</li>
+            <li><b>T⚡ 样式预设</b>：大标题、副标题、正文说明、霓虹标题、粗描边字等一键套用。</li>
+            <li><b>T+弧线 文字变形</b>：扇形、下弧、上弧、拱形、凸起、旗帜、波浪、鱼形、膨胀、挤压等，可调弯曲度。</li>
+            <li><b>字符 / 段落弹层</b>：斜体、下划线、删除线、行距、字距、英文旋转、导入字体。</li>
+          </ul>
+          <p>输入完点顶部 <b>✓</b> 确认，点 <b>⊘</b> 取消。之后双击文字图层或在画布上点文字可以重新编辑；文字打完也能直接进自由变换。</p>
+          <h3>自由变换</h3>
+          <p>入口：移动工具选项栏的「自由变换」按钮，或快捷键 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>。顶部栏包含：</p>
+          <ul class="ps-guide-list">
+            <li>九宫格<b>参考点</b>：决定缩放、旋转、斜切围绕哪个点。</li>
+            <li><b>X / Y</b> 位置、<b>W / H</b> 尺寸、<b>锁链</b> 等比联动。</li>
+            <li><b>∠ 旋转</b>、<b>H / V 斜切</b>、<b>插值</b>（邻近、两次线性、两次立方、两次立方较平滑、两次立方较锐利）。</li>
+            <li>右侧是<b>变形切换按钮</b>、取消 <b>⊘</b>、确认 <b>✓</b>。</li>
+          </ul>
+          <h3>变形（Warp）</h3>
+          <p>点自由变换栏右侧的变形按钮进入变形模式：</p>
+          <div class="ps-guide-grid">
+            <div class="ps-guide-card"><h4>17 种变形样式</h4><p>自定、扇形、下弧、上弧、拱形、凸起、贝壳、花冠、旗帜、波浪、鱼形、增加、鱼眼、膨胀、挤压、扭转、圆柱体。</p></div>
+            <div class="ps-guide-card"><h4>网格与控制点</h4><p>3×3 / 4×4 / 5×5 网格；画布上直接拖拽网格点或控制柄，会自动切到「自定」样式。</p></div>
+            <div class="ps-guide-card"><h4>数值控制</h4><p>弯曲、H、V 数值；方向切换；网格选项齿轮可设置显示网格与网格颜色；「重置」清空变形。</p></div>
+            <div class="ps-guide-card"><h4>扭曲与透视</h4><p>右键菜单可切到「扭曲」「透视」「自由变换」「变形」；扭曲/透视拖四角控制点。</p></div>
+          </div>
+          <p class="ps-guide-tip">文字层、形状层、智能对象应用变形前会询问是否转为像素图层；取消则保留原件。按 <kbd>Esc</kbd> 或 <b>⊘</b> 取消，<b>✓</b> 提交并写入历史，之后可用 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销。</p>
+        `
+      },
+      {
+        id:"filter",
+        label:"滤镜与导出",
+        html:`
+          <h2>滤镜、调整与导出</h2>
+          <h3>滤镜（带实时预览）</h3>
+          <p>「滤镜」菜单按 Photoshop 习惯分八类，打开是仿 PS 的参数弹窗：左侧预览、右侧滑块/下拉/输入框，支持预设、确定、取消、重置。</p>
+          <ul class="ps-guide-list">
+            <li><b>模糊</b>：高斯模糊、动感模糊、径向模糊、径向模糊（旋转）、方框模糊。</li>
+            <li><b>锐化</b>：USM 锐化、智能锐化、锐化。</li>
+            <li><b>杂色</b>：添加杂色、蒙尘与划痕、中间值、减少杂色。</li>
+            <li><b>扭曲</b>：波纹、挤压、球面化、旋转扭曲、波浪。</li>
+            <li><b>像素化</b>：马赛克、彩色半调、点状化。</li>
+            <li><b>风格化</b>：查找边缘、浮雕效果、曝光过度、风。</li>
+            <li><b>渲染</b>：云彩、分层云彩、镜头光晕。</li>
+            <li><b>其他</b>：高反差保留、最大值、最小值、位移。</li>
+          </ul>
+          <h3>新版双栏设置滤镜</h3>
+          <div class="ps-guide-grid">
+            <div class="ps-guide-card"><h4>减少杂色</h4><p>基本/高级、强度、保留细节、减少彩色杂色、锐化细节；高级模式分 R/G/B 通道，支持保存预设。</p></div>
+            <div class="ps-guide-card"><h4>动感模糊</h4><p>角度盘 + 距离，适合拉出速度感或背景虚化。</p></div>
+            <div class="ps-guide-card"><h4>挤压 / 波纹</h4><p>挤压数量百分比；波纹数量 + 大小（小/中/大）。</p></div>
+            <div class="ps-guide-card"><h4>波浪</h4><p>生成器数、波形（正弦/三角形/方形）、波长、波幅、水平/垂直比例、未定义区域、随机化。</p></div>
+          </div>
+          <p class="ps-guide-tip">预览会先按较小尺寸计算保证流畅，点「确定」后按实际尺寸应用到当前图层或选区内；大图的波浪、云彩、动感模糊需要一点计算时间。</p>
+          <h3>保存与导出</h3>
+          <ul class="ps-guide-list">
+            <li><b>存储 / 存储为</b>：<kbd>Ctrl</kbd>+<kbd>S</kbd> 存储回原 PSD（浏览器支持文件句柄时写回原文件，否则下载）；<kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>S</kbd> 另存为。</li>
+            <li><b>导出</b>：右上角「导出」可选分层 PSD、多层工程 <b>.pugua-ps.json</b>、PNG、JPEG、WebP，可填文件名与质量。</li>
+            <li><b>PSD 往返保真</b>：未修改的文字层原样写回原始文字数据，未修改的图层样式保留原始效果块（包括网页暂未建模的斜面浮雕、光泽、图案叠加等），尽量保证导回 Photoshop 后不丢效果、不提示文字更新。</li>
+          </ul>
+          <h3>智能对象、钢笔、通道与路径</h3>
+          <p>图层可「转换为智能对象」，可编辑内部画布并同步所有链接副本；「置入嵌入对象」可把图片/PSD 作为智能对象放进当前文档。钢笔可画路径、转选区、描边和填充，路径与 Alpha 通道都在图层面板旁的标签里管理。</p>
+        `
+      },
+      {
+        id:"mobile",
+        label:"移动端使用",
+        html:`
+          <h2>手机端使用教程</h2>
+          <p class="ps-guide-lead">手机竖屏是独立的一套布局：顶部精简栏 + 中间画布 + 底部横向滑动工具栏 + 右侧抽屉面板。下面按实际操作顺序说明。</p>
+          <h3>1. 打开或新建文档</h3>
+          <ol class="ps-guide-steps">
+            <li>启动屏中间点「新建…」或「打开…」；也可以点左上角 <b>☰</b> 打开主菜单，在「文件」里选新建 / 打开。</li>
+            <li>新建弹窗里选预设或填宽高，点右下角「创建」进入画布。</li>
+            <li>文档打开后，左上角「← 返回」回工具箱首页；<b>☰</b> 菜单展开后是 5 列网格，包含文件、编辑、图像、图层、文字、选择、滤镜、视图、窗口、帮助和「教程」。</li>
+          </ol>
+          <h3>2. 屏幕分区</h3>
+          <div class="ps-guide-grid">
+            <div class="ps-guide-card"><h4>顶部栏</h4><p>返回、☰ 主菜单、撤销/重做、EN 语言、导出、主题切换、全屏。右侧还有「导出」蓝色按钮。</p></div>
+            <div class="ps-guide-card"><h4>底部缩放条</h4><p>− / 当前百分比 / + / 适合 控制缩放；右边「视图 ▾」点开后是吸附、标尺、像素网格、布局网格设置等开关。</p></div>
+            <div class="ps-guide-card"><h4>右侧「图层」抽屉</h4><p>屏幕右边缘有竖排「图层」小标签，点一下滑出面板；顶部可切「图层 / 属性 / 颜色」，右上角 ✕ 收起。</p></div>
+            <div class="ps-guide-card"><h4>底部工具栏</h4><p>一整排工具可以左右滑动；最右侧固定的前景/背景色板不会随工具滑走。</p></div>
+          </div>
+          <h3>3. 在底部工具栏找工具</h3>
+          <p>手机竖屏底部一排默认只露出前几个工具，<b>手指在工具栏上左右滑</b>可看到全部工具：移动、选框、套索、魔棒、快速选择、裁剪、画笔、橡皮擦、仿制图章、污点修复、修补、历史记录画笔、油漆桶、渐变、形状、钢笔、文字、吸管、抓手、缩放。</p>
+          <ul class="ps-guide-list">
+            <li><b>工具组</b>：带 ◢ 小三角的图标是工具组，点小三角或长按展开子工具（如画笔组里的铅笔、颜色替换、混合器；文字组里的横排 / 直排文字）。</li>
+            <li><b>滑动提示</b>：工具栏边缘出现呼吸箭头，表示这个方向还能继续滑；滑到尽头箭头消失。</li>
+            <li><b>选择工具</b>：点一下工具图标即可切换，选中后会高亮蓝色；顶部选项栏会换成该工具的参数。</li>
+          </ul>
+          <h3>4. 横向滑动顶部选项栏</h3>
+          <ul class="ps-guide-list">
+            <li>选中工具后，顶部选项栏放不下时直接左右滑；滑到边缘会出现双箭头提示。</li>
+            <li><b>防误触</b>：手指从按钮或滑杆上开始横向拖动超过阈值时，会优先识别为滑动选项栏，只有轻点才触发按钮、按住拖才拖滑杆。</li>
+            <li><b>文字工具</b>：底部工具栏滑到 <b>T</b> 选中，在画布上点一下输入；顶部栏可换字体、字体样式、字号、对齐、颜色，点 <b>T⚡</b> 套预设或 <b>T+弧线</b> 做文字变形；滑到最右点 <b>⊘</b> 取消 / <b>✓</b> 确认。</li>
+            <li><b>自由变换</b>：移动工具选项栏里点「自由变换」，进入变形后可直接拖拽网格控制点，顶部变形栏同样可以横滑找到「重置」和取消/确认。</li>
+          </ul>
+          <h3>5. 图层、属性与颜色面板</h3>
+          <p>点屏幕右边缘竖排的「<b>图层</b>」标签打开抽屉：在「图层」页可选择图层、开关可见性、调不透明度与混合模式；切到「属性」页可改数值参数；切到「颜色」页换前景/背景色与色板。图层面板占屏幕下半部分，列表可以上下滚动；用完点面板右上角 ✕ 收起，重新腾出整块画布。</p>
+          <h3>6. 缩放、平移与建议</h3>
+          <ul class="ps-guide-list">
+            <li>底部 <b>− / + / 适合</b> 调整缩放；选抓手工具拖动画布平移；选缩放工具点按画布缩放。</li>
+            <li>手机适合改字、套文字预设、简单拼贴、裁剪调色和纯色背景抠图；大图的波浪、云彩、动感模糊等重滤镜会慢一些，复杂合成建议用电脑。</li>
+            <li>在线字体需要流量下载，非 Wi-Fi 下尽量少下；编辑完及时点右上角「导出」保存到手机下载目录，避免关闭页面丢失内容。</li>
+            <li>横屏时顶栏会显示更多按钮，画布空间也更大；本教程在手机上把章节导航放在顶部，左右滑动胶囊找到「移动端使用」即可快速切回本页。</li>
+          </ul>
+          <p class="ps-guide-tip">提示：缩放条旁的「视图 ▾」里集中了标尺、吸附、像素网格、网格设置等开关；找不到某个开关时先点它看看。</p>
+        `
+      },
+      {
+        id:"keys",
+        label:"快捷键",
+        html:`
+          <h2>常用快捷键</h2>
+          <p class="ps-guide-lead">浏览器会抢占部分 Ctrl 组合键，网页版把常用项统一改成了 <b>Ctrl+Alt</b> 组合。</p>
+          <table class="ps-guide-table">
+            <thead><tr><th>操作</th><th>快捷键</th></tr></thead>
+            <tbody>
+              <tr><td>新建文档</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
+              <tr><td>打开文件</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd></td></tr>
+              <tr><td>关闭文档</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd></td></tr>
+              <tr><td>存储 / 存储为</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>S</kbd></td></tr>
+              <tr><td>自由变换</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></td></tr>
+              <tr><td>撤销 / 重做</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr>
+              <tr><td>复制图层</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
+              <tr><td>通过拷贝 / 剪切的图层</td><td><kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
+              <tr><td>取消选择</td><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td></tr>
+              <tr><td>色阶 / 曲线</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Ctrl</kbd>+<kbd>M</kbd></td></tr>
+              <tr><td>色相/饱和度</td><td><kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>U</kbd></td></tr>
+              <tr><td>去色 / 反相</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>I</kbd></td></tr>
+              <tr><td>编组 / 取消编组</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td></tr>
+              <tr><td>创建剪贴蒙版</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd></td></tr>
+              <tr><td>合并可见图层</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td></tr>
+              <tr><td>首选项</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td></tr>
+              <tr><td>移动 / 选框 / 画笔 / 文字</td><td><kbd>V</kbd> / <kbd>M</kbd> / <kbd>B</kbd> / <kbd>T</kbd></td></tr>
+            </tbody>
+          </table>
+          <p class="ps-guide-tip">菜单里每一项的右侧也会显示快捷键；不确定时点开对应菜单查看。本教程打开时可用键盘左右方向键快速翻页。</p>
+        `
+      },
+      {
+        id:"faq",
+        label:"常见问题",
+        html:`
+          <h2>常见问题</h2>
+          <dl class="ps-guide-faq">
+            <dt>图片会被上传吗？</dt>
+            <dd>不会。打开、编辑、滤镜、导出都在浏览器里用 Canvas 本地完成；只有主动下载在线字体时会联网。关掉页面前请记得导出。</dd>
+            <dt>能完全替代电脑版 Photoshop 吗？</dt>
+            <dd>日常修图、文字排版、拼贴、PSD 来回编辑基本够用；但超大文档的超重滤镜会慢，一些 Photoshop 专有效果网页只做原样保留，不保证能编辑参数。</dd>
+            <dt>为什么打开 PSD 后字体变了？</dt>
+            <dd>本机没有 PSD 里用到的字体，网页会用替代字体显示并尽量保持排版。可以在字体选择器里下载或导入原字体后重新选择。</dd>
+            <dt>手机上为什么有些按钮看不到？</dt>
+            <dd>部分面板和工具栏收进了横向滑动区、工具组或「全部工具」面板；留意顶部选项栏和底部工具栏边缘的呼吸箭头提示，左右滑动即可找到后面的按钮。</dd>
+            <dt>变形或滤镜改错了怎么恢复？</dt>
+            <dd>变形中点 <b>⊘</b> 或按 <kbd>Esc</kbd> 直接还原；提交后用 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销。滤镜弹窗点「取消」不会应用，点「重置」回到默认参数。</dd>
+            <dt>导出 PSD 后 Photoshop 提示文字需要更新怎么办？</dt>
+            <dd>网页版会尽量原样保留未修改文字层和图层样式的原始数据；如果在网页里改过文字、字体或效果，Photoshop 可能按网页写出的新数据提示更新。建议只改需要的图层，其余保持原样再导出。</dd>
+          </dl>
+          <p class="ps-guide-tip">还有问题？在「帮助 → 使用教程与功能亮点」重新打开本教程，或点右上角「教程」按钮。</p>
+        `
+      }
+    ];
+
+    const dlg=document.createElement("dialog");
+    dlg.className="ps-modal ps-guide-modal";
+    dlg.id="ps-guide-dialog";
+    dlg.setAttribute("aria-labelledby","ps-guide-title");
+    dlg.innerHTML=`
+      <div class="ps-modal-head ps-guide-head">
+        <h3 id="ps-guide-title"><span class="ps-guide-title-ico">?</span>使用教程与功能亮点</h3>
+        <button type="button" class="ps-btn" id="ps-guide-close" aria-label="关闭教程">✕</button>
+      </div>
+      <div class="ps-guide-layout">
+        <nav class="ps-guide-nav" id="ps-guide-nav" role="tablist" aria-label="教程章节"></nav>
+        <div class="ps-guide-main" id="ps-guide-main" tabindex="0"></div>
+      </div>
+      <div class="ps-modal-foot ps-guide-foot">
+        <span class="ps-guide-step" id="ps-guide-step"></span>
+        <span class="ps-guide-foot-space"></span>
+        <button type="button" class="ps-btn" id="ps-guide-prev">← 上一页</button>
+        <button type="button" class="ps-btn" id="ps-guide-next">下一页 →</button>
+        <button type="button" class="ps-btn primary" id="ps-guide-done">开始使用</button>
+      </div>
+    `;
+    document.body.append(dlg);
+
+    const nav=dlg.querySelector("#ps-guide-nav");
+    const main=dlg.querySelector("#ps-guide-main");
+    const step=dlg.querySelector("#ps-guide-step");
+    const prevBtn=dlg.querySelector("#ps-guide-prev");
+    const nextBtn=dlg.querySelector("#ps-guide-next");
+    const doneBtn=dlg.querySelector("#ps-guide-done");
+    let current=0;
+
+    nav.innerHTML=pages.map((p,i)=>`<button type="button" role="tab" data-guide-page="${p.id}" aria-selected="${i===0}"><span class="ps-guide-nav-no">${String(i+1).padStart(2,"0")}</span><span>${p.label}</span></button>`).join("");
+
+    function show(index,fromNav){
+      current=Math.max(0,Math.min(pages.length-1,index));
+      const page=pages[current];
+      main.innerHTML=`<article class="ps-guide-article">${page.html}</article>`;
+      main.scrollTop=0;
+      for(const b of nav.querySelectorAll("[data-guide-page]")){
+        const on=b.dataset.guidePage===page.id;
+        b.setAttribute("aria-selected",on?"true":"false");
+        b.classList.toggle("is-active",on);
+        if(on&&fromNav!==false)b.scrollIntoView({block:"nearest",inline:"nearest"});
+      }
+      step.textContent=`${current+1} / ${pages.length}`;
+      prevBtn.disabled=current===0;
+      nextBtn.hidden=current===pages.length-1;
+      doneBtn.hidden=current!==pages.length-1;
+    }
+    nav.addEventListener("click",e=>{
+      const b=e.target.closest("[data-guide-page]");
+      if(!b)return;
+      const i=pages.findIndex(p=>p.id===b.dataset.guidePage);
+      if(i>=0)show(i);
+    });
+    prevBtn.onclick=()=>show(current-1);
+    nextBtn.onclick=()=>show(current+1);
+    doneBtn.onclick=()=>dlg.close();
+    dlg.querySelector("#ps-guide-close").onclick=()=>dlg.close();
+    dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+    dlg.addEventListener("keydown",e=>{
+      if(e.target.closest("input,textarea,select"))return;
+      if(e.key==="ArrowLeft"){e.preventDefault();if(current>0)show(current-1)}
+      else if(e.key==="ArrowRight"){e.preventDefault();if(current<pages.length-1)show(current+1)}
+    });
+
+    window.openPsGuide=function(pageId){
+      const mbar=document.getElementById("ps-menubar");
+      if(mbar)mbar.classList.remove("is-mobile-menu-open");
+      const mbtn=document.getElementById("ps-mobile-menu-btn");
+      if(mbtn)mbtn.setAttribute("aria-expanded","false");
+      if(pageId){
+        const i=pages.findIndex(p=>p.id===pageId);
+        show(i>=0?i:0);
+      }else{
+        show(current);
+      }
+      if(!dlg.open)dlg.showModal();
+      requestAnimationFrame(()=>main.focus({preventScroll:true}));
+    };
+    const openBtn=document.getElementById("ps-guide-btn");
+    if(openBtn)openBtn.addEventListener("click",()=>window.openPsGuide());
+    const homeLink=document.getElementById("ps-home-guide");
+    if(homeLink)homeLink.addEventListener("click",()=>window.openPsGuide());
+    show(0,false);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
+  else init();
+})();

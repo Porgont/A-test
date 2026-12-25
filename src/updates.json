@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.19",
+    "date": "2026-12-26",
+    "title": "V4.6.19：自由变换变形、参数滤镜设置与内置使用教程",
+    "notes": [
+      "自由变换新增变形（Warp）：17 种 Photoshop 变形样式（自定/扇形/下弧/上弧/拱形/凸起/贝壳/花冠/旗帜/波浪/鱼形/增加/鱼眼/膨胀/挤压/扭转/圆柱体），支持 3×3/4×4/5×5 网格、弯曲与 H/V 数值、网格颜色、拖拽控制点、重置；右键可切扭曲/透视，文字/形状/智能对象会提示转像素，选区和选区内容也可变形。",
+      "滤镜设置升级：减少杂色（基本/高级、分通道、预设）、动感模糊（角度盘）、挤压、波纹、波浪（生成器数、波形、波长、波幅、比例、未定义区域、随机化）改为仿 Photoshop 双栏弹窗，支持实时预览；新增相关英文词条。",
+      "菜单栏「帮助」右侧新增「教程」按钮（手机端在主菜单网格内），打开 8 页分页教程：快速上手、功能亮点、图层与修图、文字与变形、滤镜与导出、移动端使用、快捷键、常见问题；支持点章节快速切换、上一页/下一页和左右方向键翻页；文字工具选项栏改为与其它顶部选项栏统一的主题配色与紧凑控件，文字字号上限从 400 点提高到 4000 点；在图层面板选中图层后按 Delete 或 Backspace 即可删除所选图层；置入/嵌入、拖入或粘贴图片时默认自动进入自由变换（可在首选项勾选「置入时跳过变换」关闭）。"
+    ],
+    "en": [
+      "V4.6.19: Warp, Filters & Guide",
+      "Warp: 17 styles & grids.",
+      "Detailed filters, preview.",
+      "Help guide (8 pages, arrow keys), unified text bar, 4000 pt text, Delete removes layers, placed images auto Free Transform (opt-out in Preferences)."
+    ]
+  },
+  {
     "version": "4.6.18",
     "date": "2026-12-26",
     "title": "V4.6.18：Photoshop 风格文字选项栏与移动端滑动提示",
@@ -9,10 +25,10 @@
       "修复文字样式预设应用到正在编辑的文字时未同步分段样式的问题；修复在字体选择器中按 Esc 会连带取消文字编辑的问题；所有新增界面文案已补齐英文翻译。"
     ],
     "en": [
-      "V4.6.18: PS-Style Text Bar & Mobile Scroll Cues",
-      "Text options bar rebuilt after Photoshop: direction, font, style, size, align, color, presets, warp, Character/Paragraph, cancel/confirm; Free Transform stays.",
-      "Mobile options/tool/floating bars show breathing edge arrows when scrollable; horizontal drags work from buttons, dropdowns and sliders too.",
-      "Fixed text presets and font-picker Esc; added English copy."
+      "V4.6.18: Text Bar & Mobile Cues",
+      "PS-style text options bar.",
+      "Mobile scroll cues and safer drag.",
+      "Fixed presets and Esc."
     ]
   },
   {

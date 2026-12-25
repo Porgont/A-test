@@ -8,7 +8,7 @@ import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(join(root,"src",file),"utf8").trimEnd();
 const bundles={
-  image:["toolbox"],ps:["ps-tool"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
+  image:["toolbox"],ps:["ps-tool","ps-guide"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
   pack:["resources","pack-audit"],uuid:["uuid-tool"],qrcode:["qrcode-tool"],manifest:["manifest-tool"]
 };
 export const libraries={

@@ -565,7 +565,11 @@
     if(l.smart.preview&&filterState?.layer===l&&filterState.smartPreviewBase){
       const pb=filterState.smartPreviewBase,pv=l.smart.preview;
       const sp=scaledFilterParams(pv.kind,pv.params,pb.scale);
-      const out=filterImageData(pv.kind,{...sp,_seed:pv.seed||1},pb.pw,pb.ph,pb.data);
+      let out=filterImageData(pv.kind,{...sp,_seed:pv.seed||1},pb.pw,pb.ph,pb.data);
+      for(const f of pb.tail){
+        const next=scaledFilterParams(f.kind,f.params,pb.scale);
+        out=filterImageData(f.kind,{...next,_seed:f.seed||1},pb.pw,pb.ph,out);
+      }
       const small=makeCanvas(pb.pw,pb.ph);
       small.getContext("2d").putImageData(new ImageData(out,pb.pw,pb.ph),0,0);
       small._isPreview=true;small._targetW=pb.width;small._targetH=pb.height;
@@ -2063,7 +2067,8 @@
       // 兼容旧逻辑：主覆盖层不绘制裁剪框，避免超出画布部分被裁掉
     }
     if(xform){
-      drawTransformBox(getXformHandles());
+      if(xform.deform)drawWarpOverlay(octx,xform);
+      else drawTransformBox(getXformHandles());
     }else if(!textEdit&&frameLayer()){
       drawTransformBox(getTextEditHandles(activeLayer().textData,tool==="move"));
     }else if(tool==="move"&&toolOpts.showTransform){
@@ -2720,8 +2725,242 @@
   function freeTextTransform(t){
     return t.items?.length===1&&!!t.items[0].td&&!t.selectionOnly&&!t.selTransform;
   }
-  function paintTransform(commit=false){
+  /* ---------- 自由变换：统一曲面、图像和选区采样 ---------- */
+  const warpStyles=[
+    ["custom","自定"], ["arc","扇形"],["lower","下弧"],["upper","上弧"],
+    ["arch","拱形"],["bulge","凸起"],["shellDown","贝壳"],["shellUp","花冠"],
+    ["flag","旗帜"],["wave","波浪"],["fish","鱼形"],["rise","增加"],
+    ["fisheye","鱼眼"],["inflate","膨胀"],["squeeze","挤压"],["twist","扭转"],["cylinder","圆柱体"]
+  ];
+  function freshWarp(n=3){
+    return {style:"custom",bend:0,h:0,v:0,vertical:false,n,delta:new Float64Array(2*(n+1)**2)};
+  }
+  function warpChanged(t){
+    const w=t.warp;
+    return !!(t.quad||w&&(w.bend||w.h||w.v||w.delta.some(a=>Math.abs(a)>1e-9)));
+  }
+  // 预设与网格在对象自身坐标中计算。方向切换不旋转位图，弯曲为零时各预设严格还原。
+  function warpPreset(w,u,v){
+    let x=2*(w.vertical?v:u)-1,y=2*(w.vertical?u:v)-1;
+    const b=w.bend/100,cap=1-x*x,side=1-y*y,pi=Math.PI;
+    switch(w.base||w.style){
+      case "arc": {
+        const a=b*1.35,r=1-y*b*.57;
+        if(Math.abs(a)>1e-8){y=r*(1-Math.cos(x*a))/a+y-.48*b;x=r*Math.sin(x*a)/a}
+        break;
+      }
+      case "lower":y+=.5*b*cap*(1+y);break;
+      case "upper":y-=.5*b*cap*(1-y);break;
+      case "arch":y-=.85*b*cap;break;
+      case "bulge":y*=1+.7*b*cap;x*=1+.12*b*side;break;
+      case "shellDown":x*=1+.36*b*y;y+=.65*b*cap*(.64+.36*y);break;
+      case "shellUp":x*=1-.36*b*y;y-=.65*b*cap*(.64-.36*y);break;
+      case "flag":y+=.54*b*Math.sin(pi*x);break;
+      case "wave":y+=.51*b*Math.cos(pi*x);break;
+      case "fish":y*=1+b*(.37*Math.cos(pi*(x+.4))-.25*x);x-=.24*b*side*cap;break;
+      case "rise":y-=.68*b*Math.sin(pi*x/2);break;
+      case "fisheye": {
+        const k=1+.96*b*Math.max(0,1-x*x-y*y)**2;x*=k;y*=k;break;
+      }
+      case "inflate":x*=1+.45*b*side;y*=1+.45*b*cap;break;
+      case "squeeze":x*=1+.24*b*side;y*=1-.66*b*cap;break;
+      case "twist": {
+        const a=2*b*Math.max(0,1-(x*x+y*y)*.5)**2,c=Math.cos(a),s=Math.sin(a);
+        [x,y]=[x*c-y*s,x*s+y*c];break;
+      }
+      case "cylinder":x+=Math.abs(b)*(Math.sin(x*pi/2)-x)*.87;y+=.48*b*cap;break;
+    }
+    if(w.vertical)[x,y]=[y,x];
+    // 两轴共用一个透视分母，避免同时推到极值时翻面。
+    const d=Math.max(.24,1+.003*(w.h*x+w.v*y));
+    return {x:(1+x/d)/2,y:(1+y/d)/2};
+  }
+  // 通过每个控制点的张量积 Catmull-Rom 曲面。重分格仅重采样偏移，不重采样底图。
+  function warpWeights(t,n){
+    const z=clamp(t,0,1)*n,i=Math.min(n-1,Math.floor(z)),s=z-i,a=s*s,b=a*s;
+    return [i,(-s+2*a-b)/2,1-2.5*a+1.5*b,(s+4*a-3*b)/2,(b-a)/2];
+  }
+  function warpDelta(w,u,v){
+    const n=w.n,wx=warpWeights(u,n),wy=warpWeights(v,n);let x=0,y=0;
+    for(let j=1;j<=4;j++)for(let i=1;i<=4;i++){
+      const k=2*(clamp(wy[0]+j-2,0,n)*(n+1)+clamp(wx[0]+i-2,0,n)),f=wx[i]*wy[j];
+      x+=f*w.delta[k];y+=f*w.delta[k+1];
+    }
+    return {x,y};
+  }
+  function resizeWarpGrid(w,n){
+    const delta=new Float64Array(2*(n+1)**2);
+    for(let j=0,k=0;j<=n;j++)for(let i=0;i<=n;i++){
+      const p=warpDelta(w,i/n,j/n);delta[k++]=p.x;delta[k++]=p.y;
+    }
+    w.delta=delta;w.n=n;
+  }
+  const unitQuad=()=>[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+  function convexQuad(q){
+    return q.every((a,i)=>{
+      const b=q[(i+1)%4],c=q[(i+2)%4];return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)>.003;
+    });
+  }
+  function warpMapping(t,frame=false){
+    const m=xformMatrix(t),w=frame?null:t.warp,custom=w?.delta.some(v=>v!==0);
+    // 单位矩形到四角的投影变换，直线在透视变换后仍为直线。
+    const [a,b,c,d]=t.quad||unitQuad();
+    const dx=b.x-c.x,dy=b.y-c.y,ex=d.x-c.x,ey=d.y-c.y;
+    const rx=a.x-b.x+c.x-d.x,ry=a.y-b.y+c.y-d.y,det=dx*ey-ex*dy;
+    const g=(rx*ey-ex*ry)/det,h=(dx*ry-rx*dy)/det;
+    return (u,v)=>{
+      let x=u,y=v;
+      if(w){const p=warpPreset(w,u,v);x=p.x;y=p.y}
+      if(t.quad){
+        const f=Math.max(.04,1+g*x+h*y);
+        const s=x*(1+g)/f,r=y*(1+h)/f;
+        x=a.x+(b.x-a.x)*s+(d.x-a.x)*r;y=a.y+(b.y-a.y)*s+(d.y-a.y)*r;
+      }
+      if(custom){const p=warpDelta(w,u,v);x+=p.x;y+=p.y}
+      x=t.bx+x*t.bw;y=t.by+y*t.bh;
+      return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,u,v};
+    };
+  }
+  function makeWarpMesh(t,fast){
+    const map=warpMapping(t),n=t.warp?.n||3;
+    const size=Math.max(t.bw*t.sx,t.bh*t.sy);
+    const div=n*clamp(Math.ceil(Math.sqrt(size)*(fast?1.4:3.3)/n),8,fast?20:52);
+    const points=[];let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
+    for(let j=0;j<=div;j++)for(let i=0;i<=div;i++){
+      const p=map(i/div,j/div);points.push(p);
+      x=Math.min(x,p.x);y=Math.min(y,p.y);r=Math.max(r,p.x);b=Math.max(b,p.y);
+    }
+    return {points,div,x:Math.floor(x),y:Math.floor(y),r:Math.ceil(r),b:Math.ceil(b)};
+  }
+  function warpCubic(s,a){
+    const ss=s*s,sss=ss*s;
+    return [a*(sss-2*ss+s),1-(a+3)*ss+(a+2)*sss,-a*s+(2*a+3)*ss-(a+2)*sss,a*(ss-sss)];
+  }
+  // 在目标像素中心反查源坐标，三角形之间不做 Canvas clip，透明边缘用预乘 alpha 插值。
+  function warpRaster(t,mesh,src,sx,sy,rect,fast){
+    const {points,div}=mesh,{x,y,w,h}=rect;
+    const factor=fast?Math.min(1,Math.sqrt(650000/(w*h))):1;
+    const rw=Math.ceil(w*factor),rh=Math.ceil(h*factor),fx=rw/w,fy=rh/h;
+    const out=makeCanvas(rw,rh),ctx=out.getContext('2d'),img=ctx.createImageData(rw,rh),dst=img.data;
+    const ox=Math.floor(t.bx),oy=Math.floor(t.by),sw=Math.ceil(t.bx+t.bw)-ox,sh=Math.ceil(t.by+t.bh)-oy;
+    t.warpSources??=new WeakMap();
+    let data=t.warpSources.get(src);
+    if(!data){data=src.getContext('2d').getImageData(ox-sx,oy-sy,sw,sh).data;t.warpSources.set(src,data)}
+    const near=t.interp==='nearest',cubic=!fast&&t.interp.startsWith('bicubic');
+    const alpha=t.interp==='bicubicSharper'?-.8:t.interp==='bicubicSmooth'?-.25:-.5;
+    const table=cubic?Array.from({length:257},(_,i)=>warpCubic(i/256,alpha)):null;
+    function sample(px,py,k){
+      const u=clamp(t.bx-ox+px*t.bw-.5,0,sw-1),v=clamp(t.by-oy+py*t.bh-.5,0,sh-1);
+      if(near){const i=(Math.round(v)*sw+Math.round(u))*4;for(let c=0;c<4;c++)dst[k+c]=data[i+c];return}
+      const ix=u|0,iy=v|0,dx=u-ix,dy=v-iy;
+      let red=0,green=0,blue=0,sum=0;
+      if(cubic){
+        const wx=table[Math.round(dx*256)],wy=table[Math.round(dy*256)];
+        for(let j=0;j<4;j++){
+          const line=clamp(iy+j-1,0,sh-1)*sw;
+          for(let i=0;i<4;i++){
+            const pos=(line+clamp(ix+i-1,0,sw-1))*4,a=wx[i]*wy[j]*data[pos+3];
+            sum+=a;red+=data[pos]*a;green+=data[pos+1]*a;blue+=data[pos+2]*a;
+          }
+        }
+      }else{
+        const i=(iy*sw+ix)*4,j=i+(ix+1<sw?4:0),p=i+(iy+1<sh?sw*4:0),q=p+j-i;
+        const a=data[i+3]*(1-dx)*(1-dy),b=data[j+3]*dx*(1-dy),c=data[p+3]*(1-dx)*dy,d=data[q+3]*dx*dy;
+        sum=a+b+c+d;
+        red=data[i]*a+data[j]*b+data[p]*c+data[q]*d;
+        green=data[i+1]*a+data[j+1]*b+data[p+1]*c+data[q+1]*d;
+        blue=data[i+2]*a+data[j+2]*b+data[p+2]*c+data[q+2]*d;
+      }
+      if(sum>.5){dst[k]=red/sum;dst[k+1]=green/sum;dst[k+2]=blue/sum;dst[k+3]=sum}
+    }
+    function triangle(a,b,c){
+      const ax=(a.x-x)*fx,ay=(a.y-y)*fy,bx=(b.x-x)*fx,by=(b.y-y)*fy,cx=(c.x-x)*fx,cy=(c.y-y)*fy;
+      const det=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(Math.abs(det)<1e-10)return;
+      const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.500001)),x1=Math.min(rw-1,Math.floor(Math.max(ax,bx,cx)-.499999));
+      const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.500001)),y1=Math.min(rh-1,Math.floor(Math.max(ay,by,cy)-.499999));
+      const ds=(cy-ay)/det,dt=(ay-by)/det;
+      for(let j=y0;j<=y1;j++){
+        let s=(x0+.5-ax)*ds-(j+.5-ay)*(cx-ax)/det,r=(x0+.5-ax)*dt+(j+.5-ay)*(bx-ax)/det;
+        for(let i=x0;i<=x1;i++,s+=ds,r+=dt){
+          if(s< -1e-7||r< -1e-7||s+r>1.0000001)continue;
+          sample(a.u+s*(b.u-a.u)+r*(c.u-a.u),a.v+s*(b.v-a.v)+r*(c.v-a.v),(j*rw+i)*4);
+        }
+      }
+    }
+    for(let j=0;j<div;j++)for(let i=0;i<div;i++){
+      const k=j*(div+1)+i,a=points[k],b=points[k+1],c=points[k+div+2],d=points[k+div+1];
+      triangle(a,b,c);triangle(a,c,d);
+    }
+    ctx.putImageData(img,0,0);return out;
+  }
+  function restoreTransformSource(t){
+    if(t.selectionOnly||t.selTransform){
+      if(t.selTransform){
+        const ctx=t.editingMask?t.layer.maskCtx:t.layer.ctx;
+        ctx.clearRect(0,0,W,H);ctx.drawImage(t.origCanvas,0,0);
+      }
+      selection=t.originalSelection||maskSelection(cloneCanvas(t.origMask));return;
+    }
+    for(const item of t.items){
+      const {l,canvas,mask,b,td,sd,solidBox,smartMatrix}=item;
+      Object.assign(l,{canvas,ctx:canvas.getContext('2d'),mask,maskCtx:mask?.getContext('2d'),textData:td,shapeData:sd,
+        _shapeClipped:item.shapeClipped,_shapeDrawnBounds:item.shapeDrawnBounds,_solid:!!solidBox,_solidBox:solidBox,backing:b});
+      if(l.smart&&smartMatrix)l.smart.matrix=[...smartMatrix];
+    }
+  }
+  function paintWarp(t,commit,fast){
+    const mesh=makeWarpMesh(t,fast);
+    // 预览只绘制可见部分。提交时把画布外的真实像素也交回 backing，后续平移可以找回。
+    const full=commit&&!!t.items;
+    const x=full?mesh.x:Math.max(0,mesh.x),y=full?mesh.y:Math.max(0,mesh.y);
+    const w=(full?mesh.r:Math.min(W,mesh.r))-x,h=(full?mesh.b:Math.min(H,mesh.b))-y;
+    const left=Math.min(x,0),top=Math.min(y,0),width=Math.max(x+w,W)-left,height=Math.max(y+h,H)-top;
+    const overflow=full&&(width>W||height>H);
+    if(overflow&&(width*height>64000000||width>16384||height>16384)){
+      toast("变形范围过大，请缩小后重试");return false;
+    }
+    function raster(src,sx=0,sy=0,base=null){
+      const dst=makeCanvas(overflow?width:W,overflow?height:H),ctx=dst.getContext('2d');
+      if(base)ctx.drawImage(base,0,0);
+      if(w>0&&h>0){
+        const patch=warpRaster(t,mesh,src,sx,sy,{x,y,w,h},fast);
+        ctx.drawImage(patch,x-left,y-top,w,h);
+      }
+      return dst;
+    }
+    if(t.selectionOnly||t.selTransform){
+      if(t.selTransform){
+        const target=t.editingMask?t.layer.maskCtx:t.layer.ctx;
+        const result=raster(t.floatCanvas,0,0,t.baseCanvas);
+        target.clearRect(0,0,W,H);target.drawImage(result,0,0);
+        if(commit&&!t.editingMask){dropLayerSolid(t.layer);alphaBoundsCache.delete(t.layer.canvas)}
+      }
+      selection=maskSelection(raster(t.origMask));
+    }else{
+      const visible=c=>{if(!overflow||!c)return c;const cv=makeCanvas(W,H);cv.getContext('2d').drawImage(c,left,top);return cv};
+      for(const item of t.items){
+        const {l,b,src,ms}=item;
+        const image=raster(src,b?.x||0,b?.y||0),mask=ms?raster(ms,b?.x||0,b?.y||0):null;
+        l.canvas=visible(image);l.ctx=l.canvas.getContext('2d');l.mask=visible(mask);l.maskCtx=l.mask?.getContext('2d');
+        l.backing=overflow?{canvas:image,mask,x:left,y:top}:null;dropLayerSolid(l);
+        if(commit&&t.allowRaster){
+          l.textData=null;l.textPreviewRaster=false;l.shapeData=null;l._shapeClipped=false;l._shapeDrawnBounds=null;l.smart=null;
+        }
+      }
+    }
+    render();return true;
+  }
+  function queueWarp(t){
+    if(t.warpFrame)return;
+    t.warpFrame=requestAnimationFrame(()=>{
+      t.warpFrame=0;if(xform===t)paintTransform(false,true);
+    });
+  }
+  function paintTransform(commit=false,fast=false){
     const t=xform,m=xformMatrix(t);
+    if(t.warpFrame){cancelAnimationFrame(t.warpFrame);t.warpFrame=0}
+    if(warpChanged(t))return paintWarp(t,commit,fast);
+    if(t.warp&&m.isIdentity){restoreTransformSource(t);render();return}
     if(t.selectionOnly){
       const nm=makeCanvas(W,H),nc=nm.getContext("2d");
       nc.transform(m.a,m.b,m.c,m.d,m.e,m.f);nc.drawImage(t.origMask,0,0);
@@ -2741,33 +2980,22 @@
     render();
   }
   function finishTransform(){
-    xform=null;smartLines=[];$("ps-xform-btn").classList.remove("is-on");
+    if(xform.warpFrame)cancelAnimationFrame(xform.warpFrame);
+    if(action?.type.startsWith('xform-'))action=null;
+    closeWarpPopup();xform=null;smartLines=[];$("ps-xform-btn").classList.remove("is-on");
     renderToolOpts();render();renderLayerList();updateSelFloat();
   }
   function commitTransform(){
     if(!xform)return;
-    const label=xform.selectionOnly?"变换选区":xform.selTransform?"自由变换选区内容":"自由变换";
-    paintTransform(true);finishTransform();pushHistory(label);
+    const t=xform,warped=warpChanged(t);
+    if(t.warp&&!warped&&xformMatrix(t).isIdentity){cancelTransform();return}
+    const label=t.selectionOnly?"变换选区":t.selTransform?"自由变换选区内容":warped?"变形":"自由变换";
+    if(paintTransform(true)===false){cancelTransform();return}
+    finishTransform();pushHistory(label,null,!!t.selectionOnly);
   }
   function cancelTransform(){
     if(!xform)return;
-    if(xform.selectionOnly){
-      selection=maskSelection(cloneCanvas(xform.origMask));
-    }else if(xform.selTransform){
-      const targetCtx=xform.editingMask?xform.layer.maskCtx:xform.layer.ctx;
-      targetCtx.clearRect(0,0,W,H);targetCtx.drawImage(xform.origCanvas,0,0);
-      selection=maskSelection(cloneCanvas(xform.origMask));
-    }else{
-      for(const {l,canvas,mask,td,b,smartSource,smartMatrix,smartVersion} of xform.items){
-        Object.assign(l,{canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),textData:td,backing:b});
-        if(l.smart&&smartSource){
-          l.smart.source=smartSource;
-          l.smart.matrix=[...smartMatrix];
-          l.smart.version=smartVersion;
-        }
-      }
-    }
-    finishTransform();
+    restoreTransformSource(xform);finishTransform();
   }
   function flipTransform(axis){
     if(!xform)return;
@@ -2818,9 +3046,240 @@
     if(axis==="x")t.cx+=v-cur.x;else t.cy+=v-cur.y;
     paintTransform();drawOverlay();renderToolOpts();
   }
+  /* ---------- 变形栏和画布控制点（与文字工具的变形相互独立） ---------- */
+  let warpPopup=null;
+  function closeWarpPopup(){
+    if(!warpPopup)return;
+    warpPopup.anchor.setAttribute('aria-expanded','false');warpPopup.remove();warpPopup=null;
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(warpPopup&&!warpPopup.contains(e.target)&&!warpPopup.anchor.contains(e.target))closeWarpPopup();
+  },true);
+  optsBar.addEventListener('scroll',closeWarpPopup,{passive:true});
+  window.addEventListener('resize',closeWarpPopup);
+  function changeWarpMode(mode){
+    const existing=!!xform;
+    if(!existing)startTransform();
+    const t=xform;if(!t)return;
+    if(mode&&!t.allowRaster){
+      const list=t.items?.map(i=>i.l)||(t.selTransform&&!t.editingMask?[t.layer]:[]);
+      if(list.some(l=>l.adjustment)){
+        toast("调整图层不能直接变形");if(!existing)cancelTransform();return;
+      }
+      if(list.some(l=>l.textData||l.shapeData||l.smart)){
+        if(!confirm("所选内容包含文字、形状或智能对象。应用变形后这些图层将转为像素，取消将保留原件。继续吗？")){
+          if(!existing)cancelTransform();return;
+        }
+        t.allowRaster=true;
+      }
+    }
+    const prev=t.deform||"";
+    if(prev!==mode){
+      if(!mode){t.quad=null;t.warp=null}
+      else if(mode==="warp"){t.quad=null;if(!t.warp)t.warp=freshWarp()}
+      else{t.warp=null;t.quad=null}
+    }
+    if(mode==="warp"&&!t.warp){
+      t.warp=freshWarp();
+      // 选区可能比其中的像素大，不能截断透明区域上的选区边缘。
+      if(t.selTransform){
+        const b=findContentBounds(t.origMask,true);
+        if(b){
+          const m=xformMatrix(t),p=m.transformPoint({x:b.x+b.w/2,y:b.y+b.h/2});
+          Object.assign(t,{bx:b.x,by:b.y,bw:b.w,bh:b.h,cx:p.x,cy:p.y,ocx:b.x+b.w/2,ocy:b.y+b.h/2});
+        }
+      }
+    }
+    t.deform=mode;smartLines=[];paintTransform();renderToolOpts();optsBar.scrollLeft=0;drawOverlay();
+  }
+  function warpIcon(style){
+    const w={style,bend:style==='custom'?0:72,h:0,v:0};
+    const paths=[];let xMin=0,yMin=0,xMax=1,yMax=1;
+    for(let dir=0;dir<2;dir++)for(let i=0;i<=2;i++){
+      const row=[];
+      for(let k=0;k<=20;k++){
+        const p=dir?warpPreset(w,i/2,k/20):warpPreset(w,k/20,i/2);
+        xMin=Math.min(xMin,p.x);xMax=Math.max(xMax,p.x);yMin=Math.min(yMin,p.y);yMax=Math.max(yMax,p.y);row.push(p);
+      }
+      paths.push(row);
+    }
+    const line=row=>'M'+row.map(p=>[(2+20*(p.x-xMin)/(xMax-xMin)).toFixed(1),(2+20*(p.y-yMin)/(yMax-yMin)).toFixed(1)].join(',')).join('L');
+    return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${[0,2,3,5].map(i=>line(paths[i])).join('')}"/><path opacity=".68" d="${line(paths[1])+line(paths[4])}"/></svg>`;
+  }
+  function openWarpPopup(anchor,settings){
+    const same=warpPopup?.anchor===anchor;closeWarpPopup();if(same||!xform)return;
+    const t=xform,w=t.warp,pop=document.createElement('div');warpPopup=pop;pop.anchor=anchor;
+    pop.className='ps-warp-pop';anchor.setAttribute('aria-expanded','true');
+    if(settings){
+      pop.innerHTML=`<label><input type="checkbox" ${t.hideGrid?'':'checked'}>显示网格</label><label>网格颜色<input type="color" value="${t.gridColor||'#408bff'}"></label>`;
+      pop.querySelector('[type=checkbox]').onchange=e=>{t.hideGrid=!e.target.checked;drawOverlay()};
+      pop.querySelector('[type=color]').oninput=e=>{t.gridColor=e.target.value;drawOverlay()};
+    }else{
+      pop.setAttribute('role','menu');
+      pop.innerHTML=warpStyles.map(([id,name],i)=>`${[1,4,8,12,16].includes(i)?'<hr>':''}<button type="button" role="menuitemradio" aria-checked="${w.style===id}" data-warp-style="${id}">${warpIcon(id)}<span>${name}</span></button>`).join('');
+      pop.onclick=e=>{
+        const id=e.target.closest('[data-warp-style]')?.dataset.warpStyle;if(!id||t!==xform)return;
+        if(id!==w.style){
+          if(id==='custom'){w.base=w.style;w.style=id}
+          else{
+            t.warp={...freshWarp(w.n),style:id,vertical:w.vertical,bend:w.style==='custom'&&!w.base?50:w.bend,h:w.h,v:w.v};
+          }
+        }
+        renderToolOpts();paintTransform();$('ps-warp-style').focus({preventScroll:true});
+      };
+      pop.onkeydown=e=>{
+        const list=[...pop.querySelectorAll('button')],i=list.indexOf(document.activeElement);
+        if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+          e.preventDefault();list[(i+(e.key==='ArrowUp'?-1:1)+list.length)%list.length].focus();
+        }else if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();list[i]?.click()}
+      };
+    }
+    app.append(pop);
+    const a=anchor.getBoundingClientRect();
+    pop.style.maxHeight=Math.max(80,innerHeight-a.bottom-10)+'px';
+    pop.style.left=clamp(a.left,5,Math.max(5,innerWidth-pop.offsetWidth-6))+'px';pop.style.top=a.bottom+2+'px';
+    const sel=pop.querySelector('[aria-checked=true]');if(sel){sel.focus({preventScroll:true});sel.scrollIntoView({block:'nearest'})}
+  }
+  function warpToolIcon(){
+    const title=xform.deform?"切换到自由变换":"切换到变形";
+    return `<button type="button" id="ps-xf-warp" class="ps-btn icon-only ps-xf-act" aria-pressed="${!!xform.deform}" aria-label="${title}" title="${title}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true"><path d="M3 6Q12 -1 21 6L17 14Q12 10 7 14ZM5 10Q12 5 19 10M12 2.5V12M2 21Q12 13 22 21"/><path d="M1 20h2v2H1zM21 20h2v2h-2z"/></svg></button>`;
+  }
+  function warpControls(t){
+    if(t.deform!=='warp')return `<span class="ps-opt-tag">${t.deform==='distort'?'扭曲':'透视'}</span>`;
+    const w=t.warp,custom=w.style==='custom',name=warpStyles.find(([k])=>k===w.style)[1];
+    const field=(k,label,title)=>`<span class="ps-opt ps-xf-field"><label for="ps-warp-${k}">${label}</label><input id="ps-warp-${k}" data-warp-field="${k}" type="number" min="-100" max="100" step="0.1" value="${w[k].toFixed(1)}" title="${title}" ${custom?'disabled':''}><small class="ps-xf-unit">%</small></span>`;
+    return `<label class="ps-opt">网格<select id="ps-warp-grid" ${custom?'':'disabled'}>${[3,4,5].map(n=>`<option value="${n}" ${n===w.n?'selected':''}>${n} × ${n}</option>`).join('')}</select></label>
+      <span class="ps-opt">变形<button id="ps-warp-style" type="button" aria-haspopup="menu" aria-expanded="false">${warpIcon(w.style)}<span>${name}</span><i></i></button></span>
+      <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-settings" title="网格选项" aria-label="网格选项" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path stroke-width="3" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></button>
+      <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-axis" title="切换变形方向" aria-label="切换变形方向" aria-pressed="${w.vertical}" ${custom?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 2v14m-3-3 3 3 3-3M7 20h15m-3-3 3 3-3 3M8 5Q15 0 22 5L19 13Q15 10 11 13ZM15 3v9M10 9Q15 5 20 9"/></svg></button>
+      ${field('bend','弯曲','弯曲')}${field('h','H:','水平扭曲')}${field('v','V:','垂直扭曲')}`;
+  }
+  function bindWarpTools(t){
+    $('ps-xf-warp').onclick=()=>changeWarpMode(t.deform?'':'warp');
+    if(!t.deform)return;
+    $('ps-warp-reset').onclick=()=>{
+      if(t.deform==='warp')t.warp=freshWarp(t.warp.n);else t.quad=null;
+      renderToolOpts();paintTransform();
+    };
+    if(t.deform!=='warp')return;
+    const w=t.warp;
+    $('ps-warp-style').onclick=e=>openWarpPopup(e.currentTarget,false);
+    $('ps-warp-settings').onclick=e=>openWarpPopup(e.currentTarget,true);
+    $('ps-warp-grid').onchange=e=>{resizeWarpGrid(w,+e.target.value);paintTransform()};
+    $('ps-warp-axis').onclick=e=>{w.vertical=!w.vertical;e.currentTarget.setAttribute('aria-pressed',w.vertical);paintTransform()};
+    for(const el of optsBar.querySelectorAll('[data-warp-field]')){
+      const key=el.dataset.warpField;
+      el.oninput=()=>{if(Number.isFinite(el.valueAsNumber)){w[key]=clamp(el.valueAsNumber,-100,100);queueWarp(t)}};
+      el.onchange=()=>{el.value=w[key].toFixed(1);paintTransform()};
+    }
+  }
+  function warpHandles(t){
+    const w=t.warp,project=t.deform!=='warp',map=warpMapping(t,project);
+    if(project)return unitQuad().map(({x,y},i)=>({...map(x,y),i}));
+    const hs=[],n=w.n;
+    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)hs.push({...map(i/n,j/n),i:j*(n+1)+i});
+    if(w.style!=='custom'){
+      // 蓝色手柄位于预设响应最明显处，沿变形方向拖拽可直接调节弯曲。
+      const test=bend=>warpMapping({...t,warp:{...w,bend}}),lo=test(-75),hi=test(75);
+      let best=-1,handle;
+      for(let [u,v] of [[.5,0],[.5,1],[.25,0],[.75,1],[.75,.5],[0,.5],[.2,.5],[.5,.25]]){
+        const a=lo(u,v),b=hi(u,v),dx=b.x-a.x,dy=b.y-a.y,r=dx*dx+dy*dy;
+        if(r>best){best=r;handle={...map(u,v),i:-1,dx,dy}}
+      }
+      if(best>1)hs.push(handle);
+    }
+    return hs;
+  }
+  function warpHit(t,pt,radius){
+    let dist=radius/zoom,hit=null;
+    for(const h of warpHandles(t)){
+      const d=Math.hypot(pt.x-h.x,pt.y-h.y);if(d<=dist){dist=d;hit=h}
+    }
+    return hit;
+  }
+  function warpOutline(t,map=warpMapping(t)){
+    const path=new Path2D();
+    for(let i=0;i<=48;i++){const p=map(i/48,0);path.lineTo(p.x,p.y)}
+    for(let i=1;i<=48;i++){const p=map(1,i/48);path.lineTo(p.x,p.y)}
+    for(let i=47;i>=0;i--){const p=map(i/48,1);path.lineTo(p.x,p.y)}
+    for(let i=47;i>=0;i--){const p=map(0,i/48);path.lineTo(p.x,p.y)}
+    path.closePath();return path;
+  }
+  function drawWarpOverlay(c,t){
+    const project=t.deform!=='warp',map=warpMapping(t,project),w=t.warp,color=t.gridColor||'#408bff';
+    const path=warpOutline(t,map),grid=new Path2D();
+    if(!t.hideGrid&&!project){
+      for(let dir=0;dir<2;dir++)for(let j=1;j<w.n;j++)for(let i=0;i<=60;i++){
+        const p=dir?map(j/w.n,i/60):map(i/60,j/w.n);
+        if(i===0)grid.moveTo(p.x,p.y);else grid.lineTo(p.x,p.y);
+      }
+    }
+    c.save();c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.52)';c.lineWidth=2.8/zoom;c.stroke(path);
+    c.strokeStyle=color;c.lineWidth=1.5/zoom;c.stroke(path);
+    c.globalAlpha=.85;c.lineWidth=1/zoom;c.stroke(grid);c.globalAlpha=1;
+    for(const p of warpHandles(t)){
+      const active=action?.type==='xform-grid'&&action.hit?.i===p.i,primary=p.i===-1;
+      const r=(primary?5.6:project?4.4:3.4)/zoom;
+      c.beginPath();if(primary)c.arc(p.x,p.y,r,0,2*Math.PI);else c.rect(p.x-r,p.y-r,2*r,2*r);
+      c.fillStyle=primary||active?color:'#fff';c.fill();c.strokeStyle=primary||active?'#fff':color;c.lineWidth=1.5/zoom;c.stroke();
+    }
+    c.restore();
+  }
+  function startWarpDrag(t,pt,e){
+    const hit=warpHit(t,pt,e.pointerType==='touch'?17:10);
+    const inverse=xformMatrix(t).inverse(),w=t.warp||freshWarp();
+    if(!hit&&t.deform!=='warp'){
+      action={type:'xform-move',sx:pt.x,sy:pt.y,start:{...t},snapTargets:collectSnapTargets()};return;
+    }
+    const act={type:'xform-grid',hit,sx:pt.x,sy:pt.y,inverse,quad:t.quad||unitQuad(),delta:w.delta.slice(),bend:w.bend};
+    if(!hit){
+      if(outsideTransform(pt))return;
+      // 拖动网格内部时，以离指针最近的曲面参数为中心，平滑地带动周围的交点。
+      const map=warpMapping(t);let best=Infinity,u=0,v=0;
+      for(let i=0;i<=32;i++)for(let j=0;j<=32;j++){
+        const p=map(i/32,j/32),d=(pt.x-p.x)**2+(pt.y-p.y)**2;
+        if(d<best){best=d;u=p.u;v=p.v}
+      }
+      act.weights=warpHandles(t).map(p=>Math.exp(-((p.u-u)**2+(p.v-v)**2)*w.n*w.n*1.1));
+      const response=warpDelta({n:w.n,delta:act.weights.flatMap(k=>[k,0])},u,v).x;
+      act.weights=act.weights.map(k=>k/Math.max(.25,response));
+    }
+    action=act;canvasArea.style.cursor='grabbing';
+  }
+  function dragWarp(t,act,pt){
+    const w=t.warp,m=act.inverse,x=pt.x-act.sx,y=pt.y-act.sy;
+    const dx=(m.a*x+m.c*y)/t.bw,dy=(m.b*x+m.d*y)/t.bh,i=act.hit?.i;
+    if(!act.moved&&Math.hypot(x,y)*zoom<1)return;
+    act.moved=true;
+    if(t.deform!=='warp'){
+      const q=act.quad.map(p=>({...p}));
+      if(t.deform==='perspective'){
+        if(Math.abs(dx*t.bw)>Math.abs(dy*t.bh)){q[i].x+=dx;q[i^1].x-=dx}
+        else{q[i].y+=dy;q[i^3].y-=dy}
+      }else{q[i].x+=dx;q[i].y+=dy}
+      if(!convexQuad(q))return;
+      t.quad=q;
+    }else if(i===-1){
+      const a=act.hit.dx,b=act.hit.dy;
+      w.bend=clamp(act.bend+150*(x*a+y*b)/(a*a+b*b),-100,100);
+      $('ps-warp-bend').value=w.bend.toFixed(1);
+    }else{
+      if(w.style!=='custom'){w.base=w.style;w.style='custom';renderToolOpts()}
+      for(let k=0;k<w.delta.length;k+=2){
+        const weight=act.weights?act.weights[k/2]:+(k===i*2);
+        w.delta[k]=act.delta[k]+weight*dx;w.delta[k+1]=act.delta[k+1]+weight*dy;
+      }
+    }
+    queueWarp(t);
+  }
   function openTransformMenu(x,y){
     if(!xform)return;
     popup({clientX:x,clientY:y},[
+      ["自由变换",()=>changeWarpMode('')],
+      ["扭曲",()=>changeWarpMode('distort')],
+      ["透视",()=>changeWarpMode('perspective')],
+      ["变形",()=>changeWarpMode('warp')],
+      '---',
       ["水平翻转",()=>flipTransform("h")],
       ["垂直翻转",()=>flipTransform("v")],
       "---",
@@ -3501,7 +3960,7 @@
   }
   function rerenderAllTextLayers(){
     let any=false;
-    for(const l of layers){if(l.textData&&!l.textPreviewRaster&&!l.textData.missingFonts?.length){drawTextToLayer(l,l.textData);any=true}}
+    for(const l of layers){if(l!==textEdit?.layer&&l.textData&&!l.textPreviewRaster&&!l.textData.missingFonts?.length){drawTextToLayer(l,l.textData);any=true}}
     if(textEdit){syncTextEditLive()}
     if(any){render();renderLayerList()}
   }
@@ -3935,14 +4394,8 @@
     if(td&&!td.runs){Object.assign(td,m)}
     if(m.font&&builtinWebFontDef(m.font))ensureBuiltinFont(m.font,m.weight);
     for(const r of (m.runs||[]))if(r?.font&&builtinWebFontDef(r.font))ensureBuiltinFont(r.font,r.weight??m.weight);
-    const psdAnchor=m.psdText?findContentBounds(layer.canvas):null;
-    const realignPsd=()=>{
-      if(!psdAnchor)return;
-      const nb=findContentBounds(layer.canvas);if(!nb)return;
-      const dx=Math.round(psdAnchor.x-nb.x),dy=Math.round(psdAnchor.y-nb.y);
-      if(!dx&&!dy)return;
-      const copy=cloneCanvas(layer.canvas);layer.ctx.clearRect(0,0,W,H);layer.ctx.drawImage(copy,dx,dy);
-    };
+    // 绘制、插入点和文字框共用 td 的坐标。输入法预编辑时上一帧可能完全透明，不能拿它定位。
+    alphaBoundsCache.delete(layer.canvas);
     layer.ctx.clearRect(0,0,W,H);
     const layout=layoutRichText(layer.ctx,m);
     if(m.mode==="point"&&!m.psdText&&!(m.missingFonts&&m.missingFonts.length)){
@@ -3998,7 +4451,7 @@
         else if(warp==="flag")dy=Math.sin(u*Math.PI*3)*amp*0.8*(0.4+0.6*u);
         layer.ctx.drawImage(tmp,sx,0,1,bh,boxX+sx,boxY+dy,1.4,dh);
       }
-      layer.ctx.restore();realignPsd();
+      layer.ctx.restore();
       return layout;
     }
     for(const g of layout.glyphs){
@@ -4006,7 +4459,7 @@
       if(g.ch==="\n")continue;
       paintGlyph(layer.ctx,g);
     }
-    layer.ctx.restore();realignPsd();
+    layer.ctx.restore();
     return layout;
   }
 
@@ -4230,10 +4683,40 @@
       textFloat.querySelector('[data-tf-style="strike"]').classList.toggle("is-on",st.strike===true);
     }
   }
-  function syncTextEditLive(mark=true){
+  function textEditSurface(){
+    const canvas=makeCanvas(W,H);
+    return {canvas,ctx:canvas.getContext("2d")};
+  }
+  function alignPsdTextEdit(layer,td){
+    if(!td.psdText||layer.textPreviewRaster===false)return null;
+    // 仅进入编辑时用原始像素校准副本。只比较真实墨迹，不把空层的占位框当锚点。
+    const anchor=findContentBounds(layer.canvas,true);
+    if(!anchor)return null;
+    const preview=textEditSurface();
+    drawTextToLayer(preview,td);
+    const ink=findContentBounds(preview.canvas,true);
+    if(ink){
+      const dx=anchor.x-ink.x,dy=anchor.y-ink.y;
+      // 两个包围盒均在画布空间。已有矩阵时只调整平移，避免再次缩放或旋转差值。
+      if(td.matrix){td.matrix[4]+=dx;td.matrix[5]+=dy}
+      else{td.x+=dx;td.y+=dy}
+    }
+    return preview;
+  }
+  function textEditUnchanged(te){
+    return te.original&&!("fx" in te.original)&&te.td.text===te.original.textData.text&&JSON.stringify(te.td)===te.startKey;
+  }
+  function syncTextEditLive(){
     if(!textEdit)return;
-    if(mark)textEdit.modified=true;
-    textEdit.layout=drawTextToLayer(textEdit.layer,textEdit.td);
+    const te=textEdit;
+    if(textEditUnchanged(te)){
+      Object.assign(te.layer,te.original);
+      te.layout=layoutRichText(measureCtx,te.td);
+    }else{
+      // 编辑预览不能覆盖原画布：缺失字体、取消输入时无法靠重新排字还原 PSD 字形。
+      if(te.original)Object.assign(te.layer,te.preview??=textEditSurface());
+      te.layout=drawTextToLayer(te.layer,te.td);
+    }
     if(action?.type.startsWith("text-resize-"))syncProperties();
     render();
     positionTextEditor();
@@ -4306,7 +4789,13 @@
       const td=textEdit.td;
       td.size=pr.size;td.weight=normalizeTextWeight(td.font,pr.weight);td.color=pr.color;td.tracking=pr.tracking;td.leading=pr.leading;
       if(Array.isArray(td.runs))for(const r of td.runs){if(!r)continue;r.size=pr.size;r.weight=normalizeTextWeight(r.font||td.font,pr.weight);r.color=pr.color;r.tracking=pr.tracking}
-      if(pr.fx)applyTextLayerFX(textEdit.layer,pr.fx);
+      if(pr.fx){
+        if(textEdit.original&&!("fx" in textEdit.original)){
+          textEdit.original.fx=textEdit.layer.fx;
+          textEdit.layer.fx=cloneFX(textEdit.layer.fx);
+        }
+        applyTextLayerFX(textEdit.layer,pr.fx);
+      }
       syncTextEditLive();syncTextToolbars();toast("已套用文字样式「"+pr.label+"」");return;
     }
     const l=activeLayer();
@@ -4430,7 +4919,7 @@
     let txt=textEdit?.textarea?.value||activeLayer()?.textData?.text;
     if(txt==null)txt=prompt("输入要沿路径排列的文字","");
     if(!txt)return;
-    const size=clamp(Number(toolOpts.textSize)||36,8,400),tracking=Number(toolOpts.textTracking)||0;
+    const size=clamp(Number(toolOpts.textSize)||36,1,4000),tracking=Number(toolOpts.textTracking)||0;
     const font=toolOpts.textFont||DEFAULT_TEXT_FONT,weight=normalizeTextWeight(font,toolOpts.textWeight);
     if(builtinWebFontDef(font))ensureBuiltinFont(font,weight);
     const pts=p.points.map(q=>({x:q.x,y:q.y}));if(p.closed&&pts.length>1)pts.push({x:pts[0].x,y:pts[0].y});
@@ -4458,9 +4947,9 @@
       return;
     }
     commitTextEdit();
-    let layer=existingLayer||null,origTd=null,td;
+    let layer=existingLayer||null,original=null,td;
     if(layer?.textData){
-      origTd=cloneTextData(layer.textData);
+      original={canvas:layer.canvas,ctx:layer.ctx,textData:layer.textData};
       td=cloneTextData(layer.textData);
       if(builtinWebFontDef(td.font))ensureBuiltinFont(td.font,td.weight,true);
       toolOpts.textFont=td.font;toolOpts.textWeight=td.weight;toolOpts.textItalic=!!td.italic;
@@ -4491,40 +4980,41 @@
     ta.value=td.text;
     canvasArea.append(wrap);
 
+    const preview=original?alignPsdTextEdit(layer,td):null;
     textEdit={
-      el:wrap,textarea:ta,layer,origLayer:existingLayer||null,origTd,td,
+      el:wrap,textarea:ta,layer,original,preview,td,startKey:original?JSON.stringify(td):null,
       selStart:td.text.length,selEnd:td.text.length,pendingStyle:null,
-      composing:false,caretOn:true,layout:null,floatOff:{x:0,y:0},modified:!existingLayer?.textData
+      composing:null,caretOn:true,layout:null,floatOff:{x:0,y:0}
     };
     const syncSelFromTA=()=>{
-      if(!textEdit||textEdit.composing)return;
+      if(textEdit?.textarea!==ta||textEdit.composing)return;
       textEdit.selStart=ta.selectionStart;textEdit.selEnd=ta.selectionEnd;
       textEdit.pendingStyle=null;
       syncTextToolbars();drawOverlay();
     };
-    ta.addEventListener("compositionstart",()=>{if(textEdit)textEdit.composing=true});
-    ta.addEventListener("compositionend",()=>{
-      if(!textEdit)return;
-      textEdit.composing=false;
-      spliceTextRuns(textEdit.td,textEdit.td.text,ta.value,textEdit.pendingStyle);
-      textEdit.selStart=ta.selectionStart;textEdit.selEnd=ta.selectionEnd;
-      textEdit.pendingStyle=null;
-      syncTextEditLive();syncTextToolbars();
+    ta.addEventListener("compositionstart",()=>{
+      if(textEdit?.textarea!==ta)return;
+      const {text,runs,fontDeps}=textEdit.td;
+      textEdit.composing={text,runs,fontDeps};
     });
-    ta.addEventListener("input",()=>{
-      if(!textEdit)return;
-      spliceTextRuns(textEdit.td,textEdit.td.text,ta.value,textEdit.pendingStyle);
+    const syncInput=e=>{
+      if(textEdit?.textarea!==ta)return;
+      const changed=readTextInput(textEdit);
+      if(e.type==="compositionend")textEdit.composing=null;
       textEdit.selStart=ta.selectionStart;textEdit.selEnd=ta.selectionEnd;
       if(!textEdit.composing)textEdit.pendingStyle=null;
-      syncTextEditLive();syncTextToolbars();
-    });
+      if(changed)syncTextEditLive();else drawOverlay();
+      syncTextToolbars();
+    };
+    ta.addEventListener("compositionend",syncInput);
+    ta.addEventListener("input",syncInput);
     ta.addEventListener("keyup",syncSelFromTA);
     ta.addEventListener("select",syncSelFromTA);
     ta.addEventListener("selectionchange",syncSelFromTA);
     ta.addEventListener("pointerup",()=>setTimeout(syncSelFromTA,0));
     ta.addEventListener("touchend",()=>setTimeout(syncSelFromTA,40));
     ta.addEventListener("keydown",e=>{
-      if(e.isComposing||textEdit?.composing)return;
+      if(textEdit?.textarea!==ta||e.isComposing||textEdit.composing)return;
       if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();commitTextEdit();return}
       if(e.key==="Escape"){e.preventDefault();cancelTextEdit();return}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){
@@ -4533,31 +5023,32 @@
     });
     clearInterval(caretBlinkTimer);
     caretBlinkTimer=setInterval(()=>{if(textEdit){textEdit.caretOn=!textEdit.caretOn;drawOverlay()}},540);
-    if(existingLayer?.textData){
-      textEdit.layout=layoutRichText(layer.ctx,td);
-      render();positionTextEditor();
-    }else syncTextEditLive(false);
+    syncTextEditLive();
     syncTextToolbars();renderLayerList();
     const caretPos=td.text.length;
     const focusNow=()=>{if(!textEdit||textEdit.textarea!==ta)return;focusTextInput(ta);try{ta.setSelectionRange(caretPos,caretPos)}catch{}};
     focusNow();
     if(isCoarse())setTimeout(()=>{if(textEdit&&textEdit.textarea===ta&&document.activeElement!==ta)focusNow()},90);
   }
-  function commitTextEdit(){
+  function readTextInput(te){
+    const value=te.textarea.value;
+    if(value===te.td.text)return false;
+    // 每次从预编辑前的分段重新计算，避免拼音中间态或撤销候选覆盖原字符样式。
+    if(te.composing)Object.assign(te.td,te.composing);
+    if(value!==te.td.text)spliceTextRuns(te.td,te.td.text,value,te.pendingStyle);
+    return true;
+  }
+  function finishTextEdit(commit){
     if(!textEdit)return;
     skipResizeFit=performance.now()+400;
     clearInterval(caretBlinkTimer);closeFontPicker(false);
     const te=textEdit;textEdit=null;
-    if(te.textarea.value!==te.td.text)spliceTextRuns(te.td,te.td.text,te.textarea.value,te.pendingStyle);
+    if(commit)readTextInput(te);
     te.el.remove();if(textFloat)textFloat.hidden=true;
-    const txt=te.td.text;
-    if(te.origLayer&&te.origTd&&!te.modified){
-      te.origLayer.textData=te.origTd;render();drawOverlay();return;
-    }
-    if(!txt.trim()){
-      if(te.origLayer&&te.origTd){
-        te.origLayer.textData=te.origTd;drawTextToLayer(te.origLayer,te.origTd);
-      }else{
+    const txt=te.td.text.trim();
+    if(!commit||!txt||textEditUnchanged(te)){
+      if(te.original)Object.assign(te.layer,te.original);
+      else{
         const idx=layers.indexOf(te.layer);if(idx>=0)layers.splice(idx,1);
         activeIdx=clamp(activeIdx,0,layers.length-1);
       }
@@ -4565,24 +5056,12 @@
     }
     te.layer.textData=cloneTextData(te.td);
     te.layer.textPreviewRaster=false;
-    te.layer.name=txt.trim().slice(0,14);
+    te.layer.name=txt.slice(0,14);
     drawTextToLayer(te.layer,te.layer.textData);
-    render();renderLayerList();pushHistory(te.origLayer?"编辑文字":"添加文字图层");
+    render();renderLayerList();pushHistory(te.original?"编辑文字":"添加文字图层");
   }
-  function cancelTextEdit(){
-    if(!textEdit)return;
-    skipResizeFit=performance.now()+400;
-    clearInterval(caretBlinkTimer);closeFontPicker(false);
-    const te=textEdit;textEdit=null;
-    te.el.remove();if(textFloat)textFloat.hidden=true;
-    if(te.origLayer&&te.origTd){
-      te.origLayer.textData=te.origTd;if(te.modified)drawTextToLayer(te.origLayer,te.origTd);
-    }else{
-      const idx=layers.indexOf(te.layer);if(idx>=0)layers.splice(idx,1);
-      activeIdx=clamp(activeIdx,0,layers.length-1);
-    }
-    render();renderLayerList();
-  }
+  function commitTextEdit(){finishTextEdit(true)}
+  function cancelTextEdit(){finishTextEdit(false)}
   // 文字浮动栏交互（保持选区不丢失 + 支持拖动 + visualViewport 避让软键盘）
   if(textFloat){
     const dragH=textFloat.querySelector(".ps-tf-drag");
@@ -4602,7 +5081,7 @@
       b.addEventListener("pointerdown",e=>{if(isCoarse())e.preventDefault()},{passive:false});
     }
     $("ps-tf-font").onclick=e=>openFontPicker(e.currentTarget);
-    $("ps-tf-size").oninput=e=>{const v=clamp(Number(e.target.value)||8,8,400);toolOpts.textSize=v;applyStyleToTextEdit({size:v},true)};
+    $("ps-tf-size").oninput=e=>{const v=clamp(Number(e.target.value)||1,1,4000);toolOpts.textSize=v;applyStyleToTextEdit({size:v},true)};
     $("ps-tf-color").oninput=e=>{toolOpts.textColor=e.target.value;applyStyleToTextEdit({color:e.target.value},true)};
     for(const b of textFloat.querySelectorAll("[data-tf-style]"))b.onclick=()=>{
       if(!textEdit)return;
@@ -6295,7 +6774,7 @@
   ];
   const FILTER_DEFS={
     gaussian:{name:"高斯模糊",fields:[["radius","半径",0,80,1," px",8]]},
-    motion:{name:"动感模糊",fields:[["angle","角度",0,180,1,"°",0],["distance","距离",1,160,1," px",30]]},
+    motion:{name:"动感模糊",detail:true,fields:[["angle","角度",-180,180,1,"°",0],["distance","距离",1,2000,1," px",30]]},
     radial:{name:"径向模糊",fields:[["amount","数量",1,120,1," px",24]]},
     spin:{name:"径向模糊（旋转）",fields:[["angle","角度",1,180,1,"°",30]]},
     box:{name:"方框模糊",fields:[["radius","半径",1,60,1," px",6]]},
@@ -6305,12 +6784,22 @@
     noise:{name:"添加杂色",fields:[["amount","数量",1,100,1,"%",20]]},
     dust:{name:"蒙尘与划痕",fields:[["radius","半径",1,6,1," px",2],["threshold","阈值",0,120,1,"",18]]},
     median:{name:"中间值",fields:[["radius","半径",1,6,1," px",2]]},
-    reduceNoise:{name:"减少杂色",fields:[["strength","强度",0,100,1,"%",45],["preserve","保留细节",0,100,1,"%",45]]},
-    ripple:{name:"波纹",fields:[["amount","数量",1,80,1," px",12],["scale","大小",6,160,1," px",40],["angle","角度",0,180,1,"°",0]]},
-    pinch:{name:"挤压",fields:[["amount","数量",-100,100,1,"%",40]]},
+    reduceNoise:{name:"减少杂色",detail:true,fields:[
+      ["advanced","模式",0,1,1,"",0,["基本","高级"]],["strength","强度",0,10,1,"",6],["preserve","保留细节",0,100,1,"%",60],
+      ["color","减少彩色杂色",0,100,1,"%",45],["sharpen","锐化细节",0,100,1,"%",20],
+      ...["r","g","b"].flatMap(c=>[[c+"Strength","强度",0,10,1,"",0],[c+"Preserve","保留细节",0,100,1,"%",60]])
+    ]},
+    ripple:{name:"波纹",detail:true,fields:[["amount","数量",-999,999,1,"%",100],["size","大小",0,2,1,"",1,["小","中","大"]]]},
+    pinch:{name:"挤压",detail:true,fields:[["amount","数量",-100,100,1,"%",40]]},
     spherize:{name:"球面化",fields:[["amount","数量",-100,100,1,"%",50]]},
     twirl:{name:"旋转扭曲",fields:[["angle","角度",-360,360,1,"°",90]]},
-    wave:{name:"波浪",fields:[["amount","波幅",1,60,1," px",12],["length","波长",10,200,1," px",60]]},
+    wave:{name:"波浪",detail:true,fields:[
+      ["generators","生成器数",1,999,1,"",5],["waveform","波形",0,2,1,"",0,["正弦","三角形","方形"]],
+      ["minLength","最小波长",1,999,1," px",10],["maxLength","最大波长",1,999,1," px",120],
+      ["minAmp","最小波幅",1,999,1," px",5],["maxAmp","最大波幅",1,999,1," px",35],
+      ["horizontal","水平比例",0,100,1,"%",100],["vertical","垂直比例",0,100,1,"%",100],
+      ["edge","未定义区域",0,1,1,"",0,["重复边缘像素","绕回"]]
+    ]},
     mosaicP:{name:"马赛克",fields:[["size","单元格大小",2,100,1," px",12]]},
     halftone:{name:"彩色半调",fields:[["size","最大半径",2,24,1," px",6]]},
     pointillize:{name:"点状化",fields:[["size","单元格大小",2,30,1," px",6]]},
@@ -6328,7 +6817,8 @@
   };
   let filterState=null;
   const FILTER_HEAVY=new Set(["clouds","diffClouds","wind","motion","radial","spin","ripple","twirl","wave","pinch","spherize","maximum","minimum","lensFlare"]);
-  const FILTER_PREVIEW_PX={median:70000,dust:70000,clouds:130000,diffClouds:130000,wind:130000,motion:180000,radial:180000,spin:180000,lensFlare:180000};
+  // 波浪保留原尺寸和固定种子，避免预览与确认时的短波、方波和边缘位置发生变化。
+  const FILTER_PREVIEW_PX={median:70000,dust:70000,clouds:130000,diffClouds:130000,wind:130000,motion:520000,ripple:520000,pinch:520000,reduceNoise:1048576,wave:Infinity,radial:180000,spin:180000,lensFlare:180000};
   function filterPreviewMaxPx(kind){return FILTER_PREVIEW_PX[kind]||(FILTER_HEAVY.has(kind)?180000:520000)}
   function canvasBlurData(src,w,h,sigma){
     const c=makeCanvas(w,h),ctx=c.getContext("2d",{willReadFrequently:true});
@@ -6362,6 +6852,7 @@
   function scaledFilterParams(kind,params,scale){
     const out={...params};
     if(scale>=0.999)return out;
+    if(kind==="ripple")out._scale=scale;
     for(const f of (FILTER_DEFS[kind]?.fields||[])){
       const val=Number(out[f[0]]);
       if(!Number.isFinite(val))continue;
@@ -6400,6 +6891,42 @@
     }
     return out;
   }
+  // 扭曲在预乘颜色空间做双线性采样，绕回模式下四个邻点也需首尾相接。
+  function filterSample(src,out,q,w,h,x,y,wrap=false){
+    x=wrap?x-Math.floor(x/w)*w:clamp(x,0,w-1);
+    y=wrap?y-Math.floor(y/h)*h:clamp(y,0,h-1);
+    const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+    const nx=i+1<w?i+1:wrap?0:i,ny=j+1<h?j+1:wrap?0:j;
+    const a=(j*w+i)*4,b=(j*w+nx)*4,c=(ny*w+i)*4,d=(ny*w+nx)*4;
+    const wa=(1-u)*(1-v)*src[a+3],wb=u*(1-v)*src[b+3],wc=(1-u)*v*src[c+3],wd=u*v*src[d+3],alpha=wa+wb+wc+wd;
+    out[q+3]=alpha;
+    for(let k=0;k<3;k++)out[q+k]=alpha?(src[a+k]*wa+src[b+k]*wb+src[c+k]*wc+src[d+k]*wd)/alpha:0;
+  }
+  function filterWaves(kind,p,w,h,src,out){
+    const dx=new Float32Array(h),dy=new Float32Array(w);
+    if(kind==="ripple"){
+      if(!p.amount)return out;
+      const period=[10,26,64][p.size??1]*(p._scale??1),freq=2*Math.PI/period,amp=period*p.amount/600;
+      for(let y=0;y<h;y++)dx[y]=amp*(Math.sin(y*freq)+0.35*Math.sin(y*freq*1.73));
+      for(let x=0;x<w;x++)dy[x]=amp*(Math.cos(x*freq)+0.35*Math.sin(x*freq*1.37));
+    }else{
+      if(p.horizontal===0&&p.vertical===0)return out;
+      // 每次从同一个种子开始。预计算每行、每列的位移，避免逐像素循环生成器。
+      let seed=Math.floor((p._seed||1)*1000000)>>>0;
+      const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      const count=clamp(p.generators,1,999),norm=Math.sqrt(count);
+      const shape=t=>p.waveform===1?1-4*Math.abs(t-Math.floor(t)-0.5):p.waveform===2?(t-Math.floor(t)<0.5?1:-1):Math.sin(2*Math.PI*t);
+      for(let g=0;g<count;g++){
+        const freq=1/(p.minLength+(p.maxLength-p.minLength)*rand());
+        const amp=(p.minAmp+(p.maxAmp-p.minAmp)*rand())/norm,a=rand(),b=rand();
+        const ax=amp*p.horizontal/100,ay=amp*p.vertical/100;
+        for(let y=0;y<h;y++)dx[y]+=ax*shape(y*freq+a);
+        for(let x=0;x<w;x++)dy[x]+=ay*shape(x*freq+b);
+      }
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)filterSample(src,out,(y*w+x)*4,w,h,x+dx[y],y+dy[x],p.edge===1);
+    return out;
+  }
   function filterImageData(kind,p,w,h,src){
     const n=w*h,out=new Uint8ClampedArray(src);
     if(kind==="gaussian"){
@@ -6408,14 +6935,31 @@
       return new Uint8ClampedArray(canvasBlurData(src,w,h,Math.max(0.25,p.radius*0.55)));
     }
     if(kind==="motion"){
-      const a=p.angle*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),len=Math.max(1,p.distance),steps=Math.min(20,Math.max(3,Math.round(len/2))),half=len/2;
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        let R=0,G=0,B=0,A=0;
-        for(let s=0;s<steps;s++){
-          const t=(s/(steps-1)-0.5)*len,sx=clamp(Math.round(x+dx*t),0,w-1),sy=clamp(Math.round(y+dy*t),0,h-1),q=(sy*w+sx)*4;
-          R+=src[q];G+=src[q+1];B+=src[q+2];A+=src[q+3];
+      // 沿角度主轴逐条扫描平行线，用预乘色前缀和求连续线段的均值，长距离也不稀疏采样。
+      const a=p.angle*Math.PI/180,dx=Math.cos(a),dy=-Math.sin(a),vertical=Math.abs(dy)>Math.abs(dx);
+      const length=vertical?h:w,side=vertical?w:h,stride=vertical?w:1,cross=vertical?1:w,flip=dx*dy<0;
+      const major=Math.max(Math.abs(dx),Math.abs(dy)),slope=Math.min(Math.abs(dx),Math.abs(dy))/major;
+      const radius=p.distance*major/2,r=Math.floor(radius),fraction=radius-r;
+      const drift=new Int32Array(length),indices=new Int32Array(length),sums=new Float64Array((length+1)*4);
+      for(let x=0;x<length;x++)drift[x]=Math.round(x*slope);
+      let start=0,end=0;
+      for(let b=side-1;b>=-drift[length-1];b--){
+        while(start<length&&b+drift[start]<0)start++;
+        while(end<length&&b+drift[end]<side)end++;
+        sums.fill(0,start*4,start*4+4);
+        for(let i=start;i<end;i++){
+          const y=b+drift[i],q=(i*stride+(flip?side-1-y:y)*cross)*4,j=i*4,alpha=src[q+3];
+          indices[i]=q;sums[j+7]=sums[j+3]+alpha;
+          for(let c=0;c<3;c++)sums[j+4+c]=sums[j+c]+src[q+c]*alpha;
         }
-        const q=(y*w+x)*4;out[q]=R/steps;out[q+1]=G/steps;out[q+2]=B/steps;out[q+3]=A/steps;
+        for(let i=start;i<end;i++){
+          const lo=Math.max(start,i-r),hi=Math.min(end,i+r+1),q=indices[i];
+          const left=lo>start?fraction:0,right=hi<end?fraction:0;
+          const l=indices[Math.max(start,lo-1)],u=indices[Math.min(end-1,hi)],la=left*src[l+3],ua=right*src[u+3];
+          const alpha=sums[hi*4+3]-sums[lo*4+3]+la+ua;
+          out[q+3]=alpha/(hi-lo+left+right);
+          for(let c=0;c<3;c++)out[q+c]=alpha?(sums[hi*4+c]-sums[lo*4+c]+la*src[l+c]+ua*src[u+c])/alpha:0;
+        }
       }
       return out;
     }
@@ -6451,6 +6995,8 @@
       return out;
     }
     if(kind==="ripple"){
+      if(p.size!=null)return filterWaves(kind,p,w,h,src,out);
+      // 未重调的旧工程仍按原有像素参数回放。
       const a=p.angle*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),scale=Math.max(2,p.scale),amp=p.amount;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const u=x*ca+y*sa,off=Math.sin(u/scale*Math.PI*2)*amp;
@@ -6501,21 +7047,50 @@
       return out;
     }
     if(kind==="reduceNoise"){
-      const blur=canvasBlurData(src,w,h,1.2),k=(p.strength||45)/100,det=(p.preserve||45)/100,thr=8+det*46;
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        const q=(y*w+x)*4,d=Math.abs(src[q]-blur[q])+Math.abs(src[q+1]-blur[q+1])+Math.abs(src[q+2]-blur[q+2]);
-        const m=d/3>thr?k*Math.max(0.15,1-d/765):k*0.7;
-        for(let c=0;c<3;c++)out[q+c]=src[q+c]+(blur[q+c]-src[q+c])*m;
-        out[q+3]=src[q+3];
+      // 从亮度、色度残差分别去噪，保留细节控制跨边缘的平滑量。高级模式仅追加指定通道的修正。
+      const blur=canvasBlurData(src,w,h,1.3),k=p.strength/(p.advanced==null?100:10),color=(p.color??0)/100;
+      const threshold=4+96*(1-p.preserve/100)**2;
+      const extra=["r","g","b"].map(c=>p.advanced?(p[c+"Strength"]||0)/10:0);
+      const limit=["r","g","b"].map(c=>4+96*(1-(p[c+"Preserve"]??60)/100)**2);
+      for(let q=0;q<src.length;q+=4){
+        if(!src[q+3])continue;
+        const dr=blur[q]-src[q],dg=blur[q+1]-src[q+1],db=blur[q+2]-src[q+2];
+        const lum=0.2126*dr+0.7152*dg+0.0722*db,light=k*lum/(1+(lum/threshold)**2);
+        const chroma=color/(1+(lum/40)**2+((dr-lum)**2+(db-lum)**2)/20000);
+        for(let c=0;c<3;c++){
+          const diff=blur[q+c]-src[q+c],combined=light+(diff-lum)*chroma;
+          out[q+c]=src[q+c]+combined+extra[c]*(diff-combined)/(1+(diff/limit[c])**2);
+        }
+      }
+      if(p.sharpen>0){
+        const low=canvasBlurData(out,w,h,0.9);
+        for(let q=0;q<src.length;q+=4){
+          const detail=(out[q]-low[q])*0.2126+(out[q+1]-low[q+1])*0.7152+(out[q+2]-low[q+2])*0.0722;
+          const boost=detail*p.sharpen/100;
+          for(let c=0;c<3;c++)out[q+c]+=boost;
+        }
       }
       return out;
     }
-    if(kind==="pinch"||kind==="spherize"){
+    if(kind==="pinch"){
+      if(!p.amount)return out;
+      const cx=(w-1)/2,cy=(h-1)/2,r=Math.min(w,h)/2,k=p.amount/100;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const dx=x-cx,dy=y-cy,t=Math.hypot(dx,dy)/r;
+        if(t>0&&t<1){
+          // 逆向采样：正值从更远处取像素，图像向中心收缩；边缘位移和斜率都归零。
+          const f=1+k*(1-t)*(1-t)*(k>0?1.75:0.95);
+          filterSample(src,out,(y*w+x)*4,w,h,cx+dx*f,cy+dy*f);
+        }
+      }
+      return out;
+    }
+    if(kind==="spherize"){
       const cx=w/2,cy=h/2,maxR=Math.min(w,h)/2,str=(p.amount||0)/100;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         let dx=(x-cx)/maxR,dy=(y-cy)/maxR,rr=Math.hypot(dx,dy);let sx=x,sy=y;
         if(rr<1&&rr>0.0001){
-          const nr=kind==="pinch"?Math.pow(rr,1+str*0.8):Math.pow(rr,1-Math.pow(Math.abs(rr),1.6)*str*0.85);
+          const nr=Math.pow(rr,1-Math.pow(Math.abs(rr),1.6)*str*0.85);
           const f=nr/rr;sx=clamp(Math.round(cx+dx*f*maxR),0,w-1);sy=clamp(Math.round(cy+dy*f*maxR),0,h-1);
         }
         const q=(y*w+x)*4,s0=(sy*w+sx)*4;out[q]=src[s0];out[q+1]=src[s0+1];out[q+2]=src[s0+2];out[q+3]=src[s0+3];
@@ -6532,6 +7107,7 @@
       return out;
     }
     if(kind==="wave"){
+      if(p.generators!=null)return filterWaves(kind,p,w,h,src,out);
       const amp=p.amount||12,len=Math.max(8,p.length||60);
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const ox=Math.sin(y/len*Math.PI*2)*amp*0.5,oy=Math.cos(x/len*Math.PI*2)*amp;
@@ -6663,21 +7239,23 @@
   function cancelFilterPreview(){
     if(filterPreviewRaf){cancelAnimationFrame(filterPreviewRaf);filterPreviewRaf=0}
   }
-  function buildSmartPreviewBase(l,kind){
+  function buildSmartPreviewBase(l,kind,editing){
     const src=l.smart.source,sw=src.width,sh=src.height,total=Math.max(1,sw*sh);
     const maxPx=filterPreviewMaxPx(kind),scale=total<=maxPx?1:Math.sqrt(maxPx/total);
     const pw=Math.max(1,Math.round(sw*scale)),ph=Math.max(1,Math.round(sh*scale));
     const c=makeCanvas(pw,ph),ctx=c.getContext("2d",{willReadFrequently:true});
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
     ctx.drawImage(src,0,0,sw,sh,0,0,pw,ph);
-    let img=ctx.getImageData(0,0,pw,ph);
-    for(const f of (Array.isArray(l.smart.filters)?l.smart.filters:[]).filter(f=>f.on!==false)){
-      if(!FILTER_DEFS[f.kind])continue;
+    // 重调时只缓存目标之前的结果，预览替换原项，不叠加在滤镜栈末尾。
+    const tail=[];let after=false,data=ctx.getImageData(0,0,pw,ph).data;
+    for(const f of (Array.isArray(l.smart.filters)?l.smart.filters:[])){
+      if(f===editing){after=true;continue}
+      if(f.on===false||!FILTER_DEFS[f.kind])continue;
+      if(after){tail.push(f);continue}
       const sp=scaledFilterParams(f.kind,f.params,scale);
-      const out=filterImageData(f.kind,{...sp,_seed:f.seed||1},pw,ph,img.data);
-      img=new ImageData(out,pw,ph);
+      data=filterImageData(f.kind,{...sp,_seed:f.seed||1},pw,ph,data);
     }
-    return {pw,ph,scale,width:sw,height:sh,data:img.data};
+    return {pw,ph,scale,width:sw,height:sh,data,tail};
   }
   function applyFilterPreviewToLayer(st,smallCanvas){
     const l=st.layer;
@@ -6699,9 +7277,26 @@
     const st=filterState,{kind,params,layer,isSmart}=st;
     if(isSmart){
       layer.smart.preview={kind,params:{...params},seed:params._seed||1};
-      renderSmartLayer(layer);render();return;
+      renderSmartLayer(layer);st.drawPreview?.();render();return;
     }
     const pv=st.previewBase;if(!pv)return;
+    if(st.def.detail){
+      const zero=(kind==="pinch"||kind==="ripple")&&params.amount===0;
+      st.previewFull=zero||pv.pw===W&&pv.ph===H;
+      if(zero)layer.ctx.putImageData(st.base,0,0);
+      else{
+        const data=filterImageData(kind,scaledFilterParams(kind,params,pv.scale),pv.pw,pv.ph,pv.data);
+        const image=new ImageData(data,pv.pw,pv.ph);
+        if(selection||layer.alphaLock)layer.ctx.putImageData(st.base,0,0);
+        withSelection(layer.ctx,ctx=>{
+          if(st.previewFull){ctx.putImageData(image,0,0);return}
+          pv.canvas.getContext("2d").putImageData(image,0,0);
+          ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+          ctx.drawImage(pv.canvas,0,0,W,H);
+        });
+      }
+      st.dirty=false;st.drawPreview();render();return;
+    }
     // 拖动滑杆时在降低后的分辨率上计算，避免大画布每个 input 事件都全量跑卷积；确定时再按原始分辨率应用一次。
     const out=filterImageData(kind,params,pv.pw,pv.ph,pv.data);
     const small=makeCanvas(pv.pw,pv.ph);
@@ -6717,6 +7312,137 @@
       if(filterState)previewFilter();
     });
   }
+  function detailFilterParams(def,source={}){
+    const values={};
+    for(const [key,,min,max,,,fallback] of def.fields){
+      const value=source[key];
+      values[key]=Number.isFinite(value)?clamp(Math.round(value),min,max):fallback;
+    }
+    return values;
+  }
+  function setupNoisePresets(st,controls,refresh){
+    const key="ps-reduce-noise-presets-v1",{def,params}=st;
+    let presets=[];
+    try{
+      const saved=JSON.parse(localStorage.getItem(key)||"[]");
+      if(Array.isArray(saved))presets=saved.filter(v=>typeof v?.name==="string"&&v.params&&typeof v.params==="object");
+    }catch{}
+    const panel=document.createElement("div");panel.className="ps-filt-presets";
+    panel.innerHTML=`<label class="ps-filt-select"><span>预设</span><select><option value="default">默认</option><option value="custom" disabled>自定</option></select></label>
+      <div><input type="text" maxlength="48" placeholder="预设名称" aria-label="预设名称"><button class="ps-btn" type="button">保存预设</button></div><small role="status"></small>`;
+    controls.append(panel);
+    const select=panel.querySelector("select"),name=panel.querySelector("input"),status=panel.querySelector("small");
+    presets.forEach((v,i)=>select.add(new Option(v.name,String(i))));
+    function syncPreset(){
+      const matches=v=>def.fields.every(([k,,,,,,d])=>params[k]===(v?.[k]??d));
+      const i=presets.findIndex(v=>matches(v.params));
+      select.value=i>=0?String(i):matches()?"default":"custom";
+      status.textContent="";
+    }
+    select.onchange=()=>{
+      const entry=presets[select.value];
+      Object.assign(params,detailFilterParams(def,entry?.params));name.value=entry?.name||"";
+      status.textContent="";refresh();
+    };
+    panel.querySelector("button").onclick=()=>{
+      const label=name.value.trim();
+      if(!label){status.textContent="请输入预设名称";name.focus();return}
+      const entry={name:label,params:detailFilterParams(def,params)},i=presets.findIndex(v=>v.name===label);
+      const next=presets.slice(),index=i<0?next.length:i;next[index]=entry;
+      try{localStorage.setItem(key,JSON.stringify(next))}catch{status.textContent="预设保存失败";return}
+      presets=next;
+      if(i<0)select.add(new Option(label,String(index)));
+      select.value=String(index);status.textContent="预设已保存";
+    };
+    return syncPreset;
+  }
+  function setupMotionDial(controls,change){
+    const dial=document.createElement("div");dial.className="ps-filt-dial";dial.tabIndex=0;
+    dial.setAttribute("role","slider");dial.setAttribute("aria-label","角度盘");
+    dial.setAttribute("aria-valuemin","-180");dial.setAttribute("aria-valuemax","180");
+    controls.append(dial);
+    function point(e){
+      const b=dial.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=b.top+b.height/2-e.clientY;
+      if(Math.hypot(x,y)>2)change("angle",Math.round(Math.atan2(y,x)*180/Math.PI));
+    }
+    dial.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;dial.setPointerCapture(e.pointerId);point(e)};
+    dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))point(e)};
+    dial.onkeydown=e=>{
+      const step=e.shiftKey?15:1,angle=Number(dial.getAttribute("aria-valuenow"));
+      const value={ArrowLeft:angle-step,ArrowDown:angle-step,ArrowRight:angle+step,ArrowUp:angle+step,Home:-180,End:180}[e.key];
+      if(Number.isFinite(value)){e.preventDefault();change("angle",clamp(value,-180,180))}
+    };
+    return angle=>{dial.style.setProperty("--angle",`${-angle}deg`);dial.setAttribute("aria-valuenow",angle)};
+  }
+  function setupDetailFilter(st,wrap){
+    const {kind,def,params}=st,controls=document.createElement("div"),fields=new Map();
+    const s=Math.min(1,480/Math.max(W,H)),preview=makeCanvas(Math.max(1,Math.round(W*s)),Math.max(1,Math.round(H*s)));
+    const tile=document.createElement("div");tile.className="ps-filt-preview";tile.append(preview);
+    controls.className="ps-filt-controls";wrap.append(tile,controls);
+    st.drawPreview=()=>{
+      const c=preview.getContext("2d");c.clearRect(0,0,preview.width,preview.height);
+      c.imageSmoothingQuality="high";c.drawImage(st.layer.canvas,0,0,preview.width,preview.height);
+    };
+    let syncPreset,syncDial,channelRow,channel;
+    function sync(typing){
+      for(const [key,{row,input,slider}] of fields){
+        if(input!==typing)input.value=params[key];
+        if(slider)slider.value=params[key];
+        if(channel&&/^[rgb](Strength|Preserve)$/.test(key))row.hidden=!params.advanced||channel.value!==key[0];
+      }
+      if(channelRow)channelRow.hidden=!params.advanced;
+      syncDial?.(params.angle);
+    }
+    function refresh(typing){sync(typing);st.dirty=true;scheduleFilterPreview()}
+    function change(key,value,typing){
+      params[key]=value;
+      if(kind==="wave"){
+        for(const [lo,hi] of [["minLength","maxLength"],["minAmp","maxAmp"]]){
+          // 键入多位数时，不能让首位临时越界永久挤掉另一端的值。
+          if(key===lo)params[hi]=Math.max(value,typing?.rangePeer??params[hi]);
+          if(key===hi)params[lo]=Math.min(value,typing?.rangePeer??params[lo]);
+        }
+      }
+      syncPreset?.();refresh(typing);
+    }
+    if(kind==="reduceNoise")syncPreset=setupNoisePresets(st,controls,refresh);
+    if(kind==="motion")syncDial=setupMotionDial(controls,change);
+    for(const [key,title,min,max,step,unit,,choices] of def.fields){
+      if(key==="rStrength"){
+        channelRow=document.createElement("label");channelRow.className="ps-filt-select ps-filt-channel";
+        channelRow.innerHTML=`<span>分通道</span><select><option value="r">红</option><option value="g">绿</option><option value="b">蓝</option></select>`;
+        channel=channelRow.querySelector("select");channel.onchange=()=>sync();controls.append(channelRow);
+      }
+      const row=document.createElement(choices?"label":"div");row.className=choices?"ps-filt-select":"ps-filt-number";
+      row.dataset.filterField=key;
+      const caption=document.createElement("span");caption.textContent=title;row.append(caption);
+      if(choices){
+        const input=document.createElement("select");choices.forEach((v,i)=>input.add(new Option(v,String(i))));
+        input.onchange=()=>change(key,+input.value);row.append(input);fields.set(key,{row,input});
+      }else{
+        const slider=document.createElement("input"),input=document.createElement("input"),suffix=document.createElement("span");
+        slider.type="range";input.type="number";suffix.textContent=unit;
+        for(const el of [slider,input]){
+          el.min=min;el.max=max;el.step=step;el.setAttribute("aria-label",title);
+          el.oninput=()=>{if(Number.isFinite(el.valueAsNumber))change(key,clamp(Math.round(el.valueAsNumber),min,max),el===input?input:null)};
+        }
+        if(kind==="wave"&&/^(min|max)(Amp|Length)$/.test(key)){
+          const peer=(key.startsWith("min")?"max":"min")+key.slice(3);
+          input.onfocus=()=>{input.rangePeer=params[peer]};
+        }
+        input.onblur=()=>{input.value=params[key];delete input.rangePeer};
+        row.append(slider,input,suffix);fields.set(key,{row,input,slider});
+      }
+      controls.append(row);
+    }
+    if(kind==="wave"||kind==="pinch"){
+      const btn=document.createElement("button");btn.type="button";btn.className="ps-btn ps-filt-action";
+      btn.textContent=kind==="wave"?"随机化":"归零";
+      btn.onclick=()=>{if(kind==="wave"){params._seed=Math.random()*1000||1;refresh()}else change("amount",0)};
+      controls.append(btn);
+    }
+    st.syncFields=()=>{syncPreset?.();sync()};st.syncFields();
+  }
   function openFilterDialog(kind,editSmart=null){
     if(protectText(false))return;
     const dialogLayer=editSmart?.layer||activeLayer();
@@ -6727,14 +7453,26 @@
     if(kind==="gaussian"&&needBlurFallbackNotice()){showBlurFallbackNotice(()=>openFilterDialog(kind,editSmart));return}
     const isSmart=!!l.smart;
     const base=isSmart?null:l.ctx.getImageData(0,0,W,H);
-    const params={};for(const f of def.fields)params[f[0]]=(editSmart?.params?.[f[0]])??(lastFilterParams?.kind===kind?lastFilterParams.params[f[0]]:undefined)??f[6];
-    params._seed=editSmart?.seed||Math.random()*1000;
-    const previewBase=isSmart?null:makeFilterPreviewSource(l.canvas,kind);
-    const smartPreviewBase=isSmart?buildSmartPreviewBase(l,kind):null;
-    filterState={kind,def,params,layer:l,base,isSmart,editSmart,previewBase,smartPreviewBase,previewFull:false,dirty:true};
+    const previous=lastFilterParams?.kind===kind?lastFilterParams:null;
+    const source=editSmart?.params||previous?.params||{},params=def.detail?detailFilterParams(def,source):{};
+    if(!def.detail)for(const f of def.fields)params[f[0]]=editSmart?.params?.[f[0]]??previous?.params[f[0]]??f[6];
+    if(kind==="reduceNoise"&&source.strength!=null&&source.advanced==null){
+      params.strength=clamp(Math.round(source.strength/10),0,10);params.color=0;params.sharpen=0;
+    }
+    if(kind==="wave"&&source.length!=null){
+      params.generators=1;params.minLength=params.maxLength=source.length;params.minAmp=params.maxAmp=source.amount;
+    }
+    params._seed=editSmart?.seed||(kind==="wave"&&previous?.seed)||Math.random()*1000||1;
+    const full=def.detail&&W*H<=filterPreviewMaxPx(kind);
+    const previewBase=isSmart?null:full?{pw:W,ph:H,scale:1,data:base.data}:makeFilterPreviewSource(l.canvas,kind);
+    const smartPreviewBase=isSmart?buildSmartPreviewBase(l,kind,def.detail?editSmart?.f:null):null;
+    filterState={kind,def,params,layer:l,base,isSmart,editSmart,previewBase,smartPreviewBase,previewFull:false,dirty:true,
+      initialSeed:params._seed,solid:l._solid,solidBox:l._solidBox};
     $("ps-filter-title").textContent=def.name;
     const wrap=$("ps-filter-fields");wrap.innerHTML="";
-    for(const [key,title,min,max,step,unit] of def.fields){
+    filterDlg.classList.toggle("ps-filt-detail",!!def.detail);
+    if(def.detail)setupDetailFilter(filterState,wrap);
+    else for(const [key,title,min,max,step,unit] of def.fields){
       const lab=document.createElement("label");lab.innerHTML=`${title}<input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
       const inp=lab.querySelector("input"),out=lab.querySelector("output");
       inp.value=params[key];out.textContent=params[key]+unit;
@@ -6748,12 +7486,24 @@
     if(!filterState)return;
     cancelFilterPreview();
     const st=filterState;filterState=null;if(filterDlg.open)filterDlg.close();
+    if(st.def.detail){
+      $("ps-filter-fields").replaceChildren();
+      if(!st.isSmart&&(!apply||((st.kind==="pinch"||st.kind==="ripple")&&st.params.amount===0))){
+        st.layer._solid=st.solid;st.layer._solidBox=st.solidBox;
+        if(apply){st.layer.ctx.putImageData(st.base,0,0);render();return}
+      }
+    }
     if(apply){
       const p={...st.params};delete p._seed;
       lastFilterParams={kind:st.kind,params:p};lastFilter=st.kind;
+      if(st.kind==="wave")lastFilterParams.seed=st.params._seed||1;
       if(st.isSmart){
         const sl=st.layer;
-        if(st.editSmart){st.editSmart.params=p;st.editSmart.on=true}
+        if(st.editSmart){
+          const target=st.def.detail?st.editSmart.f:st.editSmart;
+          target.params=p;target.on=true;
+          if(st.def.detail)target.seed=st.params._seed||1;
+        }
         else(sl.smart.filters=sl.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind:st.kind,params:p,on:true,seed:st.params._seed||1});
         delete sl.smart.preview;renderSmartLayer(sl);render();
         pushHistory((st.editSmart?"重调智能滤镜 · ":"智能滤镜 · ")+st.def.name);toast("已应用智能滤镜："+st.def.name);
@@ -6776,6 +7526,10 @@
   $("ps-filter-reset").onclick=()=>{
     if(!filterState)return;
     cancelFilterPreview();
+    if(filterState.def.detail){
+      Object.assign(filterState.params,detailFilterParams(filterState.def),{_seed:filterState.initialSeed});
+      filterState.syncFields();filterState.dirty=true;previewFilter();return;
+    }
     const wrap=$("ps-filter-fields");filterState.def.fields.forEach((f,i)=>{
       filterState.params[f[0]]=f[6];
       const inp=wrap.querySelectorAll("input[type=range]")[i];if(inp){inp.value=f[6];inp.nextElementSibling.textContent=f[6]+f[5]}
@@ -6791,11 +7545,11 @@
       if(kind==="gaussian"&&needBlurFallbackNotice()){showBlurFallbackNotice(()=>repeatLastFilter());return}
       if(l.smart){
         if(!FILTER_DEFS[kind]){toast("该快捷滤镜不支持智能对象，请先栅格化");return}
-        (l.smart.filters=l.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind,params:{...params},on:true,seed:Math.random()*1000});
+        (l.smart.filters=l.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind,params:{...params},on:true,seed:lastFilterParams.seed||Math.random()*1000});
         renderSmartLayer(l);render();pushHistory("上次智能滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜（智能滤镜）");return;
       }
       const base=l.ctx.getImageData(0,0,W,H);
-      const out=filterImageData(kind,{...params,_seed:Math.random()*1000},W,H,base.data);
+      const out=filterImageData(kind,{...params,_seed:lastFilterParams.seed||Math.random()*1000},W,H,base.data);
       withSelection(l.ctx,c=>c.putImageData(new ImageData(out,W,H),0,0));
       render();pushHistory("上次滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜");
     }else if(lastFilter)applyFilter(lastFilter);
@@ -6987,7 +7741,7 @@
       const est=lines===1?bh/0.86:bh/(lines*1.24);
       if(!size||Math.abs(est-size)>size*0.35)size=est;
     }
-    size=clamp(Math.round(size*10)/10,6,600);
+    size=clamp(Math.round(size*10)/10,6,4000);
     let left=r.left,top=r.top;
     if((r.right<=r.left||r.bottom<=r.top)&&ts.length>=50){
       try{const dv=new DataView(ts.buffer,ts.byteOffset,ts.byteLength),tx=dv.getFloat64(34),ty=dv.getFloat64(42);if(isFinite(tx)&&isFinite(ty)){left=tx;top=ty-0.82*size}}catch{}
@@ -7863,7 +8617,8 @@
       const refCells=[-1,0,1].flatMap(ry=>[-1,0,1].map(rx=>`<button type="button" data-xf-rx="${rx}" data-xf-ry="${ry}" class="${(xform.refX||0)===rx&&(xform.refY||0)===ry?"is-on":""}" aria-pressed="${(xform.refX||0)===rx&&(xform.refY||0)===ry}" title="参考点：${refNames[rx+","+ry]}" aria-label="${refNames[rx+","+ry]}"></button>`)).join("");
       const interpOpts=[["nearest","邻近"],["bilinear","两次线性"],["bicubic","两次立方"],["bicubicSmooth","两次立方（较平滑）"],["bicubicSharper","两次立方（较锐利）"]];
       const curInterp=xform.interp||defaultXformInterp();
-      optsBar.innerHTML=`<span class="ps-xf-ref" role="group" aria-label="参考点（九宫格）">${refCells}</span>
+      const warpMode=xform.deform==="warp";
+      const xfFields=`<span class="ps-xf-ref" role="group" aria-label="参考点（九宫格）">${refCells}</span>
         <span class="ps-opt ps-xf-field"><label for="ps-xf-x">X:</label><input type="number" id="ps-xf-x" step="0.01" value="${fmt2(anchorP.x)}" title="参考点 X 坐标（像素）"><small class="ps-xf-unit">像素</small></span>
         <span class="ps-opt ps-xf-field"><label for="ps-xf-y">Y:</label><input type="number" id="ps-xf-y" step="0.01" value="${fmt2(anchorP.y)}" title="参考点 Y 坐标（像素）"><small class="ps-xf-unit">像素</small></span>
         <span class="ps-opt ps-xf-field"><label for="ps-xf-w">W:</label><input type="number" id="ps-xf-w" min="1" max="2000" step="0.01" value="${fmt2(xform.sx*100)}" title="${locked?"宽度百分比（等比联动高度）":"宽度百分比（独立调整）"}"><small class="ps-xf-unit">%</small></span>
@@ -7872,21 +8627,26 @@
         <span class="ps-opt ps-xf-field"><label for="ps-xf-a" class="ps-xf-angle-ico" title="旋转角度">∠</label><input type="number" id="ps-xf-a" min="-360" max="360" step="0.01" value="${fmt2(deg)}" title="旋转角度"><small class="ps-xf-unit">度</small></span>
         <span class="ps-opt ps-xf-field"><label for="ps-xf-sh">H:</label><input type="number" id="ps-xf-sh" min="-85" max="85" step="0.01" value="${fmt2(shDeg)}" title="水平斜切角度"><small class="ps-xf-unit">度</small></span>
         <span class="ps-opt ps-xf-field"><label for="ps-xf-sv">V:</label><input type="number" id="ps-xf-sv" min="-85" max="85" step="0.01" value="${fmt2(svDeg)}" title="垂直斜切角度"><small class="ps-xf-unit">度</small></span>
-        <span class="ps-opt"><label for="ps-xf-interp">插值:</label><select id="ps-xf-interp" aria-label="插值">${interpOpts.map(([v,n])=>`<option value="${v}"${curInterp===v?" selected":""}>${n}</option>`).join("")}</select></span>
-        <span class="ps-xf-spacer" aria-hidden="true"></span>
+        <span class="ps-opt"><label for="ps-xf-interp">插值:</label><select id="ps-xf-interp" aria-label="插值">${interpOpts.map(([v,n])=>`<option value="${v}"${curInterp===v?" selected":""}>${n}</option>`).join("")}</select></span>`;
+      const resetBtn=xform.deform?`<button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-reset" title="重置变形" aria-label="重置变形"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M4.6 10A8 8 0 1 1 5 16"/></svg></button>`:"";
+      optsBar.innerHTML=`${xform.deform?warpControls(xform):""}${warpMode?"":xfFields}
+        <span class="ps-xf-spacer" aria-hidden="true"></span>${resetBtn}${warpToolIcon()}
         <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-xf-cancel" title="取消变换 (Esc)" aria-label="取消变换"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M6.2 17.8l11.6-11.6"/></svg></button>
         <button type="button" class="ps-btn primary icon-only ps-xf-act" id="ps-xf-ok" title="确认变换 (Enter)" aria-label="确认变换"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></button>`;
       $("ps-xf-ok").onclick=commitTransform;$("ps-xf-cancel").onclick=cancelTransform;
-      for(const b of optsBar.querySelectorAll("[data-xf-rx]"))b.onclick=()=>{if(!xform)return;xform.refX=Number(b.dataset.xfRx);xform.refY=Number(b.dataset.xfRy);renderToolOpts();drawOverlay()};
-      $("ps-xf-link").onclick=()=>{if(!xform)return;xform.lockRatio=!locked;renderToolOpts();drawOverlay()};
-      $("ps-xf-x").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformPosition("x",v);else renderToolOpts()};
-      $("ps-xf-y").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformPosition("y",v);else renderToolOpts()};
-      $("ps-xf-w").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformWidth(v);else renderToolOpts()};
-      $("ps-xf-h").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformHeight(v);else renderToolOpts()};
-      $("ps-xf-a").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformAngle(v);else renderToolOpts()};
-      $("ps-xf-sh").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("h",v);else renderToolOpts()};
-      $("ps-xf-sv").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("v",v);else renderToolOpts()};
-      $("ps-xf-interp").onchange=e=>{if(!xform)return;xform.interp=e.target.value;paintTransform();drawOverlay()};
+      if(!warpMode){
+        for(const b of optsBar.querySelectorAll("[data-xf-rx]"))b.onclick=()=>{if(!xform)return;xform.refX=Number(b.dataset.xfRx);xform.refY=Number(b.dataset.xfRy);renderToolOpts();drawOverlay()};
+        $("ps-xf-link").onclick=()=>{if(!xform)return;xform.lockRatio=!locked;renderToolOpts();drawOverlay()};
+        $("ps-xf-x").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformPosition("x",v);else renderToolOpts()};
+        $("ps-xf-y").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformPosition("y",v);else renderToolOpts()};
+        $("ps-xf-w").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformWidth(v);else renderToolOpts()};
+        $("ps-xf-h").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setXformHeight(v);else renderToolOpts()};
+        $("ps-xf-a").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformAngle(v);else renderToolOpts()};
+        $("ps-xf-sh").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("h",v);else renderToolOpts()};
+        $("ps-xf-sv").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("v",v);else renderToolOpts()};
+        $("ps-xf-interp").onchange=e=>{if(!xform)return;xform.interp=e.target.value;paintTransform();drawOverlay()};
+      }
+      bindWarpTools(xform);
       return;
     }
     const names={move:"移动",select:"选框",lasso:"套索",wand:"魔棒",quick:"快速选择",crop:"裁剪",brush:"画笔",pencil:"铅笔",replaceColor:"颜色替换",mixer:"混合器画笔",eraser:"橡皮擦",clone:"仿制图章",heal:"污点修复画笔",patch:"修补工具",histbrush:"历史记录画笔",fill:"油漆桶",gradient:"渐变",shape:"形状",pen:"钢笔",text:"文字",eyedropper:"吸管",hand:"抓手",zoom:"缩放"};
@@ -7907,7 +8667,7 @@
         <span class="ps-tb-sep" aria-hidden="true"></span>
         <span class="ps-opt"><button type="button" class="ps-tb-font-btn" id="ps-font-pick-btn" title="打开字体选择器（支持搜索/收藏/本地导入）"><span id="ps-font-pick-label">${toolOpts.textFont}</span>${chev}</button><select data-opt="textFont" aria-label="字体" hidden>${fontOpts}</select></span>
         <span class="ps-opt"><select class="ps-tb-style" data-opt="textWeight" aria-label="字体样式"></select></span>
-        <span class="ps-opt ps-tb-size"><span class="ps-tb-size-ico" aria-hidden="true">${sizeIco}</span><input type="number" data-opt="textSize" min="8" max="400" value="${toolOpts.textSize}" aria-label="字体大小"><span class="ps-tb-unit">点</span>${chev}</span>
+        <span class="ps-opt ps-tb-size"><span class="ps-tb-size-ico" aria-hidden="true">${sizeIco}</span><input type="number" data-opt="textSize" min="1" max="4000" value="${toolOpts.textSize}" aria-label="字体大小" title="字号（1–4000 点）"><span class="ps-tb-unit">点</span>${chev}</span>
         <span class="ps-tb-sep" aria-hidden="true"></span>
         <span class="ps-align-grp ps-tb-align" role="group" aria-label="对齐方式">${alignmentButtons("talign")}</span>
         <span class="ps-tb-sep" aria-hidden="true"></span>
@@ -8519,6 +9279,7 @@
 
     // 自由变换手柄命中检测
     if(xform){
+      if(xform.deform){startWarpDrag(xform,pt,e);return}
       const hs=getXformHandles(),hitR=14/zoom;
       const hit=hs.find(h=>Math.hypot(pt.x-h.x,pt.y-h.y)<=hitR);
       if(hit){
@@ -8653,7 +9414,14 @@
         commitTextEdit();
       }
       // 检查是否点击了画布上任意已有文字图层（支持旋转后逆变换命中）
-      const hitTextLayer=layers.slice().reverse().find(l=>l.visible&&l.textData&&inBox(new DOMMatrix(l.textData.matrix).inverse().transformPoint(pt),l.textData));
+      const hitTextLayer=layers.slice().reverse().find(l=>{
+        const td=l.textData;
+        if(!l.visible||!td)return false;
+        if(inBox(new DOMMatrix(td.matrix).inverse().transformPoint(pt),td))return true;
+        // 初次编辑前，PSD 原字形可能落在估算框外。只读点击的像素，不扫描每个文字层。
+        if(!td.psdText||l.textPreviewRaster===false)return false;
+        return l.ctx.getImageData(Math.floor(pt.x),Math.floor(pt.y),1,1).data[3]>6;
+      });
       if(hitTextLayer){
         focusLayers([hitTextLayer]);renderLayerList();
         openTextEditor(hitTextLayer.textData.x,hitTextLayer.textData.y,hitTextLayer.textData.w,hitTextLayer.textData.h,hitTextLayer,hitTextLayer.textData.mode||"paragraph");
@@ -8986,6 +9754,7 @@
 
     if(action.type.startsWith("xform-")&&xform){
       const mode=action.type.slice(6),st=action.start;
+      if(mode==="grid"){dragWarp(xform,action,pt);return}
       if(mode==="move"){
         let ncx=st.cx+(pt.x-action.sx),ncy=st.cy+(pt.y-action.sy);
         const bw=xform.bw*xform.sx,bh=xform.bh*xform.sy;
@@ -9885,6 +10654,7 @@
     let m=new DOMMatrix();
     if(op==="flipH")m=m.translate(W,0).scale(-1,1);
     else if(op==="flipV")m=m.translate(0,H).scale(1,-1);
+    else if(op==="rot180")m=m.translate(2*b.x+b.w,2*b.y+b.h).scale(-1,-1);
     else if(op==="rotR"||op==="rotL")m=m.translate(W/2,H/2).rotate(op==="rotR"?90:-90).translate(-W/2,-H/2);
     else{
       const s=op==="center"?1:Math.min(W/b.w,H/b.h);
@@ -10103,6 +10873,7 @@
         setTool("move");
         setTimeout(()=>saveRecentSnapshot(file.name||"图片.png"),260);
       }else{
+        if(xform)commitTransform();
         const l=createLayer(nm,"transparent");
         const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
         const dx=Math.round((W-dw)/2),dy=Math.round((H-dh)/2);
@@ -10110,6 +10881,7 @@
         if(isJpeg){l._solid=true;l._solidBox={x:dx,y:dy,w:dw,h:dh}}
         insertLayer(l);
         render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
+        if(!prefs.skipTransform)startTransform();
       }
       toast("已载入 "+nm);
     };
@@ -11173,7 +11945,7 @@
       {label:"旋转对象",children:[
         {label:"顺时针 90°",run:()=>transformLayer("rotR")},
         {label:"逆时针 90°",run:()=>transformLayer("rotL")},
-        {label:"180°",run:()=>transformLayer("flipH")}
+        {label:"180°",run:()=>transformLayer("rot180")}
       ]},
       {label:"自动对齐图层",disabled:true},
       {label:"自动混合图层…",disabled:true},
@@ -11431,6 +12203,8 @@
       ...(docs.length?docs.map(d=>({label:(d.id===activeDocId?"✓ ":"　")+String(d.docName||"未命名"),checked:d.id===activeDocId,run:()=>switchDoc(d.id)})):[{label:"(没有打开的文档)",disabled:true}])
     ];
     return [
+      {label:"使用教程与功能亮点",run:()=>window.openPsGuide&&window.openPsGuide()},
+      "---",
       {label:"命令搜索…",kbd:"Ctrl+Alt+P",run:openCommandPalette},
       "---",
       {label:"常用快捷键提示",run:()=>toast("V移动 · M选框 · C裁剪 · B画笔 · T文字 · 命令搜索 Ctrl+Alt+P · 变换 Ctrl+Alt+T · 编组 Ctrl+G · 排序 Ctrl+[ ] · 切层 Alt+[ ] · Tab沉浸 · 浏览器会拦 Ctrl+T/N/W，统一用 Ctrl+Alt+…")}
@@ -12338,9 +13112,14 @@
     for(const b of optsBar.querySelectorAll("[data-selmode]"))b.classList.remove("is-temp");
   }
   // 键盘快捷键（避开浏览器保留键：Ctrl+T/N/W、Ctrl+Shift+N/C/J/I 等统一改用 Ctrl+Alt+…）
+  let layerPaneHot=false;
+  const markLayerPaneHot=e=>{layerPaneHot=!!(e.target instanceof Element&&e.target.closest("#ps-pane-layers"))};
+  document.addEventListener("pointerdown",markLayerPaneHot,true);
+  document.addEventListener("focusin",markLayerPaneHot,true);
   document.addEventListener("keydown",e=>{
     syncSelModeTemp(e);
     if(e.key==="Escape"&&textMorePop){e.preventDefault();e.stopPropagation();closeTextMorePop();return}
+    if(e.key==="Escape"&&warpPopup){e.preventDefault();e.stopPropagation();closeWarpPopup();return}
     if(e.key==="Escape"&&cancelTextResize()){e.preventDefault();return}
     if(e.key==="Escape"&&$("ps-brush-pop")&&!$("ps-brush-pop").hidden){closeBrushPop();return}
     if(fillPickMode&&e.key==="Escape"){fillPickMode=false;canvasArea.style.cursor="";fillDlg.showModal();return}
@@ -12436,7 +13215,11 @@
     if(ctrl&&k==="y"){e.preventDefault();restoreHistory(histIdx+1);return}
     if(ctrl&&k==="a"){e.preventDefault();combineSelection({kind:"rect",x:0,y:0,w:W,h:H},null,"replace");return}
     if(ctrl&&k==="d"){e.preventDefault();clearSelection(true);return}
-    if(e.key==="Delete"||e.key==="Backspace"){if(selection){e.preventDefault();clearSelectionPixels()}return}
+    if(e.key==="Delete"||e.key==="Backspace"){
+      if(layerPaneHot&&!ctrl&&!e.altKey){e.preventDefault();$("ps-layer-del").click();return}
+      if(selection){e.preventDefault();clearSelectionPixels()}
+      return;
+    }
     if(e.key==="Enter"){if(xform){e.preventDefault();commitTransform();return}if(tool==="crop"&&cropRect){e.preventDefault();applyCrop();return}}
     if(e.key==="Escape"){if(xform){cancelTransform();return}if(textEdit){cancelTextEdit();return}if(cropRect){cropRect=null;drawOverlay();return}if(tool==="move"&&!action)selectRow(null,false);return}
     if(tool==="move"&&!xform&&["arrowup","arrowdown","arrowleft","arrowright"].includes(k)){
