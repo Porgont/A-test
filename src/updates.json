@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.16",
+    "date": "2026-12-26",
+    "title": "V4.6.16：PSD 导出保留全局光与文档资源，手机底栏改回横向滑动",
+    "notes": [
+      "修复网页往返导出 PSD 在 Photoshop 中投影角度变成 30°、并提示部分文本图层需要更新的问题：导出时原样写回源 PSD 的整段图像资源（含 1037 全局光角度、1049 全局光高度、1005 分辨率与 1057 VersionInfo 等）；未修改的文本图层同时保留原始 TySh、lfx2 与 lrFX 块，往返导出后角度、文字与图层样式与源文件一致。",
+      "新建文档或没有源 PSD 资源时，导出自动写入最小资源集（72 PPI 分辨率、当前全局光角度、全局光高度 30），确保 Photoshop 打开不会丢失文档设置。",
+      "手机竖屏底部工具栏改为整条横向滑动：所有顶层工具一排左右滑动即可找到，不再显示「全部」按钮；工具组仍可长按展开，取色色板固定在右侧始终可点。"
+    ],
+    "en": [
+      "V4.6.16: PSD Export Preserves Global Light and Document Resources; Mobile Bottom Bar Scrolls Horizontally",
+      "Fixed round-trip PSDs opening in Photoshop with a 30° lighting angle and a prompt to update some text layers: export now writes back the source PSD's full image-resources section (including 1037 global light angle, 1049 global altitude, 1005 resolution and 1057 VersionInfo); unmodified text layers keep their original TySh, lfx2 and lrFX blocks, so round-trip files preserve angles, text and layer styles.",
+      "New documents or files with no source PSD resources now export a minimal resource set (72 PPI resolution, current global light angle, global altitude 30) so Photoshop does not lose document settings.",
+      "The mobile portrait bottom toolbar is now a single horizontally scrollable row: all top-level tools are reachable by swiping, the All button is no longer shown, tool groups still open on long press, and the color swatches stay pinned on the right."
+    ]
+  },
+  {
     "version": "4.6.15",
     "date": "2026-12-25",
     "title": "V4.6.15：PSD 文字与效果保真写回、最近使用项、自动保存与全屏幕适配",

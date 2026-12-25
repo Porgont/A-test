@@ -781,7 +781,7 @@
     Object.assign(d,{
       W,H,docName,dirty,layers,activeIdx,multi:new Set(multi),editingMask,
       history,histIdx,selection,lastSelection,selFloatBuf,savedSelections:new Map(savedSelections),
-      guides:[...guides],zoom,panX,panY,layerSeq,snapshots,paths:[...paths]
+      guides:[...guides],zoom,panX,panY,layerSeq,snapshots,paths:[...paths],psdResRaw:psdImageResourcesRaw||null
     });
   }
   function applyDocState(d){
@@ -791,7 +791,7 @@
     selection=d.selection;lastSelection=d.lastSelection;selFloatBuf=d.selFloatBuf||null;
     savedSelections.clear();for(const [k,v] of d.savedSelections)savedSelections.set(k,v);
     guides=[...d.guides];zoom=d.zoom;panX=d.panX;panY=d.panY;layerSeq=d.layerSeq;
-    snapshots=d.snapshots||[];paths=d.paths||[];penPath=null;histSourceIdx=0;
+    snapshots=d.snapshots||[];paths=d.paths||[];psdImageResourcesRaw=d.psdResRaw||null;penPath=null;histSourceIdx=0;
     cropRect=null;cropAngle=0;polygon=null;display.style.transform="";adjBackup=null;resetAdjSliders();
     syncCanvasSize();applyView();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateSelFloat();renderDocTabs();
   }
@@ -812,7 +812,8 @@
     {const fb=$("ps-layer-filter-btn");if(fb){fb.classList.remove("is-on");fb.title="筛选图层";fb.setAttribute("aria-label","筛选图层")}}
     history=[];histIdx=-1;selection=null;lastSelection=null;selFloatBuf=null;savedSelections.clear();guides=[];
     snapshots=[];paths=[];activePathIdx=-1;penPath=null;histSourceIdx=0;
-    const doc={id,W,H,docName,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,paths:[]};
+    const doc={id,W,H,docName,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,paths:[],psdResRaw:null};
+    psdImageResourcesRaw=null;
     docs.push(doc);activeDocId=id;
     syncEmptyState();
     syncCanvasSize();if(useOpenZoom)applyOpenZoom();else fitView();render();renderLayerList();syncFXQuickPane();pushHistory("新建文档");dirty=false;
@@ -6883,6 +6884,8 @@
     return {stops,c1:cs[0].color,c2:cs.at(-1).color};
   }
   let psdGlobalLightAngle=120;
+  // 最近打开的 PSD 图像资源段原始字节（含全局光 1037、分辨率 1005、VersionInfo 1057 等），导出时原样写回，避免 Photoshop 丢失全局光角度或提示更新文字图层
+  let psdImageResourcesRaw=null;
   function psdMapFx(root){
     if(!root||typeof root!=="object")return null;
     if(root.masterFXSwitch===false)return null;
@@ -7096,9 +7099,11 @@
     const cmLen=U32();p+=cmLen;
     if(p+4>ab.byteLength)throw Error("PSD 文件不完整");
     const irLen=U32();
-    psdGlobalLightAngle=120;
+    psdGlobalLightAngle=120;let imageResourcesRaw=null;
     try{
       const irEnd=Math.min(ab.byteLength,p+irLen);let q=p;
+      // 整段图像资源原样留存（1037 全局光 / 1005 分辨率 / 1049 高度 / 1057 VersionInfo 等），导出时写回以免 Photoshop 丢失或提示更新
+      if(p<irEnd)imageResourcesRaw=u8b.slice(p,irEnd);
       while(q+12<=irEnd){
         const sg=String.fromCharCode(u8b[q],u8b[q+1],u8b[q+2],u8b[q+3]);q+=4;
         if(sg!=="8BIM"&&sg!=="MeSa")break;
@@ -7249,7 +7254,7 @@
       for(let k=0;k<total;k++){dd[k*4]=planes[0][k];dd[k*4+1]=planes[1][k];dd[k*4+2]=planes[2][k];dd[k*4+3]=alpha?alpha[k]:255}
       c.putImageData(img,0,0);outLayers.push({name:"背景",canvas,opacity:100,blend:"source-over",visible:true});
     }
-    return {w,h,layers:outLayers};
+    return {w,h,layers:outLayers,imageResourcesRaw};
   }
   /* ---------- PSD 分层导出（自底向上顺序、图层组、蒙版、锁定、剪贴、填充不透明度与透明合成图） ---------- */
   function exportPSD(opts={}){
@@ -7341,13 +7346,18 @@
       if(l.fx){
         try{
           const curSig=JSON.stringify(normalizeFX(cloneFX(l.fx)));
-          const rawFx=(l._psdRaw?.lfx2&&l._psdSig?.fx===curSig)?{key:"lfx2",data:l._psdRaw.lfx2}
-            :(l._psdRaw?.lrFx&&l._psdSig?.fx===curSig)?{key:"lrFX",data:l._psdRaw.lrFx}:null;
-          if(rawFx?.data?.length){
-            // 样式未修改：保留 PSD 原始 lfx2/lrFX，完整带上未建模的斜面浮雕、光泽、图案叠加等效果；
-            // 这样导出文件在 Photoshop 中重新打开时仍由原样式描述符渲染。
-            ex.push(ASC("8BIM"),ASC(rawFx.key),U32(rawFx.data.length),rawFx.data);if(rawFx.data.length%2)ex.push(new Uint8Array([0]));
-          }else{
+          const keepRaw=l._psdRaw&&l._psdSig?.fx===curSig;
+          // 样式未修改：保留 PSD 原始 lfx2/lrFX，完整带上未建模的斜面浮雕、光泽、图案叠加等效果；
+          // 这样导出文件在 Photoshop 中重新打开时仍由原样式描述符渲染。
+          let wroteRaw=false;
+          if(keepRaw){
+            for(const [key,data] of [["lfx2",l._psdRaw.lfx2],["lrFX",l._psdRaw.lrFx]]){
+              if(!data?.length)continue;
+              ex.push(ASC("8BIM"),ASC(key),U32(data.length),data);if(data.length%2)ex.push(new Uint8Array([0]));
+              wroteRaw=true;
+            }
+          }
+          if(!wroteRaw){
             const fxp=psdBuildLfx2Payload(cloneFX(l.fx));
             if(fxp){ex.push(ASC("8BIM"),ASC("lfx2"),U32(fxp.length),fxp);if(fxp.length%2)ex.push(new Uint8Array([0]))}
           }
@@ -7411,7 +7421,18 @@
     const lmLen=lmChunks.reduce((s,a)=>s+a.length,0);
     const cr=new Uint8Array(total),cg=new Uint8Array(total),cb=new Uint8Array(total),ca=new Uint8Array(total),dim=dctx.getImageData(0,0,w,h).data;
     for(let i=0;i<total;i++){const q=i*4;cr[i]=dim[q];cg[i]=dim[q+1];cb[i]=dim[q+2];ca[i]=dim[q+3]}
-    const blob=new Blob([header,new Uint8Array(8),U32(lmLen),...lmChunks,new Uint8Array([0,0]),cr,cg,cb,ca],{type:"image/vnd.adobe.photoshop"});
+    // 图像资源段：优先原样写回源 PSD 的全部资源（全局光 1037、高度 1049、分辨率 1005、VersionInfo 1057 等），
+    // 避免 Photoshop 打开导出文件时把全局光角度重置为默认 30°，或提示「某些文本图层需要更新」。
+    let resBytes=psdImageResourcesRaw;
+    if(!resBytes||!resBytes.length){
+      const u32raw=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,v>>>0);return b};
+      const irBlock=(id,data)=>{const b=new Uint8Array(12+data.length+(data.length%2));b.set(ASC("8BIM"),0);b[4]=(id>>8)&255;b[5]=id&255;new DataView(b.buffer).setUint32(8,data.length);b.set(data,12);return b};
+      const rs=new Uint8Array(16),rv=new DataView(rs.buffer);
+      rv.setUint32(0,72<<16);rv.setUint16(4,1);rv.setUint16(6,1);rv.setUint32(8,72<<16);rv.setUint16(12,1);rv.setUint16(14,1);
+      const parts=[irBlock(1005,rs),irBlock(1037,u32raw(psdGlobalLightAngle||120)),irBlock(1049,u32raw(30))];
+      const rlen=parts.reduce((s,a)=>s+a.length,0);resBytes=new Uint8Array(rlen);let ro=0;for(const p of parts){resBytes.set(p,ro);ro+=p.length}
+    }
+    const blob=new Blob([header,new Uint8Array(4),U32(resBytes.length),resBytes,U32(lmLen),...lmChunks,new Uint8Array([0,0]),cr,cg,cb,ca],{type:"image/vnd.adobe.photoshop"});
     const base=String(opts.name||docName.replace(/\.[^.]+$/,"")||"未命名").replace(/\.(psd|psb)$/i,"")||"未命名";
     const fileName=base+".psd";
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fileName;a.click();
@@ -9668,6 +9689,7 @@
     if(/\.psd$/i.test(file.name||"")){
       file.arrayBuffer().then(ab=>{
         const psd=parsePSD(ab);
+        const docResRaw=psd.imageResourcesRaw;
         W=psd.w;H=psd.h;
         const folderMap=new Map(),folderLayers=new Map();
         const ls=psd.layers.map((L,idx)=>{
@@ -9701,7 +9723,7 @@
           const raw={};
           if(L.rawTysh&&l.textData)raw.tysh=L.rawTysh.slice();
           if(L.rawLfx2)raw.lfx2=L.rawLfx2.slice();
-          if(L.rawLrFx&&!raw.lfx2)raw.lrFx=L.rawLrFx.slice();
+          if(L.rawLrFx)raw.lrFx=L.rawLrFx.slice();
           if(Object.keys(raw).length){
             l._psdRaw=raw;
             l._psdSig={text:l.textData?JSON.stringify(l.textData):null,fx:l.fx?JSON.stringify(normalizeFX(cloneFX(l.fx))):null};
@@ -9710,6 +9732,7 @@
           ls[idx]=l;
         }
         const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true});
+        if(doc){doc.psdResRaw=docResRaw||null;psdImageResourcesRaw=doc.psdResRaw;}
         // PSD 默认选中最顶层图层（与 Photoshop 一致）
         const topIdx=ls.map((l,i)=>({l,i})).filter(x=>!x.l.isFolder).at(-1)?.i??-1;
         if(doc){doc.activeIdx=topIdx;activeIdx=topIdx;multi.clear()}
