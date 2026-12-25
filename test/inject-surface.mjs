@@ -92,14 +92,14 @@ export function withSurface(raw, page) {
     '<path fill="#1858dc" d="M0 0h28v28H0z"/><g transform="translate(2 2)" stroke="white" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+icons.index+'</g></svg>';
   const favicon='<link id="toolbox-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,'+encodeURIComponent(badgeSVG)+'">';
   html=html.replace(/<link id="toolbox-icon" [^>]*>\n?/,'').replace('</head>',favicon+'\n</head>');
+  // 页脚不再展示署名行；兼容清理旧产物中已注入的署名。
+  html=html.replace(/<div class="site-credit">[^<]*<\/div>\n?/g,"");
   const footer=/<(footer|p) class="foot(?: box-foot)?">/.exec(html);
   if(!footer)throw Error("找不到页脚 "+page);
   const end="</"+footer[1]+">",index=html.indexOf(end,footer.index);
   if(index<0)throw Error("页脚未闭合 "+page);
   const pos=index+end.length;
-  const credit='<div class="site-credit">Commanded by Conium Acid, Created by Chat GPT 6.3 Astra</div>';
-  html=html.slice(0,pos)+credit+html.slice(pos).replace(/^<div class="site-credit">[^<]*<\/div>/,"");
-  if(!html.includes("<!-- SITE_LEGAL -->"))html=html.replace(credit,credit+"\n__SITE_LEGAL__");
+  if(!html.includes("<!-- SITE_LEGAL -->"))html=html.slice(0,pos)+"\n__SITE_LEGAL__"+html.slice(pos);
   html=block(html,"SITE_LEGAL",legalMarkup(),true);
   // 有版本号时与版本并排。旧计算器只有操作提示，入口直接放在提示后面。
   if(!html.includes("<!-- SITE_NEWS_BUTTON -->")){

@@ -16,7 +16,8 @@ for(const id of Object.keys(registry)){
     for(const block of [legalMarkup({live}),legalStyle,legalScript,'id="ca-legal-dialog"']){
       assert.equal(html.split(block).length,2,"遗漏或重复 "+block.slice(0,45));
     }
-    assert.ok(html.indexOf("Commanded by Conium Acid")<html.indexOf('class="ca-legal"'));
+    assert.ok(!html.includes("Commanded by Conium Acid"),"不应再展示页脚署名");
+    assert.ok(html.indexOf('class="ca-legal"')>html.indexOf("</footer>"));
     assert.ok(html.includes('href="'+(live?"../":"")+'THIRD_PARTY_LICENSES.txt"'));
   });
 }

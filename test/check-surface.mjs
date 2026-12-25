@@ -27,7 +27,7 @@ function check(label, ok, note = "") {
 }
 for (const page of standalone) {
   const html = readFileSync(new URL("../"+route(page),import.meta.url),"utf8");
-  check(page+" 页脚署名",html.split("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra").length===2);
+  check(page+" 页脚不再展示署名",!html.includes("Commanded by Conium Acid"));
   checkBackground(page,html);
   check(page+" 蒲瓜图标",html.split('<link rel="icon" href="./art/pugua.png">').length===2);
   check(page+" 工具箱独立工作区",html.includes(brand)&&html.includes('class="toolbox-back"'));
@@ -38,7 +38,7 @@ for (const page of standalone) {
 for (const page of pages) {
   const html = readFileSync(new URL("../" + route(page), import.meta.url), "utf8");
   const section=page==="calculus"||math.slice(1).includes(page)?"计算器":registry[page][1];
-  check(page+" 页脚署名",html.split("Commanded by Conium Acid, Created by Chat GPT 6.3 Astra").length===2);
+  check(page+" 页脚不再展示署名",!html.includes("Commanded by Conium Acid"));
   check(page+" 内嵌标签页图标",html.split('<link id="toolbox-icon" rel="icon"').length===2);
   check(page+" 品牌和标题",html.includes(brand) && html.includes("<h1>") && (page==="index"?html.includes("<h1>"+brand+"</h1>"):html.includes('class="brand-section">')&&html.split('class="brand-section">')[1].split("</span>")[0].includes(section)));
   check(page+" 默认冰蓝配色仅一次",html.split("/* BLUE_THEME */").length===2 && html.includes("--chip-on-bg:#1859df") && html.includes("--bg:#eaf2ff"));

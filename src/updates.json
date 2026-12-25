@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.6.10",
+    "date": "2026-12-25",
+    "title": "V4.6.10：移除网页页脚署名",
+    "notes": [
+      "去掉全站页面页脚的英文署名行，直播控制台与快捷键页面同步移除；更新公告按钮和许可与声明入口保留。"
+    ],
+    "en": [
+      "V4.6.10: Remove Footer Credit Line",
+      "Removed the English credit line from the website footer across all pages, including the live studio and shortcuts pages; the Updates button and license & notices links remain."
+    ]
+  },
+  {
     "version": "4.6.9",
     "date": "2026-12-25",
     "title": "V4.6.9：导出预览所见即所得与移动端界面整理",
