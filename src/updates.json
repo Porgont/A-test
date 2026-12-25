@@ -1,5 +1,25 @@
 [
   {
+    "version": "4.6.14",
+    "date": "2026-12-25",
+    "title": "V4.6.14：PSD 图层效果高保真，手机端操作与形状智能对象",
+    "notes": [
+      "PSD 导入/导出补齐图层效果细节：读取文档与效果级的全局光角度（样本封面 127°），支持投影/内阴影的阻塞、外发光/内发光的扩展、渐变叠加的与图层对齐、缩放、水平/垂直偏移与反向；按内容范围对齐渐变，导出时写回对应效果字段，往返导入导出保持角度、距离、扩展与渐变设置。",
+      "修复「加投影自动出现描边」：投影/外发光膨胀层改用纯遮罩并正确擦除本体，不再残留硬边环；投影角度、渐变角度及角度盘统一按 Photoshop 角度显示和编辑。",
+      "手机端图层抽屉改为整块可滚动：混合模式、不透明度等控件不再把图层列表挤成零高度，可一直滑到最底部图层；长按图层不动松手仍弹出右键菜单，长按后拖动即可调整图层顺序，两者不再冲突。",
+      "手机竖屏「全部工具」面板会平铺显示画笔、形状、文字等分组的全部子工具，不再只显示当前子工具；选择后自动收起面板。",
+      "使用形状工具新建的矩形、椭圆、多边形、星形、直线等形状现在默认创建为智能对象，可直接无损缩放、旋转并添加智能滤镜。"
+    ],
+    "en": [
+      "V4.6.14: High-Fidelity PSD Layer Effects, Mobile Controls and Smart-Object Shapes",
+      "PSD import/export now covers more layer-effect details: reads document- and effect-level global light angles (127° in the sample cover), supports choke on drop/inner shadow, spread on outer/inner glow, and gradient overlay align-with-layer, scale, horizontal/vertical offset and reverse. Gradients align to content bounds and all values round-trip through PSD export.",
+      "Fixed the accidental outline when adding a drop shadow: shadow and glow dilation now use a clean mask that is properly erased, leaving no hard edge ring; shadow and gradient angles and the angle dial now use Photoshop angle semantics.",
+      "Mobile Layers drawer now scrolls as one block so controls above no longer squeeze the layer list to zero height and you can scroll to the bottom layer; holding a layer without moving still opens the context menu, while holding and dragging reorders layers without conflict.",
+      "The mobile portrait All Tools panel now tiles every sub-tool from brush, shape and type groups instead of showing only the active one, and closes automatically after choosing a tool.",
+      "Shapes created with the Shape tool (rectangle, ellipse, polygon, star, line, etc.) are now smart objects by default, ready for lossless scaling, rotation and Smart Filters."
+    ]
+  },
+  {
     "version": "4.6.13",
     "date": "2026-12-25",
     "title": "V4.6.13：新建文档补齐常用预设",
