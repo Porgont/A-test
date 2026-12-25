@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.6.13",
+    "date": "2026-12-25",
+    "title": "V4.6.13：新建文档补齐常用预设",
+    "notes": [
+      "「新建文档」预设大幅扩充：照片 10 个、打印 10 个、图稿和插图 10 个、Web 9 个、移动设备 28 个、胶片和视频 25 个，覆盖 Photoshop 默认照片尺寸、网页常用分辨率、iPhone / iPad / Android 机型以及 720p 到 8K 视频规格。",
+      "预设面板加宽到 1120px 并调整为 4 列大卡片，顶部增加「空白文档预设 (N)」数量标题，桌面端浏览和挑选更接近 Photoshop。",
+      "新建文档右侧的宽高之间新增链条开关：按下时修改宽或高会按当前比例自动联动另一边，取消按下即可自由输入；直接打开图片时，承载原图的图层会默认锁定位置和透明像素，避免误拖动或误涂改。",
+      "「图层 > 复制图层」、图层面板复制按钮和属性面板的「复制图层」快捷操作现在会先打开仿 Photoshop 的复制图层窗口：可以修改新图层名称，并选择复制到当前文档或其他已打开文档。"
+    ],
+    "en": [
+      "V4.6.13: New Document Presets Expanded",
+      "New Document presets are greatly expanded: 10 Photo, 10 Print, 10 Art & Illustration, 9 Web, 28 Mobile and 25 Film & Video presets, covering Photoshop default photo sizes, common web resolutions, iPhone / iPad / Android devices and 720p to 8K video specs.",
+      "The preset panel is widened to 1120px with a four-column large-card layout, and a blank document preset count header is added at the top for a Photoshop-like browsing experience on desktop.",
+      "New Document's width and height now have a chain toggle: when pressed, editing width or height updates the other side proportionally; when released, both can be entered freely. Opening an image directly now locks the image layer's position and transparency to prevent accidental moves or edits.",
+      "The Duplicate Layer command (Layer menu, layers panel button, and Properties quick action) now opens a Photoshop-style Duplicate Layer dialog where you can rename the copy and choose the current document or another open document as the destination."
+    ]
+  },
+  {
     "version": "4.6.12",
     "date": "2026-12-25",
     "title": "V4.6.12：左上角恢复显式返回按钮",

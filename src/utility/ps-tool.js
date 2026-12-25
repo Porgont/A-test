@@ -665,6 +665,7 @@
   }
   function copyLayers(opts={}){
     const linkedSmart=opts.linkedSmart===true;
+    const customName=(opts.name||"").trim(),active=activeLayer();
     const originals=layers.filter(chosen),members=targets(),copies=new Map();
     for(const l of layers.filter(l=>chosen(l)||members.includes(l))){
       const canvas=cloneCanvas(l.canvas),mask=cloneCanvas(l.mask);
@@ -674,7 +675,7 @@
         source:l.smart.source,
         version:l.smart.version||1
       }:null):null;
-      const copy={...l,id:layerSeq++,name:l.name+" 副本",canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&{...l.textData},shapeData:cloneShapeData(l.shapeData),smart};
+      const copy={...l,id:layerSeq++,name:customName&&l===active?customName:(l.name+" 副本"),canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&{...l.textData},shapeData:cloneShapeData(l.shapeData),smart};
       if(smart)renderSmartLayer(copy);
       copies.set(l,copy);
     }
@@ -9460,7 +9461,7 @@
         // PSD 默认选中最顶层图层（与 Photoshop 一致）
         const topIdx=ls.map((l,i)=>({l,i})).filter(x=>!x.l.isFolder).at(-1)?.i??-1;
         if(doc){doc.activeIdx=topIdx;activeIdx=topIdx;multi.clear()}
-        renderLayerList();render();syncInspectorProps();updateChannelsPanel();
+        renderLayerList();render();syncLayerControls();updateChannelsPanel();
         recordRecentFile(file.name);
         renderDocTabs();
         setTool("move");
@@ -9483,9 +9484,12 @@
         const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
         W=nw;H=nh;
         const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
+        // 直接打开图片时，承载原图的图层默认锁定，避免误拖动或误涂改（与 Photoshop 背景图层一致）。
+        l.lockPos=true;l.alphaLock=true;
         if(isJpeg){l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh}}
         recordRecentFile(file.name||"图片.png");
-        openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l],useOpenZoom:true});
+        const doc=openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l],useOpenZoom:true});
+        if(doc){doc.activeIdx=0;activeIdx=0;multi.clear();renderLayerList();syncLayerControls();updateDocTab()}
         setTool("move");
       }else{
         const l=createLayer(nm,"transparent");
@@ -10034,42 +10038,111 @@
 
   /* ---------- 专业分类新建文档弹窗（仿 PS a354cb82） ---------- */
   const NEW_SAVED_KEY="ps-new-presets-v1",NEW_RECENT_KEY="ps-new-recent-v1";
+  // 预设数量与桌面版 Photoshop 新建文档面板保持一致，方便直接挑常用尺寸。
   const NEW_PRESETS={
     photo:[
-      {name:"默认 Photoshop 大小",w:1600,h:1200,unit:"px",ppi:300},
-      {name:"横向 7 × 5 英寸",w:7,h:5,unit:"in",ppi:300},
-      {name:"纵向 4 × 6 英寸",w:4,h:6,unit:"in",ppi:300},
-      {name:"立绘海报 1350 × 1890",w:1350,h:1890,unit:"px",ppi:300}
+      {name:"默认 Photoshop 大小",w:16,h:12,unit:"cm",ppi:300},
+      {name:"横向，3 × 2 英寸",w:3,h:2,unit:"in",ppi:300},
+      {name:"横向，6 × 4 英寸",w:6,h:4,unit:"in",ppi:300},
+      {name:"横向，7 × 5 英寸",w:7,h:5,unit:"in",ppi:300},
+      {name:"横向，8 × 6 英寸",w:8,h:6,unit:"in",ppi:300},
+      {name:"横向，10 × 8 英寸",w:10,h:8,unit:"in",ppi:300},
+      {name:"纵向，2 × 3 英寸",w:2,h:3,unit:"in",ppi:300},
+      {name:"纵向，4 × 6 英寸",w:4,h:6,unit:"in",ppi:300},
+      {name:"纵向，5 × 7 英寸",w:5,h:7,unit:"in",ppi:300},
+      {name:"纵向，8 × 10 英寸",w:8,h:10,unit:"in",ppi:300}
     ],
     print:[
       {name:"A4",w:210,h:297,unit:"mm",ppi:300},
       {name:"A5",w:148,h:210,unit:"mm",ppi:300},
       {name:"A3",w:297,h:420,unit:"mm",ppi:300},
-      {name:"Letter 信纸",w:8.5,h:11,unit:"in",ppi:300}
+      {name:"A6",w:105,h:148,unit:"mm",ppi:300},
+      {name:"B5",w:176,h:250,unit:"mm",ppi:300},
+      {name:"Letter 信纸",w:8.5,h:11,unit:"in",ppi:300},
+      {name:"Legal 法律文书",w:8.5,h:14,unit:"in",ppi:300},
+      {name:"Tabloid 小报",w:11,h:17,unit:"in",ppi:300},
+      {name:"4 × 6 英寸照片",w:4,h:6,unit:"in",ppi:300},
+      {name:"5 × 7 英寸照片",w:5,h:7,unit:"in",ppi:300}
     ],
     art:[
       {name:"1000 像素网格",w:1000,h:1000,unit:"px",ppi:300},
-      {name:"2048 方形插画",w:2048,h:2048,unit:"px",ppi:300},
-      {name:"2560 × 1440 壁纸",w:2560,h:1440,unit:"px",ppi:300},
-      {name:"明信片 10 × 15 cm",w:10,h:15,unit:"cm",ppi:300}
+      {name:"方形插画 2048 × 2048",w:2048,h:2048,unit:"px",ppi:300},
+      {name:"高清壁纸 2560 × 1440",w:2560,h:1440,unit:"px",ppi:72},
+      {name:"4K 壁纸 3840 × 2160",w:3840,h:2160,unit:"px",ppi:72},
+      {name:"社交方图 1080 × 1080",w:1080,h:1080,unit:"px",ppi:72},
+      {name:"立绘海报 1350 × 1890",w:1350,h:1890,unit:"px",ppi:300},
+      {name:"明信片 10 × 15 厘米",w:10,h:15,unit:"cm",ppi:300},
+      {name:"书签 5 × 15 厘米",w:5,h:15,unit:"cm",ppi:300},
+      {name:"小红书封面 1242 × 1660",w:1242,h:1660,unit:"px",ppi:72},
+      {name:"Banner 1920 × 600",w:1920,h:600,unit:"px",ppi:72}
     ],
     web:[
-      {name:"Web 常规 1366 × 768",w:1366,h:768,unit:"px",ppi:72},
-      {name:"Web 大 1920 × 1080",w:1920,h:1080,unit:"px",ppi:72},
-      {name:"1280 × 720 封面",w:1280,h:720,unit:"px",ppi:72},
-      {name:"1080 × 1080 社交方图",w:1080,h:1080,unit:"px",ppi:72}
+      {name:"网页 - 最常见尺寸",w:1366,h:768,unit:"px",ppi:72},
+      {name:"网页 - 大尺寸",w:1920,h:1080,unit:"px",ppi:72},
+      {name:"网页 - 中尺寸",w:1440,h:900,unit:"px",ppi:72},
+      {name:"网页 - 最小尺寸",w:1024,h:768,unit:"px",ppi:72},
+      {name:"网页 - 小尺寸",w:1280,h:800,unit:"px",ppi:72},
+      {name:"MacBook Pro 13 (Retina)",w:2560,h:1600,unit:"px",ppi:72},
+      {name:"MacBook Pro 15 (Retina)",w:2880,h:1800,unit:"px",ppi:72},
+      {name:"iMac 27",w:2560,h:1440,unit:"px",ppi:72},
+      {name:"台式机高清设计",w:1440,h:1024,unit:"px",ppi:72}
     ],
     mobile:[
-      {name:"iPhone 竖屏",w:1170,h:2532,unit:"px",ppi:326},
-      {name:"手机壁纸 1080 × 1920",w:1080,h:1920,unit:"px",ppi:300},
-      {name:"iPad Pro 11\"",w:1668,h:2388,unit:"px",ppi:264},
-      {name:"小红书 3:4",w:1242,h:1660,unit:"px",ppi:72}
+      {name:"iPhone X",w:1125,h:2436,unit:"px",ppi:72},
+      {name:"iPhone 8/7/6 Plus",w:1242,h:2208,unit:"px",ppi:72},
+      {name:"iPhone 8/7/6",w:750,h:1334,unit:"px",ppi:72},
+      {name:"iPad Pro 12.9 英寸",w:2048,h:2732,unit:"px",ppi:72},
+      {name:"iPad Pro 10.5 英寸",w:1668,h:2226,unit:"px",ppi:72},
+      {name:"iPad Retina",w:1536,h:2048,unit:"px",ppi:72},
+      {name:"Android 1080p",w:1080,h:1920,unit:"px",ppi:72},
+      {name:"Microsoft Surface Pro 4",w:2736,h:1824,unit:"px",ppi:72},
+      {name:"Microsoft Surface Pro 3",w:2160,h:1440,unit:"px",ppi:72},
+      {name:"iPhone 5",w:640,h:1136,unit:"px",ppi:72},
+      {name:"iPad Mini",w:768,h:1024,unit:"px",ppi:72},
+      {name:"Apple Watch 42mm",w:312,h:390,unit:"px",ppi:72},
+      {name:"iPhone 15 Pro Max",w:1290,h:2796,unit:"px",ppi:72},
+      {name:"iPhone 14 Pro",w:1179,h:2556,unit:"px",ppi:72},
+      {name:"iPhone 14",w:1170,h:2532,unit:"px",ppi:72},
+      {name:"iPhone 13 mini",w:1080,h:2340,unit:"px",ppi:72},
+      {name:"iPad Pro 11 英寸",w:1668,h:2388,unit:"px",ppi:72},
+      {name:"iPad Air",w:1640,h:2360,unit:"px",ppi:72},
+      {name:"iPad",w:1620,h:2160,unit:"px",ppi:72},
+      {name:"iPad Mini 5",w:1536,h:2048,unit:"px",ppi:72},
+      {name:"Android 720p",w:720,h:1280,unit:"px",ppi:72},
+      {name:"Android 1440p",w:1440,h:2560,unit:"px",ppi:72},
+      {name:"Samsung Galaxy S8",w:1440,h:2960,unit:"px",ppi:72},
+      {name:"Google Pixel 7",w:1080,h:2400,unit:"px",ppi:72},
+      {name:"Google Pixel 7 Pro",w:1440,h:3120,unit:"px",ppi:72},
+      {name:"Apple Watch 38mm",w:272,h:340,unit:"px",ppi:72},
+      {name:"Apple Watch 44mm",w:368,h:448,unit:"px",ppi:72},
+      {name:"iPhone 4/4S",w:640,h:960,unit:"px",ppi:72}
     ],
     video:[
       {name:"HDTV 1080p",w:1920,h:1080,unit:"px",ppi:72},
       {name:"HDV / HDTV 720p",w:1280,h:720,unit:"px",ppi:72},
-      {name:"4K UHD 2160p",w:3840,h:2160,unit:"px",ppi:72},
-      {name:"短视频 9:16",w:1080,h:1920,unit:"px",ppi:72}
+      {name:"HDV 1080p",w:1440,h:1080,unit:"px",ppi:72},
+      {name:"DVCPRO HD 720p",w:960,h:720,unit:"px",ppi:72},
+      {name:"DVCPRO HD 1080p",w:1280,h:1080,unit:"px",ppi:72},
+      {name:"DCI 2K 1080p",w:2048,h:1080,unit:"px",ppi:72},
+      {name:"UHDTV/4K 2160p",w:3840,h:2160,unit:"px",ppi:72},
+      {name:"DCI 4K 2160p",w:4096,h:2160,unit:"px",ppi:72},
+      {name:"FUHDTV/8K 4320p",w:7680,h:4320,unit:"px",ppi:72},
+      {name:"DCI 8K 4320p",w:8192,h:4320,unit:"px",ppi:72},
+      {name:"NTSC DV",w:720,h:480,unit:"px",ppi:72},
+      {name:"NTSC DV 宽银幕",w:720,h:480,unit:"px",ppi:72},
+      {name:"PAL DV",w:720,h:576,unit:"px",ppi:72},
+      {name:"PAL DV 宽银幕",w:720,h:576,unit:"px",ppi:72},
+      {name:"DVD NTSC",w:720,h:480,unit:"px",ppi:72},
+      {name:"DVD PAL",w:720,h:576,unit:"px",ppi:72},
+      {name:"DVCPRO50",w:720,h:480,unit:"px",ppi:72},
+      {name:"XDCAM EX 1080p",w:1920,h:1080,unit:"px",ppi:72},
+      {name:"RED ONE 2K",w:2048,h:1152,unit:"px",ppi:72},
+      {name:"RED ONE 4K",w:4096,h:2304,unit:"px",ppi:72},
+      {name:"宽银幕 2.39:1",w:4096,h:1716,unit:"px",ppi:72},
+      {name:"竖屏短视频 9:16",w:1080,h:1920,unit:"px",ppi:72},
+      {name:"竖屏 4K 9:16",w:2160,h:3840,unit:"px",ppi:72},
+      {name:"方形视频 1:1",w:1080,h:1080,unit:"px",ppi:72},
+      {name:"经典 SD 4:3",w:640,h:480,unit:"px",ppi:72}
     ]
   };
   let savedNewPresets=[],recentNewPresets=[];
@@ -10083,6 +10156,9 @@
     if(unit==="mm")return Math.round(n/25.4*r);
     return Math.round(n);
   }
+  let newAspectLock=true,newAspectRatio=1280/720;
+  function newRawRatio(){const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);return w>0&&h>0?w/h:newAspectRatio}
+  function fmtNewDim(v){const u=$("ps-new-unit").value;return u==="px"?Math.max(1,Math.round(v)):Math.round(Math.max(0.1,v)*100)/100}
   function updateNewPxRead(){
     const u=$("ps-new-unit").value,ppi=$("ps-new-ppi").value;
     const pw=clamp(unitToPx($("ps-new-w").value,u,ppi),16,8192);
@@ -10095,6 +10171,7 @@
     $("ps-new-name").value=p.name||("未命名-"+(docSeq+1));
     $("ps-new-w").value=p.w;$("ps-new-h").value=p.h;
     $("ps-new-unit").value=p.unit||"px";$("ps-new-ppi").value=p.ppi||72;
+    if(newAspectLock)newAspectRatio=newRawRatio();
     updateNewPxRead();
   }
   function renderNewPresets(){
@@ -10105,6 +10182,7 @@
       box.innerHTML=`<div style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted);font-size:12.5px">暂无已保存预设，可在右侧设置尺寸后点击「保存为自定义预设」</div>`;
       return;
     }
+    const head=document.createElement("div");head.className="ps-new-presets-head";head.textContent=`空白文档预设 (${list.length})`;box.append(head);
     list.forEach((p,idx)=>{
       const card=document.createElement("div");card.className="ps-preset-card";
       const pw=unitToPx(p.w,p.unit||"px",p.ppi||72),ph=unitToPx(p.h,p.unit||"px",p.ppi||72);
@@ -10122,6 +10200,8 @@
   }
   function openNewDialog(){
     $("ps-new-name").value="未命名-"+(docSeq+1);
+    $("ps-new-chain").setAttribute("aria-pressed",String(newAspectLock));
+    if(newAspectLock)newAspectRatio=newRawRatio();
     renderNewPresets();updateNewPxRead();
     newDlg.showModal();
   }
@@ -10133,10 +10213,24 @@
     for(const x of $("ps-new-cats").querySelectorAll("button"))x.setAttribute("aria-selected",String(x===b));
     renderNewPresets();
   };
-  for(const id of ["ps-new-w","ps-new-h","ps-new-unit","ps-new-ppi"])$(id).oninput=$(id).onchange=updateNewPxRead;
+  function linkNewSize(src){
+    if(!newAspectLock)return;
+    const value=Number($(src).value);if(!(value>0))return;
+    if(src==="ps-new-w")$("ps-new-h").value=fmtNewDim(value/newAspectRatio);
+    else $("ps-new-w").value=fmtNewDim(value*newAspectRatio);
+  }
+  $("ps-new-w").addEventListener("input",()=>{linkNewSize("ps-new-w");updateNewPxRead()});
+  $("ps-new-h").addEventListener("input",()=>{linkNewSize("ps-new-h");updateNewPxRead()});
+  $("ps-new-chain").onclick=()=>{
+    newAspectLock=!newAspectLock;
+    $("ps-new-chain").setAttribute("aria-pressed",String(newAspectLock));
+    if(newAspectLock)newAspectRatio=newRawRatio();
+  };
+  $("ps-new-unit").oninput=$("ps-new-unit").onchange=updateNewPxRead;
+  $("ps-new-ppi").oninput=$("ps-new-ppi").onchange=updateNewPxRead;
   $("ps-new-bg").onchange=()=>{$("ps-new-bg-color").hidden=$("ps-new-bg").value!=="custom"};
-  $("ps-new-orient-v").onclick=()=>{const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);if(w>h){$("ps-new-w").value=h;$("ps-new-h").value=w;updateNewPxRead()}};
-  $("ps-new-orient-h").onclick=()=>{const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);if(h>w){$("ps-new-w").value=h;$("ps-new-h").value=w;updateNewPxRead()}};
+  $("ps-new-orient-v").onclick=()=>{const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);if(w>h){$("ps-new-w").value=h;$("ps-new-h").value=w;if(newAspectLock)newAspectRatio=newRawRatio();updateNewPxRead()}};
+  $("ps-new-orient-h").onclick=()=>{const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);if(h>w){$("ps-new-w").value=h;$("ps-new-h").value=w;if(newAspectLock)newAspectRatio=newRawRatio();updateNewPxRead()}};
   $("ps-new-save-preset").onclick=()=>{
     const rec={name:($("ps-new-name").value||"自定义预设").trim(),w:Number($("ps-new-w").value)||1280,h:Number($("ps-new-h").value)||720,unit:$("ps-new-unit").value,ppi:Number($("ps-new-ppi").value)||72};
     savedNewPresets.unshift(rec);
@@ -11323,12 +11417,54 @@
     const l=createLayer("图层 "+(layers.length+1),"transparent");
     insertLayer(l);changed("新建图层");
   };
-  $("ps-layer-dup").onclick=()=>{
-    const hadSmart=layers.some(l=>chosen(l)&&l.smart);
-    copyLayers();
-    changed("复制图层");
-    if(hadSmart)toast("已创建独立像素副本；按住 Alt 拖动智能对象可创建链接副本");
+  function openDuplicateDialog(){
+    const l=activeLayer();if(!l){toast("请先选择图层");return}
+    const dlg=$("ps-dup-dialog");
+    $("ps-dup-source").textContent=l.name;
+    $("ps-dup-name").value=l.name+" 副本";
+    const sel=$("ps-dup-doc");sel.innerHTML="";
+    for(const d of docs){
+      const opt=document.createElement("option");opt.value=String(d.id);opt.textContent=d.id===activeDocId?docName:d.docName;sel.append(opt);
+    }
+    sel.value=String(activeDocId);
+    dlg.dataset.layerId=String(l.id);
+    dlg.showModal();
+    const inp=$("ps-dup-name");inp.focus();inp.select();
+  }
+  function duplicateLayerToDoc(src,target,newName){
+    const canvas=cloneCanvas(src.canvas),mask=cloneCanvas(src.mask);
+    const copy={...src,id:++target.layerSeq,name:newName,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(src.fx),textData:src.textData&&{...src.textData},shapeData:cloneShapeData(src.shapeData),smart:null,folderId:0,clipped:false,_thumbCache:null};
+    const at=clamp((target.activeIdx??-1)+1,0,target.layers.length);
+    target.layers.splice(at,0,copy);target.activeIdx=at;target.dirty=true;
+    if(src.isFolder){
+      let add=at+1;
+      for(const k of layers.filter(x=>x.folderId===src.id)){
+        const kc=cloneCanvas(k.canvas),km=cloneCanvas(k.mask);
+        const kcopy={...k,id:++target.layerSeq,name:k.name+" 副本",canvas:kc,ctx:kc.getContext("2d"),mask:km,maskCtx:km?.getContext("2d"),fx:cloneFX(k.fx),textData:k.textData&&{...k.textData},shapeData:cloneShapeData(k.shapeData),smart:null,folderId:copy.id,clipped:false,_thumbCache:null};
+        target.layers.splice(add++,0,kcopy);
+      }
+    }
+    return copy;
+  }
+  $("ps-dup-confirm").onclick=()=>{
+    const dlg=$("ps-dup-dialog"),src=layers.find(l=>l.id===Number(dlg.dataset.layerId))||activeLayer();
+    if(!src){dlg.close();return}
+    const name=($("ps-dup-name").value||"").trim()||src.name+" 副本";
+    const targetId=Number($("ps-dup-doc").value)||activeDocId;
+    dlg.close();
+    if(targetId===activeDocId){
+      const hadSmart=layers.some(l=>chosen(l)&&l.smart);
+      copyLayers({name});
+      changed("复制图层");
+      if(hadSmart)toast("已创建独立像素副本；按住 Alt 拖动智能对象可创建链接副本");
+    }else{
+      const target=docs.find(d=>d.id===targetId);if(!target)return;
+      duplicateLayerToDoc(src,target,name);
+      renderDocTabs();toast("已复制图层");
+    }
   };
+  $("ps-dup-name").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("ps-dup-confirm").click()}});
+  $("ps-layer-dup").onclick=openDuplicateDialog;
   $("ps-layer-merge").onclick=()=>{
     if(activeIdx<=0){toast("已是最底层，无法向下合并");return}
     const top=layers[activeIdx],bot=layers[activeIdx-1];
@@ -11908,7 +12044,7 @@
         else if(k==="clear"){
           if(l.isFolder||l.textData){toast("文字图层和文件夹不能直接清空像素");return}
           l.ctx.clearRect(0,0,W,H);l.backing=null;dropLayerSolid(l);changed("清空当前层");
-        }else if(k==="dup"){copyLayers();changed("复制图层")}
+        }else if(k==="dup"){openDuplicateDialog()}
       });
       // 形状属性面板交互
       const withShape=(fn)=>{const l=activeLayer();if(!l?.shapeData)return false;fn(l.shapeData);renderShapeLayer(l);render();return true};

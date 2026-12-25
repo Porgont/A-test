@@ -683,23 +683,30 @@
     <div class="ps-new-detail">
       <div class="ps-section-title">预设详细信息</div>
       <div class="ps-field"><div class="ps-field-head"><span>文档名称</span></div><input type="text" id="ps-new-name" value="未命名-1" maxlength="48"></div>
-      <div class="ps-grid-2">
-        <div class="ps-field"><div class="ps-field-head"><span>宽度</span></div><input type="number" id="ps-new-w" min="1" max="16384" step="any" value="1280"></div>
-        <div class="ps-field"><div class="ps-field-head"><span>单位</span></div>
-          <select id="ps-new-unit">
-            <option value="px" selected>像素</option>
-            <option value="cm">厘米</option>
-            <option value="mm">毫米</option>
-            <option value="in">英寸</option>
-          </select>
-        </div>
-      </div>
-      <div class="ps-grid-2">
-        <div class="ps-field"><div class="ps-field-head"><span>高度</span></div><input type="number" id="ps-new-h" min="1" max="16384" step="any" value="720"></div>
-        <div class="ps-field"><div class="ps-field-head"><span>方向</span></div>
-          <div class="ps-align-grp" style="width:100%">
-            <button type="button" id="ps-new-orient-v" style="flex:1" title="竖向" aria-pressed="false">▯ 竖向</button>
-            <button type="button" id="ps-new-orient-h" style="flex:1" title="横向" aria-pressed="true">▭ 横向</button>
+      <div class="ps-new-size-block">
+        <button type="button" class="ps-new-chain" id="ps-new-chain" aria-pressed="true" aria-label="锁定宽高比例" title="锁定宽高比例（按下等比，取消自由）">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 7V5.5a4 4 0 0 0-8 0V8a4 4 0 0 0 4 4"/><path d="M14 17v1.5a4 4 0 0 0 8 0V16a4 4 0 0 0-4-4"/><path d="M6 12h12"/></svg>
+        </button>
+        <div class="ps-new-size-fields">
+          <div class="ps-grid-2">
+            <div class="ps-field"><div class="ps-field-head"><span>宽度</span></div><input type="number" id="ps-new-w" min="1" max="16384" step="any" value="1280"></div>
+            <div class="ps-field"><div class="ps-field-head"><span>单位</span></div>
+              <select id="ps-new-unit">
+                <option value="px" selected>像素</option>
+                <option value="cm">厘米</option>
+                <option value="mm">毫米</option>
+                <option value="in">英寸</option>
+              </select>
+            </div>
+          </div>
+          <div class="ps-grid-2">
+            <div class="ps-field"><div class="ps-field-head"><span>高度</span></div><input type="number" id="ps-new-h" min="1" max="16384" step="any" value="720"></div>
+            <div class="ps-field"><div class="ps-field-head"><span>方向</span></div>
+              <div class="ps-align-grp" style="width:100%">
+                <button type="button" id="ps-new-orient-v" style="flex:1" title="竖向" aria-pressed="false">▯ 竖向</button>
+                <button type="button" id="ps-new-orient-h" style="flex:1" title="横向" aria-pressed="true">▭ 横向</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -726,6 +733,25 @@
   <div class="ps-modal-foot">
     <button type="button" class="ps-btn" data-close-modal>取消</button>
     <button type="button" class="ps-btn primary" id="ps-new-confirm">创建</button>
+  </div>
+</dialog>
+
+<!-- 复制图层弹窗（仿 Photoshop：命名 + 选择目标文档） -->
+<dialog class="ps-modal ps-dup-modal" id="ps-dup-dialog">
+  <div class="ps-modal-head"><h3>复制图层</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
+  <div class="ps-dup-body">
+    <div class="ps-dup-row"><span class="ps-dup-lab">复制：</span><b id="ps-dup-source" class="ps-dup-src"></b></div>
+    <div class="ps-dup-row"><label for="ps-dup-name">为(A):</label><input type="text" id="ps-dup-name" maxlength="100" autocomplete="off"></div>
+    <fieldset class="ps-dup-target">
+      <legend>目标</legend>
+      <div class="ps-dup-row"><label for="ps-dup-doc">文档:</label><select id="ps-dup-doc"></select></div>
+      <div class="ps-dup-row"><label for="ps-dup-artboard">画板:</label><select id="ps-dup-artboard" disabled><option>画布</option></select></div>
+      <div class="ps-dup-row"><label for="ps-dup-docname">名称(N):</label><input id="ps-dup-docname" type="text" disabled></div>
+    </fieldset>
+  </div>
+  <div class="ps-modal-foot">
+    <button type="button" class="ps-btn" data-close-modal>取消</button>
+    <button type="button" class="ps-btn primary" id="ps-dup-confirm">确定</button>
   </div>
 </dialog>
 

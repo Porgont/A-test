@@ -1633,3 +1633,32 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-menubar .ps-home-link .ps-brand-mark{display:none!important}
   .ps-menubar .ps-home-link .ps-back-ico{width:14px;height:14px}
 }
+
+/* ---------- V4.6.13：新建文档预设面板加宽（桌面端 4 列大卡片，和 PS 面板比例一致） ---------- */
+@media(min-width:901px){
+  .ps-modal.ps-new-modal{width:min(1120px,96vw)}
+  .ps-new-grid{grid-template-columns:minmax(0,1fr) 300px;min-height:460px;max-height:72dvh}
+  .ps-new-presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px}
+  .ps-preset-card{padding:14px 10px;gap:7px;min-height:140px;justify-content:center}
+  .ps-preset-card b{font-size:12.5px}
+  .ps-preset-card small{font-size:11px}
+}
+
+.ps-new-presets-head{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--muted);padding:2px 2px 4px;position:sticky;top:0;z-index:2;background:var(--ps-inset)}
+
+/* 新建文档右侧宽高联动链条：按下等比，取消自由 */
+.ps-new-size-block{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center}
+.ps-new-size-fields{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ps-new-chain{width:24px;height:64px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ps-dim);display:grid;place-items:center;padding:0;cursor:pointer;flex:none}
+.ps-new-chain:hover{color:var(--ps-text);border-color:var(--ps-border);background:var(--ps-panel-2)}
+.ps-new-chain[aria-pressed="true"]{color:var(--ps-accent);border-color:var(--ps-accent);background:var(--ps-accent-soft)}
+
+/* 复制图层弹窗 */
+.ps-dup-modal{width:min(480px,94vw)}
+.ps-dup-body{padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
+.ps-dup-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center}
+.ps-dup-row label,.ps-dup-lab{text-align:right;color:var(--muted);padding-right:4px}
+.ps-dup-src{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text);font-weight:600}
+.ps-dup-row input,.ps-dup-row select{width:100%;height:28px;font-size:12.5px}
+.ps-dup-target{border:1px solid var(--ps-border-soft);border-radius:6px;padding:6px 10px 10px;margin:2px 0 0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ps-dup-target legend{padding:0 4px;font-size:12px;color:var(--muted)}
