@@ -337,22 +337,11 @@
               </details>
             </div>
             <div class="ps-glass-box" id="ps-glass-box" hidden>
-              <div class="ps-shape-title"><span class="ps-shape-ico">❖</span><b>背景模糊 · 毛玻璃预设</b></div>
-              <div class="ps-glass-presets" id="ps-glass-presets">
-                <button type="button" data-glass="blur">仅模糊</button>
-                <button type="button" data-glass="soft">轻磨砂</button>
-                <button type="button" data-glass="white">毛玻璃白</button>
-                <button type="button" data-glass="dark">暗色玻璃</button>
-                <button type="button" data-glass="strong">强磨砂</button>
-                <button type="button" data-glass="neon">霓虹玻璃</button>
-                <button type="button" data-glass="off" class="ps-glass-off" title="关闭背景模糊并恢复套用预设前的外观">关闭</button>
-                <button type="button" id="ps-glass-bake" class="ps-glass-bake" hidden title="还原为图层结构：底图 + 矩形 + 剪贴的底图高斯模糊副本">转为普通样式</button>
+              <div class="ps-shape-title"><span class="ps-shape-ico">❖</span><b>高斯模糊（普通图层快捷键）</b></div>
+              <div class="ps-glass-presets is-single" id="ps-glass-presets">
+                <button type="button" id="ps-glass-blur-btn" title="在当前图层上方生成剪贴的高斯模糊副本：只模糊该图层下方画面，不添加染色、描边或投影">高斯模糊</button>
               </div>
-              <div class="ps-glass-opts" id="ps-glass-opts" hidden>
-                <label>模糊半径 <input type="range" id="ps-glass-radius" min="0" max="100" step="1"><output id="ps-glass-radius-out">14px</output></label>
-                <label>磨砂染色 <input type="range" id="ps-glass-tintop" min="0" max="100" step="1"><output id="ps-glass-tintop-out">35%</output></label>
-              </div>
-              <small>选择形状/文字/像素图层后点预设：只会模糊该图层<strong>下方</strong>的画面。导出 PSD 时会烘焙并提示限制。 点「转为普通样式」可还原为底图 + 矩形 + 剪贴高斯模糊副本。</small>
+              <small>点一下直接生成普通图层结构：当前形状/文字/像素层 + 上方剪贴的「高斯模糊副本」。不加染色、描边或投影；模糊画面是独立像素层，可单独移动、隐藏、删除或继续用滤镜调整。</small>
             </div>
             <details open><summary>对齐</summary>
               <div class="ps-align-quick" id="ps-prop-align" role="group" aria-label="对齐图层到画布或选区">

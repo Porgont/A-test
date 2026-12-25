@@ -368,6 +368,39 @@
     histChangedIds=new Set();changed("毛玻璃预设 · "+pr.label);
     toast("已套用「"+pr.label+"」：仅模糊形状下方内容，可继续调半径");
   }
+  // 高斯模糊快捷按钮：不启用实时背景模糊，直接生成 Photoshop 式普通图层结构（当前图层 + 上方剪贴的高斯模糊副本）
+  function applyGlassShortcut(l=activeLayer()){
+    if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return false}
+    if(l.fx?.backdropBlur?.on)return materializeGlassLayer(l);
+    if(l._glassBlurOf){toast("请选择底图形状图层，而不是它上方的高斯模糊副本");return false}
+    const idx=layers.indexOf(l);if(idx<0)return false;
+    commitTextEdit();commitTransform();
+    const radius=GLASS_PRESETS.blur?.radius||14;
+    const below=glassBelowSnapshot(idx);
+    const copy=makeCanvas(W,H),cc=copy.getContext("2d");
+    if(radius>0){
+      const pad=Math.max(2,Math.ceil(radius*2));
+      const ext=makeCanvas(W+pad*2,H+pad*2),ec=ext.getContext("2d");
+      drawPaddedImage(ec,below,W,H,pad);
+      drawBlurCanvas(cc,ext,-pad,-pad,radius);
+    }else cc.drawImage(below,0,0);
+    let nl=layers[idx+1];
+    if(nl&&nl.clipped&&nl._glassBlurOf===l.id){
+      nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
+      focusLayers([l]);histChangedIds=new Set([nl.id]);changed("更新高斯模糊副本");
+      toast("已更新剪贴的高斯模糊副本");return nl;
+    }
+    nl=createLayer("高斯模糊副本","transparent");
+    nl._glassBlurOf=l.id;
+    nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
+    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=l.opacity??100;
+    let pos=idx+1;
+    while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
+    layers.splice(pos,0,nl);
+    focusLayers([l]);histChangedIds=new Set([nl.id]);changed("高斯模糊 · 剪贴副本");
+    toast("已生成剪贴的高斯模糊副本（不加染色/描边/投影，可单独移动或继续调滤镜）");
+    return nl;
+  }
   function glassBelowSnapshot(idx){
     const c=makeCanvas(W,H),xc=c.getContext("2d");
     const hidden=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
@@ -398,7 +431,7 @@
       const pad=Math.max(2,Math.ceil(radius*2));
       const ext=makeCanvas(W+pad*2,H+pad*2),ec=ext.getContext("2d");
       drawPaddedImage(ec,below,W,H,pad);
-      cc.filter=`blur(${radius}px)`;cc.drawImage(ext,-pad,-pad);cc.filter="none";
+      drawBlurCanvas(cc,ext,-pad,-pad,radius);
     }else cc.drawImage(below,0,0);
     if((bb.tintOpacity??0)>0){
       cc.save();cc.globalAlpha=clamp((bb.tintOpacity??35)/100,0,1);
@@ -430,6 +463,49 @@
   }
   function makeCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
   function cloneCanvas(src){if(!src)return null;const c=makeCanvas(src.width,src.height);c.getContext("2d").drawImage(src,0,0);return c}
+  // iOS Safari 等环境不支持 CanvasRenderingContext2D.filter：做一次真实像素检测，避免只赋值属性被误判为可用。
+  let _canvasFilterSupport=null;
+  function supportsCanvasFilter(){
+    if(_canvasFilterSupport!==null)return _canvasFilterSupport;
+    try{
+      const s=makeCanvas(9,9),sc=s.getContext("2d",{willReadFrequently:true});
+      sc.fillStyle="#fff";sc.fillRect(4,4,1,1);
+      const d=makeCanvas(9,9),dc=d.getContext("2d",{willReadFrequently:true});
+      dc.filter="blur(2px)";dc.drawImage(s,0,0);
+      _canvasFilterSupport=dc.getImageData(0,0,9,9).data[(4*9+1)*4+3]>0;
+    }catch{_canvasFilterSupport=false}
+    return _canvasFilterSupport;
+  }
+  // Canvas filter 不可用时的近似高斯模糊：多级高质量降采样 + 一次放大，全程 drawImage（GPU 友好、内存低）。
+  function blurCanvasFallback(src,sigma){
+    if(!src)return src;
+    const sw=src.width,sh=src.height,s=Math.max(0,Number(sigma)||0);
+    if(s<=0.01||sw<2||sh<2)return cloneCanvas(src);
+    let cur=src,k=Math.max(1.25,s*1.45);
+    while(k>1.01){
+      const step=Math.min(k,2);
+      const dw=Math.max(1,Math.round(cur.width/step)),dh=Math.max(1,Math.round(cur.height/step));
+      if(dw===cur.width&&dh===cur.height)break;
+      const small=makeCanvas(dw,dh),sc=small.getContext("2d");
+      sc.imageSmoothingEnabled=true;sc.imageSmoothingQuality="high";
+      sc.drawImage(cur,0,0,cur.width,cur.height,0,0,dw,dh);
+      cur=small;k/=step;
+      if(cur.width<=2||cur.height<=2)break;
+    }
+    if(cur===src)return cloneCanvas(src);
+    const out=makeCanvas(sw,sh),oc=out.getContext("2d");
+    oc.imageSmoothingEnabled=true;oc.imageSmoothingQuality="high";
+    oc.drawImage(cur,0,0,cur.width,cur.height,0,0,sw,sh);
+    return out;
+  }
+  function drawBlurCanvas(ctx,src,dx,dy,sigma){
+    if(!src)return;
+    if(!(sigma>0)){ctx.drawImage(src,dx,dy);return}
+    if(supportsCanvasFilter()){
+      ctx.filter=`blur(${sigma}px)`;ctx.drawImage(src,dx,dy);ctx.filter="none";return;
+    }
+    ctx.drawImage(blurCanvasFallback(src,sigma),dx,dy);
+  }
   let smartSourceSeq=1;
   function matrixToArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f]}
   function matrixFromArray(a){return new DOMMatrix(Array.isArray(a)&&a.length===6?a:[1,0,0,1,0,0])}
@@ -1011,23 +1087,39 @@
     overlay.style.imageRendering=zoom>=1?"pixelated":"auto";
     if(viewCanvas)viewCanvas.style.imageRendering=zoom>=1?"pixelated":"auto";
   }
-  // 视口专用显示层：按真实屏幕像素（缩放 × devicePixelRatio）重采样，避免 CSS 直接拉伸低分辨率画布导致发虚。
-  // 缩小（<100%）使用高质量平滑下采样；放大（>=100%）关闭平滑，保持 PS 式清晰像素块。
+  // 视口显示层：只渲染当前可见的视口区域（画布分辨率固定为视口大小 × dpr），不再按整张文档 × zoom × dpr 建大画布。
+  // 既避免 iOS Safari 在高缩放（>=90%）时因单个 canvas 面积过大而卡顿/崩溃，也让平移/缩放只重采样可见区域。
   let viewPaintKey="";
   function paintView(force=false){
     if(!viewCtx||!viewCanvas)return;
-    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);viewPaintKey="";return}
+    if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);viewPaintKey="";viewCanvas.style.display="none";return}
+    viewCanvas.style.display="block";
+    const vr=canvasArea.getBoundingClientRect();
+    const vw=Math.max(1,vr.width),vh=Math.max(1,vr.height);
     const dpr=Math.min(2,window.devicePixelRatio||1);
-    const outW=Math.max(1,Math.round(W*zoom*dpr)),outH=Math.max(1,Math.round(H*zoom*dpr));
-    // 平移只改 stage 的 translate，不改变视口位图内容；复用缩放后的位图，避免每帧对整张大图重新采样
-    const key=W+"x"+H+"@"+zoom+"|"+dpr+"|"+outW+"x"+outH;
-    if(!force&&key===viewPaintKey&&viewCanvas.width===outW&&viewCanvas.height===outH)return;
+    let outW=Math.max(1,Math.round(vw*dpr)),outH=Math.max(1,Math.round(vh*dpr));
+    // 安全上限：任何设备下单视口位图不超过 4M 像素 / 4096px 边长（iOS canvas 面积与内存上限远低于桌面）
+    const maxPx=isCoarse()?4000000:6000000,maxDim=4096;
+    const cap=Math.min(1,maxDim/Math.max(outW,outH),Math.sqrt(maxPx/(outW*outH)));
+    if(cap<1){outW=Math.max(1,Math.floor(outW*cap));outH=Math.max(1,Math.floor(outH*cap))}
+    const px=Math.round(panX),py=Math.round(panY);
+    const key=W+"x"+H+"@"+zoom+"|"+vw.toFixed(1)+"x"+vh.toFixed(1)+"|"+outW+"x"+outH+"|"+px+","+py;
+    if(!force&&key===viewPaintKey)return;
+    // 画布自身覆盖整个视口，但通过反平移固定在视口坐标系中；只把文档中真正可见的那一块画到对应位置
+    viewCanvas.style.left=(-px)+"px";viewCanvas.style.top=(-py)+"px";
+    viewCanvas.style.width=vw+"px";viewCanvas.style.height=vh+"px";
     if(viewCanvas.width!==outW||viewCanvas.height!==outH){viewCanvas.width=outW;viewCanvas.height=outH}
     viewCtx.setTransform(1,0,0,1,0,0);
     viewCtx.clearRect(0,0,outW,outH);
-    if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
-    else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
-    viewCtx.drawImage(display,0,0,W,H,0,0,outW,outH);
+    const stageW=W*zoom,stageH=H*zoom;
+    const dx0=Math.max(0,px),dy0=Math.max(0,py),dx1=Math.min(vw,px+stageW),dy1=Math.min(vh,py+stageH);
+    if(dx1>dx0&&dy1>dy0){
+      if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
+      else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
+      const sx=(dx0-px)/zoom,sy=(dy0-py)/zoom,sw=(dx1-dx0)/zoom,sh=(dy1-dy0)/zoom;
+      const kx=outW/vw,ky=outH/vh;
+      viewCtx.drawImage(display,sx,sy,sw,sh,dx0*kx,dy0*ky,(dx1-dx0)*kx,(dy1-dy0)*ky);
+    }
     viewPaintKey=key;
   }
   function applyView(){
@@ -1276,7 +1368,7 @@
       const pad=Math.max(2,Math.ceil(radius*2));
       const ext=makeCanvas(W+pad*2,H+pad*2),ec=ext.getContext("2d");
       drawPaddedImage(ec,belowCanvas,W,H,pad);
-      oc.filter=`blur(${radius}px)`;oc.drawImage(ext,-pad,-pad);oc.filter="none";
+      drawBlurCanvas(oc,ext,-pad,-pad,radius);
     }else oc.drawImage(belowCanvas,0,0);
     // 只保留当前玻璃图层形状范围内（含蒙版）的模糊像素
     oc.globalCompositeOperation="destination-in";oc.drawImage(l.canvas,0,0);
@@ -1398,8 +1490,14 @@
     const out=mode!=="replace"&&previous?cloneCanvas(maskOf(previous)):makeCanvas(W,H),c=out.getContext("2d");
     if(mode==="subtract")c.globalCompositeOperation="destination-out";
     else if(mode==="intersect")c.globalCompositeOperation="destination-in";
-    if(toolOpts.feather)c.filter=`blur(${toolOpts.feather}px)`;
-    if(shape)c.drawImage(maskOf(shape),0,0);
+    if(shape){
+      if(toolOpts.feather>0&&!supportsCanvasFilter()){c.drawImage(blurCanvasFallback(maskOf(shape),toolOpts.feather),0,0)}
+      else{
+        if(toolOpts.feather)c.filter=`blur(${toolOpts.feather}px)`;
+        c.drawImage(maskOf(shape),0,0);
+        c.filter="none";
+      }
+    }
     if(previous?.mask)lastSelection=cloneCanvas(previous.mask);
     selection=maskSelection(out);
     if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
@@ -4866,7 +4964,7 @@
       else if(parent(l)?.folded)continue;
       const el=document.createElement("div");
       el.className="ps-layer-item"+(i===activeIdx?" is-active":"")+(l.visible?"":" is-hidden")+(l.isFolder?" is-folder":"")+(l.folderId?" in-folder":"");
-      el.dataset.id=l.id;el.dataset.idx=i;el.draggable=true;
+      el.dataset.id=l.id;el.dataset.idx=i;el.draggable=!matchMedia("(pointer:coarse)").matches;
 
       el.ondragstart=e=>{dragLayerIdx=i;dragDupAlt=!!e.altKey;dragFxLayer=null;try{e.dataTransfer.setData("text/plain",String(l.id));e.dataTransfer.effectAllowed="copyMove"}catch{}};
       el.ondragover=e=>{e.preventDefault();try{e.dataTransfer.dropEffect=(dragFxLayer||dragDupAlt||e.altKey)?"copy":"move"}catch{}el.classList.add("is-dragover")};
@@ -4991,8 +5089,32 @@
         el.append(fxTag);
       }
 
-      el.onclick=e=>selectRow(l,e.ctrlKey||e.metaKey||e.shiftKey);
+      el.onclick=e=>{
+        if(el._lpFired){el._lpFired=false;e.preventDefault();e.stopPropagation();return}
+        selectRow(l,e.ctrlKey||e.metaKey||e.shiftKey);
+      };
       el.oncontextmenu=e=>layerMenu(e,l);
+      // 触屏长按图层 = 右键菜单（拖动/滚动超过 8px 或按住按钮时取消）
+      let lpT=0,lp0=null,lpId=null,lpFired=false;
+      const clearLpT=()=>{
+        if(lpFired){lpFired=false;suppressMenuClickUntil=performance.now()+360}
+        clearTimeout(lpT);lpT=0;lp0=null;lpId=null;
+      };
+      el.addEventListener("pointerdown",e=>{
+        if(e.pointerType!=="touch"||e.button>0)return;
+        if(e.target.closest("button,input,select,textarea,.ps-layer-fx-tag"))return;
+        clearLpT();lpFired=false;lp0={x:e.clientX,y:e.clientY};lpId=e.pointerId;
+        lpT=setTimeout(()=>{
+          lpT=0;lp0=null;lpFired=true;el._lpFired=true;
+          suppressMenuClickUntil=performance.now()+420;
+          layerMenu({preventDefault(){},stopPropagation(){},clientX:e.clientX,clientY:e.clientY,target:el},l);
+          setTimeout(()=>{el._lpFired=false},380);
+        },500);
+      },{passive:true});
+      el.addEventListener("pointermove",e=>{if(e.pointerId===lpId&&lp0&&Math.hypot(e.clientX-lp0.x,e.clientY-lp0.y)>8)clearLpT()},{passive:true});
+      el.addEventListener("pointerup",clearLpT,{passive:true});
+      el.addEventListener("pointercancel",clearLpT,{passive:true});
+      el.addEventListener("pointerleave",e=>{if(e.pointerId===lpId)clearLpT()},{passive:true});
       el.ondblclick=e=>{
         if(e.target.closest("b"))return rename(l);
         if(e.target.closest("button,.mask-thumb"))return;
@@ -5294,11 +5416,20 @@
     const x1=clamp(Math.ceil(cx+r),1,W),y1=clamp(Math.ceil(cy+r),1,H);
     const bw=x1-x0,bh=y1-y0;if(bw<2||bh<2)return;
     if(toolOpts.mosaicMode==="blur"){
+      const sig=Math.max(2,toolOpts.mosaicStrength/2);
       withSelection(ctx,c=>{
         c.save();c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.clip();
-        c.filter=`blur(${Math.max(2,toolOpts.mosaicStrength/2)}px)`;
-        c.drawImage(activeLayer().canvas,0,0);
-        c.filter="none";c.restore();
+        if(supportsCanvasFilter()){
+          c.filter=`blur(${sig}px)`;
+          c.drawImage(activeLayer().canvas,0,0);
+          c.filter="none";
+        }else{
+          const padR=Math.ceil(sig*3),bx=Math.max(0,x0-padR),by=Math.max(0,y0-padR),bx1=Math.min(W,x1+padR),by1=Math.min(H,y1+padR);
+          const crop=makeCanvas(Math.max(1,bx1-bx),Math.max(1,by1-by));
+          crop.getContext("2d").drawImage(activeLayer().canvas,bx,by,crop.width,crop.height,0,0,crop.width,crop.height);
+          c.drawImage(blurCanvasFallback(crop,sig),bx,by);
+        }
+        c.restore();
       });
     }else{
       const blk=Math.max(4,toolOpts.mosaicStrength);
@@ -5471,7 +5602,10 @@
     if(!selMaskState)return;
     const {orig,params}=selMaskState,rf=Math.max(0,Math.round(params.feather));
     const out=makeCanvas(W,H),oc=out.getContext("2d");
-    if(rf>0){oc.filter=`blur(${rf}px)`;oc.drawImage(orig,0,0);oc.filter="none"}else oc.drawImage(orig,0,0);
+    if(rf>0){
+      if(supportsCanvasFilter()){oc.filter=`blur(${rf}px)`;oc.drawImage(orig,0,0);oc.filter="none"}
+      else oc.drawImage(blurCanvasFallback(orig,rf),0,0);
+    }else oc.drawImage(orig,0,0);
     const id=oc.getImageData(0,0,W,H),dd=id.data,shift=params.shift*2.55,k=1+(params.contrast>0?params.contrast/100*1.6:params.contrast/100*0.7);
     for(let i=0;i<dd.length;i+=4){
       let a=dd[i+3]/255;
@@ -5636,7 +5770,7 @@
     const ext=makeCanvas(w+pad*2,h+pad*2),ec=ext.getContext("2d",{willReadFrequently:true});
     drawPaddedImage(ec,c,w,h,pad);
     const out=makeCanvas(w,h),oc=out.getContext("2d",{willReadFrequently:true});
-    oc.filter=`blur(${Math.max(0.01,sigma)}px)`;oc.drawImage(ext,-pad,-pad);oc.filter="none";
+    drawBlurCanvas(oc,ext,-pad,-pad,Math.max(0.01,sigma));
     return oc.getImageData(0,0,w,h).data;
   }
   // 把边缘像素向外拉伸补齐，避免气泡/模糊采样到透明区域出现黑边；只需 1 次整图 + 8 条薄边，性能比 3x3 整图复制好很多
@@ -7510,8 +7644,18 @@
   }
   canvasArea.addEventListener("pointerleave",()=>{brushCursor.style.display="none"});
 
-  let longPressTimer=0,longPressOrigin=null;
+  let longPressTimer=0,longPressOrigin=null,suppressMenuClickUntil=0,longPressConsumed=false;
   function cancelLongPress(){clearTimeout(longPressTimer);longPressTimer=0;longPressOrigin=null}
+  // 长按菜单弹出后，手指抬起会产生一次合成 click，可能误点到刚好位于手指下方的菜单项，统一拦截一次
+  document.addEventListener("click",e=>{
+    if(performance.now()<suppressMenuClickUntil){suppressMenuClickUntil=0;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+  },true);
+  const LONGPRESS_BLOCK_TOOLS=new Set(["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer","fill","wand","gradient","shape","text","pen","crop","patch"]);
+  function openCanvasContextMenu(x,y){
+    if(!docs.length)return;
+    if(xform){openTransformMenu(x,y);return}
+    if(selection?.mask){openSelectionMenu(x,y);return}
+  }
   function isPointInSelection(pt){
     if(!selection?.mask)return false;
     const ix=Math.floor(pt.x),iy=Math.floor(pt.y);
@@ -7527,12 +7671,9 @@
 
   canvasArea.addEventListener("contextmenu",e=>{
     if(!docs.length)return;
-    if(e.target.closest(".ps-text-editor,.ps-sel-float,.ps-empty-home"))return;
+    if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     e.preventDefault();
-    if(xform){openTransformMenu(e.clientX,e.clientY);return}
-    if(selection?.mask){
-      openSelectionMenu(e.clientX,e.clientY);
-    }
+    openCanvasContextMenu(e.clientX,e.clientY);
   });
 
   canvasArea.addEventListener("pointerdown",e=>{
@@ -7563,12 +7704,22 @@
     const pt=pt0;
     updateHud(pt.x,pt.y);
 
-    // 触屏：在已有选区内长按弹出选区菜单（拖动超过 8px 自动取消）
-    if(e.pointerType==="touch"&&selection?.mask&&isPointInSelection(pt)){
-      longPressOrigin={x:e.clientX,y:e.clientY};
+    // 触屏长按 = 右键：静止 520ms 触发（拖动超过 8px 自动取消）；绘图类工具不触发，避免和落笔按住冲突
+    if(e.pointerType==="touch"&&(xform||(selection?.mask&&!LONGPRESS_BLOCK_TOOLS.has(tool)))){
+      cancelLongPress();longPressConsumed=false;
+      const org={x:e.clientX,y:e.clientY};
+      longPressOrigin=org;
       longPressTimer=setTimeout(()=>{
-        longPressTimer=0;action=null;dragPreview=null;
-        openSelectionMenu(e.clientX,e.clientY);
+        longPressTimer=0;longPressOrigin=null;longPressConsumed=true;
+        if(selection?.mask&&!xform){
+          if(action?.type==="move-sel-pixels"){cancelFloatDrag();action=null}
+          else if(action&&(action.type==="select"||action.type==="lasso")){
+            if(action.previous!==undefined)selection=action.previous;
+            action=null;dragPreview=null;smartLines=[];drawOverlay();updateSelFloat();
+          }else{action=null;dragPreview=null;smartLines=[];drawOverlay()}
+        }else{action=null;dragPreview=null;smartLines=[];drawOverlay()}
+        suppressMenuClickUntil=performance.now()+420;
+        openCanvasContextMenu(org.x,org.y);
       },520);
     }
 
@@ -8346,6 +8497,7 @@
 
   function finishPointer(e){
     cancelLongPress();
+    if(longPressConsumed){longPressConsumed=false;suppressMenuClickUntil=performance.now()+360}
     pointers.delete(e.pointerId);
     if(pointers.size<2)pinchState=null;
     if(!action)return;
@@ -8549,7 +8701,8 @@
     const r=clamp(Number(val)||0,0,100);
     if(r<=0)return;
     const out=makeCanvas(W,H),c=out.getContext("2d");
-    c.filter=`blur(${r}px)`;c.drawImage(maskOf(selection),0,0);
+    if(supportsCanvasFilter()){c.filter=`blur(${r}px)`;c.drawImage(maskOf(selection),0,0);c.filter="none"}
+    else c.drawImage(blurCanvasFallback(maskOf(selection),r),0,0);
     selection=maskSelection(out);
     if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
     drawOverlay();updateSelFloat();pushHistory("羽化选区");toast(`已羽化 ${r} px`);
@@ -8816,8 +8969,14 @@
     l.ctx.clearRect(0,0,W,H);l.ctx.drawImage(adjBackup,0,0);
     withSelection(l.ctx,c=>{
       c.clearRect(0,0,W,H);
-      c.filter=`brightness(${bri}%) contrast(${con}%) saturate(${sat}%) hue-rotate(${hue}deg) blur(${blur}px)`;
-      c.drawImage(adjBackup,0,0);c.filter="none";
+      if(supportsCanvasFilter()){
+        c.filter=`brightness(${bri}%) contrast(${con}%) saturate(${sat}%) hue-rotate(${hue}deg) blur(${blur}px)`;
+        c.drawImage(adjBackup,0,0);c.filter="none";
+      }else{
+        // 不支持 canvas filter 的环境：至少保证模糊滑杆生效，避免出现「怎么拖都没反应」
+        if(blur>0)c.drawImage(blurCanvasFallback(adjBackup,blur),0,0);
+        else c.drawImage(adjBackup,0,0);
+      }
       if(temp!==0){
         c.globalCompositeOperation="source-atop";
         c.fillStyle=temp>0?`rgba(255,150,40,${temp/220})`:`rgba(40,140,255,${-temp/220})`;
@@ -11287,42 +11446,29 @@
     }
     const glassBox=$("ps-glass-box");
     if(glassBox){
-      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked;
+      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked&&!l._glassBlurOf;
       glassBox.hidden=!canGlass;
       if(canGlass){
-        const bb=l.fx?.backdropBlur;const on=!!bb?.on;
-        $("ps-glass-opts").hidden=!on;
-        const bakeBtn=$("ps-glass-bake");if(bakeBtn)bakeBtn.hidden=!on;
-        for(const btn of $("ps-glass-presets").querySelectorAll("[data-glass]")){
-          if(btn.dataset.glass==="off"){btn.classList.remove("is-on");continue}
-          const pr=GLASS_PRESETS[btn.dataset.glass];
-          btn.classList.toggle("is-on",on&&Math.abs((bb.radius||0)-(pr?.radius||0))<0.6&&Math.round((bb.tintOpacity??0))===pr.tintOpacity);
-        }
-        if(on){
-          const rr=$("ps-glass-radius"),tt=$("ps-glass-tintop");
-          if(rr&&document.activeElement!==rr){rr.value=Math.round(bb.radius||0);$("ps-glass-radius-out").textContent=Math.round(bb.radius||0)+"px"}
-          if(tt&&document.activeElement!==tt){tt.value=Math.round(bb.tintOpacity||0);$("ps-glass-tintop-out").textContent=Math.round(bb.tintOpacity||0)+"%"}
+        const on=!!l.fx?.backdropBlur?.on;
+        const btn=$("ps-glass-blur-btn");
+        if(btn){
+          btn.classList.toggle("is-on",on);
+          btn.title=on
+            ?"当前图层还是旧版实时背景模糊：点击转为普通剪贴模糊层（沿用当前半径）"
+            :"在当前图层上方生成剪贴的高斯模糊副本：只模糊该图层下方画面，不添加染色、描边或投影";
         }
       }
     }
     for(const b of $("ps-prop-align")?.querySelectorAll("button")||[])b.disabled=!l||l.isFolder;
     for(const b of $("ps-prop-quick")?.querySelectorAll("button")||[])b.disabled=!l;
     if(!inspectorBound){
-      $("ps-glass-bake")?.addEventListener("click",()=>materializeGlassLayer(activeLayer()));
       $("ps-glass-presets")?.addEventListener("click",e=>{
-        const btn=e.target.closest("[data-glass]");if(!btn)return;
-        const l=activeLayer(),key=btn.dataset.glass;
-        if(key!=="off"&&l&&!l.isFolder&&!l.adjustment&&!l.fx?.backdropBlur?.on&&!glassHintOff()){showGlassHint(()=>applyGlassPreset(activeLayer(),key));return}
-        applyGlassPreset(l,key);
+        if(!e.target.closest("#ps-glass-blur-btn"))return;
+        const l=activeLayer();
+        if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return}
+        if(l.fx?.backdropBlur?.on)materializeGlassLayer(l);
+        else applyGlassShortcut(l);
       });
-      const glassLive=(id,outId,key,unit,label)=>{
-        const el=$(id);if(!el)return;
-        const upd=()=>{const l2=activeLayer();const bb=l2?.fx?.backdropBlur;if(!bb?.on)return;bb[key]=Number(el.value);$(outId).textContent=Math.round(Number(el.value))+unit;render()};
-        el.addEventListener("input",upd);
-        el.addEventListener("change",()=>{upd();changed(label)});
-      };
-      glassLive("ps-glass-radius","ps-glass-radius-out","radius","px","调整背景模糊半径");
-      glassLive("ps-glass-tintop","ps-glass-tintop-out","tintOpacity","%","调整磨砂染色强度");
       inspectorBound=true;
       boxEl?.addEventListener("change",e=>{
         const inp=e.target.closest("input[data-lframe]");if(!inp)return;

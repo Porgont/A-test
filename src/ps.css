@@ -291,10 +291,10 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   background-size:16px 16px;
 }
 :root[data-ps-theme=light] .ps-checker{box-shadow:0 0 0 1px rgba(20,30,50,.14),0 14px 36px rgba(20,30,55,.28)}
-.ps-checker canvas{display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:fill!important;image-rendering:auto}
-#ps-display{position:absolute;inset:0;opacity:0;pointer-events:none}
-#ps-view{position:relative;z-index:1;display:block}
-#ps-overlay{position:absolute;inset:0;pointer-events:none;z-index:2}
+.ps-checker canvas{display:block;max-width:none!important;max-height:none!important;object-fit:fill!important;image-rendering:auto}
+#ps-display{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+#ps-view{position:absolute;left:0;top:0;z-index:1;display:block;pointer-events:none}
+#ps-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .ps-crop-screen{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none!important;object-fit:fill!important;pointer-events:none;z-index:6;display:none}
 .ps-canvas-area.is-cropping .ps-crop-screen{display:block}
 :is(.ps-app,.ps-modal) input[type=number]:enabled:not([readonly]){cursor:ew-resize;touch-action:pan-y}
@@ -1085,6 +1085,7 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   html:has(body > .ps-page){height:100%;overflow:hidden}
   body:has(> .ps-page){position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
   .ps-page{position:fixed;left:0;right:0;top:var(--ps-vv-top,0px)!important;bottom:auto!important;width:100%;height:var(--ps-vv-height,100dvh)!important;max-height:var(--ps-vv-height,100dvh)!important;touch-action:manipulation}
+  .ps-canvas-area,.ps-layer-list,.ps-tools,.ps-menubar{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .ps-page main.utility{flex:1;min-height:0;height:100%}
   .ps-app{height:100%!important;max-height:100%!important;min-height:0!important;touch-action:manipulation}
   .ps-side .ps-side-tabs{display:none!important}
@@ -1114,34 +1115,51 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-menubar .ps-bar-right{order:2;margin-left:auto;padding-left:2px;gap:2px;flex:none}
   .ps-menubar .ps-bar-right .ps-ico-btn{width:26px;height:26px}
   .ps-menubar #ps-export-btn{height:26px;padding:0 7px;gap:3px;font-size:11px}
-  .ps-opts{display:flex;flex-wrap:wrap;align-items:center;min-height:32px;height:auto;max-height:68px;padding:2px 6px;gap:2px 8px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+  .ps-opts{display:flex;flex-wrap:nowrap;align-items:center;min-height:32px;height:32px;max-height:32px;padding:2px 6px;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
   .ps-opts::-webkit-scrollbar{display:none}
+  .ps-opts>*{flex:0 0 auto}
   .ps-opts .ps-opt{height:24px;gap:3px;font-size:11px}
   .ps-opts button,.ps-opts select,.ps-opts input[type=number]{height:24px;font-size:11px;padding:0 5px}
   .ps-opts .ps-swatches{height:24px}
   .ps-opts .ps-sep{display:none}
   .ps-body{flex-direction:column;position:relative;overflow:hidden;min-height:0}
-  .ps-viewport{order:1;flex:1;width:auto;min-width:0;min-height:0;margin-left:44px}
-  .ps-doc-tabs{height:26px;min-height:26px}
-  .ps-statusbar{height:24px;min-height:24px;font-size:10.5px}
+  .ps-viewport{order:1;flex:1;width:auto;min-width:0;min-height:0;margin-left:112px}
+  .ps-doc-tabs{height:24px;min-height:24px}
+  .ps-statusbar{height:22px;min-height:22px;font-size:10.5px}
   .ps-tools{
-    position:absolute;left:0;top:0;bottom:34px;z-index:22;width:44px;height:auto;flex-direction:column;flex-wrap:nowrap;
+    position:absolute;left:0;top:0;bottom:34px;z-index:22;width:112px;height:auto;flex-direction:row;flex-wrap:wrap;
+    display:grid;grid-template-columns:repeat(3,34px);grid-auto-rows:34px;justify-content:center;align-content:start;
     overflow-y:auto;overflow-x:hidden;border-right:1px solid var(--ps-border);border-top:0;padding:4px 2px;gap:2px;background:var(--ps-panel);
   }
+  .ps-tools .ps-tool-sep{display:none}
+  .ps-app .ps-tools>.ps-tool,.ps-app.is-tools-expanded .ps-tools>.ps-tool{width:34px!important;height:34px!important;padding:0!important;display:grid!important;place-items:center}
+  .ps-app .ps-tools>.ps-tool .ps-tool-name,.ps-app.is-tools-expanded .ps-tools>.ps-tool .ps-tool-name{display:none!important}
+  .ps-tools>.ps-tool{width:34px;height:34px;padding:0}
+  .ps-tools>.ps-swatches{width:34px!important;height:34px!important;margin:0!important;padding:0!important;display:block!important}
+  .ps-tools>.ps-swatches .ps-swatch{width:19px;height:19px;border-width:1.5px}
+  .ps-tools>.ps-swatches .ps-swatch.fg{left:0;top:1px}
+  .ps-tools>.ps-swatches .ps-swatch.bg{right:0;bottom:0}
+  .ps-tools>.ps-swatches .ps-swap-colors{right:0;top:-2px;width:13px;height:13px;font-size:9px}
   .ps-tool{width:38px;height:34px;flex:none}
   .ps-mobile-nav{order:3;height:34px;padding:2px max(6px,env(safe-area-inset-right,0px)) max(2px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));gap:2px;flex:none}
   .ps-mobile-nav button{height:28px;font-size:11px;padding:0 2px}
   .ps-side{
     left:auto;right:0;top:0;bottom:34px;width:min(320px,38vw);height:auto;max-height:none;z-index:27;
-    border-left:1px solid var(--ps-border);border-top:0;border-radius:12px 0 0 12px;
+    border-left:1px solid var(--ps-border);border-top:0;border-radius:12px 0 0 12px;overflow:hidden!important;
     box-shadow:-12px 0 36px rgba(0,0,0,.5);transform:translateX(105%);padding-top:4px;
   }
   .ps-side.is-open{transform:translateX(0)}
   .ps-side .ps-side-tabs{display:none!important}
-  .ps-side #ps-palette{display:block!important;flex:none;max-height:66%;overflow-y:auto;scrollbar-width:thin}
+  .ps-side .ps-panel-block.is-collapsed{display:none!important}
+  .ps-side #ps-palette{display:flex!important;flex:0 1 auto;max-height:46%;overflow-y:auto;scrollbar-width:thin}
+  .ps-side #ps-palette.is-collapsed{display:none!important}
+  .ps-side #ps-block-inspector{flex:1 1 auto;min-height:0!important}
+  .ps-side #ps-block-layers{flex:1 1 0!important;min-height:0!important;height:auto!important}
+  .ps-side #ps-pane-layers{flex:1;min-height:0;overflow:hidden;padding:4px 6px}
+  .ps-side .ps-layer-list{min-height:0;overflow-y:auto}
   .ps-side #ps-palette .ps-dock-head{min-height:26px;padding:2px 4px;gap:1px;flex-wrap:nowrap}
   .ps-side #ps-palette .ps-dock-head button{height:22px!important;padding:0 5px!important;font-size:10.5px!important;min-width:0!important;white-space:nowrap}
-  .ps-side #ps-palette-body{overflow:visible;max-height:none}
+  .ps-side #ps-palette-body{overflow:auto;max-height:none;min-height:0}
   #ps-color-picker{grid-template-columns:24px 1fr 12px;grid-template-rows:clamp(50px,17vh,84px) 22px;gap:5px;padding:5px 6px}
   .ps-color-values{gap:4px}
   #ps-pick-hex{font-size:11px!important;height:22px!important}
@@ -1167,13 +1185,14 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
   .ps-menubar .ps-quick button{width:24px;height:24px}
   .ps-menubar .ps-bar-right .ps-ico-btn{width:24px;height:24px}
   .ps-menubar #ps-export-btn{height:24px;padding:0 6px;font-size:10.5px}
-  .ps-opts{min-height:28px;max-height:56px;padding:1px 4px;gap:1px 6px}
+  .ps-opts{min-height:28px;height:28px;max-height:28px;padding:1px 4px;gap:6px}
   .ps-opts .ps-opt{height:22px;font-size:10.5px}
   .ps-opts button,.ps-opts select,.ps-opts input[type=number]{height:22px;font-size:10.5px;padding:0 4px}
   .ps-opts .ps-swatches{height:22px}
-  .ps-tools{width:38px;bottom:30px;padding:2px 1px;gap:1px}
-  .ps-tool{width:34px;height:30px}
-  .ps-viewport{margin-left:38px}
+  .ps-tools{width:106px;bottom:30px;padding:2px 1px;gap:1px;grid-template-columns:repeat(3,32px);grid-auto-rows:32px}
+  .ps-tools>.ps-tool{width:32px!important;height:32px!important}
+  .ps-tools>.ps-swatches{width:32px!important;height:32px!important}
+  .ps-viewport{margin-left:106px}
   .ps-doc-tabs{height:24px;min-height:24px}
   .ps-statusbar{height:22px;min-height:22px;font-size:10px}
   .ps-mobile-nav{height:30px;padding:1px max(4px,env(safe-area-inset-right,0px)) max(1px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
@@ -1455,6 +1474,8 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-sf-row button:hover{color:#fff}
 .ps-glass-box{padding:8px 0 6px;border-top:1px dashed var(--line,#3a4050)}
 .ps-glass-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
+.ps-glass-presets.is-single{grid-template-columns:1fr}
+.ps-glass-presets.is-single button{padding:7px 6px;font-size:12px;font-weight:600;background:rgba(75,141,248,.14);border-color:rgba(75,141,248,.45)}
 .ps-glass-presets button{border:1px solid var(--line,#3a4050);background:rgba(125,150,200,.08);color:inherit;border-radius:5px;padding:5px 3px;font-size:11px;cursor:pointer;white-space:nowrap}
 .ps-glass-presets button:hover{border-color:rgba(75,141,248,.55)}
 .ps-glass-presets button.is-on{background:rgba(75,141,248,.22);border-color:#4b8df8;color:#fff}

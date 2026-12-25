@@ -1,5 +1,25 @@
 [
   {
+    "version": "4.6.5",
+    "date": "2026-12-25",
+    "title": "V4.6.5：iOS 体验修复与高斯模糊快捷按钮",
+    "notes": [
+      "修复 iOS 高倍缩放卡顿与崩溃、电脑端放大后画布变白：画布渲染改为只绘制当前视口可见区域，不再按整张放大图创建超大画布，90% 以上缩放更流畅，98% 也不会崩溃。",
+      "iOS 上新增高斯模糊降级方案：系统不支持 Canvas 滤镜时自动用高质量降采样近似高斯模糊，修复手机上添加高斯模糊没有效果的问题；其他模糊（动感、径向等）保持原有效果。",
+      "移动端长按改为右键菜单，并与拖动区分：在选区或变换框上长按约 0.5 秒弹出右键菜单，拖动超过 8 像素不会触发；图层行长按同样打开图层菜单，松手后不会误点菜单项。",
+      "优化手机横屏布局：选项栏改为可横向滚动的单行，工具栏改为 3 列紧凑网格，修复属性面板折叠后仍占高度导致图层列表被挤出屏幕的问题。",
+      "毛玻璃预设简化为一个「高斯模糊」快捷按钮：点击后不再启用实时背景模糊，而是直接生成 Photoshop 式普通图层（当前形状/文字/像素层 + 上方剪贴的「高斯模糊副本」），不加染色、描边或投影。这个按钮等价于原来的「仅模糊 + 转为普通样式」一步完成，生成的模糊副本是独立像素层，可单独移动、隐藏、删除或继续调滤镜；旧文件中已有的实时背景模糊图层仍可点击该按钮原地转换。"
+    ],
+    "en": [
+      "V4.6.5: iOS Fixes and a One-Click Gaussian Blur Shortcut",
+      "Fixed stutter and crashes at high zoom on iOS and the white canvas when zoomed in on desktop: canvas rendering now paints only the currently visible viewport instead of allocating a huge canvas for the full zoomed image, so zoom above 90% stays smooth and 98% no longer crashes.",
+      "Added a Gaussian blur fallback on iOS: when Canvas filters are unavailable, a high-quality downsampling approximation is used, fixing Gaussian blur having no effect on phones; other blur types (motion, radial, etc.) keep their existing behavior.",
+      "Touch long-press now opens the right-click menu and is distinguished from dragging: holding ~0.5s on a selection or transform box opens the context menu, while moving more than 8px cancels it; long-pressing a layer row opens the layer menu, and releasing no longer accidentally activates a menu item.",
+      "Improved phone landscape layout: the options bar is a single horizontally scrollable row, the toolbar is a compact 3-column grid, and the collapsed Properties panel no longer reserves height that pushed the layer list off screen.",
+      "Simplified the glass presets into a single Gaussian Blur shortcut button: clicking it no longer turns on live backdrop blur but directly creates a Photoshop-style normal layer structure (current shape/text/pixel layer + a clipped Gaussian blur copy above it) with no tint, stroke or drop shadow. It is equivalent to the old Blur only + Convert to normal layers in one step; the blurred copy is an ordinary pixel layer you can move, hide, delete or refine with filters, and legacy live backdrop-blur layers can still be converted in place with the same button."
+    ]
+  },
+  {
     "version": "4.6.4",
     "date": "2026-12-25",
     "title": "V4.6.4：大图交互性能优化",
