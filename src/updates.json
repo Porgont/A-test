@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.6.6",
+    "date": "2026-12-25",
+    "title": "V4.6.6：打开文件默认缩放统一为 31%",
+    "notes": [
+      "调整打开文件后的默认缩放：打开图片、PSD 或工程文件时统一以 31% 显示并居中画布，不再自动放大铺满窗口，避免大图打开后显得过大。",
+      "「适合屏幕 / 按屏幕大小缩放」、Ctrl+0、双击抓手以及缩放工具仍可随时按窗口大小重新适配；新建文档和复制文档保持原有的自动适配行为。"
+    ],
+    "en": [
+      "V4.6.6: Default Zoom Set to 31% When Opening Files",
+      "Adjusted the initial zoom after opening files: images, PSDs and project files now open at 31% with the canvas centered instead of auto-fitting and filling the window, so large images no longer feel oversized on open.",
+      "Fit to Screen, Ctrl+0, double-clicking the Hand tool and the Zoom tool still re-fit the view to the window at any time; new documents and duplicated documents keep their previous auto-fit behavior."
+    ]
+  },
+  {
     "version": "4.6.5",
     "date": "2026-12-25",
     "title": "V4.6.5：iOS 体验修复与高斯模糊快捷按钮",

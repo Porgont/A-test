@@ -726,7 +726,15 @@
     cropRect=null;cropAngle=0;polygon=null;display.style.transform="";adjBackup=null;resetAdjSliders();
     syncCanvasSize();applyView();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateSelFloat();renderDocTabs();
   }
-  function openNewDocTab({name,w,h,bg,bgColor:bgC,initLayers}){
+  const OPEN_FILE_ZOOM=0.31;
+  function applyOpenZoom(){
+    const vr=canvasArea.getBoundingClientRect();
+    zoom=OPEN_FILE_ZOOM;
+    panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;
+    viewManual=false;
+    applyView();
+  }
+  function openNewDocTab({name,w,h,bg,bgColor:bgC,initLayers,useOpenZoom}){
     if(activeDocId){commitTransform();commitTextEdit();snapshotCurrentDoc()}
     const id=docSeq++;
     W=w;H=h;docName=name||("未命名-"+id+".png");dirty=false;
@@ -737,7 +745,7 @@
     const doc={id,W,H,docName,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,paths:[]};
     docs.push(doc);activeDocId=id;
     syncEmptyState();
-    syncCanvasSize();fitView();render();renderLayerList();syncFXQuickPane();pushHistory("新建文档");dirty=false;
+    syncCanvasSize();if(useOpenZoom)applyOpenZoom();else fitView();render();renderLayerList();syncFXQuickPane();pushHistory("新建文档");dirty=false;
     snapshotCurrentDoc();renderDocTabs();
     return doc;
   }
@@ -9206,7 +9214,7 @@
           }
           ls[idx]=l;
         }
-        const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls});
+        const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true});
         // PSD 默认选中最顶层图层（与 Photoshop 一致）
         const topIdx=ls.map((l,i)=>({l,i})).filter(x=>!x.l.isFolder).at(-1)?.i??-1;
         if(doc){doc.activeIdx=topIdx;activeIdx=topIdx;multi.clear()}
@@ -9235,7 +9243,7 @@
         const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
         if(isJpeg){l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh}}
         recordRecentFile(file.name||"图片.png");
-        openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l]});
+        openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l],useOpenZoom:true});
         setTool("move");
       }else{
         const l=createLayer(nm,"transparent");
@@ -9292,7 +9300,7 @@
       l.mask=mask;l.maskCtx=mask?.getContext("2d");loadedLayers.push(l);
     }
     recordRecentFile(fileName);
-    openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers});
+    openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,useOpenZoom:true});
     const loadedSet=new Set(allFonts().map(f=>f.family));
     const missing=[...new Set(layers.flatMap(l=>l.textData?.fontDeps||[]).filter(f=>f&&!loadedSet.has(f)))];
     setTool("move");
