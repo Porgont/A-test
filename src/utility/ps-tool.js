@@ -14,6 +14,7 @@
   const sideEl=$("ps-side"),zoomRead=$("ps-zoom-read"),brushCursor=$("ps-brush-cursor");
   const blendSel=$("ps-blend-mode"),layerOpRange=$("ps-layer-opacity"),layerOpVal=$("ps-layer-opacity-val");
   const docNameEl=$("ps-doc-name"),docMetaEl=$("ps-doc-meta"),histListEl=$("ps-hist-list");
+  let textMorePop=null,textMoreKind="",textMoreAnchor=null;
 
   /* ---------- 界面主题：默认专业深色工作区，可切换浅色，记忆到 localStorage ---------- */
   const PS_THEME_KEY="conium.ps.theme.v1";
@@ -3550,7 +3551,7 @@
         markRecentFont(family);renderToolOpts();
       }
       if($("ps-tf-font"))$("ps-tf-font").textContent=family;
-      const topBtn=$("ps-font-pick-btn");if(topBtn)topBtn.textContent=family;
+      const topLbl=$("ps-font-pick-label");if(topLbl)topLbl.textContent=family;
     };
     if(!def){applyNow();return Promise.resolve(true)}
     const weight=normalizeTextWeight(family,toolOpts.textWeight);
@@ -3653,7 +3654,7 @@
     fontSearchEl.onkeydown=e=>{
       const list=filteredFonts();
       const previewable=f=>!!f&&!f.downloadOnly&&!(f.builtin&&!builtinFontLoadedKeys.has(builtinFontKey(f.family,normalizeTextWeight(f.family,toolOpts.textWeight))));
-      if(e.key==="Escape"){e.preventDefault();closeFontPicker(true);return}
+      if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeFontPicker(true);return}
       if(e.key==="ArrowDown"||e.key==="ArrowUp"){
         e.preventDefault();
         fontHiIdx=e.key==="ArrowDown"?(fontHiIdx+1)%Math.max(1,list.length):(fontHiIdx-1+list.length)%Math.max(1,list.length);
@@ -4205,7 +4206,7 @@
     if(st.underline!==MIXED)toolOpts.textUnderline=st.underline;
     if(st.strike!==MIXED)toolOpts.textStrike=st.strike;
     if(st.tracking!==MIXED)toolOpts.textTracking=st.tracking;
-    const fb=$("ps-font-pick-btn");if(fb)fb.textContent=st.font===MIXED?"混合字体":st.font;
+    const fbl=$("ps-font-pick-label");if(fbl)fbl.textContent=st.font===MIXED?"混合字体":st.font;
     setVal('[data-opt="textSize"]',st.size,st.size===MIXED);
     setVal('[data-opt="textTracking"]',st.tracking,st.tracking===MIXED);
     setVal('[data-opt="textLeading"]',toolOpts.textLeading,false);
@@ -4302,7 +4303,9 @@
     const pr=TEXT_STYLE_PRESETS[key];if(!pr)return;
     toolOpts.textSize=pr.size;toolOpts.textWeight=normalizeTextWeight(toolOpts.textFont,pr.weight);toolOpts.textColor=pr.color;toolOpts.textTracking=pr.tracking;toolOpts.textLeading=pr.leading;
     if(textEdit){
-      textEdit.td.size=pr.size;textEdit.td.weight=normalizeTextWeight(textEdit.td.font,pr.weight);textEdit.td.color=pr.color;textEdit.td.tracking=pr.tracking;textEdit.td.leading=pr.leading;
+      const td=textEdit.td;
+      td.size=pr.size;td.weight=normalizeTextWeight(td.font,pr.weight);td.color=pr.color;td.tracking=pr.tracking;td.leading=pr.leading;
+      if(Array.isArray(td.runs))for(const r of td.runs){if(!r)continue;r.size=pr.size;r.weight=normalizeTextWeight(r.font||td.font,pr.weight);r.color=pr.color;r.tracking=pr.tracking}
       if(pr.fx)applyTextLayerFX(textEdit.layer,pr.fx);
       syncTextEditLive();syncTextToolbars();toast("已套用文字样式「"+pr.label+"」");return;
     }
@@ -4315,6 +4318,107 @@
     drawTextToLayer(l,td);changed("套用文字样式 · "+pr.label);syncInspectorProps();
     toast("已套用文字样式「"+pr.label+"」");
   }
+  function closeTextMorePop(){
+    if(textMorePop){textMorePop.remove();textMorePop=null}
+    textMoreKind="";textMoreAnchor=null;
+  }
+  function openTextMorePop(kind,anchor){
+    if(textMorePop&&textMoreKind===kind){closeTextMorePop();return}
+    closeTextMorePop();
+    const pop=document.createElement("div");
+    pop.className="ps-text-pop";
+    pop.setAttribute("role","dialog");
+    if(kind==="style"){
+      pop.innerHTML=`<div class="ps-tp-title">文字样式</div><div class="ps-tp-hint">点击预设应用到当前文字（文字层已选或正在编辑时）</div><div class="ps-tp-presets">${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<button type="button" data-tp-preset="${id}"><span class="ps-tp-swatch" style="color:${p.color};font-size:${Math.min(26,Math.max(15,p.size*0.34))}px;font-weight:${p.weight}">Aa</span><span class="ps-tp-meta"><b>${p.label}</b><small>${p.size} 点 · 字距 ${p.tracking} · 行距 ${p.leading}%${p.fx?" · 含图层样式":""}</small></span></button>`).join("")}</div>`;
+    }else if(kind==="warp"){
+      const w=toolOpts.textWarp||"none";
+      pop.innerHTML=`<div class="ps-tp-title">创建文字变形</div>
+        <label class="ps-tp-row"><span>样式</span><select id="ps-tp-warp"><option value="none"${w==="none"?" selected":""}>无</option><option value="arc"${w==="arc"?" selected":""}>弧形</option><option value="rise"${w==="rise"?" selected":""}>凸起</option><option value="wave"${w==="wave"?" selected":""}>波浪</option><option value="flag"${w==="flag"?" selected":""}>旗帜</option></select></label>
+        <label class="ps-tp-row"><span>弯曲</span><input type="range" id="ps-tp-bend" min="0" max="100" value="${toolOpts.textWarpBend}"><output id="ps-tp-bend-val">${toolOpts.textWarpBend}%</output></label>
+        <div class="ps-tp-hint">选择「无」可取消变形；弯曲 50% 为默认强度。</div>`;
+      pop.querySelector("#ps-tp-warp").onchange=e=>{
+        toolOpts.textWarp=e.target.value;
+        applyTextMoreWarp();
+      };
+      const bend=pop.querySelector("#ps-tp-bend");
+      bend.oninput=bend.onchange=()=>{
+        toolOpts.textWarpBend=clamp(Number(bend.value)||0,0,100);
+        pop.querySelector("#ps-tp-bend-val").textContent=toolOpts.textWarpBend+"%";
+        applyTextMoreWarp();
+      };
+    }else if(kind==="char"){
+      const vertical=toolOpts.textDir==="vertical";
+      pop.innerHTML=`<div class="ps-tp-title">字符 / 段落</div>
+        <div class="ps-tp-checks">
+          <label><input type="checkbox" id="ps-tp-italic"${toolOpts.textItalic?" checked":""}><i>斜体</i></label>
+          <label><input type="checkbox" id="ps-tp-underline"${toolOpts.textUnderline?" checked":""}><u>下划线</u></label>
+          <label><input type="checkbox" id="ps-tp-strike"${toolOpts.textStrike?" checked":""}><s>删除线</s></label>
+          <label id="ps-tp-vlatin-row"${vertical?"":" hidden"}><input type="checkbox" id="ps-tp-vlatin"${toolOpts.textVerticalLatin?" checked":""}> 直排旋转英文</label>
+        </div>
+        <label class="ps-tp-row"><span>行距</span><input type="number" id="ps-tp-leading" min="50" max="400" value="${toolOpts.textLeading}"><em>%</em></label>
+        <label class="ps-tp-row"><span>字距</span><input type="number" id="ps-tp-tracking" min="-20" max="100" value="${toolOpts.textTracking}"><em>px</em></label>
+        <div class="ps-tp-actions"><button type="button" id="ps-tp-import">导入本地字体…</button></div>
+        <div class="ps-tp-hint">更多文字设置点击左侧字体区域可搜索/收藏字体。</div>`;
+      const applyChar=()=>{
+        toolOpts.textItalic=pop.querySelector("#ps-tp-italic").checked;
+        toolOpts.textUnderline=pop.querySelector("#ps-tp-underline").checked;
+        toolOpts.textStrike=pop.querySelector("#ps-tp-strike").checked;
+        toolOpts.textVerticalLatin=pop.querySelector("#ps-tp-vlatin").checked;
+        toolOpts.textLeading=clamp(Number(pop.querySelector("#ps-tp-leading").value)||125,50,400);
+        toolOpts.textTracking=clamp(Number(pop.querySelector("#ps-tp-tracking").value)||0,-20,100);
+        if(textEdit){
+          applyStyleToTextEdit({italic:toolOpts.textItalic,underline:toolOpts.textUnderline,strike:toolOpts.textStrike,tracking:toolOpts.textTracking,leading:toolOpts.textLeading},false);
+          textEdit.td.verticalLatinRotate=!!toolOpts.textVerticalLatin;
+          syncTextEditLive();drawOverlay();
+        }else{
+          const tl=activeLayer();
+          if(tl?.textData){
+            Object.assign(tl.textData,{italic:toolOpts.textItalic,underline:toolOpts.textUnderline,strike:toolOpts.textStrike,tracking:toolOpts.textTracking,leading:toolOpts.textLeading,verticalLatinRotate:!!toolOpts.textVerticalLatin});
+            if(Array.isArray(tl.textData.runs))for(const r of tl.textData.runs){if(!r)continue;r.italic=toolOpts.textItalic;r.underline=toolOpts.textUnderline;r.strike=toolOpts.textStrike;r.tracking=toolOpts.textTracking}
+            drawTextToLayer(tl,tl.textData);changed("字符设置");
+          }
+        }
+      };
+      for(const id of ["ps-tp-italic","ps-tp-underline","ps-tp-strike","ps-tp-vlatin"])pop.querySelector("#"+id).onchange=applyChar;
+      for(const id of ["ps-tp-leading","ps-tp-tracking"]){const el=pop.querySelector("#"+id);el.oninput=el.onchange=applyChar}
+      pop.querySelector("#ps-tp-import").onclick=()=>{const fi=$("ps-font-input");if(fi)fi.click()};
+    }else return;
+    document.body.appendChild(pop);
+    textMorePop=pop;textMoreKind=kind;textMoreAnchor=anchor;
+    pop.addEventListener("pointerdown",e=>e.stopPropagation());
+    if(kind==="style"){
+      for(const b of pop.querySelectorAll("[data-tp-preset]"))b.onclick=()=>{
+        const id=b.dataset.tpPreset;
+        closeTextMorePop();
+        applyTextStylePreset(id);
+        if(!textEdit)renderToolOpts();else syncTextToolbars();
+      };
+    }
+    const place=()=>{
+      if(!textMorePop)return;
+      const r=anchor.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+      let left=clamp(r.left,6,Math.max(6,innerWidth-pw-6));
+      let top=r.bottom+6;
+      if(top+ph>innerHeight-6)top=Math.max(6,r.top-ph-6);
+      pop.style.left=left+"px";pop.style.top=top+"px";
+    };
+    requestAnimationFrame(place);
+  }
+  function applyTextMoreWarp(){
+    if(textEdit)applyStyleToTextEdit({warp:toolOpts.textWarp,warpBend:toolOpts.textWarpBend},false);
+    else{
+      const tl=activeLayer();
+      if(tl?.textData){tl.textData.warp=toolOpts.textWarp;tl.textData.warpBend=toolOpts.textWarpBend;drawTextToLayer(tl,tl.textData);changed("文字变形")}
+    }
+    const wb=$("ps-text-warp-btn");
+    if(wb){
+      wb.setAttribute("aria-pressed",String(toolOpts.textWarp!=="none"));
+      wb.title=toolOpts.textWarp==="none"?"创建文字变形":"创建文字变形（已启用："+({arc:"弧形",rise:"凸起",wave:"波浪",flag:"旗帜"}[toolOpts.textWarp]||toolOpts.textWarp)+"）";
+    }
+  }
+  document.addEventListener("pointerdown",e=>{
+    if(textMorePop&&!e.target.closest?.(".ps-text-pop,#ps-text-style-btn,#ps-text-warp-btn,#ps-text-char-btn,#ps-font-pick-btn"))closeTextMorePop();
+  },true);
   function textToOutline(){
     const l=activeLayer();if(!l?.textData){toast("请先选择要转轮廓的文字图层");return}
     commitTextEdit();l.textData=null;l.isTextOutline=true;l.name=(l.name||"文字")+" · 轮廓";render();renderLayerList();changed("文字转轮廓");
@@ -7744,6 +7848,8 @@
   function renderToolOpts(){
     // 切换到变换工具时保持画布原点，避免选项栏高度变化带动控制点漂移。
     optsBar.classList.toggle("is-xform",!!xform);
+    optsBar.classList.toggle("is-text",!xform&&tool==="text");
+    if(tool!=="text")closeTextMorePop();
     if(!xform)optsBar.style.minHeight="";
     else if(!optsBar.style.minHeight)optsBar.style.minHeight=optsBar.getBoundingClientRect().height+"px";
     if(xform){
@@ -7784,30 +7890,37 @@
       return;
     }
     const names={move:"移动",select:"选框",lasso:"套索",wand:"魔棒",quick:"快速选择",crop:"裁剪",brush:"画笔",pencil:"铅笔",replaceColor:"颜色替换",mixer:"混合器画笔",eraser:"橡皮擦",clone:"仿制图章",heal:"污点修复画笔",patch:"修补工具",histbrush:"历史记录画笔",fill:"油漆桶",gradient:"渐变",shape:"形状",pen:"钢笔",text:"文字",eyedropper:"吸管",hand:"抓手",zoom:"缩放"};
-    let html=`<span class="ps-opt-tag">${names[tool]||tool}</span>`;
+    let html=tool==="text"?"":`<span class="ps-opt-tag">${names[tool]||tool}</span>`;
     if(tool==="text"){
-      // 1:1 仿 PS 文字顶部栏（含本地字体选择器、下划线/删除线、分段样式同步）
+      // 1:1 仿 PS 文字工具选项栏：方向 → 字体 → 字体样式 → 字号 → 对齐 → 颜色 → 样式/变形/字符面板 → 取消/确认
       const fontOpts=allFonts().map(f=>`<option value="${f.family}"${toolOpts.textFont===f.family?" selected":""}>${f.family}</option>`).join("");
-      html+=`<span class="ps-opt"><button type="button" class="ps-btn" id="ps-font-pick-btn" style="height:26px;max-width:140px;overflow:hidden;text-overflow:ellipsis" title="打开字体选择器（支持搜索/收藏/本地导入）">${toolOpts.textFont}</button><select data-opt="textFont" aria-label="字体" hidden>${fontOpts}</select><button type="button" class="ps-btn" id="ps-top-font-import" style="height:26px" title="导入本地 TTF/OTF/WOFF/WOFF2 字体">+字体</button></span>
-        <span class="ps-opt"><select data-opt="textWeight" aria-label="字体样式"></select></span>
-        <span class="ps-opt"><label>T</label><input type="number" data-opt="textSize" min="8" max="400" value="${toolOpts.textSize}" style="width:62px"><small style="color:var(--muted)">点</small></span>
-        <label class="ps-opt"><input type="checkbox" data-opt="textItalic" ${toolOpts.textItalic?"checked":""}><i>斜体</i></label>
-        <label class="ps-opt"><input type="checkbox" data-opt="textUnderline" ${toolOpts.textUnderline?"checked":""}><u>下划线</u></label>
-        <label class="ps-opt"><input type="checkbox" data-opt="textStrike" ${toolOpts.textStrike?"checked":""}><s>删除线</s></label>
-        <label class="ps-opt">方向 <select data-opt="textDir"><option value="horizontal"${toolOpts.textDir!=="vertical"?" selected":""}>横排</option><option value="vertical"${toolOpts.textDir==="vertical"?" selected":""}>直排</option></select></label>
-        ${toolOpts.textDir==="vertical"?`<label class="ps-opt" title="直排时把英文/数字旋转 90° 沿列向下（PS 标准垂直罗马对齐方式）；默认开启，取消勾选后英文保持正立逐字向下"><input type="checkbox" data-opt="textVerticalLatin" ${toolOpts.textVerticalLatin?"checked":""}> 旋转英文</label>`:""}
-        <label class="ps-opt">样式预设 <select data-opt="textStylePreset"><option value="">自定义</option>${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("")}</select></label>
-        <label class="ps-opt">行距 <input type="number" data-opt="textLeading" min="50" max="400" value="${toolOpts.textLeading}">%</label>
-        <label class="ps-opt">字距 <input type="number" data-opt="textTracking" min="-20" max="100" value="${toolOpts.textTracking}">px</label>
-        <label class="ps-opt">变形 <select data-opt="textWarp"><option value="none"${toolOpts.textWarp==="none"?" selected":""}>无</option><option value="arc"${toolOpts.textWarp==="arc"?" selected":""}>弧形</option><option value="rise"${toolOpts.textWarp==="rise"?" selected":""}>凸起</option><option value="wave"${toolOpts.textWarp==="wave"?" selected":""}>波浪</option><option value="flag"${toolOpts.textWarp==="flag"?" selected":""}>旗帜</option></select></label>
-        <label class="ps-opt">弯曲 <input type="range" data-opt="textWarpBend" min="0" max="100" value="${toolOpts.textWarpBend}" style="width:60px"><output>${toolOpts.textWarpBend}%</output></label>
-        <span class="ps-align-grp" role="group" aria-label="对齐方式">
-          ${alignmentButtons("talign")}
-        </span>
-        <span class="ps-opt"><input type="color" data-opt="textColor" value="${toolOpts.textColor}" aria-label="文字颜色" style="width:30px;height:26px;padding:1px;border:1px solid var(--ps-border);border-radius:5px;cursor:pointer"></span>
-        <button type="button" class="ps-btn icon-only" id="ps-text-cancel" title="取消 (Esc)">⊘</button>
-        <button type="button" class="ps-btn primary icon-only" id="ps-text-ok" title="确认文字 (Ctrl+Enter)">✓</button>
-        <span class="ps-opt" style="color:var(--muted);font-size:11.5px">单击创建点文字 · 拖动拉段落框</span>`;
+      const vertical=toolOpts.textDir==="vertical";
+      const chev='<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
+      const dirIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M8 5h10M13 5v11M10.3 16h5.4M8 5v2.2M18 5v2.2"/><path d="M5 8v9M2.8 14.8L5 17l2.2-2.2"/><path d="M8.5 19.6h10.5M16.8 17.4l2.2 2.2-2.2 2.2"/></svg>';
+      const sizeIco='<svg viewBox="0 0 30 24" width="30" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M13 4.5h12M19 4.5v11M15.5 15.5h7M13 4.5v2.2M25 4.5v2.2"/><path d="M3 11.5h6M6 11.5v9M4 20.5h4M3 11.5v1.6M9 11.5v1.6"/></svg>';
+      const boltIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M4.5 5h10M9.5 5v10.5M6.5 15.5h6M4.5 5v2M14.5 5v2"/><path d="M18.2 10.5l-3.4 5.2h3.3l-1.8 4.8 4.4-6.2h-3.2l1.6-3.8z" fill="currentColor" stroke="none"/></svg>';
+      const warpIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 4.5h11M11.5 4.5v9M8.5 13.5h6M6 4.5v2M17 4.5v2"/><path d="M4.5 21c4.4-4.8 11.6-4.8 16 0"/></svg>';
+      const pageIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11h4M8 14h8M8 17h8M8 20h6"/></svg>';
+      const cancelIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6.2 17.8l11.6-11.6"/></svg>';
+      const checkIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg>';
+      html+=`<span class="ps-opt ps-tb-dir"><button type="button" class="ps-tb-ico" id="ps-text-dir-btn" title="${vertical?"直排 → 横排":"横排 → 直排"}" aria-label="切换文字方向" aria-pressed="${vertical}">${dirIco}</button></span>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <span class="ps-opt"><button type="button" class="ps-tb-font-btn" id="ps-font-pick-btn" title="打开字体选择器（支持搜索/收藏/本地导入）"><span id="ps-font-pick-label">${toolOpts.textFont}</span>${chev}</button><select data-opt="textFont" aria-label="字体" hidden>${fontOpts}</select></span>
+        <span class="ps-opt"><select class="ps-tb-style" data-opt="textWeight" aria-label="字体样式"></select></span>
+        <span class="ps-opt ps-tb-size"><span class="ps-tb-size-ico" aria-hidden="true">${sizeIco}</span><input type="number" data-opt="textSize" min="8" max="400" value="${toolOpts.textSize}" aria-label="字体大小"><span class="ps-tb-unit">点</span>${chev}</span>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <span class="ps-align-grp ps-tb-align" role="group" aria-label="对齐方式">${alignmentButtons("talign")}</span>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <span class="ps-opt ps-tb-color"><input type="color" data-opt="textColor" value="${toolOpts.textColor}" aria-label="文字颜色" title="文字颜色"></span>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <button type="button" class="ps-tb-ico" id="ps-text-style-btn" title="文字样式预设" aria-label="文字样式预设">${boltIco}</button>
+        <button type="button" class="ps-tb-ico" id="ps-text-warp-btn" title="创建文字变形${toolOpts.textWarp!=="none"?"（已启用："+({arc:"弧形",rise:"凸起",wave:"波浪",flag:"旗帜"}[toolOpts.textWarp]||toolOpts.textWarp)+"）":""}" aria-label="创建文字变形" aria-pressed="${toolOpts.textWarp!=="none"}">${warpIco}</button>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <button type="button" class="ps-tb-ico" id="ps-text-char-btn" title="字符与段落选项（斜体/下划线/行距/字距/导入字体）" aria-label="字符与段落选项">${pageIco}</button>
+        <span class="ps-tb-sep" aria-hidden="true"></span>
+        <button type="button" class="ps-tb-ico" id="ps-text-cancel" title="取消 (Esc)" aria-label="取消">${cancelIco}</button>
+        <button type="button" class="ps-tb-ico" id="ps-text-ok" title="确认文字 (Ctrl+Enter)" aria-label="确认文字">${checkIco}</button>
+        <span class="ps-tb-sep" aria-hidden="true"></span>`;
     }else if(tool==="crop"){
       // 1:1 仿 PS 裁剪顶部栏：预设下拉（比例 / 宽 x 高 x 分辨率 / 原始比例 / 常用比例 / 前面的图像 / 尺寸 preset / 新建与删除预设）
       const cw=cropRect?Math.round(cropRect.w):W,ch=cropRect?Math.round(cropRect.h):H;
@@ -8057,11 +8170,32 @@
     if($("ps-grad-add-btn"))$("ps-grad-add-btn").onclick=openGradDialog;
     if($("ps-font-pick-btn")){
       $("ps-font-pick-btn").onmousedown=e=>e.preventDefault();
-      $("ps-font-pick-btn").onclick=e=>openFontPicker(e.currentTarget);
+      $("ps-font-pick-btn").onclick=e=>{closeTextMorePop();openFontPicker(e.currentTarget)};
     }
     if($("ps-top-font-import")){
       $("ps-top-font-import").onmousedown=e=>e.preventDefault();
       $("ps-top-font-import").onclick=()=>$("ps-font-input").click();
+    }
+    if($("ps-text-dir-btn")){
+      $("ps-text-dir-btn").onmousedown=e=>e.preventDefault();
+      $("ps-text-dir-btn").onclick=()=>{
+        const dir=toolOpts.textDir==="vertical"?"horizontal":"vertical";
+        if(textEdit){textEdit.td.direction=dir;syncTextEditLive();drawOverlay()}
+        else{const tl=activeLayer();if(tl?.textData){tl.textData.direction=dir;drawTextToLayer(tl,tl.textData);changed("文字方向")}}
+        selectTextTool(dir);
+      };
+    }
+    if($("ps-text-style-btn")){
+      $("ps-text-style-btn").onmousedown=e=>e.preventDefault();
+      $("ps-text-style-btn").onclick=e=>{e.stopPropagation();openTextMorePop("style",e.currentTarget)};
+    }
+    if($("ps-text-warp-btn")){
+      $("ps-text-warp-btn").onmousedown=e=>e.preventDefault();
+      $("ps-text-warp-btn").onclick=e=>{e.stopPropagation();openTextMorePop("warp",e.currentTarget)};
+    }
+    if($("ps-text-char-btn")){
+      $("ps-text-char-btn").onmousedown=e=>e.preventDefault();
+      $("ps-text-char-btn").onclick=e=>{e.stopPropagation();openTextMorePop("char",e.currentTarget)};
     }
     for(const b of optsBar.querySelectorAll("[data-talign]")){
       b.onmousedown=e=>e.preventDefault();
@@ -12099,6 +12233,94 @@
   const statusbarNode=$("ps-statusbar"),mobileViewBtn=$("ps-mobile-view-btn");
   const setMobileView=open=>{statusbarNode?.classList.toggle("is-view-open",!!open);mobileViewBtn?.setAttribute("aria-expanded",String(!!open))};
   mobileViewBtn?.addEventListener("click",e=>{e.stopPropagation();setMobileView(!statusbarNode.classList.contains("is-view-open"))});
+  // 手机端选项栏整条支持横向拖动：起手在按钮/下拉框/滑杆上也优先按滑动处理，避免误触控件后滑不动。
+  (()=>{
+    if(!optsBar)return;
+    let drag=null,clickGuard=0;
+    const ptOf=e=>e.touches?.[0]||e.changedTouches?.[0]||null;
+    const start=e=>{
+      if(optsBar.scrollWidth<=optsBar.clientWidth+1)return;
+      const t=ptOf(e);if(!t)return;
+      drag={x:t.clientX,y:t.clientY,sl:optsBar.scrollLeft,active:false,moved:false};
+    };
+    const move=e=>{
+      if(!drag)return;
+      const t=ptOf(e);if(!t)return;
+      const dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+      if(!drag.active){
+        if(Math.abs(dx)>7&&Math.abs(dx)>Math.abs(dy)*1.15){
+          drag.active=true;drag.moved=true;optsBar.classList.add("is-touch-dragging");
+        }else if(Math.abs(dy)>10){drag=null;return}
+      }
+      if(drag?.active){
+        if(e.cancelable)e.preventDefault();
+        optsBar.scrollLeft=drag.sl-dx;
+      }
+    };
+    const end=()=>{
+      if(!drag)return;
+      const wasActive=drag.active;drag=null;optsBar.classList.remove("is-touch-dragging");
+      if(wasActive)clickGuard=performance.now()+350;
+    };
+    optsBar.addEventListener("click",e=>{if(performance.now()<clickGuard){e.preventDefault();e.stopPropagation()}},true);
+    optsBar.addEventListener("touchstart",start,{passive:true,capture:true});
+    optsBar.addEventListener("touchmove",move,{passive:false,capture:true});
+    optsBar.addEventListener("touchend",end,{passive:true,capture:true});
+    optsBar.addEventListener("touchcancel",end,{passive:true,capture:true});
+  })();
+  // 移动端横向滑动提示：在可滑动区域（顶部选项栏/底部工具栏/文字浮动栏）边缘显示呼吸箭头，滑到尽头自动消失。
+  const hscrollDefs=[];let hscrollRaf=0;
+  function updateHScrollCues(){
+    hscrollRaf=0;
+    const mobile=innerWidth<=900;
+    for(const d of hscrollDefs){
+      const el=d.el,c=d.cues;
+      const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+      const visible=mobile&&el.offsetParent!==null&&cs.display!=="none"&&cs.visibility!=="hidden"&&r.width>40&&r.height>10&&r.bottom>0&&r.top<innerHeight;
+      const set=(node,on,x,y)=>{
+        if(!on){node.style.display="none";return}
+        node.style.left=Math.round(x-12)+"px";
+        node.style.top=Math.round(Math.max(16,Math.min(innerHeight-16,y)))+"px";
+        node.style.display="flex";
+      };
+      if(!visible){set(c.left,false);set(c.right,false);continue}
+      const max=el.scrollWidth-el.clientWidth;
+      if(max<=6){set(c.left,false);set(c.right,false);continue}
+      const y=r.top+r.height/2;
+      set(c.left,el.scrollLeft>4,Math.max(12,r.left+(d.leftOffset??14)),y);
+      set(c.right,el.scrollLeft<max-4,Math.min(innerWidth-12,r.right-(d.rightOffset??14)),y);
+    }
+  }
+  function scheduleHScrollCues(){
+    if(hscrollRaf)return;
+    hscrollRaf=requestAnimationFrame(updateHScrollCues);
+  }
+  (()=>{
+    const defs=[
+      {el:optsBar,rightOffset:16,leftOffset:14},
+      {el:$("ps-tools"),rightOffset:54,leftOffset:14},
+      {el:textFloat,rightOffset:16,leftOffset:14}
+    ].filter(d=>d.el);
+    for(const d of defs){
+      d.cues={};
+      for(const side of ["left","right"]){
+        const c=document.createElement("div");
+        c.className="ps-hscroll-cue is-"+side;
+        c.setAttribute("aria-hidden","true");
+        c.innerHTML=side==="right"
+          ?'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5L8.5 7 4 11.5M8 2.5L12.5 7 8 11.5"/></svg>'
+          :'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5L5.5 7 10 11.5M6 2.5L1.5 7 6 11.5"/></svg>';
+        document.body.appendChild(c);
+        d.cues[side]=c;
+      }
+      d.el.addEventListener("scroll",scheduleHScrollCues,{passive:true});
+      try{new ResizeObserver(scheduleHScrollCues).observe(d.el)}catch{}
+      try{new MutationObserver(scheduleHScrollCues).observe(d.el,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]})}catch{}
+      hscrollDefs.push(d);
+    }
+    window.addEventListener("resize",scheduleHScrollCues,{passive:true});
+    scheduleHScrollCues();
+  })();
   document.addEventListener("pointerdown",e=>{
     const t=e.target instanceof Element?e.target:null;if(!t)return;
     if(menubarNode?.classList.contains("is-mobile-menu-open")&&!t.closest("#ps-menubar"))setMobileMenu(false);
@@ -12118,6 +12340,7 @@
   // 键盘快捷键（避开浏览器保留键：Ctrl+T/N/W、Ctrl+Shift+N/C/J/I 等统一改用 Ctrl+Alt+…）
   document.addEventListener("keydown",e=>{
     syncSelModeTemp(e);
+    if(e.key==="Escape"&&textMorePop){e.preventDefault();e.stopPropagation();closeTextMorePop();return}
     if(e.key==="Escape"&&cancelTextResize()){e.preventDefault();return}
     if(e.key==="Escape"&&$("ps-brush-pop")&&!$("ps-brush-pop").hidden){closeBrushPop();return}
     if(fillPickMode&&e.key==="Escape"){fillPickMode=false;canvasArea.style.cursor="";fillDlg.showModal();return}

@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.6.18",
+    "date": "2026-12-26",
+    "title": "V4.6.18：Photoshop 风格文字选项栏与移动端滑动提示",
+    "notes": [
+      "文字工具顶部选项栏按 Photoshop 重做：横排/直排切换、字体下拉、字体样式、字号（点）、左中右对齐、颜色、文字样式预设（T⚡）、文字变形（T+弧线）、字符/段落面板（斜体/下划线/删除线/行距/字距/导入字体）以及取消/确认图标按钮；同时保留自由变换工具按钮。",
+      "移动端顶部选项栏、底部工具栏、文字浮动栏边缘新增滑动提示箭头：可以横向滚动时自动显示并呼吸提示，滑到尽头自动消失；选项栏起手落在按钮/下拉框/滑杆上也优先按横向滑动处理，竖屏手机控件与间距加大，避免误触控件后滑不动。",
+      "修复文字样式预设应用到正在编辑的文字时未同步分段样式的问题；修复在字体选择器中按 Esc 会连带取消文字编辑的问题；所有新增界面文案已补齐英文翻译。"
+    ],
+    "en": [
+      "V4.6.18: PS-Style Text Bar & Mobile Scroll Cues",
+      "Text options bar rebuilt after Photoshop: direction, font, style, size, align, color, presets, warp, Character/Paragraph, cancel/confirm; Free Transform stays.",
+      "Mobile options/tool/floating bars show breathing edge arrows when scrollable; horizontal drags work from buttons, dropdowns and sliders too.",
+      "Fixed text presets and font-picker Esc; added English copy."
+    ]
+  },
+  {
     "version": "4.6.17",
     "date": "2026-12-26",
     "title": "V4.6.17：PSD 文字保真、阴影与背景图层修正",
@@ -23,10 +39,10 @@
       "手机竖屏底部工具栏改为整条横向滑动：所有顶层工具一排左右滑动即可找到，不再显示「全部」按钮；工具组仍可长按展开，取色色板固定在右侧始终可点。"
     ],
     "en": [
-      "V4.6.16: PSD Export Preserves Global Light and Document Resources; Mobile Bottom Bar Scrolls Horizontally",
-      "Fixed round-trip PSDs opening in Photoshop with a 30° lighting angle and a prompt to update some text layers: export now writes back the source PSD's full image-resources section (including 1037 global light angle, 1049 global altitude, 1005 resolution and 1057 VersionInfo); unmodified text layers keep their original TySh, lfx2 and lrFX blocks, so round-trip files preserve angles, text and layer styles.",
-      "New documents or files with no source PSD resources now export a minimal resource set (72 PPI resolution, current global light angle, global altitude 30) so Photoshop does not lose document settings.",
-      "The mobile portrait bottom toolbar is now a single horizontally scrollable row: all top-level tools are reachable by swiping, the All button is no longer shown, tool groups still open on long press, and the color swatches stay pinned on the right."
+      "V4.6.16: PSD Export Keeps Resources; Mobile Bottom Bar Scrolls",
+      "Round-trip PSDs keep the source image-resources section (1037/1049/1005/1057) and unmodified TySh/lfx2/lrFX blocks, preserving global light angles, text and styles in Photoshop.",
+      "New files or those without source PSD resources write a minimal set (72 PPI, current light angle, altitude 30).",
+      "The mobile portrait bottom toolbar scrolls horizontally; all tools are reachable, long press opens groups, swatches stay pinned."
     ]
   },
   {

@@ -3501,6 +3501,23 @@
     "确认变换 (Enter)": "Commit Transform (Enter)",
     "确认变换": "Commit Transform",
     "参考点：{1}": "Reference point: {1}",
-    "插值:": "Interpolation:"
+    "插值:": "Interpolation:",
+    "创建文字变形": "Create Warped Text",
+    "切换文字方向": "Switch text direction",
+    "字体大小": "Font size",
+    "字符与段落选项（斜体/下划线/行距/字距/导入字体）": "Character & paragraph options (italic/underline/leading/tracking/import font)",
+    "字符与段落选项": "Character & paragraph options",
+    "确认文字": "Commit text",
+    "· 含图层样式": "· with layer style",
+    "字符设置": "Character settings",
+    "创建文字变形（已启用：": "Create Warped Text (enabled: ",
+    "创建文字变形（已启用：{1}）": "Create Warped Text (enabled: {1})",
+    "创建文字变形{1}": "Create Warped Text{1}",
+    "文字样式": "Text styles",
+    "点击预设应用到当前文字（文字层已选或正在编辑时）": "Click a preset to apply it to the current text (with a text layer selected or being edited)",
+    "选择「无」可取消变形；弯曲 50% 为默认强度。": "Choose None to remove the warp; 50% bend is the default strength.",
+    "字符 / 段落": "Character / Paragraph",
+    "直排旋转英文": "Rotate Latin text in vertical layout",
+    "更多文字设置点击左侧字体区域可搜索/收藏字体。": "For more text settings, click the font area on the left to search or favorite fonts."
   }
 }
