@@ -3215,6 +3215,7 @@
     "渐变映射": "Gradient Map",
     "滤镜颜色": "Filter color",
     "高光颜色": "Highlight color",
+    "返回": "Back",
     "仅形状图层可用：在当前形状上方生成剪贴的高斯模糊副本，只模糊该形状下方画面，不添加染色、描边或投影": "Shape layers only: creates a clipped Gaussian-blurred copy above the current shape, blurring only what is below it, with no tint, stroke or drop shadow",
     "仅形状图层可用。点一下不是套用实时滤镜，而是直接生成普通图层结构：当前形状 + 上方剪贴的「高斯模糊副本」。不加染色、描边或投影；模糊画面是独立像素层，可隐藏、删除或继续用滤镜调整，拖动底下的形状即可带动整个毛玻璃区域。": "Shape layers only. Clicking does not apply a live filter; it builds a normal layer structure: current shape + a clipped “Gaussian blur copy” above it. No tint, stroke or drop shadow is added; the blurred image is an ordinary pixel layer you can hide, delete or refine with filters, and dragging the shape below moves the whole frosted-glass area.",
     "仅形状图层可用：在当前形状上方生成剪贴的高斯模糊副本，只模糊下方画面，不添加染色、描边或投影": "Shape layers only: creates a clipped Gaussian-blurred copy above the current shape, blurring only what is below it, with no tint, stroke or drop shadow",

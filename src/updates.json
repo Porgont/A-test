@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.6.12",
+    "date": "2026-12-25",
+    "title": "V4.6.12：左上角恢复显式返回按钮",
+    "notes": [
+      "左上角现在是明确的「← 返回」按钮，点击即可回到工具箱首页；桌面端旁边保留 Ps 徽标，手机端为了顶栏空间只显示「← 返回」，一眼就能找到返回入口。"
+    ],
+    "en": [
+      "V4.6.12: Explicit Back Button Restored at Top Left",
+      "The top-left now shows a clear Back button that returns to the toolbox home page; on desktop the Ps badge stays beside it, while on phones only the Back button is shown to keep the top bar compact."
+    ]
+  },
+  {
     "version": "4.6.11",
     "date": "2026-12-25",
     "title": "V4.6.11：更接近 Photoshop 的界面与三项新调整",
