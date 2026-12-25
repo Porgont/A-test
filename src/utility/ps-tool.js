@@ -370,9 +370,10 @@
   }
   // 高斯模糊快捷按钮：不启用实时背景模糊，直接生成 Photoshop 式普通图层结构（当前图层 + 上方剪贴的高斯模糊副本）
   function applyGlassShortcut(l=activeLayer()){
-    if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return false}
-    if(l.fx?.backdropBlur?.on)return materializeGlassLayer(l);
+    if(!l||l.isFolder||l.adjustment){toast("请先选择形状图层");return false}
     if(l._glassBlurOf){toast("请选择底图形状图层，而不是它上方的高斯模糊副本");return false}
+    if(l.fx?.backdropBlur?.on)return materializeGlassLayer(l);
+    if(!l.shapeData){toast("高斯模糊快捷按钮仅支持形状图层");return false}
     const idx=layers.indexOf(l);if(idx<0)return false;
     commitTextEdit();commitTransform();
     const radius=GLASS_PRESETS.blur?.radius||14;
@@ -398,7 +399,7 @@
     while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
     layers.splice(pos,0,nl);
     focusLayers([l]);histChangedIds=new Set([nl.id]);changed("高斯模糊 · 剪贴副本");
-    toast("已生成剪贴的高斯模糊副本（不加染色/描边/投影，可单独移动或继续调滤镜）");
+    toast("已生成剪贴的高斯模糊副本（不加染色/描边/投影，移动形状即可带动毛玻璃区域）");
     return nl;
   }
   function glassBelowSnapshot(idx){
@@ -686,7 +687,7 @@
     return [...copies.values()];
   }
   function extraState(l){
-    return {alphaLock:!!l.alphaLock,lockPos:!!l.lockPos,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null,smart:smartStateMeta(l)};
+    return {alphaLock:!!l.alphaLock,lockPos:!!l.lockPos,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null,smart:smartStateMeta(l),_glassBlurOf:l._glassBlurOf||null};
   }
   /* ---------- 空启动屏 & 多文档标签隔离管理 ---------- */
   const docTabsEl=$("ps-doc-tabs"),emptyHomeEl=$("ps-empty-home");
@@ -1155,6 +1156,29 @@
     }
     viewPaintKey=key;
   }
+  // 移动图层时的视口增量重绘：只把脏矩形对应的屏幕区域从合成画布重新采样，避免每帧重画整屏
+  function paintViewDirty(dr){
+    if(!viewCtx||!viewCanvas||!dr||!docs.length)return;
+    const prevKey=viewPaintKey;
+    paintView(false);
+    if(viewPaintKey!==prevKey)return;
+    if(showPixelGrid&&zoom>=4){paintView(true);return}
+    const vr=canvasArea.getBoundingClientRect();
+    const vw=Math.max(1,vr.width),vh=Math.max(1,vr.height);
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    let outW=Math.max(1,Math.round(vw*dpr)),outH=Math.max(1,Math.round(vh*dpr));
+    const maxPx=isCoarse()?4000000:6000000,maxDim=4096;
+    const cap=Math.min(1,maxDim/Math.max(outW,outH),Math.sqrt(maxPx/(outW*outH)));
+    if(cap<1){outW=Math.max(1,Math.floor(outW*cap));outH=Math.max(1,Math.floor(outH*cap))}
+    const px=Math.round(panX),py=Math.round(panY),kx=outW/vw,ky=outH/vh;
+    const sx0=Math.max(0,Math.floor((px+dr.x*zoom)*kx)-1),sx1=Math.min(outW,Math.ceil((px+(dr.x+dr.w)*zoom)*kx)+1);
+    const sy0=Math.max(0,Math.floor((py+dr.y*zoom)*ky)-1),sy1=Math.min(outH,Math.ceil((py+(dr.y+dr.h)*zoom)*ky)+1);
+    if(sx1<=sx0||sy1<=sy0)return;
+    const docX0=(sx0/kx-px)/zoom,docY0=(sy0/ky-py)/zoom,docW=(sx1-sx0)/kx/zoom,docH=(sy1-sy0)/ky/zoom;
+    viewCtx.clearRect(sx0,sy0,sx1-sx0,sy1-sy0);
+    if(zoom>=1)viewCtx.imageSmoothingEnabled=false;else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
+    viewCtx.drawImage(display,docX0,docY0,docW,docH,sx0,sy0,sx1-sx0,sy1-sy0);
+  }
   function applyView(){
     const b=viewBounds();
     panX=clamp(panX,b.minX,b.maxX);
@@ -1199,7 +1223,19 @@
     hud.textContent=`${W} × ${H} · X ${Math.round(x)}, Y ${Math.round(y)}${selTxt}${maskTxt}`;
   }
 
-  let scratchA=makeCanvas(1,1),scratchB=makeCanvas(1,1);
+  let scratchA=makeCanvas(1,1),scratchB=makeCanvas(1,1),clipScratch=makeCanvas(1,1);
+  function ensureClipScratch(w,h){
+    w=Math.max(1,Math.ceil(w));h=Math.max(1,Math.ceil(h));
+    if(clipScratch.width<w||clipScratch.height<h){clipScratch.width=Math.max(w,clipScratch.width);clipScratch.height=Math.max(h,clipScratch.height)}
+    return clipScratch;
+  }
+  function clippedBaseBounds(base){
+    if(!base)return null;
+    if(base.textData)return textBoxBounds(base.textData);
+    if(base.shapeData)return shapeBounds(base.shapeData);
+    if(base._solid&&!base.mask)return solidLayerBounds(base);
+    return cachedAlphaBounds(base.canvas);
+  }
   function ensureScratch(){
     if(scratchA.width!==W||scratchA.height!==H){scratchA.width=W;scratchA.height=H;scratchB.width=W;scratchB.height=H}
   }
@@ -1346,15 +1382,24 @@
     const hasExtFX=fx.dropShadows.some(d=>d.on)||fx.outerGlow?.on||fx.strokes.some(s=>s.on);
     if(l.clipped&&base){
       // 快速路径：剪贴层自身无样式/蒙版时，只在基底内容包围盒内做裁切合成，避免每帧分配整张画布（大图移动时非常关键）
-      const bb=cachedAlphaBounds(base.canvas);
+      // 形状/文字/实心底图直接取几何包围盒，避免对整幅 17MP 图层画布做 getImageData 扫描；中间缓冲复用，不再每帧分配。
+      const bb=clippedBaseBounds(base);
       if(bb&&!hasAnyFX(fx)&&!l.mask){
-        const c=makeCanvas(bb.w,bb.h),cc=c.getContext("2d");
+        const c=ensureClipScratch(bb.w,bb.h),cc=c.getContext("2d");
+        // 直接重置状态，避免在每帧的裁剪缓冲上 save/restore（restore 会触发一次同步光栅化，明显拖慢拖动）
+        cc.setTransform(1,0,0,1,0,0);cc.globalAlpha=1;cc.globalCompositeOperation="source-over";
+        cc.clearRect(0,0,bb.w,bb.h);
         cc.drawImage(src,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
         cc.globalCompositeOperation="destination-in";cc.globalAlpha=base.opacity/100;
         cc.drawImage(base.canvas,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
         cc.globalAlpha=1;if(base.mask)cc.drawImage(base.mask,bb.x,bb.y,bb.w,bb.h,0,0,bb.w,bb.h);
-        targetCtx.save();targetCtx.globalAlpha=opacity;targetCtx.globalCompositeOperation=l.blend||"source-over";
-        targetCtx.drawImage(c,bb.x,bb.y);targetCtx.restore();
+        cc.globalCompositeOperation="source-over";
+        const blend=l.blend||"source-over";
+        if(opacity===1&&(blend==="source-over"||blend==="normal"))targetCtx.drawImage(c,0,0,bb.w,bb.h,bb.x,bb.y,bb.w,bb.h);
+        else{
+          targetCtx.save();targetCtx.globalAlpha=opacity;targetCtx.globalCompositeOperation=blend;
+          targetCtx.drawImage(c,0,0,bb.w,bb.h,bb.x,bb.y,bb.w,bb.h);targetCtx.restore();
+        }
         return;
       }
       const c=makeCanvas(W,H),ctx=c.getContext("2d");
@@ -1423,11 +1468,42 @@
     drawLayerWithFX(tmp.getContext("2d"),l,100,null);
     return tmp;
   }
-  function render(){
+  function render(dirty){
     if(!docs.length)return;
     invalidateLayerBounds();
-    dctx.clearRect(0,0,W,H);
     const hiddenFolders=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
+    let dr=null;
+    if(dirty&&dirty.w>0&&dirty.h>0){
+      const x=Math.max(0,Math.floor(dirty.x)),y=Math.max(0,Math.floor(dirty.y));
+      const x2=Math.min(W,Math.ceil(dirty.x+dirty.w)),y2=Math.min(H,Math.ceil(dirty.y+dirty.h));
+      if(x2>x&&y2>y&&(x2-x)*(y2-y)<W*H*0.8)dr={x,y,w:x2-x,h:y2-y};
+    }
+    // 增量重绘的安全性检查：参与合成的图层都必须能用“脏区子矩形/几何剪贴”精确重画。
+    // 否则（调整图层、实时背景模糊、带样式/蒙版的层、普通剪贴层）回退整幅重绘，保证画面正确。
+    if(dr){
+      const inside=(bb,r)=>!!bb&&bb.x>=r.x-0.5&&bb.y>=r.y-0.5&&bb.x+bb.w<=r.x+r.w+0.5&&bb.y+bb.h<=r.y+r.h+0.5;
+      let safe=true,base=null;
+      for(const l of layers){
+        if(!l.clipped)base=null;
+        if(l.isFolder||!l.visible||l.opacity<=0||hiddenFolders.has(l.folderId))continue;
+        if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
+        if(l.adjustment||(!l.clipped&&l.fx?.backdropBlur?.on)){safe=false;break}
+        if(l.clipped){
+          if(l._glassBlurOf!==base.id||hasAnyFX(l.fx)||l.mask){safe=false;break}
+          let bb=null;
+          if(base.shapeData)bb=shapeBounds(base.shapeData);
+          else if(base.textData)bb=textBoxBounds(base.textData);
+          else if(base._solid&&!base.mask)bb=solidLayerBounds(base);
+          if(!inside(bb,dr)){safe=false;break}
+        }else{
+          if(l.mask||hasAnyFX(l.fx)||(l.fx?.fillOpacity??100)<100||!l.canvas||l.canvas.width!==W||l.canvas.height!==H){safe=false;break}
+          base=l;
+        }
+      }
+      if(!safe)dr=null;
+    }
+    if(dr)dctx.clearRect(dr.x,dr.y,dr.w,dr.h);
+    else dctx.clearRect(0,0,W,H);
     let base=null;
     for(const l of layers){
       if(!l.clipped)base=null;
@@ -1439,12 +1515,25 @@
         const below=cloneCanvas(dctx.canvas);backdropBlurLayer(l,below,opacity,dctx);
       }
       if(!l.clipped)base=l;
+      // 无样式、无蒙版、非剪贴的普通图层：增量重绘时只拷贝脏区，避免整幅 17MP 位图重复搬运；
+      // 直接画子矩形即可，无需在整幅画布上 save/clip/restore（那会触发昂贵的整幅同步）。
+      if(dr&&!l.clipped&&!l.mask&&!hasAnyFX(l.fx)&&(l.fx?.fillOpacity??100)>=100&&l.canvas?.width===W&&l.canvas?.height===H){
+        const blend=l.blend||"source-over";
+        if(opacity===1&&(blend==="source-over"||blend==="normal"))dctx.drawImage(l.canvas,dr.x,dr.y,dr.w,dr.h,dr.x,dr.y,dr.w,dr.h);
+        else{
+          dctx.save();dctx.globalAlpha=opacity;dctx.globalCompositeOperation=blend;
+          dctx.drawImage(l.canvas,dr.x,dr.y,dr.w,dr.h,dr.x,dr.y,dr.w,dr.h);
+          dctx.restore();
+        }
+        continue;
+      }
       drawLayerWithFX(dctx,l,opacity,l.clipped?base:null);
     }
-    if(action?.type!=="move-sel-pixels")updateActiveThumb();
+    if(action?.type!=="move"&&action?.type!=="move-sel-pixels")updateActiveThumb();
     if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
     drawOverlay();
-    paintView(true);
+    if(dr)paintViewDirty(dr);
+    else paintView(true);
   }
 
   /* ---------- 选区路径与覆盖层（蚂蚁线 / 自由变换框 / 裁剪框） ---------- */
@@ -2054,6 +2143,21 @@
       const l=layers[i];
       if(l.isFolder||!l.visible||l.opacity<=0)continue;
       if(l.folderId&&hiddenFolders.has(l.folderId))continue;
+      // 高斯模糊快捷层：剪贴副本只是一张覆盖整幅画布的模糊快照，不能当普通像素层命中；
+      // 点它要落到下方真正可移动的形状底图上，否则自动选择会整幅拖拽巨图并留下错位的形状。
+      if(l.clipped&&l._glassBlurOf){
+        const base=layers.find(x=>x.id===l._glassBlurOf);
+        if(base&&base.visible){
+          if(base.shapeData){
+            const b=shapeBounds(base.shapeData);
+            if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return base;
+          }else if(base.textData){
+            const local=new DOMMatrix(base.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
+            if(inBox(local,base.textData))return base;
+          }
+        }
+        continue;
+      }
       // 文字 / 形状 / 实心矩形图层直接按几何边界或包围盒命中，避免在超大画布上读取整张像素
       if(l.textData){
         const local=new DOMMatrix(l.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
@@ -2159,6 +2263,11 @@
   function dropLayerSolid(l){if(l){l._solid=false;l._solidBox=null}}
   function layerContentBounds(l){
     if(!l||l.isFolder)return null;
+    if(l.clipped&&l._glassBlurOf){
+      const base=layers.find(x=>x.id===l._glassBlurOf);
+      if(base){const bb=layerContentBounds(base);if(bb)return bb}
+      return null;
+    }
     if(l.textData)return textBoxBounds(l.textData);
     if(l.shapeData&&!l._shapeClipped)return shapeBounds(l.shapeData);
     if(l._solid&&!l.mask)return solidLayerBounds(l);
@@ -2184,6 +2293,11 @@
   // 图层吸附特征：有效透明度（图层像素 × 蒙版）的外包围盒，以及被不透明区域完全包围的
   // 透明孔洞（例如中间擦空 / 蒙版挖空的矩形、圆环）。孔洞边缘与中心同样作为对齐线。
   function layerSnapProfile(l){
+    if(l.clipped&&l._glassBlurOf){
+      const base=layers.find(x=>x.id===l._glassBlurOf);
+      const b=base?layerContentBounds(base):null;
+      return b?{bounds:b,holes:[]}:null;
+    }
     if(l.textData){const b=textBoxBounds(l.textData);return b?{bounds:b,holes:[]}:null}
     if(l.shapeData&&!l._shapeClipped){const b=shapeBounds(l.shapeData);return b?{bounds:b,holes:[]}:null}
     if(l._solid&&!l.mask){const b=solidLayerBounds(l);return b?{bounds:b,holes:[]}:null}
@@ -2321,17 +2435,19 @@
       else ctx.drawImage(image,sx,sy);
       ctx.restore();return c;
     }
-    if(item._cb===undefined){
+    const skipRaster=!!(l.shapeData&&item.sd&&!l.smart);
+    if(!skipRaster&&item._cb===undefined){
       if(!b&&!l._shapeClipped&&(l.textData||l.shapeData||l._solid)){
         const lb=layerContentBounds(l);
         item._cb=lb?{x:lb.x,y:lb.y,w:lb.w,h:lb.h}:null;
       }else{try{item._cb=findContentBounds(src,true)}catch{item._cb=null}}
     }
     if(item._mb===undefined){try{item._mb=ms?findContentBounds(ms,true):null}catch{item._mb=null}}
-    l.canvas=draw(src,0,0,W,H,item._cb,l.canvas);l.ctx=l.canvas.getContext("2d");l.mask=draw(ms,0,0,W,H,item._mb,l.mask);l.maskCtx=l.mask?.getContext("2d");
-    alphaBoundsCache.delete(l.canvas);
+    // 矢量形状的像素画布随后会由 renderShapeLayer 重画：这里不再把旧整幅画布拷贝一遍
+    if(!skipRaster){l.canvas=draw(src,0,0,W,H,item._cb,l.canvas);l.ctx=l.canvas.getContext("2d");alphaBoundsCache.delete(l.canvas)}
+    l.mask=draw(ms,0,0,W,H,item._mb,l.mask);l.maskCtx=l.mask?.getContext("2d");
     let needBack=false;
-    if(keep&&(w>W||h>H)){
+    if(!skipRaster&&keep&&(w>W||h>H)){
       if(b)needBack=true;
       else{
         const cb=findContentBounds(src,true);
@@ -2377,6 +2493,19 @@
   }
   function moveItems(items,dx,dy,commit){
     for(const item of items)mapLayer(item,new DOMMatrix().translate(dx,dy),!!commit);
+  }
+  function moveDirtyPadding(items){
+    let pad=0;
+    for(const item of items||[]){
+      const fx=item.l?.fx;if(!fx)continue;
+      const strokes=Array.isArray(fx.strokes)?fx.strokes:(fx.stroke?[fx.stroke]:[]);
+      const shadows=Array.isArray(fx.dropShadows)?fx.dropShadows:(fx.dropShadow?[fx.dropShadow]:[]);
+      for(const s of strokes)if(s?.on)pad=Math.max(pad,(Number(s.size)||0)+2);
+      for(const d of shadows)if(d?.on)pad=Math.max(pad,(Number(d.size)||0)+(Number(d.dist)||0)+(Number(d.spread)||0)+2);
+      if(fx.outerGlow?.on)pad=Math.max(pad,(Number(fx.outerGlow.size)||18)*2+2);
+    }
+    // 留出变换框边线与手柄的屏幕像素余量，避免增量重绘后手柄周围出现残影
+    return Math.max(pad,Math.ceil(18/zoom))+4;
   }
   function extractMasked(srcCanvas,maskCanvas){
     const out=makeCanvas(W,H),c=out.getContext("2d");
@@ -6274,24 +6403,36 @@
     }
   }
   function psdReadEngineStr(u8,i){
-    const out=[],len=u8.length;
-    const esc=nb=>{if(nb===0x28||nb===0x29||nb===0x5c||nb===0x2f)return String.fromCharCode(nb);if(nb===0x72||nb===0x6e)return "\n";if(nb===0x74)return "\t";return ""};
+    const len=u8.length;
+    const escByte=nb=>nb===0x72?0x0d:nb===0x6e?0x0a:nb===0x74?0x09:nb;
     if(u8[i]===0xfe&&u8[i+1]===0xff){
-      i+=2;
-      while(i+1<len){
-        const b=u8[i];
-        if(b===0x5c){out.push(esc(u8[i+1]));i+=2;continue}
-        if(b===0x29)break;
-        out.push(String.fromCharCode((b<<8)|u8[i+1]));i+=2;
-      }
-    }else{
+      // UTF-16BE 的原始字节流：Photoshop 会对其中单个字节（如 0x5c，常见汉字“将”的高字节）做反斜杠转义，
+      // 必须先还原为字节再按 UTF-16BE 解码，不能把转义后的单字节当字符插入，否则整段中文都会错位。
+      i+=2;const bytes=[];
       while(i<len){
-        const b=u8[i];if(b===0x29)break;
-        if(b===0x5c){out.push(esc(u8[i+1]));i+=2;continue}
-        out.push(String.fromCharCode(b));i++;
+        const b=u8[i];
+        if(b===0x5c){
+          const nb=u8[i+1];
+          if(nb>=0x30&&nb<=0x37){
+            let v=nb-0x30,k=1;
+            while(k<3&&u8[i+1+k]>=0x30&&u8[i+1+k]<=0x37){v=v*8+(u8[i+1+k]-0x30);k++}
+            bytes.push(v&255);i+=1+k;continue;
+          }
+          bytes.push(escByte(nb));i+=2;continue;
+        }
+        if(b===0x29)break;
+        bytes.push(b);i++;
       }
+      let out="";for(let k=0;k+1<bytes.length;k+=2)out+=String.fromCharCode((bytes[k]<<8)|bytes[k+1]);
+      return out;
     }
-    return out.join("");
+    let out="";
+    while(i<len){
+      const b=u8[i];if(b===0x29)break;
+      if(b===0x5c){out+=String.fromCharCode(escByte(u8[i+1]));i+=2;continue}
+      out+=String.fromCharCode(b);i++;
+    }
+    return out;
   }
   function psdFindAscii(u8,str,from=0){
     const pat=[];for(let i=0;i<str.length;i++)pat.push(str.charCodeAt(i));
@@ -6325,7 +6466,7 @@
   }
   function psdParseTySh(ts,r){
     const tIdx=psdFindAscii(ts,"/Text (");if(tIdx<0)return null;
-    let text=psdReadEngineStr(ts,tIdx+7).replace(/\r\n?/g,"\n").replace(/\u0000/g,"").replace(/\n+$/,"");
+    let text=psdReadEngineStr(ts,tIdx+7).replace(/\r\n?/g,"\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/\n+$/,"");
     if(!text.trim())return null;
     const lat=psdLatin(ts);
     const fonts=[];
@@ -6393,6 +6534,14 @@
     const jm=paraSeg.match(/\/Justification\s+(\d+)/);
     const jnum=jm?parseInt(jm[1],10):0;
     const align=jnum===1?"right":jnum===2?"center":jnum>=3?"justify":"left";
+    // PSD 的 ShapeType 1 + BoxBounds 表示文本框（段落文字），必须在编辑时继续按框宽换行；
+    // 之前一律当点文字导入，编辑后整段会被压成一行，调小字距时就跑到框外。
+    const shapeTypeMatch=lat.match(/\/ShapeType\s+(\d+)/);
+    const boxMatch=lat.match(/\/BoxBounds\s*\[\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)\s*\]/);
+    const boxText=shapeTypeMatch?parseInt(shapeTypeMatch[1],10)===1:false;
+    const boxW=boxMatch?Math.max(16,parseFloat(boxMatch[3])-parseFloat(boxMatch[1])):0;
+    const boxH=boxMatch?Math.max(16,parseFloat(boxMatch[4])-parseFloat(boxMatch[2])):0;
+    const hasTextBox=boxText&&boxW>0&&boxH>0;
     let autoLeading=125;
     const alm=lat.match(/\/AutoLeading\s+([0-9.]+)/);
     if(alm&&alm[1]>30&&alm[1]<400)autoLeading=Math.round(alm[1]);
@@ -6419,7 +6568,7 @@
     const R=r.planes[0],G=r.planes[1],B=r.planes[2],A=r.planes[-1],n=R?R.length:0;
     if(R&&G&&B){const step=Math.max(1,Math.floor(n/4000));for(let k=0;k<n;k+=step){if(A&&A[k]<=32)continue;rs+=R[k];gs+=G[k];bs+=B[k];cnt++}}
     const color=cnt>0?rgbToHex(Math.round(rs/cnt),Math.round(gs/cnt),Math.round(bs/cnt)):"#000000";
-    const blocks=sr.blocks.length?sr.blocks:[{font:0,size,size, tracking:0,baseline:0,fauxBold:0,fauxItalic:0}];
+    const blocks=sr.blocks.length?sr.blocks:[{font:0,size,tracking:0,baseline:0,fauxBold:0,fauxItalic:0}];
     const lens=sr.lens.length?sr.lens:[text.length];
     const runs=[],used=new Map();
     let pos=0,ri=0;
@@ -6433,9 +6582,11 @@
       if(!used.has(psName))used.set(psName,{psName,family:resolved.family,available,layers:0});
       used.get(psName).layers++;
       const runSize=st.size>0?clamp(Math.round(st.size*10)/10,6,600):size;
+      // PS 的 Tracking 单位是 1/1000 em，而网页端为像素：按当前字号换算，避免导入后一编辑就严重重叠
+      const runTracking=Math.round((st.tracking||0)*runSize/1000*10)/10;
       runs.push({
         start:pos,end,font:available?resolved.family:psName,psFont:psName,weight:String(fs.weight),size:runSize,color,
-        italic:fs.italic||!!st.fauxItalic,underline:false,strike:false,tracking:Math.round(st.tracking||0),caps:"",script:"",
+        italic:fs.italic||!!st.fauxItalic,underline:false,strike:false,tracking:runTracking,caps:"",script:"",
         baseline:Math.round(st.baseline||0),missing:!available,resolvedFamily:resolved.family
       });
       pos=end;ri++;
@@ -6443,8 +6594,11 @@
     const missing=[...used.values()].filter(f=>!f.available).map(f=>f.psName);
     const baseRun=runs[0]||{font:fallbackFont,weight:"400",size,color};
     return {
-      migrated:true,mode:"point",text,runs,fontDeps:[...new Set(runs.map(x=>x.font))],
-      x:Math.round((left-4)*10)/10,y:Math.round((top-4)*10)/10,w:Math.max(60,Math.round(bw+16)),h:Math.max(24,Math.round(bh+12)),
+      migrated:true,mode:hasTextBox?"paragraph":"point",text,runs,fontDeps:[...new Set(runs.map(x=>x.font))],
+      x:Math.round((left-4)*10)/10,y:Math.round((top-4)*10)/10,
+      w:hasTextBox?Math.max(60,Math.round(boxW+8)):Math.max(60,Math.round(bw+16)),
+      h:hasTextBox?Math.max(24,Math.round(boxH+8)):Math.max(24,Math.round(bh+12)),
+      boxW:hasTextBox?boxW:undefined,boxH:hasTextBox?boxH:undefined,
       font:baseRun.font,weight:String(baseRun.weight||"400"),size:baseRun.size||size,align,color,leading:autoLeading,tracking:baseRun.tracking||0,
       warp:"none",warpBend:50,missingFonts:missing,fontUsage:[...used.values()]
     };
@@ -7007,10 +7161,31 @@
   }
   function renderShapeLayer(l,useSelection=false){
     if(!l?.shapeData)return;
-    l._shapeClipped=!!useSelection;
+    // 只有确实存在选区并启用选区裁切时才算 _shapeClipped；没有选区时新建形状不能被标成“已裁切”，
+    // 否则撤销后自动选择会绕开形状几何命中，甚至错误选中上方的剪贴模糊副本。
+    l._shapeClipped=!!useSelection&&!!selection;
     const paint=c=>{c.save();drawShapeData(c,l.shapeData);c.restore()};
-    if(useSelection)withSelection(l.ctx,paint);
-    else{l.ctx.clearRect(0,0,W,H);paint(l.ctx)}
+    const nb=shapeBounds(l.shapeData);
+    if(useSelection){
+      l.ctx.clearRect(0,0,W,H);
+      withSelection(l.ctx,paint);
+    }else{
+      // 只清除旧形状/新形状包围盒的并集，移动矢量形状时不再每帧清空整幅 17MP 画布
+      const ob=l._shapeDrawnBounds;
+      if(ob&&nb){
+        const x=Math.max(0,Math.floor(Math.min(ob.x,nb.x)-2)),y=Math.max(0,Math.floor(Math.min(ob.y,nb.y)-2));
+        const x2=Math.min(W,Math.ceil(Math.max(ob.x+ob.w,nb.x+nb.w)+2)),y2=Math.min(H,Math.ceil(Math.max(ob.y+ob.h,nb.y+nb.h)+2));
+        if(x2>x&&y2>y)l.ctx.clearRect(x,y,x2-x,y2-y);
+      }else if(ob&&!nb){
+        const x=Math.max(0,Math.floor(ob.x-2)),y=Math.max(0,Math.floor(ob.y-2)),x2=Math.min(W,Math.ceil(ob.x+ob.w+2)),y2=Math.min(H,Math.ceil(ob.y+ob.h+2));
+        if(x2>x&&y2>y)l.ctx.clearRect(x,y,x2-x,y2-y);
+      }else if(!ob&&nb){
+        l.ctx.clearRect(0,0,W,H);
+      }else l.ctx.clearRect(0,0,W,H);
+      paint(l.ctx);
+    }
+    l._shapeDrawnBounds=nb?{x:nb.x,y:nb.y,w:nb.w,h:nb.h}:null;
+    alphaBoundsCache.delete(l.canvas);
   }
   function setShapeSize(axis,v){
     const l=activeLayer(),sd=l?.shapeData;
@@ -8315,9 +8490,29 @@
         const sn=snapBox(action.bounds.x+dx,action.bounds.y+dy,action.bounds.w,action.bounds.h,action.snapTargets,e.ctrlKey||e.metaKey);
         dx=Math.round(dx+sn.dx);dy=Math.round(dy+sn.dy);
       }
+      if(dx===action.lastDx&&dy===action.lastDy)return;
       action.lastDx=dx;action.lastDy=dy;
-      moveItems(action.items,dx,dy,false);
-      render();
+      // 每帧最多重绘一次：高采样率鼠标 / 触屏一次拖动会连发多个 pointermove，合并到 rAF 后只重算最后一帧
+      if(!action.raf){
+        action.raf=requestAnimationFrame(()=>{
+          action.raf=0;
+          if(!action||action.type!=="move"||!action.items)return;
+          const ndx=action.lastDx||0,ndy=action.lastDy||0;
+          const pdx=action.renderedDx||0,pdy=action.renderedDy||0;
+          if(ndx===pdx&&ndy===pdy)return;
+          moveItems(action.items,ndx,ndy,false);
+          // 只重绘旧位置到新位置覆盖的脏矩形；大图拖动小形状/毛玻璃矩形时不再整幅 17MP 重合成
+          let dirty=null;
+          if(action.bounds&&action.bounds.w>0&&action.bounds.h>0){
+            const pad=moveDirtyPadding(action.items),b=action.bounds;
+            const x0=Math.min(b.x+pdx,b.x+ndx)-pad,y0=Math.min(b.y+pdy,b.y+ndy)-pad;
+            const x1=Math.max(b.x+b.w+pdx,b.x+b.w+ndx)+pad,y1=Math.max(b.y+b.h+pdy,b.y+b.h+ndy)+pad;
+            dirty={x:x0,y:y0,w:x1-x0,h:y1-y0};
+          }
+          render(dirty);
+          action.renderedDx=ndx;action.renderedDy=ndy;
+        });
+      }
     }else if(action.type==="select"){
       // 区分按键时序：拖动前按下的 Shift/Alt 用于加减交叉；开始拉框后再按 Shift/Alt 才约束正方/从中心绘制
       if(!e.shiftKey)action.initShift=false;
@@ -9302,6 +9497,7 @@
         folderId:item.folderId?ids.get(item.folderId)||0:0,folded:!!item.folded,
         visible:item.visible!==false,opacity:item.opacity??100,blend:item.blend||"source-over",fx:cloneFX(item.fx),textData:item.textData?migrateTextData(item.textData):null});
       if(item.id)l.id=ids.get(item.id);
+      if(l._glassBlurOf)l._glassBlurOf=ids.get(l._glassBlurOf)||null;
       if(canvas){l.canvas=canvas;l.ctx=canvas.getContext("2d")}
       if(l.smart){
         const source=smartSourceMap.get(l.smart.sourceId);
@@ -11498,7 +11694,7 @@
     }
     const glassBox=$("ps-glass-box");
     if(glassBox){
-      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked&&!l._glassBlurOf;
+      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked&&!l._glassBlurOf&&(!!l.shapeData||!!l.fx?.backdropBlur?.on);
       glassBox.hidden=!canGlass;
       if(canGlass){
         const on=!!l.fx?.backdropBlur?.on;
@@ -11507,7 +11703,7 @@
           btn.classList.toggle("is-on",on);
           btn.title=on
             ?"当前图层还是旧版实时背景模糊：点击转为普通剪贴模糊层（沿用当前半径）"
-            :"在当前图层上方生成剪贴的高斯模糊副本：只模糊该图层下方画面，不添加染色、描边或投影";
+            :"仅形状图层可用：在当前形状上方生成剪贴的高斯模糊副本，只模糊下方画面，不添加染色、描边或投影";
         }
       }
     }
@@ -11517,7 +11713,8 @@
       $("ps-glass-presets")?.addEventListener("click",e=>{
         if(!e.target.closest("#ps-glass-blur-btn"))return;
         const l=activeLayer();
-        if(!l||l.isFolder||l.adjustment){toast("请先选择形状、文字或像素图层");return}
+        if(!l||l.isFolder||l.adjustment){toast("请先选择形状图层");return}
+        if(!l.shapeData&&!l.fx?.backdropBlur?.on){toast("高斯模糊快捷按钮仅支持形状图层");return}
         const run=()=>{const l2=activeLayer();if(!l2||l2.isFolder||l2.adjustment)return;if(l2.fx?.backdropBlur?.on)materializeGlassLayer(l2);else applyGlassShortcut(l2)};
         if(needBlurFallbackNotice()){showBlurFallbackNotice(run);return}
         run();

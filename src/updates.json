@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.6.8",
+    "date": "2026-12-25",
+    "title": "V4.6.8：PSD 文字编辑修复与毛玻璃拖动性能优化",
+    "notes": [
+      "修复导入使用鸿蒙 Sans 等字体的 PSD 后文字图层一编辑就重叠成黑块的问题：修正 PSD 文字编码（UTF-16BE 转义）解析导致的乱码，并把 Photoshop 的 Tracking 单位（1/1000 em）正确换算为像素，编辑后不再把字距放大成严重重叠。",
+      "PSD 段落文本框按真实文本框尺寸（BoxBounds）恢复为自动换行模式，调整字距变小或变大后文字会留在文本框内重新排版，不再跑出框外；普通点文字仍保持原来的点文字模式。",
+      "优化移动高斯模糊矩形的卡顿：自动选择拖动时会命中底下的形状而不是整幅剪贴模糊副本，矢量形状移动跳过整幅位图拷贝，拖动过程按脏矩形增量重绘并合并到每帧一次；撤销后也会保留形状与剪贴模糊副本的关联，不会误选模糊副本。",
+      "「高斯模糊」快捷按钮现在只对形状图层可用，其他图层会隐藏该区域并提示先选择形状图层；按钮说明也明确它只是形状 + 剪贴高斯模糊副本这套普通图层结构的快捷方式，不会额外加染色、描边或投影。"
+    ],
+    "en": [
+      "V4.6.8: PSD Text Editing Fixes and Smoother Gaussian Blur Moving",
+      "Fixed PSD text layers turning into overlapping black blocks when edited after importing fonts such as HarmonyOS Sans: corrected PSD text decoding (UTF-16BE escapes) that produced garbled characters, and converted Photoshop Tracking from 1/1000 em to pixels so editing no longer turns tracking into severe overlap.",
+      "PSD paragraph text boxes now restore their real text box size (BoxBounds) and wrap automatically: reducing or increasing tracking reflows the text inside the box instead of overflowing, while ordinary point text keeps its original point-text mode.",
+      "Reduced lag when moving the Gaussian blur rectangle: auto-select dragging now hits the base shape instead of the full clipped blur copy, vector shape moves skip full-bitmap copies, drags repaint incrementally by dirty rectangle at one update per frame, and the shape-to-blur-copy link survives undo so the blur copy is not picked by mistake.",
+      "The Gaussian Blur shortcut now works only on shape layers; other layers hide that section and show a notice to select a shape layer first, and the description clarifies that it is just a shortcut for the normal layer structure of a shape plus a clipped Gaussian blur copy, with no tint, stroke or drop shadow added."
+    ]
+  },
+  {
     "version": "4.6.7",
     "date": "2026-12-25",
     "title": "V4.6.7：像素网格自动显示与移动端图层拉块",
