@@ -1,4 +1,5 @@
 // Local batch processing and Image Processor. Keep this module independent of the live document.
+let createPsStudioArchive;
 (function(){
   "use strict";
   const STORAGE="conium.ps.batch.actions.v1", MAX_SIDE=16384, MAX_AREA=64000000;
@@ -1114,5 +1115,6 @@
     dlg.showModal();showArea(0);refreshSources();loadAction(processor?0:1);
     $("choose").focus({preventScroll:true});
   }
+  createPsStudioArchive=archive;
   document.addEventListener("ps:batch",e=>open(e.detail||{}));
 })();

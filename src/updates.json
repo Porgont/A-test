@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.8",
+    "date": "2026-12-26",
+    "title": "V4.8 · 绘画工具与摄影模式",
+    "notes": [
+      "绘画模式支持悬停预览。在扳手的「偏好设置 → 高级光标设置」里选择笔尖轮廓或小圆圈。侧栏按缩放和笔压预览大小，起笔不再冒出粗圆点。",
+      "可用笔或手指编辑选区、变换图层。扳手菜单增加参考图、动画与页面辅助、延时录像和分层导出。",
+      "从「模式」打开摄影模式，试用三张示例图，或在本机筛选、调色、校正并批量导出自己的照片。"
+    ],
+    "en": [
+      "V4.8 · Drawing and Photo",
+      "Preview a pen on hover. Choose a ring or tip in Prefs. The slider reflects pressure and zoom. Fixed thick stroke starts.",
+      "Touch selections, transforms, references, frames, time-lapse and layer exports.",
+      "Try three samples in Photo mode or sort, edit and batch-export your own photos locally."
+    ]
+  },
+  {
     "version": "4.7.2",
     "date": "2026-12-26",
     "title": "V4.7.2 · 绘画模式隐藏笔尖圈",

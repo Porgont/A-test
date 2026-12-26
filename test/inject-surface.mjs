@@ -139,7 +139,7 @@ export function withSurface(raw, page) {
   else if (page === "index") sheet.push("portal.css");
   else if (page === "space") sheet.push("geometry.css");
   else if (["plane","equation","sequence"].includes(page)) sheet.push("study.css",page+".css");
-  else if (utilities.includes(page)) { sheet.push("utility.css"); if (page === "ps") { sheet.push("ps.css"); sheet.push("ps-english.css"); } }
+  else if (utilities.includes(page)) { sheet.push("utility.css"); if (page === "ps") { sheet.push("ps.css"); sheet.push("ps-draw-tools.css"); sheet.push("ps-studio.css"); sheet.push("ps-english.css"); } }
   else if (["graph","stats","algebra","transform"].includes(page)) sheet.push("tools.css");
   if(keyboard)sheet.push("math-keyboard.css");
   if(page==="plane")sheet.push("plane-curves.css");

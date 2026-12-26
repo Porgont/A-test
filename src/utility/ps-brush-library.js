@@ -813,5 +813,5 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
       hasLoaded=true;if(!pop.hidden)renderContent();if($("ps-brush-pop-btn"))refresh();
     });
   }
-  return {bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>options.penOnly,importFiles,defineTip};
+  return {bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>options.penOnly,importFiles,defineTip,backup:()=>own.presets.length?download(true):toast("尚未保存自定义画笔")};
 }

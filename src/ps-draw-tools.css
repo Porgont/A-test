@@ -1,0 +1,210 @@
+/* Drawing popovers are part of the workspace, never part of the document. */
+#ps-app.is-drawing {
+  --draw-glass:color-mix(in srgb,var(--draw-panel) 88%,transparent);
+  --draw-item:color-mix(in srgb,var(--ps-text) 6%,transparent);
+  --draw-rule:color-mix(in srgb,var(--ps-text) 10%,transparent);
+  --draw-blue:#1688f7;
+  --draw-bottom:max(12px,env(safe-area-inset-bottom));
+}
+:root[data-ps-theme=light] #ps-app.is-drawing{
+  --draw-panel:#eeeef0;--draw-item:#ffffff61;--draw-blue:#007af0;
+}
+.ps-brush-cursor{--pen-color:var(--ps-accent)}
+.ps-brush-cursor.is-draw-color{box-shadow:inset 0 0 0 1.5px var(--pen-color),0 0 0 1px #fff9}
+#ps-app.is-drawing.has-draw-frames #ps-draw-info,
+#ps-app.is-drawing.has-draw-ops :is(#ps-draw-info,#ps-draw-timeline),
+#ps-app.is-drawing #ps-draw-rail:is(.is-navigating,.is-tucked){display:none!important}
+#ps-app.is-drawing #ps-draw-space :is(#ps-draw-menu,#ps-draw-reference,#ps-draw-ops,.draw-tool-pop,#ps-draw-timeline,#ps-draw-replay){
+  --draw-pop-pad:12px;
+  position:absolute;color:var(--ps-text);background:var(--draw-panel);
+  box-shadow:0 12px 40px -7px #0004,0 1px 3px #0002;border:1px solid var(--draw-rule);
+  border-radius:20px;overscroll-behavior:contain;pointer-events:auto;
+  font-size:14px;line-height:1.32;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  #ps-app.is-drawing #ps-draw-space :is(#ps-draw-menu,#ps-draw-reference,#ps-draw-ops,.draw-tool-pop,#ps-draw-timeline,#ps-draw-replay){
+    background:var(--draw-glass);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);
+  }
+}
+#ps-app.is-drawing #ps-draw-bar :is([data-paint=move],[data-paint=lasso],[data-paint=menu]) {
+  border-radius:50%;position:relative;isolation:isolate
+}
+#ps-app.is-drawing #ps-draw-bar :is([data-paint=move],[data-paint=lasso],[data-paint=menu])[aria-pressed=true]{color:#fff}
+#ps-app.is-drawing #ps-draw-bar :is([data-paint=move],[data-paint=lasso],[data-paint=menu])[aria-pressed=true]::before{
+  content:"";position:absolute;background:var(--draw-blue);inset:9%;z-index:-1;border-radius:50%;
+}
+#ps-app.is-drawing #ps-draw-bar [data-paint=menu][aria-pressed=true]::after{
+  content:"";position:absolute;top:calc(100% + var(--draw-gutter) - 6px);border:10px solid transparent;
+  border-bottom-color:var(--draw-panel);border-top-width:0;
+}
+#ps-app #ps-draw-space #ps-draw-menu{
+  width:min(362px,calc(100% - 2 * var(--draw-gutter)));left:max(var(--draw-gutter),min(4.5vw,72px));right:auto;
+  padding:13px 10px 10px;display:flex;flex-direction:column;overflow:hidden;z-index:105;
+}
+#ps-draw-menu :is(.draw-action-head,.draw-action-tabs,.draw-action-progress){display:flex;align-items:center;flex:none}
+#ps-draw-menu .draw-action-head{justify-content:space-between;padding:0 6px 4px 10px;font-size:20px}
+#ps-draw-space #ps-draw-menu .draw-action-head button{width:30px;height:30px;justify-content:center;padding:0!important}
+#ps-draw-menu .draw-action-tabs{padding:0 0 9px;gap:1px}
+#ps-draw-space #ps-draw-menu .draw-action-tabs button{
+  flex:1 1 0;justify-content:center;flex-direction:column;gap:4px;height:54px;min-width:0;
+  font-size:11px;font-weight:550;white-space:nowrap;padding:0!important
+}
+#ps-app #ps-draw-menu .draw-action-tabs button svg{width:23px;height:23px;stroke-width:2.35}
+#ps-draw-menu .draw-action-tabs [aria-selected=true]{color:var(--draw-blue)}
+#ps-draw-menu .draw-action-body{
+  min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+  display:flex;flex-direction:column;gap:12px;padding:1px;scroll-padding-block:8px;
+}
+#ps-draw-menu .draw-action-body>*{flex:none}
+#ps-draw-menu .draw-action-body :is(h4,p){margin:0;padding:3px 10px;text-align:left}
+#ps-draw-menu .draw-action-body h4{font-size:13px;font-weight:600;padding-block:1px 0}
+#ps-draw-menu .draw-action-body p{font-size:12px;color:var(--ps-dim);line-height:1.65}
+#ps-draw-menu .draw-action-group{border-radius:15px;overflow:hidden;background:var(--draw-item)}
+#ps-draw-menu .draw-action-group>*+*{border-top:1px solid var(--draw-rule)}
+#ps-draw-space #ps-draw-menu .draw-action-body :is(button,label,.draw-doc-detail){
+  display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:0;position:relative;
+  font-size:14px;line-height:1.35;color:var(--ps-text);width:100%;height:auto;min-height:42px!important;padding:6px 14px!important;
+  margin:0;text-align:start;font-weight:500;white-space:normal;box-shadow:none;
+}
+#ps-draw-menu .draw-action-body button>i{font:500 20px/1 system-ui;color:var(--ps-dim);font-style:normal}
+#ps-draw-menu .draw-action-body button small{font-size:12px;color:var(--ps-dim);white-space:nowrap;font-weight:450}
+#ps-draw-menu .draw-doc-detail b{max-width:70%;text-align:right;overflow-wrap:anywhere}
+#ps-draw-space #ps-draw-menu .draw-action-body .draw-action-back{
+  justify-content:flex-start;font-weight:600;gap:10px;border-radius:9px;color:var(--draw-blue);padding-block:0!important;min-height:32px!important
+}
+#ps-draw-menu [role=switch] i{display:block;width:47px;height:26px;padding:2px;border-radius:17px;background:#87878d99;flex:none;transition:background .15s}
+#ps-draw-menu [role=switch] i::after{content:"";display:block;height:22px;width:22px;background:white;border-radius:50%;box-shadow:0 1px 4px #18182042;transition:transform .14s}
+#ps-draw-menu [role=switch][aria-checked=true] i{background:var(--draw-blue)}
+#ps-draw-menu [role=switch][aria-checked=true] i::after{transform:translateX(21px)}
+#ps-draw-space #ps-draw-menu .draw-action-group label.draw-pref-range{flex-wrap:wrap;gap:0;padding-block:9px!important}
+#ps-draw-menu .draw-pref-range output{font-variant-numeric:tabular-nums;font-size:13px}
+#ps-app #ps-draw-space :is(#ps-draw-menu,#ps-draw-reference,#ps-draw-ops,#ps-draw-timeline,#ps-draw-replay) input[type=range]{
+  width:100%;min-height:22px;height:22px;margin:0;background:transparent;cursor:pointer;accent-color:var(--draw-blue);padding:0!important;touch-action:none
+}
+#ps-draw-menu .draw-action-group :is(select,input[type=number],input[type=color],textarea){
+  font:inherit;max-width:64%;color:var(--ps-text);background:var(--draw-panel);border:1px solid var(--draw-rule);
+  height:30px;border-radius:7px;text-align:right;padding:2px 6px;outline-offset:1px;box-shadow:none;user-select:text;-webkit-user-select:text;
+}
+#ps-draw-menu .draw-action-group textarea{
+  display:block;resize:vertical;width:100%;max-width:none;min-height:110px;padding:10px;text-align:start;font-size:16px;touch-action:manipulation;
+}
+#ps-draw-menu .draw-action-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#ps-draw-menu .draw-action-fields input{width:75px;min-width:0}
+#ps-draw-menu [data-do=clearRecording]{color:#f64848!important}
+#ps-draw-menu .draw-action-progress{justify-content:space-between;padding-left:12px}
+#ps-draw-space #ps-draw-menu .draw-action-progress button{width:auto;color:var(--draw-blue)}
+#ps-draw-menu [inert]{opacity:.5}
+#ps-app #ps-draw-space :is(#ps-draw-reference,#ps-draw-replay,#ps-draw-ops) canvas{
+  display:block;max-width:none!important;max-height:none!important;object-fit:contain!important;border:none;box-shadow:none;background:none;
+}
+#ps-app #ps-draw-space :is(#ps-draw-ops,#ps-draw-timeline){
+  left:50%;bottom:var(--draw-bottom);transform:translateX(-50%);z-index:90;
+  width:min(664px,calc(100vw - 20px));padding:12px 12px 8px;
+}
+#ps-draw-ops:has([data-ops=transform]:not([hidden])){max-width:558px}
+#ps-draw-ops :is(.draw-op-top,.draw-op-tabs,.draw-op-actions,.draw-pop-header,.draw-feather-footer){display:flex;align-items:center;justify-content:center;min-width:0}
+#ps-draw-ops .draw-op-top{gap:8px}
+#ps-draw-ops .draw-op-tabs{
+  border-radius:23px;padding:2px;background:color-mix(in srgb,var(--draw-band) 74%,transparent);flex:1 1 auto;max-width:406px
+}
+#ps-draw-ops .draw-op-top button{width:34px;height:34px;border-radius:20px}
+#ps-draw-ops .draw-op-top [data-op=done]{color:var(--draw-blue)}
+#ps-draw-ops .draw-op-top>button span{display:none}
+#ps-draw-ops .draw-op-tabs button{
+  flex:1 1 25%;width:auto;height:30px;gap:6px;letter-spacing:.02em;font-weight:600;font-size:12px;white-space:nowrap;
+}
+#ps-draw-ops .draw-op-tabs svg{width:17px;height:17px;fill:currentColor}
+#ps-draw-ops [data-op=auto] svg{fill:none;stroke-width:2.6}
+#ps-draw-space #ps-draw-ops .draw-op-tabs button[aria-pressed=true]{background-color:var(--draw-blue)!important;color:white}
+#ps-draw-ops .draw-op-actions{margin-top:6px}
+#ps-draw-ops .draw-op-actions button{
+  flex:1 1 0;width:auto;min-height:48px!important;height:auto;flex-direction:column;gap:3px;font-size:11px;white-space:nowrap;line-height:1.25
+}
+#ps-draw-ops .draw-op-actions button svg{width:21px;height:21px;stroke-width:2.15}
+#ps-draw-ops .draw-op-actions button[aria-pressed=true]{color:var(--draw-blue);background-color:transparent}
+#ps-app #ps-draw-space #ps-draw-ops .draw-tool-pop{
+  left:50%;transform:translateX(-50%);bottom:calc(100% + 8px);width:min(264px,92vw);
+  padding:10px;max-height:min(305px,calc(100dvh - var(--draw-top) - 160px));overflow-y:auto;border-radius:15px
+}
+#ps-draw-ops .draw-tool-pop :is(button,label,.draw-pop-header){width:100%;padding:5px 8px!important;display:flex;align-items:center;justify-content:space-between;min-height:34px;font-size:13px}
+#ps-draw-ops .draw-tool-pop button{height:36px;text-align:left}
+#ps-draw-ops .draw-tool-pop button[aria-pressed=true]::after{content:"✓"}
+#ps-draw-ops .draw-tool-pop .draw-pop-header button,#ps-draw-ops .draw-tool-pop button[data-op=deleteMask]{width:32px}
+#ps-draw-ops .draw-tool-pop .draw-feather-footer button{width:50%;justify-content:center}
+#ps-draw-ops .draw-tool-pop [data-op=applyFeather]{color:var(--draw-blue)}
+#ps-draw-ops .draw-tool-pop input[type=checkbox]{accent-color:var(--draw-blue);width:17px;height:17px}
+#ps-draw-ops .draw-saved-list{font-size:13px;text-align:center;color:var(--ps-dim)}
+#ps-draw-ops .draw-saved-list>div{display:flex;align-items:center;border-top:1px solid var(--draw-rule)}
+#ps-draw-ops .draw-saved-list button[data-op=load]{flex:1 1 auto;gap:10px;justify-content:flex-start;height:48px}
+#ps-draw-ops .draw-saved-list button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ps-draw-ops .draw-saved-list button canvas{width:56px;height:38px;flex:none;border-radius:5px}
+#ps-app #ps-draw-space #ps-draw-timeline{width:min(500px,calc(100% - 105px));display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:4px;padding:7px 8px}
+#ps-draw-timeline :is(.draw-frames,.draw-frame-controls,.draw-frame-controls label),#ps-draw-reference .draw-ref-grip,#ps-draw-replay>div{display:flex;align-items:center;gap:4px}
+#ps-draw-timeline .draw-frames{position:relative;overflow:auto;max-width:100%;scrollbar-width:thin}
+#ps-draw-timeline .draw-frame-controls{grid-column:1/-1;justify-content:flex-end}
+#ps-draw-timeline .draw-frame-controls label{flex:1 1 0;min-width:0;font-size:11px}
+#ps-draw-timeline .draw-frame-controls label output{min-width:40px;white-space:nowrap}
+#ps-draw-timeline button,#ps-draw-reference button,#ps-draw-replay button{width:31px;height:33px}
+#ps-draw-timeline :is([data-step=prev],[data-step=next]){font-size:24px}
+#ps-draw-timeline button svg,#ps-draw-reference button svg,#ps-draw-replay button svg{width:18px;height:18px}
+#ps-draw-timeline .draw-frames button,#ps-draw-timeline [data-step=onion],#ps-draw-reference button:not([data-step=close]){
+  width:auto;padding-inline:9px!important;font-size:12px;white-space:nowrap
+}
+#ps-draw-timeline .draw-frames button{background:var(--draw-item)}
+#ps-draw-timeline .draw-frames button[aria-pressed=true]{color:white;background:var(--draw-selected)}
+#ps-app #ps-draw-space #ps-draw-reference{
+  z-index:92;width:min(274px,72vw);padding:6px;overflow:hidden;right:12px;top:calc(var(--draw-top) + 12px)
+}
+#ps-draw-reference .draw-ref-grip{touch-action:none;cursor:move;padding:0 3px 5px 8px}
+#ps-draw-reference strong,#ps-draw-replay strong{flex:1}
+#ps-draw-reference canvas{width:100%;height:clamp(88px,24dvh,216px);border-radius:13px}
+#ps-app #ps-draw-space #ps-draw-replay{
+  z-index:108;top:calc(var(--draw-top) + 5vh);left:50%;transform:translateX(-50%);padding:6px 14px;
+  width:min(82vw,720px);display:flex;flex-direction:column;gap:6px
+}
+#ps-draw-replay canvas{width:100%;height:min(57vh,calc(100dvh - var(--draw-top) - 130px))}
+#ps-draw-replay output{min-width:68px;text-align:right;font-size:12px}
+@media(max-width:620px){
+  #ps-app.is-drawing #ps-draw-space #ps-draw-bar{--draw-btn:min(39px,calc((100vw - 14px) / 11));padding-inline:5px}
+  #ps-app.is-drawing #ps-draw-space #ps-draw-bar [data-paint=pencil]{display:inline-flex}
+  #ps-app #ps-draw-space #ps-draw-menu{left:var(--draw-gutter);width:min(362px,calc(100% - 2 * var(--draw-gutter)))}
+  #ps-app #ps-draw-space #ps-draw-ops{width:calc(100% - 12px);padding:7px 6px 5px}
+  #ps-draw-ops .draw-op-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:3px}
+  #ps-draw-ops .draw-op-actions button{min-height:44px!important;font-size:11px;gap:1px}
+  #ps-draw-ops .draw-op-tabs button{gap:4px;font-size:11px;height:31px}
+  #ps-draw-ops .draw-op-top{gap:2px}
+  #ps-draw-ops [data-ops=transform] .draw-op-tabs button svg{display:none}
+  #ps-draw-ops .draw-op-tabs button svg{width:14px;height:14px}
+  #ps-app #ps-draw-space #ps-draw-timeline{width:calc(100% - 10px)}
+  #ps-app #ps-draw-space #ps-draw-ops .draw-tool-pop{max-height:calc(100dvh - var(--draw-top) - 195px)}
+  #ps-draw-menu .draw-action-body :is(select,input[type=number]){font-size:16px}
+  #ps-app #ps-draw-space #ps-draw-menu .draw-action-tabs button{font-size:10px}
+}
+@media(max-height:500px){
+  #ps-app #ps-draw-space #ps-draw-menu{padding-block:4px}
+  #ps-app #ps-draw-space #ps-draw-menu .draw-action-tabs button{height:41px;gap:1px}
+  #ps-app #ps-draw-space #ps-draw-ops{padding-block:5px 2px}
+  #ps-draw-ops .draw-op-actions{margin-top:1px}
+  #ps-draw-ops .draw-op-actions button{min-height:38px!important;gap:0}
+  #ps-app.is-drawing{--draw-bottom:4px}
+}
+@media(prefers-reduced-transparency:reduce){
+  #ps-app.is-drawing #ps-draw-space :is(#ps-draw-menu,#ps-draw-reference,#ps-draw-ops,.draw-tool-pop,#ps-draw-timeline,#ps-draw-replay){
+    background:var(--draw-panel);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+/* Keep English tool names inside their active segment on phone screens. */
+:root[lang=en] #ps-draw-ops .draw-op-tabs button{letter-spacing:0;gap:4px}
+:root[lang=en] #ps-draw-ops .draw-op-actions button{font-size:11px;white-space:normal}
+:root[lang=en] #ps-draw-ops .draw-op-actions span{max-width:100%}
+@media(max-width:444px){
+  :root[lang=en] #ps-draw-ops .draw-op-tabs button svg{display:none}
+  :root[lang=en] #ps-draw-ops .draw-op-tabs button{font-size:10.5px}
+  :root[lang=en] #ps-draw-ops .draw-op-actions button{font-size:10.5px}
+}
+@media(max-width:365px){
+  :root[lang=en] #ps-draw-ops [data-ops=transform] .draw-op-tabs button{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #ps-draw-menu [role=switch] i,#ps-draw-menu [role=switch] i::after{transition:none}
+}

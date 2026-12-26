@@ -59,7 +59,12 @@ try{
  }
  const start=await $("#ps-display").boundingBox();
  await $("#ps-canvas-area").dispatchEvent("pointermove",{clientX:start.x+start.width/2,clientY:start.y+start.height/2,pointerType:"pen",buttons:0,pressure:.2,pointerId:99});
- assert.equal(await ring.isVisible(),false,"Drawing mode hides hover");
+ assert.equal(await ring.isVisible(),true,"A hovering stylus needs a locator in drawing mode");
+ const hover=await ring.boundingBox();
+ assert.ok(hover.width>=4&&hover.width<start.width*274/W,JSON.stringify(hover));
+ assert.ok(Math.abs(hover.x+hover.width/2-start.x-start.width/2)<1);
+ await $("#ps-canvas-area").dispatchEvent("pointerleave",{pointerType:"pen",buttons:0,pointerId:99});
+ assert.equal(await ring.isVisible(),false,"Leaving range clears the locator");
  for(const tool of ["b","e","Shift+b"]){
    await page.keyboard.press(tool);await pause(60);
    await pen("mousePressed",720,.17,745);
@@ -93,5 +98,5 @@ try{
  assert.ok(actual&&Math.abs(actual.width-274*(.08+.92*.2)*dest.width/W)<1,JSON.stringify({actual,dest}));
  await pen("mouseReleased",945,0,820);
  assert.deepEqual(errors,[]);
- console.log("PASS no drawing-mode ring. Normal mode 274 px pressure brush (CSS px)",sizes,"hover, stroke dynamics, first contact, release, cancel and 100% zoom");
+ console.log("PASS pen hover locator and hidden on contact. Normal mode 274 px pressure brush (CSS px)",sizes,"hover, stroke dynamics, first contact, release, cancel and 100% zoom");
 }finally{await browser.close()}

@@ -7,7 +7,9 @@ function createPsDrawingMode(api){
     gallery:"M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 5M16 8h.01",
     menu:"M20 3l-4 4-3-3 4-3a6 6 0 0 0-8 7L2.8 15a3 3 0 0 0 4.2 4.2l7-6.2a6 6 0 0 0 6-10Zm-15 14h.01",
     adjust:"M3 18l11-11 3 3-11 11-3-3Zm8-8 3 3M6 3v5M3.5 5.5h5M19 14v5M16.5 16.5h5M18 2v3M16.5 3.5h3",
-    lasso:"M8 17C2 15 1 9 5 6c3-3 13-4 16 1 3 6-4 10-10 10m0 0c0 3-5 3-5 0s5-3 5 0-1 5-5 5",
+    lasso:"M19 4H9a4 4 0 0 0-4 4c0 5 14 3 14 8a4 4 0 0 1-4 4H5m3-4h8M8 8h8",
+    canvas:"M3 3h18v18H3zM7 8q6-8 5 4t5 4",
+    video:"M6 3l14 9-14 9z",prefs:"M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6zm8 3a3 3 0 1 1 0 6 3 3 0 1 1 0-6",
     move:"M4 3l16 10-8 1-4 7z",
     more:"M4 12h.01M12 12h.01M20 12h.01",fit:"M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M7 8h10v8H7z",
     brush:"M9 12C13 7 20 2 21 3s-4 9-8 12m-4-3 4 3c-1 5-5 6-11 5 5-1 1-7 7-8ZM12 9l4 3",
@@ -36,20 +38,24 @@ function createPsDrawingMode(api){
   try{const s=JSON.parse(localStorage.getItem(pref));right=s?.right===true;history=Array.isArray(s?.colors)?s.colors.filter(c=>/^#[\da-f]{6}$/i.test(c)).slice(0,12):[]}catch{}
   const remember=()=>{try{localStorage.setItem(pref,JSON.stringify({right,colors:history}))}catch{}};
   const control=(k,label)=>'<div role="slider" tabindex="0" aria-orientation="vertical" aria-label="'+label+'" title="'+label+'" class="draw-slider" data-slider="'+k+'"><div class="draw-track"><i></i></div><output></output></div>';
-  head.innerHTML=btn("gallery","图库","图库")+btn("menu","绘画操作")+btn("adjust","滤镜")+btn("lasso","套索工具")+btn("move","移动工具")+
+  head.innerHTML=btn("gallery","图库","图库")+btn("menu","绘画操作")+btn("adjust","滤镜")+btn("lasso","选区工具")+btn("move","变换工具")+
     '<div class="draw-caption"><button type="button" data-paint="fit" title="适合屏幕" aria-label="适合屏幕">'+svg("more")+'<b id="ps-draw-doc"></b><span id="ps-draw-zoom"></span></button></div>'+
     Object.entries(actions).map(([k,title])=>btn(k,title)).join("")+btn("layers","图层")+btn("color","颜色");
   rail.innerHTML=control("size","笔刷大小")+btn("eyedropper","取色后回到画笔")+control("opacity","不透明度")+
-    '<i></i>'+btn("undo","撤销")+btn("redo","重做")+'<div class="draw-bubble" hidden><b></b><span><i></i></span></div>';
-  tools.innerHTML=btn("pencil","铅笔","铅笔")+btn("fit","适合屏幕","适合屏幕")+btn("library","画笔库","画笔库","brush")+btn("settings","画笔设置","画笔设置")+btn("mirror","对称绘制","对称绘制")+
-    btn("side","切换工具条位置","工具条移到右侧")+btn("original","实际像素","实际像素","fit")+btn("plus","新建图层","新建图层")+btn("export","导出或保存工程","导出或保存工程")+
-    btn("help","手势与笔压","手势与笔压")+'<div class="draw-notes" hidden>仅触控笔与数位笔可以落笔。手指或鼠标拖动画布，双指捏合缩放，双指轻点撤销，三指轻点重做。再点当前画笔即可选笔。若笔被识别为鼠标，请检查驱动和 Windows Ink。</div>';
+    '<i></i>'+btn("undo","撤销")+btn("redo","重做")+'<div class="draw-bubble" hidden><b></b><span><canvas width="1" height="1" aria-hidden="true"></canvas></span><small></small></div>';
   $("ps-draw-layer-header").innerHTML='<strong>图层</strong>'+btn("details","更多图层操作","","more")+btn("plus","新建图层")+btn("close","关闭图层");
   $("ps-draw-info").innerHTML='<span id="ps-draw-input">'+svg("pressure")+'<b>仅限笔输入</b><i></i></span><button type="button" data-paint="layers" title="当前图层"></button>'+btn("plus","新建图层");
   picker.innerHTML='<div class="draw-panel-title"><strong>颜色</strong>'+btn("swap","交换前景色和背景色")+btn("close","关闭颜色")+'</div>'+
     '<div id="ps-draw-wheel" aria-label="色相"><i></i><div id="ps-draw-sv" aria-label="饱和度与亮度"><i></i></div></div>'+
     '<div class="draw-hex"><i></i><input type="text" id="ps-draw-hex" aria-label="十六进制色值" maxlength="7" spellcheck="false">'+btn("keep","保存色板","存为色板","plus")+'</div>'+
     '<div class="draw-history" aria-label="颜色历史"></div>';
+  const {prefs,save}=psDrawPreferences();
+  let editPointer=null,rapidTimeout=0,rapidTick=0;
+  const ui={app,root,tools,rail,svg,run,sync,closeAll,on,save,btn,fit:api.fit,refit:api.refit,
+    right:()=>right,busy:()=>strokeDown||!!editPointer,
+    resume:()=>api.tool(lastPenTool)};
+  const context=createPsDrawTools(ui,api.art,prefs);
+  const extra=createPsDrawActions(ui,api.art,prefs,context);
   function announceInput(e){
     if(!on())return;
     const read=$("ps-draw-input"),pen=e.pointerType==="pen",n=pen?Math.round(100*(e.pressure??0)):0;
@@ -125,11 +131,20 @@ function createPsDrawingMode(api){
         const min=size?s.min:1,n=Math.round(min+(max-min)*Math.pow(t,size?2.3:1));
         api.change(type,n);updateRail();
         bubble.hidden=false;
-        bubble.querySelector("b").textContent=(size?"大小 ":s.tool==="mixer"?"流量 ":"不透明度 ")+n+(size?" px":"%");
-        const sample=bubble.querySelector("i"),diameter=Math.min(58,size?n:32);
-        sample.style.width=sample.style.height=diameter+"px";sample.style.opacity=size?1:n*.01;
-        const h=rail.getBoundingClientRect();
-        bubble.style.top=clamp(e.clientY-h.top-bubble.offsetHeight/2,0,h.height-bubble.offsetHeight)+"px";
+        const sample=bubble.querySelector("canvas"),tip=api.drawRailTip(sample);
+        const h=rail.getBoundingClientRect(),limit=Math.max(48,Math.min(300,innerWidth-h.width-90,innerHeight*.43));
+        const scale=Math.min(1,limit/Math.max(tip.w,tip.h));
+        sample.style.width=Math.max(1,tip.w*scale)+"px";
+        sample.style.height=Math.max(1,tip.h*scale)+"px";
+        sample.style.opacity=size?1:n*.01;
+        const en=document.documentElement.lang==="en";
+        const kind=size?(en?"Size ":"大小 "):s.tool==="mixer"?(en?"Flow ":"流量 "):(en?"Opacity ":"不透明度 ");
+        bubble.querySelector("b").textContent=kind+n+(size?" px":"%");
+        const note=bubble.querySelector("small"),parts=[];
+        if(tip.pressure!==null)parts.push((en?"Pressure ":"笔压 ")+tip.pressure+"% · ≈ "+Math.round(tip.diameter)+" px");
+        if(scale<1)parts.push((en?"Preview ":"预览 ")+Math.max(.1,Math.round(scale*1000)/10)+"%");
+        note.hidden=!parts.length;note.textContent=parts.join("\n");
+        bubble.style.top=clamp(e.clientY-h.top-bubble.offsetHeight/2,-h.top+6,innerHeight-h.top-bubble.offsetHeight-6)+"px";
       };
       d.onpointerdown=e=>{
         if(e.button||strokeDown)return;
@@ -154,21 +169,24 @@ function createPsDrawingMode(api){
     if(!s.docs){exit();return}
     $("ps-draw-doc").textContent=s.name;
     if(actions[s.tool])lastPenTool=s.tool;
-    rail.classList.toggle("is-navigating",["move","lasso"].includes(s.tool));
+    context.read();
+    rail.classList.toggle("is-navigating",context.geometry());
+    rail.classList.toggle("is-tucked",!prefs.rail);
+    const geometry=api.art.state();
     $("ps-draw-layer-header").querySelector('[data-paint="details"]').setAttribute("aria-pressed",String(details));
     if(expanded&&s.layerId!==expanded)collapseBlend();
     $("ps-draw-zoom").textContent=(s.zoom<.1?Number((s.zoom*100).toFixed(1)):Math.round(s.zoom*100))+"%";
     for(const el of head.querySelectorAll("[data-paint]")){
       const k=el.dataset.paint;
-      if(actions[k]||["menu","layers","color","gallery","lasso","move"].includes(k))el.setAttribute("aria-pressed",String(s.tool===k||activePanel===k));
+      const active=k==="move"?!!geometry.transform:k==="lasso"?!geometry.transform&&(geometry.selection||context.geometry()):s.tool===k||activePanel===k;
+      if(actions[k]||["menu","layers","color","gallery","lasso","move"].includes(k))el.setAttribute("aria-pressed",String(active));
     }
     rail.querySelector('[data-paint="undo"]').disabled=!s.canUndo;
     rail.querySelector('[data-paint="redo"]').disabled=!s.canRedo;
     rail.querySelector('[data-paint="eyedropper"]').setAttribute("aria-pressed",String(sampling));
     rail.classList.toggle("is-right",right);
     $("ps-draw-info").querySelector('[data-paint="layers"]').textContent=s.layer||"未选择图层";
-    tools.querySelector('[data-paint="side"] span').textContent=right?"工具条移到左侧":"工具条移到右侧";
-    tools.querySelector('[data-paint="mirror"] span').textContent=s.mirror;
+    extra.sync(s);
     updateRail();colorUI();
   }
   // Mirror the two compact non-preset tools. Their values live in the same
@@ -272,6 +290,7 @@ function createPsDrawingMode(api){
   }
   function showPanel(k){
     activePanel=k;picker.hidden=k!=="color";tools.hidden=k!=="menu";
+    api.hideCursor();if(k==="menu")extra.menu();
     gallery.hidden=k!=="gallery";if(k==="gallery")renderGallery();
     if(k!=="layers"){collapseBlend();details=false;app.classList.remove("draw-layer-details")}
     app.classList.toggle("draw-layers",k==="layers");
@@ -320,32 +339,37 @@ function createPsDrawingMode(api){
   let gesture=null,penId=null;
   function exit(){
     if(!on()||strokeDown)return;
-    closeAll();
-    const saved=previous;previous=null;
+    if(!context.finish())return;
+    closeAll();stopRapid();extra.exit();editPointer=null;api.hideCursor();
+    const saved=previous;previous=null;context.read();
     app.classList.remove("is-drawing","draw-layers");root.hidden=true;
-    gesture=null;nav.clear();penId=null;sampling=false;tools.querySelector(".draw-notes").hidden=true;
+    gesture=null;nav.clear();penId=null;sampling=false;
     api.restore(saved);
   }
   function run(k){
-    if(!on()||strokeDown)return;
+    if(!on()||ui.busy())return;
+    const fromGeometry=context.geometry();
+    if(!["move","lasso","undo","redo","fit","original","color","menu","layers","gallery","side","details"].includes(k)&&!context.finish())return;
     if(k==="adjust"){closeAll();api.openFilters(head.querySelector('[data-paint="adjust"]'));return}
     if(k==="details"){
       collapseBlend();details=!details;app.classList.toggle("draw-layer-details",details);api.layers();sync();return;
     }
     if(k==="lasso"||k==="move"){
-      closeAll();sampling=false;api.tool(api.get().tool===k?lastPenTool:k);sync();return;
+      closeAll();sampling=false;context.toggle(k);sync();return;
     }
     if(["layers","color","menu","gallery"].includes(k)){
       brush.close();showPanel(activePanel===k?"":k);return;
     }
-    if(k==="help"){const el=tools.querySelector(".draw-notes");el.hidden=!el.hidden;if(!el.hidden)el.scrollIntoView({block:"nearest"});return}
     if(k==="side"){right=!right;remember();sync();api.refit();return}
     if(k==="mirror"){api.mirror();sync();return}
     if(k==="keep"){recordColor();api.keep();colorHistory();return}
     if(k==="swap"){api.swap();colorUI();return}
     if(k==="plus"){api.add();sync();return}
     if(k==="eyedropper"&&sampling){sampling=false;api.tool(toolBefore);sync();return}
-    if(actions[k]||k==="eyedropper"){select(k);return}
+    if(actions[k]||k==="eyedropper"){
+      if(fromGeometry&&actions[k]){closeAll();sampling=false;api.tool(k);sync()}else select(k);
+      return;
+    }
     closeAll();
     if(k==="fit")api.fit();
     else if(k==="original")api.one();
@@ -363,11 +387,14 @@ function createPsDrawingMode(api){
     if(e.target.closest("input,textarea,select,[contenteditable=true]")&&e.key!=="Escape")return false;
     const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
     if(strokeDown){if(k==="escape"){api.cancel();strokeDown=false;penId=null}return true}
+    if(!activePanel&&!brush.opened()&&context.key(k))return true;
+    if(ctrl&&k==="t"){run("move");return true}
+    if(ctrl&&k==="d"&&api.art.state().selection&&!api.art.state().transform){api.art.command("clear");sync();return true}
     if(k==="escape"){
       if(expanded)collapseBlend();
       else if(activePanel||brush.opened())closeAll();
       else if(sampling)run("eyedropper");
-      else if(["lasso","move"].includes(api.get().tool))select(lastPenTool);
+      else if(context.geometry())select(lastPenTool);
       else exit();
       return true;
     }
@@ -385,6 +412,19 @@ function createPsDrawingMode(api){
     // Don't let a hidden PS toolbar switch to a destructive tool.
     return !ctrl||["t","r","i","j","u","w","l","m","a","v","o","n","g","f"].includes(k);
   }
+  function stopRapid(){
+    clearTimeout(rapidTimeout);clearInterval(rapidTick);rapidTimeout=rapidTick=0;
+  }
+  function armRapid(){
+    stopRapid();
+    if(!prefs.taps||!gesture?.touch||![2,3].includes(nav.size)||gesture.panned)return;
+    const n=nav.size;
+    const step=()=>{
+      if(!on()||strokeDown||gesture?.panned||nav.size!==n){stopRapid();return}
+      gesture.held=true;run(n===2?"undo":"redo");
+    };
+    rapidTimeout=setTimeout(()=>{step();if(gesture?.held)rapidTick=setInterval(step,120)},prefs.delay*1000);
+  }
   function resetNav(){
     if(!nav.size){gesture=null;return}
     const [a,b]=[...nav.values()],s=api.get();
@@ -392,25 +432,38 @@ function createPsDrawingMode(api){
   }
   function down(e){
     if(!on()||!e.target.closest("#ps-canvas-area")||e.target.closest("button,textarea,a,input,select,[contenteditable=true]"))return;
+    if(extra.beforeDown()) {e.preventDefault();e.stopImmediatePropagation();return}
     if(e.pointerType==="pen"){
       if(penId!==null&&penId!==e.pointerId){e.stopImmediatePropagation();return}
       if(e.button!==0&&e.button!==5&&!(e.buttons&32))return;
-      gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
+      if(editPointer){api.cancel();editPointer=null}
+      stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
+      api.hideCursor();
       if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
       announceInput(e);return;
     }
+    if(!strokeDown&&context.geometry()&&e.button===0&&!nav.size&&!editPointer){
+      editPointer={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
+      return;
+    }
     e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
     if(strokeDown||e.button>1)return;
+    if(editPointer){
+      const first=editPointer;editPointer=null;api.cancel();
+      gesture={at:performance.now(),max:1,travel:0,touch:e.pointerType==="touch"};
+      nav.set(first.id,first);
+    }
     // Navigation pointers stay out of the document pointer map. A resting
     // finger cannot cancel a captured pen or become a dot after a pinch.
     if(!nav.size)gesture={at:performance.now(),max:0,travel:0,touch:e.pointerType==="touch"};
     surface.setPointerCapture(e.pointerId);
     nav.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});
     gesture.max=Math.max(gesture.max,nav.size);
-    resetNav();announceInput(e);
+    resetNav();armRapid();announceInput(e);
   }
   function move(e){
     if(!on())return;
+    if(editPointer?.id===e.pointerId){editPointer.x=e.clientX;editPointer.y=e.clientY;return}
     if(e.pointerType==="pen"){
       if(strokeDown&&penId===e.pointerId)announceInput(e);
       return;
@@ -422,23 +475,26 @@ function createPsDrawingMode(api){
     gesture.travel=Math.max(gesture.travel,Math.hypot(p.x-p.x0,p.y-p.y0));
     // Small two-finger tap drift must not pan the image before undoing.
     if(nav.size>2||(!gesture.panned&&gesture.travel<(gesture.max>1?9:4)))return;
+    stopRapid();if(gesture.held||nav.size>1&&!prefs.pinch)return;
     gesture.panned=true;
     const [a,b]=[...nav.values()],cx=b?(a.x+b.x)/2:a.x,cy=b?(a.y+b.y)/2:a.y,d=b?Math.max(3,Math.hypot(b.x-a.x,b.y-a.y)):1;
     api.pan(gesture.anchor,cx,cy,d);
   }
   function up(e){
     if(!on())return;
+    if(e.pointerId===editPointer?.id){editPointer=null;queueMicrotask(sync);return}
     if(e.pointerId===penId){
       strokeDown=false;penId=null;
+      if(context.geometry())queueMicrotask(sync);
       if(e.type==="pointerup"&&sampling)queueMicrotask(()=>{if(on()&&sampling){sampling=false;api.tool(toolBefore);sync()}});
       return;
     }
     if(e.pointerType==="pen")return;
     e.stopImmediatePropagation();
     if(!nav.has(e.pointerId))return;
-    nav.delete(e.pointerId);
+    stopRapid();nav.delete(e.pointerId);
     if(e.type!=="pointerup"&&gesture)gesture.touch=false;
-    if(!nav.size&&gesture?.touch&&!gesture.panned&&gesture.travel<9&&performance.now()-gesture.at<330&&[2,3].includes(gesture.max)){
+    if(prefs.taps&&!nav.size&&gesture?.touch&&!gesture.panned&&!gesture.held&&gesture.travel<9&&performance.now()-gesture.at<Math.max(330,prefs.delay*1000)&&[2,3].includes(gesture.max)){
       run(gesture.max===2?"undo":"redo");
     }
     resetNav();
@@ -478,7 +534,10 @@ function createPsDrawingMode(api){
     for(const [name,fn] of Object.entries({pointerdown:down,pointermove:move,pointerup:up,pointercancel:up,lostpointercapture:up})){
       surface.addEventListener(name,fn,{capture:true,passive:false});
     }
-    window.addEventListener("blur",()=>{palms.clear();strokeDown=false;gesture=null;penId=null;nav.clear()});
+    window.addEventListener("blur",()=>{palms.clear();stopRapid();strokeDown=false;gesture=null;penId=null;editPointer=null;nav.clear();api.hideCursor()});
   }
-  return {bind,enter,exit,on,sync,hotkey,announceInput,updateRail,decorateLayer};
+  return {bind,enter,exit,on,sync,hotkey,announceInput,updateRail,decorateLayer,prefs,
+    geometry:context.geometry,fillActive:context.fillActive,autoTolerance:context.autoTolerance,refreshTools:context.read,
+    contact:()=>strokeDown,startPlaced:()=>{closeAll();context.transform("uniform");sync()},
+    viewSource:()=>on()?extra.viewSource():null,painted:extra.painted};
 }

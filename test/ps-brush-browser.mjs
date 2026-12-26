@@ -41,13 +41,16 @@ assert.equal(await $("#ps-draw-bar").isVisible(),false,"cancelled creation shoul
 const mode=async draw=>{
   await click("#ps-mode-btn");
   const options=$('.ps-menu-drop[data-active-menu="mode"] [role=menuitemradio]');
-  assert.equal(await options.count(),2);
+  assert.equal(await options.count(),3);
   assert.equal(await options.nth(draw?0:1).getAttribute("aria-checked"),"true");
   await options.nth(draw?1:0).click();
 };
 const tap=async k=>{
   const opt=$('#ps-draw-space [data-paint="'+k+'"]:visible');
-  if(!await opt.count()&&["fit","pencil"].includes(k))await click('#ps-draw-bar [data-paint="menu"]');
+  if(!await opt.count()&&k==="fit"){
+    await click('#ps-draw-bar [data-paint="menu"]');
+    await click('#ps-draw-menu [data-draw-tab="help"]');
+  }
   await opt.first().click();
 };
 const refreshBox=async()=>Object.assign(rect,await $("#ps-display").boundingBox());
@@ -164,7 +167,7 @@ await key("Escape");
 const slider='#ps-draw-rail [data-slider="size"]';
 await $(slider).focus();const before=await readSize();await key("ArrowUp");assert.equal(await readSize(),before+1);
 await tap("color");await $("#ps-draw-hex").fill("#829c46");await key("Enter");await tap("color");
-await tap("menu");await tap("side");await tap("menu");
+await tap("menu");await click('#ps-draw-menu [data-draw-tab="prefs"]');await tap("side");await tap("menu");
 assert.ok((await $("#ps-draw-rail").boundingBox()).x>640);await refreshBox();
 await stroke(385,.85,.85);
 const dot=await ev(()=>Array.from(document.querySelector("#ps-display").getContext("2d").getImageData(155,385,1,1).data));
