@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.13",
+    "date": "2026-12-27",
+    "title": "V4.13 · 笔触零相位与更细动态",
+    "notes": [
+      "绘画：动作过滤改为对称零相位滤波，不再让整条线滞后或把曲线压扁；未结算的笔尖尾巴用临时预览层即时显示，不写入最终像素，默认仍为无。",
+      "绘画：合并指针采样加入真实时间戳，新增起笔渐细、速度影响大小、速度影响流量与笔压平滑四项动态，均默认 0，不影响原有笔刷。"
+    ],
+    "en": [
+      "V4.13 · Hand feel",
+      "Zero-phase; live tail preview.",
+      "Taper, speed, pressure smoothing."
+    ]
+  },
+  {
     "version": "4.12",
     "date": "2026-12-27",
     "title": "V4.12 · GPU 工具扩展与笔触优化",
@@ -10,9 +24,9 @@
     ],
     "en": [
       "V4.12 · GPU ink",
-      "GPU eraser, select, texture, blend.",
-      "Fixes blob, pinch, dots; motion filter.",
-      "Sharper HiDPI; Pencil roll."
+      "GPU erase, select, texture, blend;",
+      "fix blob, pinch; filter; sharp HiDPI.",
+      "Pencil roll."
     ]
   },
   {
@@ -25,8 +39,8 @@
     ],
     "en": [
       "V4.11 · GPU brush",
-      "Brushes paint on the GPU via WebGL 2, cutting lag.",
-      "Falls back to Canvas 2D for erasers and complex cases."
+      "GPU WebGL 2 brushes; less lag.",
+      "Canvas 2D fallback."
     ]
   },
   {
@@ -40,9 +54,9 @@
     ],
     "en": [
       "V4.10 · Fixes",
-      "Fixes brush dots, lag and selection stutter.",
-      "Imports XMP/JSON presets; keeps quality.",
-      "Restores shadows and photo detail."
+      "Fix brush dots, lag, selection.",
+      "XMP/JSON presets; quality.",
+      "Shadow/detail fix."
     ]
   },
   {

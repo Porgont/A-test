@@ -134,6 +134,34 @@ test("motion filtering removes jitter and expression restores detail only when a
   assert.ok(band(expr)>band(filtered)&&band(expr)<=band(raw),"expression restores some stroke detail");
   assert.ok(filtered.alpha(Math.round(pts[80][0]),Math.round(pts[80][1]))>0,"filtered stroke catches up to final pointer");
 });
+test("taper start, speed response and pressure smoothing are opt-in and affect ink",()=>{
+  const base=ink.normalize({});
+  assert.deepEqual([base.pressureSmooth,base.taperStart,base.speedSize,base.speedFlow],[0,0,0,0]);
+  const clamped=ink.normalize({pressureSmooth:180,taperStart:-5,speedSize:140,speedFlow:-1});
+  assert.deepEqual([clamped.pressureSmooth,clamped.taperStart,clamped.speedSize,clamped.speedFlow],[100,0,100,0]);
+  const taperPts=Array.from({length:106},(_,i)=>[10+i*2,60.5]);
+  const plainTaper=raster({size:16,hard:100,spacing:8},taperPts);
+  const tapered=raster({size:16,hard:100,spacing:8,taperStart:100},taperPts);
+  assert.ok(tapered.span(160)>tapered.span(13)*2,"taper makes the beginning much thinner");
+  assert.ok(Math.abs(tapered.span(160)-plainTaper.span(160))<=2,"taper settles to full width");
+  const slow=Array.from({length:46},(_,i)=>[30+i*4,60.5]),fast=Array.from({length:10},(_,i)=>[30+i*20,60.5]);
+  const slowR=raster({size:16,hard:100,spacing:8,speedSize:100},slow),fastR=raster({size:16,hard:100,spacing:8,speedSize:100},fast);
+  assert.ok(slowR.span(100)>fastR.span(100)*2,"fast movement thins the brush");
+  const wiggle=Array.from({length:101},(_,i)=>[20+i*2,60.5,{pressure:i%2?.12:1}]);
+  const rawP=raster({size:24,hard:100,spacing:6,sizeControl:"pressure",minSize:20},wiggle);
+  const smoothP=raster({size:24,hard:100,spacing:6,sizeControl:"pressure",minSize:20,pressureSmooth:85},wiggle);
+  const spread=r=>{const s=[];for(let x=90;x<=130;x+=2)s.push(r.span(x));return Math.max(...s)-Math.min(...s)};
+  assert.ok(spread(smoothP)<spread(rawP),"pressure smoothing reduces stroke width oscillation");
+});
+test("zero-phase motion filtering exposes a provisional tail without committing it",()=>{
+  const s=ink.begin({size:8,motionFilter:60,motionExpr:0},{width:240,height:125});
+  for(let i=0;i<20;i++)s.point(30+i*3,60+Math.sin(i)*2);
+  const tail=s.preview();
+  assert.ok(tail&&tail.length>=2,"unsettled tail is available for preview");
+  assert.equal(s.preview().length,tail.length);
+  s.finish();
+  assert.equal(s.preview(),null,"preview clears once the stroke settles");
+});
 test("Apple Pencil Pro twist roll rotates angled brushes when enabled",()=>{
   const cfg={size:28,angle:0,roundness:35,hard:100,spacing:6};
   const pen=p=>({pressure:.8,twist:p});

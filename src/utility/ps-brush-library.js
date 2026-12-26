@@ -21,7 +21,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
   };
   const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
   const labels={tip:"画笔笔尖形状",dynamics:"形状动态",scattering:"散布",texture:"纹理",dual:"双重画笔",colors:"颜色动态",transfer:"传递",pose:"画笔笔势",noise:"杂色",wet:"湿边",build:"建立",smoothing:"平滑",protect:"保护纹理"};
-  const captions={size:"大小",hard:"硬度",spacing:"间距",angle:"角度",roundness:"圆度",flipX:"翻转 X",flipY:"翻转 Y",opacity:"不透明度",flow:"流量",smooth:"平滑",minSize:"最小直径",minOp:"最小不透明度",minFlow:"最小流量",minRound:"最小圆度",sizeJitter:"大小抖动",roundJitter:"圆度抖动",angleJitter:"角度抖动",randomX:"翻转 X 抖动",randomY:"翻转 Y 抖动",scatter:"散布",scatterBoth:"两轴",count:"数量",countJitter:"数量抖动",textureScale:"缩放",invert:"反相",brightness:"亮度",contrast:"对比度",depth:"深度",depthJitter:"深度抖动",minDepth:"最小深度",texEach:"为每个笔尖设置纹理",dualSize:"大小",dualSpacing:"间距",dualScatter:"散布",dualCount:"数量",dualFlip:"翻转",dualBoth:"两轴",perTip:"应用每笔尖",colorJitter:"前景/背景抖动",hueJitter:"色相抖动",satJitter:"饱和度抖动",brightJitter:"亮度抖动",purity:"纯度",opJitter:"不透明度抖动",flowJitter:"流量抖动",tiltX:"倾斜 X",tiltY:"倾斜 Y",rotation:"旋转",pressure:"压力",overrideX:"覆盖倾斜 X",overrideY:"覆盖倾斜 Y",overrideRotation:"覆盖旋转",overridePressure:"覆盖压力",noiseAmount:"杂色强度",wetAmount:"边缘浓度",buildRate:"喷绘频率",catchUp:"描边结束时补齐",fade:"渐隐步数",spacingOn:"启用间距",curve:"压感曲线",textureType:"图案",textureMode:"模式",dualMode:"模式",mode:"模式"};
+  const captions={size:"大小",hard:"硬度",spacing:"间距",angle:"角度",roundness:"圆度",flipX:"翻转 X",flipY:"翻转 Y",opacity:"不透明度",flow:"流量",smooth:"平滑",minSize:"最小直径",minOp:"最小不透明度",minFlow:"最小流量",minRound:"最小圆度",sizeJitter:"大小抖动",roundJitter:"圆度抖动",angleJitter:"角度抖动",randomX:"翻转 X 抖动",randomY:"翻转 Y 抖动",scatter:"散布",scatterBoth:"两轴",count:"数量",countJitter:"数量抖动",textureScale:"缩放",invert:"反相",brightness:"亮度",contrast:"对比度",depth:"深度",depthJitter:"深度抖动",minDepth:"最小深度",texEach:"为每个笔尖设置纹理",dualSize:"大小",dualSpacing:"间距",dualScatter:"散布",dualCount:"数量",dualFlip:"翻转",dualBoth:"两轴",perTip:"应用每笔尖",colorJitter:"前景/背景抖动",hueJitter:"色相抖动",satJitter:"饱和度抖动",brightJitter:"亮度抖动",purity:"纯度",opJitter:"不透明度抖动",flowJitter:"流量抖动",tiltX:"倾斜 X",tiltY:"倾斜 Y",rotation:"旋转",pressure:"压力",overrideX:"覆盖倾斜 X",overrideY:"覆盖倾斜 Y",overrideRotation:"覆盖旋转",overridePressure:"覆盖压力",noiseAmount:"杂色强度",wetAmount:"边缘浓度",buildRate:"喷绘频率",catchUp:"描边结束时补齐",fade:"渐隐步数",spacingOn:"启用间距",curve:"压感曲线",pressureSmooth:"笔压平滑",taperStart:"起笔渐细",speedSize:"速度影响大小",speedFlow:"速度影响流量",textureType:"图案",textureMode:"模式",dualMode:"模式",mode:"模式"};
   const names={off:"关",pressure:"钢笔压力",tilt:"钢笔斜度",twist:"旋转",initial:"初始方向",direction:"方向",fade:"渐隐",soft:"轻柔",firm:"用力",linear:"线性",paper:"纸纹",dots:"网点",canvas:"画布",cross:"交叉排线",grain:"颗粒",subtract:"减去",burn:"颜色加深","source-over":"正常",multiply:"正片叠底",screen:"滤色",overlay:"叠加",darken:"变暗",lighten:"变亮","color-dodge":"颜色减淡","color-burn":"颜色加深","hard-light":"强光","soft-light":"柔光",difference:"差值",exclusion:"排除",hue:"色相",saturation:"饱和度",color:"颜色",luminosity:"明度"};
   const store=createPsBrushStore({normalize:ink.normalize,builtinTips:Object.defineProperties(Object.create(null),Object.getOwnPropertyDescriptors(kit.tips))});
   const defaults=kit.presets.map(ink.normalize),stockGroups=[...new Set(defaults.map(p=>p.group))];
@@ -226,7 +226,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
         html=n("size")+pair("flipX","flipY")+'<div class="ink-angle"><div>'+numeric("angle",false,true)+numeric("roundness",false,true)+'</div><canvas class="ink-wheel" width="160" height="160" aria-label="拖动调整角度与圆度"></canvas></div>'+n("hard")+ch("spacingOn")+n("spacing");
         break;
       case "dynamics":
-        html=sel("curve")+block("sizeJitter","sizeControl","minSize")+block("angleJitter","angleControl")+block("roundJitter","roundControl","minRound")+pair("randomX","randomY");break;
+        html=sel("curve")+block("sizeJitter","sizeControl","minSize")+block("angleJitter","angleControl")+block("roundJitter","roundControl","minRound")+pair("randomX","randomY")+n("taperStart")+n("speedSize");break;
       case "scattering":
         html=ch("scatterBoth")+block("scatter","scatterControl")+n("count")+n("countJitter");break;
       case "texture":
@@ -237,14 +237,14 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
       case "colors":
         html=ch("perTip")+block("colorJitter","colorControl")+n("hueJitter")+n("satJitter")+n("brightJitter")+n("purity")+hint("关闭「应用每笔尖」后，每次落笔只取一种动态颜色。");break;
       case "transfer":
-        html=sel("curve")+n("opacity")+block("opJitter","opacityControl","minOp")+n("flow")+block("flowJitter","flowControl","minFlow");break;
+        html=sel("curve")+n("opacity")+block("opJitter","opacityControl","minOp")+n("flow")+block("flowJitter","flowControl","minFlow")+n("speedFlow");break;
       case "pose":
         html=n("tiltX")+ch("overrideX")+n("tiltY")+ch("overrideY")+n("rotation")+ch("overrideRotation")+n("pressure")+ch("overridePressure")+
           hint("勾选覆盖后以固定值替代笔输入。请在形状动态或传递里选择对应的控制方式。");break;
       case "noise":html=n("noiseAmount")+hint("为笔触增加细小的颗粒。");break;
       case "wet":html=n("wetAmount")+hint("减淡笔触内部，让边缘保留更多颜色。");break;
       case "build":html=n("buildRate")+n("flow")+hint("按住不动时持续喷绘。降低流量能看出逐渐积累的效果。");break;
-      case "smoothing":html=n("smooth")+ch("catchUp")+hint("数值越大，笔触越平滑。松笔时可自动补齐到笔尖位置。");break;
+      case "smoothing":html=n("smooth")+n("pressureSmooth")+ch("catchUp")+hint("数值越大，笔触越平滑。松笔时可自动补齐到笔尖位置。");break;
       case "protect":html=hint("切换画笔时保留当前纹理、缩放和深度。")+sel("textureType")+n("textureScale")+n("depth");break;
     }
     fields.innerHTML='<div class="ink-section-heading">'+labels[section]+'</div>'+html;

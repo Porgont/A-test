@@ -8378,7 +8378,7 @@
     };
   }
   function penSample(e){
-    return e.pointerType==="pen"?{pressure:clamp(e.pressure??1,0,1),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||0}:null;
+    return e.pointerType==="pen"?{pressure:clamp(e.pressure??1,0,1),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||0,t:Number.isFinite(e.timeStamp)?e.timeStamp:0}:null;
   }
   // Store independent pixel snapshots for each tile. Some tablet renderers
   // defer drawing an intermediate canvas until later in the same frame.
@@ -8436,16 +8436,70 @@
     }
     c.putImageData(out,x,y,dx0,dy0,dx1-dx0,dy1-dy0);
   }
+  // 零相位动作过滤需要少量前瞻采样。已结算的笔触直接进入真实图层，
+  // 尚未结算的尾巴只在临时画布上低开销预览（类似 procraft 的 provisional），
+  // 既能立即看到笔尖又不会把预测内容写进最终像素；每帧清空重画。
+  let inkPreviewCanvas=null,inkPreviewCtx=null,inkPreviewBox=null;
+  function inkPreviewLayer(){
+    if(!viewCanvas?.parentNode)return null;
+    if(!inkPreviewCanvas){
+      inkPreviewCanvas=document.createElement("canvas");
+      inkPreviewCanvas.id="ps-ink-preview";inkPreviewCanvas.setAttribute("aria-hidden","true");
+      inkPreviewCanvas.style.cssText="position:absolute;left:0;top:0;z-index:1;display:block;pointer-events:none";
+      viewCanvas.parentNode.insertBefore(inkPreviewCanvas,viewCanvas.nextSibling);
+      inkPreviewCtx=inkPreviewCanvas.getContext("2d");
+    }
+    return inkPreviewCtx;
+  }
+  // 只在确实存在未结算尾巴时创建/清理覆盖层，并且只擦上一帧尾巴的包围盒，
+  // 避免默认笔刷（动作过滤=无）每帧对整块高分屏视口做 clearRect 导致掉帧。
+  function clearInkPreview(){
+    if(!inkPreviewCanvas||!inkPreviewCtx||!inkPreviewBox)return;
+    const b=inkPreviewBox;inkPreviewBox=null;
+    inkPreviewCtx.setTransform(1,0,0,1,0,0);
+    inkPreviewCtx.clearRect(b.x,b.y,b.w,b.h);
+  }
+  function drawInkPreview(act){
+    const pts=act?.stroke?.preview?.(),norm=act?.norm;
+    if(!pts||pts.length<2||act.erase||act.editMask||act.mask||norm.dual||(act.inkOpts?.symmetry||"off")!=="off"||norm.mode!=="source-over"||!viewCanvas){clearInkPreview();return}
+    const ctx=inkPreviewLayer();if(!ctx)return;
+    const vw=parseFloat(viewCanvas.style.width)||viewCanvas.width,vh=parseFloat(viewCanvas.style.height)||viewCanvas.height;
+    const w=viewCanvas.width,h=viewCanvas.height;
+    if(inkPreviewCanvas.width!==w||inkPreviewCanvas.height!==h){inkPreviewCanvas.width=w;inkPreviewCanvas.height=h;inkPreviewBox=null}
+    clearInkPreview();
+    inkPreviewCanvas.style.left=viewCanvas.style.left;inkPreviewCanvas.style.top=viewCanvas.style.top;
+    inkPreviewCanvas.style.width=vw+"px";inkPreviewCanvas.style.height=vh+"px";
+    const px=Math.round(panX),py=Math.round(panY),kx=w/vw,ky=h/vh;
+    ctx.setTransform(kx*zoom,0,0,ky*zoom,px*kx,py*ky);
+    ctx.lineCap="round";ctx.lineJoin="round";ctx.globalCompositeOperation="source-over";ctx.strokeStyle=fgColor;
+    ctx.globalAlpha=clamp(norm.opacity/100,0,1);
+    const pressureOn=norm.dynamics&&norm.sizeControl==="pressure"&&!(norm.pose&&norm.overridePressure);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],b=pts[i];
+      const pa=pressureOn?clamp(a.pen?.pressure??1,0,1):1,pb=pressureOn?clamp(b.pen?.pressure??1,0,1):1;
+      const pr=(pa+pb)/2,lw=Math.max(.5,norm.size*(pressureOn?norm.minSize+(1-norm.minSize)*pr:1));
+      x0=Math.min(x0,a.x,b.x);y0=Math.min(y0,a.y,b.y);x1=Math.max(x1,a.x,b.x);y1=Math.max(y1,a.y,b.y);
+      ctx.lineWidth=lw;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    const pad=norm.size*zoom*.75+4;
+    const bx=Math.max(0,Math.floor(px+x0*zoom-pad)-1),by=Math.max(0,Math.floor(py+y0*zoom-pad)-1);
+    const br=Math.min(w,Math.ceil(px+x1*zoom+pad)+1),bb=Math.min(h,Math.ceil(py+y1*zoom+pad)+1);
+    if(br>bx&&bb>by)inkPreviewBox={x:bx,y:by,w:br-bx,h:bb-by};
+  }
   function paintInk(act,extraDirty=null){
     const c=act.drawCtx;
     const dirty=act.stroke.flush((t,data)=>paintInkTile(act,t,data));
     if(act.gpuInk)flushGpuInk(act);
-    if(!dirty)return;
+    if(!dirty){drawInkPreview(act);return}
     if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
     act.painted=true;alphaBoundsCache.delete(c.canvas);
     const rd=extraDirty?{x:Math.min(dirty.x,extraDirty.x),y:Math.min(dirty.y,extraDirty.y),w:Math.max(dirty.x+dirty.w,extraDirty.x+extraDirty.w)-Math.min(dirty.x,extraDirty.x),h:Math.max(dirty.y+dirty.h,extraDirty.y+extraDirty.h)-Math.min(dirty.y,extraDirty.y)}:dirty;
     if(act.nativeEligible||act.gpuInk){const nb=act.nativeBox;act.nativeBox=nb?{x:Math.min(nb.x,dirty.x),y:Math.min(nb.y,dirty.y),w:Math.max(nb.x+nb.w,dirty.x+dirty.w)-Math.min(nb.x,dirty.x),h:Math.max(nb.y+nb.h,dirty.y+dirty.h)-Math.min(nb.y,dirty.y)}:{x:dirty.x,y:dirty.y,w:dirty.w,h:dirty.h}}
     render(rd);
+    drawInkPreview(act);
     // 普通上色只会扩大内容包围盒：由起笔时的已知边界和本次脏区直接给出，
     // 避免每次收笔都为图层属性面板整幅 getImageData 扫描 24MP 像素。
     if(act.boundsKnown&&!act.erase&&!act.editMask){
@@ -8459,6 +8513,7 @@
   function cancelInk(act){
     if(!act)return;
     brushCursor.style.display="none";
+    clearInkPreview();
     clearInterval(act.airTimer);cancelAnimationFrame(act.previewFrame);
     if(act.stroke){
       if(act.gpuInk){

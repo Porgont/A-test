@@ -12,7 +12,7 @@ function createPsInk(tips){
   };
   const ranges={
     size:[1,500,18],hard:[0,100,100],opacity:[1,100,100],flow:[1,100,100],spacing:[1,1000,12],smooth:[0,100,0],
-    motionFilter:[0,100,0],motionExpr:[0,100,0],
+    motionFilter:[0,100,0],motionExpr:[0,100,0],pressureSmooth:[0,100,0],taperStart:[0,100,0],speedSize:[0,100,0],speedFlow:[0,100,0],
     roundness:[1,100,100],angle:[-180,180,0],minSize:[0,100,8],minOp:[0,100,8],minFlow:[0,100,8],minRound:[1,100,10],
     sizeJitter:[0,100,0],angleJitter:[0,180,0],roundJitter:[0,100,0],scatter:[0,1000,0],count:[1,12,1],countJitter:[0,100,0],
     opJitter:[0,100,0],flowJitter:[0,100,0],colorJitter:[0,100,0],hueJitter:[0,100,0],satJitter:[0,100,0],brightJitter:[0,100,0],purity:[-100,100,0],
@@ -112,9 +112,25 @@ function createPsInk(tips){
     const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
     const footprint={w:0,h:0,angle:0};
     const tex=p.texture?textureTile(p):null,texK=100/p.textureScale,contrast=Math.pow(2,p.contrast/50);
-    let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0,motionPos=null;
-    const motion=p.motionFilter/100,motionExpr=p.motionExpr/100;
-    const motionActive=motion>0;
+    let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0;
+    const motion=p.motionFilter/100,motionExpr=p.motionExpr/100,motionActive=motion>0;
+    // 零相位动作过滤：对称 Hann 窗 FIR，而不是因果跟随。中心点两侧等权平均，
+    // 不会像指数平滑那样把整条曲线往后拖或把曲线压扁。表达量缩短窗口，
+    // 把更多手部细节放回来；动作过滤越强，表达量的影响越小。
+    let mfBuf=[],mfSettled=0,mfHalf=0,mfKernel=null;
+    if(motionActive){
+      const base=1+Math.round(5*motion);
+      mfHalf=Math.max(1,Math.round(base*(1-.65*motionExpr*(1-.5*motion))));
+      const weights=[];let total=0;
+      for(let i=-mfHalf;i<=mfHalf;i++){
+        const t=(i+mfHalf+1)/(2*mfHalf+2);
+        const h=.5-.5*Math.cos(Math.PI*2*t);
+        weights.push(h);total+=h;
+      }
+      mfKernel=weights.map(v=>v/total);
+    }
+    let lastMove=null,currentSpeed=0,smoothedPressure=null;
+    const pressureAmt=p.pressureSmooth/100;
     const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)|0;return (rng>>>0)/4294967296};
     const signed=()=>random()*2-1;
     const hv=symmetry==="both"||symmetry==="vertical",vv=symmetry==="both"||symmetry==="horizontal";
@@ -200,11 +216,20 @@ function createPsInk(tips){
         return min/100+(1-min/100)*n;
       };
       const dyn=p.dynamics&&!dual;
-      const base=dual?p.dualSize:dyn?p.size*control(p.sizeControl,p.minSize):p.size;
+      let base=dual?p.dualSize:dyn?p.size*control(p.sizeControl,p.minSize):p.size;
+      if(!dual){
+        if(p.taperStart){
+          const taperLen=Math.max(2,p.size*(.5+3.5*p.taperStart/100));
+          const t=clamp(travel/taperLen),smooth=t*t*(3-2*t);
+          base*=.12+.88*smooth;
+        }
+        if(p.speedSize)base*=Math.max(.08,1-p.speedSize/100*currentSpeed);
+      }
       const scatter=dual?p.dualScatter:p.scattering?p.scatter*control(p.scatterControl):0,both=dual?p.dualBoth:p.scatterBoth;
       const count=dual?p.dualCount:p.scattering?Math.max(1,Math.round(p.count*(1-random()*p.countJitter/100))):1;
       const cap=!dual&&p.transfer?control(p.opacityControl,p.minOp)*(1-random()*p.opJitter/100):1;
-      const flow=dual?1:p.flow/100*(p.transfer?control(p.flowControl,p.minFlow)*(1-random()*p.flowJitter/100):1);
+      let flow=dual?1:p.flow/100*(p.transfer?control(p.flowControl,p.minFlow)*(1-random()*p.flowJitter/100):1);
+      if(!dual&&p.speedFlow)flow*=Math.max(.08,1-p.speedFlow/100*currentSpeed);
       let angle=dual?0:p.angle*rad;
       if(dyn)switch(p.angleControl){
         case "initial":angle+=firstAngle??dir;break;
@@ -308,32 +333,52 @@ function createPsInk(tips){
       }
       travel+=dist;prev=pt;
     }
-    function filteredPoint(pt){
-      if(!motionActive)return pt;
-      if(!motionPos){motionPos={x:pt.x,y:pt.y};return pt}
-      const dx=pt.x-motionPos.x,dy=pt.y-motionPos.y,d=Math.hypot(dx,dy);
-      if(d>1e-4){
-        // 动作过滤：死区内忽略手抖，快速/大幅移动时迅速跟随，
-        // 不靠简单平均把整条曲线压扁；表达量再把部分原始笔势放回来。
-        const dead=motion*2.6;
-        let t=clamp((d-dead*.3)/Math.max(.8,dead*1.9));
-        t=t*t*(3-2*t);
-        const follow=Math.min(1,.06+.12*(1-motion)+.78*motion*t);
-        motionPos.x+=dx*follow;motionPos.y+=dy*follow;
+    function feed(pt,straight=false){
+      if(!prev||!p.smoothing||!p.smooth||straight)line(pt);
+      else line(interpolatePt(prev,pt,1-.89*p.smooth/100));
+    }
+    function motionCenter(i){
+      const buf=mfBuf;let x=0,y=0,pressure=0,tx=0,ty=0,tw=0,psum=0,lastPen=null;
+      for(let k=-mfHalf;k<=mfHalf;k++){
+        const j=Math.max(0,Math.min(buf.length-1,i+k)),q=buf[j],w=mfKernel[k+mfHalf];
+        x+=q.x*w;y+=q.y*w;
+        if(q.pen){pressure+=(q.pen.pressure??1)*w;tx+=(q.pen.tiltX||0)*w;ty+=(q.pen.tiltY||0)*w;tw+=(q.pen.twist||0)*w;psum+=w;lastPen=q.pen}
       }
-      const back=motionExpr?clamp(motionExpr*(1-motion)*.9):0;
-      if(!back)return {x:motionPos.x,y:motionPos.y,pen:pt.pen};
-      return {x:motionPos.x+(pt.x-motionPos.x)*back,y:motionPos.y+(pt.y-motionPos.y)*back,pen:pt.pen};
+      const held=buf[Math.max(0,Math.min(buf.length-1,i))];
+      const pen=psum>0?{...lastPen,pressure:clamp(pressure/psum),tiltX:tx/psum,tiltY:ty/psum,twist:tw/psum}:held.pen;
+      return {x,y,pen};
     }
     function point(x,y,pen=null,straight=false){
       if(!Number.isFinite(x)||!Number.isFinite(y))return;
-      rawPt={x:clamp(x,-width*2-2000,width*3+2000),y:clamp(y,-height*2-2000,height*3+2000),pen};
-      const target=straight?rawPt:filteredPoint(rawPt);
-      if(!prev||!p.smoothing||!p.smooth||straight)line(target);
-      else line(interpolatePt(prev,target,1-.89*p.smooth/100));
+      const cx=clamp(x,-width*2-2000,width*3+2000),cy=clamp(y,-height*2-2000,height*3+2000);
+      if(pen&&pressureAmt){
+        const raw=clamp(pen.pressure??1);
+        if(smoothedPressure===null||(raw>0&&smoothedPressure<=0))smoothedPressure=raw;
+        else smoothedPressure+=(raw-smoothedPressure)*(1-.9*pressureAmt);
+        pen={...pen,pressure:clamp(smoothedPressure)};
+      }
+      if(lastMove){
+        const t=Number.isFinite(pen?.t)&&pen.t>0?pen.t:lastMove.t+8;
+        const dt=Math.max(1,t-lastMove.t);
+        currentSpeed=clamp(Math.hypot(cx-lastMove.x,cy-lastMove.y)/dt/1.5);
+        lastMove={x:cx,y:cy,t};
+      }else lastMove={x:cx,y:cy,t:Number.isFinite(pen?.t)?pen.t:0};
+      rawPt={x:cx,y:cy,pen};
+      if(straight){feed(rawPt,true);return}
+      if(!motionActive){feed(rawPt,false);return}
+      if(!mfBuf.length){mfBuf.push(rawPt);mfSettled=1;feed(rawPt,false);return}
+      mfBuf.push(rawPt);
+      while(mfBuf.length-1-mfSettled>=mfHalf){
+        const pt=motionCenter(mfSettled);mfSettled++;
+        feed(pt,false);
+      }
     }
     function finish(){
       if(!prev)return;
+      if(motionActive&&mfBuf.length){
+        while(mfSettled<mfBuf.length){const pt=motionCenter(mfSettled);mfSettled++;feed(pt,false)}
+        mfBuf=[];
+      }
       if((motionActive||p.smoothing&&p.catchUp)&&rawPt!==prev)line(rawPt);
       if(travel>0&&lastDab&&(!p.spacingOn||p.spacing<=30)&&Math.hypot(lastDab.x-prev.x,lastDab.y-prev.y)>.54)spray(prev,lastAngle,false);
     }
@@ -378,7 +423,13 @@ function createPsInk(tips){
       }
       pending.clear();return {x:l,y:top,w:r-l,h:b-top};
     }
-    return {point,finish,flush,buildup,tiles,footprint,get end(){return prev}};
+    function preview(){
+      if(!motionActive||mfSettled>=mfBuf.length)return null;
+      const out=[];if(prev)out.push(prev);
+      for(let i=Math.max(1,mfSettled);i<mfBuf.length;i++)out.push(mfBuf[i]);
+      return out.length>=2?out:null;
+    }
+    return {point,finish,flush,buildup,preview,tiles,footprint,get end(){return prev}};
   }
   return {normalize,groups,ranges,options,nib,dims,begin,cursor};
 }
