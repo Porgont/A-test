@@ -994,14 +994,15 @@ function createPsStudio(bridge){
     for(const look of saved.presets)if(look&&typeof look.name==="string"&&look.p)looks.push({...look,p:psStudioRecipe(look.p)});
     looks.sort((a,b)=>b.time-a.time);
   }
-  async function open(demo=false){
+  async function open(demo=false,withEditor=false){
     if(root.open)return;
     root.showModal();root.scrollTop=0;running(t("打开图库","Opening library"));
     try{
       await (ready??=initialize());if(!root.open)return;
       looksList();running("");recalc(active,false,true);
       if(demo)await examples();
-      else if(!photos.length)showEmpty("start");
+      else if(withEditor&&bridge.hasDoc())await fromEditor();
+      if(!photos.length)showEmpty("start");
     }catch(error){running("");notify(error)}
   }
   return {open};

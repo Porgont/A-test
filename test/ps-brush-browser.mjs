@@ -33,7 +33,18 @@ const stroke=async(y,from=.15,to=.95,a=50,b=550)=>{
  for(let i=1;i<=8;i++)await pen("mouseMoved",a+(b-a)*i/8,y,from+(to-from)*i/8);
  await pen("mouseReleased",b,y,0);
 };
-const alphas=async points=>ev(points=>{const ctx=document.getElementById("ps-display").getContext("2d");return points.map(([x,y,d=0])=>{const a=ctx.getImageData(x,y-d,1,d*2+1).data;if(!d)return a[3];let n=0;for(let k=3;k<a.length;k+=4)n+=a[k]>64;return n})},points);
+const alphas=async points=>ev(points=>{
+  const disp=document.getElementById("ps-display"),gpu=document.getElementById("ps-gpu-view");
+  if(gpu&&getComputedStyle(gpu).display!=="none"){
+    const g=document.createElement("canvas");g.width=gpu.width;g.height=gpu.height;
+    const gctx=g.getContext("2d");gctx.drawImage(gpu,0,0);
+    const d=disp.getBoundingClientRect(),r=gpu.getBoundingClientRect();
+    const alpha=(x,y)=>{const gx=Math.floor((d.left+x/disp.width*d.width-r.left)/r.width*gpu.width),gy=Math.floor((d.top+y/disp.height*d.height-r.top)/r.height*gpu.height);return gx>=0&&gy>=0&&gx<gpu.width&&gy<gpu.height?gctx.getImageData(gx,gy,1,1).data[3]:0};
+    return points.map(([x,y,rad=0])=>{if(!rad)return alpha(x,y);let n=0;for(let k=-rad;k<=rad;k++)n+=alpha(x,y+k)>64;return n});
+  }
+  const ctx=disp.getContext("2d");
+  return points.map(([x,y,rad=0])=>{const a=ctx.getImageData(x,y-rad,1,rad*2+1).data;if(!rad)return a[3];let n=0;for(let k=3;k<a.length;k+=4)n+=a[k]>64;return n});
+},points);
 const pick=async id=>{if(!await $("#ps-ink-library").isVisible())await click("#ps-brush-pop-btn");await click('.ink-pick[data-id="'+id+'"]');await key("Escape")};
 const f5=async()=>{await key("F5"); await wait(100)};
 
