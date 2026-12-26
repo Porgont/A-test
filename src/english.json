@@ -2317,7 +2317,7 @@
     "尖角": "Miter",
     "斜角": "Bevel",
     "锁定": "Lock",
-    "使用 GPU 加速图层拖动预览": "Use GPU for layer drag previews",
+    "使用 GPU 加速画笔与图层拖动预览": "Use GPU for brush strokes and layer drag previews",
     "创建形状": "Create shape",
     "从中心绘制": "From center",
     "纯色": "Solid color",

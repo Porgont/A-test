@@ -1917,6 +1917,14 @@
         const child=list[++i];if(child.visible&&child.opacity>0)clips.push(child);
       }
       if(clips.length){paintClipGroup(ctx,l,clips,opacity);continue}
+      const gs=gpuInkActive&&gpuInkActive.layer===l?gpuInkActive:null;
+      if(gs&&l.canvas?.width===W&&l.canvas?.height===H){
+        const sx=dr?dr.x:0,sy=dr?dr.y:0,sw=dr?dr.w:W,sh=dr?dr.h:H;
+        ctx.save();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=l.blend||"source-over";
+        ctx.drawImage(l.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
+        if(!gs.lost)ctx.drawImage(gs.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
+        ctx.restore();continue;
+      }
       const region=layerPixels.read(l);
       if(region&&localStyle(l)){paintPatch(ctx,l,opacity,dr,region);continue}
       if(dr&&!l.mask&&!hasAnyFX(l.fx)&&(l.fx?.fillOpacity??100)>=100&&l.canvas?.width===W&&l.canvas?.height===H){
@@ -7933,6 +7941,148 @@
     }
     return tint;
   }
+  // ---------- WebGL2 GPU 笔触 ----------
+  // 不透明圆/方笔刷（含压感大小）在独立 WebGL2 透明画布上合成，过程中只把
+  // 新笔尖批量送到 GPU；显示时叠在活动图层位置，收笔再一次性写回图层。
+  let gpuInkSurface=null,gpuInkFailed=false,gpuInkActive=null;
+  const GPU_QUAD=[-1,-1,1,-1,-1,1,1,-1,1,1,-1,1];
+  function gpuInkRenderer(){
+    if(gpuInkFailed||prefs.gpu===false)return null;
+    if(gpuInkSurface)return gpuInkSurface.lost?null:gpuInkSurface;
+    try{
+      const canvas=makeCanvas(1,1);
+      const gl=canvas.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:true});
+      if(!gl)throw Error("WebGL2 unavailable");
+      const program=gl.createProgram();
+      const add=(kind,source)=>{
+        const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);
+        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+        gl.attachShader(program,s);gl.deleteShader(s);
+      };
+      add(gl.VERTEX_SHADER,`#version 300 es
+        layout(location=0) in vec2 a_corner;
+        layout(location=1) in vec2 a_center;
+        layout(location=2) in float a_size;
+        uniform vec2 u_res;
+        out vec2 v_local;
+        void main(){
+          v_local=a_corner;
+          vec2 p=a_center+a_corner*(a_size*.5);
+          gl_Position=vec4(p.x/u_res.x*2.-1.,1.-p.y/u_res.y*2.,0.,1.);
+        }`);
+      add(gl.FRAGMENT_SHADER,`#version 300 es
+        precision highp float;
+        in vec2 v_local;
+        uniform vec3 u_color;
+        uniform float u_hard;
+        uniform float u_square;
+        out vec4 outColor;
+        void main(){
+          float dist=u_square>.5?max(abs(v_local.x),abs(v_local.y)):length(v_local);
+          if(dist>=1.)discard;
+          float fade=max(.00001,1.-u_hard);
+          float f=clamp((dist-u_hard)/fade,0.,1.);
+          float a=1.-f*f*(3.-2.*f);
+          a*=clamp((1.-dist)/max(fwidth(dist),.0001),0.,1.);
+          if(a<=0.)discard;
+          outColor=vec4(u_color*a,a);
+        }`);
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+      const surf={canvas,gl,program,vertexBuffer:gl.createBuffer(),vertices:new Float32Array(4096),lost:false,
+        uRes:gl.getUniformLocation(program,"u_res"),uColor:gl.getUniformLocation(program,"u_color"),
+        uHard:gl.getUniformLocation(program,"u_hard"),uSquare:gl.getUniformLocation(program,"u_square")};
+      canvas.addEventListener("webglcontextlost",e=>{
+        e.preventDefault();surf.lost=true;if(gpuInkActive?.surf===surf)gpuInkActive.lost=true;
+      });
+      canvas.addEventListener("webglcontextrestored",()=>{gpuInkFailed=true});
+      gpuInkSurface=surf;return surf;
+    }catch{gpuInkFailed=true;return null;}
+  }
+  function gpuInkEligible(act,surf){
+    const l=act.layer;
+    return !!surf&&!surf.lost&&!prefs.lowMem&&!act.erase&&!act.editMask&&!act.mask&&!act.locked&&
+      act.drawCtx===l?.ctx&&!l.mask&&!l.isFolder&&!l.adjustment&&!l.clipped&&!l.smart&&
+      !l.textData&&!l.shapeData&&!l.backing&&l.opacity===100&&
+      (l.blend==="source-over"||l.blend==="normal"||!l.blend)&&
+      (l.fx?.fillOpacity??100)>=100&&!hasAnyFX(l.fx)&&!layerPixels.read(l)&&
+      !layers.some(x=>x.clipped&&x.folderId===l.folderId);
+  }
+  function clearGpuInkSurface(surf){
+    if(!surf||surf.lost)return;
+    const gl=surf.gl;if(gl.isContextLost())return;
+    gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  function makeGpuInk(act,norm){
+    const surf=gpuInkRenderer();if(!surf)return null;
+    const gl=surf.gl,maxView=gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    if(W>maxView[0]||H>maxView[1]||W*H>48e6)return null;
+    if(surf.canvas.width!==W||surf.canvas.height!==H){surf.canvas.width=W;surf.canvas.height=H;}
+    gl.useProgram(surf.program);
+    clearGpuInkSurface(surf);
+    gl.uniform2f(surf.uRes,W,H);
+    gl.uniform1f(surf.uHard,clamp(norm.hard,0,100)/100);
+    gl.uniform1f(surf.uSquare,norm.shape==="square"?1:0);
+    gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+    const state={surf,canvas:surf.canvas,layer:act.layer,pending:[],color:[0,0,0],painted:false,lost:false};
+    state.dab=(x,y,size,round,angle,col)=>{
+      if(state.lost||surf.lost)return;
+      const r=size/2+2,x0=Math.max(0,Math.floor(x-r)),y0=Math.max(0,Math.floor(y-r)),x1=Math.min(W,Math.ceil(x+r)),y1=Math.min(H,Math.ceil(y+r));
+      if(x1<=x0||y1<=y0)return;
+      const nb=act.nativeBox;
+      act.nativeBox=nb?{x:Math.min(nb.x,x0),y:Math.min(nb.y,y0),w:Math.max(nb.x+nb.w,x1)-Math.min(nb.x,x0),h:Math.max(nb.y+nb.h,y1)-Math.min(nb.y,y0)}:{x:x0,y:y0,w:x1-x0,h:y1-y0};
+      state.color=col;
+      const p=state.pending;
+      for(let i=0;i<12;i+=2)p.push(GPU_QUAD[i],GPU_QUAD[i+1],x,y,size);
+    };
+    return state;
+  }
+  function flushGpuInk(act){
+    const state=act.gpuInk;if(!state||!state.pending.length)return;
+    const surf=state.surf,gl=surf.gl,p=state.pending;
+    if(state.lost||surf.lost||gl.isContextLost()){p.length=0;return;}
+    const count=p.length/5;
+    if(surf.vertices.length<p.length)surf.vertices=new Float32Array(Math.max(p.length,4096));
+    surf.vertices.set(p);
+    gl.useProgram(surf.program);
+    gl.bindBuffer(gl.ARRAY_BUFFER,surf.vertexBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,surf.vertices.subarray(0,p.length),gl.DYNAMIC_DRAW);
+    const stride=20;
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,stride,0);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,stride,8);
+    gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,stride,16);
+    const c=state.color;gl.uniform3f(surf.uColor,c[0]/255,c[1]/255,c[2]/255);
+    gl.drawArrays(gl.TRIANGLES,0,count);
+    p.length=0;state.painted=true;
+  }
+  function clearGpuInk(act){
+    const state=act?.gpuInk;if(!state)return null;
+    const box=act.nativeBox?{...act.nativeBox}:null;
+    if(gpuInkActive===state)gpuInkActive=null;
+    if(!state.lost&&!state.surf.lost)clearGpuInkSurface(state.surf);
+    state.pending.length=0;act.gpuInk=null;act.nativeBox=null;
+    return box;
+  }
+  function commitGpuInk(act){
+    const state=act.gpuInk;if(!state)return;
+    flushGpuInk(act);
+    const box=act.nativeBox?{...act.nativeBox}:null,surf=state.surf,lost=state.lost||surf.lost||surf.gl.isContextLost();
+    if(state.painted&&box&&!lost){
+      const c=act.drawCtx,x=Math.max(0,Math.floor(box.x)),y=Math.max(0,Math.floor(box.y)),x1=Math.min(W,Math.ceil(box.x+box.w)),y1=Math.min(H,Math.ceil(box.y+box.h));
+      if(x1>x&&y1>y){
+        c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
+        c.drawImage(surf.canvas,x,y,x1-x,y1-y,x,y,x1-x,y1-y);
+        c.restore();
+      }
+    }
+    if(lost){gpuInkFailed=true;act.painted=false}
+    // 显示画布已经画过「图层+笔触」；写回图层后只需移除 GPU 叠加层，
+    // 像素完全一致，无需再整区重绘或让图层包围盒缓存失效。
+    clearGpuInk(act);
+    if(lost&&box)render(box);
+  }
   // 原生笔触直接画在主画布上，取消/修正时从上一帧历史快照恢复受影响的矩形，
 // 不再在落笔过程中做任何 getImageData 回读或整幅克隆。
   function restoreNativeInk(act,box){
@@ -8029,6 +8179,7 @@
   function paintInk(act,extraDirty=null){
     const c=act.drawCtx;
     const dirty=act.stroke.flush((t,data)=>paintInkTile(act,t,data));
+    if(act.gpuInk)flushGpuInk(act);
     if(!dirty)return;
     if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
     act.painted=true;alphaBoundsCache.delete(c.canvas);
@@ -8050,6 +8201,13 @@
     brushCursor.style.display="none";
     clearInterval(act.airTimer);cancelAnimationFrame(act.previewFrame);
     if(act.stroke){
+      if(act.gpuInk){
+        const box=clearGpuInk(act);
+        act.layer._solid=act.wasSolid;act.layer._solidBox=act.solidBox;
+        alphaBoundsCache.delete(act.drawCtx.canvas);
+        if(box)render(box);else render();
+        return;
+      }
       const c=act.drawCtx;
       c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
       if(act.nativeEligible)restoreNativeInk(act,act.nativeBox);
@@ -8081,7 +8239,11 @@
     e.done=true;act.early=null;
     const oldBox=act.nativeBox?{...act.nativeBox}:(act.inkBox?{...act.inkBox}:null);
     const c=act.drawCtx;
-    if(act.nativeEligible){
+    if(act.gpuInk){
+      const state=act.gpuInk;
+      state.pending.length=0;state.painted=false;
+      clearGpuInkSurface(state.surf);
+    }else if(act.nativeEligible){
       restoreNativeInk(act,oldBox);
     }else{
       c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
@@ -8090,10 +8252,10 @@
     }
     const pts=e.points.map(p=>({x:p.x,y:p.y,straight:p.straight,pen:p.pen?{...p.pen}:null}));
     for(const p of pts)if(p.pen&&p.pen.pressure>steady*1.08)p.pen.pressure=steady*1.08;
-    const opts=act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts;
+    const opts=act.gpuInk?{...act.inkOpts,native:act.gpuInk.dab}:act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts;
     const fresh=ink.begin(act.cfg,opts);
-    for(const p of pts)fresh.point(p.x,p.y,p.pen,p.straight);
     act.stroke=fresh;act.inkBox=null;act.nativeBox=null;
+    for(const p of pts)fresh.point(p.x,p.y,p.pen,p.straight);
     paintInk(act,oldBox);
   }
   function primeInk(act,moving=null){
@@ -8197,16 +8359,26 @@
       mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
     act.nativeEligible=nativeInkEligible(norm,symMode,act);
     if(act.nativeEligible){
-      const frame=history[histIdx],sl=frame?.layers?.find(x=>x.id===layer.id),bc=sl?.canvas;
-      if(bc&&bc!==layer.canvas&&!sl.region&&bc.width===W&&bc.height===H)act.nativeBase=bc;
-      else act.nativeEligible=false;
+      if(!erase&&prefs.gpu!==false&&!prefs.lowMem){
+        const surf=gpuInkRenderer();
+        if(gpuInkEligible(act,surf)){
+          const g=makeGpuInk(act,norm);
+          if(g){act.gpuInk=g;gpuInkActive=g;app.dataset.inkRenderer="webgl2";}
+        }
+      }
+      if(!act.gpuInk){
+        app.dataset.inkRenderer="canvas2d";
+        const frame=history[histIdx],sl=frame?.layers?.find(x=>x.id===layer.id),bc=sl?.canvas;
+        if(bc&&bc!==layer.canvas&&!sl.region&&bc.width===W&&bc.height===H)act.nativeBase=bc;
+        else act.nativeEligible=false;
+      }
     }
     act.inkOpts={width:W,height:H,fg:maskEdit||isE?"#ffffff":fgColor,bg:bgColor,mono:maskEdit||isE,symmetry:symMode};
     if(!erase&&!maskEdit){
       if(layer._solid&&!layer.mask){const b=solidLayerBounds(layer);act.boundsKnown=true;act.boundsBase=b?{...b}:null}
       else{const memo=layerBoundsMemo.get(layer);if(memo&&memo.epoch===layerBoundsEpoch){act.boundsKnown=true;act.boundsBase=memo.box?{...memo.box}:null}}
     }
-    const stroke=ink.begin(cfg,act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts);
+    const stroke=ink.begin(cfg,act.nativeEligible?{...act.inkOpts,native:act.gpuInk?act.gpuInk.dab:makeNativeInk(act)}:act.inkOpts);
     act.stroke=stroke;
     action=act;
     if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===act.type)stroke.point(lastStroke.x,lastStroke.y,penSample(e),true);
@@ -12752,6 +12924,7 @@
       if(Math.hypot(prev.x-end.x,prev.y-end.y)>.5)act.stroke.point(end.x,end.y,prev.pen,e.shiftKey);
       act.stroke.finish();paintInk(act);
       if(act.nativeEligible&&act.drawCtx){act.drawCtx.globalAlpha=1;act.drawCtx.globalCompositeOperation="source-over";act.nativeReady=false}
+      if(act.gpuInk)commitGpuInk(act);
       if(act.pointerType==="pen"&&act.painted)finishPenEstimate(act);
       if(!act.painted)return;
       act.lx=act.stroke.end.x;act.ly=act.stroke.end.y;histChangedIds=new Set([act.layer.id]);

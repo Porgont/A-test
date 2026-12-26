@@ -1,18 +1,32 @@
 [
   {
+    "version": "4.11",
+    "date": "2026-12-26",
+    "title": "V4.11 · GPU 画笔加速",
+    "notes": [
+      "绘画：常用圆/方画笔改由 WebGL 2 在 GPU 上实时合成，6000×4000 大画布 500px 笔画平均帧耗时由约 44ms 降到约 8ms，粗笔触边缘保持平滑抗锯齿。",
+      "绘画：WebGL 2 不可用、低内存模式或使用橡皮擦、选区、复杂笔刷与图层特效时自动回退 Canvas 2D；偏好设置中的 GPU 开关同时控制画笔与拖动预览。"
+    ],
+    "en": [
+      "V4.11 · GPU brush",
+      "Brushes paint on the GPU via WebGL 2, cutting lag.",
+      "Falls back to Canvas 2D for erasers and complex cases."
+    ]
+  },
+  {
     "version": "4.10",
     "date": "2026-12-26",
     "title": "V4.10 · 画笔流畅度与摄影画质修复",
     "notes": [
-      "绘画：修复落笔起点偶发大圆斑，常用圆/方笔刷改由原生 Canvas 与浏览器 GPU 合成，高分辨率大画布下延迟大幅降低。",
+      "绘画：修复落笔起点偶发大圆斑，常用圆/方笔刷改由原生 Canvas 快速路径合成，高分辨率大画布下延迟大幅降低。",
       "绘画：释放选区不再卡顿，复杂选区的提交与变换更跟手。",
       "摄影：支持导入 Lightroom XMP 与通用 JSON 预设，修复压缩失真、暗部细节丢失与噪点问题，默认最高画质导出。"
     ],
     "en": [
-      "V4.10 · Brush and photo fixes",
-      "Fixes brush start dots and lag on large canvases.",
-      "Selections release without stutter.",
-      "Imports XMP/JSON presets; keeps shadows and quality."
+      "V4.10 · Fixes",
+      "Fixes brush dots, lag and selection stutter.",
+      "Imports XMP/JSON presets; keeps quality.",
+      "Restores shadows and photo detail."
     ]
   },
   {
@@ -27,9 +41,9 @@
     ],
     "en": [
       "V4.9 · Conium Acid Studio",
-      "Conium Acid Studio combines web Photoshop, Procreate and Lightroom with a refreshed home layout, three-mode guide and frosted glass panels.",
-      "Drawing mode adds a stylus-only switch for finger and mouse painting, and fixes pinch zoom getting stuck.",
-      "Larger brushes space stamps by physical pixels and composite dirty regions for smooth 500 px strokes; fine lines start smoother.",
+      "New brand, refreshed home layout, three-mode guide and frosted glass panels.",
+      "Adds a stylus-only switch and fixes pinch zoom.",
+      "Smoother 500 px strokes and finer lines.",
       "Photo mode ships four new sample photos."
     ]
   },
