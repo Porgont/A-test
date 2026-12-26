@@ -120,4 +120,30 @@ test("stroke smoothing can catch up to the exact endpoint without a second histo
     assert.equal(a.alpha(210,60)>0,catchUp);
   }
 });
+test("motion filtering removes jitter and expression restores detail only when active",()=>{
+  const norm=ink.normalize({motionFilter:180,motionExpr:-5});
+  assert.equal(norm.motionFilter,100);assert.equal(norm.motionExpr,0);
+  const pts=Array.from({length:81},(_,i)=>[30+i*2.2,60.5+Math.sin(i*.95)*4]);
+  const band=r=>{let lo=999,hi=-1;for(let y=0;y<125;y++)for(let x=0;x<240;x++)if(r.alpha(x,y)>90){lo=Math.min(lo,y);hi=Math.max(hi,y)}return hi-lo+1};
+  const raw=raster({size:10},pts);
+  const off=raster({size:10,motionFilter:0,motionExpr:100},pts);
+  assert.deepEqual(off.img,raw.img);
+  const filtered=raster({size:10,motionFilter:40},pts);
+  const expr=raster({size:10,motionFilter:40,motionExpr:80},pts);
+  assert.ok(band(filtered)<band(raw),"motion filtering should reduce vertical jitter");
+  assert.ok(band(expr)>band(filtered)&&band(expr)<=band(raw),"expression restores some stroke detail");
+  assert.ok(filtered.alpha(Math.round(pts[80][0]),Math.round(pts[80][1]))>0,"filtered stroke catches up to final pointer");
+});
+test("Apple Pencil Pro twist roll rotates angled brushes when enabled",()=>{
+  const cfg={size:28,angle:0,roundness:35,hard:100,spacing:6};
+  const pen=p=>({pressure:.8,twist:p});
+  const flat=raster(cfg,[[60.5,60.5,pen(0)]]),turned=raster({...cfg,twistRoll:true},[[60.5,60.5,pen(90)]]);
+  const legacy=raster(cfg,[[60.5,60.5,pen(90)]]);
+  assert.notDeepEqual(flat.img,turned.img);
+  assert.deepEqual(flat.img,legacy.img);
+  const stroke=ink.begin({...cfg,twistRoll:true},{width:240,height:125,fg:"#000000"});
+  stroke.point(20.5,60.5,pen(0));stroke.point(120,60.5,pen(90));stroke.point(210.5,60.5,pen(90));stroke.finish();
+  let n=0;stroke.flush((t,d)=>{for(let i=3;i<d.length;i+=4)n+=d[i]});
+  assert.ok(n>0);
+});
 console.log(total+" brush engine checks passed.");

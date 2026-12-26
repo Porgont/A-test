@@ -12,6 +12,7 @@ function createPsInk(tips){
   };
   const ranges={
     size:[1,500,18],hard:[0,100,100],opacity:[1,100,100],flow:[1,100,100],spacing:[1,1000,12],smooth:[0,100,0],
+    motionFilter:[0,100,0],motionExpr:[0,100,0],
     roundness:[1,100,100],angle:[-180,180,0],minSize:[0,100,8],minOp:[0,100,8],minFlow:[0,100,8],minRound:[1,100,10],
     sizeJitter:[0,100,0],angleJitter:[0,180,0],roundJitter:[0,100,0],scatter:[0,1000,0],count:[1,12,1],countJitter:[0,100,0],
     opJitter:[0,100,0],flowJitter:[0,100,0],colorJitter:[0,100,0],hueJitter:[0,100,0],satJitter:[0,100,0],brightJitter:[0,100,0],purity:[-100,100,0],
@@ -20,7 +21,7 @@ function createPsInk(tips){
     dualSize:[1,500,34],dualSpacing:[1,1000,25],dualScatter:[0,1000,0],dualCount:[1,10,1],
     fade:[1,5000,50],noiseAmount:[0,100,32],wetAmount:[0,100,50],buildRate:[1,30,12]
   };
-  const flags=["flipX","flipY","randomX","randomY","scatterBoth","perTip","texEach","invert","dualBoth","dualFlip","overrideX","overrideY","overrideRotation","overridePressure","noise","wet","build","protect","captureSize","captureTool","captureColor","spacingOn","catchUp"];
+  const flags=["flipX","flipY","randomX","randomY","scatterBoth","perTip","texEach","invert","dualBoth","dualFlip","overrideX","overrideY","overrideRotation","overridePressure","noise","wet","build","protect","captureSize","captureTool","captureColor","spacingOn","catchUp","twistRoll"];
   const groups={
     tip:["shape","tip","size","roundness","hard","angle","spacing","flipX","flipY","spacingOn"],
     dynamics:["sizeJitter","sizeControl","minSize","angleJitter","angleControl","roundJitter","roundControl","minRound","randomX","randomY","curve","fade"],
@@ -105,13 +106,15 @@ function createPsInk(tips){
   }
   // Stamps are built only for tiles touched by a stroke. Opacity caps coverage,
   // flow builds up to that cap. Symmetry mirrors the entire oriented stamp.
-  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false,native=null}){
+  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false,native=null,gpu=null}){
     const p=normalize(raw),tiles=new Map(),pending=new Set(),fgRGB=rgb(fg),bgRGB=rgb(bg);
     let nativeDirty=null;
     const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
     const footprint={w:0,h:0,angle:0};
     const tex=p.texture?textureTile(p):null,texK=100/p.textureScale,contrast=Math.pow(2,p.contrast/50);
-    let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0;
+    let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0,motionPos=null;
+    const motion=p.motionFilter/100,motionExpr=p.motionExpr/100;
+    const motionActive=motion>0;
     const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)|0;return (rng>>>0)/4294967296};
     const signed=()=>random()*2-1;
     const hv=symmetry==="both"||symmetry==="vertical",vv=symmetry==="both"||symmetry==="horizontal";
@@ -210,6 +213,9 @@ function createPsInk(tips){
         case "twist":angle+=twist*rad;break;
         case "pressure":case "fade":angle+=Math.PI*2*control(p.angleControl);break;
       }
+      // Apple Pencil Pro 等支持笔杆滚转（PointerEvent.twist）的触控笔：
+      // 实时把笔杆旋转角度叠加到笔尖朝向，异形/有角度的笔刷会跟着转动。
+      if(p.twistRoll&&p.angleControl!=="twist"&&pen&&Number.isFinite(pen.twist)&&pen.twist)angle+=pen.twist*rad;
       for(let n=0;n<count;n++){
         const size=Math.max(1,base*(dyn?1-random()*p.sizeJitter/100:1));
         let x=pt.x,y=pt.y;
@@ -230,6 +236,20 @@ function createPsInk(tips){
         }
         const depth=tex&&p.texEach?p.depth/100*control(p.depthControl,p.minDepth)*(1-random()*p.depthJitter/100):1;
         const dab=(cx,cy,a,hFlip,vFlip,main=false)=>{
+          if(gpu){
+            const gs=dual?secondary:primary;
+            const [w,h]=dims(size,round,gs);
+            if(main){footprint.w=w;footprint.h=h;footprint.angle=a/rad}
+            const c=Math.cos(a),s=Math.sin(a),hw=w*.5,hh=h*.5;
+            const rx=Math.abs(c)*hw+Math.abs(s)*hh+2,ry=Math.abs(s)*hw+Math.abs(c)*hh+2;
+            const x0=Math.max(0,Math.floor(cx-rx)),y0=Math.max(0,Math.floor(cy-ry)),x1=Math.min(width,Math.ceil(cx+rx)),y1=Math.min(height,Math.ceil(cy+ry));
+            if(x1>x0&&y1>y0){
+              if(!nativeDirty)nativeDirty={x0,y0,x1,y1};
+              else{if(x0<nativeDirty.x0)nativeDirty.x0=x0;if(y0<nativeDirty.y0)nativeDirty.y0=y0;if(x1>nativeDirty.x1)nativeDirty.x1=x1;if(y1>nativeDirty.y1)nativeDirty.y1=y1}
+              gpu({x:cx,y:cy,ax:c*hw,ay:s*hw,bx:-s*hh,by:c*hh,flipX:hFlip?-1:1,flipY:vFlip?-1:1,col,gain:flow,cap,depth:tex?(p.texEach?depth:p.depth/100):0,main});
+            }
+            return;
+          }
           if(native){
             const [w,h]=dims(size,round,null);
             if(main){footprint.w=w;footprint.h=h;footprint.angle=a/rad}
@@ -272,8 +292,9 @@ function createPsInk(tips){
       }
       const dx=pt.x-prev.x,dy=pt.y-prev.y,dist=Math.hypot(dx,dy);
       if(dist<.001){
-        if(pt.pen&&Math.abs((pt.pen.pressure||0)-(prev.pen?.pressure||0))>.003&&
-          (p.dynamics&&p.sizeControl==="pressure"||p.transfer&&(p.opacityControl==="pressure"||p.flowControl==="pressure")))spray(pt,lastAngle,false);
+        // 只在喷枪等持续堆积模式下原地补充颜料。普通画笔落笔停驻时压力抖动
+        // 若反复喷点，会在起点叠出明显更大的圆斑。
+        if(p.build&&pt.pen&&Math.abs((pt.pen.pressure||0)-(prev.pen?.pressure||0))>.003)spray(pt,lastAngle,false);
         prev=pt;return;
       }
       lastAngle=Math.atan2(dy,dx);firstAngle??=lastAngle;
@@ -287,15 +308,33 @@ function createPsInk(tips){
       }
       travel+=dist;prev=pt;
     }
+    function filteredPoint(pt){
+      if(!motionActive)return pt;
+      if(!motionPos){motionPos={x:pt.x,y:pt.y};return pt}
+      const dx=pt.x-motionPos.x,dy=pt.y-motionPos.y,d=Math.hypot(dx,dy);
+      if(d>1e-4){
+        // 动作过滤：死区内忽略手抖，快速/大幅移动时迅速跟随，
+        // 不靠简单平均把整条曲线压扁；表达量再把部分原始笔势放回来。
+        const dead=motion*2.6;
+        let t=clamp((d-dead*.3)/Math.max(.8,dead*1.9));
+        t=t*t*(3-2*t);
+        const follow=Math.min(1,.06+.12*(1-motion)+.78*motion*t);
+        motionPos.x+=dx*follow;motionPos.y+=dy*follow;
+      }
+      const back=motionExpr?clamp(motionExpr*(1-motion)*.9):0;
+      if(!back)return {x:motionPos.x,y:motionPos.y,pen:pt.pen};
+      return {x:motionPos.x+(pt.x-motionPos.x)*back,y:motionPos.y+(pt.y-motionPos.y)*back,pen:pt.pen};
+    }
     function point(x,y,pen=null,straight=false){
       if(!Number.isFinite(x)||!Number.isFinite(y))return;
       rawPt={x:clamp(x,-width*2-2000,width*3+2000),y:clamp(y,-height*2-2000,height*3+2000),pen};
-      if(!prev||!p.smoothing||!p.smooth||straight)line(rawPt);
-      else line(interpolatePt(prev,rawPt,1-.89*p.smooth/100));
+      const target=straight?rawPt:filteredPoint(rawPt);
+      if(!prev||!p.smoothing||!p.smooth||straight)line(target);
+      else line(interpolatePt(prev,target,1-.89*p.smooth/100));
     }
     function finish(){
       if(!prev)return;
-      if(p.smoothing&&p.catchUp&&rawPt!==prev)line(rawPt);
+      if((motionActive||p.smoothing&&p.catchUp)&&rawPt!==prev)line(rawPt);
       if(travel>0&&lastDab&&(!p.spacingOn||p.spacing<=30)&&Math.hypot(lastDab.x-prev.x,lastDab.y-prev.y)>.54)spray(prev,lastAngle,false);
     }
     function buildup(){
@@ -324,7 +363,7 @@ function createPsInk(tips){
       return data;
     }
     function flush(fn){
-      if(native){
+      if(native||gpu){
         if(!nativeDirty)return null;
         const d=nativeDirty;nativeDirty=null;
         return {x:d.x0,y:d.y0,w:d.x1-d.x0,h:d.y1-d.y0};

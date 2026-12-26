@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.12",
+    "date": "2026-12-27",
+    "title": "V4.12 · GPU 工具扩展与笔触优化",
+    "notes": [
+      "绘画：新增 GPU 橡皮擦、选区蒙版、复杂/纹理笔触与图层不透明度、混合模式、图层蒙版合成；压感不透明度上限类笔刷保留 Canvas 2D 精确封顶。",
+      "绘画：修复高采样率下起笔圆斑残留、落笔停驻叠点、绘画模式双指无法缩放；新增动作过滤与动作过滤表达，默认均为无。",
+      "绘画：优化 iPad/高分屏 GPU 可用性与视图重采样，线条更平滑清晰；适配 Apple Pencil Pro 笔杆滚转旋转笔刷角度，可在手势控制中开关。"
+    ],
+    "en": [
+      "V4.12 · GPU ink",
+      "GPU eraser, select, texture, blend.",
+      "Fixes blob, pinch, dots; motion filter.",
+      "Sharper HiDPI; Pencil roll."
+    ]
+  },
+  {
     "version": "4.11",
     "date": "2026-12-26",
     "title": "V4.11 · GPU 画笔加速",

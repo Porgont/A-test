@@ -2,7 +2,7 @@ function psDrawPreferences(){
   const key="pugua.draw.input.v2";
   let stored={};
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
-  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true};
+  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true,pencilRoll:true};
   for(const k of Object.keys(prefs))if(typeof stored[k]==="boolean")prefs[k]=stored[k];
   const options={
     cursor:["hover","both","paint","off"],previousCursor:["hover","both","paint"],outline:["contrast","color"],
@@ -11,7 +11,7 @@ function psDrawPreferences(){
     interpolation:["bilinear","nearest","bicubic"]
   };
   for(const [k,list] of Object.entries(options))prefs[k]=list.includes(stored[k])?stored[k]:list[0];
-  for(const [k,[v,l,h]] of Object.entries({mask:[25,0,100],smooth:[-1,-1,100],tolerance:[24,0,100],
+  for(const [k,[v,l,h]] of Object.entries({mask:[25,0,100],smooth:[-1,-1,100],filter:[0,0,100],filterExpr:[0,0,100],tolerance:[24,0,100],
     delay:[.85,.2,2],distance:[8,1,50],fps:[12,1,30]})){
     prefs[k]=Number.isFinite(stored[k])?Math.min(h,Math.max(l,k==="delay"?stored[k]:Math.round(stored[k]))):v;
   }
@@ -63,9 +63,11 @@ function createPsDrawActions(ui,api,prefs,context){
     cursorPage:()=>group(option("cursor","显示时机",[["hover","仅悬停时"],["paint","仅绘画时"],["both","悬停与绘画时"],["off","关闭"]]),
       option("marker","悬停指示",[["tip","笔尖轮廓"],["point","定位小圆圈"]]),option("outline","轮廓样式",[["contrast","高对比度"],["color","当前颜色"]]))+
       text("悬停需要笔和浏览器支持。压感画笔按最近的笔压预估大小，实际粗细会随落笔力度改变。"),
-    pressure:()=>group(option("curve","压力曲线",[["preset","跟随笔刷"],["linear","线性"],["soft","轻柔"],["firm","用力"]]),
-      range("smooth","平滑度",-1,100),button("defaults","恢复笔刷设置"))+text("压力曲线只影响启用压感的画笔。"),
-    gestures:()=>group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),range("delay","快速撤销延迟",.2,2,.05))+text("按住两指或三指可连续撤销或重做。拖动手指可平移画布。关闭「仅数位板/触控笔可绘制」后，手指和鼠标也可以直接绘画。"),
+    pressure:()=>group(range("smooth","稳定性",-1,100),
+      range("filter","动作过滤",0,100),range("filterExpr","动作过滤表达",0,100),
+      option("curve","压力曲线",[["preset","跟随笔刷"],["linear","线性"],["soft","轻柔"],["firm","用力"]]),button("defaults","恢复笔刷设置"))+
+      text("动作过滤会去掉手抖并保留曲线，默认关闭；开启后可用动作过滤表达挽回部分笔触细节。压力曲线只影响启用压感的画笔。"),
+    gestures:()=>group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),toggle("pencilRoll","Apple Pencil Pro 滚转旋转笔刷"),range("delay","快速撤销延迟",.2,2,.05))+text("按住两指或三指可连续撤销或重做。拖动手指可平移画布。关闭「仅数位板/触控笔可绘制」后，手指和鼠标也可以直接绘画。Apple Pencil Pro 滚转笔杆可实时旋转有角度的笔刷朝向；轻捏由系统显示撤销滑条，双击/侧键可临时切换橡皮擦。"),
     brushes:()=>group(call("library","管理与导入画笔"),button("backup","备份自定义画笔"))+
       text("自定义画笔保存在这个浏览器中。备份时可以在系统文件选择器里保存到 iCloud 云盘或其他位置。"),
     resize:()=>group(button("canvasSize","画布大小"),button("imageSize","图像大小"))+
@@ -108,12 +110,18 @@ function createPsDrawActions(ui,api,prefs,context){
   function syncMenu(s){
     const a=assist.state();
     const checked={light:s.light,side:ui.right(),guide:s.grid,animation:a.kind==="animation",pages:a.kind==="pages",reference:a.reference,
-      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly};
+      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly,pencilRoll:prefs.pencilRoll};
     for(const b of body.querySelectorAll("[data-switch]"))b.setAttribute("aria-checked",String(!!checked[b.dataset.switch]));
     for(const el of body.querySelectorAll("[data-pref]"))el.value=prefs[el.dataset.pref];
     for(const el of body.querySelectorAll("[data-number]")){
       const k=el.dataset.number,n=prefs[k];el.value=n;
-      el.previousElementSibling.textContent=k==="delay"?n.toFixed(2)+" s":k==="fps"?n+" fps":n<0?t("跟随笔刷","Brush default"):n+"%";
+      el.previousElementSibling.textContent=k==="delay"?n.toFixed(2)+" s":k==="fps"?n+" fps":
+        (k==="filter"||k==="filterExpr")?(n<=0?t("无","None"):n>=100?t("最大","Max"):n+"%"):
+        n<0?t("跟随笔刷","Brush default"):n+"%";
+      if(k==="filterExpr"){
+        el.disabled=!(prefs.filter>0);
+        el.closest("label")?.classList.toggle("is-disabled",el.disabled);
+      }
     }
     if(page==="canvas")q('[data-do="grid"]').disabled=!s.grid;
     if(page==="video"){
@@ -209,8 +217,8 @@ function createPsDrawActions(ui,api,prefs,context){
     if(Object.hasOwn(pageTitle,k)){render(k);return}
     const s=api.state(),a=assist.state();
     if(k==="cursor"){edit("cursor",prefs.cursor==="off"?prefs.previousCursor:"off");return}
-    if(k==="defaults"){edit("smooth",-1);edit("curve","preset");return}
-    if(["taps","rail","pinch","stylusOnly"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
+    if(k==="defaults"){edit("filter",0);edit("filterExpr",0);edit("smooth",-1);edit("curve","preset");return}
+    if(["taps","rail","pinch","stylusOnly","pencilRoll"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
     if(k==="light"){api.toggleTheme();return}
     if(k==="project"){assist.project();return}
     if(k==="reference"){assist.reference(!a.reference);ui.closeAll();return}

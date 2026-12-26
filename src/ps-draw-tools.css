@@ -78,6 +78,8 @@
 #ps-draw-menu [role=switch][aria-checked=true] i::after{transform:translateX(21px)}
 #ps-draw-space #ps-draw-menu .draw-action-group label.draw-pref-range{flex-wrap:wrap;gap:0;padding-block:9px!important}
 #ps-draw-menu .draw-pref-range output{font-variant-numeric:tabular-nums;font-size:13px}
+#ps-draw-menu .draw-pref-range.is-disabled{opacity:.45}
+#ps-draw-menu .draw-pref-range input:disabled{cursor:default}
 #ps-app #ps-draw-space :is(#ps-draw-menu,#ps-draw-reference,#ps-draw-ops,#ps-draw-timeline,#ps-draw-replay) input[type=range]{
   width:100%;min-height:22px;height:22px;margin:0;background:transparent;cursor:pointer;accent-color:var(--draw-blue);padding:0!important;touch-action:none
 }

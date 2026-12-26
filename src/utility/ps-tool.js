@@ -1361,8 +1361,9 @@
     const stageW=W*zoom,stageH=H*zoom;
     const dx0=Math.max(0,px),dy0=Math.max(0,py),dx1=Math.min(vw,px+stageW),dy1=Math.min(vh,py+stageH);
     if(dx1>dx0&&dy1>dy0){
-      if(zoom>=1){viewCtx.imageSmoothingEnabled=false}
-      else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
+      // 高分屏/放大查看时也使用高质量重采样，避免最近邻放大把笔触边缘
+      // 变成台阶状锯齿；GPU 笔触本身带解析抗锯齿，叠加后保持平滑锐利。
+      viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high";
       const sx=(dx0-px)/zoom,sy=(dy0-py)/zoom,sw=(dx1-dx0)/zoom,sh=(dy1-dy0)/zoom;
       const kx=outW/vw,ky=outH/vh;
       viewCtx.drawImage(drawingMode?.viewSource()||display,sx,sy,sw,sh,dx0*kx,dy0*ky,(dx1-dx0)*kx,(dy1-dy0)*ky);
@@ -1414,7 +1415,7 @@
     if(sx1<=sx0||sy1<=sy0)return;
     const docX0=(sx0/kx-px)/zoom,docY0=(sy0/ky-py)/zoom,docW=(sx1-sx0)/kx/zoom,docH=(sy1-sy0)/ky/zoom;
     viewCtx.clearRect(sx0,sy0,sx1-sx0,sy1-sy0);
-    if(zoom>=1)viewCtx.imageSmoothingEnabled=false;else{viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high"}
+    viewCtx.imageSmoothingEnabled=true;viewCtx.imageSmoothingQuality="high";
     viewCtx.drawImage(drawingMode?.viewSource()||display,docX0,docY0,docW,docH,sx0,sy0,sx1-sx0,sy1-sy0);
   }
   function applyView(){
@@ -1920,10 +1921,31 @@
       const gs=gpuInkActive&&gpuInkActive.layer===l?gpuInkActive:null;
       if(gs&&l.canvas?.width===W&&l.canvas?.height===H){
         const sx=dr?dr.x:0,sy=dr?dr.y:0,sw=dr?dr.w:W,sh=dr?dr.h:H;
-        ctx.save();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=l.blend||"source-over";
-        ctx.drawImage(l.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
-        if(!gs.lost)ctx.drawImage(gs.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
-        ctx.restore();continue;
+        const fo=(l.fx?.fillOpacity??100)/100;
+        const fast=!gs.erase&&!l.mask&&fo===1&&l.opacity===100&&(!l.blend||l.blend==="source-over"||l.blend==="normal");
+        if(fast){
+          ctx.save();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=l.blend||"source-over";
+          ctx.drawImage(l.canvas,sx,sy,sw,sh,sx,sy,sw,sh);
+          if(!gs.lost){ctx.globalAlpha=opacity*(gs.opacity??1);ctx.drawImage(gs.canvas,sx,sy,sw,sh,sx,sy,sw,sh);}
+          ctx.restore();
+        }else{
+          const sc=ensureGpuCompCanvas(sw,sh),scx=sc.getContext("2d");
+          scx.save();scx.setTransform(1,0,0,1,0,0);scx.globalAlpha=1;scx.globalCompositeOperation="source-over";
+          scx.clearRect(0,0,sw,sh);
+          scx.drawImage(l.canvas,sx,sy,sw,sh,0,0,sw,sh);
+          if(!gs.lost){
+            scx.save();
+            scx.globalAlpha=gs.opacity??1;
+            scx.globalCompositeOperation=gs.erase?"destination-out":"source-over";
+            scx.drawImage(gs.canvas,sx,sy,sw,sh,0,0,sw,sh);
+            scx.restore();
+          }
+          if(l.mask){scx.globalCompositeOperation="destination-in";scx.drawImage(l.mask,sx,sy,sw,sh,0,0,sw,sh);}
+          scx.restore();
+          ctx.save();ctx.globalAlpha=opacity*fo;ctx.globalCompositeOperation=l.blend||"source-over";
+          ctx.drawImage(sc,0,0,sw,sh,sx,sy,sw,sh);ctx.restore();
+        }
+        continue;
       }
       const region=layerPixels.read(l);
       if(region&&localStyle(l)){paintPatch(ctx,l,opacity,dr,region);continue}
@@ -1963,6 +1985,7 @@
           else if(base._solid&&!base.mask)bb=solidLayerBounds(base);
           if(!inside(bb,dr)){safe=false;break}
         }else{
+          if(gpuInkActive&&gpuInkActive.layer===l&&!hasAnyFX(l.fx)&&l.canvas?.width===W&&l.canvas?.height===H){base=l;continue}
           if(!(layerPixels.read(l)&&localStyle(l))&&(l.mask||hasAnyFX(l.fx)||(l.fx?.fillOpacity??100)<100||!l.canvas||l.canvas.width!==W||l.canvas.height!==H)){safe=false;break}
           base=l;
         }
@@ -7911,7 +7934,8 @@
   function nativeBrushSprite(shape,hard,size,col){
     const hq=Math.round(clamp(hard,0,100)),h=hq/100;
     if(h>=1)return null;
-    const side=Math.max(32,Math.min(512,Math.ceil(size/16)*16));
+    const q=size>=128?16:size>=48?8:4;
+    const side=Math.max(16,Math.min(512,Math.ceil(size/q)*q));
     const mkey=shape+"|"+hq+"|"+side;
     let mask=nativeMasks.get(mkey);
     if(!mask){
@@ -7942,40 +7966,56 @@
     return tint;
   }
   // ---------- WebGL2 GPU 笔触 ----------
-  // 不透明圆/方笔刷（含压感大小）在独立 WebGL2 透明画布上合成，过程中只把
-  // 新笔尖批量送到 GPU；显示时叠在活动图层位置，收笔再一次性写回图层。
-  let gpuInkSurface=null,gpuInkFailed=false,gpuInkActive=null;
+  // 圆/方实心笔、导入笔尖与大多数自定义纹理/散布/压感笔刷都在独立 WebGL2
+  // 透明画布上合成；过程中只把新笔尖批量送到 GPU，显示时按图层不透明度、
+  // 混合模式、蒙版与选区合成，收笔再一次性写回图层。橡皮擦走同一管线。
+  let gpuInkSurface=null,gpuInkFailed=false,gpuInkActive=null,gpuCompCanvas=null;
   const GPU_QUAD=[-1,-1,1,-1,-1,1,1,-1,1,1,-1,1];
   function gpuInkRenderer(){
     if(gpuInkFailed||prefs.gpu===false)return null;
     if(gpuInkSurface)return gpuInkSurface.lost?null:gpuInkSurface;
     try{
-      const canvas=makeCanvas(1,1);
-      const gl=canvas.getContext("webgl2",{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:true});
+      const attrs={alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true};
+      let canvas=makeCanvas(1,1);
+      // 先争取硬件加速；部分 iPad/Safari 会把可用 GPU 标成性能警告，
+      // 不能因此直接放弃 WebGL2（否则退回 Canvas2D 导致线条发虚、延迟高）。
+      let gl=canvas.getContext("webgl2",{...attrs,failIfMajorPerformanceCaveat:true});
+      if(!gl){canvas=makeCanvas(1,1);gl=canvas.getContext("webgl2",attrs)}
       if(!gl)throw Error("WebGL2 unavailable");
-      const program=gl.createProgram();
-      const add=(kind,source)=>{
-        const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);
-        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
-        gl.attachShader(program,s);gl.deleteShader(s);
+      const build=(vs,fs)=>{
+        const program=gl.createProgram();
+        const add=(kind,source)=>{
+          const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);
+          if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+          gl.attachShader(program,s);gl.deleteShader(s);
+        };
+        add(gl.VERTEX_SHADER,vs);add(gl.FRAGMENT_SHADER,fs);
+        gl.linkProgram(program);
+        if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+        return program;
       };
-      add(gl.VERTEX_SHADER,`#version 300 es
+      const program=build(`#version 300 es
         layout(location=0) in vec2 a_corner;
         layout(location=1) in vec2 a_center;
         layout(location=2) in float a_size;
         uniform vec2 u_res;
         out vec2 v_local;
+        out vec2 v_doc;
         void main(){
           v_local=a_corner;
           vec2 p=a_center+a_corner*(a_size*.5);
+          v_doc=p;
           gl_Position=vec4(p.x/u_res.x*2.-1.,1.-p.y/u_res.y*2.,0.,1.);
-        }`);
-      add(gl.FRAGMENT_SHADER,`#version 300 es
+        }`,`#version 300 es
         precision highp float;
         in vec2 v_local;
+        in vec2 v_doc;
         uniform vec3 u_color;
         uniform float u_hard;
         uniform float u_square;
+        uniform sampler2D u_mask;
+        uniform float u_has_mask;
+        uniform vec2 u_res;
         out vec4 outColor;
         void main(){
           float dist=u_square>.5?max(abs(v_local.x),abs(v_local.y)):length(v_local);
@@ -7984,14 +8024,144 @@
           float f=clamp((dist-u_hard)/fade,0.,1.);
           float a=1.-f*f*(3.-2.*f);
           a*=clamp((1.-dist)/max(fwidth(dist),.0001),0.,1.);
+          if(u_has_mask>.5)a*=texture(u_mask,v_doc/u_res).a;
           if(a<=0.)discard;
           outColor=vec4(u_color*a,a);
         }`);
-      gl.linkProgram(program);
-      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-      const surf={canvas,gl,program,vertexBuffer:gl.createBuffer(),vertices:new Float32Array(4096),lost:false,
-        uRes:gl.getUniformLocation(program,"u_res"),uColor:gl.getUniformLocation(program,"u_color"),
-        uHard:gl.getUniformLocation(program,"u_hard"),uSquare:gl.getUniformLocation(program,"u_square")};
+      const programC=build(`#version 300 es
+        layout(location=0) in vec2 a_corner;
+        layout(location=1) in vec2 a_center;
+        layout(location=2) in vec2 a_axisU;
+        layout(location=3) in vec2 a_axisV;
+        layout(location=4) in vec2 a_flip;
+        layout(location=5) in vec3 a_color;
+        layout(location=6) in float a_gain;
+        layout(location=7) in float a_depth;
+        uniform vec2 u_res;
+        out vec2 v_local;
+        out vec2 v_uv;
+        out vec2 v_doc;
+        out vec3 v_color;
+        out float v_gain;
+        out float v_depth;
+        out vec2 v_texCoord;
+        void main(){
+          vec2 f=vec2(a_corner.x*a_flip.x,a_corner.y*a_flip.y);
+          v_local=f;
+          v_uv=f*.5+.5;
+          vec2 p=a_center+a_corner.x*a_axisU+a_corner.y*a_axisV;
+          v_doc=p;
+          v_color=a_color;
+          v_gain=a_gain;
+          v_depth=a_depth;
+          v_texCoord=vec2(f.x*length(a_axisU),f.y*length(a_axisV));
+          gl_Position=vec4(p.x/u_res.x*2.-1.,1.-p.y/u_res.y*2.,0.,1.);
+        }`,`#version 300 es
+        precision highp float;
+        precision highp int;
+        in vec2 v_local;
+        in vec2 v_uv;
+        in vec2 v_doc;
+        in vec3 v_color;
+        in float v_gain;
+        in float v_depth;
+        in vec2 v_texCoord;
+        uniform vec2 u_res;
+        uniform int u_shape;
+        uniform float u_hard;
+        uniform vec2 u_tipDims;
+        uniform sampler2D u_tip;
+        uniform float u_hasTex;
+        uniform int u_texType;
+        uniform float u_texScaleInv;
+        uniform float u_texInvert;
+        uniform float u_texBright;
+        uniform float u_texContrast;
+        uniform int u_texMode;
+        uniform float u_texEach;
+        uniform sampler2D u_mask;
+        uniform float u_hasMask;
+        out vec4 outColor;
+        uint ihash(ivec2 p,uint seed){
+          uint h=(uint(p.x)*0x1f123bb5u)^(uint(p.y)*0x05491333u)^seed;
+          h=(h^(h>>16u))*0x7feb352du;
+          return h^(h>>15u);
+        }
+        float hashf(ivec2 p,uint seed){return float(ihash(p,seed))/4294967296.0;}
+        float texTile(int t,ivec2 c){
+          int x=((c.x%128)+128)%128,y=((c.y%128)+128)%128;
+          float r=hashf(ivec2(x,y),36497u);
+          if(t==0){float r2=hashf(ivec2(x>>1,y>>1),471u);return .23+.49*r+.28*r2;}
+          if(t==1){float dx=float(x%8)-3.5;return .36+.21*cos(float(x)*1.57079632679)+.2*cos(float(y)*1.57079632679)+r*.22;}
+          if(t==2){float dx=float(x%8)-3.5,dy=float(y%8)-3.5;return dx*dx+dy*dy<8.?.99:.12;}
+          if(t==4){int sm=(x+y)%8;int df=(x-y)%8;if(df<0)df+=8;return (sm<2||df<2)?.18:.93;}
+          return r;
+        }
+        float texVal(vec2 tc,float a,float depth){
+          ivec2 c=ivec2(floor(tc*u_texScaleInv));
+          float v=clamp(texTile(u_texType,c),0.,1.);
+          if(u_texInvert>.5)v=1.-v;
+          v=clamp((v-.5)*u_texContrast+.5+u_texBright,0.,1.);
+          float mm;
+          if(u_texMode==1)mm=max(0.,a+v-1.);
+          else if(u_texMode==2)mm=min(a,v);
+          else if(u_texMode==3)mm=v<.5?a*2.*v:a+a*(1.-a)*(2.*v-1.);
+          else mm=a*v;
+          return a+(mm-a)*depth;
+        }
+        void main(){
+          float a=1.;
+          if(u_shape==2){
+            vec2 tuv=(v_local*.5+.5)*(u_tipDims-1.)/u_tipDims+.5/u_tipDims;
+            a=texture(u_tip,tuv).r;
+            if(u_hard<.999){
+              float r=max(0.,1.-(v_local.x*v_local.x+v_local.y*v_local.y)*.84);
+              a*=u_hard+(1.-u_hard)*r;
+            }
+          }else{
+            float d=u_shape==1?max(abs(v_local.x),abs(v_local.y)):length(v_local);
+            if(d>=1.)discard;
+            float h=clamp(u_hard,0.,1.);
+            if(h<.999){
+              float f=clamp((d-h)/max(.00001,1.-h),0.,1.);
+              a=1.-f*f*(3.-2.*f);
+            }
+            a*=clamp((1.-d)/max(fwidth(d),.0001),0.,1.);
+          }
+          if(u_hasTex>.5){
+            vec2 tc=u_texEach>.5?v_texCoord:v_doc;
+            a=texVal(tc,a,v_depth);
+          }
+          if(u_hasMask>.5)a*=texture(u_mask,v_doc/u_res).a;
+          float alpha=clamp(a*v_gain,0.,1.);
+          if(alpha<=.0002)discard;
+          outColor=vec4(v_color*alpha,alpha);
+        }`);
+      const loc=(p,n)=>gl.getUniformLocation(p,n);
+      const makeTex=()=>{
+        const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      const maskTex=makeTex(),tipTex=makeTex();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+      gl.bindTexture(gl.TEXTURE_2D,tipTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([255]));
+      const surf={canvas,gl,program,programC,vertexBuffer:gl.createBuffer(),vertices:new Float32Array(4096),lost:false,
+        maskTex,tipTex,maskSrc:null,tipSrc:null,tipW:1,tipH:1,hasMask:false,
+        uRes:loc(program,"u_res"),uColor:loc(program,"u_color"),uHard:loc(program,"u_hard"),uSquare:loc(program,"u_square"),
+        uMask:loc(program,"u_mask"),uHasMask:loc(program,"u_has_mask"),
+        cRes:loc(programC,"u_res"),cShape:loc(programC,"u_shape"),cHard:loc(programC,"u_hard"),cTipDims:loc(programC,"u_tipDims"),
+        cTip:loc(programC,"u_tip"),cHasTex:loc(programC,"u_hasTex"),cTexType:loc(programC,"u_texType"),
+        cTexScaleInv:loc(programC,"u_texScaleInv"),cTexInvert:loc(programC,"u_texInvert"),cTexBright:loc(programC,"u_texBright"),
+        cTexContrast:loc(programC,"u_texContrast"),cTexMode:loc(programC,"u_texMode"),cTexEach:loc(programC,"u_texEach"),
+        cMask:loc(programC,"u_mask"),cHasMask:loc(programC,"u_hasMask")};
+      gl.useProgram(program);gl.uniform1i(surf.uMask,0);
+      gl.useProgram(programC);gl.uniform1i(surf.cMask,0);gl.uniform1i(surf.cTip,1);
       canvas.addEventListener("webglcontextlost",e=>{
         e.preventDefault();surf.lost=true;if(gpuInkActive?.surf===surf)gpuInkActive.lost=true;
       });
@@ -7999,14 +8169,39 @@
       gpuInkSurface=surf;return surf;
     }catch{gpuInkFailed=true;return null;}
   }
+  function bindGpuMask(surf,mask){
+    const gl=surf.gl;
+    if(!mask){surf.hasMask=false;return}
+    if(surf.hasMask&&surf.maskSrc===mask)return;
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,surf.maskTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,mask);
+    surf.maskSrc=mask;surf.hasMask=true;
+  }
+  function bindGpuTip(surf,tipId){
+    const nib=ink.nib(tipId);if(!nib)return false;
+    const gl=surf.gl;
+    if(surf.tipSrc!==tipId||surf.tipW!==nib.width||surf.tipH!==nib.height){
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surf.tipTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,nib.width,nib.height,0,gl.RED,gl.UNSIGNED_BYTE,nib.alpha);
+      surf.tipSrc=tipId;surf.tipW=nib.width;surf.tipH=nib.height;
+    }
+    return true;
+  }
   function gpuInkEligible(act,surf){
     const l=act.layer;
-    return !!surf&&!surf.lost&&!prefs.lowMem&&!act.erase&&!act.editMask&&!act.mask&&!act.locked&&
-      act.drawCtx===l?.ctx&&!l.mask&&!l.isFolder&&!l.adjustment&&!l.clipped&&!l.smart&&
-      !l.textData&&!l.shapeData&&!l.backing&&l.opacity===100&&
-      (l.blend==="source-over"||l.blend==="normal"||!l.blend)&&
-      (l.fx?.fillOpacity??100)>=100&&!hasAnyFX(l.fx)&&!layerPixels.read(l)&&
+    return !!surf&&!surf.lost&&!prefs.lowMem&&!act.editMask&&!act.locked&&
+      act.drawCtx===l?.ctx&&!l.isFolder&&!l.adjustment&&!l.clipped&&!l.smart&&
+      !l.textData&&!l.shapeData&&!l.backing&&!hasAnyFX(l.fx)&&!layerPixels.read(l)&&
       !layers.some(x=>x.clipped&&x.folderId===l.folderId);
+  }
+  function gpuComplexEligible(norm){
+    // 不透明度上限（压感不透明度 / 不透明度抖动）需要逐像素封顶语义，
+    // GPU 逐笔尖源覆盖直接叠加会越画越实，暂由 Canvas2D 精确合成。
+    return norm.mode==="source-over"&&!norm.dual&&!norm.noise&&!norm.wet&&
+      !(norm.transfer&&(norm.opacityControl!=="off"||norm.opJitter>0))&&
+      (norm.shape!=="sample"||!!ink.nib(norm.tip));
   }
   function clearGpuInkSurface(surf){
     if(!surf||surf.lost)return;
@@ -8018,15 +8213,18 @@
     const gl=surf.gl,maxView=gl.getParameter(gl.MAX_VIEWPORT_DIMS);
     if(W>maxView[0]||H>maxView[1]||W*H>48e6)return null;
     if(surf.canvas.width!==W||surf.canvas.height!==H){surf.canvas.width=W;surf.canvas.height=H;}
+    bindGpuMask(surf,act.mask);
     gl.useProgram(surf.program);
     clearGpuInkSurface(surf);
     gl.uniform2f(surf.uRes,W,H);
     gl.uniform1f(surf.uHard,clamp(norm.hard,0,100)/100);
     gl.uniform1f(surf.uSquare,norm.shape==="square"?1:0);
+    gl.uniform1f(surf.uHasMask,surf.hasMask?1:0);
     gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-    const state={surf,canvas:surf.canvas,layer:act.layer,pending:[],color:[0,0,0],painted:false,lost:false};
+    const state={surf,canvas:surf.canvas,layer:act.layer,pending:[],color:[0,0,0],painted:false,lost:false,
+      complex:false,erase:!!act.erase,opacity:clamp(act.cfg.opacity,1,100)/100};
     state.dab=(x,y,size,round,angle,col)=>{
       if(state.lost||surf.lost)return;
       const r=size/2+2,x0=Math.max(0,Math.floor(x-r)),y0=Math.max(0,Math.floor(y-r)),x1=Math.min(W,Math.ceil(x+r)),y1=Math.min(H,Math.ceil(y+r));
@@ -8039,14 +8237,68 @@
     };
     return state;
   }
+  function makeGpuComplexInk(act,norm){
+    const surf=gpuInkRenderer();if(!surf)return null;
+    if(norm.shape==="sample"&&!bindGpuTip(surf,norm.tip))return null;
+    const gl=surf.gl,maxView=gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    if(W>maxView[0]||H>maxView[1]||W*H>48e6)return null;
+    if(surf.canvas.width!==W||surf.canvas.height!==H){surf.canvas.width=W;surf.canvas.height=H;}
+    bindGpuMask(surf,act.mask);
+    gl.useProgram(surf.programC);
+    clearGpuInkSurface(surf);
+    const texMap={paper:0,canvas:1,dots:2,grain:3,cross:4},modeMap={multiply:0,subtract:1,darken:2,overlay:3};
+    gl.uniform2f(surf.cRes,W,H);
+    gl.uniform1i(surf.cShape,norm.shape==="sample"?2:norm.shape==="square"?1:0);
+    gl.uniform1f(surf.cHard,clamp(norm.hard,0,100)/100);
+    gl.uniform2f(surf.cTipDims,surf.tipW,surf.tipH);
+    gl.uniform1f(surf.cHasTex,norm.texture?1:0);
+    if(norm.texture){
+      gl.uniform1i(surf.cTexType,texMap[norm.textureType]??0);
+      gl.uniform1f(surf.cTexScaleInv,100/Math.max(5,norm.textureScale));
+      gl.uniform1f(surf.cTexInvert,norm.invert?1:0);
+      gl.uniform1f(surf.cTexBright,norm.brightness/100);
+      gl.uniform1f(surf.cTexContrast,Math.pow(2,norm.contrast/50));
+      gl.uniform1i(surf.cTexMode,modeMap[norm.textureMode]??0);
+      gl.uniform1f(surf.cTexEach,norm.texEach?1:0);
+    }
+    gl.uniform1f(surf.cHasMask,surf.hasMask?1:0);
+    gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,surf.maskTex);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surf.tipTex);
+    const state={surf,canvas:surf.canvas,layer:act.layer,pending:[],painted:false,lost:false,
+      complex:true,erase:!!act.erase,opacity:clamp(act.cfg.opacity,1,100)/100};
+    state.dab=d=>{
+      if(state.lost||surf.lost)return;
+      const r=clamp(d.col[0],0,255)/255,g=clamp(d.col[1],0,255)/255,b=clamp(d.col[2],0,255)/255,p=state.pending;
+      for(let i=0;i<12;i+=2)p.push(GPU_QUAD[i],GPU_QUAD[i+1],d.x,d.y,d.ax,d.ay,d.bx,d.by,d.flipX,d.flipY,r,g,b,clamp(d.gain,0,1),clamp(d.depth,0,1));
+    };
+    return state;
+  }
   function flushGpuInk(act){
     const state=act.gpuInk;if(!state||!state.pending.length)return;
     const surf=state.surf,gl=surf.gl,p=state.pending;
     if(state.lost||surf.lost||gl.isContextLost()){p.length=0;return;}
+    if(state.complex){
+      const count=p.length/15;
+      if(surf.vertices.length<p.length)surf.vertices=new Float32Array(Math.max(p.length,8192));
+      surf.vertices.set(p);
+      gl.useProgram(surf.programC);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,surf.maskTex);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,surf.tipTex);
+      gl.bindBuffer(gl.ARRAY_BUFFER,surf.vertexBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER,surf.vertices.subarray(0,p.length),gl.DYNAMIC_DRAW);
+      const stride=60,attr=(l,n,o)=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,stride,o)};
+      attr(0,2,0);attr(1,2,8);attr(2,2,16);attr(3,2,24);attr(4,2,32);attr(5,3,40);attr(6,1,52);attr(7,1,56);
+      gl.drawArrays(gl.TRIANGLES,0,count);
+      p.length=0;state.painted=true;return;
+    }
     const count=p.length/5;
     if(surf.vertices.length<p.length)surf.vertices=new Float32Array(Math.max(p.length,4096));
     surf.vertices.set(p);
     gl.useProgram(surf.program);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,surf.maskTex);
     gl.bindBuffer(gl.ARRAY_BUFFER,surf.vertexBuffer);
     gl.bufferData(gl.ARRAY_BUFFER,surf.vertices.subarray(0,p.length),gl.DYNAMIC_DRAW);
     const stride=20;
@@ -8072,7 +8324,7 @@
     if(state.painted&&box&&!lost){
       const c=act.drawCtx,x=Math.max(0,Math.floor(box.x)),y=Math.max(0,Math.floor(box.y)),x1=Math.min(W,Math.ceil(box.x+box.w)),y1=Math.min(H,Math.ceil(box.y+box.h));
       if(x1>x&&y1>y){
-        c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
+        c.save();c.globalAlpha=state.opacity??1;c.globalCompositeOperation=state.erase?"destination-out":"source-over";
         c.drawImage(surf.canvas,x,y,x1-x,y1-y,x,y,x1-x,y1-y);
         c.restore();
       }
@@ -8082,6 +8334,14 @@
     // 像素完全一致，无需再整区重绘或让图层包围盒缓存失效。
     clearGpuInk(act);
     if(lost&&box)render(box);
+  }
+  function ensureGpuCompCanvas(w,h){
+    if(!gpuCompCanvas)gpuCompCanvas=makeCanvas(1,1);
+    if(gpuCompCanvas.width<w||gpuCompCanvas.height<h){
+      gpuCompCanvas.width=Math.max(gpuCompCanvas.width,Math.min(W,Math.ceil(w/256)*256));
+      gpuCompCanvas.height=Math.max(gpuCompCanvas.height,Math.min(H,Math.ceil(h/256)*256));
+    }
+    return gpuCompCanvas;
   }
   // 原生笔触直接画在主画布上，取消/修正时从上一帧历史快照恢复受影响的矩形，
 // 不再在落笔过程中做任何 getImageData 回读或整幅克隆。
@@ -8112,7 +8372,7 @@
         if(shape==="square"&&!soft){c.fillRect(x-w/2,y-h/2,w,h)}
         else{c.beginPath();c.arc(x,y,Math.max(.5,Math.min(w,h)/2),0,Math.PI*2);c.fill()}
       }else{
-        const sprite=nativeBrushSprite(shape,hard,norm.size,col);
+        const sprite=nativeBrushSprite(shape,hard,Math.min(norm.size,Math.max(8,w)),col);
         c.drawImage(sprite,x-w/2,y-h/2,w,h);
       }
     };
@@ -8184,7 +8444,7 @@
     if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
     act.painted=true;alphaBoundsCache.delete(c.canvas);
     const rd=extraDirty?{x:Math.min(dirty.x,extraDirty.x),y:Math.min(dirty.y,extraDirty.y),w:Math.max(dirty.x+dirty.w,extraDirty.x+extraDirty.w)-Math.min(dirty.x,extraDirty.x),h:Math.max(dirty.y+dirty.h,extraDirty.y+extraDirty.h)-Math.min(dirty.y,extraDirty.y)}:dirty;
-    if(act.nativeEligible){const nb=act.nativeBox;act.nativeBox=nb?{x:Math.min(nb.x,dirty.x),y:Math.min(nb.y,dirty.y),w:Math.max(nb.x+nb.w,dirty.x+dirty.w)-Math.min(nb.x,dirty.x),h:Math.max(nb.y+nb.h,dirty.y+dirty.h)-Math.min(nb.y,dirty.y)}:{x:dirty.x,y:dirty.y,w:dirty.w,h:dirty.h}}
+    if(act.nativeEligible||act.gpuInk){const nb=act.nativeBox;act.nativeBox=nb?{x:Math.min(nb.x,dirty.x),y:Math.min(nb.y,dirty.y),w:Math.max(nb.x+nb.w,dirty.x+dirty.w)-Math.min(nb.x,dirty.x),h:Math.max(nb.y+nb.h,dirty.y+dirty.h)-Math.min(nb.y,dirty.y)}:{x:dirty.x,y:dirty.y,w:dirty.w,h:dirty.h}}
     render(rd);
     // 普通上色只会扩大内容包围盒：由起笔时的已知边界和本次脏区直接给出，
     // 避免每次收笔都为图层属性面板整幅 getImageData 扫描 24MP 像素。
@@ -8228,14 +8488,22 @@
   function noteEarlyInk(act,x,y,pen,straight){
     const e=act.early;if(!e||e.done)return;
     if(e.started){e.points.push({x,y,pen:pen?{...pen}:null,straight:!!straight});if(pen?.pressure>0)e.pressures.push(pen.pressure)}
-    if(e.points.length>=28){act.early=null;return}
-    if(e.pressures.length>=4)correctInkStart(act);
+    // 真实数位板压力回落可能持续上百毫秒（高采样率下早已超过 28 个点）。
+    // 保留更长的起笔窗口，但用行程限制重放范围，避免长笔画反复回放。
+    if(e.pressures.length>=6)correctInkStart(act);
+    const e2=act.early;if(!e2||e2.done){act.early=null;return}
+    const first=e2.points[0];
+    if(e2.points.length>=160||first&&Math.hypot(x-first.x,y-first.y)>360){act.early=null;return}
   }
   function correctInkStart(act){
     const e=act.early;if(!e||e.done||!e.started)return;
-    if(e.pressures.length<4)return;
-    const steady=Math.min(...e.pressures.slice(-4));
-    if(!(steady>0)||e.startPressure<=steady*1.28||e.startPressure-steady<=.08)return;
+    // 等最近 6 个真实压力采样稳定后再判断，否则压力缓慢回落时会过早
+    // 按中途偏高的“稳态”重放，起点圆斑仍然残留。
+    if(e.pressures.length<6)return;
+    const win=e.pressures.slice(-6),lo=Math.min(...win),hi=Math.max(...win);
+    if(hi-lo>.035)return;
+    const tail=win.slice().sort((a,b)=>a-b),steady=tail[tail.length>>1];
+    if(!(steady>0)||e.startPressure<=steady*1.12||e.startPressure-steady<=.03)return;
     e.done=true;act.early=null;
     const oldBox=act.nativeBox?{...act.nativeBox}:(act.inkBox?{...act.inkBox}:null);
     const c=act.drawCtx;
@@ -8251,9 +8519,8 @@
       c.restore();
     }
     const pts=e.points.map(p=>({x:p.x,y:p.y,straight:p.straight,pen:p.pen?{...p.pen}:null}));
-    for(const p of pts)if(p.pen&&p.pen.pressure>steady*1.08)p.pen.pressure=steady*1.08;
-    const opts=act.gpuInk?{...act.inkOpts,native:act.gpuInk.dab}:act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts;
-    const fresh=ink.begin(act.cfg,opts);
+    for(const p of pts)if(p.pen&&p.pen.pressure>steady*1.04)p.pen.pressure=steady*1.04;
+    const fresh=ink.begin(act.cfg,inkBackendOpts(act));
     act.stroke=fresh;act.inkBox=null;act.nativeBox=null;
     for(const p of pts)fresh.point(p.x,p.y,p.pen,p.straight);
     paintInk(act,oldBox);
@@ -8348,6 +8615,12 @@
       });
     }
   }
+  function inkBackendOpts(act){
+    const o={...act.inkOpts};
+    if(act.gpuInk)return act.gpuInk.complex?{...o,gpu:act.gpuInk.dab}:{...o,native:act.gpuInk.dab};
+    if(act.nativeEligible)return {...o,native:makeNativeInk(act)};
+    return o;
+  }
   function startInk(e,pt,layer,drawCtx,isE){
     const cfg=artInkConfig(isE?"eraser":"brush"),maskEdit=!!(editingMask&&layer.maskCtx);
     const erase=isE||!!(maskEdit&&hexToRgb(fgColor).reduce((a,b)=>a+b,0)<380);
@@ -8358,27 +8631,26 @@
     const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:e.pointerType,layer,cfg,norm,drawCtx,erase,locked,
       mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
     act.nativeEligible=nativeInkEligible(norm,symMode,act);
-    if(act.nativeEligible){
-      if(!erase&&prefs.gpu!==false&&!prefs.lowMem){
-        const surf=gpuInkRenderer();
-        if(gpuInkEligible(act,surf)){
-          const g=makeGpuInk(act,norm);
-          if(g){act.gpuInk=g;gpuInkActive=g;app.dataset.inkRenderer="webgl2";}
-        }
-      }
-      if(!act.gpuInk){
-        app.dataset.inkRenderer="canvas2d";
-        const frame=history[histIdx],sl=frame?.layers?.find(x=>x.id===layer.id),bc=sl?.canvas;
-        if(bc&&bc!==layer.canvas&&!sl.region&&bc.width===W&&bc.height===H)act.nativeBase=bc;
-        else act.nativeEligible=false;
+    if(!act.editMask&&prefs.gpu!==false&&!prefs.lowMem){
+      const surf=gpuInkRenderer();
+      if(gpuInkEligible(act,surf)){
+        const solid=nativeInkEligible(norm,"off",{...act,mask:null,editMask:false,locked:false});
+        const g=solid&&norm.shape!=="sample"?makeGpuInk(act,norm):(gpuComplexEligible(norm)?makeGpuComplexInk(act,norm):null);
+        if(g){act.gpuInk=g;gpuInkActive=g;app.dataset.inkRenderer=g.complex?"webgl2-complex":"webgl2";}
       }
     }
+    if(act.nativeEligible&&!act.gpuInk){
+      app.dataset.inkRenderer="canvas2d";
+      const frame=history[histIdx],sl=frame?.layers?.find(x=>x.id===layer.id),bc=sl?.canvas;
+      if(bc&&bc!==layer.canvas&&!sl.region&&bc.width===W&&bc.height===H)act.nativeBase=bc;
+      else act.nativeEligible=false;
+    }else if(!act.gpuInk)app.dataset.inkRenderer="canvas2d";
     act.inkOpts={width:W,height:H,fg:maskEdit||isE?"#ffffff":fgColor,bg:bgColor,mono:maskEdit||isE,symmetry:symMode};
     if(!erase&&!maskEdit){
       if(layer._solid&&!layer.mask){const b=solidLayerBounds(layer);act.boundsKnown=true;act.boundsBase=b?{...b}:null}
       else{const memo=layerBoundsMemo.get(layer);if(memo&&memo.epoch===layerBoundsEpoch){act.boundsKnown=true;act.boundsBase=memo.box?{...memo.box}:null}}
     }
-    const stroke=ink.begin(cfg,act.nativeEligible?{...act.inkOpts,native:act.gpuInk?act.gpuInk.dab:makeNativeInk(act)}:act.inkOpts);
+    const stroke=ink.begin(cfg,inkBackendOpts(act));
     act.stroke=stroke;
     action=act;
     if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===act.type)stroke.point(lastStroke.x,lastStroke.y,penSample(e),true);
@@ -11920,7 +12192,8 @@
       if(drawing&&!pressed&&pen&&!(pen.pressure>0))pen.pressure=recentInkPen?.pressure??.5;
       let [w,h]=ink.cursor(cfg,pen);
       if(drawing&&!pressed){w=Math.max(w,4/zoom);h=Math.max(h,4/zoom)}
-      sizeInkCursor({w,h,angle:cfg.angle});return;
+      const roll=cfg.twistRoll&&pen&&Number.isFinite(pen.twist)?pen.twist:0;
+      sizeInkCursor({w,h,angle:(cfg.angle||0)+roll});return;
     }
     const sz=tool==="pencil"?toolOpts.pencilSize:tool==="eraser"?toolOpts.eraserSize:tool==="clone"?toolOpts.cloneSize:tool==="replaceColor"?toolOpts.replaceSize:tool==="mixer"?toolOpts.mixerSize:tool==="heal"?toolOpts.healSize:tool==="histbrush"?toolOpts.histSize:toolOpts.quickSize;
     const d=drawing?artSize(sz,tool==="pencil"?128:200):sz;
@@ -12013,18 +12286,31 @@
 
   canvasArea.addEventListener("pointerdown",e=>{
     if(!docs.length)return;
-    if(drawingMode?.on()&&e.pointerType!=="pen"&&!drawingMode.geometry()&&brushes.penOnly())return;
     if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     if(inDrawing())brushCursor.style.display="none";
     const penRubber=e.pointerType==="pen"&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);
     if(e.button>1&&!penRubber)return;
     const drawing=["brush","eraser","pencil","mixer","replaceColor"].includes(tool);
+    const penOnlyTouch=drawingMode?.on()&&e.pointerType!=="pen"&&!drawingMode.geometry()&&brushes.penOnly();
     if(drawing&&action?.pointerType==="pen"&&action.pointerId!==e.pointerId)return;
     if(drawing&&e.pointerType==="pen"&&pointers.size){
       cancelLongPress();cancelInk(action);pointers.clear();pinchState=null;action=null;
     }
     refreshViewRect();
     const pt0=clientToCanvas(e.clientX,e.clientY);
+    if(penOnlyTouch){
+      // 仅笔可画时，手指仍必须能双指缩放/平移：只登记触点用于捏合，不落笔。
+      touchTap=null;previousTap=null;
+      canvasArea.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pointers.size===2){
+        cancelLongPress();cancelFloatDrag();cancelTextResize();cancelInk(action);
+        disposeMovePreview(action);ring.style.display="none";action=null;dragPreview=null;drawOverlay();
+        const [a,b]=[...pointers.values()];
+        pinchState={dist:Math.hypot(b.x-a.x,b.y-a.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,zoom,panX,panY};
+      }
+      return;
+    }
     if(fillPickMode){
       const ix=clamp(Math.floor(pt0.x),0,W-1),iy=clamp(Math.floor(pt0.y),0,H-1);
       const px=dctx.getImageData(ix,iy,1,1).data;
@@ -17094,7 +17380,10 @@
       cfg.size=artSize(cfg.size);
       const pref=drawingMode.prefs;
       if(pref.smooth>=0){cfg.smooth=pref.smooth;cfg.smoothing=!!cfg.smooth}
+      cfg.motionFilter=Math.max(0,Math.min(100,Number(pref.filter)||0));
+      cfg.motionExpr=Math.max(0,Math.min(100,Number(pref.filterExpr)||0));
       if(pref.curve!=="preset")cfg.curve=pref.curve;
+      if(pref.pencilRoll!==false)cfg.twistRoll=true;
     }
     return cfg;
   }
