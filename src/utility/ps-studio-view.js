@@ -7,7 +7,7 @@ function psStudioShell(){
   dlg.innerHTML=`
     <input hidden type="file" multiple data-files accept="image/*,.arw,.sr2,.srf,.dng,.cr2,.cr3,.crw,.nef,.nrw,.raf,.rw2,.orf,.pef,.srw,.iiq,.3fr,.fff,.rwl,.dcr,.erf,.mos,.mrw,.kdc,.x3f">
     <input hidden type="file" multiple data-directory webkitdirectory>
-    <input hidden type="file" data-import-preset accept=".json">
+    <input hidden type="file" data-import-preset accept=".json,.xmp,.xml,application/json,application/xml,text/xml">
     <div class="st-bar">
       <div class="st-line st-brand">
         <button type="button" class="st-mode" data-action="mode" aria-expanded="false" aria-haspopup="menu">${i("aperture")}<span>摄影模式</span>${i("down")}</button>
@@ -99,7 +99,7 @@ function psStudioShell(){
         <div data-page="export">
           <p data-export-count></p>
           <label>文件格式<select data-format><option value="jpg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select></label>
-          <label>品质 (%)<input data-quality type="number" min="1" max="100" value="92"></label>
+          <label>品质 (%)<input data-quality type="number" min="1" max="100" value="100"></label>
           <label>长边限制<select data-size><option value="0">原始尺寸</option><option value="4096">4096 px</option><option value="2560">2560 px</option><option value="1920">1920 px</option><option value="1080">1080 px</option></select></label>
           <label>文件名后缀<input type="text" data-suffix value="-edit" maxlength="44" translate="no"></label>
           <label class="st-check"><input type="checkbox" data-small-raw>RAW 使用半尺寸显影</label>

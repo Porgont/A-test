@@ -132,7 +132,7 @@ function createPsCamera(){
     c.restore();
   }
   function installWorker(s){
-    const source="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+psPhotoProcess.toString()+
+    const source="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+psPhotoContrast.toString()+"\n"+psPhotoProcess.toString()+
       "\nlet full,fit; onmessage=({data:m})=>{try{if(m.buffer){if(m.fit)fit=m.buffer;else full=m.buffer}"+
       "const src=m.fit?fit:full;const out=psPhotoProcess(src,m.w,m.h,m.p,m.r,m.apply?v=>postMessage({id:m.id,v}):null);"+
       "postMessage({id:m.id,out},[out.buffer]);}catch(e){postMessage({id:m.id,error:true})}}";

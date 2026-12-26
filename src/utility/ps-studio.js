@@ -635,7 +635,7 @@ function createPsStudio(bridge){
     if(viewer.cropping())doneCrop(true);
     const items=retouch?[active]:visible.filter(a=>selected.has(a));
     const ext=$("[data-format]").value,format={jpg:"image/jpeg",webp:"image/webp",png:"image/png"}[ext];
-    const quality=clamp(+$("[data-quality]").value||92,1,100)/100;
+    const quality=clamp(+$("[data-quality]").value||100,1,100)/100;
     const longSide=retouch?0:+$("[data-size]").value,half=!retouch&&$("[data-small-raw]").checked;
     const suffix=$("[data-suffix]").value;
     const used=new Set(),zip=items.length>1?createPsStudioArchive(new Date()):null;
@@ -655,15 +655,28 @@ function createPsStudio(bridge){
              await output.render(source,item.p,source.width/item.width,r=>jobStatus(progress+"  "+Math.round(100*r)+"%")):source;
           output.clear();check();
           if(source!==result){psStudioRelease(source);source=null}
-          final=psStudioFrame(result,item.p,false,longSide,!retouch&&ext==="jpg");
-          if(result!==final){psStudioRelease(result);result=null}
+          const originalType=(blob.type||"").toLowerCase();
+          const untouched=!retouch&&result===source&&!item.p.crop&&!item.p.rotate&&!item.p.mirror&&!longSide&&!half&&
+            ((ext==="jpg"&&(originalType==="image/jpeg"||originalType==="image/jpg"))||
+             (ext==="png"&&originalType==="image/png")||(ext==="webp"&&originalType==="image/webp"));
           if(retouch){
+            final=psStudioFrame(result,item.p,false,longSide,!retouch&&ext==="jpg");
+            if(result!==final){psStudioRelease(result);result=null}
             bridge.retouch(final,item);close();return;
           }
           const base=safeName(item.name.replace(/\.[^.]+$/,"")+suffix);
           let name=base+"."+ext,n=1;
           while(used.has(name.toLowerCase()))name=base+"-"+(++n)+"."+ext;
-          const data=await psStudioEncode(final,format,quality);check();
+          let data;
+          if(untouched){
+            // No edits and the requested format matches the original: keep the
+            // original bytes instead of compressing/requantizing an identical image.
+            data=blob;check();
+          }else{
+            final=psStudioFrame(result,item.p,false,longSide,!retouch&&ext==="jpg");
+            if(result!==final){psStudioRelease(result);result=null}
+            data=await psStudioEncode(final,format,quality);check();
+          }
           if(zip)await zip.add(name,data,check);else download(data,name);
           used.add(name.toLowerCase());count++;
         }catch(error){check();problems.push(problem(item,error))}
@@ -687,14 +700,13 @@ function createPsStudio(bridge){
   async function importPreset(file){
     if(!file)return;
     try{
-      if(file.size>524288)throw Error();
-      const data=JSON.parse(await file.text());
-      if(data.type!=="conium.photo.preset"||data.version!==1||typeof data.name!=="string"||!data.name.trim()||
-          !data.settings||typeof data.settings!=="object"||!Object.hasOwn(data.settings,"exposure"))throw Error();
+      if(file.size>1048576)throw Error();
+      const data=psStudioPresetImport(await file.text(),file.name,t("导入预设","Imported preset"));
+      if(!data)throw Error();
       const preset=asPreset(data.name,data.settings);
       looks.unshift(preset);looksList();await library.preset(preset);
       toast(t("调色预设已导入","Preset imported"));
-    }catch{toast(t("无法读取此预设，请选择摄影模式导出的 JSON","Choose a preset JSON exported from Photo mode."))}
+    }catch{toast(t("无法读取此预设，请选择摄影模式导出的 JSON 或 Lightroom XMP/XML 预设","Choose a preset JSON exported from Photo mode or a Lightroom XMP/XML preset."),4200)}
   }
   function exportPreset(){
     if(!managed)return;

@@ -145,17 +145,17 @@ function psStudioProcess(src,w,h,p,rect,table=psStudioColor(p),pixels=1){
   }
   for(let iy=0,k=0;iy<ch;iy++)for(let ix=0;ix<cw;ix++,k+=4){
     if(!out[k+3])continue;
-    let r=out[k],g=out[k+1],b=out[k+2];
-    const l=(54*r+183*g+19*b)/256,idx=clip(l)*4;
-    let d=ramp[idx+3];
+    let r=out[k]*gain[0],g=out[k+1]*gain[1],b=out[k+2]*gain[2];
+    const lum0=(54*r+183*g+19*b)/256,dark=Math.min(1,Math.max(0,lum0)/96),detailGain=dark*dark*(3-2*dark);
+    r=psPhotoContrast(r,ct);g=psPhotoContrast(g,ct);b=psPhotoContrast(b,ct);
+    let d=ramp[clip((54*r+183*g+19*b)/256)*4+3];
     if(p.texture||p.clarity){
       const xx=sx+ix,yy=sy+iy,off=(yy*stride+xx)*4;
-      if(p.texture)d+=highpass(off,xx,yy,fine)*p.texture*.005;
-      if(p.clarity)d+=highpass(off,xx,yy,broad)*p.clarity*.004;
+      if(p.texture)d+=highpass(off,xx,yy,fine)*p.texture*.005*detailGain;
+      if(p.clarity)d+=highpass(off,xx,yy,broad)*p.clarity*.004*detailGain;
     }
-    r=(r*gain[0]-128)*ct+128+ramp[idx]+d;
-    g=(g*gain[1]-128)*ct+128+ramp[idx+1]+d;
-    b=(b*gain[2]-128)*ct+128+ramp[idx+2]+d;
+    const low=clip((54*r+183*g+19*b)/256)*4;
+    r+=ramp[low]+d;g+=ramp[low+1]+d;b+=ramp[low+2]+d;
     const mid=(54*r+183*g+19*b)/256;
     const fac=sat+p.vibrance*.009*Math.max(0,1-(Math.max(r,g,b)-Math.min(r,g,b))/250);
     r=mid+(r-mid)*fac;g=mid+(g-mid)*fac;b=mid+(b-mid)*fac;
@@ -214,7 +214,7 @@ function psStudioRenderer(){
         step();
       };
     }
-    const code="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+[psPhotoProcess,psStudioCurve,psStudioColor,psStudioProcess].join("\n")+"\n("+run+")()";
+    const code="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+[psPhotoContrast,psPhotoProcess,psStudioCurve,psStudioColor,psStudioProcess].join("\n")+"\n("+run+")()";
     const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
     try{
       worker=new Worker(url);

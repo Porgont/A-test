@@ -1047,7 +1047,7 @@
     const snap={
       floating,lastSelection,dirty,
       W,H,activeIdx,editingMask,label:label||"编辑",multi:[...multi],
-      selMask:f?null:selection?cloneCanvas(maskOf(selection)):null,
+      selMask:f?null:selection?maskOf(selection):null,
       layers:layers.map(l=>({
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
@@ -1996,28 +1996,57 @@
     if(shape){traceSelectionPath(c,shape);c.fill()}
     return m;
   }
+  function selectionPathFromShape(sel){
+    const path=new Path2D();
+    if(sel.kind==="ellipse")path.ellipse(sel.x+sel.w/2,sel.y+sel.h/2,Math.max(0.5,sel.w/2),Math.max(0.5,sel.h/2),0,0,Math.PI*2);
+    else if(sel.kind==="lasso"&&sel.points?.length>2){
+      path.moveTo(sel.points[0].x,sel.points[0].y);
+      for(let i=1;i<sel.points.length;i++)path.lineTo(sel.points[i].x,sel.points[i].y);
+      path.closePath();
+    }else path.rect(sel.x,sel.y,sel.w,sel.h);
+    return path;
+  }
+  function selectionFromShape(shape){
+    let x=shape.x||0,y=shape.y||0,w=shape.w||0,h=shape.h||0;
+    if(shape.kind==="lasso"&&shape.points?.length){
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(const p of shape.points){if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
+      if(Number.isFinite(x0)){x=x0;y=y0;w=Math.max(0,x1-x0);h=Math.max(0,y1-y0)}
+    }
+    return {mask:maskOf(shape),path:selectionPathFromShape(shape),bounds:{x,y,w,h}};
+  }
   function maskSelection(mask){
     const pixels=mask.getContext("2d").getImageData(0,0,W,H).data;
-    let peak=0;
-    for(let i=3;i<pixels.length;i+=4)peak=Math.max(peak,pixels[i]);
-    if(!peak)return null;
-    const path=new Path2D(),edge=Math.min(128,peak);
-    function scan(horizontal,width,height){
-      const step=horizontal?4:4*W,stride=horizontal?4*W:4;
-      for(let y=0;y<=height;y++){
-        let start=-1;
-        for(let x=0,p=y*stride+3;x<=width;x++,p+=step){
-          const hit=x<width&&((y<height&&pixels[p]>=edge)!==(y>0&&pixels[p-stride]>=edge));
-          if(hit&&start<0)start=x;
-          if(!hit&&start>=0){
-            if(horizontal){path.moveTo(start,y);path.lineTo(x,y)}
-            else{path.moveTo(y,start);path.lineTo(y,x)}
-            start=-1;
-          }
-        }
+    let peak=0,minX=W,minY=H,maxX=-1,maxY=-1;
+    for(let y=0,p=3;y<H;y++){
+      for(let x=0;x<W;x++,p+=4){
+        const a=pixels[p];if(!a)continue;
+        if(a>peak)peak=a;
+        if(x<minX)minX=x;if(x>maxX)maxX=x;
+        if(y<minY)minY=y;if(y>maxY)maxY=y;
       }
     }
-    scan(true,W,H);scan(false,H,W);return {mask,path};
+    if(!peak)return null;
+    // Only trace the occupied rectangle instead of scanning the whole canvas twice.
+    const path=new Path2D(),edge=Math.min(128,peak);
+    for(let y=minY;y<=maxY+1;y++){
+      const row=y*W,above=(y-1)*W;
+      let start=-1;
+      for(let x=minX;x<=maxX+1;x++){
+        const hit=(y<=maxY&&x<=maxX&&pixels[(row+x)*4+3]>=edge)!==(y>minY&&x<=maxX&&pixels[(above+x)*4+3]>=edge);
+        if(hit&&start<0)start=x;
+        if(!hit&&start>=0){path.moveTo(start,y);path.lineTo(x,y);start=-1}
+      }
+    }
+    for(let x=minX;x<=maxX+1;x++){
+      let start=-1;
+      for(let y=minY;y<=maxY+1;y++){
+        const hit=(x<=maxX&&y<=maxY&&pixels[(y*W+x)*4+3]>=edge)!==(x>minX&&y<=maxY&&pixels[(y*W+x-1)*4+3]>=edge);
+        if(hit&&start<0)start=y;
+        if(!hit&&start>=0){path.moveTo(x,start);path.lineTo(x,y);start=-1}
+      }
+    }
+    return {mask,path};
   }
   function selectionBounds(sel){
     if(!sel)return null;
@@ -2052,12 +2081,22 @@
   function clearSelection(save=true,record=true){
     const had=!!selection;
     commitSelFloat();
-    if(save&&selection?.mask)lastSelection=cloneCanvas(selection.mask);
+    if(save&&selection?.mask)lastSelection=selection.mask;
     selection=null;drawOverlay();updateHud(0,0);updateSelFloat();
     if(had&&record)pushHistory("取消选择",null,true);
   }
   function combineSelection(shape,previous,mode){
     commitSelFloat();
+    // A plain new shape/selection needs no full-canvas rescan or extra copies:
+    // the mask is painted once and its outline comes straight from the geometry.
+    if(mode==="replace"&&shape&&!toolOpts.feather){
+      selection=selectionFromShape(shape);
+      lastSelection=selection.mask;
+      const filled=!!(selection&&inDrawing()&&drawingMode.fillActive()&&artFill());
+      pushHistory(filled?"选区填色":"建立选区",null,!filled);
+      drawOverlay();updateHud(0,0);updateSelFloat();return;
+    }
+    const prevMask=previous?.mask;
     const out=mode!=="replace"&&previous?cloneCanvas(maskOf(previous)):makeCanvas(W,H),c=out.getContext("2d");
     if(mode==="subtract")c.globalCompositeOperation="destination-out";
     else if(mode==="intersect")c.globalCompositeOperation="destination-in";
@@ -2069,9 +2108,9 @@
         c.filter="none";
       }
     }
-    if(previous?.mask)lastSelection=cloneCanvas(previous.mask);
     selection=maskSelection(out);
-    if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
+    if(selection?.mask)lastSelection=selection.mask;
+    else if(prevMask)lastSelection=prevMask;
     const filled=!!(selection&&inDrawing()&&drawingMode.fillActive()&&artFill());
     if(selection||previous)pushHistory(filled?"选区填色":"建立选区",null,!filled);
     drawOverlay();updateHud(0,0);updateSelFloat();
@@ -2081,7 +2120,7 @@
     const m=makeCanvas(W,H),c=m.getContext("2d");
     c.fillRect(0,0,W,H);c.globalCompositeOperation="destination-out";c.drawImage(maskOf(selection),0,0);
     selection=maskSelection(m);
-    if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
+    if(selection?.mask)lastSelection=selection.mask;
     pushHistory("反选",null,true);
     drawOverlay();updateHud(0,0);updateSelFloat();
   }
@@ -7846,6 +7885,88 @@
       return c;
     },toast
   });
+  // ---------- 原生 Canvas 快速笔触 ----------
+  // 不透明圆/方笔刷（含压感大小、工作室画笔等常用笔）直接用浏览器原生合成
+  // 预着色笔尖图，避免每帧在上百万像素上跑 JS 逐像素覆盖率循环。
+  const nativeMasks=new Map(),nativeTints=new Map();
+  function nativeInkEligible(cfg,symmetry,act){
+    return symmetry==="off"&&!act.locked&&!act.mask&&!act.editMask&&
+      cfg.mode==="source-over"&&cfg.opacity===100&&cfg.flow===100&&
+      (cfg.shape==="round"||cfg.shape==="square")&&cfg.roundness===100&&
+      cfg.angle===0&&!cfg.dual&&!cfg.texture&&!cfg.noise&&!cfg.wet&&!cfg.build&&
+      !cfg.colors&&!cfg.scattering&&cfg.count<=1&&!cfg.scatter&&
+      !cfg.sizeJitter&&!cfg.angleJitter&&!cfg.roundJitter&&!cfg.opJitter&&!cfg.flowJitter&&
+      !cfg.flipX&&!cfg.flipY&&!cfg.randomX&&!cfg.randomY&&
+      cfg.angleControl==="off"&&cfg.roundControl==="off"&&cfg.opacityControl==="off"&&cfg.flowControl==="off"&&
+      (cfg.sizeControl==="off"||cfg.sizeControl==="pressure")&&!cfg.overrideRotation;
+  }
+  function nativeBrushSprite(shape,hard,size,col){
+    const hq=Math.round(clamp(hard,0,100)),h=hq/100;
+    if(h>=1)return null;
+    const side=Math.max(32,Math.min(512,Math.ceil(size/16)*16));
+    const mkey=shape+"|"+hq+"|"+side;
+    let mask=nativeMasks.get(mkey);
+    if(!mask){
+      mask=makeCanvas(side,side);
+      const m=mask.getContext("2d"),img=m.createImageData(side,side),d=img.data,r=side/2,fade=Math.max(.00001,1-h);
+      for(let j=0;j<side;j++){
+        const v=(j+.5)/r-1;
+        for(let i=0;i<side;i++){
+          const u=(i+.5)/r-1;
+          const dist=shape==="square"?Math.max(Math.abs(u),Math.abs(v)):Math.sqrt(u*u+v*v);
+          if(dist>=1)continue;
+          const f=clamp((dist-h)/fade,0,1),a=1-f*f*(3-2*f),k=(j*side+i)*4;
+          d[k]=255;d[k+1]=255;d[k+2]=255;d[k+3]=Math.round(a*255);
+        }
+      }
+      m.putImageData(img,0,0);nativeMasks.set(mkey,mask);
+      if(nativeMasks.size>24)nativeMasks.delete(nativeMasks.keys().next().value);
+    }
+    const tkey=mkey+"|"+(col[0]|0)+","+(col[1]|0)+","+(col[2]|0);
+    let tint=nativeTints.get(tkey);
+    if(!tint){
+      tint=makeCanvas(side,side);
+      const tc=tint.getContext("2d");tc.drawImage(mask,0,0);
+      tc.globalCompositeOperation="source-in";tc.fillStyle="rgb("+(col[0]|0)+","+(col[1]|0)+","+(col[2]|0)+")";tc.fillRect(0,0,side,side);
+      nativeTints.set(tkey,tint);
+      if(nativeTints.size>40)nativeTints.delete(nativeTints.keys().next().value);
+    }
+    return tint;
+  }
+  // 原生笔触直接画在主画布上，取消/修正时从上一帧历史快照恢复受影响的矩形，
+// 不再在落笔过程中做任何 getImageData 回读或整幅克隆。
+  function restoreNativeInk(act,box){
+    const c=act.drawCtx,base=act.nativeBase;
+    if(!c||!base||!box)return;
+    const x=Math.max(0,Math.floor(box.x)),y=Math.max(0,Math.floor(box.y));
+    const x1=Math.min(W,Math.ceil(box.x+box.w)),y1=Math.min(H,Math.ceil(box.y+box.h));
+    if(x1<=x||y1<=y)return;
+    c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
+    c.clearRect(x,y,x1-x,y1-y);c.drawImage(base,x,y,x1-x,y1-y,x,y,x1-x,y1-y);c.restore();
+    act.nativeReady=false;
+  }
+  function makeNativeInk(act){
+    const norm=act.norm,shape=norm.shape,hard=norm.hard,soft=hard<100;
+    return (x,y,size,round,angle,col)=>{
+      const c=act.drawCtx,[w,h]=ink.dims(size,round,null),rx=w/2+2,ry=h/2+2;
+      const x0=Math.max(0,Math.floor(x-rx)),y0=Math.max(0,Math.floor(y-ry)),x1=Math.min(W,Math.ceil(x+rx)),y1=Math.min(H,Math.ceil(y+ry));
+      if(x1<=x0||y1<=y0)return;
+      const nb=act.nativeBox;
+      act.nativeBox=nb?{x:Math.min(nb.x,x0),y:Math.min(nb.y,y0),w:Math.max(nb.x+nb.w,x1)-Math.min(nb.x,x0),h:Math.max(nb.y+nb.h,y1)-Math.min(nb.y,y0)}:{x:x0,y:y0,w:x1-x0,h:y1-y0};
+      if(!act.nativeReady){
+        c.globalAlpha=1;c.globalCompositeOperation=act.erase?"destination-out":"source-over";
+        c.imageSmoothingEnabled=true;c.imageSmoothingQuality="low";act.nativeReady=true;
+      }
+      if(!soft||w<2.5){
+        c.fillStyle="rgb("+(col[0]|0)+","+(col[1]|0)+","+(col[2]|0)+")";
+        if(shape==="square"&&!soft){c.fillRect(x-w/2,y-h/2,w,h)}
+        else{c.beginPath();c.arc(x,y,Math.max(.5,Math.min(w,h)/2),0,Math.PI*2);c.fill()}
+      }else{
+        const sprite=nativeBrushSprite(shape,hard,norm.size,col);
+        c.drawImage(sprite,x-w/2,y-h/2,w,h);
+      }
+    };
+  }
   function penSample(e){
     return e.pointerType==="pen"?{pressure:clamp(e.pressure??1,0,1),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||0}:null;
   }
@@ -7905,12 +8026,24 @@
     }
     c.putImageData(out,x,y,dx0,dy0,dx1-dx0,dy1-dy0);
   }
-  function paintInk(act){
+  function paintInk(act,extraDirty=null){
     const c=act.drawCtx;
     const dirty=act.stroke.flush((t,data)=>paintInkTile(act,t,data));
     if(!dirty)return;
     if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
-    act.painted=true;alphaBoundsCache.delete(c.canvas);render(dirty);
+    act.painted=true;alphaBoundsCache.delete(c.canvas);
+    const rd=extraDirty?{x:Math.min(dirty.x,extraDirty.x),y:Math.min(dirty.y,extraDirty.y),w:Math.max(dirty.x+dirty.w,extraDirty.x+extraDirty.w)-Math.min(dirty.x,extraDirty.x),h:Math.max(dirty.y+dirty.h,extraDirty.y+extraDirty.h)-Math.min(dirty.y,extraDirty.y)}:dirty;
+    if(act.nativeEligible){const nb=act.nativeBox;act.nativeBox=nb?{x:Math.min(nb.x,dirty.x),y:Math.min(nb.y,dirty.y),w:Math.max(nb.x+nb.w,dirty.x+dirty.w)-Math.min(nb.x,dirty.x),h:Math.max(nb.y+nb.h,dirty.y+dirty.h)-Math.min(nb.y,dirty.y)}:{x:dirty.x,y:dirty.y,w:dirty.w,h:dirty.h}}
+    render(rd);
+    // 普通上色只会扩大内容包围盒：由起笔时的已知边界和本次脏区直接给出，
+    // 避免每次收笔都为图层属性面板整幅 getImageData 扫描 24MP 像素。
+    if(act.boundsKnown&&!act.erase&&!act.editMask){
+      const a=act.inkBox;
+      act.inkBox=a?{x:Math.min(a.x,dirty.x),y:Math.min(a.y,dirty.y),w:Math.max(a.x+a.w,dirty.x+dirty.w)-Math.min(a.x,dirty.x),h:Math.max(a.y+a.h,dirty.y+dirty.h)-Math.min(a.y,dirty.y)}:{x:dirty.x,y:dirty.y,w:dirty.w,h:dirty.h};
+      const b=act.boundsBase,ib=act.inkBox;
+      const box=b?{x:Math.min(b.x,ib.x),y:Math.min(b.y,ib.y),w:Math.max(b.x+b.w,ib.x+ib.w)-Math.min(b.x,ib.x),h:Math.max(b.y+b.h,ib.y+ib.h)-Math.min(b.y,ib.y)}:ib;
+      layerBoundsMemo.set(act.layer,{epoch:layerBoundsEpoch,box});
+    }
   }
   function cancelInk(act){
     if(!act)return;
@@ -7919,8 +8052,9 @@
     if(act.stroke){
       const c=act.drawCtx;
       c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
-      for(const t of act.stroke.tiles.values())if(t.base)c.putImageData(t.base,t.x,t.y);
-      c.restore();
+      if(act.nativeEligible)restoreNativeInk(act,act.nativeBox);
+      else for(const t of act.stroke.tiles.values())if(t.base)c.putImageData(t.base,t.x,t.y);
+      c.restore();act.nativeReady=false;
       act.layer._solid=act.wasSolid;act.layer._solidBox=act.solidBox;
     }else if(act.base&&act.drawCtx&&["pencil","mixer","replaceColor"].includes(act.type)){
       act.drawCtx.clearRect(0,0,W,H);act.drawCtx.drawImage(act.base,0,0);
@@ -7931,6 +8065,37 @@
   let recentInkPen=null;
   // A digitizer may report a large default force on pointerdown before the
   // first real packet. A tap still needs a single stamp at the original point.
+  // 触控笔落笔首帧常见高压力尖峰。先正常落墨保持零延迟，若随后几个真实采样
+  // 明显回落，就用原始底图重放这段很短的起笔并把首点压力收敛到稳态，避免落笔圆斑。
+  function noteEarlyInk(act,x,y,pen,straight){
+    const e=act.early;if(!e||e.done)return;
+    if(e.started){e.points.push({x,y,pen:pen?{...pen}:null,straight:!!straight});if(pen?.pressure>0)e.pressures.push(pen.pressure)}
+    if(e.points.length>=28){act.early=null;return}
+    if(e.pressures.length>=4)correctInkStart(act);
+  }
+  function correctInkStart(act){
+    const e=act.early;if(!e||e.done||!e.started)return;
+    if(e.pressures.length<4)return;
+    const steady=Math.min(...e.pressures.slice(-4));
+    if(!(steady>0)||e.startPressure<=steady*1.28||e.startPressure-steady<=.08)return;
+    e.done=true;act.early=null;
+    const oldBox=act.nativeBox?{...act.nativeBox}:(act.inkBox?{...act.inkBox}:null);
+    const c=act.drawCtx;
+    if(act.nativeEligible){
+      restoreNativeInk(act,oldBox);
+    }else{
+      c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
+      for(const t of act.stroke.tiles.values())if(t.base)c.putImageData(t.base,t.x,t.y);
+      c.restore();
+    }
+    const pts=e.points.map(p=>({x:p.x,y:p.y,straight:p.straight,pen:p.pen?{...p.pen}:null}));
+    for(const p of pts)if(p.pen&&p.pen.pressure>steady*1.08)p.pen.pressure=steady*1.08;
+    const opts=act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts;
+    const fresh=ink.begin(act.cfg,opts);
+    for(const p of pts)fresh.point(p.x,p.y,p.pen,p.straight);
+    act.stroke=fresh;act.inkBox=null;act.nativeBox=null;
+    paintInk(act,oldBox);
+  }
   function primeInk(act,moving=null){
     const contact=act.contact;if(!contact)return;
     act.contact=null;
@@ -7940,6 +8105,7 @@
       pen.tiltX=moving.tiltX;pen.tiltY=moving.tiltY;pen.twist=moving.twist;
     }
     act.stroke.point(act.sx,act.sy,pen,true);
+    if(act.early){act.early.startPressure=pen?.pressure||0;act.early.started=true;act.early.points=[{x:act.sx,y:act.sy,pen:pen?{...pen}:null,straight:true}]}
   }
   function notePen(act,pen){
     if(!pen||pen.pressure<=0)return;
@@ -8001,6 +8167,7 @@
       }
       notePen(act,pen);
       act.stroke.point(x,y,pen,e.shiftKey);
+      noteEarlyInk(act,x,y,pen,e.shiftKey);
     };
     for(const sample of events)add(sample);
     if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure)add(e);
@@ -8025,17 +8192,33 @@
     const locked=!!(layer.alphaLock&&drawCtx===layer.ctx);
     if(locked&&erase){toast("透明像素已锁定，请先解锁再擦除");return}
     if(maskEdit||isE)cfg.mode="source-over";
-    const stroke=ink.begin(cfg,{width:W,height:H,fg:maskEdit||isE?"#ffffff":fgColor,bg:bgColor,mono:maskEdit||isE,symmetry:symMode});
-    const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:e.pointerType,layer,stroke,cfg,drawCtx,erase,locked,
+    const norm=ink.normalize(cfg);
+    const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:e.pointerType,layer,cfg,norm,drawCtx,erase,locked,
       mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
+    act.nativeEligible=nativeInkEligible(norm,symMode,act);
+    if(act.nativeEligible){
+      const frame=history[histIdx],sl=frame?.layers?.find(x=>x.id===layer.id),bc=sl?.canvas;
+      if(bc&&bc!==layer.canvas&&!sl.region&&bc.width===W&&bc.height===H)act.nativeBase=bc;
+      else act.nativeEligible=false;
+    }
+    act.inkOpts={width:W,height:H,fg:maskEdit||isE?"#ffffff":fgColor,bg:bgColor,mono:maskEdit||isE,symmetry:symMode};
+    if(!erase&&!maskEdit){
+      if(layer._solid&&!layer.mask){const b=solidLayerBounds(layer);act.boundsKnown=true;act.boundsBase=b?{...b}:null}
+      else{const memo=layerBoundsMemo.get(layer);if(memo&&memo.epoch===layerBoundsEpoch){act.boundsKnown=true;act.boundsBase=memo.box?{...memo.box}:null}}
+    }
+    const stroke=ink.begin(cfg,act.nativeEligible?{...act.inkOpts,native:makeNativeInk(act)}:act.inkOpts);
+    act.stroke=stroke;
     action=act;
     if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===act.type)stroke.point(lastStroke.x,lastStroke.y,penSample(e),true);
     const pressureSensitive=cfg.dynamics&&(cfg.sizeControl==="pressure"||cfg.roundControl==="pressure")||
       cfg.transfer&&(cfg.opacityControl==="pressure"||cfg.flowControl==="pressure");
-    if(drawingMode?.on()&&e.pointerType==="pen"&&pressureSensitive&&!(cfg.pose&&cfg.overridePressure)&&!e.shiftKey&&!cfg.build){
+    if(pressureSensitive&&!(norm.pose&&norm.overridePressure)&&!e.shiftKey&&!cfg.build)act.early={points:[],pressures:[],startPressure:0,started:false,done:false};
+    if(drawingMode?.on()&&e.pointerType==="pen"&&pressureSensitive&&!(norm.pose&&norm.overridePressure)&&!e.shiftKey&&!norm.build){
       act.contact={pen:penSample(e)};
     }else{
-      stroke.point(pt.x,pt.y,penSample(e),true);paintInk(act);
+      const startPen=penSample(e);
+      stroke.point(pt.x,pt.y,startPen,true);paintInk(act);
+      if(act.early){act.early.startPressure=startPen?.pressure||0;act.early.started=true;act.early.points=[{x:pt.x,y:pt.y,pen:startPen?{...startPen}:null,straight:true}]}
     }
     brushes.meter(e);updateBrushCursor(e);
     if(cfg.build)act.airTimer=setInterval(()=>{
@@ -12568,6 +12751,7 @@
       const prev=act.stroke.end;
       if(Math.hypot(prev.x-end.x,prev.y-end.y)>.5)act.stroke.point(end.x,end.y,prev.pen,e.shiftKey);
       act.stroke.finish();paintInk(act);
+      if(act.nativeEligible&&act.drawCtx){act.drawCtx.globalAlpha=1;act.drawCtx.globalCompositeOperation="source-over";act.nativeReady=false}
       if(act.pointerType==="pen"&&act.painted)finishPenEstimate(act);
       if(!act.painted)return;
       act.lx=act.stroke.end.x;act.ly=act.stroke.end.y;histChangedIds=new Set([act.layer.id]);
@@ -12797,7 +12981,7 @@
     if(supportsCanvasFilter()){c.filter=`blur(${r}px)`;c.drawImage(maskOf(selection),0,0);c.filter="none"}
     else c.drawImage(blurCanvasFallback(maskOf(selection),r),0,0);
     selection=maskSelection(out);
-    if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
+    if(selection?.mask)lastSelection=selection.mask;
     drawOverlay();updateSelFloat();pushHistory("羽化选区");toast(`已羽化 ${r} px`);
   }
   function modifySelectionPrompt(mode){
@@ -12845,7 +13029,7 @@
       mask=build(mode==="contract"?(i=>dInv[i]>r):(i=>dInv[i]>0&&dInv[i]<=r));
     }
     selection=maskSelection(mask);
-    if(selection?.mask)lastSelection=cloneCanvas(selection.mask);
+    if(selection?.mask)lastSelection=selection.mask;
     drawOverlay();updateSelFloat();pushHistory(label+"选区");toast(`已${label}选区 ${r} px`);
   }
   function saveSelectionPrompt(){
@@ -16804,7 +16988,7 @@
     }
     if(apply||amount==null){
       artFeatherBase=null;
-      if(r&&selection!==before){lastSelection=cloneCanvas(selection.mask);pushHistory("羽化选区",null,true)}
+      if(r&&selection!==before){lastSelection=selection.mask;pushHistory("羽化选区",null,true)}
     }
     drawOverlay();updateSelFloat();
   }
@@ -16847,18 +17031,25 @@
       pushHistory("载入选区",null,true);drawOverlay();updateSelFloat();
     }
   }
-  let artShade=null;
+  let artShade=null,artHatch=null;
   function shadeOutsideSelection(c){
     if(!selection?.mask||!inDrawing()){artShade=null;return}
     if(xform||!drawingMode.prefs.mask)return;
-    if(artShade?.mask!==selection.mask){
-      const ratio=Math.min(1,1800/Math.max(W,H)),mask=makeCanvas(Math.max(1,Math.round(W*ratio)),Math.max(1,Math.round(H*ratio)));
-      const ctx=mask.getContext("2d"),step=Math.max(4,Math.round(10*ratio/Math.max(.25,zoom)));
-      ctx.fillStyle="rgba(0,0,0,.38)";ctx.fillRect(0,0,mask.width,mask.height);
+    const ratio=Math.min(1,1800/Math.max(W,H)),mw=Math.max(1,Math.round(W*ratio)),mh=Math.max(1,Math.round(H*ratio));
+    const step=Math.max(4,Math.round(10*ratio/Math.max(.25,zoom)));
+    if(!artHatch||artHatch.w!==mw||artHatch.h!==mh||artHatch.step!==step){
+      const hatch=makeCanvas(mw,mh),ctx=hatch.getContext("2d");
+      ctx.fillStyle="rgba(0,0,0,.38)";ctx.fillRect(0,0,mw,mh);
       ctx.beginPath();ctx.strokeStyle="#121212";ctx.lineWidth=Math.max(1,step/3);
-      for(let x=-mask.height;x<mask.width;x+=step){ctx.moveTo(x,mask.height);ctx.lineTo(x+mask.height,0)}
-      ctx.stroke();ctx.globalCompositeOperation="destination-out";ctx.drawImage(selection.mask,0,0,mask.width,mask.height);
-      artShade={mask:selection.mask,canvas:mask};
+      for(let x=-mh;x<mw;x+=step){ctx.moveTo(x,mh);ctx.lineTo(x+mh,0)}
+      ctx.stroke();
+      artHatch={w:mw,h:mh,step,canvas:hatch};
+    }
+    if(artShade?.mask!==selection.mask||artShade?.hatch!==artHatch){
+      const mask=makeCanvas(mw,mh),ctx=mask.getContext("2d");
+      ctx.drawImage(artHatch.canvas,0,0);
+      ctx.globalCompositeOperation="destination-out";ctx.drawImage(selection.mask,0,0,mw,mh);
+      artShade={mask:selection.mask,hatch:artHatch,canvas:mask};
     }
     c.save();c.globalAlpha=drawingMode.prefs.mask/100;c.drawImage(artShade.canvas,0,0,W,H);c.restore();
   }

@@ -4473,6 +4473,7 @@
     "打开使用教程": "Open guide",
     "第一次用？打开使用教程 →": "First time? Open the guide →",
     "字号（1–4000 点）": "Font size (1–4000 pt)",
-    "字号 (点，最大 4000)": "Font size (pt, max 4000)"
+    "字号 (点，最大 4000)": "Font size (pt, max 4000)",
+    "无法读取此预设，请选择摄影模式导出的 JSON 或 Lightroom XMP/XML 预设": "Choose a preset JSON exported from Photo mode or a Lightroom XMP/XML preset."
   }
 }

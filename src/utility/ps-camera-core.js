@@ -1,5 +1,12 @@
 /* Camera adjustments work on sRGB/RGBA. This same pure kernel also runs in the
    preview worker, on a 1:1 crop and when a smart object is re-rendered. */
+// Smooth endpoint-preserving contrast: protects deep shadows and highlights
+// while leaving the mid-scale slope controlled by the slider.
+function psPhotoContrast(x,ct){
+  if(ct===1)return x;
+  const v=Math.max(0,Math.min(1,x/255)),d=Math.max(-.75,Math.min(.45,ct-1));
+  return Math.max(0,Math.min(255,(v+d*4*v*(1-v)*(v-.5))*255));
+}
 function psPhotoProcess(src,w,h,p,r=null,progress=null){
   const x0=r?.x||0,y0=r?.y||0,cw=r?.w||w,ch=r?.h||h;
   const out=new Uint8ClampedArray(cw*ch*4);
@@ -115,9 +122,9 @@ function psPhotoProcess(src,w,h,p,r=null,progress=null){
       }
       rr*=gain*red;gg*=gain*green;bbv*=gain*blue;
       const l=(54*rr+183*gg+19*bbv)/256;
-      out[j]=128+((rr-l)*sat+l-128)*contrast;
-      out[j+1]=128+((gg-l)*sat+l-128)*contrast;
-      out[j+2]=128+((bbv-l)*sat+l-128)*contrast;
+      out[j]=psPhotoContrast((rr-l)*sat+l,contrast);
+      out[j+1]=psPhotoContrast((gg-l)*sat+l,contrast);
+      out[j+2]=psPhotoContrast((bbv-l)*sat+l,contrast);
     }
   }
   return out;

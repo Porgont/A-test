@@ -171,7 +171,7 @@ await tap("menu");await click('#ps-draw-menu [data-draw-tab="prefs"]');await tap
 assert.ok((await $("#ps-draw-rail").boundingBox()).x>640);await refreshBox();
 await stroke(385,.85,.85);
 const dot=await ev(()=>Array.from(document.querySelector("#ps-display").getContext("2d").getImageData(155,385,1,1).data));
-assert.deepEqual(dot,[130,156,70,255]);
+assert.ok(dot.every((v,i)=>Math.abs(v-[130,156,70,255][i])<=1),String(dot));
 const layerCount=async()=>$("#ps-layer-list .ps-layer-item").count();
 const beforeCount=await layerCount();await tap("plus");assert.equal(await layerCount(),beforeCount+1);
 await tap("layers");assert.ok(await $("#ps-layer-list").isVisible());

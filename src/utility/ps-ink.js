@@ -105,8 +105,9 @@ function createPsInk(tips){
   }
   // Stamps are built only for tiles touched by a stroke. Opacity caps coverage,
   // flow builds up to that cap. Symmetry mirrors the entire oriented stamp.
-  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false}){
+  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false,native=null}){
     const p=normalize(raw),tiles=new Map(),pending=new Set(),fgRGB=rgb(fg),bgRGB=rgb(bg);
+    let nativeDirty=null;
     const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
     const footprint={w:0,h:0,angle:0};
     const tex=p.texture?textureTile(p):null,texK=100/p.textureScale,contrast=Math.pow(2,p.contrast/50);
@@ -228,7 +229,21 @@ function createPsInk(tips){
           col=initialColor;
         }
         const depth=tex&&p.texEach?p.depth/100*control(p.depthControl,p.minDepth)*(1-random()*p.depthJitter/100):1;
-        const dab=(cx,cy,a,hFlip,vFlip,main=false)=>stamp(cx,cy,size,round,a,hFlip,vFlip,col,flow,cap,depth,dual,main);
+        const dab=(cx,cy,a,hFlip,vFlip,main=false)=>{
+          if(native){
+            const [w,h]=dims(size,round,null);
+            if(main){footprint.w=w;footprint.h=h;footprint.angle=a/rad}
+            const c=Math.cos(a),s=Math.sin(a),rx=Math.abs(c)*w*.5+Math.abs(s)*h*.5+2,ry=Math.abs(s)*w*.5+Math.abs(c)*h*.5+2;
+            const x0=Math.max(0,Math.floor(cx-rx)),y0=Math.max(0,Math.floor(cy-ry)),x1=Math.min(width,Math.ceil(cx+rx)),y1=Math.min(height,Math.ceil(cy+ry));
+            if(x1>x0&&y1>y0){
+              if(!nativeDirty)nativeDirty={x0,y0,x1,y1};
+              else{if(x0<nativeDirty.x0)nativeDirty.x0=x0;if(y0<nativeDirty.y0)nativeDirty.y0=y0;if(x1>nativeDirty.x1)nativeDirty.x1=x1;if(y1>nativeDirty.y1)nativeDirty.y1=y1}
+              native(cx,cy,size,round,a,col,main);
+            }
+            return;
+          }
+          stamp(cx,cy,size,round,a,hFlip,vFlip,col,flow,cap,depth,dual,main);
+        };
         dab(x,y,turn,fx,fy,!dual);
         if(hv&&Math.abs(x-width/2)>.001)dab(width-x,y,-turn,!fx,fy);
         if(vv&&Math.abs(y-height/2)>.001)dab(x,height-y,-turn,fx,!fy);
@@ -242,7 +257,7 @@ function createPsInk(tips){
       // strokes keep a continuous, smooth edge without touching deliberate
       // dotted/textured presets (large spacing, scattering, texture, wet).
       if(!dual&&p.flow>=98&&!p.scattering&&!p.texture&&!p.noise&&!p.wet&&p.spacing<=30&&(p.shape==="round"||(p.shape==="square"&&p.angleJitter===0)))
-        return Math.min(step,Math.max(1.1,base*.032));
+        return Math.min(step,Math.max(1.1,base*.05));
       return step;
     }
     function interpolatePt(a,b,t){
@@ -309,6 +324,11 @@ function createPsInk(tips){
       return data;
     }
     function flush(fn){
+      if(native){
+        if(!nativeDirty)return null;
+        const d=nativeDirty;nativeDirty=null;
+        return {x:d.x0,y:d.y0,w:d.x1-d.x0,h:d.y1-d.y0};
+      }
       if(!pending.size)return null;
       let l=width,r=0,top=height,b=0;
       for(const t of pending){

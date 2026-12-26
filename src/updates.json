@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.10",
+    "date": "2026-12-26",
+    "title": "V4.10 · 画笔流畅度与摄影画质修复",
+    "notes": [
+      "绘画：修复落笔起点偶发大圆斑，常用圆/方笔刷改由原生 Canvas 与浏览器 GPU 合成，高分辨率大画布下延迟大幅降低。",
+      "绘画：释放选区不再卡顿，复杂选区的提交与变换更跟手。",
+      "摄影：支持导入 Lightroom XMP 与通用 JSON 预设，修复压缩失真、暗部细节丢失与噪点问题，默认最高画质导出。"
+    ],
+    "en": [
+      "V4.10 · Brush and photo fixes",
+      "Fixes brush start dots and lag on large canvases.",
+      "Selections release without stutter.",
+      "Imports XMP/JSON presets; keeps shadows and quality."
+    ]
+  },
+  {
     "version": "4.9",
     "date": "2026-12-26",
     "title": "V4.9 · Conium Acid Studio",

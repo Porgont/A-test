@@ -8,7 +8,7 @@ import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(join(root,"src",file),"utf8").trimEnd();
 const bundles={
-  image:["toolbox"],ps:["resources","ps-lens-data","ps-camera-core","ps-camera","ps-studio-engine","ps-studio-library","ps-studio-controls","ps-studio-view","ps-studio","ps-preview","ps-warp","ps-brush-tips","ps-abr","ps-ink","ps-brush-store","ps-brush-library","ps-draw-output","ps-draw-tools","ps-draw-assist","ps-draw-actions","ps-drawing","ps-pixels","ps-tool","ps-batch","ps-guide"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
+  image:["toolbox"],ps:["resources","ps-lens-data","ps-camera-core","ps-camera","ps-studio-engine","ps-studio-presets","ps-studio-library","ps-studio-controls","ps-studio-view","ps-studio","ps-preview","ps-warp","ps-brush-tips","ps-abr","ps-ink","ps-brush-store","ps-brush-library","ps-draw-output","ps-draw-tools","ps-draw-assist","ps-draw-actions","ps-drawing","ps-pixels","ps-tool","ps-batch","ps-guide"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
   pack:["resources","pack-audit"],uuid:["uuid-tool"],qrcode:["qrcode-tool"],manifest:["manifest-tool"]
 };
 export const libraries={
