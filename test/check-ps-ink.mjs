@@ -31,6 +31,24 @@ test("normalized settings are bounded and stable",()=>{
   assert.deepEqual(ink.normalize(cfg),cfg);
   assert.equal(ink.nib("constructor"),null);
 });
+test("pressure, tilt, angle and symmetry share the primary cursor footprint",()=>{
+  const cfg=ink.normalize({size:80,angle:35,roundness:65,sizeControl:"pressure",minSize:8,roundControl:"tilt",minRound:10});
+  const s=ink.begin(cfg,{width:500,height:300,symmetry:"both"});
+  const pen={pressure:.12,tiltX:45,tiltY:0};
+  s.point(50,90,pen);
+  assert.deepEqual(ink.cursor(cfg,pen),[s.footprint.w,s.footprint.h]);
+  assert.ok(Math.abs(s.footprint.angle-35)<1e-7);
+  assert.ok(Math.abs(s.footprint.w-80*(.08+.92*.12))<1e-7);
+  assert.ok(Math.abs(s.footprint.h-s.footprint.w*.65*.55)<1e-7);
+  const fixed=ink.normalize({...cfg,pose:true,overridePressure:true,pressure:50});
+  assert.ok(Math.abs(ink.cursor(fixed,null)[0]-80*.54)<1e-7);
+  const taper=ink.begin({size:80,spacing:1,sizeControl:"fade",fade:8,minSize:5},{width:350,height:150});
+  taper.point(50,70);assert.equal(taper.footprint.w,80);
+  taper.point(180,70);assert.equal(taper.footprint.w,4);
+  const stamp=ink.begin({size:102,shape:"sample",tip:"stamp",angleControl:"twist",dual:true,dualSize:7},{width:500,height:300});
+  stamp.point(220,150,{pressure:.3,twist:72});
+  assert.deepEqual(stamp.footprint,{w:102,h:68,angle:72});
+});
 test("pixel dots, partial edge tiles, no drawing beyond the canvas",()=>{
   const r=raster({size:1},[[239.99,124.9]]);
   assert.deepEqual(r.dirty,{x:192,y:96,w:48,h:29});assert.equal(r.coverage,255);

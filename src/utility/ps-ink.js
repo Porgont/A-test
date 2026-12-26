@@ -92,14 +92,23 @@ function createPsInk(tips){
     return p.curve==="soft"?Math.sqrt(n):p.curve==="firm"?n*n:n;
   }
   function cursor(p,pen){
-    const effect=p.dynamics&&p.sizeControl==="pressure"&&pen?p.minSize/100+(1-p.minSize/100)*pressure(p,pen):1;
-    return dims(p.size*effect,p.roundness,p.shape==="sample"?nib(p.tip):null);
+    // Hover is an estimate. Once down, the pointer follows the actual stamp
+    // geometry exposed by the stroke, including fade, smoothing and jitter.
+    const tiltX=p.pose&&p.overrideX?p.tiltX*.9:pen?.tiltX||0;
+    const tiltY=p.pose&&p.overrideY?p.tiltY*.9:pen?.tiltY||0;
+    function factor(mode,min){
+      if(!p.dynamics)return 1;
+      const v=mode==="pressure"?pressure(p,pen):mode==="tilt"?clamp(Math.hypot(tiltX,tiltY)/90):1;
+      return min/100+(1-min/100)*v;
+    }
+    return dims(Math.max(1,p.size*factor(p.sizeControl,p.minSize)),p.roundness*factor(p.roundControl,p.minRound),p.shape==="sample"?nib(p.tip):null);
   }
   // Stamps are built only for tiles touched by a stroke. Opacity caps coverage,
   // flow builds up to that cap. Symmetry mirrors the entire oriented stamp.
   function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false}){
     const p=normalize(raw),tiles=new Map(),pending=new Set(),fgRGB=rgb(fg),bgRGB=rgb(bg);
     const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
+    const footprint={w:0,h:0,angle:0};
     const tex=p.texture?textureTile(p):null,texK=100/p.textureScale,contrast=Math.pow(2,p.contrast/50);
     let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0;
     const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)|0;return (rng>>>0)/4294967296};
@@ -122,9 +131,10 @@ function createPsInk(tips){
       const mod=p.textureMode==="subtract"?Math.max(0,alpha+v-1):p.textureMode==="darken"?Math.min(alpha,v):p.textureMode==="overlay"?(v<.5?alpha*2*v:alpha+alpha*(1-alpha)*(2*v-1)):alpha*v;
       return alpha+(mod-alpha)*depth;
     }
-    function stamp(x,y,size,round,angle,flipX,flipY,col,flow,cap,depth,dual){
+    function stamp(x,y,size,round,angle,flipX,flipY,col,flow,cap,depth,dual,main){
       const sample=dual?secondary:primary,square=(dual?p.dualTip:p.shape)==="square",hard=dual?1:p.hard/100;
       const [w,h]=dims(size,round,sample),c=Math.cos(angle),s=Math.sin(angle),rx=Math.abs(c)*w*.5+Math.abs(s)*h*.5,ry=Math.abs(s)*w*.5+Math.abs(c)*h*.5;
+      if(main){footprint.w=w;footprint.h=h;footprint.angle=angle/rad}
       const mxx=(flipX?-2:2)*c/w,mxy=(flipX?-2:2)*s/w,myx=(flipY?2:-2)*s/h,myy=(flipY?-2:2)*c/h;
       const aa=clamp(Math.max(1/w,1/h),.001,1),one=size<=1.01,fadeEdge=Math.max(.00001,1-hard);
       const x0=Math.max(0,Math.floor(one?x:x-rx-.5)),y0=Math.max(0,Math.floor(one?y:y-ry-.5));
@@ -212,8 +222,8 @@ function createPsInk(tips){
           col=initialColor;
         }
         const depth=tex&&p.texEach?p.depth/100*control(p.depthControl,p.minDepth)*(1-random()*p.depthJitter/100):1;
-        const dab=(cx,cy,a,hFlip,vFlip)=>stamp(cx,cy,size,round,a,hFlip,vFlip,col,flow,cap,depth,dual);
-        dab(x,y,turn,fx,fy);
+        const dab=(cx,cy,a,hFlip,vFlip,main=false)=>stamp(cx,cy,size,round,a,hFlip,vFlip,col,flow,cap,depth,dual,main);
+        dab(x,y,turn,fx,fy,!dual);
         if(hv&&Math.abs(x-width/2)>.001)dab(width-x,y,-turn,!fx,fy);
         if(vv&&Math.abs(y-height/2)>.001)dab(x,height-y,-turn,fx,!fy);
         if(hv&&vv&&Math.abs(x-width/2)>.001&&Math.abs(y-height/2)>.001)dab(width-x,height-y,turn,!fx,!fy);
@@ -292,7 +302,7 @@ function createPsInk(tips){
       }
       pending.clear();return {x:l,y:top,w:r-l,h:b-top};
     }
-    return {point,finish,flush,buildup,tiles,get end(){return prev}};
+    return {point,finish,flush,buildup,tiles,footprint,get end(){return prev}};
   }
   return {normalize,groups,ranges,options,nib,dims,begin,cursor};
 }

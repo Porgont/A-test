@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.7.2",
+    "date": "2026-12-26",
+    "title": "V4.7.2 · 绘画模式隐藏笔尖圈",
+    "notes": [
+      "绘画模式下隐藏画笔、铅笔与橡皮的预览圈。普通模式的预览圈跟随实际笔尖大小、圆度和角度，抬笔即消失。"
+    ],
+    "en": [
+      "V4.7.2 · Pen cursor",
+      "Drawing mode hides the brush outline. Normal mode shows the actual stamp size, roundness and angle until pen lift."
+    ]
+  },
+  {
     "version": "4.7.1",
     "date": "2026-12-26",
     "title": "V4.7.1 · 平板笔刷修正与模式入口调整",

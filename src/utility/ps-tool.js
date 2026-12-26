@@ -7867,6 +7867,7 @@
   }
   function cancelInk(act){
     if(!act)return;
+    brushCursor.style.display="none";
     clearInterval(act.airTimer);cancelAnimationFrame(act.previewFrame);
     if(act.stroke){
       const c=act.drawCtx;
@@ -7894,6 +7895,7 @@
     for(const sample of events)add(sample);
     if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure)add(e);
     brushes.meter(e);
+    updateBrushCursor(e);
     // Preserve every hardware sample. Flush overlapping tile updates together
     // when a high-frequency pen supplies several packets in one display frame.
     const now=performance.now();
@@ -7918,10 +7920,10 @@
       mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
     action=act;
     if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===act.type)stroke.point(lastStroke.x,lastStroke.y,penSample(e),true);
-    stroke.point(pt.x,pt.y,penSample(e),true);paintInk(act);brushes.meter(e);
+    stroke.point(pt.x,pt.y,penSample(e),true);paintInk(act);brushes.meter(e);updateBrushCursor(e);
     if(cfg.build)act.airTimer=setInterval(()=>{
       if(action!==act){clearInterval(act.airTimer);return}
-      stroke.buildup();paintInk(act);
+      stroke.buildup();paintInk(act);if(brushCursor.style.display==="block")sizeInkCursor(stroke.footprint);
     },1000/cfg.buildRate);
   }
   /* ---------- 颜色替换 / 混合器画笔 ---------- */
@@ -11404,18 +11406,27 @@
     drawOverlay();
   }
 
+  function sizeInkCursor({w,h,angle}){
+    brushCursor.style.transform="translate(-50%,-50%) rotate("+angle+"deg)";
+    brushCursor.style.width=w*zoom+"px";brushCursor.style.height=h*zoom+"px";
+  }
   function updateBrushCursor(e){
     const isCircle=["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer"].includes(tool)&&!e.altKey&&!spaceDown&&!xform;
-    if(!isCircle||e.pointerType==="touch"){brushCursor.style.display="none";return}
-    const shape=tool==="pencil"?toolOpts.pencilShape:["brush","eraser"].includes(tool)?(tool==="eraser"?toolOpts.eraserShape:toolOpts.brushShape):"round";
+    if(drawingMode?.on()||!isCircle||e.pointerType==="touch"){brushCursor.style.display="none";return}
+    const cfg=action?.cfg||(["brush","eraser"].includes(tool)&&!(tool==="eraser"&&toolOpts.eraserType==="pencil")?brushes.current(tool):null);
+    const shape=cfg?.shape||(tool==="pencil"?toolOpts.pencilShape:tool==="eraser"?toolOpts.eraserShape:"round");
     brushCursor.classList.toggle("is-square",shape==="square");
-    const sz=(tool==="pencil"?toolOpts.pencilSize:tool==="brush"?toolOpts.brushSize:tool==="eraser"?toolOpts.eraserSize:tool==="clone"?toolOpts.cloneSize:tool==="replaceColor"?toolOpts.replaceSize:tool==="mixer"?toolOpts.mixerSize:tool==="heal"?toolOpts.healSize:tool==="histbrush"?toolOpts.histSize:toolOpts.quickSize)*zoom;
     brushCursor.style.display="block";
     brushCursor.style.left=e.clientX+"px";brushCursor.style.top=e.clientY+"px";
-    const cfg=action?.cfg||(["brush","eraser"].includes(tool)&&!(tool==="eraser"&&toolOpts.eraserType==="pencil")?brushes.current():null);
-    const [cw,ch]=cfg?ink.cursor(cfg,e.buttons?penSample(e):null).map(n=>n*zoom):[sz,sz];
-    brushCursor.style.transform="translate(-50%,-50%) rotate("+(cfg?.angle||0)+"deg)";
-    brushCursor.style.width=Math.max(3,cw)+"px";brushCursor.style.height=Math.max(3,ch)+"px";
+    const tip=action?.stroke?.footprint;
+    if(tip?.w){sizeInkCursor(tip);return}
+    if(cfg){
+      // Pen hover and some WebKit pen samples have buttons === 0 even when
+      // they carry pressure. Never turn such a sample into full mouse force.
+      const [w,h]=ink.cursor(cfg,penSample(e));sizeInkCursor({w,h,angle:cfg.angle});return;
+    }
+    const sz=tool==="pencil"?toolOpts.pencilSize:tool==="eraser"?toolOpts.eraserSize:tool==="clone"?toolOpts.cloneSize:tool==="replaceColor"?toolOpts.replaceSize:tool==="mixer"?toolOpts.mixerSize:tool==="heal"?toolOpts.healSize:tool==="histbrush"?toolOpts.histSize:toolOpts.quickSize;
+    sizeInkCursor({w:sz,h:sz,angle:0});
   }
   canvasArea.addEventListener("pointerleave",()=>{brushCursor.style.display="none"});
 
@@ -11885,7 +11896,7 @@
       brushCursor.style.display="none";
       panX=action.panX+(e.clientX-action.sx);panY=action.panY+(e.clientY-action.sy);viewManual=true;applyView();return;
     }
-    updateBrushCursor(e);
+    if(!action?.stroke)updateBrushCursor(e);
     const pt=clientToCanvas(e.clientX,e.clientY);
     updateHud(pt.x,pt.y);
     if(!action){
@@ -12365,6 +12376,7 @@
     if(!action)return;
     if(e.type==="pointercancel"&&cancelTextResize())return;
     const act=action;action=null;dragPreview=null;smartLines=[];cropSnapX=null;cropSnapY=null;
+    if(e.pointerType==="pen"||act.pointerType==="pen"||e.type==="pointercancel")brushCursor.style.display="none";
     if(e.type==="pointercancel"&&act.pointerId!=null){cancelInk(act);return}
     if(act.type==="mixer"||act.type==="replaceColor"||act.type==="pencil"){
       if(act.type!=="pencil"&&!act.painted)return;

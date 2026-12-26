@@ -310,6 +310,7 @@ function createPsDrawingMode(api){
     previous=saved;sampling=false;strokeDown=false;
     const meter=$("ps-draw-input");meter.dataset.input="";meter.querySelector("b").textContent="仅限笔输入";
     meter.classList.remove("has-pen");meter.style.setProperty("--pressure","0%");
+    api.hideCursor();
     app.classList.add("is-drawing");root.hidden=false;
     api.tool(["brush","pencil","mixer","eraser"].includes(saved.tool)?saved.tool:"brush");
     api.foreground();api.layout(saved);sync();
