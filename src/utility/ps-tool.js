@@ -16,6 +16,11 @@
   const docNameEl=$("ps-doc-name"),docMetaEl=$("ps-doc-meta"),histListEl=$("ps-hist-list");
   let drawingMode=null;
   let textMorePop=null,textMoreKind="",textMoreAnchor=null;
+  // 画布视口矩形缓存：避免笔触 pointermove 在写入光标/笔压 DOM 后，再调
+  // getBoundingClientRect() 强制同步整页样式与布局（大页面每帧会卡数毫秒）。
+  let viewRect=null;
+  function refreshViewRect(){viewRect=canvasArea.getBoundingClientRect();return viewRect}
+  function viewBox(){return viewRect||refreshViewRect()}
 
   /* ---------- 界面主题：默认专业深色工作区，可切换浅色，记忆到 localStorage ---------- */
   const PS_THEME_KEY="conium.ps.theme.v1";
@@ -638,7 +643,7 @@
   /* ---------- 图层模型 ---------- */
   function createLayer(name,fill,opts){
     // 打开新标签前，W/H 仍属于当前文档。导入层使用自己的画布，不改动当前文档尺寸。
-    const canvas=opts?.canvas||makeCanvas(W,H),ctx=canvas.getContext("2d");
+    const canvas=opts?.canvas||makeCanvas(W,H),ctx=canvas.getContext("2d",{willReadFrequently:true});
     const solid=!!fill&&fill!=="transparent";
     if(solid){ctx.fillStyle=fill;ctx.fillRect(0,0,canvas.width,canvas.height)}
     return Object.assign({
@@ -1335,7 +1340,7 @@
     if(!viewCtx||!viewCanvas)return;
     if(!docs.length){viewCtx.clearRect(0,0,viewCanvas.width,viewCanvas.height);viewPaintKey="";viewCanvas.style.display="none";return}
     viewCanvas.style.display="block";
-    const vr=canvasArea.getBoundingClientRect();
+    const vr=viewBox();
     const vw=Math.max(1,vr.width),vh=Math.max(1,vr.height);
     const dpr=Math.min(2,window.devicePixelRatio||1);
     let outW=Math.max(1,Math.round(vw*dpr)),outH=Math.max(1,Math.round(vh*dpr));
@@ -1396,7 +1401,7 @@
     paintView(false);
     if(viewPaintKey!==prevKey)return;
     if(showPixelGrid&&zoom>=4){paintView(true);return}
-    const vr=canvasArea.getBoundingClientRect();
+    const vr=viewBox();
     const vw=Math.max(1,vr.width),vh=Math.max(1,vr.height);
     const dpr=Math.min(2,window.devicePixelRatio||1);
     let outW=Math.max(1,Math.round(vw*dpr)),outH=Math.max(1,Math.round(vh*dpr));
@@ -1413,6 +1418,7 @@
     viewCtx.drawImage(drawingMode?.viewSource()||display,docX0,docY0,docW,docH,sx0,sy0,sx1-sx0,sy1-sy0);
   }
   function applyView(){
+    refreshViewRect();
     const b=viewBounds();
     panX=clamp(panX,b.minX,b.maxX);
     panY=clamp(panY,b.minY,b.maxY);
@@ -1429,7 +1435,7 @@
   const isCoarse=()=>matchMedia("(pointer:coarse)").matches;
   if(isCoarse()){const vpMeta=document.querySelector('meta[name=viewport]');if(vpMeta)vpMeta.content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"}
   function fitView(){
-    const vr=canvasArea.getBoundingClientRect();
+    const vr=refreshViewRect();
     if(!vr.width||!vr.height)return;
     const drawing=drawingMode?.on(),pad=drawing?Math.min(18,vr.width*.03,vr.height*.035):vr.width<600?12:36;
     // Fit into the unobstructed part of the stage. Only the occupied side
@@ -1461,14 +1467,26 @@
     applyView();
   }
   function clientToCanvas(cx,cy){
-    const vr=canvasArea.getBoundingClientRect();
+    const vr=viewBox();
     return {x:(cx-vr.left-panX)/zoom,y:(cy-vr.top-panY)/zoom};
   }
-  function updateHud(x,y){
+  let hudAt=0,hudText="",hudPos=null,hudTimer=0;
+  function updateHud(x,y,force){
     if(drawingMode?.on())return;
     const selTxt=selection?` · 选区${selection.inverted?"(反选)":""}`:"";
     const maskTxt=editingMask?" · [编辑蒙版]":"";
-    hud.textContent=`${W} × ${H} · X ${Math.round(x)}, Y ${Math.round(y)}${selTxt}${maskTxt}`;
+    const text=`${W} × ${H} · X ${Math.round(x)}, Y ${Math.round(y)}${selTxt}${maskTxt}`;
+    const now=performance.now();
+    if(!force&&now-hudAt<60){
+      hudPos={x,y};
+      if(!hudTimer)hudTimer=setTimeout(()=>{
+        hudTimer=0;
+        if(hudPos)updateHud(hudPos.x,hudPos.y,true);
+      },Math.max(16,60-(now-hudAt)));
+      return;
+    }
+    hudAt=now;hudPos=null;
+    if(hud.textContent!==text)hud.textContent=text;
   }
 
   let scratchA=makeCanvas(1,1),scratchB=makeCanvas(1,1),scratchC=makeCanvas(1,1),clipScratch=makeCanvas(1,1);
@@ -11488,9 +11506,17 @@
     drawOverlay();
   }
 
+  let inkCursorKey="",cursorPenColor="",cursorDrawColor=null,cursorSquare=null;
   function sizeInkCursor({w,h,angle}){
+    const width=w*zoom,height=h*zoom,key=width.toFixed(2)+"|"+height.toFixed(2)+"|"+angle;
+    if(key===inkCursorKey)return;
+    inkCursorKey=key;
     brushCursor.style.transform="translate(-50%,-50%) rotate("+angle+"deg)";
-    brushCursor.style.width=w*zoom+"px";brushCursor.style.height=h*zoom+"px";
+    brushCursor.style.width=(w*zoom)+"px";brushCursor.style.height=(h*zoom)+"px";
+  }
+  function showBrushCursor(on){
+    const next=on?"block":"none";
+    if(brushCursor.style.display!==next)brushCursor.style.display=next;
   }
   function updateBrushCursor(e){
     const isCircle=["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer"].includes(tool)&&!e.altKey&&!spaceDown&&!xform;
@@ -11498,16 +11524,20 @@
     const cursor=drawing?drawingMode.prefs.cursor:"both";
     if(!isCircle||e.pointerType==="touch"||drawing&&(!pen||!["brush","eraser","pencil","mixer"].includes(tool)||
       cursor==="off"||cursor==="hover"&&pressed||cursor==="paint"&&!pressed)){
-      brushCursor.style.display="none";return;
+      showBrushCursor(false);return;
     }
-    brushCursor.classList.toggle("is-draw-color",drawing&&drawingMode.prefs.outline==="color");
-    brushCursor.style.setProperty("--pen-color",fgColor);
+    const drawColor=!!(drawing&&drawingMode.prefs.outline==="color");
+    if(cursorDrawColor!==drawColor){cursorDrawColor=drawColor;brushCursor.classList.toggle("is-draw-color",drawColor)}
+    if(cursorPenColor!==fgColor){cursorPenColor=fgColor;brushCursor.style.setProperty("--pen-color",fgColor)}
     const cfg=action?.cfg||(["brush","eraser"].includes(tool)&&!(tool==="eraser"&&toolOpts.eraserType==="pencil")?artInkConfig(tool):null);
     const shape=cfg?.shape||(tool==="pencil"?toolOpts.pencilShape:tool==="eraser"?toolOpts.eraserShape:"round");
     const point=drawing&&!pressed&&drawingMode.prefs.marker==="point";
-    brushCursor.classList.toggle("is-square",!point&&shape==="square");
-    brushCursor.style.display="block";
-    brushCursor.style.left=e.clientX+"px";brushCursor.style.top=e.clientY+"px";
+    const square=!point&&shape==="square";
+    if(cursorSquare!==square){cursorSquare=square;brushCursor.classList.toggle("is-square",square)}
+    showBrushCursor(true);
+    const left=e.clientX+"px",top=e.clientY+"px";
+    if(brushCursor.style.left!==left)brushCursor.style.left=left;
+    if(brushCursor.style.top!==top)brushCursor.style.top=top;
     if(point){sizeInkCursor({w:9/zoom,h:9/zoom,angle:0});return}
     const tip=action?.stroke?.footprint;
     if(tip?.w){sizeInkCursor(tip);return}
@@ -11621,6 +11651,7 @@
     if(drawing&&e.pointerType==="pen"&&pointers.size){
       cancelLongPress();cancelInk(action);pointers.clear();pinchState=null;action=null;
     }
+    refreshViewRect();
     const pt0=clientToCanvas(e.clientX,e.clientY);
     if(fillPickMode){
       const ix=clamp(Math.floor(pt0.x),0,W-1),iy=clamp(Math.floor(pt0.y),0,H-1);
@@ -11643,7 +11674,7 @@
     if(pointers.size>2)return;
 
     const pt=pt0;
-    updateHud(pt.x,pt.y);
+    updateHud(pt.x,pt.y,true);
 
     // 触屏长按 = 右键：静止 520ms 触发（拖动超过 8px 自动取消）；绘图类工具不触发，避免和落笔按住冲突
     if(!inDrawing()&&e.pointerType==="touch"&&!spaceDown&&tool!=="hand"&&(xform||(selection?.mask&&!LONGPRESS_BLOCK_TOOLS.has(tool)))){
@@ -12030,7 +12061,7 @@
     if(pointers.size===2&&pinchState){
       const [a,b]=[...pointers.values()];
       const dist=Math.hypot(b.x-a.x,b.y-a.y)||1,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
-      const vr=canvasArea.getBoundingClientRect();
+      const vr=viewBox();
       const nextZoom=clamp(pinchState.zoom*(dist/pinchState.dist),0.08,64),scale=nextZoom/pinchState.zoom;
       zoom=nextZoom;
       panX=(cx-vr.left)-(pinchState.cx-vr.left-pinchState.panX)*scale;
@@ -17007,7 +17038,9 @@
   let viewportResizeTimer=0,skipResizeFit=0;
   function syncVisibleViewport(){
     const vv=window.visualViewport;
-    if(!vv||!isCoarse())return;
+    if(!vv)return;
+    refreshViewRect();
+    if(!isCoarse())return;
     // 键盘弹出时保持整页高度，否则输入区域会被压扁、失焦。
     if(textEdit||document.activeElement?.matches?.("textarea,input,select"))return;
     document.documentElement.style.setProperty("--ps-vv-height",vv.height+"px");
@@ -17017,6 +17050,7 @@
   window.visualViewport?.addEventListener("resize",syncVisibleViewport);
   window.visualViewport?.addEventListener("scroll",syncVisibleViewport);
   function handleViewportResize(){
+    refreshViewRect();
     if(!docs.length)return;
     if(performance.now()<skipResizeFit){
       clearTimeout(viewportResizeTimer);viewportResizeTimer=setTimeout(handleViewportResize,skipResizeFit-performance.now()+20);return;
@@ -17040,6 +17074,9 @@
   window.addEventListener("resize",handleViewportResize);
   window.addEventListener("orientationchange",handleViewportResize);
   window.visualViewport?.addEventListener("resize",()=>{if(textEdit){positionTextEditor();positionTextFloat()}});
+  if(typeof ResizeObserver!=="undefined"){try{
+    new ResizeObserver(()=>{refreshViewRect();if(docs.length)paintView(true)}).observe(canvasArea);
+  }catch{}}
 })();
 
 

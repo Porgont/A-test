@@ -56,10 +56,15 @@ function createPsDrawingMode(api){
     resume:()=>api.tool(lastPenTool)};
   const context=createPsDrawTools(ui,api.art,prefs);
   const extra=createPsDrawActions(ui,api.art,prefs,context);
-  function announceInput(e){
+  let inputAt=0;
+  function announceInput(e,force){
     if(!on())return;
     const read=$("ps-draw-input"),pen=e.pointerType==="pen",n=pen?Math.round(100*(e.pressure??0)):0;
     const label=pen?"笔压 "+n+"%":e.pointerType==="touch"?"手指平移":"鼠标平移";
+    // 底栏笔压只做低速刷新，避免高频改文字/样式导致整页重排。
+    const now=performance.now();
+    if(!force&&now-inputAt<80)return;
+    inputAt=now;
     if(read.dataset.input===label)return;
     read.dataset.input=label;read.querySelector("b").textContent=label;
     read.style.setProperty("--pressure",n+"%");read.classList.toggle("has-pen",pen);
@@ -326,7 +331,7 @@ function createPsDrawingMode(api){
     }
     const saved=api.prepare();
     if(!saved)return;
-    previous=saved;sampling=false;strokeDown=false;
+    previous=saved;sampling=false;strokeDown=false;inputAt=0;
     const meter=$("ps-draw-input");meter.dataset.input="";meter.querySelector("b").textContent="仅限笔输入";
     meter.classList.remove("has-pen");meter.style.setProperty("--pressure","0%");
     api.hideCursor();
@@ -440,7 +445,7 @@ function createPsDrawingMode(api){
       stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
       api.hideCursor();
       if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
-      announceInput(e);return;
+      announceInput(e,true);return;
     }
     if(!strokeDown&&context.geometry()&&e.button===0&&!nav.size&&!editPointer){
       editPointer={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
@@ -459,7 +464,7 @@ function createPsDrawingMode(api){
     surface.setPointerCapture(e.pointerId);
     nav.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});
     gesture.max=Math.max(gesture.max,nav.size);
-    resetNav();armRapid();announceInput(e);
+    resetNav();armRapid();announceInput(e,true);
   }
   function move(e){
     if(!on())return;

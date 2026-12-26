@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.8.1",
+    "date": "2026-12-26",
+    "title": "V4.8.1 · 绘画优化",
+    "notes": [
+      "优化画笔、铅笔、橡皮刷新和笔压读数，减少样式重算与画布读回，大图绘画更跟手。"
+    ],
+    "en": [
+      "V4.8.1 · Brush speed",
+      "Faster brush, pencil and eraser strokes with fewer layout updates and readbacks."
+    ]
+  },
+  {
     "version": "4.8",
     "date": "2026-12-26",
     "title": "V4.8 · 绘画工具与摄影模式",

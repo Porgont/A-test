@@ -581,17 +581,27 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
       '<p>按 Ctrl 点选多支画笔后可一起导出。用「新建预设」保存对当前画笔的修改。画笔保存在此浏览器，清除数据前请导出备份。</p>',()=>{},"知道了",form=>form.querySelector("[data-dismiss]").hidden=true);
   }
   let scratch=null,inked=false,reading=null;
+  let meterAt=0;
   function meter(e){
     const pen=e.pointerType==="pen",raw=clamp(e.pressure??0,0,1);
     if(!reading||reading.id!==e.pointerId||e.type==="pointerdown")reading={id:e.pointerId,min:raw,max:raw};
     reading.min=Math.min(reading.min,raw);reading.max=Math.max(reading.max,raw);
+    // 笔压读数不需要每个硬件采样都改一次 DOM；高频改字会触发布局重算并拖慢笔触。
+    const now=performance.now();
+    if(e.type!=="pointerdown"&&e.type!=="pointerup"&&now-meterAt<80)return;
+    meterAt=now;
     const status=pen?"笔压 "+Math.round(raw*100)+"%":e.pointerType==="touch"?"触控 · 固定力度":"鼠标 · 固定力度";
+    const val=pen?raw*100:0;
     if(!panel.hidden&&!pop.hidden){
-      $("ps-ink-meter-text").textContent=status;
-      $("ps-ink-meter").value=pen?raw*100:0;
+      const textEl=$("ps-ink-meter-text"),rangeEl=$("ps-ink-meter");
+      if(textEl.textContent!==status)textEl.textContent=status;
+      if(Number(rangeEl.value)!==val)rangeEl.value=val;
     }
     const readout=$("ps-ink-readout");
-    if(readout){readout.hidden=!pen;if(pen)readout.textContent=status}
+    if(readout){
+      if(readout.hidden!==!pen)readout.hidden=!pen;
+      if(pen&&readout.textContent!==status)readout.textContent=status;
+    }
   }
   function padReset(demo=false){
     if(scratch)return;
