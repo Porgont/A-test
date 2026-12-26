@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.2",
+    "date": "2026-12-24",
+    "title": "V4.2：网页版 PS 手机全屏适配、铅笔/橡皮擦升级",
+    "notes": [
+      "网页版 PS 工具与界面升级：新增铅笔工具与橡皮擦「画笔 / 铅笔」双模式，区分普通笔的柔边混合与铅笔的硬边像素绘制，1px 不再画成多个像素；快捷键、文字默认黑色、暗色模式白色透明网格、默认展开颜色面板与「Conium Acid 的网页版 PS」标题同步更新。",
+      "网页版 PS 手机适配：竖屏可直接打开图层面板并精简为「画布 / 图层」；横屏、20:9 / 21:9 及更扁的超长屏按实际可视区域自适应，顶栏快捷按钮与选项栏完整显示，颜色面板/色板可在右侧抽屉展开，新建文档等弹窗底部按钮始终可见；手机文字编辑键盘稳定不闪退并支持原生选字。"
+    ],
+    "en": [
+      "V4.2: Mobile-ready Web Photoshop, Pencil/Eraser Upgrades",
+      "Web Photoshop tools and UI: added a Pencil tool and Brush/Pencil modes for the Eraser, with soft-edge blending for the Brush and crisp pixel drawing for the Pencil so 1px stays 1px; updated shortcuts, default black text, white transparent-grid in dark mode, expanded color dock by default, and the new title.",
+      "Web Photoshop mobile support: portrait now exposes the Layers panel with a simplified Canvas / Layers bar; landscape, 20:9 / 21:9 and ultra-wide screens adapt to the visible viewport, keeping top quick actions and options visible, the Color/Swatches dock expandable in the right drawer, and modal actions such as Cancel/Create always on screen; mobile text editing keeps the keyboard stable and supports native text selection."
+    ]
+  },
+  {
     "version": "3.1",
     "date": "2026-12-16",
     "title": "解方程、数列与平面几何",

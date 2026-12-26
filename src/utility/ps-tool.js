@@ -7815,27 +7815,52 @@
   function penSample(e){
     return e.pointerType==="pen"?{pressure:clamp(e.pressure??1,0,1),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||0}:null;
   }
-  // Keep exactly one immutable source tile per touched area, including on
-  // layered documents. A cancelled stroke restores those tiles without undo.
+  // Store independent pixel snapshots for each tile. Some tablet renderers
+  // defer drawing an intermediate canvas until later in the same frame.
+  // Reusing a single mutable 96px stamp for every destination can then repeat
+  // the last partial dab across the entire stroke.
+  function paintInkTile(act,t,data){
+    const c=act.drawCtx,{x,y,w,h}=t;
+    if(!t.base){
+      t.base=c.getImageData(x,y,w,h);
+      if(act.mask)t.selection=act.mask.getContext("2d").getImageData(x,y,w,h).data;
+    }
+    const original=t.base.data,mask=t.selection,opacity=act.cfg.opacity/100;
+    if(!act.erase&&act.cfg.mode!=="source-over"){
+      // Let the browser implement the less common blend modes. Resolve the
+      // result into independent pixels before repainting the scratch surfaces.
+      const scratch=act.scratch||(act.scratch=makeCanvas(96,96).getContext("2d",{willReadFrequently:true}));
+      const stamp=act.stamp||(act.stamp=makeCanvas(96,96).getContext("2d",{willReadFrequently:true}));
+      const pixels=mask?data.slice():data;
+      if(mask)for(let i=3;i<pixels.length;i+=4)pixels[i]*=mask[i]/255;
+      stamp.putImageData(new ImageData(pixels,w,h),0,0);
+      scratch.putImageData(t.base,0,0);
+      scratch.globalAlpha=opacity;scratch.globalCompositeOperation=act.cfg.mode;
+      scratch.drawImage(stamp.canvas,0,0,w,h,0,0,w,h);
+      const result=scratch.getImageData(0,0,w,h);
+      if(act.locked)for(let i=3;i<original.length;i+=4)result.data[i]=original[i];
+      c.putImageData(result,x,y);
+      return;
+    }
+    const out=t.out||(t.out=c.createImageData(w,h));
+    const dst=out.data;
+    dst.set(original);
+    for(let i=3;i<dst.length;i+=4){
+      if(!data[i]||mask&&!mask[i])continue;
+      const coverage=data[i]*opacity/255*(mask?mask[i]/255:1),base=original[i]/255;
+      if(act.erase){dst[i]=original[i]*(1-coverage);continue}
+      if(act.locked&&!base)continue;
+      const alpha=coverage+base*(1-coverage);
+      if(!alpha)continue;
+      const mix=act.locked?coverage:coverage/alpha;
+      for(let k=i-3;k<i;k++)dst[k]=original[k]+(data[k]-original[k])*mix;
+      if(!act.locked)dst[i]=alpha*255;
+    }
+    c.putImageData(out,x,y);
+  }
   function paintInk(act){
     const c=act.drawCtx;
-    const dirty=act.stroke.flush((t,data)=>{
-      const {x,y,w,h}=t;
-      if(!t.base){t.base=makeCanvas(w,h);t.base.getContext("2d").drawImage(c.canvas,x,y,w,h,0,0,w,h)}
-      const tmp=act.tmp||(act.tmp=makeCanvas(96,96)),ctx=tmp.getContext("2d");
-      ctx.putImageData(new ImageData(data,w,h),0,0);
-      if(act.mask){ctx.save();ctx.globalCompositeOperation="destination-in";ctx.drawImage(act.mask,x,y,w,h,0,0,w,h);ctx.restore()}
-      c.save();c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
-      c.clearRect(x,y,w,h);c.drawImage(t.base,x,y);
-      c.globalAlpha=act.cfg.opacity/100;
-      c.globalCompositeOperation=act.erase?"destination-out":act.locked&&act.cfg.mode==="source-over"?"source-atop":act.cfg.mode;
-      c.drawImage(tmp,0,0,w,h,x,y,w,h);c.restore();
-      if(act.locked&&act.cfg.mode!=="source-over"){
-        const before=t.base.getContext("2d").getImageData(0,0,w,h).data,after=c.getImageData(x,y,w,h);
-        for(let i=3;i<before.length;i+=4)after.data[i]=before[i];
-        c.putImageData(after,x,y);
-      }
-    });
+    const dirty=act.stroke.flush((t,data)=>paintInkTile(act,t,data));
     if(!dirty)return;
     if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
     act.painted=true;alphaBoundsCache.delete(c.canvas);render(dirty);
@@ -7846,7 +7871,7 @@
     if(act.stroke){
       const c=act.drawCtx;
       c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
-      for(const t of act.stroke.tiles.values())if(t.base){c.clearRect(t.x,t.y,t.w,t.h);c.drawImage(t.base,t.x,t.y)}
+      for(const t of act.stroke.tiles.values())if(t.base)c.putImageData(t.base,t.x,t.y);
       c.restore();
       act.layer._solid=act.wasSolid;act.layer._solidBox=act.solidBox;
     }else if(act.base&&act.drawCtx&&["pencil","mixer","replaceColor"].includes(act.type)){

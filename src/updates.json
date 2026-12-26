@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.7.1",
+    "date": "2026-12-26",
+    "title": "V4.7.1 · 平板笔刷修正与模式入口调整",
+    "notes": [
+      "画笔与橡皮改为逐块独立合成，修复部分平板连续绘制时笔迹出现重复碎块、断点的问题。",
+      "「模式」按钮移至「文件」左侧。窄屏下仍可直接切换工作模式。"
+    ],
+    "en": [
+      "V4.7.1 · Tablet strokes and mode switch",
+      "Brushes and erasers now composite each tile independently to prevent repeated fragments on tablets.",
+      "Mode now appears to the left of File and stays accessible on small screens."
+    ]
+  },
+  {
     "version": "4.7",
     "date": "2026-12-26",
     "title": "V4.7 · 网页版 PS 新增绘画模式、RAW 显影与批处理",
@@ -411,20 +425,6 @@
     "en": [
       "V4.3: Web Photoshop Symmetry Drawing, Pixel Grid and Layer Search",
       "Web Photoshop pixel-art and layer workflow upgrades: added Left-Right / Top-Bottom / Four-way mirror symmetry drawing with on-canvas axes for Brush, Pencil and both Eraser modes; added a pixel grid toggle that shows 1px fine grid and 8px emphasis lines at 400% zoom and above without affecting exports; added live layer search that auto-reveals matching layers inside folders and restores the list when cleared."
-    ]
-  },
-  {
-    "version": "4.2",
-    "date": "2026-12-24",
-    "title": "V4.2：网页版 PS 手机全屏适配、铅笔/橡皮擦升级",
-    "notes": [
-      "网页版 PS 工具与界面升级：新增铅笔工具与橡皮擦「画笔 / 铅笔」双模式，区分普通笔的柔边混合与铅笔的硬边像素绘制，1px 不再画成多个像素；快捷键、文字默认黑色、暗色模式白色透明网格、默认展开颜色面板与「Conium Acid 的网页版 PS」标题同步更新。",
-      "网页版 PS 手机适配：竖屏可直接打开图层面板并精简为「画布 / 图层」；横屏、20:9 / 21:9 及更扁的超长屏按实际可视区域自适应，顶栏快捷按钮与选项栏完整显示，颜色面板/色板可在右侧抽屉展开，新建文档等弹窗底部按钮始终可见；手机文字编辑键盘稳定不闪退并支持原生选字。"
-    ],
-    "en": [
-      "V4.2: Mobile-ready Web Photoshop, Pencil/Eraser Upgrades",
-      "Web Photoshop tools and UI: added a Pencil tool and Brush/Pencil modes for the Eraser, with soft-edge blending for the Brush and crisp pixel drawing for the Pencil so 1px stays 1px; updated shortcuts, default black text, white transparent-grid in dark mode, expanded color dock by default, and the new title.",
-      "Web Photoshop mobile support: portrait now exposes the Layers panel with a simplified Canvas / Layers bar; landscape, 20:9 / 21:9 and ultra-wide screens adapt to the visible viewport, keeping top quick actions and options visible, the Color/Swatches dock expandable in the right drawer, and modal actions such as Cancel/Create always on screen; mobile text editing keeps the keyboard stable and supports native text selection."
     ]
   }
 ]

@@ -2416,7 +2416,7 @@ dialog.ps-modal.ps-guide-modal[open]{display:flex;flex-direction:column}
 
 /* Optional drawing space. The stage and layer tree remain in place. */
 #ps-app #ps-mode-btn{
-  order:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;
+  order:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;
   height:28px;padding:0 8px;margin-left:3px;font:inherit;font-size:12.5px;white-space:nowrap;
   border-radius:5px;border:1px solid transparent;color:var(--ps-text);background:transparent;
 }
