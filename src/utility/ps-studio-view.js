@@ -52,7 +52,7 @@ function psStudioShell(){
           <div class="st-welcome" data-empty="start">${i("aperture")}<h2>开始选片与调色</h2>
             <p>拖入照片或文件夹，支持 JPG、PNG 与相机 RAW。</p>
             <div class="st-line">${b("add","import","导入照片","导入照片","st-primary")+b("folder","folder","导入文件夹")}</div>
-            ${b("example","spark","试用三张示例图","试用三张示例图","st-text-link")}
+            ${b("example","spark","试用四张示例图","试用四张示例图","st-text-link")}
             <small>原片副本与调整记录仅保存在此浏览器，可在左下角管理。</small>
           </div>
           <div data-empty="filtered" hidden>${i("filter")}<p>没有符合条件的照片</p>${b("resetFilter",null,"清除筛选")}</div>
@@ -109,7 +109,7 @@ function psStudioShell(){
           <label class="st-check"><input type="checkbox" data-remember checked>新导入的照片保存在此浏览器</label>
           <p>开启后会在本机保存原片副本、评分和调色参数。关闭后新导入的照片只留在当前页面。清理浏览器数据会清空图库，请保留原文件。</p>
           <p data-space></p>
-          ${b("example","spark","试用三张示例图")+b("settingsRemove","trash","管理选中照片")}
+          ${b("example","spark","试用四张示例图")+b("settingsRemove","trash","管理选中照片")}
         </div>
         <div data-page="remove"><p data-remove-count></p><p>只会删除此图库里的副本和调整记录，磁盘上的原文件不受影响。移除后无法撤销。</p></div>
         <div data-page="help"><div class="st-shortcuts">${[

@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.9",
+    "date": "2026-12-26",
+    "title": "V4.9 · Conium Acid Studio",
+    "notes": [
+      "品牌升级为 Conium Acid Studio（网页版 Photoshop · Procreate · Lightroom），首页布局、三模式教程与界面毛玻璃焕新。",
+      "绘画模式新增「仅数位板/触控笔可绘制」开关，可开放手指与鼠标绘制；修复双指缩放偶发失效。",
+      "优化大笔刷间距与脏区合成，500px 粗笔触更圆滑跟手，细线默认平滑更顺。",
+      "摄影模式换上四张实拍示例：白墙黛瓦、红墙秋色、水巷垂柳、梧桐街景。"
+    ],
+    "en": [
+      "V4.9 · Conium Acid Studio",
+      "Conium Acid Studio combines web Photoshop, Procreate and Lightroom with a refreshed home layout, three-mode guide and frosted glass panels.",
+      "Drawing mode adds a stylus-only switch for finger and mouse painting, and fixes pinch zoom getting stuck.",
+      "Larger brushes space stamps by physical pixels and composite dirty regions for smooth 500 px strokes; fine lines start smoother.",
+      "Photo mode ships four new sample photos."
+    ]
+  },
+  {
     "version": "4.8.1",
     "date": "2026-12-26",
     "title": "V4.8.1 · 绘画优化",

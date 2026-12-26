@@ -68,9 +68,10 @@ function psStudioLibrary(onError){
   };
 }
 const PS_STUDIO_DEMOS=[
-  ["alpine","山间晨光","Alpine morning"],
-  ["tram","黄昏电车","Evening tram"],
-  ["fox","林间赤狐","Fox in the meadow"]
+  ["whitewall","白墙黛瓦","White walls and tiles"],
+  ["redwall","红墙秋色","Red wall in autumn"],
+  ["canal","水巷垂柳","Canal willows"],
+  ["street","梧桐街景","Plane-tree street"]
 ];
 async function psStudioExamples(){
   const files=[];

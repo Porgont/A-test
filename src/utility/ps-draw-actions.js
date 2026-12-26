@@ -2,7 +2,7 @@ function psDrawPreferences(){
   const key="pugua.draw.input.v2";
   let stored={};
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
-  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true};
+  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true};
   for(const k of Object.keys(prefs))if(typeof stored[k]==="boolean")prefs[k]=stored[k];
   const options={
     cursor:["hover","both","paint","off"],previousCursor:["hover","both","paint"],outline:["contrast","color"],
@@ -50,7 +50,8 @@ function createPsDrawActions(ui,api,prefs,context){
     video:()=>group(toggle("recording","延时录像"),button("replay","延时回放",'<small data-count></small>'),button("movie","导出延时视频"),button("gif","导出延时 GIF"))+
       group(range("fps","帧率",1,30),button("discard","清除录像"))+
       text("只在本机记录每次操作完成后的画布，长边最多 1080 像素。切换文档或退出绘画模式会清空录像，请提前导出。"),
-    prefs:()=>group(toggle("light","浅色界面"),toggle("side","右侧界面"),option("scale","画笔缩放",[["canvas","画布"],["screen","屏幕"]]),toggle("project","投射画布"),toggle("cursor","画笔光标"),sub("cursorPage","高级光标设置"))+
+    prefs:()=>group(toggle("stylusOnly","仅数位板/触控笔可绘制"))+text("开启后只能用数位板或触控笔落笔，手指和鼠标用于平移与手势；关闭后手指和鼠标也可以直接绘画与操作。")+
+      group(toggle("light","浅色界面"),toggle("side","右侧界面"),option("scale","画笔缩放",[["canvas","画布"],["screen","屏幕"]]),toggle("project","投射画布"),toggle("cursor","画笔光标"),sub("cursorPage","高级光标设置"))+
       group(sub("brushes","画笔存储与备份"))+group(sub("pressure","压力与平滑度"),sub("gestures","手势控制"))+
       group(range("delay","快速撤销延迟",.2,2,.05),range("mask","选区蒙版可见度",0,100))+
       group(toggle("rail","画笔尺寸与不透明度侧栏")),
@@ -64,7 +65,7 @@ function createPsDrawActions(ui,api,prefs,context){
       text("悬停需要笔和浏览器支持。压感画笔按最近的笔压预估大小，实际粗细会随落笔力度改变。"),
     pressure:()=>group(option("curve","压力曲线",[["preset","跟随笔刷"],["linear","线性"],["soft","轻柔"],["firm","用力"]]),
       range("smooth","平滑度",-1,100),button("defaults","恢复笔刷设置"))+text("压力曲线只影响启用压感的画笔。"),
-    gestures:()=>group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),range("delay","快速撤销延迟",.2,2,.05))+text("按住两指或三指可连续撤销或重做。拖动手指可平移画布。"),
+    gestures:()=>group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),range("delay","快速撤销延迟",.2,2,.05))+text("按住两指或三指可连续撤销或重做。拖动手指可平移画布。关闭「仅数位板/触控笔可绘制」后，手指和鼠标也可以直接绘画。"),
     brushes:()=>group(call("library","管理与导入画笔"),button("backup","备份自定义画笔"))+
       text("自定义画笔保存在这个浏览器中。备份时可以在系统文件选择器里保存到 iCloud 云盘或其他位置。"),
     resize:()=>group(button("canvasSize","画布大小"),button("imageSize","图像大小"))+
@@ -107,7 +108,7 @@ function createPsDrawActions(ui,api,prefs,context){
   function syncMenu(s){
     const a=assist.state();
     const checked={light:s.light,side:ui.right(),guide:s.grid,animation:a.kind==="animation",pages:a.kind==="pages",reference:a.reference,
-      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch};
+      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly};
     for(const b of body.querySelectorAll("[data-switch]"))b.setAttribute("aria-checked",String(!!checked[b.dataset.switch]));
     for(const el of body.querySelectorAll("[data-pref]"))el.value=prefs[el.dataset.pref];
     for(const el of body.querySelectorAll("[data-number]")){
@@ -174,6 +175,13 @@ function createPsDrawActions(ui,api,prefs,context){
     prefs[key]=value;
     if(key==="cursor"&&value!=="off")prefs.previousCursor=value;
     if(["cursor","marker","scale","outline"].includes(key))api.drawPen();
+    if(key==="stylusOnly"){
+      const hint=value?"仅限笔输入":"手指 / 鼠标可绘制";
+      const meter=document.getElementById("ps-draw-input");
+      if(meter){meter.dataset.input=hint;meter.querySelector("b").textContent=hint;meter.style.setProperty("--pressure","0%");meter.classList.remove("has-pen")}
+      const penOnly=document.getElementById("ps-ink-pen-only");if(penOnly)penOnly.checked=value;
+      api.drawPen();
+    }
     if(key==="mask")api.update();
     save();syncMenu(api.state());
   }
@@ -202,7 +210,7 @@ function createPsDrawActions(ui,api,prefs,context){
     const s=api.state(),a=assist.state();
     if(k==="cursor"){edit("cursor",prefs.cursor==="off"?prefs.previousCursor:"off");return}
     if(k==="defaults"){edit("smooth",-1);edit("curve","preset");return}
-    if(["taps","rail","pinch"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
+    if(["taps","rail","pinch","stylusOnly"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
     if(k==="light"){api.toggleTheme();return}
     if(k==="project"){assist.project();return}
     if(k==="reference"){assist.reference(!a.reference);ui.closeAll();return}

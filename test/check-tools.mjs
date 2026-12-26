@@ -25,7 +25,7 @@ const tiles={
 };
 test("首页主卡和底排默认顺序",()=>{
   const ids=[...html.index.matchAll(/class="pick portal-item tile-([a-z]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(ids,["calculator","live","ysm","image","video","ps","qrcode","convert","uuid","pack","manifest"]);
+  assert.deepEqual(ids,["calculator","live","ysm","ps","image","video","qrcode","convert","uuid","pack","manifest"]);
   assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,5);
 });
 test("YSM 首页与全部工具共用三色立方体",()=>{

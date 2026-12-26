@@ -246,7 +246,7 @@ function createPsStudio(bridge){
       el.append(title,make("small","",String(count)));parent.append(el);
     }
     entry(list,"all","library",t("全部照片","All photos"),mine.length,!demos&&filter==="all");
-    if(samples.length||!mine.length)entry(list,"demo","spark",t("示例照片","Sample photos"),samples.length||3,demos&&filter==="all");
+    if(samples.length||!mine.length)entry(list,"demo","spark",t("示例照片","Sample photos"),samples.length||PS_STUDIO_DEMOS.length,demos&&filter==="all");
     entry(list,"pick","flag",t("留用","Picked"),scope.filter(a=>a.flag===1).length,filter==="pick");
     entry(list,"reject","reject",t("已淘汰","Rejected"),scope.filter(a=>a.flag===-1).length,filter==="reject");
     entry(list,"edited","edit",t("已调整","Edited"),scope.filter(a=>a.edited).length,filter==="edited");
@@ -792,7 +792,7 @@ function createPsStudio(bridge){
     const entries=mode?[["leave","layers",t("普通模式","Normal mode")],["draw","edit",t("绘画模式","Drawing mode")],
       ["current","aperture",t("摄影模式","Photo mode")]]:
       [["folder","folder",t("导入文件夹","Import folder")],["snapshot","layers",t("从当前 PS 文档导入","Import current PS document"),!bridge.hasDoc()],
-       ["example","spark",t("试用三张示例图","Try sample photos")],null,
+       ["example","spark",t("试用四张示例图","Try sample photos")],null,
        ["undo","undo",t("撤销","Undo"),!undo.length],["redo","redo",t("重做","Redo"),!redo.length],
        ["selectAll","check",t("全选可见照片","Select all visible"),!active],["copy","copy",t("复制设置","Copy settings"),!active],
        ["paste","paste",t("粘贴设置","Paste settings"),!active||!clipboard],["syncPrefs","sync",t("选择同步设置","Sync settings")],

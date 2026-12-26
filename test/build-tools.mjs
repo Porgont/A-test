@@ -15,7 +15,7 @@ export const libraries={
   video:["mp4box.all.min.js"],convert:["lamejs/lamejs.iife.js","marked/marked.umd.js","turndown/turndown.js"],qrcode:["qrcode.js"]
 };
 export const lazyAssets={
-  ps:["libraw/ps-raw-worker.js","libraw/libraw.wasm","ps-examples/alpine.jpg","ps-examples/tram.jpg","ps-examples/fox.jpg"],
+  ps:["libraw/ps-raw-worker.js","libraw/libraw.wasm","ps-examples/whitewall.jpg","ps-examples/redwall.jpg","ps-examples/canal.jpg","ps-examples/street.jpg"],
   video:["ffmpeg/814.ffmpeg.js","ffmpeg/ffmpeg-core.js","ffmpeg/ffmpeg-core.wasm"],
   pack:["7z-wasm/7zz.umd.js","7z-wasm/7zz.wasm"],
   convert:["pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","docx/docx.iife.js"]
@@ -50,7 +50,7 @@ function portal(){
     calculator:"方程、数列、几何、矩阵与微积分等 11 项",
     live:"网页版已冻结 · 本地版 V4.3 从 GitHub Releases 下载",
     image:"批量缩放、压缩、透明背景转白底",
-    ps:"多图层画笔、魔棒抠图、裁剪调色与滤镜",
+    ps:"网页版 Photoshop · Procreate · Lightroom",
     video:"查看参数、裁切画面、调整码率与转码",
     convert:"音频提取、PDF 转 Word 等 8 项转换",
     qrcode:"文字或链接生成二维码，可下载 PNG",
@@ -65,8 +65,8 @@ function portal(){
       '<span class="tile-icon">'+icon(id)+'</span><span class="jump">'+icon("arrow")+'</span>'+
       (math ? surface() : "")+'<span class="tile-copy"><strong>'+(externalTools[id]?.title??registry[id][1])+'</strong><span>'+descriptions[id]+'</span></span></a>';
   }
-  return '<div class="main-tools">'+["calculator","live","ysm","image","video"].map(tile).join("\n")+
-    '</div><div class="more-tools">'+["ps","qrcode","convert","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
+  return '<div class="main-tools">'+["calculator","live","ysm","ps","image"].map(tile).join("\n")+
+    '</div><div class="more-tools">'+["video","qrcode","convert","uuid","pack","manifest"].map(tile).join("\n")+'</div>';
 }
 function localWrappers(){
   const dir=join(root,"assets","offline");

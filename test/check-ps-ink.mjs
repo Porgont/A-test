@@ -51,7 +51,7 @@ test("pressure, tilt, angle and symmetry share the primary cursor footprint",()=
 });
 test("pixel dots, partial edge tiles, no drawing beyond the canvas",()=>{
   const r=raster({size:1},[[239.99,124.9]]);
-  assert.deepEqual(r.dirty,{x:192,y:96,w:48,h:29});assert.equal(r.coverage,255);
+  assert.deepEqual(r.dirty,{x:239,y:124,w:1,h:1});assert.equal(r.coverage,255);
   assert.deepEqual(r.rgba(239,124),[237,35,101,255]);
   for(const p of [[-1,40],[240.01,5],[2,-1],[20,125],[NaN,10],[2,Infinity]])assert.equal(raster({size:1},[p]).coverage,0);
   const stroke=ink.begin({size:7},{width:16384,height:16384});stroke.point(35,25);

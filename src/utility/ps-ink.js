@@ -119,7 +119,7 @@ function createPsInk(tips){
       let t=tiles.get(key);
       if(!t){
         const x=tx*stepTile,y=ty*stepTile,w=Math.min(stepTile,width-x),h=Math.min(stepTile,height-y);
-        t={x,y,w,h,data:new Uint8ClampedArray(w*h*4),second:p.dual?new Uint8ClampedArray(w*h):null};
+        t={x,y,w,h,data:new Uint8ClampedArray(w*h*4),second:p.dual?new Uint8ClampedArray(w*h):null,dirty:null};
         tiles.set(key,t);
       }
       return t;
@@ -144,7 +144,7 @@ function createPsInk(tips){
       for(let ty=Math.floor(y0/stepTile);ty*stepTile<y1;ty++)for(let tx=Math.floor(x0/stepTile);tx*stepTile<x1;tx++){
         const t=tileAt(tx,ty),xA=Math.max(t.x,x0),yA=Math.max(t.y,y0),xB=Math.min(t.x+t.w,x1),yB=Math.min(t.y+t.h,y1);
         const data=t.data,second=t.second;
-        let changed=false;
+        let changed=false,chX0=1<<30,chY0=1<<30,chX1=-1,chY1=-1;
         for(let j=yA;j<yB;j++){
           const dx0=xA+.5-x,dy=j+.5-y;
           let u=dx0*mxx+dy*mxy,v=dx0*myx+dy*myy,idx=(j-t.y)*t.w+xA-t.x;
@@ -166,6 +166,7 @@ function createPsInk(tips){
               }
             }
             if(a<=0)continue;
+            if(i<chX0)chX0=i;if(i>chX1)chX1=i;if(j<chY0)chY0=j;if(j>chY1)chY1=j;
             if(dual){second[idx]=old+(255-old)*a;changed=true;continue}
             if(tex&&p.texEach)a=textureValue(u*w*.5,v*h*.5,a,depth);
             if(p.wet)a*=1-p.wetAmount*.004;
@@ -178,7 +179,12 @@ function createPsInk(tips){
             data[k+3]=old+delta;changed=true;
           }
         }
-        if(changed)pending.add(t);
+        if(changed){
+          pending.add(t);
+          const d=t.dirty;
+          if(!d)t.dirty={x0:chX0,y0:chY0,x1:chX1+1,y1:chY1+1};
+          else{if(chX0<d.x0)d.x0=chX0;if(chY0<d.y0)d.y0=chY0;if(chX1+1>d.x1)d.x1=chX1+1;if(chY1+1>d.y1)d.y1=chY1+1}
+        }
       }
     }
     function spray(pt,dir,dual){
@@ -229,7 +235,15 @@ function createPsInk(tips){
         if(hv&&vv&&Math.abs(x-width/2)>.001&&Math.abs(y-height/2)>.001)dab(width-x,height-y,turn,!fx,!fy);
       }
       if(!dual){serial++;lastDab=pt}
-      return Math.max(.55,base*(dual?p.dualSpacing:p.spacingOn?p.spacing:1)/100);
+      const step=Math.max(.55,base*(dual?p.dualSpacing:p.spacingOn?p.spacing:1)/100);
+      // Percentage spacing that looks fine on a 20px brush turns into visible
+      // separate circles on a 300–500px brush (12% of 500px is a 60px gap).
+      // Cap the physical gap for plain opaque round/square brushes so large
+      // strokes keep a continuous, smooth edge without touching deliberate
+      // dotted/textured presets (large spacing, scattering, texture, wet).
+      if(!dual&&p.flow>=98&&!p.scattering&&!p.texture&&!p.noise&&!p.wet&&p.spacing<=30&&(p.shape==="round"||(p.shape==="square"&&p.angleJitter===0)))
+        return Math.min(step,Math.max(1.1,base*.032));
+      return step;
     }
     function interpolatePt(a,b,t){
       const value=k=>(a.pen?.[k]||0)*(1-t)+(b.pen?.[k]||0)*t;
@@ -298,7 +312,10 @@ function createPsInk(tips){
       if(!pending.size)return null;
       let l=width,r=0,top=height,b=0;
       for(const t of pending){
-        fn(t,processed(t));l=Math.min(l,t.x);r=Math.max(r,t.x+t.w);top=Math.min(top,t.y);b=Math.max(b,t.y+t.h);
+        const d=t.dirty||{x0:t.x,y0:t.y,x1:t.x+t.w,y1:t.y+t.h};
+        l=Math.min(l,d.x0);r=Math.max(r,d.x1);top=Math.min(top,d.y0);b=Math.max(b,d.y1);
+        fn(t,processed(t));
+        t.dirty=null;
       }
       pending.clear();return {x:l,y:top,w:r-l,h:b-top};
     }

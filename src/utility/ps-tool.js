@@ -7289,7 +7289,7 @@
     const canvas=$("ps-smart-canvas");
     canvas.addEventListener("pointerdown",e=>{
       if(!smartEdit||smartEdit.drawing||e.button!==0)return;
-      if(e.pointerType!=="pen"&&(drawingMode?.on()||brushes.penOnly())){e.preventDefault();return}
+      if(e.pointerType!=="pen"&&brushes.penOnly()){e.preventDefault();return}
       e.preventDefault();canvas.setPointerCapture(e.pointerId);
       smartEdit.pointerId=e.pointerId;
       smartEdit.drawing=true;smartEdit.last=smartEditorPoint(e);
@@ -7831,6 +7831,7 @@
     kit:brushKit,ink,toolOpts,key:()=>tool==="eraser"?"eraser":"brush",
     colors:()=>({fg:fgColor,bg:bgColor}),setForeground:hex=>{fgColor=hex;pickBG=false;syncSwatches()},
     refresh:()=>{if(["brush","eraser"].includes(tool))renderToolOpts()},
+    drawingPenOnly:()=>drawingMode?.on()?drawingMode.prefs.stylusOnly!==false:null,
     ensureTool:()=>{if(!["brush","eraser"].includes(tool))setTool("brush");else if(tool==="eraser"&&toolOpts.eraserType==="pencil"){toolOpts.eraserType="brush";renderToolOpts()}},
     selectionSource:()=>{
       const layer=activeLayer();
@@ -7875,21 +7876,34 @@
       c.putImageData(result,x,y);
       return;
     }
+    const d=t.dirty;
+    const dx0=d?Math.max(0,d.x0-x):0,dy0=d?Math.max(0,d.y0-y):0;
+    const dx1=d?Math.min(w,d.x1-x):w,dy1=d?Math.min(h,d.y1-y):h;
+    if(dx1<=dx0||dy1<=dy0)return;
     const out=t.out||(t.out=c.createImageData(w,h));
     const dst=out.data;
-    dst.set(original);
-    for(let i=3;i<dst.length;i+=4){
-      if(!data[i]||mask&&!mask[i])continue;
-      const coverage=data[i]*opacity/255*(mask?mask[i]/255:1),base=original[i]/255;
-      if(act.erase){dst[i]=original[i]*(1-coverage);continue}
-      if(act.locked&&!base)continue;
-      const alpha=coverage+base*(1-coverage);
-      if(!alpha)continue;
-      const mix=act.locked?coverage:coverage/alpha;
-      for(let k=i-3;k<i;k++)dst[k]=original[k]+(data[k]-original[k])*mix;
-      if(!act.locked)dst[i]=alpha*255;
+    // Only resolve the pixels this flush actually touched. Large brushes move
+    // by a thin crescent per packet; recompositing the whole 96px tile made
+    // every new circle show up as a noticeable stall.
+    for(let j=dy0;j<dy1;j++){
+      const start=(j*w+dx0)*4;
+      dst.set(original.subarray(start,start+(dx1-dx0)*4),start);
     }
-    c.putImageData(out,x,y);
+    for(let j=dy0;j<dy1;j++){
+      let i=(j*w+dx0)*4+3;
+      for(let x=dx0;x<dx1;x++,i+=4){
+        if(!data[i]||mask&&!mask[i])continue;
+        const coverage=data[i]*opacity/255*(mask?mask[i]/255:1),base=original[i]/255;
+        if(act.erase){dst[i]=original[i]*(1-coverage);continue}
+        if(act.locked&&!base)continue;
+        const alpha=coverage+base*(1-coverage);
+        if(!alpha)continue;
+        const mix=act.locked?coverage:coverage/alpha;
+        for(let k=i-3;k<i;k++)dst[k]=original[k]+(data[k]-original[k])*mix;
+        if(!act.locked)dst[i]=alpha*255;
+      }
+    }
+    c.putImageData(out,x,y,dx0,dy0,dx1-dx0,dy1-dy0);
   }
   function paintInk(act){
     const c=act.drawCtx;
@@ -7966,7 +7980,10 @@
     return {w:width*zoom,h:height*zoom,diameter:Math.max(w,h),pressure,opacity:config.opacity};
   }
   function moveInk(act,e,pt){
-    const events=e.pointerType==="pen"?e.getCoalescedEvents?.()||[]:[];
+    // Mice, trackpads, styluses and touch screens can all expose several true
+    // sensor samples between frames. Using only the latest integer position
+    // produces visible polygonal kinks on fast curves; feed every sample.
+    const events=e.getCoalescedEvents?.()||[];
     const last=events.at(-1);
     const add=sample=>{
       let x=pt.x+(sample.clientX-e.clientX)/zoom,y=pt.y+(sample.clientY-e.clientY)/zoom;
@@ -11522,7 +11539,7 @@
     const isCircle=["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer"].includes(tool)&&!e.altKey&&!spaceDown&&!xform;
     const drawing=inDrawing(),pen=e.pointerType==="pen",pressed=!!(e.buttons||action?.pointerType==="pen"||drawingMode?.contact());
     const cursor=drawing?drawingMode.prefs.cursor:"both";
-    if(!isCircle||e.pointerType==="touch"||drawing&&(!pen||!["brush","eraser","pencil","mixer"].includes(tool)||
+    if(!isCircle||e.pointerType==="touch"||drawing&&((e.pointerType!=="pen"&&brushes.penOnly())||!["brush","eraser","pencil","mixer"].includes(tool)||
       cursor==="off"||cursor==="hover"&&pressed||cursor==="paint"&&!pressed)){
       showBrushCursor(false);return;
     }
@@ -11641,7 +11658,7 @@
 
   canvasArea.addEventListener("pointerdown",e=>{
     if(!docs.length)return;
-    if(drawingMode?.on()&&e.pointerType!=="pen"&&!drawingMode.geometry())return;
+    if(drawingMode?.on()&&e.pointerType!=="pen"&&!drawingMode.geometry()&&brushes.penOnly())return;
     if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     if(inDrawing())brushCursor.style.display="none";
     const penRubber=e.pointerType==="pen"&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);

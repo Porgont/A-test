@@ -1,9 +1,10 @@
 /* Quick picker and Brush Settings share a live copy per tool. Presets are
    immutable snapshots until explicitly saved; no document data in preferences. */
-function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh,ensureTool,selectionSource,toast}){
+function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh,ensureTool,selectionSource,toast,drawingPenOnly}){
   const $=id=>document.getElementById(id),pop=$("ps-brush-pop"),panel=$("ps-ink-settings"),library=$("ps-ink-library"),fields=$("ps-ink-fields");
   const menu=$("ps-ink-menu"),prompt=$("ps-ink-prompt"),rangePop=$("ps-ink-range"),pad=$("ps-brush-preview");
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const activePenOnly=()=>{const mode=drawingPenOnly?drawingPenOnly():null;return mode===null?options.penOnly:mode};
   const paths={
     pin:"M8 3h8m-7 0v6l-4 5h14l-4-5V3m-3 11v7",menu:"M4 6h16M4 12h16M4 18h16",close:"M6 6l12 12M6 18 18 6",
     new:"M4 4h16v16H4zM8 12h8m-4-4v8",group:"M2 6h8l2 3h10v11H2zM9 14h6m-3-3v6",
@@ -576,7 +577,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
   }
   function help(){
     ask("画笔与手绘板帮助",'<p>按 B 选画笔，右键或点上方笔尖快速换笔。F5 切换画笔设置。用 [ ] 调大小，按住 Shift 连直线，按住 Alt 临时取色。</p>'+
-      '<p>在下方试笔区由轻到重画一笔。笔压始终不变时，请检查手绘板驱动和 Windows Ink。开启「仅用笔绘制」后，手指和鼠标拖动只会平移视图。绘画模式始终开启此项。</p>'+
+      '<p>在下方试笔区由轻到重画一笔。笔压始终不变时，请检查手绘板驱动和 Windows Ink。开启「仅用笔绘制」后，手指和鼠标拖动只会平移视图。绘画模式可在「偏好设置 → 仅数位板/触控笔可绘制」中更改。</p>'+
       '<p>可导入 ABR、画笔包和 PNG、JPG、WebP。透明图按透明度取样，白底图使用深色区域。ABR 主要还原笔尖和基础参数。</p>'+
       '<p>按 Ctrl 点选多支画笔后可一起导出。用「新建预设」保存对当前画笔的修改。画笔保存在此浏览器，清除数据前请导出备份。</p>',()=>{},"知道了",form=>form.querySelector("[data-dismiss]").hidden=true);
   }
@@ -638,7 +639,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     }
     pad.onpointerdown=e=>{
       if(e.button||scratch)return;
-      if(e.pointerType!=="pen"&&($("ps-app").classList.contains("is-drawing")||options.penOnly)){
+      if(e.pointerType!=="pen"&&activePenOnly()){
         $("ps-ink-meter-text").textContent="请使用数位笔试画";return;
       }
       pad.setPointerCapture(e.pointerId);
@@ -672,8 +673,9 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     }else{
       renderSections();sectionContent(false);
       const penOnly=$("ps-ink-pen-only");
-      penOnly.disabled=$("ps-app").classList.contains("is-drawing");
-      penOnly.checked=penOnly.disabled||options.penOnly;
+      const mode=drawingPenOnly?drawingPenOnly():null;
+      penOnly.disabled=mode!==null;
+      penOnly.checked=mode!==null?mode:options.penOnly;
       scheduleDemo();
     }
     syncFields();syncBar();fit();
@@ -823,5 +825,5 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
       hasLoaded=true;if(!pop.hidden)renderContent();if($("ps-brush-pop-btn"))refresh();
     });
   }
-  return {bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>options.penOnly,importFiles,defineTip,backup:()=>own.presets.length?download(true):toast("尚未保存自定义画笔")};
+  return {bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>activePenOnly(),importFiles,defineTip,backup:()=>own.presets.length?download(true):toast("尚未保存自定义画笔")};
 }

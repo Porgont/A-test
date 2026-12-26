@@ -50,17 +50,25 @@ function createPsDrawingMode(api){
     '<div class="draw-hex"><i></i><input type="text" id="ps-draw-hex" aria-label="十六进制色值" maxlength="7" spellcheck="false">'+btn("keep","保存色板","存为色板","plus")+'</div>'+
     '<div class="draw-history" aria-label="颜色历史"></div>';
   const {prefs,save}=psDrawPreferences();
-  let editPointer=null,rapidTimeout=0,rapidTick=0;
+  const stylusOnly=()=>prefs.stylusOnly!==false;
+  let editPointer=null,rapidTimeout=0,rapidTick=0,lastPenAt=0;
   const ui={app,root,tools,rail,svg,run,sync,closeAll,on,save,btn,fit:api.fit,refit:api.refit,
     right:()=>right,busy:()=>strokeDown||!!editPointer,
     resume:()=>api.tool(lastPenTool)};
   const context=createPsDrawTools(ui,api.art,prefs);
   const extra=createPsDrawActions(ui,api.art,prefs,context);
   let inputAt=0;
+  function resetInput(){
+    const read=$("ps-draw-input");if(!read)return;
+    const label=stylusOnly()?"仅限笔输入":"手指 / 鼠标可绘制";
+    read.dataset.input=label;read.querySelector("b").textContent=label;
+    read.style.setProperty("--pressure","0%");read.classList.remove("has-pen");
+  }
   function announceInput(e,force){
     if(!on())return;
-    const read=$("ps-draw-input"),pen=e.pointerType==="pen",n=pen?Math.round(100*(e.pressure??0)):0;
-    const label=pen?"笔压 "+n+"%":e.pointerType==="touch"?"手指平移":"鼠标平移";
+    const read=$("ps-draw-input"),pen=e.pointerType==="pen";
+    const n=pen?Math.round(100*(e.pressure??0)):0;
+    const label=pen?"笔压 "+n+"%":e.pointerType==="touch"?(stylusOnly()?"手指平移":"手指绘制"):(stylusOnly()?"鼠标平移":"鼠标绘制");
     // 底栏笔压只做低速刷新，避免高频改文字/样式导致整页重排。
     const now=performance.now();
     if(!force&&now-inputAt<80)return;
@@ -331,14 +339,12 @@ function createPsDrawingMode(api){
     }
     const saved=api.prepare();
     if(!saved)return;
-    previous=saved;sampling=false;strokeDown=false;inputAt=0;
-    const meter=$("ps-draw-input");meter.dataset.input="";meter.querySelector("b").textContent="仅限笔输入";
-    meter.classList.remove("has-pen");meter.style.setProperty("--pressure","0%");
+    previous=saved;sampling=false;strokeDown=false;inputAt=0;lastPenAt=0;resetInput();
     api.hideCursor();
     app.classList.add("is-drawing");root.hidden=false;
     api.tool(["brush","pencil","mixer","eraser"].includes(saved.tool)?saved.tool:"brush");
     api.foreground();api.layout(saved);sync();
-    api.toast("绘画模式 · 用笔绘制，手指或鼠标平移");
+    api.toast(stylusOnly()?"绘画模式 · 用笔绘制，手指或鼠标平移":"绘画模式 · 手指、鼠标与触控笔均可绘制");
   }
   const nav=new Map();
   let gesture=null,penId=null;
@@ -426,6 +432,8 @@ function createPsDrawingMode(api){
     const n=nav.size;
     const step=()=>{
       if(!on()||strokeDown||gesture?.panned||nav.size!==n){stopRapid();return}
+      const s=api.get();
+      if(n===2?!s.canUndo:!s.canRedo){stopRapid();return}
       gesture.held=true;run(n===2?"undo":"redo");
     };
     rapidTimeout=setTimeout(()=>{step();if(gesture?.held)rapidTick=setInterval(step,120)},prefs.delay*1000);
@@ -435,28 +443,47 @@ function createPsDrawingMode(api){
     const [a,b]=[...nav.values()],s=api.get();
     gesture.anchor={x:b?(a.x+b.x)/2:a.x,y:b?(a.y+b.y)/2:a.y,d:b?Math.max(3,Math.hypot(b.x-a.x,b.y-a.y)):1,view:s.view};
   }
+  function startDraw(e){
+    if(penId!==null&&penId!==e.pointerId){e.stopImmediatePropagation();return false}
+    if(e.button!==0&&e.button!==5&&!(e.buttons&32))return false;
+    if(editPointer){api.cancel();editPointer=null}
+    stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
+    api.hideCursor();
+    if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
+    announceInput(e,true);return true;
+  }
   function down(e){
     if(!on()||!e.target.closest("#ps-canvas-area")||e.target.closest("button,textarea,a,input,select,[contenteditable=true]"))return;
+    // 某些驱动会丢失抬笔事件。浏览器已释放指针捕获时不能再让残留的
+    // strokeDown 把后续双指手势全部当成掌拒拦掉。
+    if(strokeDown&&penId!==null&&!surface.hasPointerCapture(penId)){strokeDown=false;penId=null;stopRapid();api.cancel()}
+    if(editPointer&&!surface.hasPointerCapture(editPointer.id))editPointer=null;
     if(extra.beforeDown()) {e.preventDefault();e.stopImmediatePropagation();return}
     if(e.pointerType==="pen"){
-      if(penId!==null&&penId!==e.pointerId){e.stopImmediatePropagation();return}
       if(e.button!==0&&e.button!==5&&!(e.buttons&32))return;
-      if(editPointer){api.cancel();editPointer=null}
-      stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
-      api.hideCursor();
-      if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
-      announceInput(e,true);return;
+      lastPenAt=performance.now();
+      startDraw(e);return;
+    }
+    if(e.isPrimary&&nav.size){
+      for(const id of [...nav.keys()])if(!surface.hasPointerCapture(id))nav.delete(id);
+      if(!nav.size)gesture=null;
     }
     if(!strokeDown&&context.geometry()&&e.button===0&&!nav.size&&!editPointer){
       editPointer={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY};
       return;
     }
+    // 选中/变换时第一根手指交给普通编辑器拖动；第二根手指落下则转成双指缩放。
+    let firstGeo=null;
+    if(editPointer&&e.button===0){firstGeo=editPointer;editPointer=null;api.cancel()}
+    if(!stylusOnly()&&!firstGeo){
+      if(!startDraw(e)){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}
+      return;
+    }
     e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
     if(strokeDown||e.button>1)return;
-    if(editPointer){
-      const first=editPointer;editPointer=null;api.cancel();
+    if(firstGeo){
       gesture={at:performance.now(),max:1,travel:0,touch:e.pointerType==="touch"};
-      nav.set(first.id,first);
+      nav.set(firstGeo.id,firstGeo);
     }
     // Navigation pointers stay out of the document pointer map. A resting
     // finger cannot cancel a captured pen or become a dot after a pinch.
@@ -470,9 +497,10 @@ function createPsDrawingMode(api){
     if(!on())return;
     if(editPointer?.id===e.pointerId){editPointer.x=e.clientX;editPointer.y=e.clientY;return}
     if(e.pointerType==="pen"){
-      if(strokeDown&&penId===e.pointerId)announceInput(e);
+      if(strokeDown&&penId===e.pointerId){lastPenAt=performance.now();announceInput(e)}
       return;
     }
+    if(strokeDown&&e.pointerId===penId){announceInput(e);return}
     e.stopImmediatePropagation();
     api.hideCursor();
     if(!nav.has(e.pointerId)||!gesture||strokeDown)return;
@@ -480,7 +508,12 @@ function createPsDrawingMode(api){
     gesture.travel=Math.max(gesture.travel,Math.hypot(p.x-p.x0,p.y-p.y0));
     // Small two-finger tap drift must not pan the image before undoing.
     if(nav.size>2||(!gesture.panned&&gesture.travel<(gesture.max>1?9:4)))return;
-    stopRapid();if(gesture.held||nav.size>1&&!prefs.pinch)return;
+    if(gesture.held){
+      // 快速撤销触发后若手指开始明显移动，放弃连发并恢复双指缩放/平移。
+      if(gesture.travel<(gesture.max>1?16:8))return;
+      stopRapid();gesture.held=false;
+    }else stopRapid();
+    if(nav.size>1&&!prefs.pinch)return;
     gesture.panned=true;
     const [a,b]=[...nav.values()],cx=b?(a.x+b.x)/2:a.x,cy=b?(a.y+b.y)/2:a.y,d=b?Math.max(3,Math.hypot(b.x-a.x,b.y-a.y)):1;
     api.pan(gesture.anchor,cx,cy,d);
@@ -489,6 +522,7 @@ function createPsDrawingMode(api){
     if(!on())return;
     if(e.pointerId===editPointer?.id){editPointer=null;queueMicrotask(sync);return}
     if(e.pointerId===penId){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
       strokeDown=false;penId=null;
       if(context.geometry())queueMicrotask(sync);
       if(e.type==="pointerup"&&sampling)queueMicrotask(()=>{if(on()&&sampling){sampling=false;api.tool(toolBefore);sync()}});
@@ -528,6 +562,9 @@ function createPsDrawingMode(api){
       if(!on())return;
       if(e.pointerType==="touch"){
         palms.delete(e.pointerId);
+        // 笔或绘图指针的捕获已由浏览器释放时，视为丢失抬笔，清理残留状态。
+        if(strokeDown&&penId!==null&&!surface.hasPointerCapture(penId)){strokeDown=false;penId=null;stopRapid();api.cancel()}
+        if(editPointer&&!surface.hasPointerCapture(editPointer.id))editPointer=null;
         if(strokeDown||e.width>56&&e.height>56){
           if(palms.size>32)palms.clear();
           palms.add(e.pointerId);e.preventDefault();e.stopImmediatePropagation();return;
@@ -536,6 +573,11 @@ function createPsDrawingMode(api){
       if(e.target.closest("#ps-draw-space,#ps-side,#ps-brush-pop,.ps-pop,.ps-menu-drop,dialog"))return;
       if(activePanel)showPanel("");
     },true);
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)return;
+      stopRapid();palms.clear();strokeDown=false;penId=null;editPointer=null;
+      gesture=null;nav.clear();api.hideCursor();
+    });
     for(const [name,fn] of Object.entries({pointerdown:down,pointermove:move,pointerup:up,pointercancel:up,lostpointercapture:up})){
       surface.addEventListener(name,fn,{capture:true,passive:false});
     }

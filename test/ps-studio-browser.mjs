@@ -18,7 +18,7 @@ await workspace(async({page,$,wait,click,ev,val,go})=>{
     await action("applySheet");
     const f=await d;return [f.suggestedFilename(),await readFile(await f.path())];
   };
-  await go();await click("#ps-home-studio");await action("example");await ready(3);
+  await go();await click("#ps-home-studio");await action("example");await ready(4);
   const before=await sample();
   await click('[data-look="look-3"]');await wait(550);
   const temperature=await val("#st-val-temperature");
@@ -36,7 +36,7 @@ await workspace(async({page,$,wait,click,ev,val,go})=>{
   assert.equal(width,height);assert.ok(width>300);
   const [file,bytes]=await save();assert.match(file,/\.(?:jpg|png|webp)$/i);assert.ok(bytes.length>1024);
   await action("selectAll");const [archive,zip]=await save();
-  assert.match(archive,/\.zip$/);assert.equal(zip.readUInt32LE(),0x04034b50);assert.equal(zip.readUInt16LE(zip.length-12),3);
+  assert.match(archive,/\.zip$/);assert.equal(zip.readUInt32LE(),0x04034b50);assert.equal(zip.readUInt16LE(zip.length-12),4);
   console.log("PASS local samples, color, split preview, pick, selective sync, undo/redo, crop and batch ZIP");
   for(const w of [320,390,590,768,842,1024,1450]){
     await page.setViewportSize({width:w,height:w===842?390:844});await wait(125);

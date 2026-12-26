@@ -19,7 +19,7 @@ function createPsBrushTips(){
   add("常规画笔","hard-round-pressure","硬边圆 压力大小",24,{pressureSize:true,spacing:18});
   add("常规画笔","soft-round-pressure","柔边圆 压力不透明度",54,{hard:0,pressureOp:true,spacing:18});
   add("常规画笔","hard-round-pressure-opacity","硬边圆 压力不透明度",24,{pressureOp:true,spacing:18});
-  add("常规画笔","studio-pen","工作室画笔",18,{hard:75,pressureSize:true});
+  add("常规画笔","studio-pen","工作室画笔",18,{hard:75,pressureSize:true,smooth:12});
   add("常规画笔","soft-square","柔边方",42,{shape:"square",hard:0,spacing:18});
   add("常规画笔","hard-square","硬边方（正方形）",24,{shape:"square",spacing:18});
   add("常规画笔","hard-square-pressure","硬边方 压力不透明度",30,{shape:"square",pressureOp:true,spacing:18});
