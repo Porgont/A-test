@@ -1,5 +1,33 @@
 [
   {
+    "version": "3.1",
+    "date": "2026-12-16",
+    "title": "解方程、数列与平面几何",
+    "notes": [
+      "解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。",
+      "更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。"
+    ],
+    "en": [
+      "Equations, sequences and plane geometry",
+      "Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.",
+      "Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math."
+    ]
+  },
+  {
+    "version": "3.0",
+    "date": "2026-12-14",
+    "title": "从「蒲瓜的计算器」到「Conium Acid 的工具箱」",
+    "notes": [
+      "新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。",
+      "数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。"
+    ],
+    "en": [
+      "From Pugua Calculator to Conium Acid's Toolbox",
+      "Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.",
+      "Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks."
+    ]
+  },
+  {
     "version": "2.23",
     "date": "2026-12-14",
     "title": "计算器页面统一改版",

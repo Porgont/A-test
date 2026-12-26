@@ -14,6 +14,7 @@
   const sideEl=$("ps-side"),zoomRead=$("ps-zoom-read"),brushCursor=$("ps-brush-cursor");
   const blendSel=$("ps-blend-mode"),layerOpRange=$("ps-layer-opacity"),layerOpVal=$("ps-layer-opacity-val");
   const docNameEl=$("ps-doc-name"),docMetaEl=$("ps-doc-meta"),histListEl=$("ps-hist-list");
+  let drawingMode=null;
   let textMorePop=null,textMoreKind="",textMoreAnchor=null;
 
   /* ---------- 界面主题：默认专业深色工作区，可切换浅色，记忆到 localStorage ---------- */
@@ -94,7 +95,7 @@
     feather:0,lassoMode:"free",textLeading:125,textTracking:0,
     autoSelect:true,showTransform:false,alignTo:"canvas",
     selShape:"rect",selMode:"replace",wandContiguous:true,wandAllLayers:false,
-    brushSize:18,brushHard:75,brushOpacity:100,brushFlow:100,brushSmooth:0,brushSpacing:18,brushShape:"round",brushMode:"source-over",brushPreset:"soft-round",
+    brushSize:18,brushHard:75,brushOpacity:100,brushFlow:100,brushSmooth:0,brushSpacing:12,brushShape:"round",brushMode:"source-over",brushPreset:"studio-pen",
     pencilSize:1,pencilOpacity:100,pencilShape:"round",pencilMode:"source-over",pencilAutoErase:false,
     eraserSize:28,eraserHard:80,eraserOpacity:100,eraserFlow:100,eraserSpacing:18,eraserShape:"round",eraserMode:"source-over",eraserType:"brush",
     cloneSize:30,cloneHard:65,
@@ -222,7 +223,7 @@
           selectTextTool(st==="vtext"?"vertical":"horizontal");
         }else{
           const st=b.dataset.shaper;if(!SHAPE_CYCLE.includes(st))return;
-          toolOpts.shapeType=st;setTool("shape");renderToolOpts();
+          toolOpts.shapeType=st;setTool("shape",true);renderToolOpts();
         }
         closeToolFlyouts();
         const tn=document.getElementById("ps-tools");
@@ -261,7 +262,7 @@
     uiScheme:"dark",highlight:"blue",neutral:"normal",uiFont:"default",uiDensity:"comfortable",dynamicColors:true,menuColors:false,simpleMenus:false,showTooltips:true,
     shiftTools:false,springTools:false,wheelZoom:true,animZoom:false,hudSize:true,hudHard:true,hudOp:false,mouseWheelPan:false,springDelay:300,xformValues:"canvas",
     quickFmt:"image/png",quickTrans:true,quickSmall:false,quickSrgb:true,quickLegacy:false,quickMeta:"none",
-    histSteps:50,reduceMotion:false,lowMem:false,fastGrid:true,lazyThumbs:false};
+    histSteps:50,reduceMotion:false,lowMem:false,fastGrid:true,lazyThumbs:false,gpu:true};
   let prefs={...DEFAULT_PREFS};
   try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREF_KEY)||"{}"))}catch{}
   function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch{}}
@@ -396,7 +397,7 @@
     if(!l||l.isFolder||l.adjustment){toast("请先选择形状图层");return false}
     if(l._glassBlurOf){toast("请选择底图形状图层，而不是它上方的高斯模糊副本");return false}
     if(l.fx?.backdropBlur?.on)return materializeGlassLayer(l);
-    if(!l.shapeData){toast("高斯模糊快捷按钮仅支持形状图层");return false}
+    if(!editableShape(l)){toast("高斯模糊快捷按钮仅支持形状图层");return false}
     const idx=layers.indexOf(l);if(idx<0)return false;
     commitTextEdit();commitTransform();
     const radius=GLASS_PRESETS.blur?.radius||14;
@@ -408,8 +409,12 @@
       drawPaddedImage(ec,below,W,H,pad);
       drawBlurCanvas(cc,ext,-pad,-pad,radius);
     }else cc.drawImage(below,0,0);
-    let nl=layers[idx+1];
-    if(nl&&nl.clipped&&nl._glassBlurOf===l.id){
+    let pos=idx+1,nl=null;
+    while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0)){
+      if(layers[pos]._glassBlurOf===l.id)nl=layers[pos];
+      pos++;
+    }
+    if(nl){
       nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
       focusLayers([l]);histChangedIds=new Set([nl.id]);changed("更新高斯模糊副本");
       toast("已更新剪贴的高斯模糊副本");return nl;
@@ -417,9 +422,7 @@
     nl=createLayer("高斯模糊副本","transparent");
     nl._glassBlurOf=l.id;
     nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
-    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=l.opacity??100;
-    let pos=idx+1;
-    while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
+    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=100;
     layers.splice(pos,0,nl);
     focusLayers([l]);histChangedIds=new Set([nl.id]);changed("高斯模糊 · 剪贴副本");
     toast("已生成剪贴的高斯模糊副本（不加染色/描边/投影，移动形状即可带动毛玻璃区域）");
@@ -427,19 +430,7 @@
   }
   function glassBelowSnapshot(idx){
     const c=makeCanvas(W,H),xc=c.getContext("2d");
-    const hidden=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
-    let base=null;
-    for(let i=0;i<idx;i++){
-      const l=layers[i];
-      if(!l.clipped)base=null;
-      if(l.isFolder||!l.visible||l.opacity<=0||hidden.has(l.folderId))continue;
-      if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
-      if(l.adjustment)continue;
-      const op=l.opacity*(parent(l)?.opacity??100)/10000;
-      if(!l.clipped&&l.fx?.backdropBlur?.on){const b=cloneCanvas(xc.canvas);backdropBlurLayer(l,b,op,xc)}
-      if(!l.clipped)base=l;
-      drawLayerWithFX(xc,l,op,l.clipped?base:null);
-    }
+    paintLayerStack(xc,idx);
     return c;
   }
   function materializeGlassLayer(l=activeLayer(),opts={}){
@@ -468,7 +459,7 @@
     l.fx=fx;delete l._glassBase;
     const nl=createLayer("高斯模糊副本","transparent");
     nl.ctx.clearRect(0,0,W,H);nl.ctx.drawImage(copy,0,0);
-    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=l.opacity??100;
+    nl.clipped=true;nl.folderId=l.folderId||0;nl.opacity=100;
     let pos=idx+1;
     while(pos<layers.length&&layers[pos].clipped&&(layers[pos].folderId||0)===(l.folderId||0))pos++;
     layers.splice(pos,0,nl);
@@ -485,6 +476,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>{toastEl.hidden=true},2100);
   }
+  const layerPixels=createPsLayerPixels(makeCanvas);
   function makeCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c}
   function cloneCanvas(src){if(!src)return null;const c=makeCanvas(src.width,src.height);c.getContext("2d").drawImage(src,0,0);return c}
   // iOS Safari 等环境不支持 CanvasRenderingContext2D.filter：做一次真实像素检测，避免只赋值属性被误判为可用。
@@ -531,12 +523,19 @@
     ctx.drawImage(blurCanvasFallback(src,sigma),dx,dy);
   }
   let smartSourceSeq=1;
+  function nextSmartId(){
+    let id;
+    do{id="ps-smart-"+smartSourceSeq++}while(layers.some(l=>l.smart?.sourceId===id));
+    return id;
+  }
   function matrixToArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f]}
   function matrixFromArray(a){return new DOMMatrix(Array.isArray(a)&&a.length===6?a:[1,0,0,1,0,0])}
   function smartStateMeta(l){
     if(!l?.smart)return null;
     return {
       sourceId:l.smart.sourceId,
+      shape:cloneShapeData(l.smart.shape),
+      warp:l.smart.warp?structuredClone(l.smart.warp):null,
       matrix:[...l.smart.matrix],
       sourceW:l.smart.sourceW||l.smart.source?.width||0,
       sourceH:l.smart.sourceH||l.smart.source?.height||0,
@@ -559,6 +558,20 @@
     }
     return out;
   }
+  // Keep just the latest immutable filter result. Transforms only change the
+  // target matrix; replaying a full-resolution lens correction on each grab
+  // would make those otherwise cheap interactions block for seconds.
+  let smartRasterCache=new WeakMap();
+  function smartRasterKey(smart,filters){
+    return smart.version+"|"+JSON.stringify(filters.map(f=>[f.kind,f.params,f.seed||1]));
+  }
+  function rememberSmartRaster(smart,canvas){
+    if(smart.preview||canvas.width*canvas.height>32000000)return;
+    const filters=(smart.filters||[]).filter(f=>f.on!==false);
+    if(!filters.length)return;
+    smartRasterCache=new WeakMap();
+    smartRasterCache.set(smart.source,{key:smartRasterKey(smart,filters),canvas});
+  }
   function smartRenderedSource(l){
     const base=l.smart.source;
     const filters=(Array.isArray(l.smart.filters)?l.smart.filters:[]).filter(f=>f.on!==false);
@@ -577,6 +590,8 @@
     }
     if(l.smart.preview)filters.push({...l.smart.preview,on:true,preview:true});
     if(!filters.length)return base;
+    const cache=!l.smart.preview&&smartRasterCache.get(base);
+    if(cache&&cache.key===smartRasterKey(l.smart,filters))return cache.canvas;
     let c=cloneCanvas(base),img=c.getContext("2d").getImageData(0,0,c.width,c.height);
     for(const f of filters){
       if(!FILTER_DEFS[f.kind])continue;
@@ -585,26 +600,36 @@
       if(f.preview)break;
     }
     c.getContext("2d").putImageData(img,0,0);
+    rememberSmartRaster(l.smart,c);
     return c;
+  }
+  function paintSmartSource(ctx,l,source){
+    if(l.smart.warp&&paintSavedWarp(ctx,l,source))return;
+    // 未加滤镜时直接按目标分辨率绘制路径，放大不会放大边缘像素。
+    if(l.smart.shape&&!l.smart.preview&&!l.smart.filters?.some(f=>f.on!==false)){
+      drawShapeData(ctx,l.smart.shape);
+    }else{
+      ctx.drawImage(source,0,0,source._targetW||source.width,source._targetH||source.height);
+    }
   }
   function renderSmartLayer(l){
     if(!l?.smart?.source)return;
-    const source=smartRenderedSource(l),m=matrixFromArray(l.smart.matrix);
-    const sw=source._targetW||source.width,sh=source._targetH||source.height;
-    const c=makeCanvas(W,H),ctx=c.getContext("2d");
-    ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
-    applyInterp(ctx);
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    ctx.drawImage(source,0,0,sw,sh);
-    l.canvas=c;l.ctx=ctx;
-    if(l.backing?.canvas){
-      const bc=l.backing.canvas.getContext("2d");
-      bc.clearRect(0,0,l.backing.canvas.width,l.backing.canvas.height);
-      bc.save();bc.translate(-l.backing.x,-l.backing.y);
-      bc.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);applyInterp(bc);
-      bc.imageSmoothingEnabled=true;bc.imageSmoothingQuality="high";
-      bc.drawImage(source,0,0,sw,sh);bc.restore();
-    }
+    paintSmartPixels(l,smartRenderedSource(l));
+  }
+  function paintSmartPixels(l,source){
+    const m=matrixFromArray(l.smart.matrix);
+    const paint=(c,x=0,y=0)=>{
+      const ctx=c.getContext("2d");
+      ctx.save();ctx.resetTransform();ctx.clearRect(0,0,c.width,c.height);
+      ctx.setTransform(m.a,m.b,m.c,m.d,m.e-x,m.f-y);
+      applyInterp(ctx);
+      paintSmartSource(ctx,l,source);ctx.restore();
+      alphaBoundsCache.delete(c);
+    };
+    const c=makeCanvas(W,H);
+    paint(c);l.canvas=c;l.ctx=c.getContext("2d");
+    if(l.backing?.canvas)paint(l.backing.canvas,l.backing.x,l.backing.y);
+    layerBoundsMemo.delete(l);
   }
   function hexToRgb(hex){const h=(hex||"#000000").replace("#","");return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0]}
   function rgbToHex(r,g,b){return "#"+[r,g,b].map(x=>clamp(Math.round(x),0,255).toString(16).padStart(2,"0")).join("")}
@@ -612,14 +637,15 @@
 
   /* ---------- 图层模型 ---------- */
   function createLayer(name,fill,opts){
-    const canvas=makeCanvas(W,H),ctx=canvas.getContext("2d");
+    // 打开新标签前，W/H 仍属于当前文档。导入层使用自己的画布，不改动当前文档尺寸。
+    const canvas=opts?.canvas||makeCanvas(W,H),ctx=canvas.getContext("2d");
     const solid=!!fill&&fill!=="transparent";
-    if(solid){ctx.fillStyle=fill;ctx.fillRect(0,0,W,H)}
+    if(solid){ctx.fillStyle=fill;ctx.fillRect(0,0,canvas.width,canvas.height)}
     return Object.assign({
       id:layerSeq++,name:name||("图层 "+layerSeq),canvas,ctx,mask:null,maskCtx:null,
-      visible:true,opacity:100,blend:"source-over",fx:defaultFX(),
+      visible:true,opacity:100,blend:opts?.isFolder?"pass-through":"source-over",fx:defaultFX(),
       isFolder:false,folded:false,folderId:0,textData:null,background:false,
-      _solid:solid,_solidBox:solid?{x:0,y:0,w:W,h:H}:null
+      _solid:solid,_solidBox:solid?{x:0,y:0,w:canvas.width,h:canvas.height}:null
     },opts||{});
   }
   function activeLayer(){return layers[activeIdx]}
@@ -635,8 +661,46 @@
     return snapLine(val,cropSnapValues(axis),thr);
   }
   const chosen=l=>l===activeLayer()||multi.has(l.id);
-  const parent=l=>l&&layers.find(g=>g.isFolder&&g.id===l.folderId);
-  const targets=()=>layers.filter(l=>!l.isFolder&&(chosen(l)||parent(l)&&chosen(parent(l))));
+  const parent=l=>l?.folderId?layers.find(g=>g.isFolder&&g.id===l.folderId):null;
+  function ancestorMatches(l,predicate){
+    if(!l?.folderId)return false;
+    let g=parent(l);
+    // 导入损坏工程时，环状引用不能造成死循环。
+    for(let n=0;g&&n<layers.length;n++,g=parent(g))if(predicate(g))return true;
+    return false;
+  }
+  const foldedParent=l=>ancestorMatches(l,g=>g.folded);
+  const hiddenParent=l=>ancestorMatches(l,g=>!g.visible||!g.opacity);
+  const targets=()=>layers.filter(l=>!l.isFolder&&(chosen(l)||ancestorMatches(l,chosen)));
+  function clipLinks(){
+    const links=new Map();let base=null;
+    for(const l of layers){
+      if(!l.clipped)base=l.isFolder||l.adjustment?null:l;
+      else if(base&&!l.isFolder&&l.folderId===base.folderId)links.set(l,base);
+      else base=null;
+    }
+    return links;
+  }
+  // 图层关系由相邻顺序决定。插到剪贴链内部的普通层加入该链，移出时不误挂到其他基底。
+  function restoreClipLinks(links,moved){
+    const indices=new Map(layers.map((l,i)=>[l,i])),clipped=new Map();
+    for(const [child,base] of links){
+      const a=indices.get(base),b=indices.get(child);
+      if(a==null||b==null||a>=b||base.folderId!==child.folderId)continue;
+      let first=b;
+      for(let j=b-1;j>a;j--){
+        const l=layers[j];
+        if(clipped.get(l)===base){first=j+1;break}
+        if(l.isFolder||l.folderId!==base.folderId||links.get(l)!==base&&(!moved.has(l)||moved.has(base)||moved.has(child))){first=-1;break}
+        first=j;
+      }
+      if(first>0)for(let j=first;j<=b;j++)clipped.set(layers[j],base);
+    }
+    for(const l of layers){
+      l.clipped=clipped.has(l);
+      if(l._glassBlurOf&&clipped.get(l)?.id!==l._glassBlurOf)l._glassBlurOf=null;
+    }
+  }
   function focusLayers(list){
     if(adjBackup){adjBackup=null;resetAdjSliders()}
     activeIdx=layers.indexOf(list.at(-1));multi=new Set(list.slice(0,-1).map(l=>l.id));editingMask=false;
@@ -679,43 +743,66 @@
     commitSelFloat();
     if(textEdit)commitTextEdit();
     if(xform)commitTransform();
-    const list=extend?layers.filter(chosen):[];
-    if(l&&!list.includes(l))list.push(l);else if(l)list.splice(list.indexOf(l),1);
-    focusLayers(list);syncLayerControls();syncFXQuickPane();drawOverlay();renderToolOpts();
+    let list=extend?layers.filter(chosen):[];
+    if(l&&extend==="range"&&activeIdx>=0){
+      const end=layers.indexOf(l);
+      list=layers.slice(Math.min(end,activeIdx),Math.max(end,activeIdx)+1).filter(x=>x!==l&&!foldedParent(x));list.push(l);
+    }else if(l&&!list.includes(l))list.push(l);else if(l)list.splice(list.indexOf(l),1);
+    focusLayers(list);
+    // 选层本身不占历史步。首个编辑被撤销时保留用户主动选中的图层和属性面板。
+    const snap=history[histIdx];
+    if(snap&&snap.layers.length===layers.length&&snap.layers.every((item,i)=>item.id===layers[i].id)){
+      snap.activeIdx=activeIdx;snap.multi=[...multi];snap.editingMask=editingMask;
+    }
+    if(tool==="shape"&&editableShape(l)){toolOpts.shapeType=editableShape(l).type;syncToolGroups()}
+    syncLayerControls();syncFXQuickPane();drawOverlay();renderToolOpts();
   }
   function insertLayer(l){
     const cur=activeLayer();
     if(!cur){layers.push(l);focusLayers([l]);return}
     l.folderId=cur.isFolder?cur.id:cur.folderId;
     if(cur.isFolder)cur.folded=false;
-    layers.splice(activeIdx+(cur.isFolder?0:1),0,l);focusLayers([l]);
+    const position=activeIdx+(cur.isFolder?0:1);
+    if(!l.isFolder&&layers[position]?.clipped&&layers[position].folderId===l.folderId)l.clipped=true;
+    layers.splice(position,0,l);focusLayers([l]);
   }
   function copyLayers(opts={}){
     const linkedSmart=opts.linkedSmart===true;
     const customName=(opts.name||"").trim(),active=activeLayer();
-    const originals=layers.filter(chosen),members=targets(),copies=new Map();
-    for(const l of layers.filter(l=>chosen(l)||members.includes(l))){
-      const canvas=cloneCanvas(l.canvas),mask=cloneCanvas(l.mask);
+    const originals=layers.filter(chosen),copies=new Map(),links=clipLinks();
+    for(const l of layers.filter(l=>chosen(l)||ancestorMatches(l,chosen))){
+      const region=layerPixels.read(l);
+      const canvas=region?.canvas||cloneCanvas(l.canvas),mask=cloneCanvas(l.mask);
       const smart=l.smart?(linkedSmart?{
-        ...l.smart,
-        matrix:[...l.smart.matrix],
-        source:l.smart.source,
-        version:l.smart.version||1
-      }:null):null;
-      const copy={...l,id:layerSeq++,name:customName&&l===active?customName:(l.name+" 副本"),canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&{...l.textData},shapeData:cloneShapeData(l.shapeData),smart,background:false,...(l.background?{lockPos:false,alphaLock:false}:{})};
+        ...smartStateMeta(l),source:l.smart.source
+      }:{
+        ...smartStateMeta(l),sourceId:nextSmartId(),source:cloneCanvas(l.smart.source)
+      }):null;
+      const copy={...layerPixels.copyProps(l),id:layerSeq++,name:customName&&l===active?customName:(l.name+" 副本"),canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(l.fx),textData:l.textData&&structuredClone(l.textData),shapeData:cloneShapeData(l.shapeData),smart,background:false,...(l.background?{lockPos:false,alphaLock:false}:{})};
+      if(region)layerPixels.attach(copy,region);
       if(smart)renderSmartLayer(copy);
       copies.set(l,copy);
     }
+    const destinations=new Map();
     for(const [l,c] of copies){
-      if(copies.has(parent(l))){c.folderId=copies.get(parent(l)).id;continue}
-      const kids=l.isFolder?[...copies.values()].filter(x=>x.folderId===c.id):[];
-      layers.splice(layers.indexOf(l)+1,0,...kids,c);
+      if(copies.has(parent(l)))c.folderId=copies.get(parent(l)).id;
+      const base=links.get(l);
+      if(base)links.set(c,copies.get(base)||base);
+      if(c._glassBlurOf&&copies.has(base))c._glassBlurOf=copies.get(base).id;
+      let root=l;
+      for(let n=0;n<layers.length&&copies.has(parent(root));n++)root=parent(root);
+      const id=root.folderId||0;
+      if(!destinations.has(id))destinations.set(id,{values:[],top:root});
+      const group=destinations.get(id);
+      group.values.push(c);group.top=root;
     }
+    for(const {values,top} of destinations.values())layers.splice(layers.indexOf(top)+1,0,...values);
+    restoreClipLinks(links,new Set(copies.values()));
     focusLayers(originals.map(l=>copies.get(l)));renderLayerList();
     return [...copies.values()];
   }
   function extraState(l){
-    return {alphaLock:!!l.alphaLock,lockPos:!!l.lockPos,background:!!l.background,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null,smart:smartStateMeta(l),_glassBlurOf:l._glassBlurOf||null};
+    return {photoMeta:l.photoMeta?psPhotoMeta(l.photoMeta):undefined,alphaLock:!!l.alphaLock,pixelLock:!!l.pixelLock,lockPos:!!l.lockPos,background:!!l.background,colorTag:l.colorTag||"",clipped:!!l.clipped,adjustment:l.adjustment,backing:l.backing,shapeData:l.shapeData?cloneShapeData(l.shapeData):null,smart:smartStateMeta(l),_glassBlurOf:l._glassBlurOf||null};
   }
   /* ---------- 空启动屏 & 多文档标签隔离管理 ---------- */
   const docTabsEl=$("ps-doc-tabs"),emptyHomeEl=$("ps-empty-home");
@@ -724,6 +811,7 @@
     syncProperties();
     const empty=docs.length===0;
     app.classList.toggle("is-empty",empty);
+    if(empty&&drawingMode?.on())drawingMode.exit();
     if(emptyHomeEl)emptyHomeEl.hidden=!empty;
   }
   if($("ps-home-new"))$("ps-home-new").onclick=()=>openNewDialog();
@@ -762,26 +850,40 @@
       await loadProjectObject(rec.proj,it.name);
     }catch(err){toast("无法打开最近使用项："+(err?.message||err))}
   }
-  async function saveRecentSnapshot(name){
-    if(!name||!docs.length)return;
-    try{commitTransform();commitTextEdit()}catch{}
-    const old=recentItems.find(x=>x.name===name);
-    const id=old?.id||("r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  function captureRecentSnapshot(){
+    // 编码可以延后，缩略图和图层必须先取自同一文档。复用历史中的不可变像素。
+    const frame=history[histIdx],saved=new Map((frame?.layers||[]).map(l=>[l.id,l]));
+    const smart=new Map((frame?.smartSources||[]).map(s=>[s.id,s.canvas]));
+    const list=layers.map(l=>{
+      const item=saved.get(l.id);
+      if(!item||frame.floating?.layerId===l.id)return {...layerPixels.copyProps(l),...historySource(l),canvas:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),mask:cloneCanvas(l.mask)};
+      return {...item,folded:l.folded,canvas:item.canvas||l.canvas,
+        smart:item.smart?{...item.smart,source:smart.get(item.smart.sourceId)||l.smart?.source}:null};
+    });
     let thumb="";
     try{
       const c=document.createElement("canvas");c.width=240;c.height=180;const x=c.getContext("2d");
       const aw=display.width||W,ah=display.height||H,s=Math.min(240/aw,180/ah);
       if(aw>0&&ah>0){x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(display,(240-aw*s)/2,(180-ah*s)/2,aw*s,ah*s);thumb=c.toDataURL("image/png")}
     }catch{}
+    return {W,H,layers:list,thumb};
+  }
+  async function saveRecentSnapshot(name,source=captureRecentSnapshot()){
+    if(!name)return;
+    const old=recentItems.find(x=>x.name===name);
+    const id=old?.id||("r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
     const ext=(String(name).match(/\.([^.]+)$/)||[])[1]||"";
-    const meta={id,name:String(name),w:W,h:H,time:Date.now(),kind:ext?ext.toUpperCase():"工程",thumb};
+    const meta={id,name:String(name),w:source.W,h:source.H,time:Date.now(),kind:ext?ext.toUpperCase():"工程",thumb:source.thumb};
     recentItems=[meta,...recentItems.filter(x=>x.name!==name&&x.id!==id)].slice(0,8);
     for(let n=recentItems.length;n>=1;n--){
       try{localStorage.setItem(RECENT_ITEMS_KEY,JSON.stringify(recentItems.slice(0,n)));if(n<recentItems.length)recentItems=recentItems.slice(0,n);break}catch{}
     }
     renderRecentHome();
     try{
-      const proj=serializeProject();
+      await new Promise(resolve=>setTimeout(resolve,260));
+      if(!recentItems.includes(meta))return;
+      const proj=await serializeLocal(source,true);
+      if(!recentItems.includes(meta))return;
       await autosaveStore("readwrite",st=>st.put({proj,docName:name,savedAt:Date.now()},"recent:"+id));
     }catch(err){/* 超出配额时保留缩略图记录，不打断编辑 */}
   }
@@ -821,6 +923,7 @@
     applyView();
   }
   function openNewDocTab({name,w,h,bg,bgColor:bgC,initLayers,useOpenZoom}){
+    if(drawingMode?.on())drawingMode.exit();
     if(activeDocId){commitTransform();commitTextEdit();snapshotCurrentDoc()}
     const id=docSeq++;
     W=w;H=h;docName=name||("未命名-"+id+".png");dirty=false;
@@ -833,7 +936,10 @@
       newLayers=[base,createLayer("图层 1","transparent")];
     }
     layers=initLayers||newLayers;
-    activeIdx=initLayers?-1:layers.length-1;multi=new Set();editingMask=false;layerFilter=null;
+    // 在首个历史快照前选中可见图层。避免新建图层、撤销等命令落在折叠组的隐藏成员上。
+    activeIdx=layers.findLastIndex(l=>!l.isFolder&&l.visible&&!foldedParent(l)&&!hiddenParent(l));
+    if(activeIdx<0)activeIdx=layers.findLastIndex(l=>!foldedParent(l));
+    multi=new Set();editingMask=false;layerFilter=null;
     {const fb=$("ps-layer-filter-btn");if(fb){fb.classList.remove("is-on");fb.title="筛选图层";fb.setAttribute("aria-label","筛选图层")}}
     history=[];histIdx=-1;selection=null;lastSelection=null;selFloatBuf=null;savedSelections.clear();guides=[];
     snapshots=[];paths=[];activePathIdx=-1;penPath=null;histSourceIdx=0;
@@ -841,7 +947,8 @@
     psdImageResourcesRaw=null;
     docs.push(doc);activeDocId=id;
     syncEmptyState();
-    syncCanvasSize();if(useOpenZoom)applyOpenZoom();else fitView();render();renderLayerList();syncFXQuickPane();pushHistory("新建文档");dirty=false;
+    syncCanvasSize();if(useOpenZoom)applyOpenZoom();else fitView();render();renderLayerList();syncFXQuickPane();pushHistory("新建文档");
+    dirty=false;history[histIdx].dirty=false;
     snapshotCurrentDoc();renderDocTabs();
     return doc;
   }
@@ -851,6 +958,13 @@
     commitTransform();commitTextEdit();
     snapshotCurrentDoc();
     applyDocState(target);
+  }
+  function closeAllDocs(){
+    while(docs.length){
+      const count=docs.length;
+      closeDoc(docs[count-1].id);
+      if(docs.length===count)break;
+    }
   }
   function closeDoc(id){
     const idx=docs.findIndex(d=>d.id===id);if(idx<0)return;
@@ -904,6 +1018,16 @@
   // 大型画布（如上万像素照片）每份历史若全量克隆所有图层会瞬间吃满内存并提前丢弃旧步骤；
   // 只改动部分图层的操作（移动、转为普通样式等）可显式声明改动图层，其余图层复用上一份历史的画布。
   let histChangedIds=null;
+  // Immutable patches are safe to share with every history frame and snapshot.
+  // Keep native PSD descriptors too, so undo does not strip an untouched TySh.
+  function historySource(l){
+    return {region:layerPixels.freeze(l),textPreviewRaster:l.textPreviewRaster,_psdRaw:l._psdRaw,_psdSig:l._psdSig};
+  }
+  function restoreSource(l,saved){
+    if(saved.region)layerPixels.attach(l,saved.region);
+    if(saved._psdRaw){l._psdRaw=saved._psdRaw;l._psdSig=saved._psdSig}
+    if(saved.textPreviewRaster!==undefined)l.textPreviewRaster=saved.textPreviewRaster;
+  }
   function pushHistory(label,f=null,selectionOnly=false){
     if(!f)commitSelFloat();
     if(adjBackup){adjBackup=null;resetAdjSliders()}
@@ -924,9 +1048,10 @@
         solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
-        canvas:(l.isFolder||l.adjustment)?null:f?.layer===l&&!f.editingMask?f.baseCanvas:
-          (prior.get(l.id)?.canvas&&previous.floating?.layerId!==l.id?prior.get(l.id).canvas:
-            (shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating?shared.get(l.id).canvas:cloneCanvas(l.canvas))),
+        ...historySource(l),
+        canvas:(l.isFolder||l.adjustment)?null:layerPixels.read(l)?.canvas||(f?.layer===l&&!f.editingMask?f.baseCanvas:
+          (prior.get(l.id)?.canvas&&!prior.get(l.id).region&&previous.floating?.layerId!==l.id?prior.get(l.id).canvas:
+            (shared.has(l.id)&&!shared.get(l.id).region&&!changedIds.has(l.id)&&!previous.floating?shared.get(l.id).canvas:cloneCanvas(l.canvas)))),
         mask:f?.layer===l&&f.editingMask?f.baseCanvas:
           (prior.get(l.id)?.mask&&previous.floating?.layerId!==l.id?prior.get(l.id).mask:
             (shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating?shared.get(l.id).mask:cloneCanvas(l.mask))),
@@ -961,7 +1086,7 @@
     selection=snap.selMask?maskSelection(cloneCanvas(snap.selMask)):null;
     const smartSourceMap=new Map((snap.smartSources||[]).map(s=>[s.id,cloneCanvas(s.canvas)]));
     layers=snap.layers.map(l=>{
-      const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
+      const canvas=l.region?.canvas||(l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H)),mask=cloneCanvas(l.mask);
       const restored={
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
@@ -970,6 +1095,7 @@
         textData:l.textData?cloneTextData(l.textData):null,
         canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null
       };
+      restoreSource(restored,l);
       if(restored.smart){
         const source=smartSourceMap.get(restored.smart.sourceId);
         if(source)restored.smart={...restored.smart,source};
@@ -983,7 +1109,7 @@
       const layer=layers.find(l=>l.id===snap.floating.layerId);
       selFloatBuf={...snap.floating,layer};paintSelFloat(true);
     }
-    syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();
+    syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();if(tool==="shape")renderToolOpts();
   }
   function snapCapture(label){
     return {
@@ -994,7 +1120,7 @@
         solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
-        canvas:(l.isFolder||l.adjustment)?null:cloneCanvas(l.canvas),
+        ...historySource(l),canvas:(l.isFolder||l.adjustment)?null:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),
         mask:cloneCanvas(l.mask),
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null
       })),
@@ -1009,12 +1135,13 @@
     selection=snap.selMask?maskSelection(cloneCanvas(snap.selMask)):null;
     const smartSourceMap=new Map((snap.smartSources||[]).map(s=>[s.id,cloneCanvas(s.canvas)]));
     layers=snap.layers.map(l=>{
-      const canvas=l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H),mask=cloneCanvas(l.mask);
+      const canvas=l.region?.canvas||(l.canvas?cloneCanvas(l.canvas):makeCanvas(W,H)),mask=cloneCanvas(l.mask);
       const restored={id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
         backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null,
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?mask.getContext("2d"):null};
+      restoreSource(restored,l);
       if(restored.smart){
         const source=smartSourceMap.get(restored.smart.sourceId);
         if(source)restored.smart={...restored.smart,source};
@@ -1023,11 +1150,21 @@
       return restored;
     });
     activeIdx=clamp(snap.activeIdx,-1,layers.length-1);
-    syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();
+    syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();if(tool==="shape")renderToolOpts();
+  }
+  // 仍在编辑的文字与变换使用各自的步骤，确认后才进入文档历史。
+  function canStep(redo){
+    if(textEdit)return redo?textEdit.step<textEdit.steps.length-1:textEdit.step>0;
+    if(xform)return !!(redo?xform.warpRedo:xform.warpUndo)?.length;
+    return redo?histIdx<history.length-1:histIdx>0;
+  }
+  function syncHistoryButtons(){
+    $("ps-undo-btn").disabled=!canStep(false);
+    $("ps-redo-btn").disabled=!canStep(true);
+    if(drawingMode?.on())drawingMode.sync();
   }
   function updateHistoryUI(){
-    $("ps-undo-btn").disabled=histIdx<=0;
-    $("ps-redo-btn").disabled=histIdx>=history.length-1;
+    syncHistoryButtons();
     histListEl.innerHTML="";
     for(let i=history.length-1;i>=0;i--){
       const row=document.createElement("div");row.className="ps-hist-row";
@@ -1075,7 +1212,8 @@
 
   /* ---------- 视口与合成渲染（含蒙版 + 完整 PS 图层样式 FX） ---------- */
   function syncCanvasSize(){
-    display.width=W;display.height=H;overlay.width=W;overlay.height=H;
+    if(display.width!==W)display.width=W;
+    if(display.height!==H)display.height=H;
     sizePreview();
     $("ps-resize-w").value=W;$("ps-resize-h").value=H;
     updateHud(0,0);updateDocTab();
@@ -1281,11 +1419,11 @@
     sizePreview();
     paintView();
     stageWrap.style.transform=`translate3d(${Math.round(panX)}px,${Math.round(panY)}px,0)`;
-    if(shownZoom!==zoom){shownZoom=zoom;zoomRead.textContent=Math.round(zoom*100)+"%";updateDocTab()}
+    if(shownZoom!==zoom){if(drawingMode?.on())drawingMode.sync();shownZoom=zoom;zoomRead.textContent=Math.round(zoom*100)+"%";updateDocTab()}
     drawRulers();
     syncScrollbars();
     updateSelFloat();
-    if(textEdit)positionTextEditor();
+    if(textEdit)positionTextEditor();else if(!textFloat.hidden)positionTextFloat();
     drawOverlay();
   }
   const isCoarse=()=>matchMedia("(pointer:coarse)").matches;
@@ -1293,10 +1431,19 @@
   function fitView(){
     const vr=canvasArea.getBoundingClientRect();
     if(!vr.width||!vr.height)return;
-    const pad=vr.width<600?12:36;
-    const fit=Math.min((vr.width-pad*2)/W,(vr.height-pad*2)/H);
-    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,isCoarse()?2:1.5),0.08,64);
-    panX=(vr.width-W*zoom)/2;panY=(vr.height-H*zoom)/2;
+    const drawing=drawingMode?.on(),pad=drawing?Math.min(18,vr.width*.03,vr.height*.035):vr.width<600?12:36;
+    // Fit into the unobstructed part of the stage. Only the occupied side
+    // needs to make room for the sliders, including on left-handed layouts.
+    let left=pad,right=pad,bottom=pad;
+    if(drawing){
+      const rail=$("ps-draw-rail").getBoundingClientRect();
+      if(rail.left>vr.left+vr.width/2)right+=vr.right-rail.left;
+      else left+=rail.right-vr.left;
+      bottom+=vr.bottom-$("ps-draw-info").getBoundingClientRect().top;
+    }
+    const fit=Math.min((vr.width-left-right)/W,(vr.height-pad-bottom)/H);
+    zoom=clamp(Math.max(W,H)<=256&&fit>=1?Math.floor(fit):Math.min(fit,isCoarse()?2:1.5),drawing ? .005 : .08,64);
+    panX=(vr.width+left-right-W*zoom)/2;panY=(vr.height+pad-bottom-H*zoom)/2;
     viewManual=false;
     applyView();
   }
@@ -1304,7 +1451,7 @@
   function setZoom(next,cx,cy){
     const vr=canvasArea.getBoundingClientRect();
     const mx=cx!==undefined?cx-vr.left:vr.width/2,my=cy!==undefined?cy-vr.top:vr.height/2;
-    const prev=zoom;zoom=clamp(next,0.08,64);viewManual=true;
+    const prev=zoom;zoom=clamp(next,drawingMode?.on() ? .005 : .08,64);viewManual=true;
     panX=mx-(mx-panX)*(zoom/prev);panY=my-(my-panY)*(zoom/prev);
     applyView();
   }
@@ -1313,6 +1460,7 @@
     return {x:(cx-vr.left-panX)/zoom,y:(cy-vr.top-panY)/zoom};
   }
   function updateHud(x,y){
+    if(drawingMode?.on())return;
     const selTxt=selection?` · 选区${selection.inverted?"(反选)":""}`:"";
     const maskTxt=editingMask?" · [编辑蒙版]":"";
     hud.textContent=`${W} × ${H} · X ${Math.round(x)}, Y ${Math.round(y)}${selTxt}${maskTxt}`;
@@ -1326,6 +1474,8 @@
   }
   function clippedBaseBounds(base){
     if(!base)return null;
+    if(layerPixels.read(base))return layerPixels.bounds(layerPixels.read(base),findContentBounds,true);
+    if(base.smart)return smartBounds(base);
     if(base.textData)return textBoxBounds(base.textData);
     if(base.shapeData)return shapeBounds(base.shapeData);
     if(base._solid&&!base.mask)return solidLayerBounds(base);
@@ -1335,56 +1485,95 @@
     if(scratchA.width!==W||scratchA.height!==H){scratchA.width=W;scratchA.height=H;scratchB.width=W;scratchB.height=H;scratchC.width=W;scratchC.height=H}
   }
 
+  // Color/gradient overlays are local pixel operations. Use the same gradient
+  // maths on either a whole layer or a native-resolution patch, with absolute
+  // coordinates preserved for gradients aligned to the document.
+  function overlayFills(source,fx,scratchB,scratchC,offsetX=0,offsetY=0){
+    const w=source.width,h=source.height;
+    const hasCO=fx.colorOverlay?.on,hasGO=fx.gradOverlay?.on;
+    const bctx=scratchB.getContext("2d"),cctx=scratchC?.getContext("2d");
+    bctx.clearRect(0,0,w,h);
+    bctx.drawImage(source,0,0);
+    if(hasCO){
+      bctx.globalCompositeOperation="source-in";
+      bctx.fillStyle=rgbaStr(fx.colorOverlay.color,fx.colorOverlay.opacity);
+      bctx.fillRect(0,0,w,h);
+      bctx.globalCompositeOperation="source-over";
+    }
+    if(hasGO){
+      cctx.clearRect(0,0,w,h);
+      cctx.drawImage(source,0,0);
+      cctx.globalCompositeOperation="source-in";
+      const go=fx.gradOverlay,rad=(go.angle??135)*Math.PI/180,sc=clamp(go.scale??100,10,200)/100;
+      // 与 Photoshop 一致：勾选「与图层对齐」时渐变按图层内容范围铺满，而不是按整幅画布；支持偏移与缩放
+      let gx=W/2-offsetX,gy=H/2-offsetY,ghw=W/2,ghh=H/2;
+      if(go.align!==false){
+        const bb=cachedAlphaBounds(source);
+        if(bb&&bb.w>0&&bb.h>0){gx=bb.x+bb.w/2;gy=bb.y+bb.h/2;ghw=bb.w/2;ghh=bb.h/2}
+      }
+      gx+=clamp(Number(go.offsetX??0),-100,100)/100*ghw;
+      gy-=clamp(Number(go.offsetY??0),-100,100)/100*ghh;
+      const halfLen=Math.max(1,(Math.abs(Math.cos(rad))*ghw+Math.abs(Math.sin(rad))*ghh)*sc);
+      const dx=Math.cos(rad)*halfLen,dy=Math.sin(rad)*halfLen;
+      const gr=cctx.createLinearGradient(gx-dx,gy-dy,gx+dx,gy+dy);
+      const stops=(go.stops&&go.stops.length>=2?go.stops:[{pos:0,color:go.c1||"#3074ef",op:100},{pos:100,color:go.c2||"#57d4ff",op:100}]).slice().sort((a,b)=>a.pos-b.pos);
+      for(const s of stops){
+        const p=clamp(go.reverse?1-s.pos/100:s.pos/100,0,1);
+        gr.addColorStop(p,rgbaStr(s.color,(s.op??100)*(go.opacity??100)/100));
+      }
+      cctx.fillStyle=gr;cctx.fillRect(0,0,w,h);
+      cctx.globalCompositeOperation="source-over";
+      bctx.drawImage(scratchC,0,0);
+      // 渐变半透明时叠加会抬高抗锯齿边缘 alpha，这里按原图层 alpha 重新裁一次，保证边缘透明度与 Photoshop 一致
+      bctx.globalCompositeOperation="destination-in";bctx.drawImage(source,0,0);
+      bctx.globalCompositeOperation="source-over";
+    }
+    return scratchB;
+  }
+  const styledPatches=new WeakMap();
+  function localStyle(l){
+    const fx=l.fx;
+    return !l.mask&&!l.adjustment&&!(fx?.innerShadow?.on||fx?.innerGlow?.on||fx?.outerGlow?.on||
+      fx?.backdropBlur?.on||fx?.strokes?.some(s=>s.on)||fx?.dropShadows?.some(s=>s.on)||fx?.stroke?.on||fx?.dropShadow?.on);
+  }
+  function styledPatch(l,r){
+    const fx=l.fx,co=fx?.colorOverlay,go=fx?.gradOverlay,alpha=(fx?.fillOpacity??100)/100;
+    if(!co?.on&&!go?.on&&alpha===1)return r;
+    const key=JSON.stringify([co,go,alpha]);
+    const prev=styledPatches.get(r);
+    if(prev?.key===key)return prev.result;
+    const src=r.canvas,w=src.width,h=src.height;
+    let image=src;
+    if(co?.on||go?.on){
+      const tmp=go?.on?makeCanvas(w,h):null;
+      image=overlayFills(src,fx,makeCanvas(w,h),tmp,r.x,r.y);
+      if(tmp)tmp.width=1;
+    }
+    if(alpha!==1){
+      const out=makeCanvas(w,h),c=out.getContext("2d");
+      c.globalAlpha=clamp(alpha,0,1);c.drawImage(image,0,0);image=out;
+    }
+    const result={...r,canvas:image};
+    styledPatches.set(r,{key,result});
+    return result;
+  }
+  function paintPatch(ctx,l,opacity,dr,r){
+    if(!layerPixels.clip(r,dr))return;
+    ctx.save();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=l.blend||"source-over";
+    layerPixels.draw(ctx,styledPatch(l,r),dr);
+    ctx.restore();
+  }
   function renderLayerComposite(l){
     ensureScratch();
-    const sctx=scratchA.getContext("2d"),bctx=scratchB.getContext("2d"),cctx=scratchC.getContext("2d");
+    const sctx=scratchA.getContext("2d");
     sctx.clearRect(0,0,W,H);
     // 1. 绘制原图（颜色叠加/渐变叠加在 Photoshop 中会“替换”图层填充颜色，而不是叠在原图上）：
     // 直接叠在原图上会让抗锯齿边缘 alpha 叠加成 a+a(1-a) 并透出底图原色，看起来像凭空多了一圈描边（如青色文字底的渐变叠加）。
     const fx=l.fx||defaultFX();
     const fillAlpha=clamp(fx.fillOpacity??100,0,100)/100;
     const hasCO=!!fx.colorOverlay?.on,hasGO=!!fx.gradOverlay?.on;
-    if(hasCO||hasGO){
-      bctx.clearRect(0,0,W,H);
-      bctx.drawImage(l.canvas,0,0);
-      if(hasCO){
-        bctx.globalCompositeOperation="source-in";
-        bctx.fillStyle=rgbaStr(fx.colorOverlay.color,fx.colorOverlay.opacity);
-        bctx.fillRect(0,0,W,H);
-        bctx.globalCompositeOperation="source-over";
-      }
-      if(hasGO){
-        cctx.clearRect(0,0,W,H);
-        cctx.drawImage(l.canvas,0,0);
-        cctx.globalCompositeOperation="source-in";
-        const go=fx.gradOverlay,rad=(go.angle??135)*Math.PI/180,sc=clamp(go.scale??100,10,200)/100;
-        // 与 Photoshop 一致：勾选「与图层对齐」时渐变按图层内容范围铺满，而不是按整幅画布；支持偏移与缩放
-        let gx=W/2,gy=H/2,ghw=W/2,ghh=H/2;
-        if(go.align!==false){
-          const bb=cachedAlphaBounds(l.canvas);
-          if(bb&&bb.w>0&&bb.h>0){gx=bb.x+bb.w/2;gy=bb.y+bb.h/2;ghw=bb.w/2;ghh=bb.h/2}
-        }
-        gx+=clamp(Number(go.offsetX??0),-100,100)/100*ghw;
-        gy-=clamp(Number(go.offsetY??0),-100,100)/100*ghh;
-        const halfLen=Math.max(1,(Math.abs(Math.cos(rad))*ghw+Math.abs(Math.sin(rad))*ghh)*sc);
-        const dx=Math.cos(rad)*halfLen,dy=Math.sin(rad)*halfLen;
-        const gr=cctx.createLinearGradient(gx-dx,gy-dy,gx+dx,gy+dy);
-        const stops=(go.stops&&go.stops.length>=2?go.stops:[{pos:0,color:go.c1||"#3074ef",op:100},{pos:100,color:go.c2||"#57d4ff",op:100}]).slice().sort((a,b)=>a.pos-b.pos);
-        for(const s of stops){
-          const p=clamp(go.reverse?1-s.pos/100:s.pos/100,0,1);
-          gr.addColorStop(p,rgbaStr(s.color,(s.op??100)*(go.opacity??100)/100));
-        }
-        cctx.fillStyle=gr;cctx.fillRect(0,0,W,H);
-        cctx.globalCompositeOperation="source-over";
-        bctx.drawImage(scratchC,0,0);
-        // 渐变半透明时叠加会抬高抗锯齿边缘 alpha，这里按原图层 alpha 重新裁一次，保证边缘透明度与 Photoshop 一致
-        bctx.globalCompositeOperation="destination-in";bctx.drawImage(l.canvas,0,0);
-        bctx.globalCompositeOperation="source-over";
-      }
-      sctx.save();sctx.globalAlpha=fillAlpha;sctx.drawImage(scratchB,0,0);sctx.restore();
-    }else{
-      sctx.save();sctx.globalAlpha=fillAlpha;sctx.drawImage(l.canvas,0,0);sctx.restore();
-    }
+    const fill=hasCO||hasGO?overlayFills(l.canvas,fx,scratchB,scratchC):l.canvas;
+    sctx.save();sctx.globalAlpha=fillAlpha;sctx.drawImage(fill,0,0);sctx.restore();
     if(fx.innerGlow?.on)drawInnerEffect(sctx,l.canvas,{...fx.innerGlow,dist:0,angle:0});
     if(fx.innerShadow?.on)drawInnerEffect(sctx,l.canvas,fx.innerShadow);
     // 2. 应用无损图层蒙版
@@ -1487,6 +1676,8 @@
     destCtx.globalCompositeOperation=prevOp;
   }
   function drawLayerWithFX(targetCtx,l,opacity,base){
+    const region=layerPixels.read(l);
+    if(region&&(!l.clipped||!base)&&localStyle(l)){paintPatch(targetCtx,l,opacity,null,region);return}
     const fx=(l.fx&&Array.isArray(l.fx.strokes)&&Array.isArray(l.fx.dropShadows))?l.fx:(l.fx=normalizeFX(l.fx));
     let src=(l.mask||hasAnyFX(fx)||(fx.fillOpacity??100)<100)?renderLayerComposite(l):l.canvas;
     let silhouette=src;
@@ -1583,6 +1774,135 @@
     drawLayerWithFX(tmp.getContext("2d"),l,100,null);
     return tmp;
   }
+  function smartBounds(l){
+    if(!l.smart?.source)return null;
+    const {width:w,height:h}=l.smart.source,m=matrixFromArray(l.smart.matrix);
+    if(l._warpPreviewBox)return l._warpPreviewBox;
+    if(l.smart.warp){const b=cachedWarpBounds(l,m);if(b)return b}
+    const x=[m.e,m.e+m.a*w,m.e+m.c*h,m.e+m.a*w+m.c*h];
+    const y=[m.f,m.f+m.b*w,m.f+m.d*h,m.f+m.b*w+m.d*h];
+    const x0=Math.floor(Math.min(...x)),y0=Math.floor(Math.min(...y));
+    return {x:x0,y:y0,w:Math.ceil(Math.max(...x))-x0,h:Math.ceil(Math.max(...y))-y0};
+  }
+  function clipBaseAt(index){
+    const l=layers[index];if(!l||l.isFolder)return null;
+    for(let i=index-1;i>=0;i--){
+      const b=layers[i];if(b.isFolder||b.folderId!==l.folderId)return null;
+      if(!b.clipped)return b.adjustment?null:b;
+    }
+    return null;
+  }
+  function releaseClipsFrom(i){
+    const folder=layers[i]?.folderId;
+    while(layers[i]?.clipped&&layers[i].folderId===folder){
+      layers[i].clipped=false;layers[i]._glassBlurOf=null;i++;
+    }
+  }
+  function paintClipGroup(target,base,clips,opacity){
+    // 先在基底的透明度范围内混合，再统一应用基底蒙版、样式和不透明度。
+    // 逐层 source-over 会使半透明处愈叠愈实，尤其容易在圆角外沿留下一圈底色。
+    const full=hasAnyFX(base.fx)||clips.some(l=>l.adjustment||hasAnyFX(l.fx)||!["source-over","normal"].includes(l.blend));
+    const b=full?{x:0,y:0,w:W,h:H}:clippedBaseBounds(base);
+    if(!b)return;
+    const x=Math.max(0,Math.floor(b.x)),y=Math.max(0,Math.floor(b.y));
+    const w=Math.min(W,Math.ceil(b.x+b.w))-x,h=Math.min(H,Math.ceil(b.y+b.h))-y;
+    if(w<=0||h<=0)return;
+    const buf=ensureClipScratch(w,h),c=buf.getContext("2d");
+    c.save();c.resetTransform();c.clearRect(0,0,w,h);
+    const copy=src=>c.drawImage(src,x,y,w,h,0,0,w,h);
+    copy(base.canvas);
+    // 关闭「将剪贴图层混合成组」时，仅基底先与下方颜色混合。
+    // 整组的透明度始终只计算一次，不能让剪贴层在半透明边缘堆积。
+    const separate=base.fx?.blendClipped===false&&base.blend&&base.blend!=="source-over"&&base.blend!=="normal";
+    if(separate){
+      const src=c.getImageData(0,0,w,h),alpha=new Uint8Array(w*h);
+      for(let j=3;j<src.data.length;j+=4){alpha[j>>2]=src.data[j];src.data[j]=255}
+      const opaque=makeCanvas(w,h);opaque.getContext("2d").putImageData(src,0,0);
+      c.clearRect(0,0,w,h);copy(target.canvas);
+      c.save();c.globalCompositeOperation=base.blend;c.drawImage(opaque,0,0);c.restore();
+      const mixed=c.getImageData(0,0,w,h);
+      for(let j=3;j<mixed.data.length;j+=4)mixed.data[j]=alpha[j>>2];
+      c.putImageData(mixed,0,0);opaque.width=1;
+    }
+    const groupBlend=separate?"source-over":base.blend||"source-over";
+    for(const l of clips){
+      if(l.adjustment){applyTone(l,l.opacity/100,null,c);continue}
+      let src=l.canvas;
+      if(hasAnyFX(l.fx)){
+        src=makeCanvas(W,H);drawLayerWithFX(src.getContext("2d"),{...l,clipped:false,blend:"source-over"},1,null);
+      }else if(l.mask){
+        src=cloneCanvas(l.canvas);const mc=src.getContext("2d");mc.globalCompositeOperation="destination-in";mc.drawImage(l.mask,0,0);
+      }
+      c.save();c.globalAlpha=l.opacity/100*(hasAnyFX(l.fx)?1:(l.fx?.fillOpacity??100)/100);
+      if(!l.blend||l.blend==="source-over"||l.blend==="normal"){
+        c.globalCompositeOperation="source-atop";copy(src);
+      }else{
+        // 混合模式先对未预乘的基底颜色求值，然后还原剪贴前的 alpha。
+        const pixels=c.getImageData(0,0,w,h),data=pixels.data,alpha=new Uint8Array(w*h);
+        for(let j=3;j<data.length;j+=4){alpha[j>>2]=data[j];data[j]=255}
+        c.putImageData(pixels,0,0);c.globalCompositeOperation=l.blend;copy(src);
+        const merged=c.getImageData(0,0,w,h);
+        for(let j=3;j<data.length;j+=4)merged.data[j]=alpha[j>>2];
+        c.putImageData(merged,0,0);
+      }
+      c.restore();
+    }
+    if(!full&&base.mask){c.globalCompositeOperation="destination-in";copy(base.mask)}
+    c.restore();
+    if(full){
+      // scratch 可能比当前文档更大，效果运算必须使用实际文档尺寸。
+      let image=buf;
+      if(buf.width!==W||buf.height!==H){image=makeCanvas(W,H);image.getContext("2d").drawImage(buf,0,0)}
+      drawLayerWithFX(target,{...base,canvas:image,blend:groupBlend},opacity,null);
+    }else{
+      target.save();target.globalAlpha=opacity*(base.fx?.fillOpacity??100)/100;
+      target.globalCompositeOperation=groupBlend;
+      target.drawImage(buf,0,0,w,h,x,y,w,h);target.restore();
+    }
+  }
+  // 组内图层先按原始层序合成。穿透模式把下方画面纳入计算，组不透明度只应用一次。
+  function paintLayerStack(ctx,end=layers.length,dr=null){
+    const slice=end===layers.length?layers:layers.slice(0,end);
+    if(!slice.some(l=>l.isFolder))return paintSiblingLayers(ctx,slice,dr);
+    const tree=new Map(),root=[];
+    for(const l of slice)if(l.isFolder)tree.set(l.id,[]);
+    for(const l of slice)(tree.get(l.folderId)||root).push(l);
+    paintSiblingLayers(ctx,root,dr,tree);
+  }
+  function paintSiblingLayers(ctx,list,dr,tree){
+    for(let i=0;i<list.length;i++){
+      const l=list[i];
+      if(l.clipped||!l.visible||l.opacity<=0)continue;
+      const opacity=l.opacity/100;
+      if(l.isFolder){
+        const children=tree?.get(l.id);if(!children?.length)continue;
+        const through=l.blend==="pass-through"&&!l.mask&&!hasAnyFX(l.fx);
+        if(through&&opacity===1){paintSiblingLayers(ctx,children,dr,tree);continue}
+        const buf=through?cloneCanvas(ctx.canvas):makeCanvas(W,H),gc=buf.getContext("2d");
+        paintSiblingLayers(gc,children,null,tree);
+        if(through){
+          ctx.save();ctx.globalAlpha=opacity;
+          ctx.globalCompositeOperation="destination-out";ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+          ctx.globalCompositeOperation="lighter";ctx.drawImage(buf,0,0);ctx.restore();
+        }else drawLayerWithFX(ctx,{...l,canvas:buf,isFolder:false,blend:l.blend==="pass-through"?"source-over":l.blend},opacity,null);
+        buf.width=1;continue;
+      }
+      if(l.adjustment){applyTone(l,opacity,null,ctx);continue}
+      if(l.fx?.backdropBlur?.on)backdropBlurLayer(l,cloneCanvas(ctx.canvas),opacity,ctx);
+      const clips=[];
+      while(i+1<list.length&&list[i+1].clipped&&!list[i+1].isFolder&&list[i+1].folderId===l.folderId){
+        const child=list[++i];if(child.visible&&child.opacity>0)clips.push(child);
+      }
+      if(clips.length){paintClipGroup(ctx,l,clips,opacity);continue}
+      const region=layerPixels.read(l);
+      if(region&&localStyle(l)){paintPatch(ctx,l,opacity,dr,region);continue}
+      if(dr&&!l.mask&&!hasAnyFX(l.fx)&&(l.fx?.fillOpacity??100)>=100&&l.canvas?.width===W&&l.canvas?.height===H){
+        ctx.save();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=l.blend||"source-over";
+        ctx.drawImage(l.canvas,dr.x,dr.y,dr.w,dr.h,dr.x,dr.y,dr.w,dr.h);
+        ctx.restore();
+      }else drawLayerWithFX(ctx,l,opacity,null);
+    }
+  }
   function render(dirty){
     if(!docs.length)return;
     invalidateLayerBounds();
@@ -1599,6 +1919,7 @@
       const inside=(bb,r)=>!!bb&&bb.x>=r.x-0.5&&bb.y>=r.y-0.5&&bb.x+bb.w<=r.x+r.w+0.5&&bb.y+bb.h<=r.y+r.h+0.5;
       let safe=true,base=null;
       for(const l of layers){
+        if(l.isFolder&&(l.opacity!==100||l.blend!=="pass-through"||l.mask||hasAnyFX(l.fx))){safe=false;break}
         if(!l.clipped)base=null;
         if(l.isFolder||!l.visible||l.opacity<=0||hiddenFolders.has(l.folderId))continue;
         if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
@@ -1611,7 +1932,7 @@
           else if(base._solid&&!base.mask)bb=solidLayerBounds(base);
           if(!inside(bb,dr)){safe=false;break}
         }else{
-          if(l.mask||hasAnyFX(l.fx)||(l.fx?.fillOpacity??100)<100||!l.canvas||l.canvas.width!==W||l.canvas.height!==H){safe=false;break}
+          if(!(layerPixels.read(l)&&localStyle(l))&&(l.mask||hasAnyFX(l.fx)||(l.fx?.fillOpacity??100)<100||!l.canvas||l.canvas.width!==W||l.canvas.height!==H)){safe=false;break}
           base=l;
         }
       }
@@ -1619,34 +1940,14 @@
     }
     if(dr)dctx.clearRect(dr.x,dr.y,dr.w,dr.h);
     else dctx.clearRect(0,0,W,H);
-    let base=null;
-    for(const l of layers){
-      if(!l.clipped)base=null;
-      if(l.isFolder||!l.visible||l.opacity<=0||hiddenFolders.has(l.folderId))continue;
-      if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
-      const opacity=l.opacity*(parent(l)?.opacity??100)/10000;
-      if(l.adjustment){applyTone(l,opacity,l.clipped?base:null);continue}
-      if(!l.clipped&&l.fx?.backdropBlur?.on){
-        const below=cloneCanvas(dctx.canvas);backdropBlurLayer(l,below,opacity,dctx);
-      }
-      if(!l.clipped)base=l;
-      // 无样式、无蒙版、非剪贴的普通图层：增量重绘时只拷贝脏区，避免整幅 17MP 位图重复搬运；
-      // 直接画子矩形即可，无需在整幅画布上 save/clip/restore（那会触发昂贵的整幅同步）。
-      if(dr&&!l.clipped&&!l.mask&&!hasAnyFX(l.fx)&&(l.fx?.fillOpacity??100)>=100&&l.canvas?.width===W&&l.canvas?.height===H){
-        const blend=l.blend||"source-over";
-        if(opacity===1&&(blend==="source-over"||blend==="normal"))dctx.drawImage(l.canvas,dr.x,dr.y,dr.w,dr.h,dr.x,dr.y,dr.w,dr.h);
-        else{
-          dctx.save();dctx.globalAlpha=opacity;dctx.globalCompositeOperation=blend;
-          dctx.drawImage(l.canvas,dr.x,dr.y,dr.w,dr.h,dr.x,dr.y,dr.w,dr.h);
-          dctx.restore();
-        }
-        continue;
-      }
-      drawLayerWithFX(dctx,l,opacity,l.clipped?base:null);
+    paintLayerStack(dctx,layers.length,dr);
+    // A pen sample changes pixels, not guides, selections or the layer
+    // hierarchy. Refresh ancillary UI once at stroke end, even on large art.
+    if(action?.pointerId==null){
+      if(action?.type!=="move"&&action?.type!=="move-sel-pixels")updateActiveThumb();
+      if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
+      drawOverlay();
     }
-    if(action?.type!=="move"&&action?.type!=="move-sel-pixels")updateActiveThumb();
-    if(layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
-    drawOverlay();
     if(dr)paintViewDirty(dr);
     else paintView(true);
   }
@@ -1701,6 +2002,14 @@
     return null;
   }
   function updateSelFloat(){
+    // 像素选区或自由变换接管画布时，收起文字工具条，结束后恢复。
+    if(!textEdit&&!textFloatHidden){
+      const td=floatTypeTarget();
+      if(textFloat.hidden===!!td){
+        positionTextFloat();
+        if(td)syncFloatType(td,inspectRangeStyles(td,0,td.text.length));
+      }
+    }
     if(!selFloat)return;
     if(!selection||!selection.mask||action||xform||textEdit||tool==="crop"){selFloat.hidden=true;return}
     const b=selectionBounds(selection);
@@ -1778,8 +2087,11 @@
     }
     if(locked){
       const before=ctx.getImageData(0,0,W,H),after=nc.getImageData(0,0,W,H),d=after.data;
+      const coverage=selection?maskOf(selection).getContext("2d").getImageData(0,0,W,H).data:null;
       for(let i=3;i<d.length;i+=4){
-        if(!d[i]&&before.data[i])d.set(before.data.subarray(i-3,i),i-3);
+        if(coverage&&coverage[i]===0||!d[i]&&before.data[i]){
+          d[i-3]=before.data[i-3];d[i-2]=before.data[i-2];d[i-1]=before.data[i-1];
+        }
         d[i]=before.data[i];
       }
       ctx.putImageData(after,0,0);
@@ -2024,8 +2336,27 @@
     for(let i=0;i<cols;i++){const x=m+i*(cw+g);out.push({x,w:cw})}
     return out;
   }
+  // Edit handles, guides and the caret cover just the viewport on a long
+  // document. Clearing a 100 MiB overlay for every blink used to stall input.
+  function clearOverlay(){
+    const windowed=W*H>=4000000&&viewCanvas?.width>0&&viewCanvas?.height>0&&docs.length;
+    const w=windowed?viewCanvas.width:W,h=windowed?viewCanvas.height:H;
+    if(overlay.width!==w)overlay.width=w;
+    if(overlay.height!==h)overlay.height=h;
+    octx.resetTransform();octx.clearRect(0,0,w,h);
+    if(!windowed){
+      if(overlay.dataset.windowed){delete overlay.dataset.windowed;for(const k of ["left","top","width","height"])overlay.style[k]=""}
+      return;
+    }
+    overlay.dataset.windowed="1";
+    const px=Math.round(panX),py=Math.round(panY);
+    const vw=parseFloat(viewCanvas.style.width)||w,vh=parseFloat(viewCanvas.style.height)||h;
+    const kx=w/vw,ky=h/vh;
+    overlay.style.left=-px+"px";overlay.style.top=-py+"px";overlay.style.width=vw+"px";overlay.style.height=vh+"px";
+    octx.setTransform(zoom*kx,0,0,zoom*ky,px*kx,py*ky);
+  }
   function drawOverlay(){
-    octx.clearRect(0,0,W,H);
+    clearOverlay();
     if(gridConfig.show){
       const g=gridConfig,alpha=clamp(g.opacity/100,0.05,0.8);
       octx.save();octx.lineWidth=Math.max(1,1/zoom);octx.strokeStyle=g.color;octx.globalAlpha=alpha;
@@ -2044,7 +2375,7 @@
       octx.restore();
     }
     // 像素网格已改画在视口显示层（paintView），以获得屏幕像素级 1px 细线
-    if(symMode!=="off"&&["brush","pencil","eraser"].includes(tool)){
+    if(symMode!=="off"&&["brush","pencil","eraser","mixer"].includes(tool)){
       octx.save();
       octx.strokeStyle="rgba(56,189,248,0.9)";octx.lineWidth=Math.max(1,1.2/zoom);
       octx.setLineDash([6/zoom,5/zoom]);
@@ -2207,7 +2538,9 @@
       for(const l of layers){
         if(chosenLayers&&chosenLayers.has(l))continue;
         if(l.id===excludeLayerId||l.isFolder||!l.visible||l.opacity<=0||l.adjustment)continue;
-        if(l.folderId&&hiddenFolders.has(l.folderId))continue;
+        if(l.folderId&&(hiddenFolders.has(l.folderId)||hiddenParent(l)))continue;
+        // 剪贴内容的可见区域已由基底提供；避免再次扫描一张完整的模糊副本。
+        if(l.clipped)continue;
         const profile=layerSnapProfile(l),b=profile?.bounds;
         if(!b)continue;
         const fullBleed=b.x<=0.5&&b.y<=0.5&&b.x+b.w>=W-0.5&&b.y+b.h>=H-0.5;
@@ -2273,29 +2606,23 @@
     for(let i=layers.length-1;i>=0;i--){
       const l=layers[i];
       if(l.isFolder||!l.visible||l.opacity<=0)continue;
-      if(l.folderId&&hiddenFolders.has(l.folderId))continue;
-      // 高斯模糊快捷层：剪贴副本只是一张覆盖整幅画布的模糊快照，不能当普通像素层命中；
-      // 点它要落到下方真正可移动的形状底图上，否则自动选择会整幅拖拽巨图并留下错位的形状。
-      if(l.clipped&&l._glassBlurOf){
-        const base=layers.find(x=>x.id===l._glassBlurOf);
-        if(base&&base.visible){
-          if(base.shapeData){
-            const b=shapeBounds(base.shapeData);
-            if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return base;
-          }else if(base.textData){
-            const local=new DOMMatrix(base.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
-            if(inBox(local,base.textData))return base;
-          }
-        }
-        continue;
+      if(l.folderId&&(hiddenFolders.has(l.folderId)||hiddenParent(l)))continue;
+      if(l.clipped){
+        const base=clipBaseAt(i);
+        // 剪贴副本只在基底可见部分可点。选中基底时优先拖动基底，显式选中副本可单独移动纹理。
+        if(!base||!base.visible||base.opacity<=0||l._glassBlurOf||chosen(base)||l.adjustment)continue;
+        if(base.ctx.getImageData(ix,iy,1,1).data[3]<8||base.maskCtx&&base.maskCtx.getImageData(ix,iy,1,1).data[3]<8)continue;
       }
       // 文字 / 形状 / 实心矩形图层直接按几何边界或包围盒命中，避免在超大画布上读取整张像素
       if(l.textData){
         const local=new DOMMatrix(l.textData.matrix||[1,0,0,1,0,0]).inverse().transformPoint({x:ix+0.5,y:iy+0.5});
-        if(inBox(local,l.textData))return l;
+        if(l.textData.psdText&&l.textPreviewRaster!==false&&layerPixels.read(l)){
+          // PSD fallback font metrics can cover several neighboring layers.
+          if(layerPixels.at(layerPixels.read(l),x0,y0,bw,bh,6))return l;
+        }else if(inBox(local,l.textData))return l;
         continue;
       }
-      if(l.shapeData&&!l._shapeClipped){
+      if(l.shapeData&&!l._shapeClipped&&!l.mask){
         const b=shapeBounds(l.shapeData);
         if(b&&ix>=b.x-r&&ix<b.x+b.w+r&&iy>=b.y-r&&iy<b.y+b.h+r)return l;
         continue;
@@ -2307,6 +2634,11 @@
       }
       const cb=layerContentBounds(l);
       if(cb&&(ix<cb.x-r||ix>=cb.x+cb.w+r||iy<cb.y-r||iy>=cb.y+cb.h+r))continue;
+      const rgn=layerPixels.read(l);
+      if(rgn&&!l.mask){
+        if(layerPixels.at(rgn,x0,y0,bw,bh,10))return l;
+        continue;
+      }
       const d=l.ctx.getImageData(x0,y0,bw,bh).data;
       let hit=false;
       for(let k=3;k<d.length;k+=4)if(d[k]>10){hit=true;break}
@@ -2360,7 +2692,7 @@
   let layerBoundsEpoch=1;
   const layerBoundsMemo=new WeakMap();
   function invalidateLayerBounds(){layerBoundsEpoch++}
-  function shapeBounds(sd){
+  function shapeBounds(sd,unclipped=false){
     if(!sd)return null;
     if(clamp((sd.opacity??100),0,100)<=0)return null;
     const st=sd.type||"rect",sw=sd.strokeOn?Math.max(0,Number(sd.strokeWidth)||0):0;
@@ -2371,7 +2703,8 @@
       ax0=Math.min(a.x,b.x)-pad;ay0=Math.min(a.y,b.y)-pad;ax1=Math.max(a.x,b.x)+pad;ay1=Math.max(a.y,b.y)+pad;
     }else{
       const align=sd.strokeAlign||"center";
-      const pad=!sw?0:align==="inside"?(st==="rect"||st==="roundrect"||st==="ellipse"?0:sw/2):align==="outside"?sw:sw/2;
+      const sharp=sd.strokeJoin==="miter"&&!["rect","roundrect","ellipse"].includes(st);
+      const pad=!sw||align==="inside"?0:(align==="outside"?sw:sw/2)*(sharp?3:1);
       ax0=sd.x-pad;ay0=sd.y-pad;ax1=sd.x+sd.w+pad;ay1=sd.y+sd.h+pad;
     }
     let x0=ax0,y0=ay0,x1=ax1,y1=ay1;
@@ -2380,6 +2713,7 @@
       const pts=[[ax0,ay0],[ax1,ay0],[ax1,ay1],[ax0,ay1]].map(([x,y])=>{const dx=x-cx,dy=y-cy;return [cx+dx*co-dy*si,cy+dx*si+dy*co]});
       x0=Math.min(...pts.map(p=>p[0]));x1=Math.max(...pts.map(p=>p[0]));y0=Math.min(...pts.map(p=>p[1]));y1=Math.max(...pts.map(p=>p[1]));
     }
+    if(unclipped)return {x:Math.floor(x0),y:Math.floor(y0),w:Math.max(1,Math.ceil(x1)-Math.floor(x0)),h:Math.max(1,Math.ceil(y1)-Math.floor(y0))};
     const bx0=clamp(Math.floor(x0),0,W),by0=clamp(Math.floor(y0),0,H),bx1=clamp(Math.ceil(x1),0,W),by1=clamp(Math.ceil(y1),0,H);
     return bx1>bx0&&by1>by0?{x:bx0,y:by0,w:bx1-bx0,h:by1-by0}:null;
   }
@@ -2394,12 +2728,16 @@
   function dropLayerSolid(l){if(l){l._solid=false;l._solidBox=null}}
   function layerContentBounds(l){
     if(!l||l.isFolder)return null;
+    if(textEdit?.layer===l)return textBoxBounds(textEdit.td);
+    const region=layerPixels.read(l);
+    if(region&&(!l.textData||l.textData.psdText&&l.textPreviewRaster!==false))return layerPixels.bounds(region,findContentBounds);
     if(l.clipped&&l._glassBlurOf){
       const base=layers.find(x=>x.id===l._glassBlurOf);
       if(base){const bb=layerContentBounds(base);if(bb)return bb}
       return null;
     }
     if(l.textData)return textBoxBounds(l.textData);
+    if(l.smart)return smartBounds(l);
     if(l.shapeData&&!l._shapeClipped)return shapeBounds(l.shapeData);
     if(l._solid&&!l.mask)return solidLayerBounds(l);
     const memo=layerBoundsMemo.get(l);
@@ -2423,18 +2761,31 @@
   }
   // 图层吸附特征：有效透明度（图层像素 × 蒙版）的外包围盒，以及被不透明区域完全包围的
   // 透明孔洞（例如中间擦空 / 蒙版挖空的矩形、圆环）。孔洞边缘与中心同样作为对齐线。
+  const patchSnaps=new WeakMap();
   function layerSnapProfile(l){
+    const r=layerPixels.read(l);
+    if(!r||l.mask||l.backing||l.clipped)return scanSnapProfile(l);
+    if(patchSnaps.has(r))return patchSnaps.get(r);
+    const b=layerContentBounds(l);
+    const profile=!b?null:l.textData||layerPixels.solid(r.canvas)?{bounds:b,holes:[]}:scanSnapProfile(l,r);
+    patchSnaps.set(r,profile);
+    return profile;
+  }
+  function scanSnapProfile(l,region){
     if(l.clipped&&l._glassBlurOf){
       const base=layers.find(x=>x.id===l._glassBlurOf);
       const b=base?layerContentBounds(base):null;
       return b?{bounds:b,holes:[]}:null;
     }
+    if(l.smart&&!l.mask){const b=smartBounds(l);return b?{bounds:b,holes:[]}:null}
     if(l.textData){const b=textBoxBounds(l.textData);return b?{bounds:b,holes:[]}:null}
     if(l.shapeData&&!l._shapeClipped){const b=shapeBounds(l.shapeData);return b?{bounds:b,holes:[]}:null}
     if(l._solid&&!l.mask){const b=solidLayerBounds(l);return b?{bounds:b,holes:[]}:null}
+    // 大型无蒙版照片的四边均不透明时，直接使用文档边界。保留带孔透明图的精确吸附。
+    if(W*H>4000000&&!l.mask&&!l.backing&&fullPhotoLayer(l))return {bounds:{x:0,y:0,w:W,h:H},holes:[]};
     const raw=layerContentBounds(l);
     if(!raw)return null;
-    const src=l.backing?.canvas?{canvas:l.backing.canvas,mask:l.backing.mask,x:l.backing.x,y:l.backing.y}
+    const src=region?region:l.backing?.canvas?{canvas:l.backing.canvas,mask:l.backing.mask,x:l.backing.x,y:l.backing.y}
       :l.canvas?{canvas:l.canvas,mask:l.mask,x:0,y:0}:null;
     if(!src)return null;
     const cw=src.canvas.width,ch=src.canvas.height;
@@ -2443,18 +2794,26 @@
     const bw=rx1-rx0,bh=ry1-ry0;
     if(bw<=0||bh<=0)return null;
     let img,mimg=null;
-    try{img=src.canvas.getContext("2d").getImageData(rx0,ry0,bw,bh)}catch{return {bounds:raw,holes:[]}}
+    const stride=Math.max(1,Math.ceil(Math.sqrt(bw*bh/2500000)));
+    const gw=Math.ceil(bw/stride),gh=Math.ceil(bh/stride),n=gw*gh;
+    const sample=stride>1&&region&&!src.mask;
+    try{
+      if(sample){
+        const reduced=makeCanvas(gw,gh),gc=reduced.getContext("2d",{willReadFrequently:true});
+        gc.imageSmoothingEnabled=false;
+        gc.drawImage(src.canvas,rx0,ry0,bw,bh,0,0,bw/stride,bh/stride);
+        img=gc.getImageData(0,0,gw,gh);reduced.width=1;
+      }else img=src.canvas.getContext("2d").getImageData(rx0,ry0,bw,bh);
+    }catch{return {bounds:raw,holes:[]}}
     if(src.mask&&src.mask.width===cw&&src.mask.height===ch){
       try{mimg=src.mask.getContext("2d").getImageData(rx0,ry0,bw,bh)}catch{mimg=null}
     }
-    const stride=Math.max(1,Math.ceil(Math.sqrt(bw*bh/2500000)));
-    const gw=Math.ceil(bw/stride),gh=Math.ceil(bh/stride),n=gw*gh;
     const opaque=new Uint8Array(n);
     let minX=gw,minY=gh,maxX=-1,maxY=-1;
     for(let gy=0;gy<gh;gy++){
       const sy=gy*stride;
       for(let gx=0;gx<gw;gx++){
-        const sx=gx*stride,di=((sy*bw+sx)<<2)+3;
+        const sx=gx*stride,di=((sample?gy*gw+gx:sy*bw+sx)<<2)+3;
         let a=img.data[di];
         if(mimg)a=a*mimg.data[di]/255;
         if(a>6){
@@ -2495,7 +2854,7 @@
       const lw=Math.min(bw-lx,(hmaxx-hminx+1)*stride),lh=Math.min(bh-ly,(hmaxy-hminy+1)*stride);
       if(lw>=4&&lh>=4&&area>=4)holes.push({x:src.x+rx0+lx,y:src.y+ry0+ly,w:lw,h:lh});
     }
-    return {bounds,holes};
+    return {bounds:region?raw:bounds,holes};
   }
   function unionBounds(list){
     const boxes=list.map(layerContentBounds).filter(Boolean);
@@ -2515,6 +2874,7 @@
     return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
       solidBox:l._solid&&l._solidBox?{...l._solidBox}:null,
       sd:l.shapeData?{...l.shapeData,radii:l.shapeData.radii?[...l.shapeData.radii]:undefined,p0:l.shapeData.p0?{...l.shapeData.p0}:undefined,p1:l.shapeData.p1?{...l.shapeData.p1}:undefined}:null,
+      shapeClipped:l._shapeClipped,shapeDrawnBounds:l._shapeDrawnBounds,smartWarp:l.smart?.warp||null,smartBounds:l.smart?smartBounds(l):null,
       smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
   function mapLayer(item,m,keep=false,interp=null){
@@ -2524,15 +2884,29 @@
       const next=m.multiply(initial);
       const sw=item.smartSource.width,sh=item.smartSource.height;
       const pts=[[0,0],[sw,0],[sw,sh],[0,sh]].map(([x,y])=>next.transformPoint({x,y}));
+      if(l.smart.warp&&keep){
+        const wt=savedWarpFrame(l,next);if(wt){const mesh=makeWarpMesh(wt,false);pts.push({x:mesh.x,y:mesh.y},{x:mesh.r,y:mesh.b})}
+      }
       const x=Math.floor(Math.min(0,...pts.map(p=>p.x))),y=Math.floor(Math.min(0,...pts.map(p=>p.y)));
       const w=Math.ceil(Math.max(W,...pts.map(p=>p.x)))-x,h=Math.ceil(Math.max(H,...pts.map(p=>p.y)))-y;
       const paint=(image,matrix,dx,dy,width,height,ix=0,iy=0)=>{
         if(!image)return null;
         const c=makeCanvas(width,height),ctx=c.getContext("2d");
         ctx.translate(-dx,-dy);ctx.transform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f);
-        applyInterp(ctx,interp);ctx.drawImage(image,ix,iy);return c;
+        applyInterp(ctx,interp);
+        if(image===item.smartSource)paintSmartSource(ctx,l,item.filteredSource||(item.filteredSource=smartRenderedSource(l)));
+        else ctx.drawImage(image,ix,iy);
+        ctx.resetTransform();return c;
       };
-      l.canvas=paint(item.smartSource,next,0,0,W,H);l.ctx=l.canvas.getContext("2d");
+      // 仅平移时用已有的全分辨率变形缓存。提交旋转或缩放时从源图重新采样。
+      const translateOnly=m.a===1&&m.b===0&&m.c===0&&m.d===1&&Number.isInteger(m.e)&&Number.isInteger(m.f);
+      const sb=item.smartBounds;
+      // 平移整像素不会改变采样。复用完整渲染结果，避免每次拖动重新执行智能滤镜。
+      const cachedTranslation=translateOnly&&(l.smart.warp||null)===item.smartWarp&&!!(item.b||sb&&sb.x>=0&&sb.y>=0&&sb.x+sb.w<=W&&sb.y+sb.h<=H)&&!item.l._warpPreviewBox;
+      if(cachedTranslation||l.smart.warp&&!keep){
+        l.canvas=paint(src,m,0,0,W,H,sx,sy);
+      }else l.canvas=paint(item.smartSource,next,0,0,W,H);
+      l.ctx=l.canvas.getContext("2d");
       if(ms){
         const maskCanvas=paint(ms,m,0,0,W,H,sx,sy);
         l.mask=maskCanvas;l.maskCtx=maskCanvas.getContext("2d");
@@ -2542,7 +2916,7 @@
       const overflow=keep&&(w>W||h>H||pts.some(p=>p.x<0||p.y<0||p.x>W||p.y>H));
       l.backing=overflow?{
         x,y,
-        canvas:paint(item.smartSource,next,x,y,w,h),
+        canvas:cachedTranslation?paint(src,m,x,y,w,h,sx,sy):paint(item.smartSource,next,x,y,w,h),
         mask:ms?paint(ms,m,x,y,w,h,sx,sy):null
       }:null;
       l.smart.matrix=matrixToArray(next);
@@ -2562,7 +2936,7 @@
       ctx.translate(-dx,-dy);ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
       applyInterp(ctx,interp);
       // 只绘制有像素的内容包围盒（栅格化文字等小面积图层缩放时大幅提速）
-      if(sub&&sub.w>0&&sub.h>0&&(sub.w<image.width||sub.h<image.height))ctx.drawImage(image,sx+sub.x,sy+sub.y,sub.w,sub.h,sx+sub.x,sy+sub.y,sub.w,sub.h);
+      if(sub&&sub.w>0&&sub.h>0&&(sub.w<image.width||sub.h<image.height))ctx.drawImage(image,sub.x,sub.y,sub.w,sub.h,sx+sub.x,sy+sub.y,sub.w,sub.h);
       else ctx.drawImage(image,sx,sy);
       ctx.restore();return c;
     }
@@ -2622,8 +2996,155 @@
       renderShapeLayer(l);
     }
   }
+  let psDragRenderer=null;
+  function getDragRenderer(){
+    if(!psDragRenderer&&typeof createPsDragRenderer==="function")psDragRenderer=createPsDragRenderer(viewCanvas);
+    return psDragRenderer;
+  }
+  // For a tall poster the fixed layers outside the viewport contribute no
+  // pixels to a drag. Compose only the visible stack below/above the moving
+  // patch, then redraw that patch against these two buffers until release.
+  function placedMovePreview(item){
+    const l=item.l,r=item.region;
+    if(!r||!viewCanvas||!viewCtx||!l.visible||l.opacity<=0||l.clipped||hiddenParent(l)||
+      showPixelGrid&&zoom>=4||l.fx?.gradOverlay?.on&&l.fx.gradOverlay.align===false)return null;
+    if(layers.some(x=>x.visible&&x.opacity>0&&(x.isFolder||x.clipped||!localStyle(x)||
+      !["source-over","normal"].includes(x.blend)||!layerPixels.read(x))))return null;
+    const mover=styledPatch(l,r);
+    const under=makeCanvas(1,1),over=makeCanvas(1,1);
+    let key=null,view=null;
+    function place(c,src,alpha){
+      c.save();
+      c.setTransform(view.sx,0,0,view.sy,view.x,view.y);
+      c.globalAlpha=alpha;c.imageSmoothingEnabled=zoom<1;c.imageSmoothingQuality="low";
+      layerPixels.draw(c,src,view.rect);
+      c.restore();
+    }
+    function refresh(){
+      key=viewPaintKey;
+      const w=viewCanvas.width,h=viewCanvas.height,px=Math.round(panX),py=Math.round(panY);
+      const vw=parseFloat(viewCanvas.style.width)||w,vh=parseFloat(viewCanvas.style.height)||h;
+      view={x:px*w/vw,y:py*h/vh,sx:zoom*w/vw,sy:zoom*h/vh,rect:{
+        x:Math.floor(-px/zoom)-2,y:Math.floor(-py/zoom)-2,w:Math.ceil(vw/zoom)+5,h:Math.ceil(vh/zoom)+5}};
+      for(const c of [under,over]){c.width=w;c.height=h}
+      let dest=under.getContext("2d");
+      for(const x of layers){
+        if(x===l){dest=over.getContext("2d");continue}
+        if(!x.visible||x.opacity<=0)continue;
+        const p=layerPixels.read(x);
+        if(p&&layerPixels.clip(p,view.rect))place(dest,styledPatch(x,p),x.opacity/100);
+      }
+    }
+    return {
+      draw(x,y){
+        if(key!==viewPaintKey)refresh();
+        viewCtx.clearRect(0,0,under.width,under.height);
+        viewCtx.drawImage(under,0,0);
+        place(viewCtx,{...mover,x:r.x+Math.round(x*W),y:r.y+Math.round(y*H)},l.opacity/100);
+        viewCtx.drawImage(over,0,0);
+        return "viewport";
+      },
+      dispose(commit){under.width=over.width=1;viewPaintKey="";if(!commit)paintView(true)}
+    };
+  }
+  function prepareMovePreview(items){
+    if(items.length===1&&items[0].region&&items[0].region.canvas.width*items[0].region.canvas.height>=1200000&&W*H>=4000000){
+      const view=placedMovePreview(items[0]);
+      if(view)return view;
+    }
+    // 复杂混合、可变调整层和画布外内容继续用原合成器。视图缓存仅在拖动期间有效。
+    if(items.length!==1||zoom>1||W*H<350000||!viewCanvas)return null;
+    const patch=items[0].region;
+    if(patch&&(patch.canvas.width*patch.canvas.height<1800000||patch.x<0||patch.y<0||
+      patch.x+patch.canvas.width>W||patch.y+patch.canvas.height>H||items[0].l.fx?.gradOverlay?.align===false&&items[0].l.fx?.gradOverlay?.on))return null;
+    const l=items[0].l,index=layers.indexOf(l);
+    if(!l.visible||l.clipped||l.adjustment||l.isFolder||l.backing||l.fx?.blendClipped===false||hiddenParent(l))return null;
+    const bounds=items[0].smartBounds;
+    if(bounds&&(bounds.x<0||bounds.y<0||bounds.x+bounds.w>W||bounds.y+bounds.h>H))return null;
+    if(layers.some(g=>g.isFolder&&(g.opacity!==100||!["pass-through","source-over"].includes(g.blend)||g.mask||hasAnyFX(g.fx))))return null;
+    const visible=x=>x.visible&&x.opacity>0&&!x.isFolder&&!hiddenParent(x);
+    let end=index+1;
+    while(end<layers.length&&layers[end].clipped&&l.folderId===layers[end].folderId)end++;
+    for(let i=0;i<layers.length;i++){
+      const x=layers[i];if(!visible(x))continue;
+      if(x.adjustment||hasAnyFX(x.fx)&&!(layerPixels.read(x)&&localStyle(x))||!["source-over","normal"].includes(x.blend))return null;
+    }
+    const cap=prefs.lowMem||isCoarse()?1800000:4600000;
+    const scale=Math.min(1,zoom*Math.min(2,window.devicePixelRatio||1),Math.sqrt(cap/(W*H)),4096/Math.max(W,H));
+    const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
+    if(scale<zoom*.65)return null;
+    const images=Array.from({length:4},()=>makeCanvas(w,h));
+    const alpha=x=>x.opacity/100*(layerPixels.read(x)&&localStyle(x)?1:(x.fx?.fillOpacity??100)/100);
+    // 在预览尺寸合成其他静止的剪贴组，每次手势只做一次。
+    let group=null,masked=null;
+    function paint(ctx,x,opacity){
+      const r=layerPixels.read(x);
+      if(r&&localStyle(x)){
+        ctx.save();ctx.scale(w/W,h/H);ctx.globalAlpha=opacity;ctx.imageSmoothingQuality="medium";
+        layerPixels.draw(ctx,styledPatch(x,r));ctx.restore();
+        return;
+      }
+      let src=x.canvas;
+      if(x.mask){
+        masked??=makeCanvas(w,h);
+        const mc=masked.getContext("2d");
+        mc.clearRect(0,0,w,h);mc.globalCompositeOperation="source-over";mc.drawImage(src,0,0,w,h);
+        mc.globalCompositeOperation="destination-in";mc.drawImage(x.mask,0,0,w,h);src=masked;
+      }
+      ctx.globalAlpha=opacity;ctx.imageSmoothingQuality="medium";ctx.drawImage(src,0,0,w,h);
+    }
+    for(let i=0;i<layers.length;i++){
+      const x=layers[i];if(!visible(x))continue;
+      const part=i<index?0:i===index?1:i<end?2:3;
+      const ctx=images[part].getContext("2d");
+      if(part===1||part===2){paint(ctx,x,part===1?1:alpha(x));continue}
+      if(x.clipped)continue;
+      if(!layers[i+1]?.clipped||layers[i+1].folderId!==x.folderId){paint(ctx,x,alpha(x));continue}
+      group??=makeCanvas(w,h);
+      const gc=group.getContext("2d");
+      gc.clearRect(0,0,w,h);gc.globalCompositeOperation="source-over";paint(gc,x,1);
+      gc.globalCompositeOperation="source-atop";
+      while(layers[i+1]?.clipped&&layers[i+1].folderId===x.folderId){
+        const clip=layers[++i];if(visible(clip))paint(gc,clip,alpha(clip));
+      }
+      ctx.globalAlpha=alpha(x);ctx.drawImage(group,0,0);
+    }
+    if(group)group.width=1;if(masked)masked.width=1;
+    try{return getDragRenderer()?.start(images,w,h,alpha(l),prefs.gpu!==false)}
+    catch{viewCanvas.style.visibility="";return null}
+  }
+  function disposeMovePreview(act,commit=false){
+    if(!act||act.type!=="move")return;
+    if(act.raf)cancelAnimationFrame(act.raf);
+    act.preview?.dispose(commit);act.preview=null;act.raf=0;
+  }
+  function moveSnapshot(l){
+    const region=layerPixels.read(l);
+    if(!region||l.mask||l.smart||l.shapeData||l.backing||!localStyle(l))return snapshot(l);
+    return {l,region,td:l.textData};
+  }
   function moveItems(items,dx,dy,commit){
-    for(const item of items)mapLayer(item,new DOMMatrix().translate(dx,dy),!!commit);
+    for(const item of items){
+      const {l,region,td}=item;
+      if(!region){mapLayer(item,new DOMMatrix().translate(dx,dy),!!commit);continue}
+      // Position is relative to the pointer-down snapshot, never to a previous
+      // preview. Keep the PSD raster and original font when translating text.
+      layerPixels.attach(l,dx||dy?{...region,x:region.x+dx,y:region.y+dy}:region);
+      if(td){
+        if(td.matrix){const matrix=[...td.matrix];matrix[4]+=dx;matrix[5]+=dy;l.textData={...td,matrix}}
+        else l.textData={...td,x:td.x+dx,y:td.y+dy};
+      }
+    }
+  }
+  function moveDamage(items,dx,dy,px=0,py=0){
+    if(!items.every(i=>i.region))return null;
+    let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const {region:r} of items){
+      x=Math.min(x,r.x+dx,r.x+px);y=Math.min(y,r.y+dy,r.y+py);
+      right=Math.max(right,r.x+r.canvas.width+Math.max(dx,px));
+      bottom=Math.max(bottom,r.y+r.canvas.height+Math.max(dy,py));
+    }
+    return {x:x-2,y:y-2,w:right-x+4,h:bottom-y+4};
   }
   function moveDirtyPadding(items){
     let pad=0;
@@ -2650,6 +3171,9 @@
     return false;
   }
   function startTransform(){
+    // Placing a dropped image can start a transform without a shortcut.
+    // Always reveal its controls before the first handle is drawn.
+    if(drawingMode?.on())drawingMode.exit();
     commitSelFloat();
     if(xform){commitTransform();return}
     commitTextEdit();
@@ -2716,10 +3240,11 @@
   // 以当前参考点为锚修改状态：先记下锚点位置，改完再把中心补回原处，保证数值变换围绕左下/右上等参考点进行
   function xfAnchorEdit(fn){
     if(!xform)return false;
-    const t=xform,before=xformAnchorWorld(t);
+    const t=xform,before=xformAnchorWorld(t),old=warpSnapshot(t);
     fn(t);
     const after=xformAnchorWorld(t);
     t.cx+=before.x-after.x;t.cy+=before.y-after.y;
+    rememberAffine(t,old);
     return true;
   }
   function freeTextTransform(t){
@@ -2732,9 +3257,7 @@
     ["flag","旗帜"],["wave","波浪"],["fish","鱼形"],["rise","增加"],
     ["fisheye","鱼眼"],["inflate","膨胀"],["squeeze","挤压"],["twist","扭转"],["cylinder","圆柱体"]
   ];
-  function freshWarp(n=3){
-    return {style:"custom",bend:0,h:0,v:0,vertical:false,n,delta:new Float64Array(2*(n+1)**2)};
-  }
+  const warpGrid=createPsWarpGrid(),{freshWarp,warpDelta,resizeWarpGrid}=warpGrid;
   function warpChanged(t){
     const w=t.warp;
     return !!(t.quad||w&&(w.bend||w.h||w.v||w.delta.some(a=>Math.abs(a)>1e-9)));
@@ -2775,25 +3298,64 @@
     const d=Math.max(.24,1+.003*(w.h*x+w.v*y));
     return {x:(1+x/d)/2,y:(1+y/d)/2};
   }
-  // 通过每个控制点的张量积 Catmull-Rom 曲面。重分格仅重采样偏移，不重采样底图。
-  function warpWeights(t,n){
-    const z=clamp(t,0,1)*n,i=Math.min(n-1,Math.floor(z)),s=z-i,a=s*s,b=a*s;
-    return [i,(-s+2*a-b)/2,1-2.5*a+1.5*b,(s+4*a-3*b)/2,(b-a)/2];
+  // 智能对象按原始源图的单位坐标保存变形。移动、改填色或重新打开工程都不烘焙网格。
+  function readSmartWarp(data){
+    if(!data)return null;
+    const warp=warpGrid.read(data.warp);
+    if(warp&&!warpStyles.some(([key])=>key===warp.style))return null;
+    const q=data.quad;
+    const quad=Array.isArray(q)&&q.length===4&&q.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&Math.abs(p.x)<100&&Math.abs(p.y)<100)&&convexQuad(q)?q.map(p=>({x:p.x,y:p.y})):null;
+    return warp||quad?{warp,quad,interp:typeof data.interp==="string"?data.interp:"bicubic"}:null;
   }
-  function warpDelta(w,u,v){
-    const n=w.n,wx=warpWeights(u,n),wy=warpWeights(v,n);let x=0,y=0;
-    for(let j=1;j<=4;j++)for(let i=1;i<=4;i++){
-      const k=2*(clamp(wy[0]+j-2,0,n)*(n+1)+clamp(wx[0]+i-2,0,n)),f=wx[i]*wy[j];
-      x+=f*w.delta[k];y+=f*w.delta[k+1];
-    }
-    return {x,y};
+  function savedWarpFrame(l,matrix,src){
+    const d=readSmartWarp(l.smart.warp);
+    if(!d)return null;
+    const w=l.smart.source.width,h=l.smart.source.height;
+    return {...d,bx:0,by:0,bw:src?.width||w,bh:src?.height||h,sx:Math.hypot(matrix.a,matrix.b),sy:Math.hypot(matrix.c,matrix.d),unitMatrix:matrix.scale(w,h)};
   }
-  function resizeWarpGrid(w,n){
-    const delta=new Float64Array(2*(n+1)**2);
-    for(let j=0,k=0;j<=n;j++)for(let i=0;i<=n;i++){
-      const p=warpDelta(w,i/n,j/n);delta[k++]=p.x;delta[k++]=p.y;
+  function cachedWarpBounds(l,matrix){
+    const s=l.smart,tag=s.matrix.join(",")+";"+s.source.width+";"+s.source.height;
+    if(l._warpBounds?.tag===tag&&l._warpBounds.warp===s.warp)return l._warpBounds.box;
+    const t=savedWarpFrame(l,matrix);if(!t)return null;
+    const mesh=makeWarpMesh(t,true);
+    const box={x:mesh.x,y:mesh.y,w:mesh.r-mesh.x,h:mesh.b-mesh.y};
+    l._warpBounds={tag,warp:s.warp,box};return box;
+  }
+  function paintSavedWarp(ctx,l,source){
+    const t=savedWarpFrame(l,ctx.getTransform(),source);if(!t)return false;
+    const mesh=makeWarpMesh(t,!!source._isPreview),x=Math.max(0,mesh.x),y=Math.max(0,mesh.y);
+    const w=Math.min(ctx.canvas.width,mesh.r)-x,h=Math.min(ctx.canvas.height,mesh.b)-y;
+    if(w>0&&h>0){
+      const patch=warpRaster(t,mesh,source,0,0,{x,y,w,h},!!source._isPreview);
+      ctx.save();ctx.resetTransform();ctx.imageSmoothingEnabled=t.interp!=="nearest";ctx.drawImage(patch,x,y,w,h);ctx.restore();
     }
-    w.delta=delta;w.n=n;
+    return true;
+  }
+  function setupWarpFrame(t,mode){
+    if(t.preparedWarp)return;
+    t.preparedWarp=true;
+    if(t.selTransform){
+      const b=findContentBounds(t.origMask,true);
+      if(b){
+        const p=xformMatrix(t).transformPoint({x:b.x+b.w/2,y:b.y+b.h/2});
+        Object.assign(t,{bx:b.x,by:b.y,bw:b.w,bh:b.h,cx:p.x,cy:p.y,ocx:b.x+b.w/2,ocy:b.y+b.h/2});
+        t.warpSources=null;
+      }
+    }
+    const item=t.items?.length===1?t.items[0]:null;
+    if(!item?.smartSource||item.ms)return;
+    const src=item.smartSource;
+    t.smartFrame=matrixFromArray(item.smartMatrix).scale(src.width,src.height);
+    const old=readSmartWarp(item.smartWarp);
+    if(old){
+      t.warp=old.warp;t.quad=old.quad;t.interp=old.interp;
+      t.hasSavedWarp=true;
+    }
+  }
+  function warpWorld(t){
+    if(t.unitMatrix)return t.unitMatrix;
+    const m=xformMatrix(t);
+    return t.smartFrame?m.multiply(t.smartFrame):m.translate(t.bx,t.by).scale(t.bw,t.bh);
   }
   const unitQuad=()=>[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
   function convexQuad(q){
@@ -2802,7 +3364,7 @@
     });
   }
   function warpMapping(t,frame=false){
-    const m=xformMatrix(t),w=frame?null:t.warp,custom=w?.delta.some(v=>v!==0);
+    const m=warpWorld(t),w=frame?null:t.warp,custom=w?.delta.some(v=>v!==0);
     // 单位矩形到四角的投影变换，直线在透视变换后仍为直线。
     const [a,b,c,d]=t.quad||unitQuad();
     const dx=b.x-c.x,dy=b.y-c.y,ex=d.x-c.x,ey=d.y-c.y;
@@ -2812,19 +3374,18 @@
       let x=u,y=v;
       if(w){const p=warpPreset(w,u,v);x=p.x;y=p.y}
       if(t.quad){
-        const f=Math.max(.04,1+g*x+h*y);
+        const f=Math.max(1e-7,1+g*x+h*y);
         const s=x*(1+g)/f,r=y*(1+h)/f;
         x=a.x+(b.x-a.x)*s+(d.x-a.x)*r;y=a.y+(b.y-a.y)*s+(d.y-a.y)*r;
       }
       if(custom){const p=warpDelta(w,u,v);x+=p.x;y+=p.y}
-      x=t.bx+x*t.bw;y=t.by+y*t.bh;
       return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,u,v};
     };
   }
   function makeWarpMesh(t,fast){
-    const map=warpMapping(t),n=t.warp?.n||3;
+    const map=warpMapping(t),n=Math.max(2,t.warp?.n||3,t.warp?.m||3);
     const size=Math.max(t.bw*t.sx,t.bh*t.sy);
-    const div=n*clamp(Math.ceil(Math.sqrt(size)*(fast?1.4:3.3)/n),8,fast?20:52);
+    const div=Math.min(fast?96:240,n*clamp(Math.ceil(Math.sqrt(size)*(fast?1.4:3.3)/n),6,fast?20:56));
     const points=[];let x=Infinity,y=Infinity,r=-Infinity,b=-Infinity;
     for(let j=0;j<=div;j++)for(let i=0;i<=div;i++){
       const p=map(i/div,j/div);points.push(p);
@@ -2838,20 +3399,66 @@
   }
   // 在目标像素中心反查源坐标，三角形之间不做 Canvas clip，透明边缘用预乘 alpha 插值。
   function warpRaster(t,mesh,src,sx,sy,rect,fast){
-    const {points,div}=mesh,{x,y,w,h}=rect;
+    const {points,div}=mesh,{x,y,w,h}=rect,near=t.interp==="nearest";
     const factor=fast?Math.min(1,Math.sqrt(650000/(w*h))):1;
     const rw=Math.ceil(w*factor),rh=Math.ceil(h*factor),fx=rw/w,fy=rh/h;
-    const out=makeCanvas(rw,rh),ctx=out.getContext('2d'),img=ctx.createImageData(rw,rh),dst=img.data;
-    const ox=Math.floor(t.bx),oy=Math.floor(t.by),sw=Math.ceil(t.bx+t.bw)-ox,sh=Math.ceil(t.by+t.bh)-oy;
+    const out=makeCanvas(rw,rh),ctx=out.getContext("2d"),img=ctx.createImageData(rw,rh),dst=img.data;
+    const ox=Math.floor(t.bx),oy=Math.floor(t.by),sourceW=Math.ceil(t.bx+t.bw)-ox,sourceH=Math.ceil(t.by+t.bh)-oy;
     t.warpSources??=new WeakMap();
-    let data=t.warpSources.get(src);
-    if(!data){data=src.getContext('2d').getImageData(ox-sx,oy-sy,sw,sh).data;t.warpSources.set(src,data)}
-    const near=t.interp==='nearest',cubic=!fast&&t.interp.startsWith('bicubic');
-    const alpha=t.interp==='bicubicSharper'?-.8:t.interp==='bicubicSmooth'?-.25:-.5;
+    let cache=t.warpSources.get(src);
+    if(!cache||cache.x!==ox-sx||cache.y!==oy-sy||cache.w!==sourceW||cache.h!==sourceH){
+      const pixels=src.getContext("2d").getImageData(ox-sx,oy-sy,sourceW,sourceH).data;
+      cache={x:ox-sx,y:oy-sy,w:sourceW,h:sourceH,levels:[{data:pixels,w:sourceW,h:sourceH}]};
+      t.warpSources.set(src,cache);
+    }
+    let {data,w:sw,h:sh}=cache.levels[0],scaleX=1,scaleY=1;
+    // 由曲面横纵线的实际投影长度判断缩小倍数，旋转 90° 或单轴缩放也能正确选级。
+    // 每级按需缩小一半，RGB 按 alpha 加权。只缓存一条缩小链，避免拖动时无限积累。
+    if(!near){
+      let spanX=0,spanY=0;
+      const length=(a,b)=>Math.hypot((b.x-a.x)*fx,(b.y-a.y)*fy);
+      for(let j=0;j<=div;j++){
+        let u=0,v=0;
+        for(let i=0;i<div;i++){
+          const a=j*(div+1)+i,b=i*(div+1)+j;
+          u+=length(points[a],points[a+1]);v+=length(points[b],points[b+div+1]);
+        }
+        spanX=Math.max(spanX,u);spanY=Math.max(spanY,v);
+      }
+      for(let level=1;;level++){
+        const dx=sw>1&&t.bw*scaleX>=Math.max(1,spanX)*1.999999?2:1;
+        const dy=sh>1&&t.bh*scaleY>=Math.max(1,spanY)*1.999999?2:1;
+        if(dx===1&&dy===1)break;
+        const cols=Math.ceil(sw/dx),rows=Math.ceil(sh/dy);
+        let next=cache.levels[level];
+        if(!next||next.w!==cols||next.h!==rows){
+          const small=new Uint8ClampedArray(cols*rows*4);
+          for(let j=0,k=0;j<rows;j++){
+            const row=j*dy*sw,below=Math.min(j*dy+dy-1,sh-1)*sw;
+            for(let i=0;i<cols;i++,k+=4){
+              const left=i*dx,right=Math.min(left+dx-1,sw-1);
+              const a=4*(row+left),b=4*(row+right),c=4*(below+left),d=4*(below+right);
+              const wa=data[a+3],wb=data[b+3],wc=data[c+3],wd=data[d+3],sum=wa+wb+wc+wd;
+              if(!sum)continue;
+              small[k+3]=sum*.25;
+              for(let ch=0;ch<3;ch++)small[k+ch]=(data[a+ch]*wa+data[b+ch]*wb+data[c+ch]*wc+data[d+ch]*wd)/sum;
+            }
+          }
+          next={w:cols,h:rows,data:small};cache.levels.length=level;cache.levels.push(next);
+        }
+        sw=cols;sh=rows;data=next.data;scaleX/=dx;scaleY/=dy;
+      }
+    }
+    const cubic=!fast&&t.interp?.startsWith("bicubic");
+    const alpha=t.interp==="bicubicSharper"?-.8:t.interp==="bicubicSmooth"?-.25:-.5;
     const table=cubic?Array.from({length:257},(_,i)=>warpCubic(i/256,alpha)):null;
+    const ux=(t.bx-ox)*scaleX-.5,vy=(t.by-oy)*scaleY-.5,uw=t.bw*scaleX,vh=t.bh*scaleY;
     function sample(px,py,k){
-      const u=clamp(t.bx-ox+px*t.bw-.5,0,sw-1),v=clamp(t.by-oy+py*t.bh-.5,0,sh-1);
-      if(near){const i=(Math.round(v)*sw+Math.round(u))*4;for(let c=0;c<4;c++)dst[k+c]=data[i+c];return}
+      const u=clamp(ux+px*uw,0,sw-1),v=clamp(vy+py*vh,0,sh-1);
+      if(near){
+        const i=(Math.round(v)*sw+Math.round(u))*4;
+        dst[k]=data[i];dst[k+1]=data[i+1];dst[k+2]=data[i+2];dst[k+3]=data[i+3];return;
+      }
       const ix=u|0,iy=v|0,dx=u-ix,dy=v-iy;
       let red=0,green=0,blue=0,sum=0;
       if(cubic){
@@ -2872,24 +3479,73 @@
         blue=data[i+2]*a+data[j+2]*b+data[p+2]*c+data[q+2]*d;
       }
       if(sum>.5){dst[k]=red/sum;dst[k+1]=green/sum;dst[k+2]=blue/sum;dst[k+3]=sum}
+      else dst[k]=dst[k+1]=dst[k+2]=dst[k+3]=0;
     }
+    // 只沿网格外轮廓统计 4×4 子像素覆盖率。相邻三角形用位或合并命中，避免内部接缝。
+    // 标记表每像素占一位，实际覆盖率只为边界像素保存。与像素边界对齐的整条边不必处理。
+    let edgeBits=null;
+    const coverage=new Map();
+    function mark(i,j){
+      if(i<0||j<0||i>=rw||j>=rh)return;
+      const k=j*rw+i;
+      edgeBits??=new Uint8Array(Math.ceil(rw*rh/8));edgeBits[k>>3]|=1<<(k&7);
+    }
+    function markLine(a,b){
+      const ax=(a.x-x)*fx,ay=(a.y-y)*fy,bx=(b.x-x)*fx,by=(b.y-y)*fy,dx=bx-ax,dy=by-ay;
+      if(Math.abs(dx)<1e-7&&Math.abs(ax-Math.round(ax))<1e-7)return;
+      if(Math.abs(dy)<1e-7&&Math.abs(ay-Math.round(ay))<1e-7)return;
+      if(Math.abs(dx)>Math.abs(dy)){
+        const end=Math.min(rw-1,Math.floor(Math.max(ax,bx)));
+        for(let i=Math.max(0,Math.floor(Math.min(ax,bx)));i<=end;i++){
+          const j=Math.floor(ay+(i+.5-ax)*dy/dx);
+          mark(i,j-1);mark(i,j);mark(i,j+1);
+        }
+      }else if(dy){
+        const end=Math.min(rh-1,Math.floor(Math.max(ay,by)));
+        for(let j=Math.max(0,Math.floor(Math.min(ay,by)));j<=end;j++){
+          const i=Math.floor(ax+(j+.5-ay)*dx/dy);
+          mark(i-1,j);mark(i,j);mark(i+1,j);
+        }
+      }
+    }
+    if(!near&&!fast)for(let i=0;i<div;i++){
+      const a=div*(div+1)+i,b=i*(div+1),c=b+div;
+      markLine(points[i],points[i+1]);markLine(points[a],points[a+1]);
+      markLine(points[b],points[b+div+1]);markLine(points[c],points[c+div+1]);
+    }
+    const pad=edgeBits?0.375:0;
     function triangle(a,b,c){
       const ax=(a.x-x)*fx,ay=(a.y-y)*fy,bx=(b.x-x)*fx,by=(b.y-y)*fy,cx=(c.x-x)*fx,cy=(c.y-y)*fy;
       const det=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(Math.abs(det)<1e-10)return;
-      const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.500001)),x1=Math.min(rw-1,Math.floor(Math.max(ax,bx,cx)-.499999));
-      const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.500001)),y1=Math.min(rh-1,Math.floor(Math.max(ay,by,cy)-.499999));
-      const ds=(cy-ay)/det,dt=(ay-by)/det;
+      const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.500001-pad)),x1=Math.min(rw-1,Math.floor(Math.max(ax,bx,cx)-.499999+pad));
+      const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy)-.500001-pad)),y1=Math.min(rh-1,Math.floor(Math.max(ay,by,cy)-.499999+pad));
+      const ds=(cy-ay)/det,dt=(ay-by)/det,es=(ax-cx)/det,et=(bx-ax)/det;
+      const du=b.u-a.u,dv=b.v-a.v,eu=c.u-a.u,ev=c.v-a.v;
       for(let j=y0;j<=y1;j++){
-        let s=(x0+.5-ax)*ds-(j+.5-ay)*(cx-ax)/det,r=(x0+.5-ax)*dt+(j+.5-ay)*(bx-ax)/det;
+        let s=(x0+.5-ax)*ds+(j+.5-ay)*es,r=(x0+.5-ax)*dt+(j+.5-ay)*et;
         for(let i=x0;i<=x1;i++,s+=ds,r+=dt){
-          if(s< -1e-7||r< -1e-7||s+r>1.0000001)continue;
-          sample(a.u+s*(b.u-a.u)+r*(c.u-a.u),a.v+s*(b.v-a.v)+r*(c.v-a.v),(j*rw+i)*4);
+          const k=j*rw+i,inside=s>=-1e-7&&r>=-1e-7&&s+r<=1.0000001;
+          if(edgeBits&&(edgeBits[k>>3]&(1<<(k&7)))){
+            let bits=coverage.get(k)||0;
+            for(let sy=-3,bit=1;sy<=3;sy+=2)for(let sx=-3;sx<=3;sx+=2,bit<<=1){
+              const p=s+(sx*ds+sy*es)/8,q=r+(sx*dt+sy*et)/8;
+              if(p< -1e-7||q< -1e-7||p+q>1.0000001)continue;
+              if(!inside&&!bits)sample(a.u+p*du+q*eu,a.v+p*dv+q*ev,k*4);
+              bits|=bit;
+            }
+            if(bits||inside)coverage.set(k,bits);
+          }
+          if(inside)sample(a.u+s*du+r*eu,a.v+s*dv+r*ev,k*4);
         }
       }
     }
     for(let j=0;j<div;j++)for(let i=0;i<div;i++){
       const k=j*(div+1)+i,a=points[k],b=points[k+1],c=points[k+div+2],d=points[k+div+1];
       triangle(a,b,c);triangle(a,c,d);
+    }
+    for(const [k,bits] of coverage){
+      let count=0;for(let m=bits;m;m&=m-1)count++;
+      dst[k*4+3]*=count/16;
     }
     ctx.putImageData(img,0,0);return out;
   }
@@ -2905,7 +3561,7 @@
       const {l,canvas,mask,b,td,sd,solidBox,smartMatrix}=item;
       Object.assign(l,{canvas,ctx:canvas.getContext('2d'),mask,maskCtx:mask?.getContext('2d'),textData:td,shapeData:sd,
         _shapeClipped:item.shapeClipped,_shapeDrawnBounds:item.shapeDrawnBounds,_solid:!!solidBox,_solidBox:solidBox,backing:b});
-      if(l.smart&&smartMatrix)l.smart.matrix=[...smartMatrix];
+      if(l.smart&&smartMatrix){l.smart.matrix=[...smartMatrix];l.smart.warp=item.smartWarp;delete l._warpPreviewBox}
     }
   }
   function paintWarp(t,commit,fast){
@@ -2919,12 +3575,12 @@
     if(overflow&&(width*height>64000000||width>16384||height>16384)){
       toast("变形范围过大，请缩小后重试");return false;
     }
-    function raster(src,sx=0,sy=0,base=null){
+    function raster(src,sx=0,sy=0,base=null,sampling=t){
       const dst=makeCanvas(overflow?width:W,overflow?height:H),ctx=dst.getContext('2d');
       if(base)ctx.drawImage(base,0,0);
       if(w>0&&h>0){
-        const patch=warpRaster(t,mesh,src,sx,sy,{x,y,w,h},fast);
-        ctx.drawImage(patch,x-left,y-top,w,h);
+        const patch=warpRaster(sampling,mesh,src,sx,sy,{x,y,w,h},fast);
+        ctx.imageSmoothingEnabled=t.interp!=="nearest";ctx.drawImage(patch,x-left,y-top,w,h);
       }
       return dst;
     }
@@ -2940,7 +3596,18 @@
       const visible=c=>{if(!overflow||!c)return c;const cv=makeCanvas(W,H);cv.getContext('2d').drawImage(c,left,top);return cv};
       for(const item of t.items){
         const {l,b,src,ms}=item;
-        const image=raster(src,b?.x||0,b?.y||0),mask=ms?raster(ms,b?.x||0,b?.y||0):null;
+        let image;
+        if(t.smartFrame){
+          const source=item.filteredSource||(item.filteredSource=smartRenderedSource(l));
+          const sampling={bx:0,by:0,bw:source.width,bh:source.height,interp:t.interp,warpSources:t.warpSources??=new WeakMap()};
+          image=raster(source,0,0,null,sampling);
+          if(commit){
+            l.smart.warp={warp:warpGrid.copy(t.warp),quad:t.quad?.map(p=>({...p}))||null,interp:t.interp};
+            l.smart.matrix=matrixToArray(xformMatrix(t).multiply(matrixFromArray(item.smartMatrix)));
+            delete l._warpPreviewBox;
+          }else l._warpPreviewBox={x:mesh.x,y:mesh.y,w:mesh.r-mesh.x,h:mesh.b-mesh.y};
+        }else image=raster(src,b?.x||0,b?.y||0);
+        const mask=ms?raster(ms,b?.x||0,b?.y||0):null;
         l.canvas=visible(image);l.ctx=l.canvas.getContext('2d');l.mask=visible(mask);l.maskCtx=l.mask?.getContext('2d');
         l.backing=overflow?{canvas:image,mask,x:left,y:top}:null;dropLayerSolid(l);
         if(commit&&t.allowRaster){
@@ -2960,20 +3627,21 @@
     const t=xform,m=xformMatrix(t);
     if(t.warpFrame){cancelAnimationFrame(t.warpFrame);t.warpFrame=0}
     if(warpChanged(t))return paintWarp(t,commit,fast);
-    if(t.warp&&m.isIdentity){restoreTransformSource(t);render();return}
+    if(t.hasSavedWarp){const item=t.items[0];item.l.smart.warp=null;delete item.l._warpPreviewBox}
+    if(m.isIdentity&&!t.hasSavedWarp){restoreTransformSource(t);render();return}
     if(t.selectionOnly){
       const nm=makeCanvas(W,H),nc=nm.getContext("2d");
-      nc.transform(m.a,m.b,m.c,m.d,m.e,m.f);nc.drawImage(t.origMask,0,0);
+      applyInterp(nc,t.interp);nc.transform(m.a,m.b,m.c,m.d,m.e,m.f);nc.drawImage(t.origMask,0,0);
       selection=maskSelection(nm);drawOverlay();return;
     }
     if(t.selTransform){
       const targetCtx=t.editingMask?t.layer.maskCtx:t.layer.ctx;
       targetCtx.clearRect(0,0,W,H);targetCtx.drawImage(t.baseCanvas,0,0);
       targetCtx.save();targetCtx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
-      if(t.sx>1||t.sy>1)targetCtx.imageSmoothingEnabled=false;else applyInterp(targetCtx,t.interp);
+      applyInterp(targetCtx,t.interp);
       targetCtx.drawImage(t.floatCanvas,0,0);targetCtx.restore();
       const nm=makeCanvas(W,H),nc=nm.getContext("2d");
-      nc.transform(m.a,m.b,m.c,m.d,m.e,m.f);nc.drawImage(t.origMask,0,0);
+      applyInterp(nc,t.interp);nc.transform(m.a,m.b,m.c,m.d,m.e,m.f);nc.drawImage(t.origMask,0,0);
       selection=maskSelection(nm);render();return;
     }
     for(const item of t.items)mapLayer(item,m,!!commit,t.interp);
@@ -2988,9 +3656,17 @@
   function commitTransform(){
     if(!xform)return;
     const t=xform,warped=warpChanged(t);
-    if(t.warp&&!warped&&xformMatrix(t).isIdentity){cancelTransform();return}
+    if(xformMatrix(t).isIdentity){
+      // 重新打开智能对象查看网格，未动任何参数就确认时保留原图与撤销链。
+      if(!warped&&!t.hasSavedWarp){cancelTransform();return}
+      if(t.hasSavedWarp){
+        const old=readSmartWarp(t.items[0].smartWarp);
+        const geometry=(w,q)=>JSON.stringify([warpGrid.copy(w)||null,q||null]);
+        if(old&&t.interp===old.interp&&geometry(t.warp,t.quad)===geometry(old.warp,old.quad)){cancelTransform();return}
+      }
+    }
     const label=t.selectionOnly?"变换选区":t.selTransform?"自由变换选区内容":warped?"变形":"自由变换";
-    if(paintTransform(true)===false){cancelTransform();return}
+    if(paintTransform(true)===false)return;
     finishTransform();pushHistory(label,null,!!t.selectionOnly);
   }
   function cancelTransform(){
@@ -2999,6 +3675,7 @@
   }
   function flipTransform(axis){
     if(!xform)return;
+    saveWarpStep(xform);
     if(axis==="h")xform.flipX=!xform.flipX;else xform.flipY=!xform.flipY;
     paintTransform();drawOverlay();
   }
@@ -3010,8 +3687,10 @@
   function resetTransform(){
     if(!xform)return;
     const t=xform;
+    saveWarpStep(t);
     t.sx=1;t.sy=1;t.rot=0;t.skewH=0;t.skewV=0;t.flipX=false;t.flipY=false;t.refX=0;t.refY=0;
     t.cx=t.ocx??t.cx;t.cy=t.ocy??t.cy;
+    t.quad=null;if(t.warp)t.warp=freshWarp();t.activeLine=null;t.anchorSelection=[];t.split=null;
     paintTransform();drawOverlay();renderToolOpts();
   }
   function linkRatioBtn(id,on,title){
@@ -3042,8 +3721,9 @@
   }
   function setXformPosition(axis,v){
     if(!xform||!isFinite(v))return;
-    const t=xform,cur=xformAnchorWorld(t);
+    const t=xform,cur=xformAnchorWorld(t),old=warpSnapshot(t);
     if(axis==="x")t.cx+=v-cur.x;else t.cy+=v-cur.y;
+    rememberAffine(t,old);
     paintTransform();drawOverlay();renderToolOpts();
   }
   /* ---------- 变形栏和画布控制点（与文字工具的变形相互独立） ---------- */
@@ -3066,30 +3746,17 @@
       if(list.some(l=>l.adjustment)){
         toast("调整图层不能直接变形");if(!existing)cancelTransform();return;
       }
-      if(list.some(l=>l.textData||l.shapeData||l.smart)){
+      const singleSmart=t.items?.length===1&&t.items[0].smartSource&&!t.items[0].ms;
+      if(!singleSmart&&list.some(l=>l.textData||l.shapeData||l.smart)){
         if(!confirm("所选内容包含文字、形状或智能对象。应用变形后这些图层将转为像素，取消将保留原件。继续吗？")){
           if(!existing)cancelTransform();return;
         }
         t.allowRaster=true;
       }
     }
-    const prev=t.deform||"";
-    if(prev!==mode){
-      if(!mode){t.quad=null;t.warp=null}
-      else if(mode==="warp"){t.quad=null;if(!t.warp)t.warp=freshWarp()}
-      else{t.warp=null;t.quad=null}
-    }
-    if(mode==="warp"&&!t.warp){
-      t.warp=freshWarp();
-      // 选区可能比其中的像素大，不能截断透明区域上的选区边缘。
-      if(t.selTransform){
-        const b=findContentBounds(t.origMask,true);
-        if(b){
-          const m=xformMatrix(t),p=m.transformPoint({x:b.x+b.w/2,y:b.y+b.h/2});
-          Object.assign(t,{bx:b.x,by:b.y,bw:b.w,bh:b.h,cx:p.x,cy:p.y,ocx:b.x+b.w/2,ocy:b.y+b.h/2});
-        }
-      }
-    }
+    if(mode)setupWarpFrame(t,mode);
+    if(mode==="warp"&&!t.warp)t.warp=freshWarp();
+    t.split=null;t.anchorSelection=[];t.activeLine=null;
     t.deform=mode;smartLines=[];paintTransform();renderToolOpts();optsBar.scrollLeft=0;drawOverlay();
   }
   function warpIcon(style){
@@ -3111,18 +3778,30 @@
     const t=xform,w=t.warp,pop=document.createElement('div');warpPopup=pop;pop.anchor=anchor;
     pop.className='ps-warp-pop';anchor.setAttribute('aria-expanded','true');
     if(settings){
-      pop.innerHTML=`<label><input type="checkbox" ${t.hideGrid?'':'checked'}>显示网格</label><label>网格颜色<input type="color" value="${t.gridColor||'#408bff'}"></label>`;
-      pop.querySelector('[type=checkbox]').onchange=e=>{t.hideGrid=!e.target.checked;drawOverlay()};
+      pop.classList.add("ps-warp-guide-options");
+      pop.innerHTML='<label>参考线<select id="ps-grid-mode"><option value="always">始终显示</option><option value="auto">自动显示</option><option value="never">从不显示</option></select></label>'+
+        '<label><span>网格颜色</span><input type="color" value="'+(t.gridColor||"#408bff")+'"></label>'+
+        '<label><span>不透明度</span><input id="ps-grid-opacity" type="range" min="0" max="100" value="'+(t.gridOpacity??85)+'"><output>'+(t.gridOpacity??85)+'%</output></label>'+
+        '<label><span>密度</span><input id="ps-grid-density" type="number" min="0" max="5" step="1" value="'+(t.guideDensity??2)+'"></label>'+
+        '<label><input id="ps-grid-extras" type="checkbox" '+(t.extrasHidden?'':'checked')+'><span>显示网格和控制点</span></label>';
+      const mode=pop.querySelector("select");mode.value=t.guideMode||"always";
+      mode.onchange=()=>{t.guideMode=mode.value;drawOverlay()};
       pop.querySelector('[type=color]').oninput=e=>{t.gridColor=e.target.value;drawOverlay()};
+      pop.querySelector('[type=range]').oninput=e=>{t.gridOpacity=+e.target.value;pop.querySelector("output").value=t.gridOpacity+"%";drawOverlay()};
+      pop.querySelector('[type=number]').oninput=e=>{if(e.target.value!==""){t.guideDensity=clamp(Math.round(+e.target.value),0,5);drawOverlay()}};
+      pop.querySelector('[type=number]').onchange=e=>{e.target.value=t.guideDensity??2};
+      pop.querySelector('[type=checkbox]').onchange=e=>{t.extrasHidden=!e.target.checked;drawOverlay()};
     }else{
       pop.setAttribute('role','menu');
       pop.innerHTML=warpStyles.map(([id,name],i)=>`${[1,4,8,12,16].includes(i)?'<hr>':''}<button type="button" role="menuitemradio" aria-checked="${w.style===id}" data-warp-style="${id}">${warpIcon(id)}<span>${name}</span></button>`).join('');
       pop.onclick=e=>{
         const id=e.target.closest('[data-warp-style]')?.dataset.warpStyle;if(!id||t!==xform)return;
+        closeWarpPopup();
         if(id!==w.style){
+          saveWarpStep(t);clearWarpSelection(t);
           if(id==='custom'){w.base=w.style;w.style=id}
           else{
-            t.warp={...freshWarp(w.n),style:id,vertical:w.vertical,bend:w.style==='custom'&&!w.base?50:w.bend,h:w.h,v:w.v};
+            t.warp={...freshWarp(w.n,w.m),style:id,vertical:w.vertical,bend:w.style==='custom'&&!w.base?50:w.bend,h:w.h,v:w.v};
           }
         }
         renderToolOpts();paintTransform();$('ps-warp-style').focus({preventScroll:true});
@@ -3144,11 +3823,38 @@
     const title=xform.deform?"切换到自由变换":"切换到变形";
     return `<button type="button" id="ps-xf-warp" class="ps-btn icon-only ps-xf-act" aria-pressed="${!!xform.deform}" aria-label="${title}" title="${title}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" aria-hidden="true"><path d="M3 6Q12 -1 21 6L17 14Q12 10 7 14ZM5 10Q12 5 19 10M12 2.5V12M2 21Q12 13 22 21"/><path d="M1 20h2v2H1zM21 20h2v2h-2z"/></svg></button>`;
   }
+  function warpSplitIcons(t){
+    return '<span class="ps-warp-splits">'+[["cross","交叉分割变形"],["vertical","垂直分割变形"],["horizontal","水平分割变形"]].map(([id,label])=>
+      '<button type="button" class="ps-btn icon-only ps-xf-act" data-warp-split="'+id+'" aria-pressed="'+(t.split===id)+'" title="'+label+'" aria-label="'+label+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="'+(id==="vertical"?"":'M1 12h22')+(id==="horizontal"?"":'M12 1v22')+'"/></svg></button>').join("")+'</span>';
+  }
+  function warpSizeOptions(w){
+    const regular=(w.n===w.m&&[1,3,4,5].includes(w.n)&&[w.xs,w.ys].every(q=>q.every((k,i)=>Math.abs(k-i/w.n)<1e-6)));
+    return [1,3,4,5].map(n=>'<option value="'+n+'" '+(regular&&w.n===n?"selected":"")+'>'+(n===1?"默认":n+' × '+n)+'</option>').join("")+
+      (regular?'':'<option value="current" selected disabled>'+w.n+' × '+w.m+'</option>')+'<option value="custom">自定义…</option>';
+  }
+  function changeWarpGrid(t,cols,rows=cols){
+    saveWarpStep(t);clearWarpSelection(t);resizeWarpGrid(t.warp,cols,rows);renderToolOpts();paintTransform();
+  }
+  function customGridDialog(t){
+    const dlg=document.createElement("dialog");dlg.className="ps-modal ps-grid-dialog";dlg.id="ps-grid-dialog";
+    dlg.innerHTML='<form method="dialog"><h3>自定义网格大小</h3><div class="ps-grid-inputs">'+
+      [["cols","列数",t.warp.n],["rows","行数",t.warp.m]].map(([key,label,val])=>'<label>'+label+'<input type="number" id="ps-grid-'+key+'" value="'+val+'" min="1" max="'+warpGrid.limit+'" step="1" required></label>').join("")+
+      '</div><div class="ps-grid-buttons"><button type="button" class="ps-btn">取消</button><button class="ps-btn primary" type="submit">确定</button></div></form>';
+    dlg.querySelector('[type=button]').onclick=()=>dlg.close();
+    dlg.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      if(t===xform)changeWarpGrid(t,$("ps-grid-cols").valueAsNumber,$("ps-grid-rows").valueAsNumber);
+      dlg.close();
+    };
+    dlg.onclose=()=>dlg.remove();
+    app.appendChild(dlg);dlg.showModal();$('ps-grid-cols').select();
+  }
   function warpControls(t){
     if(t.deform!=='warp')return `<span class="ps-opt-tag">${t.deform==='distort'?'扭曲':'透视'}</span>`;
     const w=t.warp,custom=w.style==='custom',name=warpStyles.find(([k])=>k===w.style)[1];
     const field=(k,label,title)=>`<span class="ps-opt ps-xf-field"><label for="ps-warp-${k}">${label}</label><input id="ps-warp-${k}" data-warp-field="${k}" type="number" min="-100" max="100" step="0.1" value="${w[k].toFixed(1)}" title="${title}" ${custom?'disabled':''}><small class="ps-xf-unit">%</small></span>`;
-    return `<label class="ps-opt">网格<select id="ps-warp-grid" ${custom?'':'disabled'}>${[3,4,5].map(n=>`<option value="${n}" ${n===w.n?'selected':''}>${n} × ${n}</option>`).join('')}</select></label>
+    return `<label class="ps-opt">网格<select id="ps-warp-grid" ${custom?'':'disabled'}>${warpSizeOptions(w)}</select></label>
+      ${custom?warpSplitIcons(t):""}
       <span class="ps-opt">变形<button id="ps-warp-style" type="button" aria-haspopup="menu" aria-expanded="false">${warpIcon(w.style)}<span>${name}</span><i></i></button></span>
       <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-settings" title="网格选项" aria-label="网格选项" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path stroke-width="3" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg></button>
       <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-axis" title="切换变形方向" aria-label="切换变形方向" aria-pressed="${w.vertical}" ${custom?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 2v14m-3-3 3 3 3-3M7 20h15m-3-3 3 3-3 3M8 5Q15 0 22 5L19 13Q15 10 11 13ZM15 3v9M10 9Q15 5 20 9"/></svg></button>
@@ -3158,26 +3864,37 @@
     $('ps-xf-warp').onclick=()=>changeWarpMode(t.deform?'':'warp');
     if(!t.deform)return;
     $('ps-warp-reset').onclick=()=>{
-      if(t.deform==='warp')t.warp=freshWarp(t.warp.n);else t.quad=null;
+      saveWarpStep(t);clearWarpSelection(t);
+      if(t.deform==='warp')t.warp=freshWarp();else t.quad=null;
       renderToolOpts();paintTransform();
     };
     if(t.deform!=='warp')return;
     const w=t.warp;
     $('ps-warp-style').onclick=e=>openWarpPopup(e.currentTarget,false);
     $('ps-warp-settings').onclick=e=>openWarpPopup(e.currentTarget,true);
-    $('ps-warp-grid').onchange=e=>{resizeWarpGrid(w,+e.target.value);paintTransform()};
-    $('ps-warp-axis').onclick=e=>{w.vertical=!w.vertical;e.currentTarget.setAttribute('aria-pressed',w.vertical);paintTransform()};
+    $('ps-warp-grid').onchange=e=>{
+      if(e.target.value==="custom"){e.target.innerHTML=warpSizeOptions(w);customGridDialog(t);return}
+      changeWarpGrid(t,+e.target.value);
+    };
+    const splits=[...optsBar.querySelectorAll("[data-warp-split]")];
+    for(const b of splits)b.onclick=()=>{
+      const id=b.dataset.warpSplit;t.split=t.split===id?null:id;t.splitPoint=null;
+      for(const btn of splits)btn.setAttribute("aria-pressed",btn.dataset.warpSplit===t.split);
+      canvasArea.style.cursor=t.split?"crosshair":"move";drawOverlay();
+    };
+    $('ps-warp-axis').onclick=e=>{saveWarpStep(t);w.vertical=!w.vertical;e.currentTarget.setAttribute('aria-pressed',w.vertical);paintTransform()};
     for(const el of optsBar.querySelectorAll('[data-warp-field]')){
       const key=el.dataset.warpField;
-      el.oninput=()=>{if(Number.isFinite(el.valueAsNumber)){w[key]=clamp(el.valueAsNumber,-100,100);queueWarp(t)}};
-      el.onchange=()=>{el.value=w[key].toFixed(1);paintTransform()};
+      let hasEdit=false;
+      el.oninput=()=>{if(Number.isFinite(el.valueAsNumber)){if(!hasEdit)saveWarpStep(t);hasEdit=true;w[key]=clamp(el.valueAsNumber,-100,100);queueWarp(t)}};
+      el.onchange=()=>{hasEdit=false;el.value=w[key].toFixed(1);paintTransform()};
     }
   }
   function warpHandles(t){
     const w=t.warp,project=t.deform!=='warp',map=warpMapping(t,project);
     if(project)return unitQuad().map(({x,y},i)=>({...map(x,y),i}));
     const hs=[],n=w.n;
-    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)hs.push({...map(i/n,j/n),i:j*(n+1)+i});
+    for(let j=0;j<=w.m;j++)for(let i=0;i<=n;i++)hs.push({...map(w.xs[i],w.ys[j]),i:j*(n+1)+i});
     if(w.style!=='custom'){
       // 蓝色手柄位于预设响应最明显处，沿变形方向拖拽可直接调节弯曲。
       const test=bend=>warpMapping({...t,warp:{...w,bend}}),lo=test(-75),hi=test(75);
@@ -3190,12 +3907,128 @@
     }
     return hs;
   }
+  function warpTangents(t){
+    const w=t.warp,sel=t.anchorSelection;
+    if(t.deform!=="warp"||w.style!=="custom"||!sel?.length||t.extrasHidden)return [];
+    const base=warpMapping({...t,warp:{...w,delta:[]}}),m=warpWorld(t),out=[];
+    for(const i of sel){
+      if(i<0||i>=(w.n+1)*(w.m+1))continue;
+      for(const h of warpGrid.handles(w,i)){
+        const p=base(h.u+h.du,h.v+h.dv);
+        out.push({...h,tangent:true,x:p.x+m.a*h.dx+m.c*h.dy,y:p.y+m.b*h.dx+m.d*h.dy});
+      }
+    }
+    return out;
+  }
   function warpHit(t,pt,radius){
+    if(t.extrasHidden)return null;
     let dist=radius/zoom,hit=null;
-    for(const h of warpHandles(t)){
+    for(const h of warpHandles(t).concat(warpTangents(t))){
       const d=Math.hypot(pt.x-h.x,pt.y-h.y);if(d<=dist){dist=d;hit=h}
     }
     return hit;
+  }
+  function warpPoint(t,pt){
+    // 先用粗网格反查曲面，再在局部细分。可选中超出原始矩形的弯曲部分。
+    const map=warpMapping(t);
+    let best=Infinity,u=0,v=0;
+    const test=(a,b)=>{
+      const p=map(clamp(a,0,1),clamp(b,0,1)),d=(pt.x-p.x)**2+(pt.y-p.y)**2;
+      if(d<best){best=d;u=p.u;v=p.v}
+    };
+    for(let i=0;i<=16;i++)for(let j=0;j<=16;j++)test(i/16,j/16);
+    for(let step=1/32;step>=1/32768;step/=2){
+      const x=u,y=v;
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)test(x+a*step,y+b*step);
+    }
+    const close=key=>{
+      let index=-1,dist=6/zoom;
+      t.warp[key].forEach((k,i)=>{
+        const p=key==="xs"?map(k,v):map(u,k),d=Math.hypot(pt.x-p.x,pt.y-p.y);
+        if(d<dist){dist=d;index=i}
+      });
+      return index;
+    };
+    return {u,v,ix:close("xs"),iy:close("ys"),inside:best<(10/zoom)**2};
+  }
+  // 仅记录几何参数，不在每个手势中复制原始像素。跨越变形模式时也要还原局部坐标系。
+  const affineKeys=["cx","cy","sx","sy","rot","skewH","skewV","flipX","flipY","interp"];
+  function rememberAffine(t,old){
+    if(affineKeys.some(k=>t[k]!==old[k]))saveWarpStep(t,old);
+  }
+  function warpSnapshot(t){
+    const keys=[...affineKeys,"bx","by","bw","bh","ocx","ocy","refX","refY","lockRatio","preparedWarp","hasSavedWarp","smartFrame"];
+    return {...Object.fromEntries(keys.map(k=>[k,t[k]])),warp:warpGrid.copy(t.warp),quad:t.quad?.map(p=>({...p}))||null,deform:t.deform,
+      anchorSelection:[...(t.anchorSelection||[])],activeLine:t.activeLine};
+  }
+  function saveWarpStep(t,old=warpSnapshot(t)){
+    (t.warpUndo??=[]).push(old);if(t.warpUndo.length>40)t.warpUndo.shift();t.warpRedo=[];
+    syncHistoryButtons();
+  }
+  function undoWarp(t,redo){
+    const src=redo?t.warpRedo:t.warpUndo;if(!src?.length||action)return;
+    (redo?t.warpUndo:t.warpRedo).push(warpSnapshot(t));
+    const state=src.pop();
+    Object.assign(t,state,{split:null,box:null,splitPoint:null,warpSources:null,warp:warpGrid.read(state.warp)});
+    if(t.items?.length===1&&t.items[0].l.smart){
+      const item=t.items[0];item.l.smart.warp=item.smartWarp;delete item.l._warpPreviewBox;
+    }
+    smartLines=[];closeWarpPopup();renderToolOpts();paintTransform();drawOverlay();
+  }
+  function clearWarpSelection(t){t.anchorSelection=[];t.activeLine=null;t.split=null;t.box=null;t.splitPoint=null}
+  function splitWarp(t,p,kind){
+    if(!p.inside)return;
+    const w=t.warp,old=warpSnapshot(t);
+    if(!kind)kind=p.iy>=0?"vertical":p.ix>=0?"horizontal":"cross";
+    const col=kind!=="horizontal"&&p.ix<0&&warpGrid.editLine(w,"x",p.u);
+    const row=kind!=="vertical"&&p.iy<0&&warpGrid.editLine(w,"y",p.v);
+    clearWarpSelection(t);
+    if(col||row){
+      saveWarpStep(t,old);
+      const x=col?w.xs.indexOf(p.u):p.ix,y=row?w.ys.indexOf(p.v):p.iy;
+      if(x>=0&&y>=0)t.anchorSelection=[y*(w.n+1)+x];
+      else selectWarpLine(t,col?"x":"y",col?x:y);
+    }else toast("请选择两条网格线之间的位置，每个方向最多 12 格");
+    renderToolOpts();drawOverlay();
+  }
+  function selectWarpLine(t,axis,index){
+    const {n,m}=t.warp;t.activeLine={axis,index};
+    t.anchorSelection=Array.from({length:(axis==="x"?m:n)+1},(_,j)=>axis==="x"?j*(n+1)+index:index*(n+1)+j);
+  }
+  function eraseWarpSelection(t){
+    const w=t.warp,old=warpSnapshot(t),xs=new Set(),ys=new Set();
+    if(t.activeLine){
+      const {axis,index}=t.activeLine;
+      if(axis==="x")xs.add(w.xs[index]);else ys.add(w.ys[index]);
+    }else for(const id of t.anchorSelection||[]){
+      const [i,j]=warpGrid.indices(w,id);xs.add(w.xs[i]);ys.add(w.ys[j]);
+    }
+    let removed=false;
+    for(const k of xs)if(warpGrid.editLine(w,"x",k,true))removed=true;
+    for(const k of ys)if(warpGrid.editLine(w,"y",k,true))removed=true;
+    if(removed){saveWarpStep(t,old);clearWarpSelection(t);renderToolOpts();paintTransform()}
+  }
+  function toggleWarpHandles(t){
+    if(!t.anchorSelection?.length)return;
+    saveWarpStep(t);for(const i of t.anchorSelection)warpGrid.toggle(t.warp,i);drawOverlay();
+  }
+  function nudgeTransform(t,dx,dy,repeat){
+    if(action||!t)return;
+    const w=t.warp;
+    if(t.deform==="warp"&&w?.style==="custom"&&t.anchorSelection?.length){
+      const m=warpWorld(t).inverse();
+      if(!Number.isFinite(m.a))return;
+      if(!repeat)saveWarpStep(t);
+      const weights=warpGrid.weightNet(w,Array.from({length:(w.n+1)*(w.m+1)},(_,i)=>+t.anchorSelection.includes(i)));
+      const du=m.a*dx+m.c*dy,dv=m.b*dx+m.d*dy;
+      for(let k=0;k<w.delta.length;k+=2){
+        w.delta[k]+=weights[k]*du;w.delta[k+1]+=weights[k]*dv;
+      }
+    }else{
+      if(!repeat)saveWarpStep(t);
+      t.cx+=dx;t.cy+=dy;
+    }
+    smartLines=[];renderToolOpts();paintTransform();
   }
   function warpOutline(t,map=warpMapping(t)){
     const path=new Path2D();
@@ -3206,50 +4039,103 @@
     path.closePath();return path;
   }
   function drawWarpOverlay(c,t){
-    const project=t.deform!=='warp',map=warpMapping(t,project),w=t.warp,color=t.gridColor||'#408bff';
-    const path=warpOutline(t,map),grid=new Path2D();
-    if(!t.hideGrid&&!project){
-      for(let dir=0;dir<2;dir++)for(let j=1;j<w.n;j++)for(let i=0;i<=60;i++){
-        const p=dir?map(j/w.n,i/60):map(i/60,j/w.n);
-        if(i===0)grid.moveTo(p.x,p.y);else grid.lineTo(p.x,p.y);
+    if(t.extrasHidden)return;
+    const project=t.deform!=="warp",map=warpMapping(t,project),w=t.warp,color=t.gridColor||"#408bff";
+    const path=warpOutline(t,map),grid=new Path2D(),fine=new Path2D(),selected=new Path2D();
+    const line=(dest,axis,q)=>{
+      for(let i=0;i<=56;i++){
+        const p=axis==="x"?map(q,i/56):map(i/56,q);
+        if(i===0)dest.moveTo(p.x,p.y);else dest.lineTo(p.x,p.y);
+      }
+    };
+    const guides=!project&&t.guideMode!=="never"&&(t.guideMode!=="auto"||action?.type==="xform-grid"||t.anchorSelection?.length||t.split);
+    if(guides){
+      const density=t.guideDensity??2;
+      for(const [axis,values] of [["x",w.xs],["y",w.ys]]){
+        for(let j=0;j<values.length-1;j++){
+          if(j)line((t.activeLine?.axis===axis&&t.activeLine.index===j)?selected:grid,axis,values[j]);
+          for(let i=1;i<=density;i++)line(fine,axis,values[j]+(values[j+1]-values[j])*i/(density+1));
+        }
       }
     }
-    c.save();c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.52)';c.lineWidth=2.8/zoom;c.stroke(path);
-    c.strokeStyle=color;c.lineWidth=1.5/zoom;c.stroke(path);
-    c.globalAlpha=.85;c.lineWidth=1/zoom;c.stroke(grid);c.globalAlpha=1;
-    for(const p of warpHandles(t)){
-      const active=action?.type==='xform-grid'&&action.hit?.i===p.i,primary=p.i===-1;
-      const r=(primary?5.6:project?4.4:3.4)/zoom;
-      c.beginPath();if(primary)c.arc(p.x,p.y,r,0,2*Math.PI);else c.rect(p.x-r,p.y-r,2*r,2*r);
-      c.fillStyle=primary||active?color:'#fff';c.fill();c.strokeStyle=primary||active?'#fff':color;c.lineWidth=1.5/zoom;c.stroke();
+    if(!project&&t.split&&t.splitPoint?.inside){
+      if(t.split!=="horizontal")line(selected,"x",t.splitPoint.u);
+      if(t.split!=="vertical")line(selected,"y",t.splitPoint.v);
+    }
+    c.save();c.lineJoin="round";c.strokeStyle="rgba(0,0,0,.48)";c.lineWidth=2.5/zoom;c.stroke(path);
+    c.strokeStyle=color;c.lineWidth=1.35/zoom;c.stroke(path);
+    const opacity=(t.gridOpacity??85)/100;
+    c.globalAlpha=opacity*.35;c.lineWidth=.75/zoom;c.stroke(fine);
+    c.globalAlpha=opacity;c.lineWidth=1.1/zoom;c.stroke(grid);c.globalAlpha=1;c.lineWidth=2.1/zoom;c.stroke(selected);
+    const anchors=warpHandles(t),chosen=project?[]:t.anchorSelection||[];
+    if(t.box||chosen.length>1&&!t.activeLine){
+      let {x,y,x2,y2}=t.box||{};
+      if(!t.box){
+        const sel=anchors.filter(p=>chosen.includes(p.i)),xs=sel.map(p=>p.x),ys=sel.map(p=>p.y);
+        x=Math.min(...xs)-5/zoom;y=Math.min(...ys)-5/zoom;x2=Math.max(...xs)+5/zoom;y2=Math.max(...ys)+5/zoom;
+      }
+      c.save();c.setLineDash([4/zoom,3/zoom]);c.lineWidth=1/zoom;c.strokeRect(x,y,x2-x,y2-y);c.restore();
+    }
+    for(const h of warpTangents(t)){
+      const p=anchors[h.i];if(!p)continue;
+      c.strokeStyle=color;c.lineWidth=1/zoom;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(h.x,h.y);c.stroke();
+      c.beginPath();c.arc(h.x,h.y,3.3/zoom,0,2*Math.PI);c.fillStyle=color;c.fill();c.strokeStyle="#fff";c.stroke();
+    }
+    for(const p of anchors){
+      const active=chosen.includes(p.i)||action?.type==="xform-grid"&&action.hit?.i===p.i,primary=p.i===-1;
+      const r=(primary?5.6:project||active?4.4:3.4)/zoom;
+      c.beginPath();if(!primary&&!project&&warpGrid.linked(w,p.i))c.arc(p.x,p.y,r,0,2*Math.PI);else c.rect(p.x-r,p.y-r,2*r,2*r);
+      c.fillStyle=primary||active?color:"#fff";c.fill();c.strokeStyle=primary||active?"#fff":color;c.lineWidth=1.4/zoom;c.stroke();
     }
     c.restore();
   }
   function startWarpDrag(t,pt,e){
-    const hit=warpHit(t,pt,e.pointerType==='touch'?17:10);
-    const inverse=xformMatrix(t).inverse(),w=t.warp||freshWarp();
-    if(!hit&&t.deform!=='warp'){
-      action={type:'xform-move',sx:pt.x,sy:pt.y,start:{...t},snapTargets:collectSnapTargets()};return;
+    const hit=warpHit(t,pt,e.pointerType==="touch"?16:8);
+    const inverse=warpWorld(t).inverse(),w=t.warp||freshWarp();
+    if(!Number.isFinite(inverse.a))return;
+    if(!hit&&t.deform!=="warp"){
+      action={type:"xform-move",sx:pt.x,sy:pt.y,start:{...t},snapTargets:collectSnapTargets()};return;
     }
-    const act={type:'xform-grid',hit,sx:pt.x,sy:pt.y,inverse,quad:t.quad||unitQuad(),delta:w.delta.slice(),bend:w.bend};
-    if(!hit){
-      if(outsideTransform(pt))return;
-      // 拖动网格内部时，以离指针最近的曲面参数为中心，平滑地带动周围的交点。
-      const map=warpMapping(t);let best=Infinity,u=0,v=0;
-      for(let i=0;i<=32;i++)for(let j=0;j<=32;j++){
-        const p=map(i/32,j/32),d=(pt.x-p.x)**2+(pt.y-p.y)**2;
-        if(d<best){best=d;u=p.u;v=p.v}
+    const act={type:"xform-grid",hit,sx:pt.x,sy:pt.y,inverse,quad:t.quad||unitQuad(),delta:w.delta.slice(),bend:w.bend,before:warpSnapshot(t)};
+    if(t.deform==="warp"){
+      const old=t.anchorSelection||[];
+      if(w.style==="custom"&&(t.split||e.ctrlKey||e.metaKey)){
+        splitWarp(t,warpPoint(t,pt),t.split);return;
       }
-      act.weights=warpHandles(t).map(p=>Math.exp(-((p.u-u)**2+(p.v-v)**2)*w.n*w.n*1.1));
-      const response=warpDelta({n:w.n,delta:act.weights.flatMap(k=>[k,0])},u,v).x;
-      act.weights=act.weights.map(k=>k/Math.max(.25,response));
+      if(!hit&&e.shiftKey){
+        action={...act,boxSelect:true,old};t.activeLine=null;t.box={x:pt.x,y:pt.y,x2:pt.x,y2:pt.y};drawOverlay();return;
+      }
+      if(hit&&hit.i>=0&&!hit.tangent){
+        t.activeLine=null;
+        if(e.shiftKey&&old.includes(hit.i)){t.anchorSelection=old.filter(i=>i!==hit.i);drawOverlay();return}
+        if(!old.includes(hit.i))t.anchorSelection=e.shiftKey?[...old,hit.i]:[hit.i];
+        if(e.altKey){toggleWarpHandles(t);return}
+        act.weights=warpGrid.weightNet(w,Array.from({length:(w.n+1)*(w.m+1)},(_,i)=>+t.anchorSelection.includes(i)));
+      }else if(!hit){
+        const p=warpPoint(t,pt);
+        clearWarpSelection(t);
+        if(!p.inside){drawOverlay();return}
+        if(w.style==="custom"&&(p.ix>=0||p.iy>=0)){
+          selectWarpLine(t,p.ix>=0?"x":"y",p.ix>=0?p.ix:p.iy);
+        }
+        act.weights=warpGrid.weightsAt(w,p.u,p.v);
+      }
     }
-    action=act;canvasArea.style.cursor='grabbing';
+    action=act;canvasArea.style.cursor="grabbing";drawOverlay();
   }
   function dragWarp(t,act,pt){
     const w=t.warp,m=act.inverse,x=pt.x-act.sx,y=pt.y-act.sy;
-    const dx=(m.a*x+m.c*y)/t.bw,dy=(m.b*x+m.d*y)/t.bh,i=act.hit?.i;
+    const dx=m.a*x+m.c*y,dy=m.b*x+m.d*y,i=act.hit?.i;
+    if(act.boxSelect){
+      t.box={x:act.sx,y:act.sy,x2:pt.x,y2:pt.y};
+      const next=new Set(act.old);
+      for(const p of warpHandles(t))if(p.i>=0&&(p.x-pt.x)*(p.x-act.sx)<=0&&(p.y-pt.y)*(p.y-act.sy)<=0){
+        if(next.has(p.i))next.delete(p.i);else next.add(p.i);
+      }
+      t.anchorSelection=[...next];drawOverlay();return;
+    }
     if(!act.moved&&Math.hypot(x,y)*zoom<1)return;
+    if(!act.moved)saveWarpStep(t,act.before);
     act.moved=true;
     if(t.deform!=='warp'){
       const q=act.quad.map(p=>({...p}));
@@ -3265,12 +4151,19 @@
       $('ps-warp-bend').value=w.bend.toFixed(1);
     }else{
       if(w.style!=='custom'){w.base=w.style;w.style='custom';renderToolOpts()}
-      for(let k=0;k<w.delta.length;k+=2){
-        const weight=act.weights?act.weights[k/2]:+(k===i*2);
+      if(act.hit?.tangent)warpGrid.pullHandle(w,act.delta,act.hit,dx,dy);
+      else for(let k=0;k<w.delta.length;k+=2){
+        const weight=act.weights?.[k]||0;
         w.delta[k]=act.delta[k]+weight*dx;w.delta[k+1]=act.delta[k+1]+weight*dy;
       }
     }
     queueWarp(t);
+  }
+  function focusTransformField(id){
+    if(!xform)startTransform();
+    if(!xform)return;
+    if(xform.deform)changeWarpMode("");
+    $(id)?.focus();$(id)?.select();
   }
   function openTransformMenu(x,y){
     if(!xform)return;
@@ -3279,6 +4172,12 @@
       ["扭曲",()=>changeWarpMode('distort')],
       ["透视",()=>changeWarpMode('perspective')],
       ["变形",()=>changeWarpMode('warp')],
+      ...(xform.deform==="warp"&&xform.warp.style==="custom"?[
+        ["交叉分割变形",()=>splitWarp(xform,warpPoint(xform,clientToCanvas(x,y)),"cross")],
+        ["水平分割变形",()=>splitWarp(xform,warpPoint(xform,clientToCanvas(x,y)),"horizontal")],
+        ["垂直分割变形",()=>splitWarp(xform,warpPoint(xform,clientToCanvas(x,y)),"vertical")],
+        ...(xform.anchorSelection?.length?[["转换变形锚点",()=>toggleWarpHandles(xform)],["删除变形分割线",()=>eraseWarpSelection(xform)]]:[])
+      ]:[]),
       '---',
       ["水平翻转",()=>flipTransform("h")],
       ["垂直翻转",()=>flipTransform("v")],
@@ -3295,7 +4194,7 @@
   }
 
   /* ---------- 本地字体管理（TTF/OTF/WOFF/WOFF2 + IndexedDB & localStorage 双重持久化） ---------- */
-  const BUILTIN_FONTS=["Microsoft YaHei","PingFang SC","SimHei","KaiTi","FangSong","Arial","Georgia","Impact"];
+  const BUILTIN_FONTS=["Microsoft YaHei","PingFang SC","SimHei","KaiTi","FangSong","SimSun","Arial","Georgia","Impact","Times New Roman","Verdana","Consolas","Segoe UI"];
   /* 免费商用字体：首次选用某个字重时才按需下载原始字体文件，并缓存到 IndexedDB；之后离线直接使用。
      许可证：标小智无界黑 = SIL OFL 1.1；HarmonyOS Sans = HarmonyOS Sans 字体许可协议（未修改原文件）。 */
   const BUILTIN_FONT_CDN=[
@@ -3622,10 +4521,13 @@
     builtinFontFailedAt.delete(key);
     const meta=(def.files||{})[def.variable?400:fileW]||Object.values(def.files||{})[0];
     if(!meta)return Promise.resolve(false);
+    const cacheOnly=opts.quietError&&!force&&(location.protocol==="file:"||!navigator.onLine);
     const p=(async()=>{
       try{
         let buf=await readBuiltinFontFromCache(key);
         if(!buf){
+          // 离线入口启动只读本地字体缓存，用户选用字体时再尝试下载。
+          if(cacheOnly){builtinFontPromises.delete(key);return false}
           const skipConfirm=!!opts.skipConfirm||def.family===DEFAULT_TEXT_FONT;
           if(!skipConfirm){
             const confirmed=await confirmBuiltinFontDownload(def,w,meta);
@@ -3637,14 +4539,14 @@
         }
         await registerBuiltinFace(def,key,def.variable?Number(w):fileW,buf);
         builtinFontFailedAt.delete(key);
-        settleBuiltinDownload(key,def,w,"done",!!opts.quietError);
+        if(!cacheOnly)settleBuiltinDownload(key,def,w,"done",!!opts.quietError);
         try{rerenderAllTextLayers()}catch{}
         try{if($("ps-font-pop")&&!$("ps-font-pop").hidden)renderFontPicker()}catch{}
         return true;
       }catch{
         builtinFontFailedAt.set(key,Date.now());
         builtinFontPromises.delete(key);
-        settleBuiltinDownload(key,def,w,"error",!!opts.quietError);
+        if(!cacheOnly)settleBuiltinDownload(key,def,w,"error",!!opts.quietError);
         return false;
       }
     })();
@@ -3656,7 +4558,7 @@
     if(!builtinWebFontDef(DEFAULT_TEXT_FONT))return;
     if(defaultFontPreloadTimer){clearTimeout(defaultFontPreloadTimer);defaultFontPreloadTimer=0}
     if(builtinFontLoadedKeys.has(builtinFontKey(DEFAULT_TEXT_FONT,"400")))return;
-    // 默认字体在后台静默准备：不弹确认框；完成/失败用顶部进度卡片提示，失败时画布继续使用系统回退字体。
+    // 网页版加载本站资源，离线版启动时不发起外部请求。
     ensureBuiltinFont(DEFAULT_TEXT_FONT,"400",false,{skipConfirm:true,quietError:true});
   }
   function scheduleDefaultFontPreload(delay=350){
@@ -3697,8 +4599,15 @@
   function findOptionalFont(cands){
     return OPTIONAL_SYSTEM_FONTS.find(o=>[o.family,o.label||"",...(o.aliases||[])].some(a=>cands.some(c=>String(c).toLowerCase()===String(a).toLowerCase())));
   }
-  try{favFonts=new Set(JSON.parse(localStorage.getItem(FONT_FAV_KEY)||"[]"))}catch{}
-  try{recentFonts=JSON.parse(localStorage.getItem(FONT_REC_KEY)||"[]")}catch{}
+  function readFontNames(key){
+    try{
+      const names=JSON.parse(localStorage.getItem(key)||"[]");
+      if(Array.isArray(names))return names.filter(n=>typeof n==="string"&&n.trim());
+    }catch{}
+    return [];
+  }
+  favFonts=new Set(readFontNames(FONT_FAV_KEY));
+  recentFonts=readFontNames(FONT_REC_KEY);
   try{
     const savedMeta=JSON.parse(localStorage.getItem(FONT_META_KEY)||"[]");
     if(Array.isArray(savedMeta))importedFonts=savedMeta.filter(x=>x?.family).map(x=>({family:x.family,fileName:x.fileName||x.family,addedAt:x.addedAt||0,aliases:Array.isArray(x.aliases)?x.aliases:[],loaded:false}));
@@ -3707,6 +4616,7 @@
   try{
     const last=localStorage.getItem(FONT_LAST_KEY)||"";
     if(last&&(BUILTIN_FONTS.includes(last)||builtinWebFontDef(last)||importedFonts.some(f=>f.family===last)||findOptionalFont([last])))toolOpts.textFont=last;
+    else if(last)localStorage.removeItem(FONT_LAST_KEY);
   }catch{}
   function saveFontMeta(){
     try{localStorage.setItem(FONT_META_KEY,JSON.stringify(importedFonts.map(({family,fileName,addedAt,aliases})=>({family,fileName,addedAt,aliases:aliases||[]}))))}catch{}
@@ -3967,6 +4877,10 @@
   async function importFontFiles(files,opts={}){
     const valid=[...files].filter(f=>/\.(ttf|otf|woff2?)$/i.test(f.name||""));
     if(!valid.length){toast("请选择 TTF / OTF / WOFF / WOFF2 字体文件");return []}
+    // 导入前先结束字体悬停预览。保留打开文件时的文档、图层和选区。
+    const fromInspector=fontAnchor?.id==="ps-prop-font";
+    if(opts.applyChoice!==false)closeFontPicker(true);
+    const owner=textEdit||activeLayer(),range=textEdit&&[textEdit.selStart,textEdit.selEnd],epoch=fontChoiceEpoch;
     let loaded=0,saved=true,lastFamily="";
     const results=[];
     for(const f of valid){
@@ -3985,7 +4899,8 @@
     if(loaded){
       saveFontMeta();
       markRecentFont(lastFamily);
-      if(opts.applyChoice!==false){applyFontChoice(lastFamily,true)}
+      if(opts.applyChoice!==false&&epoch===fontChoiceEpoch&&owner===(textEdit||activeLayer())&&
+         (!range||(range[0]===textEdit.selStart&&range[1]===textEdit.selEnd)))await applyFontChoice(lastFamily,true,fromInspector);
       rerenderAllTextLayers();
       if(fontPop&&!fontPop.hidden)renderFontPicker();
       if(opts.silent!==true)toast(saved?`已永久记住本地字体：${lastFamily}`:`已导入 ${lastFamily}（本地文件页刷新后点一次即可重新载入）`);
@@ -3996,24 +4911,31 @@
 
   // 字体选择器浮层
   const fontPop=$("ps-font-pop"),fontListEl=$("ps-font-list"),fontSearchEl=$("ps-font-search"),textFloat=$("ps-text-float");
-  let fontTab="all",fontHoverPrev=null,fontHiIdx=-1;
-  function applyFontChoice(family,commit=true){
+  let fontTab="all",fontHoverPrev=null,fontHoverStyle=null,fontHiIdx=-1,fontChoiceEpoch=0,fontAnchor=null;
+  const fontButtons="#ps-font-pick-btn,#ps-tf-font,#ps-prop-font";
+  function applyFontChoice(family,commit=true,fromInspector=false){
+    const owner=textEdit||activeLayer(),epoch=++fontChoiceEpoch;
+    const baseWeight=textEdit?toolOpts.textWeight:floatTypeTarget(fromInspector)?.weight??toolOpts.textWeight;
+    const range=textEdit&&[textEdit.selStart,textEdit.selEnd];
     const importedLoaded=importedFonts.some(f=>f.family===family&&f.loaded!==false);
     const def=!importedLoaded?builtinWebFontDef(family):null;
     const applyNow=()=>{
+      if(owner!==(textEdit||activeLayer())||epoch!==fontChoiceEpoch||
+         range&&(range[0]!==textEdit.selStart||range[1]!==textEdit.selEnd))return;
       toolOpts.textFont=family;
-      toolOpts.textWeight=normalizeTextWeight(family,toolOpts.textWeight);
+      toolOpts.textWeight=normalizeTextWeight(family,baseWeight);
       if(commit){try{localStorage.setItem(FONT_LAST_KEY,family)}catch{}}
       if(textEdit){
         applyStyleToTextEdit({font:family,weight:toolOpts.textWeight},commit);
       }else if(commit){
+        if(floatTypeTarget(fromInspector))floatTypePatch({font:family,weight:toolOpts.textWeight},false,fromInspector);
         markRecentFont(family);renderToolOpts();
       }
       if($("ps-tf-font"))$("ps-tf-font").textContent=family;
       const topLbl=$("ps-font-pick-label");if(topLbl)topLbl.textContent=family;
     };
     if(!def){applyNow();return Promise.resolve(true)}
-    const weight=normalizeTextWeight(family,toolOpts.textWeight);
+    const weight=normalizeTextWeight(family,baseWeight);
     return ensureBuiltinFont(family,weight,true).then(ok=>{
       if(!ok){try{syncTextToolbars()}catch{};return false}
       applyNow();return true;
@@ -4029,9 +4951,14 @@
     if(q)list=list.filter(f=>String(f.name||f.family).toLowerCase().includes(q)||f.family.toLowerCase().includes(q)||(f.aliases||[]).some(a=>String(a).toLowerCase().includes(q)));
     return list;
   }
+  let fontPreviewTimer=0;
+  const canPreviewFont=f=>!!f&&!f.downloadOnly&&!(f.custom&&!f.loaded)&&
+    (!f.builtin||builtinFontLoadedKeys.has(builtinFontKey(f.family,normalizeTextWeight(f.family,toolOpts.textWeight))));
   function renderFontPicker(){
+    clearTimeout(fontPreviewTimer);
     if(!fontListEl)return;
     const list=filteredFonts();
+    const current=fontAnchor?.id==="ps-prop-font"?fontAnchor.textContent:toolOpts.textFont;
     fontListEl.innerHTML="";
     if(!list.length){
       fontListEl.innerHTML=`<div style="padding:18px;text-align:center;color:var(--muted);font-size:12px">暂无匹配字体，可点击右上角「+ 导入本地字体」</div>`;
@@ -4040,19 +4967,23 @@
     list.forEach((f,idx)=>{
       const row=document.createElement("div");
       const rowName=f.name||f.family;
-      row.className="ps-font-item"+(toolOpts.textFont===f.family?" is-cur":"")+(idx===fontHiIdx?" is-hi":"")+(f.downloadOnly?" is-download":"");
+      row.className="ps-font-item"+(current===f.family?" is-cur":"")+(idx===fontHiIdx?" is-hi":"")+(f.downloadOnly?" is-download":"");
       row.dataset.family=f.family;
       row.dataset.download=f.downloadOnly?"1":"";
       const recTag=f.recommended?`<span class="tag tag-rec" title="默认推荐字体：现代中文字形，免费商用">推荐</span>`:"";
       const freeTag=f.free?`<span class="tag tag-free" title="${f.freeNote||"可免费商用，具体范围以官方许可为准"}">免费商用</span>`:"";
       const tagHtml=(f.downloadOnly?"":recTag)+freeTag+(f.downloadOnly?'<span class="tag tag-get" title="点击打开字体下载页">下载</span>':f.builtin?'<span class="tag tag-builtin" title="免费商用字体，首次选用按需下载并缓存">内置</span>':f.custom?(f.loaded?'<span class="tag">本地</span>':'<span class="tag" title="点击重新选择该字体文件载入">待载入</span>'):f.optional?'<span class="tag" title="检测到本机已安装">本机</span>':"");
       const dlBtn=f.downloadUrl&&!f.downloadOnly?`<button type="button" class="dl" title="打开官方下载页">⤓</button>`:"";
-      row.innerHTML=`<span class="name" style="font-family:'${f.family}','Microsoft YaHei',sans-serif">${rowName}</span>${tagHtml}${dlBtn}<button type="button" class="fav" title="收藏/取消收藏">${favFonts.has(f.family)?"★":"☆"}</button>${f.custom?'<button type="button" class="del" title="移除本地字体">✕</button>':""}`;
+      row.innerHTML=`<span class="name"></span>${tagHtml}${dlBtn}<button type="button" class="fav" title="收藏/取消收藏">${favFonts.has(f.family)?"★":"☆"}</button>${f.custom?'<button type="button" class="del" title="移除本地字体">✕</button>':""}`;
+      const name=row.querySelector(".name");
+      name.textContent=rowName;name.title=rowName;name.style.fontFamily=JSON.stringify(f.family)+',"Microsoft YaHei",sans-serif';
       row.onmouseenter=()=>{
-        if(f.downloadOnly)return;
-        if(f.builtin&&!builtinFontLoadedKeys.has(builtinFontKey(f.family,normalizeTextWeight(f.family,toolOpts.textWeight))))return; // 未缓存的内置字体不在悬停时下载
-        if(textEdit&&fontHoverPrev===null)fontHoverPrev=cloneTextData(textEdit.td);
-        if(textEdit)applyStyleToTextEdit({font:f.family},false);
+        clearTimeout(fontPreviewTimer);
+        // 快速滚动时只预览停留的字形，避免每经过一行都重绘大图。
+        fontPreviewTimer=setTimeout(()=>{
+          if(fontPop.hidden||!row.isConnected||!row.matches(":hover")||fontHiIdx>=0)return;
+          if(canPreviewFont(f))previewTypeFont(f.family);else revertTypeFontPreview();
+        },85);
       };
       row.onmousedown=e=>e.preventDefault();
       row.onclick=e=>{
@@ -4074,51 +5005,117 @@
           toast(`请重新选择 ${f.fileName||f.family} 以恢复字体文件`);
           $("ps-font-input").click();return;
         }
-        fontHoverPrev=null;
-        markRecentFont(f.family);
-        applyFontChoice(f.family,true);
-        fontPop.hidden=true;
-        if(textEdit)textEdit.textarea.focus();
+        chooseTypeFont(f.family);
       };
       fontListEl.append(row);
     });
   }
+  function previewTypeFont(family){
+    if(!textEdit||textEdit.composing||(textEdit.selStart===textEdit.selEnd&&textEdit.td.text.length))return;
+    if(!fontHoverPrev){
+      fontHoverPrev=cloneTextData(textEdit.td);fontHoverStyle=textEdit.pendingStyle;
+    }
+    const {td,selStart,selEnd}=textEdit;
+    if(selStart!==selEnd)applyRunsPatch(td,selStart,selEnd,{font:family});
+    else if(!td.text.length)td.font=family;
+    else return;
+    syncTextEditLive();
+  }
+  function revertTypeFontPreview(){
+    clearTimeout(fontPreviewTimer);
+    if(!fontHoverPrev||!textEdit)return;
+    Object.assign(textEdit.td,fontHoverPrev);textEdit.pendingStyle=fontHoverStyle;
+    fontHoverPrev=fontHoverStyle=null;syncTextEditLive();syncTextToolbars();
+  }
+  function chooseTypeFont(family){
+    const fromInspector=fontAnchor?.id==="ps-prop-font";
+    closeFontPicker(true);
+    markRecentFont(family);applyFontChoice(family,true,fromInspector);
+  }
   function closeFontPicker(restore=false){
     if(!fontPop||fontPop.hidden)return;
-    if(restore&&fontHoverPrev&&textEdit){
-      textEdit.td=fontHoverPrev;syncTextEditLive();syncTextToolbars();
-    }
-    fontHoverPrev=null;fontPop.hidden=true;
-    if(textEdit)textEdit.textarea.focus();
+    if(restore)revertTypeFontPreview();
+    fontHoverPrev=fontHoverStyle=null;fontPop.hidden=true;
+    const anchor=fontAnchor;fontAnchor=null;
+    anchor?.setAttribute("aria-expanded","false");
+    if(textEdit)focusTextInput(textEdit.textarea);
+    else if(anchor?.isConnected&&fontPop.contains(document.activeElement))anchor.focus({preventScroll:true});
+  }
+  function positionFontPicker(){
+    if(!fontPop||fontPop.hidden)return;
+    const vv=window.visualViewport,ox=vv?.offsetLeft||0,oy=vv?.offsetTop||0;
+    const availW=vv?.width||innerWidth,availH=vv?.height||innerHeight;
+    const r=fontAnchor?.getBoundingClientRect?.()||{left:40,top:80,bottom:120};
+    fontPop.style.maxHeight=Math.max(92,Math.min(availH-12,Math.max(333,availH*.82)))+"px";
+    fontPop.style.maxWidth=Math.max(120,availW-12)+"px";
+    fontPop.classList.toggle("is-short",availH<365);
+    fontPop.classList.toggle("is-tiny",availH<185);
+    const pw=fontPop.offsetWidth,ph=fontPop.offsetHeight;
+    const below=oy+availH-r.bottom,above=r.top-oy;
+    const y=below>=ph+10||below>above?r.bottom+4:r.top-ph-4;
+    fontPop.style.left=clamp(r.left,ox+6,ox+Math.max(6,availW-pw-6))+"px";
+    fontPop.style.top=clamp(y,oy+6,oy+Math.max(6,availH-ph-6))+"px";
+  }
+  function focusFontList(){
+    // 触屏先让用户浏览字体，只有点进搜索框才唤起软键盘。
+    (isCoarse()?fontPop:fontSearchEl).focus({preventScroll:true});
   }
   function openFontPicker(anchorEl){
     if(!fontPop)return;
-    if(!fontPop.hidden){closeFontPicker(true);return}
-    fontHoverPrev=textEdit?cloneTextData(textEdit.td):null;
-    fontHiIdx=-1;
-    renderFontPicker();
-    fontPop.hidden=false;
-    const r=anchorEl?.getBoundingClientRect?.()||{left:40,bottom:120};
-    const pw=fontPop.offsetWidth||300,ph=fontPop.offsetHeight||360;
-    fontPop.style.left=clamp(r.left,6,Math.max(6,innerWidth-pw-6))+"px";
-    fontPop.style.top=clamp(r.bottom+4+ph>innerHeight?r.top-ph-4:r.bottom+4,6,Math.max(6,innerHeight-ph-6))+"px";
-    fontSearchEl.focus();
+    if(!fontPop.hidden){
+      const same=anchorEl===fontAnchor;
+      closeFontPicker(true);if(same)return;
+    }
+    fontAnchor=anchorEl;anchorEl?.setAttribute("aria-expanded","true");
+    fontHoverPrev=fontHoverStyle=null;fontHiIdx=-1;fontSearchEl.value="";
+    renderFontPicker();fontPop.hidden=false;fontListEl.scrollTop=0;
+    positionFontPicker();focusFontList();
   }
   if(fontPop){
+    // 三处入口共用一个浮层，始终在工作区顶层，避免受画布滚轮和侧栏裁剪影响。
+    app.append(fontPop);
+    window.addEventListener("resize",positionFontPicker);
+    window.visualViewport?.addEventListener("resize",positionFontPicker);
+    window.visualViewport?.addEventListener("scroll",positionFontPicker);
+    $("ps-prop-font").onclick=e=>{closeTextMorePop();openFontPicker(e.currentTarget)};
+    fontPop.addEventListener("keydown",e=>{
+      if(e.isComposing||e.keyCode===229)return;
+      if(e.key==="Escape"){e.preventDefault();closeFontPicker(true)}
+      e.stopPropagation();
+    });
     fontPop.addEventListener("pointerdown",e=>e.stopPropagation());
     fontPop.addEventListener("mousedown",e=>e.stopPropagation());
     $("ps-font-import-btn").onclick=()=>$("ps-font-input").click();
     $("ps-font-input").onchange=e=>{if(e.target.files?.length)importFontFiles(e.target.files);e.target.value=""};
-    fontSearchEl.oninput=()=>{fontHiIdx=-1;renderFontPicker()};
+    const resetFontList=()=>{
+      revertTypeFontPreview();fontHiIdx=-1;renderFontPicker();fontListEl.scrollTop=0;
+    };
+    const clearFontHighlight=()=>{
+      if(fontHiIdx<0)return;
+      fontListEl.children[fontHiIdx]?.classList.remove("is-hi");fontHiIdx=-1;
+    };
+    fontListEl.addEventListener("pointermove",clearFontHighlight,{passive:true});
+    fontPop.addEventListener("wheel",e=>{
+      if(e.ctrlKey||e.metaKey||!e.deltaY)return;
+      clearFontHighlight();
+      if(fontListEl.contains(e.target))return; // 列表内部交给浏览器，保留触控板的惯性。
+      e.preventDefault();
+      fontListEl.scrollTop+=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?fontListEl.clientHeight:1);
+    },{passive:false});
+    fontSearchEl.oninput=resetFontList;
     fontSearchEl.onkeydown=e=>{
+      if(e.isComposing||e.keyCode===229)return;
       const list=filteredFonts();
-      const previewable=f=>!!f&&!f.downloadOnly&&!(f.builtin&&!builtinFontLoadedKeys.has(builtinFontKey(f.family,normalizeTextWeight(f.family,toolOpts.textWeight))));
       if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeFontPicker(true);return}
       if(e.key==="ArrowDown"||e.key==="ArrowUp"){
         e.preventDefault();
-        fontHiIdx=e.key==="ArrowDown"?(fontHiIdx+1)%Math.max(1,list.length):(fontHiIdx-1+list.length)%Math.max(1,list.length);
-        renderFontPicker();const f=list[fontHiIdx];
-        if(previewable(f)&&textEdit)applyStyleToTextEdit({font:f.family},false);
+        if(!list.length)return;
+        clearTimeout(fontPreviewTimer);
+        fontListEl.children[fontHiIdx]?.classList.remove("is-hi");
+        fontHiIdx=e.key==="ArrowDown"?(fontHiIdx+1)%list.length:fontHiIdx<=0?list.length-1:fontHiIdx-1;
+        const row=fontListEl.children[fontHiIdx],f=list[fontHiIdx];
+        row?.classList.add("is-hi");row?.scrollIntoView({block:"nearest"});
+        if(canPreviewFont(f))previewTypeFont(f.family);else revertTypeFontPreview();
         return;
       }
       if(e.key==="Enter"&&list[Math.max(0,fontHiIdx)]){
@@ -4128,21 +5125,18 @@
           toast(`请重新选择 ${f.fileName||f.family} 以恢复字体文件`);
           $("ps-font-input").click();return;
         }
-        fontHoverPrev=null;markRecentFont(f.family);applyFontChoice(f.family,true);fontPop.hidden=true;
-        if(textEdit)textEdit.textarea.focus();
+        chooseTypeFont(f.family);
       }
     };
     $("ps-font-tabs").onclick=e=>{
       const b=e.target.closest("button[data-ftab]");if(!b)return;
       fontTab=b.dataset.ftab;fontHiIdx=-1;
       for(const x of $("ps-font-tabs").querySelectorAll("button"))x.setAttribute("aria-selected",String(x===b));
-      renderFontPicker();
+      resetFontList();focusFontList();
     };
-    fontListEl.onmouseleave=()=>{
-      if(fontHoverPrev&&textEdit){textEdit.td=cloneTextData(fontHoverPrev);syncTextEditLive()}
-    };
+    fontListEl.onmouseleave=revertTypeFontPreview;
     document.addEventListener("pointerdown",e=>{
-      if(!fontPop.hidden&&!fontPop.contains(e.target)&&!e.target.closest("#ps-font-pick-btn,#ps-tf-font"))closeFontPicker(true);
+      if(!fontPop.hidden&&!fontPop.contains(e.target)&&!e.target.closest(fontButtons))closeFontPicker(true);
     },true);
   }
 
@@ -4213,14 +5207,24 @@
     for(const r of td.runs)if(idx>=r.start&&idx<r.end)return r;
     return td.runs.at(-1);
   }
-  function spliceTextRuns(td,oldText,newText,fallbackStyle){
-    // 计算最小公共前后缀，精确保留未改字符的独立分段样式！
-    let pre=0;
-    while(pre<oldText.length&&pre<newText.length&&oldText[pre]===newText[pre])pre++;
-    let suf=0;
-    while(suf<oldText.length-pre&&suf<newText.length-pre&&oldText[oldText.length-1-suf]===newText[newText.length-1-suf])suf++;
+  function spliceTextRuns(td,oldText,newText,fallbackStyle,range){
+    // 重复字符不能靠最长公共前缀推断插入处，优先使用 beforeinput 的真实选区。
+    let pre=0,suf=0;
+    if(range){
+      pre=range.start;suf=oldText.length-range.end;
+      if(range.start===range.end&&oldText.length>newText.length){
+        if(range.kind?.endsWith("Backward"))pre=Math.max(0,pre+newText.length-oldText.length);
+        else suf=Math.max(0,suf+newText.length-oldText.length);
+      }
+      if(pre+suf>newText.length||!newText.startsWith(oldText.slice(0,pre))||!newText.endsWith(oldText.slice(oldText.length-suf)))range=null;
+    }
+    if(!range){
+      pre=0;suf=0;
+      while(pre<oldText.length&&pre<newText.length&&oldText[pre]===newText[pre])pre++;
+      while(suf<oldText.length-pre&&suf<newText.length-pre&&oldText[oldText.length-1-suf]===newText[newText.length-1-suf])suf++;
+    }
     const delEnd=oldText.length-suf,insLen=newText.length-pre-suf;
-    const insStyle=defaultCharStyle(fallbackStyle||(pre>0?styleAt(td,pre-1):td.runs[0]||td));
+    const insStyle=defaultCharStyle(fallbackStyle||styleAt(td,delEnd>pre?pre:Math.max(0,pre-1)));
     const next=[];
     for(const r of td.runs){
       if(r.end<=pre)next.push({...r});
@@ -4267,11 +5271,21 @@
 
   let measureCanvas=makeCanvas(1,1),measureCtx=measureCanvas.getContext("2d");
   function fontString(st){
-    return `${st.italic?"italic":"normal"} ${st.weight||"400"} ${st.size}px "${st.font}","Pugua Sans","Microsoft YaHei",sans-serif`;
+    return `${st.italic?"italic":"normal"} ${st.weight||"400"} ${st.size}px ${JSON.stringify(st.font)},"Pugua Sans","Microsoft YaHei",sans-serif`;
   }
+  // 保留浏览器 textarea 的 UTF-16 索引，但组合音标、Emoji 和连字符序列不能拆行或插入光标。
+  const typeGraphemes=typeof Intl.Segmenter==="function"?new Intl.Segmenter(undefined,{granularity:"grapheme"}):null;
   function layoutRichText(ctx,td){
     const m=migrateTextData(td),text=m.text,isPara=m.mode!=="point",maxW=Math.max(16,m.w-8);
     const lines=[],glyphs=[];
+    let clusters=null;
+    if(typeGraphemes&&/[\u200d\u{10000}-\u{10FFFF}]|\p{Mark}/u.test(text)){
+      clusters=new Map();
+      for(const {segment,index} of typeGraphemes.segment(text)){
+        if(segment.length>1&&segment!=="\r\n")clusters.set(index,segment);
+      }
+    }
+    const clusterAt=i=>clusters?.get(i)??String.fromCodePoint(text.codePointAt(i));
     if(m.direction==="vertical"){
       // 直排（仿 PS）：每列自上而下；段落框满一列后自动换到左侧新列，列顺序严格从右往左。
       // 中文与全角字符逐字正立；英文/数字默认按 PS 标准垂直罗马对齐旋转 90°（取消勾选“旋转英文”可改为正立逐字向下）。
@@ -4282,7 +5296,7 @@
       let col=rawCols[0],colH=0;
       const startCol=()=>{col=[];rawCols.push(col);colH=0};
       for(let i=0;i<text.length;){
-        const cp=text.codePointAt(i),chLen=cp>0xffff?2:1,ch=text.slice(i,i+chLen);
+        const ch=clusterAt(i),chLen=ch.length;
         if(ch==="\r"){i+=chLen;continue}
         if(ch==="\n"){
           col.push({start:i,end:i+chLen,ch:"\n",w:0,st:styleAt(m,i)});
@@ -4295,14 +5309,14 @@
         const cw=Math.max(0.5,ctx.measureText(glyph).width);
         const rot=rotateLatin&&isHalfwidth(glyph);
         const tracking=Number(st.tracking)||0;
-        const adv=rot?Math.max(1,cw+tracking):st.size*(m.leading??125)/100+tracking;
+        const adv=Math.max(1,(rot?cw:st.size*(m.leading??125)/100)+tracking);
         // 段落直排：当前列放不下就另起一列（向左流动）；点文字不自动换列，由回车换列
         if(isPara&&colH+adv>maxColH+0.01&&col.some(g=>g.ch!=="\n"))startCol();
         col.push({start:i,end:i+chLen,ch:glyph,w:cw,adv,st,face,rot});
         colH+=adv;
         i+=chLen;
       }
-      if(rawCols[rawCols.length-1].length===0&&rawCols.length>1)rawCols.pop();
+      // 保留末尾空列，回车后插入点应移至新列。
       if(!rawCols.length)rawCols.push([]);
       const baseRight=m.x+m.w-4;
       let cursorX=baseRight,maxColW=0,maxColHUsed=0,overflow=false;
@@ -4314,13 +5328,15 @@
         const x=cursorX-colW;
         // 段落框宽度不足以容纳下一列时视为溢出（首列始终保留）
         if(isPara&&colIdx>0&&x<m.x+1){overflow=true;break}
-        let y=m.y+4;
-        const colRec={lineIdx:colIdx,y:m.y+4,h:colW,startX:x,width:colW,items:[],bottom:0,vertical:true};
+        const useH=visible.reduce((sum,g)=>sum+g.adv,0);
+        const anchor=m.align==="center"?.5:m.align==="right"?1:0;
+        let y=m.y+4+anchor*Math.max(0,m.h-8-useH);
+        const colRec={lineIdx:colIdx,y,h:colW,startX:x,width:colW,items:[],bottom:0,vertical:true};
         for(const g of items){
           const adv=g.adv||g.st.size*(m.leading??125)/100;
           if(g.ch==="\n"){
             const rec={...g,x,y,h:Math.max(1,adv),w:colW,baselineY:y+g.st.size*0.82,lineIdx:colIdx,vertical:true};
-            colRec.items.push(rec);y+=adv;continue;
+            colRec.items.push(rec);continue;
           }
           const rot=!!g.rot,visW=rot?g.st.size:g.w;
           const rec={...g,rot,x:x+(colW-visW)/2,y,w:visW,h:adv,baselineY:y+g.st.size*0.82,lineIdx:colIdx,vertical:true};
@@ -4329,17 +5345,17 @@
         }
         colRec.bottom=y;colRec.x=colRec.startX=x;
         lines.push(colRec);
-        maxColW=Math.max(maxColW,colW);maxColHUsed=Math.max(maxColHUsed,y-m.y-4);
+        maxColW=Math.max(maxColW,colW);maxColHUsed=Math.max(maxColHUsed,useH);
         cursorX=x-Math.max(2,(m.leading??125)/100*maxSize-colW);
       }
       const totalW=Math.max(0,baseRight-Math.min(...lines.map(l=>l.x)));
       return {lines,glyphs,totalH:maxColHUsed+16,maxLineW:totalW,overflow,visibleLines:lines.length,vertical:true};
     }
     const rawLines=[];
-    let curLine=[],curW=0,i=0;
+    let curLine=[],curW=0,i=0,prevFace=null,widths=null;
     const pushRaw=()=>{rawLines.push(curLine);curLine=[];curW=0};
     while(i<text.length){
-      const cp=text.codePointAt(i),chLen=cp>0xffff?2:1,ch=text.slice(i,i+chLen);
+      const ch=clusterAt(i),chLen=ch.length;
       if(ch==="\r"){i+=chLen;continue}
       if(ch==="\n"){
         curLine.push({start:i,end:i+chLen,ch:"\n",w:0,st:styleAt(m,i)});
@@ -4349,9 +5365,22 @@
       const glyph=st.caps?ch.toUpperCase():ch;
       const scale=(st.caps==="small"&&glyph!==ch?0.76:1)*(st.script?0.65:1);
       const face=scale===1?st:{...st,size:st.size*scale};
-      ctx.font=fontString(face);
-      const cw=ctx.measureText(glyph).width+(st.tracking||0);
-      if(isPara&&curLine.length&&curW+cw>maxW){pushRaw()}
+      if(prevFace!==face){ctx.font=fontString(face);prevFace=face;widths=new Map()}
+      if(!widths.has(glyph))widths.set(glyph,ctx.measureText(glyph).width);
+      const cw=widths.get(glyph)+(st.tracking||0);
+      if(isPara&&curLine.length&&curW+cw>maxW){
+        // 先移走上一行结尾处未排完的拉丁单词；超长单词和中文仍可逐字换行。
+        const word=/^[\p{Script=Latin}\p{Number}_'’]/u;
+        if(word.test(ch)){
+          let at=curLine.length;
+          while(at>0&&word.test(curLine[at-1].ch))at--;
+          if(at>0&&at<curLine.length){
+            const tail=curLine.splice(at);pushRaw();
+            curLine=tail;curW=tail.reduce((sum,g)=>sum+g.w,0);
+          }
+        }
+        if(curW+cw>maxW)pushRaw();
+      }
       curLine.push({start:i,end:i+chLen,ch:glyph,w:Math.max(0.5,cw),st,face});
       curW+=Math.max(0.5,cw);
       i+=chLen;
@@ -4389,30 +5418,117 @@
     const firstHidden=isPara&&lines.find(line=>line.bottom>m.y+m.h);
     return {lines,glyphs,totalH,maxLineW,overflow:!!firstHidden,visibleLines:firstHidden?firstHidden.lineIdx:lines.length};
   }
-  function drawTextToLayer(layer,td){
+  function localTextPaint(layer){
+    return (layerPixels.worthwhile(W,H)||!!layerPixels.read(layer))&&!layer.backing&&!layer.smart&&localStyle(layer);
+  }
+  // Determine the affected strip from the laid-out glyphs, including newly
+  // wrapped lines, baselines and marks extending beyond the nominal line box.
+  function changedTypeRows(prev,next,top,bottom){
+    const a=prev.glyphs,b=next.glyphs;
+    const same=(g,h)=>{
+      if(g.ch!==h.ch||g.x!==h.x||g.y!==h.y||g.w!==h.w||g.baselineY!==h.baselineY||
+        (g.lineIdx<prev.visibleLines)!==(h.lineIdx<next.visibleLines))return false;
+      if(g.ch==="\n")return true;
+      const p=g.face,q=h.face;
+      return p.size===q.size&&p.font===q.font&&p.weight===q.weight&&p.italic===q.italic&&
+        p.color===q.color&&p.underline===q.underline&&p.strike===q.strike&&p.script===q.script&&
+        g.st.baseline===h.st.baseline&&g.st.size===h.st.size;
+    };
+    let i=0,j=a.length,k=b.length;
+    while(i<j&&i<k&&same(a[i],b[i]))i++;
+    while(j>i&&k>i&&same(a[j-1],b[k-1])){j--;k--}
+    let y=bottom,end=top;
+    const add=(g,layout)=>{
+      if(g.lineIdx>=layout.visibleLines||g.ch==="\n")return;
+      const pad=2*g.st.size+Math.abs(g.st.baseline||0)+4;
+      y=Math.min(y,Math.floor(g.baselineY-pad));end=Math.max(end,Math.ceil(g.baselineY+pad));
+    };
+    for(let t=i;t<j;t++)add(a[t],prev);
+    for(let t=i;t<k;t++)add(b[t],next);
+    return {top:Math.max(top,y),bottom:Math.min(bottom,end)};
+  }
+  function textPaintContext(layer,m,layout,warped,live){
+    if(!localTextPaint(layer)){
+      alphaBoundsCache.delete(layer.canvas);
+      const ctx=layer.ctx;ctx.clearRect(0,0,W,H);ctx.save();return ctx;
+    }
+    // Paragraph glyphs are clipped to the text frame. Point type can extend
+    // beyond its nominal box, particularly in an imported PSD with mixed fonts.
+    let x0=m.x,y0=m.y,x1=m.x+m.w,y1=m.y+m.h;
+    if(warped){
+      const extra=(m.h+20)*.35+12;
+      x0-=12;x1+=12;y0-=extra;y1+=extra;
+    }else if(m.mode==="point"){
+      for(const g of layout.glyphs){
+        if(g.ch==="\n"||g.lineIdx>=layout.visibleLines)continue;
+        const pad=2*g.face.size+Math.abs(g.st.baseline||0)+2;
+        x0=Math.min(x0,g.x-pad);x1=Math.max(x1,g.x+g.w+pad);
+        y0=Math.min(y0,g.y-pad);y1=Math.max(y1,(g.baselineY??g.y)+pad);
+      }
+    }
+    const b=textBoxBounds({x:x0,y:y0,w:x1-x0,h:y1-y0,matrix:m.matrix});
+    const x=clamp(Math.floor(b.x)-2,0,W-1),y=clamp(Math.floor(b.y)-2,0,H-1);
+    const w=clamp(Math.ceil(b.x+b.w)+2-x,1,W-x),h=clamp(Math.ceil(b.y+b.h)+2-y,1,H-y);
+    const old=layerPixels.read(layer);
+    const incremental=live&&!warped&&!layout.vertical&&!m.matrix&&m.mode==="paragraph"&&!hasAnyFX(layer.fx)&&
+      !layer.clipped&&!document.fonts?.status?.startsWith("loading");
+    const sameBox=incremental&&old?.editing&&old.x===x&&old.y===y&&old.canvas.width===w&&old.canvas.height===h&&
+      old.editing.x===m.x&&old.editing.y===m.y&&old.editing.w===m.w&&old.editing.h===m.h;
+    const canvas=sameBox?old.canvas:makeCanvas(w,h),ctx=canvas.getContext("2d");
+    const region=layerPixels.patch(canvas,x,y,W,H);
+    // Only the current input session owns this scratch surface. Any snapshot,
+    // document switch or committed edit freezes it before it can be shared.
+    if(incremental)region.editing={x:m.x,y:m.y,w:m.w,h:m.h,layout};
+    layerPixels.attach(layer,region);
+    ctx.save();ctx.translate(-x,-y);
+    if(sameBox){
+      const rows=changedTypeRows(old.editing.layout,layout,y,y+h);
+      const height=Math.max(0,rows.bottom-rows.top);
+      layout.repaint={x,y:rows.top,w,h:height};
+      ctx.beginPath();ctx.rect(x,rows.top,w,height);ctx.clip();
+      ctx.clearRect(x,rows.top,w,height);
+    }
+    return ctx;
+  }
+  function drawTextToLayer(layer,td,live=false){
     const m=migrateTextData(td);
     if(td&&!td.runs){Object.assign(td,m)}
     if(m.font&&builtinWebFontDef(m.font))ensureBuiltinFont(m.font,m.weight);
     for(const r of (m.runs||[]))if(r?.font&&builtinWebFontDef(r.font))ensureBuiltinFont(r.font,r.weight??m.weight);
     // 绘制、插入点和文字框共用 td 的坐标。输入法预编辑时上一帧可能完全透明，不能拿它定位。
-    alphaBoundsCache.delete(layer.canvas);
-    layer.ctx.clearRect(0,0,W,H);
-    const layout=layoutRichText(layer.ctx,m);
-    if(m.mode==="point"&&!m.psdText&&!(m.missingFonts&&m.missingFonts.length)){
-      const prevRight=td.x+td.w;
-      td.w=Math.max(60,Math.ceil(layout.maxLineW+12));
-      td.h=Math.max(m.size*1.4,Math.ceil(layout.totalH));
-      // 直排点文字保持右边缘（第一列起点）不动，新增列向左延伸
-      if(m.direction==="vertical")td.x=Math.max(0,prevRight-td.w);
+    const layout=layoutRichText(measureCtx,m);
+    if(m.mode==="point"&&!m.psdText&&!m.missingFonts?.length){
+      // 先测量，再围绕原对齐点定框。绘制、命中测试和插入点必须用同一帧的坐标。
+      const anchor=m.align==="center"?.5:m.align==="right"?1:0;
+      const w=Math.max(60,Math.ceil(layout.maxLineW+12));
+      const h=Math.max(m.size*1.4,Math.ceil(layout.totalH));
+      const x=m.x+(m.w-w)*(layout.vertical?1:anchor);
+      const y=m.y+(m.h-h)*(layout.vertical?anchor:0);
+      if(!layout.vertical){
+        for(const line of layout.lines){
+          const next=x+(anchor===1?w-line.width-4:anchor===.5?(w-line.width)/2:4);
+          const dx=next-line.startX;line.startX=next;
+          for(const g of line.items)g.x+=dx;
+        }
+      }else{
+        for(const col of layout.lines){
+          const dy=y+4+anchor*(h-8-(col.bottom-col.y))-col.y;
+          col.y+=dy;col.bottom+=dy;
+          for(const g of col.items){g.y+=dy;g.baselineY+=dy}
+        }
+      }
+      Object.assign(td,{x,y,w,h});Object.assign(m,{x,y,w,h});
     }
-    layer.ctx.save();
-    if(m.matrix)layer.ctx.transform(...m.matrix);
-    clipParagraph(layer.ctx,m);
-    layer.ctx.textBaseline="alphabetic";
-    layer.ctx.textAlign="left";
+    const warped=m.warp&&m.warp!=="none"&&Number(m.warpBend)!==0;
+    const ctx=textPaintContext(layer,m,layout,warped,live);
+    if(m.matrix)ctx.transform(...m.matrix);
+    if(!warped)clipParagraph(ctx,m);
+    ctx.textBaseline="alphabetic";
+    ctx.textAlign="left";
+    let lastFace=null;
     const paintGlyph=(c,g,ox=0,oy=0)=>{
       const st=g.face;
-      c.font=fontString(st);c.fillStyle=st.color;
+      if(st!==lastFace){lastFace=st;c.font=fontString(st);c.fillStyle=st.color}
       if(g.rot){
         const cx=g.x+g.w/2+ox;
         const bx=cx-st.size*0.30-(g.st.baseline||0)*0.6;
@@ -4429,18 +5545,18 @@
       if(st.underline)c.fillRect(g.x+ox,base+Math.max(1,st.size*0.08),g.w,Math.max(1,st.size*0.06));
       if(st.strike)c.fillRect(g.x+ox,base-st.size*0.28,g.w,Math.max(1,st.size*0.06));
     };
-    if(m.warp&&m.warp!=="none"){
+    if(warped){
       // 文字变形：先把文字栅格化到临时画布，再按列切片做弧形/凸起/波浪/旗帜弯曲
       const boxX=Math.floor(m.x-10),boxY=Math.floor(m.y-10);
-      const bw=Math.max(8,Math.ceil(Math.max(layout.maxLineW+20,m.mode==="point"?layout.maxLineW+24:m.w-8+20)));
-      const bh=Math.max(8,Math.ceil(layout.totalH+20));
+      const bw=Math.max(8,Math.ceil(m.w+20)),bh=Math.max(8,Math.ceil(m.h+20));
       const tmp=makeCanvas(bw,bh),tc=tmp.getContext("2d");
+      tc.translate(-boxX,-boxY);clipParagraph(tc,m);tc.translate(boxX,boxY);
       tc.textBaseline="alphabetic";tc.textAlign="left";
       for(const g of layout.glyphs){
         if(g.lineIdx>=layout.visibleLines||g.ch==="\n")continue;
         paintGlyph(tc,g,-boxX,-boxY);
       }
-      const bend=(m.warpBend??50)/100,amp=bh*0.24*bend;
+      const bend=clamp((m.warpBend??50)/100,-1,1),amp=bh*0.24*bend;
       const warp=m.warp;
       for(let sx=0;sx<bw;sx++){
         const u=bw>1?sx/(bw-1):0,mid=1-Math.pow(2*u-1,2);
@@ -4449,79 +5565,89 @@
         else if(warp==="rise"||warp==="bulge"){dh=bh*(1+0.32*bend*mid);dy=-(dh-bh)/2}
         else if(warp==="wave")dy=Math.sin(u*Math.PI*2)*amp*0.8;
         else if(warp==="flag")dy=Math.sin(u*Math.PI*3)*amp*0.8*(0.4+0.6*u);
-        layer.ctx.drawImage(tmp,sx,0,1,bh,boxX+sx,boxY+dy,1.4,dh);
+        ctx.drawImage(tmp,sx,0,1,bh,boxX+sx,boxY+dy,1,dh);
       }
-      layer.ctx.restore();
+      ctx.restore();
       return layout;
     }
     for(const g of layout.glyphs){
       if(g.lineIdx>=layout.visibleLines)break;
       if(g.ch==="\n")continue;
-      paintGlyph(layer.ctx,g);
+      if(layout.repaint){
+        const r=layout.repaint,pad=2*g.st.size+Math.abs(g.st.baseline||0)+4;
+        if(!r.h||g.baselineY+pad<r.y||g.baselineY-pad>r.y+r.h)continue;
+      }
+      paintGlyph(ctx,g);
     }
-    layer.ctx.restore();
+    ctx.restore();
     return layout;
   }
 
   function caretCoords(layout,td,idx){
-    const glyphs=layout.glyphs,vert=!!layout.vertical;
-    if(vert){
-      for(const g of glyphs){
-        if(g.start===idx)return {x:g.x+g.w/2,y:g.y,h:g.h,baselineY:g.baselineY,vertical:true};
-      }
-      if(glyphs.length){
-        const prev=glyphs.filter(g=>g.end<=idx).at(-1);
-        if(prev){
-          if(prev.ch==="\n"){const nextLine=layout.lines[prev.lineIdx+1];if(nextLine)return {x:nextLine.x+nextLine.h/2,y:nextLine.y+4,h:nextLine.h,baselineY:nextLine.y+4,vertical:true}}
-          return {x:prev.x+prev.w/2,y:prev.y+prev.h,h:prev.h,baselineY:prev.baselineY,vertical:true};
-        }
-      }
-      const c0=layout.lines[0];
-      return {x:c0?c0.x+c0.h/2:td.x+td.w-8,y:c0?c0.y+4:td.y+4,h:c0?c0.h:td.size*1.25,baselineY:c0?c0.y+4:td.y+4,vertical:true};
+    const line=layout.lines.find(l=>l.items.some(g=>g.start===idx||g.start<idx&&idx<g.end))||layout.lines.at(-1);
+    const next=line?.items.find(g=>g.start>=idx);
+    if(layout.vertical){
+      return {x:line?line.x+line.h/2:td.x+td.w-4,y:next?.y??line?.bottom??td.y+4,
+        h:line?.h||td.size,vertical:true};
     }
-    for(const g of glyphs){
-      if(g.start===idx)return {x:g.x,y:g.y,h:g.h,baselineY:g.baselineY};
+    const last=line?.items.at(-1);
+    const x=next?.x??(last?last.x+last.w:line?.startX??td.x+4);
+    return {x,y:line?.y??td.y+4,h:line?.h||td.size,baselineY:line?.baselineY??td.y+td.size};
+  }
+  function hitTextLine(layout,pt){
+    if(!layout?.lines?.length)return null;
+    let line=layout.lines[0],best=Infinity;
+    for(const l of layout.lines){
+      if(!layout.vertical){if(pt.y>=l.y)line=l;continue}
+      if(pt.x>=l.x&&pt.x<=l.x+l.h)return l;
+      const d=Math.abs(pt.x-(l.x+l.h/2));
+      if(d<best){best=d;line=l}
     }
-    if(glyphs.length){
-      const prev=glyphs.filter(g=>g.end<=idx).at(-1);
-      if(prev){
-        if(prev.ch==="\n"){
-          const nextLine=layout.lines[prev.lineIdx+1];
-          if(nextLine)return {x:nextLine.startX,y:nextLine.y,h:nextLine.h,baselineY:nextLine.baselineY};
-        }
-        return {x:prev.x+prev.w,y:prev.y,h:prev.h,baselineY:prev.baselineY};
-      }
-    }
-    const l0=layout.lines[0];
-    return {x:l0?l0.startX:td.x+4,y:l0?l0.y:td.y+4,h:l0?l0.h:td.size*1.25,baselineY:l0?l0.baselineY:td.y+4+td.size*0.82};
+    return line;
   }
   function hitTestTextIndex(layout,td,localPt){
-    if(!layout?.lines?.length)return 0;
-    if(layout.vertical){
-      let col=layout.lines[0],best=Infinity;
-      for(const l of layout.lines){
-        const d=Math.abs(localPt.x-(l.x+l.h/2));
-        if(localPt.x>=l.x&&localPt.x<=l.x+l.h){col=l;best=-1;break}
-        if(d<best){best=d;col=l}
-      }
-      for(const g of col.items){
-        if(g.ch==="\n")return g.start;
-        if(localPt.y<g.y+g.h/2)return g.start;
-      }
-      const last=col.items.at(-1);if(!last)return 0;
-      return last.ch==="\n"?last.start:last.end;
-    }
-    let line=layout.lines[0];
-    for(const l of layout.lines){
-      if(localPt.y>=l.y)line=l;
-    }
+    const line=hitTextLine(layout,localPt);
+    if(!line)return 0;
     for(const g of line.items){
-      if(g.ch==="\n")return g.start;
-      if(localPt.x<g.x+g.w/2)return g.start;
+      if(g.ch==="\n"||(layout.vertical?localPt.y<g.y+g.h/2:localPt.x<g.x+g.w/2))return g.start;
     }
     const last=line.items.at(-1);
-    if(!last)return 0;
-    return last.ch==="\n"?last.start:last.end;
+    return !last?td.text.length:last.ch==="\n"?last.start:last.end;
+  }
+  // PointerEvent.detail 在 Edge 的 pointerdown 上恒为 0，按同一位置的连续点击计数。
+  function selectTypeAt(e,local){
+    const te=textEdit,txt=te.td.text,layout=te.layout||layoutRichText(measureCtx,te.td);
+    const idx=hitTestTextIndex(layout,te.td,local),prev=te.tap;
+    const repeat=!e.shiftKey&&prev&&prev.kind===e.pointerType&&e.timeStamp-prev.time<460&&
+      Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<(e.pointerType==="touch"?14:5);
+    const count=repeat?prev.count%5+1:1;
+    te.tap=e.shiftKey?null:{time:e.timeStamp,x:e.clientX,y:e.clientY,kind:e.pointerType,count};
+    if(count===1){
+      if(!e.shiftKey)te.selStart=idx;
+      te.selEnd=idx;
+      action={type:"text-select",anchor:te.selStart};return;
+    }
+    if(count===5){te.selStart=0;te.selEnd=txt.length;return}
+    const items=hitTextLine(layout,local)?.items||[];
+    const hit=items.find(g=>layout.vertical?local.y<g.y+g.h:local.x<g.x+g.w)||items.at(-1);
+    const pos=hit?.start??idx;
+    if(count===4){
+      te.selStart=pos?txt.lastIndexOf("\n",pos-1)+1:0;
+      const end=txt.indexOf("\n",pos);te.selEnd=end<0?txt.length:end;return;
+    }
+    if(count===3){
+      const last=items.at(-1);
+      te.selStart=items[0]?.start??idx;
+      te.selEnd=last?.ch==="\n"?last.start:last?.end??idx;return;
+    }
+    if(typeof Intl.Segmenter==="function"){
+      const seg=new Intl.Segmenter(undefined,{granularity:"word"}).segment(txt).containing?.(pos);
+      if(seg){te.selStart=seg.index;te.selEnd=seg.index+seg.segment.length;return}
+    }
+    let ws=pos,we=pos;
+    while(ws>0&&/[\w\u4e00-\u9fa5]/.test(txt[ws-1]))ws--;
+    while(we<txt.length&&/[\w\u4e00-\u9fa5]/.test(txt[we]))we++;
+    te.selStart=ws;te.selEnd=ws===we?hit?.end??we:we;
   }
   function clipParagraph(ctx,td){
     if(td.mode==="point")return;
@@ -4532,8 +5658,12 @@
     const l=activeLayer();
     return !xform&&!editingMask&&l?.textData&&l.visible&&!l.lockPos&&targets().length===1?l:null;
   }
-  function protectText(mask=editingMask){
-    if(mask||!activeLayer()?.textData)return false;
+  function protectText(mask=editingMask,acceptSmart=false){
+    const l=activeLayer();if(mask&&l?.mask)return false;
+    if(l?.pixelLock){toast("图像像素已锁定，请先解锁");return true}
+    if(l?.smart&&!acceptSmart){toast("请先编辑智能对象内容或栅格化智能对象");return true}
+    if(l?.shapeData&&!l.smart){toast("请先在图层菜单中选择「栅格化形状」");return true}
+    if(!l?.textData)return false;
     toast("请先在图层菜单中选择「栅格化文字」，再编辑像素");return true;
   }
   function getTextEditHandles(td,rotate=false){
@@ -4550,6 +5680,12 @@
     const td=textEdit?.td||frameLayer()?.textData;
     if(!td||xform)return null;
     let best=null,d=radius/zoom;
+    // 缩小时一行文字可能比触摸命中半径还窄，框内保留插入光标的区域。
+    if(textEdit&&Math.min(td.w,td.h)<d*3){
+      const p=new DOMMatrix(td.matrix).inverse().transformPoint(pt);
+      const margin=Math.min(4/zoom,td.w*.2,td.h*.2);
+      if(p.x>td.x+margin&&p.x<td.x+td.w-margin&&p.y>td.y+margin&&p.y<td.y+td.h-margin)return null;
+    }
     for(const h of getTextEditHandles(td)){
       const dist=Math.hypot(h.x-pt.x,h.y-pt.y);
       if(dist<d){best=h;d=dist}
@@ -4591,12 +5727,15 @@
       octx.moveTo(bx+bs*0.5,by+bs*0.2);octx.lineTo(bx+bs*0.5,by+bs*0.8);octx.stroke();
     }
     // 插入光标（闪烁）
-    if(textEdit.caretOn||e===s){
+    if((s===e&&textEdit.caretOn)||textEdit.composing){
       clipParagraph(octx,td);
       const cp=caretCoords(layout,td,textEdit.selEnd);
       octx.strokeStyle=textEdit.composing?"#f59e0b":"#1c5bdc";
       octx.lineWidth=Math.max(1.5,2/zoom);
-      octx.beginPath();octx.moveTo(cp.x,cp.y+2);octx.lineTo(cp.x,cp.y+cp.h-2);octx.stroke();
+      octx.beginPath();
+      if(cp.vertical){octx.moveTo(cp.x-cp.h/2,cp.y);octx.lineTo(cp.x+cp.h/2,cp.y)}
+      else{octx.moveTo(cp.x,cp.y+2);octx.lineTo(cp.x,cp.y+cp.h-2)}
+      octx.stroke();
     }
     octx.restore();
     // 8 个控制点（屏幕空间一致大小）
@@ -4616,21 +5755,69 @@
     try{ta.focus({preventScroll:true})}catch{ta.focus()}
     return document.activeElement===ta;
   }
+  // 任务栏只在编辑文字或单独选中可编辑文字图层时出现。固定位置使用工作区相对坐标。
+  const taskBarKey="ca.ps.textTaskBar";
+  let textFloatHidden=false,textFloatPin=null,textFloatOffset=null,textFloatTarget=null;
+  try{
+    const pref=JSON.parse(localStorage.getItem(taskBarKey)||"{}");
+    textFloatHidden=pref.hidden===true;
+    if(Number.isFinite(pref.pin?.x)&&Number.isFinite(pref.pin?.y))textFloatPin=pref.pin;
+  }catch{}
+  function saveTextFloat(){
+    try{localStorage.setItem(taskBarKey,JSON.stringify({hidden:textFloatHidden,pin:textFloatPin}))}catch{}
+  }
+  function setTextFloatHidden(hidden){
+    textFloatHidden=hidden;saveTextFloat();syncProperties();
+  }
+  function floatTypeTarget(fromInspector=false){
+    if(!docs.length||editingMask||xform)return null;
+    if(textEdit)return textEdit.td;
+    const l=activeLayer();
+    return (fromInspector||tool==="move"||tool==="text")&&!multi.size&&(fromInspector||!selection)&&l?.textData&&l.visible&&!l.locked&&!hiddenParent(l)&&!ancestorMatches(l,g=>g.locked)?l.textData:null;
+  }
   function positionTextFloat(){
-    if(!textFloat||!textEdit){if(textFloat)textFloat.hidden=true;return}
+    const td=textFloatHidden?null:floatTypeTarget();
+    if(textFloatTarget!==td){
+      textFloatOffset=null;textFloatTarget=td;
+      if(textFloat.contains(textMoreAnchor))closeTextMorePop();
+    }
+    if(!td){textFloat.hidden=true;return}
     textFloat.hidden=false;
-    const tb=textBoxBounds(textEdit.td);
-    const vr=canvasArea.getBoundingClientRect();
-    const ox=showRulers?24:8,oy=showRulers?24:8;
-    const fw=textFloat.offsetWidth||360,fh=textFloat.offsetHeight||36;
-    const cx=panX+(tb.x+tb.w/2)*zoom+(textEdit.floatOff?.x||0);
-    const topPref=panY+tb.y*zoom-fh-12+(textEdit.floatOff?.y||0);
-    const botPref=panY+(tb.y+tb.h)*zoom+12+(textEdit.floatOff?.y||0);
-    const maxBottom=(window.visualViewport?window.visualViewport.height-vr.top:vr.height)-fh-12;
-    const left=clamp(cx-fw/2,ox,Math.max(ox,vr.width-fw-12));
-    const top=topPref>=oy?clamp(topPref,oy,Math.max(oy,maxBottom)):clamp(botPref,oy,Math.max(oy,maxBottom));
-    textFloat.style.left=Math.round(left)+"px";
-    textFloat.style.top=Math.round(top)+"px";
+    const tb=textBoxBounds(td),vr=canvasArea.getBoundingClientRect(),vv=window.visualViewport;
+    const ox=showRulers?24:6,oy=Math.max(ox,(vv?.offsetTop||0)-vr.top+6);
+    const fw=textFloat.offsetWidth,fh=textFloat.offsetHeight;
+    const maxY=Math.max(oy,Math.min(vr.height-12,(vv?.height||innerHeight)+(vv?.offsetTop||0)-vr.top-8)-fh);
+    const pos=textFloatPin||textFloatOffset;
+    const cx=panX+(tb.x+tb.w/2)*zoom;
+    const below=panY+(tb.y+tb.h)*zoom+12,above=panY+tb.y*zoom-fh-12;
+    const top=below<=maxY||above<oy&&below-maxY<oy-above?below:above;
+    const left=clamp(pos?.x??cx-fw/2,ox,Math.max(ox,vr.width-fw-12));
+    textFloat.style.setProperty("left",Math.round(left)+"px","important");
+    textFloat.style.setProperty("top",Math.round(clamp(pos?.y??top,oy,maxY))+"px","important");
+  }
+  function syncFloatType(td,st){
+    if(textFloat.hidden)return;
+    const font=$("ps-tf-font"),size=$("ps-tf-size"),color=$("ps-tf-color");
+    const family=st.font===MIXED?"混合":st.font;
+    if(font.textContent!==family)font.textContent=family;
+    if(document.activeElement!==size){
+      size.value=st.size===MIXED?"":st.size;size.placeholder=st.size===MIXED?"混合":"";
+    }
+    if(st.color!==MIXED&&st.color!==color.value)color.value=st.color;
+    color.classList.toggle("is-mixed",st.color===MIXED);
+    for(const b of textFloat.querySelectorAll("[data-tf-align]"))b.setAttribute("aria-pressed",String(b.dataset.tfAlign===td.align));
+  }
+  function floatTypePatch(patch,preview=false,fromInspector=false){
+    const td=floatTypeTarget(fromInspector);
+    if(!td)return;
+    if(textEdit){applyStyleToTextEdit(patch);return}
+    const chars={...patch};
+    for(const k of ["align","leading","verticalLatinRotate"]){
+      if(k in chars){td[k]=chars[k];delete chars[k]}
+    }
+    if(Object.keys(chars).length)applyRunsPatch(td,0,td.text.length,chars);
+    drawTextToLayer(activeLayer(),td);
+    if(preview){render();syncProperties()}else changed("文字属性");
   }
   function positionTextEditor(){
     if(!textEdit)return;
@@ -4646,10 +5833,16 @@
   }
   function syncTextToolbars(){
     if(!textEdit)return;
+    const step=textEdit.steps?.[textEdit.step];
+    if(step&&!textEdit.composing){
+      if(step.start!==textEdit.selStart||step.end!==textEdit.selEnd)step.reason="";
+      step.start=textEdit.selStart;step.end=textEdit.selEnd;
+    }
     syncProperties();
-    toolOpts.textLeading=textEdit.td.leading;toolOpts.textAlign=textEdit.td.align;
+  }
+  function syncTypeOptions(td,st){
+    toolOpts.textLeading=td.leading;toolOpts.textAlign=td.align;
     for(const b of optsBar.querySelectorAll("[data-talign]"))b.setAttribute("aria-pressed",String(b.dataset.talign===toolOpts.textAlign));
-    const st=inspectRangeStyles(textEdit.td,textEdit.selStart,textEdit.selEnd,textEdit.pendingStyle);
     const setVal=(sel,v,isMix)=>{const el=optsBar.querySelector(sel);if(!el)return;if(isMix){el.value="";el.placeholder="混合"}else{el.value=v;el.placeholder=""}};
     if(st.font!==MIXED)toolOpts.textFont=st.font;
     if(st.weight!==MIXED)toolOpts.textWeight=normalizeTextWeight(st.font===MIXED?toolOpts.textFont:st.font,st.weight);
@@ -4672,16 +5865,6 @@
     const iChk=optsBar.querySelector('[data-opt="textItalic"]');if(iChk)iChk.checked=st.italic===true;
     const uChk=optsBar.querySelector('[data-opt="textUnderline"]');if(uChk)uChk.checked=st.underline===true;
     const sChk=optsBar.querySelector('[data-opt="textStrike"]');if(sChk)sChk.checked=st.strike===true;
-    // 同步文字浮动栏
-    if(textFloat){
-      $("ps-tf-font").textContent=st.font===MIXED?"混合":st.font;
-      const ts=$("ps-tf-size");if(st.size===MIXED){ts.value="";ts.placeholder="混合"}else{ts.value=st.size;ts.placeholder=""}
-      if(st.color!==MIXED)$("ps-tf-color").value=st.color;
-      textFloat.querySelector('[data-tf-style="bold"]').classList.toggle("is-on",st.weight!==MIXED&&Number(st.weight)>=600);
-      textFloat.querySelector('[data-tf-style="italic"]').classList.toggle("is-on",st.italic===true);
-      textFloat.querySelector('[data-tf-style="underline"]').classList.toggle("is-on",st.underline===true);
-      textFloat.querySelector('[data-tf-style="strike"]').classList.toggle("is-on",st.strike===true);
-    }
   }
   function textEditSurface(){
     const canvas=makeCanvas(W,H);
@@ -4690,35 +5873,90 @@
   function alignPsdTextEdit(layer,td){
     if(!td.psdText||layer.textPreviewRaster===false)return null;
     // 仅进入编辑时用原始像素校准副本。只比较真实墨迹，不把空层的占位框当锚点。
-    const anchor=findContentBounds(layer.canvas,true);
+    const orig=layerPixels.read(layer);
+    const anchor=orig?layerPixels.bounds(orig,findContentBounds,true):findContentBounds(layer.canvas,true);
     if(!anchor)return null;
     const preview=textEditSurface();
     drawTextToLayer(preview,td);
-    const ink=findContentBounds(preview.canvas,true);
+    const p=layerPixels.read(preview);
+    const ink=p?layerPixels.bounds(p,findContentBounds,true):findContentBounds(preview.canvas,true);
     if(ink){
       const dx=anchor.x-ink.x,dy=anchor.y-ink.y;
       // 两个包围盒均在画布空间。已有矩阵时只调整平移，避免再次缩放或旋转差值。
       if(td.matrix){td.matrix[4]+=dx;td.matrix[5]+=dy}
       else{td.x+=dx;td.y+=dy}
     }
-    return preview;
+    return p?null:preview;
+  }
+  function restoreEditingLayer(te){
+    const {region,...props}=te.original;
+    Object.assign(te.layer,props);
+    if(region)layerPixels.attach(te.layer,region);
+  }
+  function textPaintDamage(te,old){
+    const next=layerPixels.read(te.layer);
+    if(!old||!next)return null;
+    return moveDamage([{region:old},{region:next}],0,0);
   }
   function textEditUnchanged(te){
     return te.original&&!("fx" in te.original)&&te.td.text===te.original.textData.text&&JSON.stringify(te.td)===te.startKey;
   }
-  function syncTextEditLive(){
-    if(!textEdit)return;
+  // 一次文字编辑拥有自己的撤销链，画布历史只保存最终确认的结果。
+  // 浏览器原生 textarea 的历史只保存纯文本，无法恢复字符样式和段落框。
+  function rememberTypeState(reason=""){
     const te=textEdit;
+    if(!te||te.restoring||te.composing||fontHoverPrev||action?.type.startsWith("text-resize-"))return;
+    const steps=te.steps,prev=steps[te.step],data=JSON.stringify(te.td);
+    const fx=te.editFX?te.layer.fx:null;
+    if(prev&&prev.data===data&&prev.fx===fx)return;
+    const at=performance.now(),step={data,fx,at,reason,start:te.selStart,end:te.selEnd};
+    const group=reason&&prev?.reason===reason&&at-prev.at<900&&
+      (!te.beforeInput||te.beforeInput.start===te.beforeInput.end&&te.beforeInput.start===prev.end);
+    steps.splice(group?te.step:te.step+1);
+    steps.push(step);
+    if(steps.length>60)steps.shift();
+    te.step=steps.length-1;syncHistoryButtons();
+  }
+  function restoreTypeState(direction){
+    const te=textEdit,step=te?.steps[te.step+direction];
+    if(!step||te.composing)return;
+    te.restoring=true;
+    try{
+      te.step+=direction;step.reason="";
+      delete te.td.matrix;Object.assign(te.td,JSON.parse(step.data));
+      te.pendingStyle=te.tap=te.beforeInput=null;te.caretOn=true;
+      if(te.editFX||step.fx){
+        te.layer.fx=step.fx||te.initialFX;te.editFX=!!step.fx;
+        if(te.original){
+          if(step.fx)te.original.fx=te.initialFX;
+          else delete te.original.fx;
+        }
+      }
+      te.textarea.value=te.td.text;
+      te.textarea.setSelectionRange(te.selStart=step.start,te.selEnd=step.end);
+      toolOpts.textWarp=te.td.warp;toolOpts.textWarpBend=te.td.warpBend;
+      toolOpts.textDir=te.td.direction;toolOpts.textVerticalLatin=te.td.verticalLatinRotate;
+      closeTextMorePop();syncTextEditLive();syncTextToolbars();
+    }finally{te.restoring=false;syncHistoryButtons()}
+  }
+  function typeInputRange(ta,kind){
+    return {start:ta.selectionStart,end:ta.selectionEnd,kind};
+  }
+  function syncTextEditLive(reason="",live=false){
+    if(!textEdit)return;
+    const te=textEdit,old=layerPixels.read(te.layer);
     if(textEditUnchanged(te)){
-      Object.assign(te.layer,te.original);
+      restoreEditingLayer(te);
       te.layout=layoutRichText(measureCtx,te.td);
     }else{
       // 编辑预览不能覆盖原画布：缺失字体、取消输入时无法靠重新排字还原 PSD 字形。
-      if(te.original)Object.assign(te.layer,te.preview??=textEditSurface());
-      te.layout=drawTextToLayer(te.layer,te.td);
+      if(te.original&&!localTextPaint(te.layer))Object.assign(te.layer,te.preview??=textEditSurface());
+      te.layout=drawTextToLayer(te.layer,te.td,live);
     }
     if(action?.type.startsWith("text-resize-"))syncProperties();
-    render();
+    else rememberTypeState(reason);
+    if(te.layout.repaint?.h===0)drawOverlay();
+    else render(te.layout.repaint||textPaintDamage(te,old));
     positionTextEditor();
   }
   function applyStyleToTextEdit(patch,commitPref=true){
@@ -4736,8 +5974,9 @@
     const pending=need.filter(n=>n.family!==DEFAULT_TEXT_FONT);
     if(pending.length)need.forEach(n=>{if(n.family===DEFAULT_TEXT_FONT)preloadDefaultFont()});
     if(pending.length){
+      const owner=textEdit,{selStart,selEnd}=owner;
       ensureBuiltinFont(pending[0].family,pending[0].weight,true).then(ok=>{
-        if(!textEdit)return;
+        if(textEdit!==owner||owner.selStart!==selStart||owner.selEnd!==selEnd)return;
         if(ok)applyStyleToTextEdit(patch,commitPref);
         else{try{syncTextToolbars()}catch{}}
       });
@@ -4751,6 +5990,7 @@
     }
     const td=textEdit.td,s=textEdit.selStart,e=textEdit.selEnd;
     if(patch.align!==undefined)td.align=patch.align;
+    if(patch.verticalLatinRotate!==undefined)td.verticalLatinRotate=patch.verticalLatinRotate;
     if(patch.leading!==undefined)td.leading=patch.leading;
     const charKeys=["font","weight","size","color","italic","underline","strike","tracking","caps","script","baseline"];
     if(patch.warp!==undefined)td.warp=patch.warp;
@@ -4761,11 +6001,12 @@
       if(e!==s){
         applyRunsPatch(td,s,e,charPatch);
       }else{
-        textEdit.pendingStyle={...defaultCharStyle(textEdit.pendingStyle||td),...charPatch};
+        textEdit.pendingStyle={...inspectRangeStyles(td,s,e,textEdit.pendingStyle),...charPatch};
         if(!td.text.length)Object.assign(td,charPatch);
       }
     }
-    syncTextEditLive();
+    const field=Object.keys(patch).join(",");
+    syncTextEditLive(["size","leading","tracking","color","warp,warpBend","baseline"].includes(field)?field:"");
     if(commitPref)syncTextToolbars();
   }
   const TEXT_STYLE_PRESETS={
@@ -4784,16 +6025,23 @@
   }
   function applyTextStylePreset(key){
     const pr=TEXT_STYLE_PRESETS[key];if(!pr)return;
+    if(textEdit)textEdit.pendingStyle=null;
     toolOpts.textSize=pr.size;toolOpts.textWeight=normalizeTextWeight(toolOpts.textFont,pr.weight);toolOpts.textColor=pr.color;toolOpts.textTracking=pr.tracking;toolOpts.textLeading=pr.leading;
     if(textEdit){
-      const td=textEdit.td;
-      td.size=pr.size;td.weight=normalizeTextWeight(td.font,pr.weight);td.color=pr.color;td.tracking=pr.tracking;td.leading=pr.leading;
-      if(Array.isArray(td.runs))for(const r of td.runs){if(!r)continue;r.size=pr.size;r.weight=normalizeTextWeight(r.font||td.font,pr.weight);r.color=pr.color;r.tracking=pr.tracking}
-      if(pr.fx){
+      const {td,selStart,selEnd}=textEdit;
+      const partial=selStart!==selEnd&&(selStart>0||selEnd<td.text.length);
+      if(partial)applyRunsPatch(td,selStart,selEnd,{size:pr.size,weight:pr.weight,color:pr.color,tracking:pr.tracking});
+      else{
+        td.size=pr.size;td.weight=normalizeTextWeight(td.font,pr.weight);td.color=pr.color;td.tracking=pr.tracking;td.leading=pr.leading;
+        if(Array.isArray(td.runs))for(const r of td.runs){if(!r)continue;r.size=pr.size;r.weight=normalizeTextWeight(r.font||td.font,pr.weight);r.color=pr.color;r.tracking=pr.tracking}
+      }
+      if(pr.fx&&!partial){
         if(textEdit.original&&!("fx" in textEdit.original)){
           textEdit.original.fx=textEdit.layer.fx;
           textEdit.layer.fx=cloneFX(textEdit.layer.fx);
         }
+        if(!textEdit.editFX)textEdit.initialFX=textEdit.original?.fx||textEdit.layer.fx;
+        textEdit.editFX=true;textEdit.layer.fx=cloneFX(textEdit.layer.fx);
         applyTextLayerFX(textEdit.layer,pr.fx);
       }
       syncTextEditLive();syncTextToolbars();toast("已套用文字样式「"+pr.label+"」");return;
@@ -4807,36 +6055,122 @@
     drawTextToLayer(l,td);changed("套用文字样式 · "+pr.label);syncInspectorProps();
     toast("已套用文字样式「"+pr.label+"」");
   }
+  let typePasteListeners=null;
   function closeTextMorePop(){
-    if(textMorePop){textMorePop.remove();textMorePop=null}
+    typePasteListeners?.abort();typePasteListeners=null;
+    if(textMorePop){textMorePop.remove();textMorePop=null;textMoreAnchor?.removeAttribute("aria-expanded")}
     textMoreKind="";textMoreAnchor=null;
   }
   function openTextMorePop(kind,anchor){
-    if(textMorePop&&textMoreKind===kind){closeTextMorePop();return}
+    if(textMorePop&&textMoreKind===kind&&textMoreAnchor===anchor){closeTextMorePop();return}
     closeTextMorePop();
     const pop=document.createElement("div");
     pop.className="ps-text-pop";
     pop.setAttribute("role","dialog");
-    if(kind==="style"){
-      pop.innerHTML=`<div class="ps-tp-title">文字样式</div><div class="ps-tp-hint">点击预设应用到当前文字（文字层已选或正在编辑时）</div><div class="ps-tp-presets">${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<button type="button" data-tp-preset="${id}"><span class="ps-tp-swatch" style="color:${p.color};font-size:${Math.min(26,Math.max(15,p.size*0.34))}px;font-weight:${p.weight}">Aa</span><span class="ps-tp-meta"><b>${p.label}</b><small>${p.size} 点 · 字距 ${p.tracking} · 行距 ${p.leading}%${p.fx?" · 含图层样式":""}</small></span></button>`).join("")}</div>`;
+    if(kind==="more"||kind==="sizes"){
+      const td=floatTypeTarget();if(!td)return;
+      const st=textEdit?inspectRangeStyles(td,textEdit.selStart,textEdit.selEnd,textEdit.pendingStyle):inspectRangeStyles(td,0,td.text.length);
+      pop.classList.add("ps-tf-menu","ps-tf-"+kind);
+      if(kind==="sizes"){
+        for(const value of [6,8,9,10,11,12,14,16,18,20,22,24,26,28,30,32,36,40,48,54,60,64,72,96,120,144,180,216,288,360]){
+          const b=document.createElement("button");b.type="button";b.textContent=value;
+          b.setAttribute("aria-pressed",String(st.size===value));
+          b.onclick=()=>{closeTextMorePop();toolOpts.textSize=value;floatTypePatch({size:value});keepTextFocus()};
+          pop.appendChild(b);
+        }
+      }else{
+        pop.innerHTML=`<div class="ps-tf-toggles">
+          <button type="button" data-tf-style="weight" title="粗体" aria-label="粗体"><b>B</b></button>
+          <button type="button" data-tf-style="italic" title="斜体" aria-label="斜体"><i>I</i></button>
+          <button type="button" data-tf-style="underline" title="下划线" aria-label="下划线"><u>U</u></button>
+          <button type="button" data-tf-style="strike" title="删除线" aria-label="删除线"><s>S</s></button>
+        </div>
+        ${textEdit&&isCoarse()?'<div class="ps-tf-toggles"><button type="button" data-tf-act="select-all">全选</button><button type="button" data-tf-act="paste">粘贴文字</button></div>':""}
+        <button type="button" data-tf-act="warp">创建文字变形</button>
+        <button type="button" data-tf-act="pin">${textFloatPin?"取消固定位置":"固定任务栏位置"}</button>
+        <button type="button" data-tf-act="reset">重置任务栏位置</button>
+        <button type="button" data-tf-act="hide">隐藏文字上下文任务栏</button>
+        ${textEdit?'<div class="ps-tf-end"><button type="button" data-tf-act="cancel">取消编辑</button><button type="button" data-tf-act="ok">完成编辑</button></div>':""}`;
+        for(const b of pop.querySelectorAll("[data-tf-style]")){
+          const key=b.dataset.tfStyle;
+          b.setAttribute("aria-pressed",st[key]===MIXED?"mixed":String(key==="weight"?Number(st[key])>=600:!!st[key]));
+          b.onclick=()=>{
+            const on=b.getAttribute("aria-pressed")!=="true";
+            floatTypePatch({[key]:key==="weight"?(on?"700":"400"):on});
+            b.setAttribute("aria-pressed",String(on));keepTextFocus();
+          };
+        }
+        for(const b of pop.querySelectorAll("[data-tf-act]"))b.onclick=()=>{
+          closeTextMorePop();
+          switch(b.dataset.tfAct){
+            case "select-all":
+              if(textEdit){
+                focusTextInput(textEdit.textarea);textEdit.textarea.select();
+                textEdit.selStart=0;textEdit.selEnd=textEdit.td.text.length;textEdit.pendingStyle=null;
+                syncTextToolbars();drawOverlay();
+              }
+              return;
+            case "paste":return openTextMorePop("paste",anchor);
+            case "warp":return openTextMorePop("warp",anchor);
+            case "hide":setTextFloatHidden(true);break;
+            case "reset":textFloatPin=null;textFloatOffset=null;break;
+            case "pin":textFloatPin=textFloatPin?null:{x:textFloat.offsetLeft,y:textFloat.offsetTop};textFloatOffset=null;break;
+            case "ok":return commitTextEdit();
+            case "cancel":return cancelTextEdit();
+          }
+          saveTextFloat();positionTextFloat();keepTextFocus();
+        };
+      }
+    }else if(kind==="paste"&&textEdit){
+      // 让用户通过系统菜单粘贴，不申请读取剪贴板的权限。输入框失焦时保留原选区。
+      const owner=textEdit,ta=owner.textarea,range=typeInputRange(ta,"insertFromPaste");
+      pop.classList.add("ps-tf-menu");
+      pop.style.width="min(300px,calc(100vw - 12px))";
+      pop.innerHTML=`<label for="ps-tf-paste" class="ps-tp-title">长按输入框粘贴文字</label>
+        <textarea id="ps-tf-paste" rows="3" spellcheck="false" style="width:100%;box-sizing:border-box;resize:none;border:1px solid #81818a;padding:7px;border-radius:4px;background:#85859317;color:inherit;font:16px/1.4 sans-serif;user-select:text;-webkit-user-select:text;touch-action:auto"></textarea>
+        <div class="ps-tf-end"><button type="button" data-tf-act="back">取消</button><button type="button" data-tf-act="ok" disabled>插入</button></div>`;
+      const field=pop.querySelector("textarea"),insert=pop.querySelector("[data-tf-act=ok]");
+      field.oninput=()=>{insert.disabled=!field.value};
+      pop.querySelector("[data-tf-act=back]").onclick=()=>{closeTextMorePop();focusTextInput(ta)};
+      insert.onclick=()=>{
+        const value=field.value;closeTextMorePop();
+        if(textEdit!==owner||!value)return;
+        owner.beforeInput=range;
+        ta.setRangeText(value,range.start,range.end,"end");
+        ta.dispatchEvent(new InputEvent("input",{inputType:"insertFromPaste",data:value,bubbles:true}));
+        focusTextInput(ta);
+      };
+    }else if(kind==="style"){
+      pop.innerHTML=`<div class="ps-tp-title">文字样式</div><div class="ps-tp-hint">选中部分文字时只应用字符样式，整层应用时包含行距和图层效果。</div><div class="ps-tp-presets">${Object.entries(TEXT_STYLE_PRESETS).map(([id,p])=>`<button type="button" data-tp-preset="${id}"><span class="ps-tp-swatch" style="color:${p.color};font-size:${Math.min(26,Math.max(15,p.size*0.34))}px;font-weight:${p.weight}">Aa</span><span class="ps-tp-meta"><b>${p.label}</b><small>${p.size} 点 · 字距 ${p.tracking} · 行距 ${p.leading}%${p.fx?" · 含图层样式":""}</small></span></button>`).join("")}</div>`;
     }else if(kind==="warp"){
+      const td=textEdit?.td||activeLayer()?.textData;
+      if(td){toolOpts.textWarp=td.warp||"none";toolOpts.textWarpBend=td.warpBend??50}
       const w=toolOpts.textWarp||"none";
       pop.innerHTML=`<div class="ps-tp-title">创建文字变形</div>
         <label class="ps-tp-row"><span>样式</span><select id="ps-tp-warp"><option value="none"${w==="none"?" selected":""}>无</option><option value="arc"${w==="arc"?" selected":""}>弧形</option><option value="rise"${w==="rise"?" selected":""}>凸起</option><option value="wave"${w==="wave"?" selected":""}>波浪</option><option value="flag"${w==="flag"?" selected":""}>旗帜</option></select></label>
-        <label class="ps-tp-row"><span>弯曲</span><input type="range" id="ps-tp-bend" min="0" max="100" value="${toolOpts.textWarpBend}"><output id="ps-tp-bend-val">${toolOpts.textWarpBend}%</output></label>
+        <label class="ps-tp-row"><span>弯曲</span><input type="range" id="ps-tp-bend" min="-100" max="100" value="${toolOpts.textWarpBend}"><span><input id="ps-tp-bend-val" type="number" min="-100" max="100" value="${toolOpts.textWarpBend}" aria-label="弯曲" style="width:58px">%</span></label>
         <div class="ps-tp-hint">选择「无」可取消变形；弯曲 50% 为默认强度。</div>`;
       pop.querySelector("#ps-tp-warp").onchange=e=>{
         toolOpts.textWarp=e.target.value;
         applyTextMoreWarp();
       };
-      const bend=pop.querySelector("#ps-tp-bend");
-      bend.oninput=bend.onchange=()=>{
-        toolOpts.textWarpBend=clamp(Number(bend.value)||0,0,100);
-        pop.querySelector("#ps-tp-bend-val").textContent=toolOpts.textWarpBend+"%";
-        applyTextMoreWarp();
-      };
+      const bend=pop.querySelector("#ps-tp-bend"),number=pop.querySelector("#ps-tp-bend-val");
+      for(const control of [bend,number]){
+        control.oninput=()=>{
+          if(control.value==="")return;
+          const next=clamp(Math.round(Number(control.value)),-100,100);
+          if(control===bend)number.value=next;else bend.value=next;
+          if(next===toolOpts.textWarpBend)return;
+          toolOpts.textWarpBend=next;
+          applyTextMoreWarp(true);
+        };
+        control.onchange=()=>{
+          number.value=bend.value=toolOpts.textWarpBend;
+          applyTextMoreWarp();
+        };
+      }
     }else if(kind==="char"){
-      const vertical=toolOpts.textDir==="vertical";
+      const vertical=(textEdit?.td?.direction||activeLayer()?.textData?.direction||toolOpts.textDir)==="vertical";
       pop.innerHTML=`<div class="ps-tp-title">字符 / 段落</div>
         <div class="ps-tp-checks">
           <label><input type="checkbox" id="ps-tp-italic"${toolOpts.textItalic?" checked":""}><i>斜体</i></label>
@@ -4848,31 +6182,33 @@
         <label class="ps-tp-row"><span>字距</span><input type="number" id="ps-tp-tracking" min="-20" max="100" value="${toolOpts.textTracking}"><em>px</em></label>
         <div class="ps-tp-actions"><button type="button" id="ps-tp-import">导入本地字体…</button></div>
         <div class="ps-tp-hint">更多文字设置点击左侧字体区域可搜索/收藏字体。</div>`;
-      const applyChar=()=>{
-        toolOpts.textItalic=pop.querySelector("#ps-tp-italic").checked;
-        toolOpts.textUnderline=pop.querySelector("#ps-tp-underline").checked;
-        toolOpts.textStrike=pop.querySelector("#ps-tp-strike").checked;
-        toolOpts.textVerticalLatin=pop.querySelector("#ps-tp-vlatin").checked;
-        toolOpts.textLeading=clamp(Number(pop.querySelector("#ps-tp-leading").value)||125,50,400);
-        toolOpts.textTracking=clamp(Number(pop.querySelector("#ps-tp-tracking").value)||0,-20,100);
-        if(textEdit){
-          applyStyleToTextEdit({italic:toolOpts.textItalic,underline:toolOpts.textUnderline,strike:toolOpts.textStrike,tracking:toolOpts.textTracking,leading:toolOpts.textLeading},false);
-          textEdit.td.verticalLatinRotate=!!toolOpts.textVerticalLatin;
-          syncTextEditLive();drawOverlay();
-        }else{
-          const tl=activeLayer();
-          if(tl?.textData){
-            Object.assign(tl.textData,{italic:toolOpts.textItalic,underline:toolOpts.textUnderline,strike:toolOpts.textStrike,tracking:toolOpts.textTracking,leading:toolOpts.textLeading,verticalLatinRotate:!!toolOpts.textVerticalLatin});
-            if(Array.isArray(tl.textData.runs))for(const r of tl.textData.runs){if(!r)continue;r.italic=toolOpts.textItalic;r.underline=toolOpts.textUnderline;r.strike=toolOpts.textStrike;r.tracking=toolOpts.textTracking}
-            drawTextToLayer(tl,tl.textData);changed("字符设置");
-          }
-        }
-      };
-      for(const id of ["ps-tp-italic","ps-tp-underline","ps-tp-strike","ps-tp-vlatin"])pop.querySelector("#"+id).onchange=applyChar;
-      for(const id of ["ps-tp-leading","ps-tp-tracking"]){const el=pop.querySelector("#"+id);el.oninput=el.onchange=applyChar}
+      const fields=[
+        ["italic","italic","textItalic"],["underline","underline","textUnderline"],["strike","strike","textStrike"],
+        ["vlatin","verticalLatinRotate","textVerticalLatin"],["leading","leading","textLeading"],["tracking","tracking","textTracking"]
+      ];
+      const td=textEdit?.td||activeLayer()?.textData;
+      const st=!td?{}:textEdit?inspectRangeStyles(td,textEdit.selStart,textEdit.selEnd,textEdit.pendingStyle):inspectRangeStyles(td,0,td.text.length);
+      for(const [suffix,k,option] of fields){
+        const el=pop.querySelector("#ps-tp-"+suffix),v=st[k]??td?.[k]??toolOpts[option];
+        if(el.type==="checkbox"){el.indeterminate=v===MIXED;el.checked=v===true}
+        else{el.value=v===MIXED?"":v;el.placeholder=v===MIXED?"混合":""}
+        const apply=preview=>{
+          if(el.type==="number"&&(!el.value||!el.validity.valid))return;
+          const value=el.type==="checkbox"?el.checked:Number(el.value);
+          toolOpts[option]=value;
+          if(textEdit||floatTypeTarget())floatTypePatch({[k]:value},preview);
+          else if(td&&td===activeLayer()?.textData&&!activeLayer().locked)applyProperty(k,value);
+        };
+        if(el.type==="number")el.oninput=()=>apply(true);
+        el.onchange=()=>apply(false);
+      }
       pop.querySelector("#ps-tp-import").onclick=()=>{const fi=$("ps-font-input");if(fi)fi.click()};
     }else return;
     document.body.appendChild(pop);
+    if(textFloat.contains(anchor)){
+      anchor.setAttribute("aria-expanded","true");
+      pop.addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault()});
+    }
     textMorePop=pop;textMoreKind=kind;textMoreAnchor=anchor;
     pop.addEventListener("pointerdown",e=>e.stopPropagation());
     if(kind==="style"){
@@ -4885,19 +6221,30 @@
     }
     const place=()=>{
       if(!textMorePop)return;
+      const vv=window.visualViewport,topEdge=vv?.offsetTop||0,limit=topEdge+(vv?.height||innerHeight);
+      pop.style.maxHeight=Math.max(50,Math.min(460,limit-topEdge-12))+"px";
       const r=anchor.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
       let left=clamp(r.left,6,Math.max(6,innerWidth-pw-6));
       let top=r.bottom+6;
-      if(top+ph>innerHeight-6)top=Math.max(6,r.top-ph-6);
+      if(top+ph>limit-6)top=clamp(r.top-ph-6,topEdge+6,Math.max(topEdge+6,limit-ph-6));
       pop.style.left=left+"px";pop.style.top=top+"px";
     };
-    requestAnimationFrame(place);
+    if(kind==="paste"){
+      typePasteListeners=new AbortController();
+      window.visualViewport?.addEventListener("resize",place,{signal:typePasteListeners.signal});
+      window.visualViewport?.addEventListener("scroll",place,{signal:typePasteListeners.signal});
+      place();pop.querySelector("textarea").focus({preventScroll:true});
+    }else requestAnimationFrame(place);
   }
-  function applyTextMoreWarp(){
+  function applyTextMoreWarp(preview=false){
     if(textEdit)applyStyleToTextEdit({warp:toolOpts.textWarp,warpBend:toolOpts.textWarpBend},false);
     else{
       const tl=activeLayer();
-      if(tl?.textData){tl.textData.warp=toolOpts.textWarp;tl.textData.warpBend=toolOpts.textWarpBend;drawTextToLayer(tl,tl.textData);changed("文字变形")}
+      if(tl?.textData&&!tl.locked&&!ancestorMatches(tl,g=>g.locked)){
+        tl.textData.warp=toolOpts.textWarp;tl.textData.warpBend=toolOpts.textWarpBend;
+        drawTextToLayer(tl,tl.textData);
+        if(preview)render();else changed("文字变形");
+      }
     }
     const wb=$("ps-text-warp-btn");
     if(wb){
@@ -4906,7 +6253,7 @@
     }
   }
   document.addEventListener("pointerdown",e=>{
-    if(textMorePop&&!e.target.closest?.(".ps-text-pop,#ps-text-style-btn,#ps-text-warp-btn,#ps-text-char-btn,#ps-font-pick-btn"))closeTextMorePop();
+    if(textMorePop&&!e.target.closest?.(".ps-text-pop,.ps-text-float [data-tf-pop],#ps-text-style-btn,#ps-text-warp-btn,#ps-text-char-btn,#ps-font-pick-btn"))closeTextMorePop();
   },true);
   function textToOutline(){
     const l=activeLayer();if(!l?.textData){toast("请先选择要转轮廓的文字图层");return}
@@ -4938,18 +6285,26 @@
     if(!used){const idx=layers.indexOf(layer);if(idx>=0)layers.splice(idx,1);toast("路径太短，没有字符能放下");return}
     activeIdx=layers.indexOf(layer);render();renderLayerList();changed("沿路径排字");toast("已沿路径创建文字图层（"+used+" 个字符）");
   }
-  function openTextEditor(x,y,w,h,existingLayer,mode="paragraph",prechecked=false){
+  let textOpenEpoch=0;
+  function openTextEditor(x,y,w,h,existingLayer,mode="paragraph",prechecked=false,selectAll=false,at=null){
+    if(existingLayer&&(existingLayer.locked||ancestorMatches(existingLayer,g=>g.locked))){toast("图层已锁定");return}
     if(!prechecked){
+      const epoch=++textOpenEpoch,doc=activeDocId,owner=activeLayer();
       const checkTd=existingLayer?.textData||{font:toolOpts.textFont,weight:normalizeTextWeight(toolOpts.textFont,toolOpts.textWeight),runs:[]};
       ensureBuiltinFontsForText(checkTd).then(ok=>{
-        if(ok)openTextEditor(x,y,w,h,existingLayer,mode,true);
+        if(ok&&epoch===textOpenEpoch&&doc===activeDocId&&owner===activeLayer()&&tool==="text"&&(!existingLayer||layers.includes(existingLayer))){
+          openTextEditor(x,y,w,h,existingLayer,mode,true,selectAll,at);
+        }
       });
       return;
     }
     commitTextEdit();
+    const previous=layers.filter(l=>multi.has(l.id));
+    if(activeLayer())previous.push(activeLayer());
     let layer=existingLayer||null,original=null,td;
     if(layer?.textData){
-      original={canvas:layer.canvas,ctx:layer.ctx,textData:layer.textData};
+      const region=layerPixels.read(layer);
+      original=region?{region,textData:layer.textData}:{canvas:layer.canvas,ctx:layer.ctx,textData:layer.textData};
       td=cloneTextData(layer.textData);
       if(builtinWebFontDef(td.font))ensureBuiltinFont(td.font,td.weight,true);
       toolOpts.textFont=td.font;toolOpts.textWeight=td.weight;toolOpts.textItalic=!!td.italic;
@@ -4961,6 +6316,10 @@
       toolOpts.textVerticalLatin=!!td.verticalLatinRotate;
       renderToolOpts();
     }else{
+      if(mode==="point"){
+        const anchor=toolOpts.textAlign==="center"?.5:toolOpts.textAlign==="right"?1:0;
+        if(toolOpts.textDir==="vertical"){x-=w-4;y-=h*anchor}else x-=w*anchor;
+      }
       td=migrateTextData({
         mode,text:"",x,y,w:Math.max(18,w),h:Math.max(24,h),
         font:toolOpts.textFont,weight:normalizeTextWeight(toolOpts.textFont,toolOpts.textWeight),italic:toolOpts.textItalic,
@@ -4982,28 +6341,42 @@
 
     const preview=original?alignPsdTextEdit(layer,td):null;
     textEdit={
-      el:wrap,textarea:ta,layer,original,preview,td,startKey:original?JSON.stringify(td):null,
-      selStart:td.text.length,selEnd:td.text.length,pendingStyle:null,
-      composing:null,caretOn:true,layout:null,floatOff:{x:0,y:0}
+      el:wrap,textarea:ta,layer,original,preview,previous,td,startKey:original?JSON.stringify(td):null,
+      selStart:selectAll?0:td.text.length,selEnd:td.text.length,pendingStyle:null,
+      composing:null,caretOn:true,layout:null,steps:[],step:-1,initialFX:layer.fx
     };
     const syncSelFromTA=()=>{
       if(textEdit?.textarea!==ta||textEdit.composing)return;
+      textEdit.caretOn=true;
+      if(textEdit.selStart===ta.selectionStart&&textEdit.selEnd===ta.selectionEnd)return;
       textEdit.selStart=ta.selectionStart;textEdit.selEnd=ta.selectionEnd;
       textEdit.pendingStyle=null;
       syncTextToolbars();drawOverlay();
     };
+    ta.addEventListener("beforeinput",e=>{
+      if(textEdit?.textarea!==ta||textEdit.composing||e.isComposing)return;
+      if(e.cancelable&&(e.inputType==="historyUndo"||e.inputType==="historyRedo")){
+        e.preventDefault();restoreTypeState(e.inputType==="historyUndo"?-1:1);return;
+      }
+      textEdit.beforeInput=typeInputRange(ta,e.inputType);
+    });
     ta.addEventListener("compositionstart",()=>{
       if(textEdit?.textarea!==ta)return;
       const {text,runs,fontDeps}=textEdit.td;
+      textEdit.beforeInput=typeInputRange(ta,"composition");
       textEdit.composing={text,runs,fontDeps};
     });
     const syncInput=e=>{
       if(textEdit?.textarea!==ta)return;
-      const changed=readTextInput(textEdit);
-      if(e.type==="compositionend")textEdit.composing=null;
-      textEdit.selStart=ta.selectionStart;textEdit.selEnd=ta.selectionEnd;
-      if(!textEdit.composing)textEdit.pendingStyle=null;
-      if(changed)syncTextEditLive();else drawOverlay();
+      const te=textEdit;te.caretOn=true;
+      const changed=readTextInput(te);
+      if(e.type==="compositionend")te.composing=null;
+      te.selStart=ta.selectionStart;te.selEnd=ta.selectionEnd;
+      const kind=te.beforeInput?.kind;
+      const group=["insertText","deleteContentBackward","deleteContentForward"].includes(kind)?kind:"";
+      if(changed)syncTextEditLive(group,true);
+      else{if(e.type==="compositionend")rememberTypeState();drawOverlay()}
+      if(!te.composing){te.pendingStyle=null;te.beforeInput=null}
       syncTextToolbars();
     };
     ta.addEventListener("compositionend",syncInput);
@@ -5015,6 +6388,10 @@
     ta.addEventListener("touchend",()=>setTimeout(syncSelFromTA,40));
     ta.addEventListener("keydown",e=>{
       if(textEdit?.textarea!==ta||e.isComposing||textEdit.composing)return;
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
+        e.preventDefault();e.stopPropagation();
+        restoreTypeState(e.shiftKey||e.key.toLowerCase()==="y"?1:-1);return;
+      }
       if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();commitTextEdit();return}
       if(e.key==="Escape"){e.preventDefault();cancelTextEdit();return}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){
@@ -5024,78 +6401,119 @@
     clearInterval(caretBlinkTimer);
     caretBlinkTimer=setInterval(()=>{if(textEdit){textEdit.caretOn=!textEdit.caretOn;drawOverlay()}},540);
     syncTextEditLive();
+    if(at&&!selectAll){
+      const local=new DOMMatrix(td.matrix).inverse().transformPoint(at);
+      textEdit.selStart=textEdit.selEnd=hitTestTextIndex(textEdit.layout,td,local);
+      textEdit.tap=at.tap;
+      drawOverlay();
+    }
     syncTextToolbars();renderLayerList();
-    const caretPos=td.text.length;
-    const focusNow=()=>{if(!textEdit||textEdit.textarea!==ta)return;focusTextInput(ta);try{ta.setSelectionRange(caretPos,caretPos)}catch{}};
+    const focusNow=()=>{if(!textEdit||textEdit.textarea!==ta)return;focusTextInput(ta);try{ta.setSelectionRange(textEdit.selStart,textEdit.selEnd)}catch{}};
     focusNow();
-    if(isCoarse())setTimeout(()=>{if(textEdit&&textEdit.textarea===ta&&document.activeElement!==ta)focusNow()},90);
+    if(isCoarse())setTimeout(()=>{if(textEdit&&textEdit.textarea===ta&&fontPop?.hidden&&!textMorePop&&document.activeElement!==ta)focusNow()},90);
   }
   function readTextInput(te){
     const value=te.textarea.value;
     if(value===te.td.text)return false;
     // 每次从预编辑前的分段重新计算，避免拼音中间态或撤销候选覆盖原字符样式。
     if(te.composing)Object.assign(te.td,te.composing);
-    if(value!==te.td.text)spliceTextRuns(te.td,te.td.text,value,te.pendingStyle);
+    if(value!==te.td.text)spliceTextRuns(te.td,te.td.text,value,te.pendingStyle,te.beforeInput);
     return true;
   }
   function finishTextEdit(commit){
     if(!textEdit)return;
     skipResizeFit=performance.now()+400;
-    clearInterval(caretBlinkTimer);closeFontPicker(false);
-    const te=textEdit;textEdit=null;
+    clearInterval(caretBlinkTimer);closeFontPicker(true);
+    if(textMorePop)closeTextMorePop();
+    const te=textEdit;textEdit=null;syncHistoryButtons();
     if(commit)readTextInput(te);
     te.el.remove();if(textFloat)textFloat.hidden=true;
-    const txt=te.td.text.trim();
+    const txt=te.td.text.trim(),old=layerPixels.read(te.layer);
     if(!commit||!txt||textEditUnchanged(te)){
-      if(te.original)Object.assign(te.layer,te.original);
+      if(te.original)restoreEditingLayer(te);
       else{
         const idx=layers.indexOf(te.layer);if(idx>=0)layers.splice(idx,1);
-        activeIdx=clamp(activeIdx,0,layers.length-1);
+        focusLayers(te.previous.filter(l=>layers.includes(l)));
       }
-      render();renderLayerList();return;
+      render(textPaintDamage(te,old));renderLayerList();return;
     }
     te.layer.textData=cloneTextData(te.td);
     te.layer.textPreviewRaster=false;
-    te.layer.name=txt.slice(0,14);
+    if(!te.original||te.layer.name===te.original.textData.text.trim().slice(0,14))te.layer.name=txt.slice(0,14);
     drawTextToLayer(te.layer,te.layer.textData);
-    render();renderLayerList();pushHistory(te.original?"编辑文字":"添加文字图层");
+    histChangedIds=new Set([te.layer.id]);
+    changed(te.original?"编辑文字":"添加文字图层",textPaintDamage(te,old));
   }
   function commitTextEdit(){finishTextEdit(true)}
   function cancelTextEdit(){finishTextEdit(false)}
-  // 文字浮动栏交互（保持选区不丢失 + 支持拖动 + visualViewport 避让软键盘）
+  // 文字上下文任务栏和顶部选项栏共用文字选区、字体选择器和字符弹窗。
   if(textFloat){
-    const dragH=textFloat.querySelector(".ps-tf-drag");
-    let fDrag=null;
-    dragH.addEventListener("pointerdown",e=>{
-      e.preventDefault();dragH.setPointerCapture(e.pointerId);
-      fDrag={sx:e.clientX,sy:e.clientY,ox:textEdit?.floatOff?.x||0,oy:textEdit?.floatOff?.y||0};
-    });
-    dragH.addEventListener("pointermove",e=>{
-      if(!fDrag||!textEdit)return;
-      textEdit.floatOff={x:fDrag.ox+(e.clientX-fDrag.sx),y:fDrag.oy+(e.clientY-fDrag.sy)};
+    textFloat.querySelector(".ps-tf-align").innerHTML=alignmentButtons("tf-align");
+    const grip=textFloat.querySelector(".ps-tf-drag"),scrub=textFloat.querySelector(".ps-tf-scrub");
+    const size=$("ps-tf-size"),color=$("ps-tf-color");
+    let drag=null,adjust=null;
+    grip.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();grip.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,x:e.clientX-textFloat.offsetLeft,y:e.clientY-textFloat.offsetTop};
+    };
+    grip.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;
+      const pos={x:e.clientX-drag.x,y:e.clientY-drag.y};
+      if(textFloatPin)textFloatPin=pos;else textFloatOffset=pos;
       positionTextFloat();
-    });
-    dragH.addEventListener("pointerup",()=>{fDrag=null});
-    for(const b of textFloat.querySelectorAll("button")){
-      b.onmousedown=e=>e.preventDefault();
-      b.addEventListener("pointerdown",e=>{if(isCoarse())e.preventDefault()},{passive:false});
+    };
+    grip.onlostpointercapture=()=>{drag=null;if(textFloatPin)saveTextFloat()};
+    grip.ondblclick=()=>{textFloatPin=null;textFloatOffset=null;saveTextFloat();positionTextFloat()};
+    textFloat.onmousedown=e=>{if(e.target.closest("button"))e.preventDefault()};
+    $("ps-tf-font").onclick=e=>{closeTextMorePop();openFontPicker(e.currentTarget)};
+    for(const b of textFloat.querySelectorAll("[data-tf-align]"))b.onclick=()=>{
+      toolOpts.textAlign=b.dataset.tfAlign;floatTypePatch({align:b.dataset.tfAlign});keepTextFocus();
+    };
+    for(const b of textFloat.querySelectorAll("[data-tf-pop]"))b.onclick=()=>{
+      openTextMorePop(b.dataset.tfPop,b);
+    };
+    const setSize=(v,preview)=>{
+      if(!Number.isFinite(v))return;
+      toolOpts.textSize=clamp(Math.round(v),1,4000);
+      floatTypePatch({size:toolOpts.textSize},preview);
+    };
+    scrub.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();scrub.setPointerCapture(e.pointerId);
+      adjust={id:e.pointerId,x:e.clientX,value:size.valueAsNumber||toolOpts.textSize};
+    };
+    scrub.onpointermove=e=>{
+      if(adjust?.id!==e.pointerId)return;
+      const dx=e.clientX-adjust.x;
+      const value=clamp(adjust.value+Math.round(dx*(e.shiftKey?5:.5)),1,4000);
+      if(size.valueAsNumber!==value){adjust.moved=true;setSize(value,true)}
+    };
+    scrub.onlostpointercapture=()=>{
+      if(adjust?.moved&&!textEdit&&floatTypeTarget())changed("文字属性");
+      adjust=null;keepTextFocus();
+    };
+    size.oninput=()=>{if(size.validity.valid)setSize(size.valueAsNumber,true)};
+    size.onchange=()=>setSize(size.valueAsNumber,false);
+    size.onblur=()=>{if(floatTypeTarget())syncProperties()};
+    size.onkeydown=e=>{
+      if(e.key==="Enter"){e.preventDefault();size.blur();keepTextFocus()}
+    };
+    color.oninput=()=>{toolOpts.textColor=color.value;floatTypePatch({color:color.value},true)};
+    color.onchange=()=>{if(!textEdit&&floatTypeTarget())changed("文字属性");keepTextFocus()};
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&textMorePop){
+        e.preventDefault();e.stopPropagation();closeTextMorePop();keepTextFocus();
+      }
+    },true);
+    // 编辑完成后的短暂禁缩放期仍可能旋转屏幕，始终按实际工作区夹紧任务栏。
+    const keepBarInView=()=>{if(!textFloat.hidden)positionTextFloat()};
+    window.visualViewport?.addEventListener("scroll",keepBarInView);
+    window.visualViewport?.addEventListener("resize",keepBarInView);
+    if(typeof ResizeObserver==="function"){
+      const observer=new ResizeObserver(keepBarInView);
+      observer.observe(canvasArea);observer.observe(textFloat);
     }
-    $("ps-tf-font").onclick=e=>openFontPicker(e.currentTarget);
-    $("ps-tf-size").oninput=e=>{const v=clamp(Number(e.target.value)||1,1,4000);toolOpts.textSize=v;applyStyleToTextEdit({size:v},true)};
-    $("ps-tf-color").oninput=e=>{toolOpts.textColor=e.target.value;applyStyleToTextEdit({color:e.target.value},true)};
-    for(const b of textFloat.querySelectorAll("[data-tf-style]"))b.onclick=()=>{
-      if(!textEdit)return;
-      const st=b.dataset.tfStyle;
-      if(st==="bold"){const on=!b.classList.contains("is-on");applyStyleToTextEdit({weight:on?"700":"400"},true)}
-      else if(st==="italic")applyStyleToTextEdit({italic:!b.classList.contains("is-on")},true);
-      else if(st==="underline")applyStyleToTextEdit({underline:!b.classList.contains("is-on")},true);
-      else if(st==="strike")applyStyleToTextEdit({strike:!b.classList.contains("is-on")},true);
-      keepTextFocus();
-    };
-    for(const b of textFloat.querySelectorAll("[data-tf-act]"))b.onclick=()=>{
-      if(b.dataset.tfAct==="ok")commitTextEdit();else cancelTextEdit();
-    };
-    window.visualViewport?.addEventListener("resize",()=>{positionTextFloat();if(textEdit)positionTextEditor()});
   }
 
   /* ---------- 经典 PS 图层样式弹窗（多实例描边/投影 + 角度盘 + 嵌套渐变编辑器） ---------- */
@@ -5176,7 +6594,8 @@
         <div class="ps-field"><div class="ps-field-head"><span>混合模式</span></div><select data-sp="layer.blend">${blendSel.innerHTML}</select></div>
         ${rng("layer.opacity","不透明度",l.opacity,0,100,"%")}
         <div class="ps-section-title">高级混合</div>
-        ${rng("fx.fillOpacity","填充不透明度",fx.fillOpacity??100,0,100,"%")}`;
+        ${rng("fx.fillOpacity","填充不透明度",fx.fillOpacity??100,0,100,"%")}
+        <label class="ps-row-check"><input type="checkbox" data-sp="fx.blendClipped"${fx.blendClipped!==false?" checked":""}> 将剪贴图层混合成组</label>`;
     }else if(styleTab.startsWith("stroke:")){
       const idx=Number(styleTab.split(":")[1])||0,st=fx.strokes[idx]||fx.strokes[0];
       html=`<div class="ps-section-title">描边${fx.strokes.length>1?" "+(idx+1):""}</div>
@@ -5287,13 +6706,13 @@
       cb.checked=!!t?.on;
     }
   }
-  function openStyleDialog(layer){
+  function openStyleDialog(layer,tab="blend"){
     if(!layer||layer.isFolder){toast("请选择普通图层或文字图层");return}
     styleLayer=layer;
     styleLayer.fx=normalizeFX(styleLayer.fx);
     styleBackup={blend:layer.blend,opacity:layer.opacity,fx:cloneFX(layer.fx)};
     $("ps-style-layer-name").textContent=layer.name;
-    styleTab="blend";renderStylePane();
+    styleTab=tab==="backdropBlur"?"blend":tab;renderStylePane();
     styleDlg.showModal();
   }
   styleList.addEventListener("click",e=>{
@@ -5379,21 +6798,215 @@
   function updateActiveThumb(){
     const l=activeLayer();if(!l||l.isFolder)return;
     const item=layerListEl.querySelector(`.ps-layer-item[data-id="${l.id}"] .main-thumb canvas`);
-    if(item){const tctx=item.getContext("2d");tctx.clearRect(0,0,item.width,item.height);tctx.drawImage(l.canvas,0,0,item.width,item.height)}
+    if(item&&!l.textData)paintLayerThumbnail(item,l);
     if(l.mask){
       const mitem=layerListEl.querySelector(`.ps-layer-item[data-id="${l.id}"] .mask-thumb canvas`);
-      if(mitem){const tctx=mitem.getContext("2d");tctx.clearRect(0,0,mitem.width,mitem.height);tctx.drawImage(l.mask,0,0,mitem.width,mitem.height)}
+      if(mitem)fitLayerThumb(mitem,l.mask);
     }
   }
-  let dragLayerIdx=-1,dragDupAlt=false,dragFxLayer=null;
-  function copyLayerStyleTo(src,dst){
+  function paintLayerThumbnail(dest,l){
+    const p=layerPixels.read(l);
+    if(p)layerPixels.thumbnail(p,dest);else fitLayerThumb(dest,l.canvas);
+  }
+  function fitLayerThumb(dest,src){
+    const c=dest.getContext("2d"),k=Math.min(dest.width/src.width,dest.height/src.height);
+    const w=Math.max(1,Math.round(src.width*k)),h=Math.max(1,Math.round(src.height*k));
+    c.clearRect(0,0,dest.width,dest.height);c.imageSmoothingQuality="high";
+    c.drawImage(src,Math.floor((dest.width-w)/2),Math.floor((dest.height-h)/2),w,h);
+  }
+  function layerEffects(fx){
+    const rows=[],add=(v,label,tab)=>{if(v?.on||v?._muted)rows.push({v,label,tab})};
+    fx?.strokes?.forEach((v,i)=>add(v,"描边"+(i?" "+(i+1):""),"stroke:"+i));
+    for(const [key,label] of Object.entries({innerShadow:"内阴影",innerGlow:"内发光",colorOverlay:"颜色叠加",gradOverlay:"渐变叠加",outerGlow:"外发光",backdropBlur:"背景模糊"}))add(fx?.[key],label,key);
+    fx?.dropShadows?.forEach((v,i)=>add(v,"投影"+(i?" "+(i+1):""),"dropShadow:"+i));
+    return rows;
+  }
+  const foldedEffects=new WeakSet();
+  function effectPanel(l,el,eye){
+    const effects=layerEffects(l.fx);
+    if(!effects.length)return;
+    const panel=document.createElement("div"),toggle=document.createElement("button");
+    panel.className="ps-layer-effects";panel.dataset.owner=l.id;
+    toggle.className="ps-effects-toggle";toggle.type="button";toggle.title="展开或收起图层效果";
+    const fold=()=>{
+      panel.hidden=foldedEffects.has(l);toggle.setAttribute("aria-expanded",String(!panel.hidden));
+      toggle.innerHTML='<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 5-5 5 5"/></svg>';
+    };
+    fold();el.append(toggle);
+    toggle.onclick=e=>{e.stopPropagation();if(panel.hidden)foldedEffects.delete(l);else foldedEffects.add(l);fold()};
+    for(const entry of [null,...effects]){
+      const row=document.createElement("div"),name=document.createElement("button"),switcher=eye.cloneNode(true);
+      row.className="ps-fx-entry";name.type="button";name.textContent=entry?.label||"效果";
+      const visible=entry?entry.v.on:effects.some(it=>it.v.on);
+      switcher.classList.toggle("is-off",!visible);
+      switcher.title=(visible?"隐藏":"显示")+name.textContent;switcher.setAttribute("aria-label",switcher.title);
+      switcher.setAttribute("aria-pressed",String(!!visible));
+      switcher.onclick=()=>{
+        const restoreGroup=!entry&&!visible&&effects.some(it=>it.v._groupMute);
+        for(const {v} of entry?[entry]:effects){
+          if(!entry&&visible&&!v.on)continue;
+          if(restoreGroup&&!v._groupMute)continue;
+          v.on=!visible;v._muted=visible;v._groupMute=!entry&&visible;
+        }
+        changed((visible?"隐藏":"显示")+name.textContent);
+      };
+      name.onclick=()=>{selectRow(l,false);openStyleDialog(l,entry?.tab||"blend")};
+      row.append(switcher,name);panel.append(row);
+    }
+    return panel;
+  }
+  // 使用指针捕获。原生 HTML 拖放会把文本传给 Edge 的拖动搜索，尤其是 Alt 和 fx。
+  function installLayerDrag(){
+    let drag=null,raf=0,suppress=false;
+    const rows=()=>Array.from(layerListEl.querySelectorAll(".ps-layer-item"));
+    let seam=null;
+    function clipBoundary(e){
+      if(!e.altKey||drag||e.pointerType==="touch"||e.target.closest("input,textarea,.ps-layer-fx-tag"))return null;
+      const row=e.target.closest(".ps-layer-item");
+      // 依据下方图层的顶部命中分界线，兼容上层展开的效果条目与图层间距。
+      const y=e.clientY;
+      if(row){const b=row.getBoundingClientRect();if(y>b.top+5&&y<b.bottom-5)return null}
+      const list=rows();
+      for(let i=1;i<list.length;i++){
+        const upper=list[i-1],idx=+upper.dataset.idx,layer=layers[idx],under=layers[idx-1];
+        if(+list[i].dataset.idx!==idx-1||!layer||!under||layer.isFolder||under.isFolder||under.folderId!==layer.folderId)continue;
+        if(Math.abs(list[i].getBoundingClientRect().top-y)<=5)return list[i];
+      }
+      return null;
+    }
+    function markSeam(row){
+      if(seam===row)return;
+      seam?.classList.remove("is-clip-boundary");seam=row;
+      seam?.classList.add("is-clip-boundary");
+    }
+    layerListEl.addEventListener("pointermove",e=>markSeam(clipBoundary(e)));
+    layerListEl.addEventListener("pointerleave",()=>markSeam(null));
+    window.addEventListener("keyup",e=>{if(e.key==="Alt")markSeam(null)});
+    window.addEventListener("blur",()=>markSeam(null));
+    layerListEl.addEventListener("pointerdown",e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      const lower=clipBoundary(e);if(!lower)return;
+      e.preventDefault();e.stopImmediatePropagation();markSeam(null);
+      suppress=true;setTimeout(()=>{suppress=false},350);
+      focusLayers([layers[Number(lower.dataset.idx)+1]]);toggleClip();
+    },true);
+    function clear(){
+      if(!drag)return;
+      cancelAnimationFrame(raf);
+      if(drag.timer)clearTimeout(drag.timer);
+      drag.mark?.removeAttribute("data-drop");drag.ghost?.remove();
+      drag.row.classList.remove("is-source","is-longpress");
+      layerListEl.classList.remove("is-layer-dragging");
+      const id=drag.id;drag=null;
+      if(layerListEl.hasPointerCapture(id))layerListEl.releasePointerCapture(id);
+    }
+    function update(){
+      const d=drag;if(!d?.ghost)return;
+      const rect=layerListEl.getBoundingClientRect(),x=d.x,y=d.y;
+      let row=null,mode="",v=0;
+      if(x>=rect.left-12&&x<=rect.right+12&&y>=rect.top-20&&y<=rect.bottom+22){
+        const nodes=rows();
+        const hit=document.elementFromPoint(clamp(x,rect.left+1,rect.right-1),clamp(y,rect.top+1,rect.bottom-1));
+        const fxGroup=hit?.closest(".ps-layer-effects");
+        row=hit?.closest(".ps-layer-item")||nodes.find(r=>r.dataset.id===fxGroup?.dataset.owner);
+        if(!row||!layerListEl.contains(row)){
+          let min=Infinity;
+          for(const r of nodes){
+            const b=r.getBoundingClientRect(),dist=Math.max(b.top-y,y-b.bottom,0);
+            if(dist<min){min=dist;row=r}
+          }
+        }
+        if(row){
+          const b=row.getBoundingClientRect(),t=(y-b.top)/Math.max(1,b.height);
+          mode=d.fx?"fx":t>.2&&t<.8&&row.classList.contains("is-folder")&&!d.src.isFolder?"into":t<.5?"above":"below";
+          const other=layers[+row.dataset.idx];
+          if(other?.background&&!d.fx)mode="above";
+          if(row===d.row&&(!d.alt||d.fx)||d.fx&&row.classList.contains("is-folder")||!d.alt&&!d.fx&&chosen(d.src)&&other&&chosen(other))row=null;
+        }
+        const edge=Math.min(25,rect.height*.2);
+        v=y<rect.top+edge?-Math.ceil((rect.top+edge-y)/3):y>rect.bottom-edge?Math.ceil((y-rect.bottom+edge)/3):0;
+      }
+      if(d.mark!==row||mode!==d.mode){
+        d.mark?.removeAttribute("data-drop");d.mark=row;d.mode=mode;
+        row?.setAttribute("data-drop",mode);
+      }
+      const label=d.fx?(d.alt?"复制效果":"移动效果"):(d.alt?"复制":"移动");
+      d.ghost.textContent=(row?label:"取消")+"  ·  "+d.src.name;
+      d.ghost.style.transform="translate("+clamp(x+13,4,innerWidth-d.ghost.offsetWidth-6)+"px,"+clamp(y+13,4,innerHeight-38)+"px)";
+      cancelAnimationFrame(raf);
+      if(v)raf=requestAnimationFrame(()=>{
+        const before=layerListEl.scrollTop;layerListEl.scrollTop+=v;
+        if(drag===d&&before!==layerListEl.scrollTop)update();
+      });
+    }
+    function finish(e){
+      const d=drag;
+      if(!d||d.id!==e.pointerId)return;
+      if(d.ghost){d.x=e.clientX;d.y=e.clientY;update()}
+      const to=d.mark&&layers.find(l=>String(l.id)===d.mark.dataset.id);
+      const moved=!!d.ghost||d.scrolling||d.long;
+      clear();
+      if(!moved)return;
+      suppress=true;setTimeout(()=>{suppress=false},300);
+      if(!d.ghost&&d.long){layerMenu({preventDefault(){},stopPropagation(){},clientX:d.x,clientY:d.y,target:d.row},d.src);return}
+      if(!d.ghost||!to||!layers.includes(d.src))return;
+      if(d.fx)copyLayerStyleTo(d.src,to,!d.alt);
+      else if(d.alt)duplicateLayerForDrag(d.src,to,d.mode==="above",d.mode==="into");
+      else reorder(d.src,to,d.mode==="above",d.mode==="into");
+      const active=layerListEl.querySelector(".ps-layer-item.is-active");
+      active?.scrollIntoView({block:"nearest",inline:"nearest"});
+    }
+    layerListEl.addEventListener("dragstart",e=>e.preventDefault());
+    layerListEl.addEventListener("click",e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();suppress=false}},true);
+    layerListEl.addEventListener("pointerdown",e=>{
+      suppress=false;
+      if(e.button!==0||!e.isPrimary||e.target.closest("button,input,select,textarea,[contenteditable]"))return;
+      const row=e.target.closest(".ps-layer-item");if(!row)return;
+      const src=layers[Number(row.dataset.idx)];if(!src)return;
+      clear();
+      if(document.activeElement?.matches("input,select")&&!layerListEl.contains(document.activeElement))document.activeElement.blur();
+      const fx=!!e.target.closest(".ps-layer-fx-tag"),touch=e.pointerType==="touch";
+      const d=drag={id:e.pointerId,row,src,fx,touch,x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,alt:!!e.altKey||touch&&fx,scroll:layerListEl.scrollTop};
+      if(touch&&!fx)d.timer=setTimeout(()=>{
+        if(drag===d&&!d.scrolling){d.long=true;row.classList.add("is-longpress")}
+      },430);
+      if(!touch)e.preventDefault();
+    });
+    window.addEventListener("pointermove",e=>{
+      const d=drag;if(!d||e.pointerId!==d.id)return;
+      const dist=Math.hypot(e.clientX-d.ox,e.clientY-d.oy);
+      if(!d.ghost&&!d.scrolling&&dist<(d.touch?7:4))return;
+      e.preventDefault();d.x=e.clientX;d.y=e.clientY;
+      if(!layerListEl.hasPointerCapture(d.id))layerListEl.setPointerCapture(d.id);
+      if(d.touch&&!d.fx&&!d.long){
+        clearTimeout(d.timer);d.scrolling=true;layerListEl.scrollTop=d.scroll-(d.y-d.oy);return;
+      }
+      if(!d.ghost){
+        d.row.classList.add("is-source");layerListEl.classList.add("is-layer-dragging");
+        d.ghost=document.createElement("div");d.ghost.className="ps-drop-ghost";app.append(d.ghost);
+      }
+      d.alt=d.alt||e.altKey;update();
+    },{capture:true,passive:false});
+    window.addEventListener("pointerup",finish,true);
+    window.addEventListener("pointercancel",clear,true);
+    window.addEventListener("blur",clear);
+    layerListEl.addEventListener("lostpointercapture",e=>{if(drag?.id===e.pointerId)clear()});
+    window.addEventListener("keydown",e=>{
+      if(!drag)return;
+      if(e.key==="Escape"){clear();suppress=true;e.preventDefault();e.stopPropagation()}
+      if(e.key==="Alt"){drag.alt=true;update()}
+    },true);
+    layerListEl.addEventListener("contextmenu",e=>{if(drag?.touch||drag?.ghost||suppress){e.preventDefault();e.stopPropagation()}},true);
+  }
+  installLayerDrag();
+  function copyLayerStyleTo(src,dst,move=false){
     if(!src||!dst||src===dst)return false;
     if(dst.isFolder){toast("不能把图层样式复制到图层组，请拖到组内图层上");return false}
-    if(!hasAnyFX(src.fx)){toast("源图层没有已启用的图层样式");return false}
-    dst.fx=cloneFX(src.fx);
-    focusLayers([dst]);
-    changed("复制图层样式（Alt 拖动 fx）");
-    toast("已把「"+src.name+"」的 fx 图层样式复制到「"+dst.name+"」");
+    if(!layerEffects(src.fx).length)return false;
+    const fill=dst.fx.fillOpacity;
+    dst.fx=cloneFX(src.fx);dst.fx.fillOpacity=fill;
+    if(move)src.fx={...defaultFX(),fillOpacity:src.fx.fillOpacity};
+    focusLayers([dst]);changed(move?"移动图层样式":"复制图层样式（Alt 拖动 fx）");
     return true;
   }
   function duplicateLayerForDrag(src,to,above,into){
@@ -5401,17 +7014,71 @@
     if(src.isFolder&&(to===src||to.folderId===src.id)){toast("不能把图层组复制到它自己里面");return}
     if(src.isFolder&&to.id===src.id)return;
     const prev=activeLayer();
-    focusLayers([src]);copyLayers({linkedSmart:true});
+    if(!chosen(src))focusLayers([src]);
+    else if(src!==activeLayer())focusLayers([...layers.filter(x=>x!==src&&chosen(x)),src]);
+    copyLayers({linkedSmart:true});
     const copy=activeLayer();
-    if(copy?.smart){
-      copy.smart.matrix[4]+=12;
-      copy.smart.matrix[5]+=12;
-      renderSmartLayer(copy);
-    }
+    if(copy?.background){copy.background=false;copy.lockPos=false}
     if(copy&&copy!==to)reorder(copy,to,above,into,"复制图层（Alt 拖动）");
     else if(copy)changed("复制图层（Alt 拖动）");
     else if(prev)focusLayers([prev]);
   }
+  const lockFields=[["ps-alpha","alphaLock","锁定透明像素"],["ps-lock-pixels","pixelLock","锁定图像像素"],["ps-lock-pos","lockPos","锁定位置"]];
+  function pixelLayer(l){return !!l&&!l.isFolder&&!l.adjustment&&!l.smart&&!l.shapeData&&!l.textData}
+  function lockable(l,key){return !!l&&!l.background&&(key==="lockPos"?!l.isFolder:pixelLayer(l))}
+  for(const [id,key,label] of lockFields){
+    $(id).onclick=()=>{
+      const ls=targets().filter(l=>lockable(l,key));if(!ls.length)return;
+      const on=!ls.every(l=>l[key]);for(const l of ls)l[key]=on;
+      changed(on?label:"取消"+label);
+    };
+  }
+  function closePercentPop(except=null){
+    for(const el of document.querySelectorAll(".ps-percent"))if(el!==except){
+      el.querySelector("button").setAttribute("aria-expanded","false");el.querySelector(".ps-percent-pop").hidden=true;
+    }
+  }
+  document.addEventListener("pointerdown",e=>closePercentPop(e.target.closest(".ps-percent")),true);
+  window.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&document.querySelector(".ps-percent-pop:not([hidden])")){
+      e.stopPropagation();e.preventDefault();closePercentPop();
+    }
+  },true);
+  function bindLayerPercent(id,fill){
+    const range=$(id),box=$(id+"-num"),panel=$(id+"-pop"),root=range.closest(".ps-percent"),b=root.querySelector("button");
+    const out=fill?$("ps-fill-value"):layerOpVal;
+    let altered=false;
+    b.onclick=()=>{
+      closePercentPop(root);panel.hidden=!panel.hidden;
+      b.setAttribute("aria-expanded",String(!panel.hidden));
+      if(!panel.hidden)range.focus({preventScroll:true});
+    };
+    root.addEventListener("focusout",e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))closePercentPop()});
+    function preview(n){
+      if(!Number.isFinite(n)||!activeLayer())return;
+      const v=clamp(Math.round(n),0,100);
+      for(const l of layers.filter(chosen)){
+        if(fill&&l.isFolder)continue;
+        if((fill?l.fx.fillOpacity:l.opacity)===v)continue;
+        if(fill)l.fx.fillOpacity=v;else l.opacity=v;altered=true;
+      }
+      range.value=v;out.textContent=v+"%";if(box!==document.activeElement)box.value=v;
+      if(altered)render();
+    }
+    function commit(){
+      if(!activeLayer()){altered=false;return}
+      box.value=range.value;
+      if(!altered)return;
+      altered=false;changed(fill?"图层填充":"图层不透明度");
+    }
+    range.oninput=()=>{box.value=range.value;preview(range.valueAsNumber)};
+    range.onchange=commit;
+    box.oninput=()=>preview(box.valueAsNumber);
+    box.onchange=commit;
+    box.onkeydown=e=>{if(e.key==="Enter")box.blur()};
+    box.onblur=()=>{if(!box.value)box.value=range.value};
+  }
+  bindLayerPercent("ps-layer-opacity",false);bindLayerPercent("ps-fill",true);
   function syncLayerControls(){
     syncProperties();
     syncInspectorProps();
@@ -5423,22 +7090,35 @@
       el.querySelector(".main-thumb")?.classList.toggle("is-target",row===l&&!editingMask);
       el.querySelector(".mask-thumb")?.classList.toggle("is-target",row===l&&editingMask);
     }
+    if(drawingMode?.on())drawingMode.sync();
+    for(const [id,key] of lockFields){
+      const lockedVector=key!=="lockPos"&&(l?.shapeData||l?.textData||l?.smart);
+      $(id).disabled=!l||!targets().some(t=>lockable(t,key));
+      $(id).setAttribute("aria-pressed",String(!!l?.[key]||!!lockedVector));
+    }
+    for(const id of ["ps-layer-opacity","ps-fill"]){
+      const box=$(id+"-num"),b=box.closest(".ps-percent").querySelector("button");
+      b.disabled=box.disabled=!l||id==="ps-fill"&&l.isFolder;
+      if(box!==document.activeElement)box.value=!l?"":id==="ps-fill"?l.fx.fillOpacity??100:l.opacity;
+      if(b.disabled&&b.getAttribute("aria-expanded")==="true")closePercentPop();
+    }
+    blendSel.querySelector('option[value="pass-through"]').hidden=!l?.isFolder;
+    $("ps-layer-merge").title=isClipBase(l)?"合并剪贴蒙版":multi.size?"合并图层":"向下合并";
     if(!l){
       blendSel.value="";layerOpVal.textContent="—";$("ps-fill-value").textContent="—";
       $("ps-alpha").setAttribute("aria-pressed","false");updateDocTab();return;
     }
     blendSel.value=l.blend;layerOpRange.value=l.opacity;layerOpVal.textContent=l.opacity+"%";
     $("ps-fill").value=l.fx.fillOpacity??100;$("ps-fill-value").textContent=$("ps-fill").value+"%";
-    $("ps-alpha").setAttribute("aria-pressed",String(!!l.alphaLock));
-    $("ps-alpha").disabled=l.isFolder||!!l.adjustment;$("ps-fill").disabled=l.isFolder;
+    $("ps-fill").disabled=l.isFolder;
     updateDocTab();
   }
-  function changed(label){
+  function changed(label,damage=null){
     for(let i=0;i<layers.length;i++){
       const l=layers[i],below=layers[i-1];
       if(l.clipped&&(!below||below.isFolder||below.folderId!==l.folderId||below.adjustment&&!below.clipped))l.clipped=false;
     }
-    render();renderLayerList();syncFXQuickPane();pushHistory(label);scheduleAutosave()}
+    render(damage);renderLayerList();syncFXQuickPane();pushHistory(label);scheduleAutosave()}
   function rename(l){
     const el=layerListEl.querySelector('[data-id="'+l.id+'"] .ps-layer-meta b');if(!el)return;
     const inp=document.createElement("input");inp.value=l.name;inp.className="ps-rename";el.replaceWith(inp);
@@ -5449,23 +7129,36 @@
   }
   function convertBackgroundToNormal(l,label="转换为普通图层"){
     if(!l||!l.background)return;
-    l.background=false;l.alphaLock=false;l.lockPos=false;
+    l.background=false;l.alphaLock=false;l.pixelLock=false;l.lockPos=false;
     if(l.name==="背景")l.name="图层 0";
     changed(label);
   }
   function reorder(l,to,above=false,into=false,label="调整图层顺序"){
-    if(!l||l===to||l.isFolder&&to.folderId===l.id)return;
-    if(l.background){toast("背景图层不能移动");return}
-    if(to.background){toast("不能把图层移到背景图层下方");return}
-    const block=l.isFolder?layers.filter(a=>a===l||a.folderId===l.id):[l];
-    layers=layers.filter(a=>!block.includes(a));
-    if(l.isFolder&&parent(to))to=parent(to);
-    const inside=into&&to.isFolder&&!l.isFolder;
-    l.folderId=inside?to.id:to.folderId||0;
+    if(!l||!to)return;
+    const copying=label==="复制图层（Alt 拖动）";
+    const selected=chosen(l)?layers.filter(chosen):[l],set=new Set(selected);
+    const picked=x=>set.has(x);
+    const roots=selected.filter(x=>!ancestorMatches(x,picked));
+    const block=layers.filter(x=>picked(x)||ancestorMatches(x,picked)),moving=new Set(block);
+    const finishCopy=()=>{if(copying)changed(label)};
+    if(moving.has(to)){finishCopy();return}
+    if(block.some(x=>x.background)){toast("背景图层不能移动");return}
+    const oldLinks=clipLinks();
+    const hasGroup=roots.some(x=>x.isFolder);
+    if(hasGroup)for(let n=0;n<layers.length&&parent(to)&&!moving.has(parent(to));n++)to=parent(to);
+    if(to.background){above=true;into=false}
+    const inside=into&&to.isFolder&&!hasGroup;
+    const folder=inside?to.id:to.folderId||0;
+    const next=layers.filter(x=>!moving.has(x));
+    let pos=next.indexOf(to)+(above&&!inside?1:0);
+    if(to.isFolder&&!above&&!inside)while(pos>0&&ancestorMatches(next[pos-1],g=>g===to))pos--;
+    next.splice(pos,0,...block);
+    if(next.every((x,i)=>x===layers[i])&&roots.every(x=>x.folderId===folder)){finishCopy();return}
     if(inside)to.folded=false;
-    let pos=layers.indexOf(to)+(above&&!inside?1:0);
-    if(to.isFolder&&!above&&!inside)while(pos>0&&layers[pos-1].folderId===to.id)pos--;
-    layers.splice(pos,0,...block);focusLayers([l]);changed(label);
+    for(const x of roots)x.folderId=folder;
+    layers=next;
+    restoreClipLinks(oldLinks,moving);
+    focusLayers([...selected.filter(x=>x!==l),l]);changed(label);
   }
   function toggleClip(){
     const l=activeLayer(),below=layers[activeIdx-1];
@@ -5473,7 +7166,9 @@
     if(!l.clipped&&(!below||l.isFolder||below.isFolder||below.folderId!==l.folderId||below.adjustment&&!below.clipped)){
       toast("请在同组内的底图上方创建剪贴蒙版");return;
     }
-    l.clipped=!l.clipped;changed(l.clipped?"创建剪贴蒙版":"释放剪贴蒙版");
+    if(l.clipped)releaseClipsFrom(activeIdx);
+    else l.clipped=true;
+    changed(l.clipped?"创建剪贴蒙版":"释放剪贴蒙版");
   }
 
   /* ---------- 智能对象：原始像素源、链接副本、内容编辑与栅格化 ---------- */
@@ -5483,6 +7178,13 @@
     if(l.adjustment){toast("调整图层暂不支持转换为智能对象");return}
     if(l.smart){toast("该图层已经是智能对象");return}
     commitTransform();commitTextEdit();
+    if(l.shapeData&&!l._shapeClipped){
+      if(!storeSmartShape(l,l.shapeData))return;
+      l.shapeData=null;
+      if(!opts.noHistory)changed("转换为智能对象");
+      if(!opts.silent)toast("已保留可编辑的形状属性");
+      return;
+    }
     const base=snapshot(l);
     const bounds=findContentBounds(base.src,true);
     if(!bounds||!hasOpaquePixels(base.src)){
@@ -5492,7 +7194,7 @@
     source.getContext("2d").drawImage(base.src,bounds.x,bounds.y,bounds.w,bounds.h,0,0,bounds.w,bounds.h);
     const ox=(base.b?.x||0)+bounds.x,oy=(base.b?.y||0)+bounds.y;
     l.smart={
-      sourceId:`ps-smart-${smartSourceSeq++}`,
+      sourceId:nextSmartId(),
       source,
       matrix:[1,0,0,1,ox,oy],
       sourceW:bounds.w,
@@ -5553,8 +7255,10 @@
   function bindSmartEditor(){
     const canvas=$("ps-smart-canvas");
     canvas.addEventListener("pointerdown",e=>{
-      if(!smartEdit)return;
+      if(!smartEdit||smartEdit.drawing||e.button!==0)return;
+      if(e.pointerType!=="pen"&&(drawingMode?.on()||brushes.penOnly())){e.preventDefault();return}
       e.preventDefault();canvas.setPointerCapture(e.pointerId);
+      smartEdit.pointerId=e.pointerId;
       smartEdit.drawing=true;smartEdit.last=smartEditorPoint(e);
       const p=smartEdit.last,ctx=smartEdit.ctx;
       ctx.save();
@@ -5567,7 +7271,7 @@
       ctx.restore();
     });
     canvas.addEventListener("pointermove",e=>{
-      if(!smartEdit?.drawing)return;
+      if(!smartEdit?.drawing||smartEdit.pointerId!==e.pointerId)return;
       const p=smartEditorPoint(e),ctx=smartEdit.ctx,last=smartEdit.last;
       ctx.save();
       ctx.globalCompositeOperation=$("ps-smart-erase").checked?"destination-out":"source-over";
@@ -5578,9 +7282,12 @@
       ctx.restore();
       smartEdit.last=p;
     });
-    const stop=()=>{if(smartEdit)smartEdit.drawing=false};
-    canvas.addEventListener("pointerup",stop);
-    canvas.addEventListener("pointercancel",stop);
+    const stop=e=>{
+      if(!smartEdit||smartEdit.pointerId!==e.pointerId)return;
+      smartEdit.drawing=false;smartEdit.pointerId=null;
+    };
+    for(const k of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(k,stop);
+    canvas.addEventListener("contextmenu",e=>e.preventDefault());
     $("ps-smart-size").addEventListener("input",e=>{$("ps-smart-size-val").textContent=e.target.value+" px"});
     $("ps-smart-reset").onclick=()=>{
       if(!smartEdit)return;
@@ -5597,6 +7304,7 @@
     $("ps-smart-apply").onclick=()=>{
       if(!smartEdit)return;
       const {layer,canvas,sourceId}=smartEdit;
+      if(layer.smart?.shape&&!confirm("保存像素编辑会将此形状和链接副本转为像素智能对象，无法继续修改圆角等形状属性。继续吗？"))return;
       const edited=cloneCanvas(canvas);
       const target=layer.smart?.source;
       if(!target){closeSmartEditor();return}
@@ -5606,6 +7314,7 @@
       const newVersion=(layer.smart.version||1)+1;
       for(const other of layers){
         if(other.smart?.sourceId===sourceId){
+          other.smart.shape=null;
           other.smart.version=newVersion;
           renderSmartLayer(other);
         }
@@ -5619,21 +7328,14 @@
   bindSmartEditor();
   /* ---------- 图层编组 / 排序 / 相邻选择（PS 标准快捷键） ---------- */
   function rootLayerUnits(){
-    const folderIds=new Set(layers.filter(l=>l.isFolder).map(l=>l.id));
-    const units=[];
-    for(const l of layers){
-      if(l.isFolder){
-        const kids=layers.filter(x=>!x.isFolder&&x.folderId===l.id);
-        units.push({folder:l,list:[...kids,l]});
-      }else if(!l.folderId||!folderIds.has(l.folderId))units.push({folder:null,list:[l]});
+    const folders=new Map(layers.filter(l=>l.isFolder).map(l=>[l.id,[]])),root=[];
+    for(const l of layers)(folders.get(l.folderId)||root).push(l);
+    function collect(list){
+      return list.map(l=>l.isFolder?{folder:l,children:collect(folders.get(l.id)),sel:chosen(l)}:{layer:l,sel:chosen(l)});
     }
-    return units;
+    return collect(root);
   }
-  function flattenUnits(units){
-    const out=[];
-    for(const u of units){if(u.folder)out.push(...u.list.slice(0,-1),u.folder);else out.push(u.list[0])}
-    return out;
-  }
+  function flattenUnits(units){return units.flatMap(u=>u.folder?[...flattenUnits(u.children),u.folder]:[u.layer])}
   function reorderUnits(units,dir){
     const order=units.slice();
     if(dir==="up"){for(let i=order.length-2;i>=0;i--)if(order[i].sel&&!order[i+1].sel)[order[i],order[i+1]]=[order[i+1],order[i]]}
@@ -5645,10 +7347,11 @@
   function applyRootUnits(units,label){
     const next=flattenUnits(units);
     const bg=layers.find(l=>l.background);
+    if(next.length!==layers.length||new Set(next).size!==layers.length){toast("图层组结构无效，已取消移动");return false}
     if(bg&&next[0]!==bg){toast("背景图层必须位于最底部");return false}
     if(next.length===layers.length&&next.every((l,i)=>l===layers[i])){toast("已到达图层顺序边界");return false}
-    const active=activeLayer();
-    layers=next;
+    const active=activeLayer(),links=clipLinks(),moved=new Set(layers.filter(x=>chosen(x)||ancestorMatches(x,chosen)));
+    layers=next;restoreClipLinks(links,moved);
     activeIdx=active?layers.indexOf(active):-1;
     changed(label);return true;
   }
@@ -5656,47 +7359,51 @@
     if(!layers.length)return;
     if(layers.some(l=>l.background&&chosen(l))){toast("背景图层不能调整顺序");return}
     if(!layers.some(chosen)){toast("请先选择图层");return}
-    const units=rootLayerUnits().map(u=>{
-      if(!u.folder)return {folder:null,list:u.list,sel:chosen(u.list[0])};
-      const folderSel=chosen(u.folder),kids=u.list.slice(0,-1);
-      const kidUnits=kids.map(k=>({list:[k],sel:!folderSel&&chosen(k)}));
-      const ordered=reorderUnits(kidUnits,dir);
-      return {folder:u.folder,list:[...ordered.map(x=>x.list[0]),u.folder],sel:folderSel};
-    });
+    const order=units=>{
+      for(const u of units)if(u.folder&&!u.sel)u.children=order(u.children);
+      const bg=units[0]?.layer?.background;
+      return bg?[units[0],...reorderUnits(units.slice(1),dir)]:reorderUnits(units,dir);
+    };
+    const units=order(rootLayerUnits());
     const label=dir==="top"?"图层置顶":dir==="bottom"?"图层置底":dir==="up"?"上移一层":"下移一层";
-    applyRootUnits(reorderUnits(units,dir),label);
+    applyRootUnits(units,label);
   }
   function groupSelected(){
-    if(!layers.length)return;
-    const units=rootLayerUnits();
-    const picked=units.filter(u=>!u.folder&&chosen(u.list[0]));
-    if(!picked.length){toast("请选择要编组的普通图层（暂不支持嵌套编组）");return}
-    const f=createLayer("组 "+(layers.filter(l=>l.isFolder).length+1),"transparent",{isFolder:true});
-    const kids=picked.flatMap(u=>u.list),top=picked.at(-1);
-    const pos=units.slice(0,units.indexOf(top)).filter(u=>!picked.includes(u)).length;
-    const remain=units.filter(u=>!picked.includes(u));
-    for(const k of kids)k.folderId=f.id;
-    remain.splice(pos,0,{folder:f,list:[...kids,f]});
-    layers=flattenUnits(remain);focusLayers([f]);changed("编组图层");
+    const selected=layers.filter(l=>chosen(l)&&!ancestorMatches(l,chosen));
+    if(!selected.length)return;
+    if(selected.some(l=>l.background)){toast("请先解除背景图层的锁定");return}
+    const folderId=selected[0].folderId;
+    if(selected.some(l=>l.folderId!==folderId)){toast("请先选择同一组中的图层");return}
+    const links=clipLinks(),set=new Set(selected);
+    for(const [child,base] of links)if(set.has(base))set.add(child);
+    const kids=layers.filter(l=>set.has(l)||ancestorMatches(l,g=>set.has(g)));
+    const block=new Set(kids);
+    const pos=layers.slice(0,layers.indexOf(kids.at(-1))+1).filter(l=>!block.has(l)).length;
+    const f=createLayer("组 "+(layers.filter(l=>l.isFolder).length+1),"transparent",{isFolder:true,folderId});
+    layers=layers.filter(l=>!block.has(l));
+    for(const k of set)k.folderId=f.id;
+    layers.splice(pos,0,...kids,f);
+    restoreClipLinks(links,block);
+    focusLayers([f]);changed("编组图层");
   }
   function ungroupSelected(){
-    const units=rootLayerUnits();
-    const picked=units.filter(u=>u.folder&&(chosen(u.folder)||u.list.some(k=>k!==u.folder&&chosen(k))));
-    if(!picked.length){toast("请先选择要取消编组的图层组");return}
-    const out=[];
-    for(const u of units){
-      if(!picked.includes(u)){out.push(u);continue}
-      for(const k of u.list){if(k===u.folder)continue;k.folderId=0;out.push({folder:null,list:[k]})}
+    const grouped=new Set(layers.filter(l=>l.isFolder&&chosen(l)));
+    if(!grouped.size)for(const l of layers.filter(chosen))if(parent(l))grouped.add(parent(l));
+    if(!grouped.size){toast("请先选择要取消编组的图层组");return}
+    const links=clipLinks(),children=[];
+    for(const l of layers){
+      if(grouped.has(l)||!grouped.has(parent(l)))continue;
+      for(let n=0;n<grouped.size&&grouped.has(parent(l));n++)l.folderId=parent(l).folderId;
+      children.push(l);
     }
-    const anchor=picked[0].list.find(k=>k!==picked[0].folder);
-    layers=flattenUnits(out);
-    activeIdx=anchor?layers.indexOf(anchor):Math.max(0,Math.min(layers.length-1,layers.length-1));
-    multi.clear();editingMask=false;
-    changed("取消编组");
+    layers=layers.filter(l=>!grouped.has(l));
+    if(!layers.length)layers.push(createLayer("图层 1","transparent"));
+    restoreClipLinks(links,new Set(children));
+    focusLayers(children.length?children:[layers.at(-1)]);changed("取消编组");
   }
   function selectAdjacentLayer(dir,extend){
     const rows=[];
-    for(let i=layers.length-1;i>=0;i--){const l=layers[i];if(parent(l)?.folded)continue;rows.push(l)}
+    for(let i=layers.length-1;i>=0;i--){const l=layers[i];if(foldedParent(l))continue;rows.push(l)}
     if(!rows.length)return;
     const cur=activeLayer();let idx=rows.indexOf(cur);
     if(extend&&idx>=0){
@@ -5751,15 +7458,44 @@
     menu.querySelector("button:not(:disabled)")?.focus();
   }
   document.addEventListener("pointerdown",e=>{if(!menu.contains(e.target))menu.hidden=true},true);
+  function isClipBase(l){
+    const above=layers[layers.indexOf(l)+1];
+    return !!l&&!l.clipped&&!l.isFolder&&!!above?.clipped&&above.folderId===l.folderId;
+  }
+  function stampVisible(){
+    if(!activeLayer()&&!layers.length)return;
+    commitTransform();commitTextEdit();render();
+    const l=createLayer("盖印可见图层","transparent");
+    l.ctx.drawImage(display,0,0);
+    let pos=activeIdx>=0?activeIdx+1:layers.length;
+    l.folderId=activeLayer()?.folderId||0;
+    while(layers[pos]?.clipped&&layers[pos].folderId===l.folderId)pos++;
+    layers.splice(pos,0,l);focusLayers([l]);changed("盖印可见图层");
+  }
+  function mergeClippingMask(base){
+    if(!isClipBase(base))return;
+    if(!pixelLayer(base)||base.pixelLock){toast("请先将剪贴组的基底栅格化并解锁图像像素");return}
+    const clips=[];
+    for(let i=layers.indexOf(base)+1;i<layers.length&&layers[i].clipped&&layers[i].folderId===base.folderId;i++){
+      if(layers[i].visible)clips.push(layers[i]);
+    }
+    if(!clips.length){toast("没有可合并的可见剪贴图层");return}
+    const merged=createLayer(base.name,"transparent",{id:base.id,visible:base.visible,folderId:base.folderId,opacity:base.opacity,blend:base.blend,background:base.background,lockPos:base.lockPos,alphaLock:base.alphaLock,colorTag:base.colorTag});
+    paintClipGroup(merged.ctx,{...base,blend:"source-over"},clips,1);
+    layers[ layers.indexOf(base) ]=merged;layers=layers.filter(l=>!clips.includes(l));
+    focusLayers([merged]);changed("合并剪贴蒙版");
+  }
   function mergeVisibleLayers(){
     commitTransform();commitTextEdit();
     const hiddenFolders=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
-    const isVis=l=>!l.isFolder&&l.visible&&l.opacity>0&&!hiddenFolders.has(l.folderId);
+    const isVis=l=>!l.isFolder&&l.visible&&l.opacity>0&&!hiddenFolders.has(l.folderId)&&!hiddenParent(l);
     const visCount=layers.filter(isVis).length;
     if(visCount<2){toast("至少需要 2 个可见图层才能合并可见图层");return}
     const merged=createLayer("合并可见图层","transparent");
     merged.ctx.drawImage(display,0,0);
-    const kept=layers.filter(l=>!isVis(l)&&!(l.isFolder&&l.visible));
+    const kept=layers.filter(l=>!isVis(l)&&!(l.isFolder&&l.visible&&!hiddenParent(l)&&!layers.some(x=>!x.isFolder&&ancestorMatches(x,g=>g===l)&&!isVis(x))));
+    const links=clipLinks();
+    for(const l of kept)if(l.clipped&&!kept.includes(links.get(l))){l.clipped=false;l._glassBlurOf=null}
     kept.push(merged);
     layers=kept;focusLayers([merged]);
     changed("合并可见图层");toast("已合并可见图层（隐藏图层已保留）");
@@ -5767,7 +7503,7 @@
   function flattenImage(){
     commitTransform();commitTextEdit();
     if(layers.length<=1)return;
-    const hasHidden=layers.some(l=>!l.isFolder&&!l.visible);
+    const hasHidden=layers.some(l=>!l.isFolder&&(!l.visible||hiddenParent(l)));
     if(hasHidden&&!confirm("当前包含隐藏图层，拼合图像将扔掉隐藏图层，是否继续？"))return;
     const flat=createLayer("背景","transparent");flat.ctx.drawImage(display,0,0);
     layers=[flat];activeIdx=0;multi.clear();editingMask=false;soloBackup=null;
@@ -5778,12 +7514,10 @@
       for(const x of layers)if(soloBackup.map.has(x.id))x.visible=soloBackup.map.get(x.id);
       soloBackup=null;changed("恢复图层可见性");return;
     }
-    const map=new Map(layers.map(x=>[x.id,x.visible]));
+    const map=soloBackup?.map||new Map(layers.map(x=>[x.id,x.visible]));
+    const base=l.clipped?clipBaseAt(layers.indexOf(l)):null;
     for(const x of layers){
-      if(x===l)x.visible=true;
-      else if(l.folderId&&x.id===l.folderId)x.visible=true;
-      else if(l.isFolder&&x.folderId===l.id)x.visible=true;
-      else x.visible=false;
+      x.visible=x===l||x===base||ancestorMatches(l,g=>g===x)||l.isFolder&&ancestorMatches(x,g=>g===l)&&map.get(x.id)!==false;
     }
     soloBackup={id:l.id,map};
     changed("独显图层");
@@ -5796,6 +7530,7 @@
     const entries=[
       canFx&&{label:"混合选项…",run:()=>openStyleDialog(l)},
       l.textData&&{label:"编辑文字…",run:()=>{setTool("text");const t=l.textData;openTextEditor(t.x,t.y,t.w,t.h,l)}},
+      l.shapeData&&{label:"栅格化形状",run:()=>{l.shapeData=null;l._shapeClipped=false;l._shapeDrawnBounds=null;changed("栅格化形状")}},
       l.textData&&{label:"栅格化文字",run:()=>{commitTextEdit();l.textData=null;changed("栅格化文字")}},
       {label:l.smart?"编辑智能对象内容…":"转换为智能对象",disabled:l.isFolder||!!l.adjustment,run:()=>l.smart?openSmartEditor(l):convertToSmartObject(l)},
       {label:"栅格化智能对象",disabled:!l.smart,run:()=>rasterizeSmartLayers([l])},
@@ -5804,7 +7539,7 @@
       canFx&&{label:"粘贴图层样式",disabled:!copiedFX,run:()=>{for(const t of targets()){if(!t.adjustment)t.fx=cloneFX(copiedFX)}changed("粘贴图层样式");toast("已粘贴图层样式")}},
       canFx&&hasFx&&{label:"清除图层样式",run:()=>{l.fx=defaultFX();changed("清除图层样式")}},
       "---",
-      {label:"新建图层",kbd:"Alt+Shift+Ctrl+N",run:()=>$("ps-layer-add").click()},
+      {label:"新建图层",kbd:"Ctrl+Shift+N",run:()=>$("ps-layer-add").click()},
       {label:"从图层新建组",run:()=>$("ps-layer-folder").click()},
       {label:"编组图层",kbd:"Ctrl+G",run:groupSelected},
       {label:"取消编组",kbd:"Ctrl+Shift+G",disabled:!l.isFolder&&!parent(l),run:ungroupSelected},
@@ -5818,14 +7553,15 @@
       {label:"快速导出为 PNG",run:()=>quickExportPNG("layers")},
       {label:"导出为…",run:()=>openExportAsDialog("layers")},
       "---",
-      {label:"向下合并",kbd:"Ctrl+E",disabled:activeIdx<=0,run:()=>$("ps-layer-merge").click()},
+      {label:isClipBase(l)?"合并剪贴蒙版":multi.size?"合并图层":"向下合并",kbd:"Ctrl+E",disabled:!isClipBase(l)&&!multi.size&&activeIdx<=0,run:()=>$("ps-layer-merge").click()},
       {label:"合并可见图层",kbd:"Ctrl+Shift+E",run:mergeVisibleLayers},
       {label:"拼合图像",disabled:layers.length<=1,run:flattenImage},
       "---",
       {label:"重命名",run:()=>rename(l)},
       {label:l.visible?"隐藏图层":"显示图层",run:()=>{l.visible=!l.visible;changed("图层可见性")}},
-      canFx&&{label:l.alphaLock?"取消锁定透明像素":"锁定透明像素",run:()=>{l.alphaLock=!l.alphaLock;changed("锁定透明像素")}},
-      !l.isFolder&&{label:l.lockPos?"取消锁定位置":"锁定位置",run:()=>{l.lockPos=!l.lockPos;changed("锁定位置")}},
+      canFx&&{label:l.alphaLock?"取消锁定透明像素":"锁定透明像素",disabled:$("ps-alpha").disabled,run:()=>$("ps-alpha").click()},
+      canFx&&{label:l.pixelLock?"取消锁定图像像素":"锁定图像像素",disabled:$("ps-lock-pixels").disabled,run:()=>$("ps-lock-pixels").click()},
+      !l.isFolder&&{label:l.lockPos?"取消锁定位置":"锁定位置",disabled:$("ps-lock-pos").disabled,run:()=>$("ps-lock-pos").click()},
       !l.isFolder&&{label:l.clipped?"释放剪贴蒙版":"创建剪贴蒙版",kbd:"Ctrl+Alt+G",run:toggleClip},
       parent(l)&&{label:"移出组",run:()=>reorder(l,parent(l),true)},
       ...layers.filter(g=>g.isFolder&&!l.isFolder&&l.folderId!==g.id).map(g=>({label:"移入 "+g.name,run:()=>reorder(l,g,false,true)})),
@@ -5853,13 +7589,13 @@
     switch(f.kind){
       case "pixel":return !l.isFolder&&!l.textData&&!l.shapeData&&!l.smart&&!l.adjustment;
       case "text":return !!l.textData;
-      case "shape":return !!l.shapeData;
+      case "shape":return !!editableShape(l);
       case "smart":return !!l.smart;
       case "adjust":return !!l.adjustment;
       case "folder":return !!l.isFolder;
       case "fx":return !l.isFolder&&hasAnyFX(l.fx);
       case "mask":return !!l.mask;
-      case "locked":return !!(l.alphaLock||l.lockPos);
+      case "locked":return !!(l.alphaLock||l.pixelLock||l.lockPos);
       case "clipped":return !!l.clipped;
       default:return true;
     }
@@ -5880,12 +7616,11 @@
     syncLayerFilterBtn();
   }
   $("ps-more").onclick=e=>layerMenu(e,activeLayer());
-  $("ps-alpha").onclick=()=>{const l=activeLayer();l.alphaLock=!l.alphaLock;changed("锁定透明像素")};
-  $("ps-fill").oninput=e=>{activeLayer().fx.fillOpacity=+e.target.value;syncLayerControls();render()};
-  $("ps-fill").onchange=()=>pushHistory("图层填充");
+
   function renderLayerList(){
     const frag=document.createDocumentFragment();
-    const q=layerSearchQuery.trim().toLowerCase(),filtering=!!q||!!layerFilter;
+    const draw=drawingMode?.on();
+    const q=layerSearchQuery.trim().toLowerCase(),filtering=!draw&&(!!q||!!layerFilter);
     let matched=null;
     if(filtering){
       matched=new Set();
@@ -5903,30 +7638,13 @@
     for(let i=layers.length-1;i>=0;i--){
       const l=layers[i];
       if(filtering){if(!matched.has(l.id))continue}
-      else if(parent(l)?.folded)continue;
+      else if(foldedParent(l))continue;
       const el=document.createElement("div");
       el.className="ps-layer-item"+(i===activeIdx?" is-active":"")+(l.visible?"":" is-hidden")+(l.isFolder?" is-folder":"")+(l.folderId?" in-folder":"")+(l.background?" is-background":"");
-      el.dataset.id=l.id;el.dataset.idx=i;el.draggable=!matchMedia("(pointer:coarse)").matches;
-
-      el.ondragstart=e=>{dragLayerIdx=i;dragDupAlt=!!e.altKey;dragFxLayer=null;try{e.dataTransfer.setData("text/plain",String(l.id));e.dataTransfer.effectAllowed="copyMove"}catch{}};
-      el.ondragover=e=>{e.preventDefault();try{e.dataTransfer.dropEffect=(dragFxLayer||dragDupAlt||e.altKey)?"copy":"move"}catch{}el.classList.add("is-dragover")};
-      el.ondragleave=()=>el.classList.remove("is-dragover");
-      el.ondragend=()=>{dragLayerIdx=-1;dragDupAlt=false;dragFxLayer=null;el.classList.remove("is-dragover")};
-      el.ondrop=e=>{
-        e.preventDefault();el.classList.remove("is-dragover");
-        const r=el.getBoundingClientRect(),pos=(e.clientY-r.top)/r.height,above=pos<.5,into=pos>.2&&pos<.8;
-        const alt=!!e.altKey||dragDupAlt;
-        if(dragFxLayer){
-          const src=dragFxLayer;dragFxLayer=null;dragDupAlt=false;
-          if(!alt){if(src!==l)toast("按住 Alt 拖动 fx 可把图层样式复制到该图层");return}
-          copyLayerStyleTo(src,l);return;
-        }
-        const src=layers[dragLayerIdx];dragLayerIdx=-1;dragDupAlt=false;
-        if(!src)return;
-        if(alt){duplicateLayerForDrag(src,l,above,into);return}
-        reorder(src,l,above,into);
-      };
-
+      el.dataset.id=l.id;el.dataset.idx=i;el.draggable=false;
+      el.classList.toggle("is-clip-base",clipBaseIds.has(l.id));
+      el.classList.toggle("is-clipped-layer",clipBase.has(l.id));
+      el.oncontextmenu=e=>layerMenu(e,l);
       const eye=document.createElement("button");eye.type="button";eye.className="ps-layer-eye"+(l.visible?"":" is-off");
       eye.title=(l.visible?"隐藏图层":"显示图层")+"（Alt+点击 独显/恢复）";
       eye.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg>';
@@ -5950,13 +7668,15 @@
         const thumbWrap=document.createElement("div");
         thumbWrap.className="ps-layer-thumb main-thumb"+(i===activeIdx&&!editingMask?" is-target":"");
         const tc=document.createElement("canvas");tc.width=76;tc.height=60;
-        if(prefs.lazyThumbs&&l._thumbCache&&i!==activeIdx){
+        if(l.textData){/* The T badge replaces the bitmap. */}
+        else if(prefs.lazyThumbs&&l._thumbCache&&i!==activeIdx){
           tc.getContext("2d").drawImage(l._thumbCache,0,0);
         }else{
-          tc.getContext("2d").drawImage(l.canvas,0,0,76,60);
+          paintLayerThumbnail(tc,l);
           if(prefs.lazyThumbs){
             if(!l._thumbCache){l._thumbCache=makeCanvas(76,60)}
-            const tcx=l._thumbCache.getContext("2d");tcx.clearRect(0,0,76,60);tcx.drawImage(l.canvas,0,0,76,60);
+            l._thumbCache.getContext("2d").clearRect(0,0,76,60);
+            l._thumbCache.getContext("2d").drawImage(tc,0,0);
           }
         }
         thumbWrap.append(tc);
@@ -5979,7 +7699,7 @@
           mWrap.className="ps-layer-thumb mask-thumb"+(i===activeIdx&&editingMask?" is-target":"");
           mWrap.title="点击编辑图层蒙版（黑画笔擦除 / 白画笔恢复）";
           const mc=document.createElement("canvas");mc.width=56;mc.height=60;
-          mc.getContext("2d").drawImage(l.mask,0,0,56,60);
+          fitLayerThumb(mc,l.mask);
           mWrap.append(mc);
           mWrap.onclick=e=>{e.stopPropagation();selectRow(l,false);editingMask=true;syncLayerControls()};
           el.append(mWrap);
@@ -5993,6 +7713,7 @@
       if(l.clipped)statusBits.push("剪贴蒙版");
       if(!l.background){
         if(l.alphaLock)statusBits.push("锁透明");
+        if(l.pixelLock)statusBits.push("锁像素");
         if(l.lockPos)statusBits.push("锁位置");
       }
       if(l.isFolder)statusBits.push("组");
@@ -6019,21 +7740,16 @@
       meta.append(nameRow,sm);
       el.append(meta);
 
-      if(hasAnyFX(l.fx)){
-        const fxTag=document.createElement("span");fxTag.className="ps-layer-fx-tag";fxTag.draggable=true;fxTag.setAttribute("role","button");fxTag.tabIndex=0;
-        fxTag.textContent="fx";fxTag.title="点击编辑图层样式 · 按住 Alt 拖动到其他图层可复制图层样式";
-        fxTag.onclick=e=>{e.stopPropagation();activeIdx=i;openStyleDialog(l)};
-        fxTag.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();activeIdx=i;openStyleDialog(l)}};
-        fxTag.ondragstart=e=>{
-          e.stopPropagation();dragFxLayer=l;dragLayerIdx=-1;dragDupAlt=!!e.altKey;
-          try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","fx:"+l.id)}catch{}
-          el.classList.add("is-fx-dragging");
-        };
-        fxTag.ondragend=e=>{e.stopPropagation();dragFxLayer=null;dragLayerIdx=-1;dragDupAlt=false;el.classList.remove("is-fx-dragging")};
-        el.append(fxTag);
+      let effectGroup;
+      if(layerEffects(l.fx).length){
+        const fxTag=document.createElement("span");fxTag.className="ps-layer-fx-tag";fxTag.setAttribute("role","button");fxTag.tabIndex=0;
+        fxTag.textContent="fx";fxTag.title="点击编辑图层样式 · 拖动移动效果 · Alt 拖动复制效果";
+        fxTag.onclick=e=>{e.stopPropagation();selectRow(l,false);openStyleDialog(l)};
+        fxTag.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();fxTag.click()}};
+        el.append(fxTag);effectGroup=effectPanel(l,el,eye);
       }
 
-      if(l.background||l.alphaLock||l.lockPos){
+      if(l.background||l.alphaLock||l.pixelLock||l.lockPos){
         const lock=document.createElement("button");
         lock.type="button";lock.className="ps-layer-lock";
         const lockTip=l.background?"背景图层已锁定 · 点击右侧锁图标转换":"图层已锁定 · 点击解除锁定";
@@ -6042,124 +7758,14 @@
         lock.onclick=e=>{
           e.stopPropagation();
           if(l.background){convertBackgroundToNormal(l);toast("已转换为普通图层「图层 0」")}
-          else{l.alphaLock=false;l.lockPos=false;changed("解除图层锁定")}
+          else{l.alphaLock=false;l.pixelLock=false;l.lockPos=false;changed("解除图层锁定")}
         };
         el.append(lock);
       }
 
       el.onclick=e=>{
-        if(el._lpFired){el._lpFired=false;e.preventDefault();e.stopPropagation();return}
-        selectRow(l,e.ctrlKey||e.metaKey||e.shiftKey);
+        selectRow(l,e.shiftKey?"range":e.ctrlKey||e.metaKey);
       };
-      // 触屏图层：长按后拖动 = 排序；长按后原地松手 = 右键菜单；未长按直接滑动 = 正常滚动
-      let lpT=0,lp0=null,lpId=null,lpFired=false,lpActive=false,lpDragging=false,lpScrolling=false,lpScrollEl=null,lpScrollStart=0,lpGuard=false,lpGuardTimer=0,lpGhost=null,lpTargetEl=null,lpLast=null,lpAutoScroll=0;
-      const removeGhost=()=>{if(lpGhost){lpGhost.remove();lpGhost=null}};
-      const clearDropMark=()=>{if(lpTargetEl){lpTargetEl.classList.remove("is-dragover");lpTargetEl=null}};
-      const endPressVisual=()=>{
-        clearTimeout(lpT);lpT=0;
-        clearInterval(lpAutoScroll);lpAutoScroll=0;
-        removeGhost();clearDropMark();
-        el.classList.remove("is-longpress","is-touch-dragging");
-        try{el.style.touchAction=""}catch{}
-      };
-      const releaseGuard=()=>{clearTimeout(lpGuardTimer);lpGuardTimer=setTimeout(()=>{lpGuard=false},700)};
-      const abortPress=()=>{endPressVisual();lp0=null;lpId=null;lpActive=false;lpDragging=false;lpScrolling=false;lpScrollEl=null;lpLast=null;releaseGuard()};
-      const findLayerScroller=()=>{
-        let n=el.parentElement;
-        while(n&&n!==document.body){
-          const cs=getComputedStyle(n);
-          if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+1)return n;
-          n=n.parentElement;
-        }
-        return null;
-      };
-      const rowAtPoint=(x,y)=>{
-        const t=document.elementFromPoint(x,y)?.closest?.(".ps-layer-item");
-        return t&&layerListEl.contains(t)&&t!==el?t:null;
-      };
-      const markDrop=(x,y)=>{
-        const t=rowAtPoint(x,y);
-        if(t===lpTargetEl)return;
-        clearDropMark();
-        if(t){lpTargetEl=t;t.classList.add("is-dragover")}
-      };
-      const moveGhost=()=>{
-        if(!lpGhost||!lpLast)return;
-        lpGhost.style.top=(lpLast.y-(lpGhost._hh||lpGhost.offsetHeight||40)/2)+"px";
-      };
-      el.oncontextmenu=e=>{
-        if(lpGuard){e.preventDefault();return}
-        layerMenu(e,l);
-      };
-      el.addEventListener("pointerdown",e=>{
-        if(e.pointerType!=="touch"||e.button>0)return;
-        if(e.target.closest("button,input,select,textarea,.ps-layer-fx-tag"))return;
-        endPressVisual();
-        lpFired=false;el._lpFired=false;lpActive=false;lpDragging=false;lpScrolling=false;lpScrollEl=null;lpLast=null;lp0={x:e.clientX,y:e.clientY};lpId=e.pointerId;lpGuard=true;clearTimeout(lpGuardTimer);
-        try{el.setPointerCapture(e.pointerId)}catch{}
-        lpT=setTimeout(()=>{
-          lpT=0;if(!lp0||e.pointerId!==lpId)return;
-          lpActive=true;el.classList.add("is-longpress");
-          try{navigator.vibrate?.(8)}catch{}
-        },460);
-      },{passive:false});
-      el.addEventListener("pointermove",e=>{
-        if(e.pointerId!==lpId||!lp0)return;
-        const dist=Math.hypot(e.clientX-lp0.x,e.clientY-lp0.y);
-        if(!lpActive){
-          if(dist<=8)return;
-          // 未长按直接滑动：手动滚动图层列表（触屏图层行 touch-action:none 以让长按拖动不被浏览器滚动手势取消）
-          if(!lpScrolling){lpScrolling=true;clearTimeout(lpT);lpT=0;lpScrollEl=findLayerScroller();lpScrollStart=lpScrollEl?lpScrollEl.scrollTop:0;el._lpFired=true;suppressMenuClickUntil=performance.now()+360;setTimeout(()=>{el._lpFired=false},380)}
-          try{e.preventDefault()}catch{}
-          if(lpScrollEl)lpScrollEl.scrollTop=lpScrollStart-(e.clientY-lp0.y);
-          return;
-        }
-        // 已进入长按：阻止页面滚动/合成右键，可开始拖动排序
-        try{e.preventDefault()}catch{}
-        lpLast={x:e.clientX,y:e.clientY};
-        if(!lpDragging&&dist>6){
-          lpDragging=true;el.classList.add("is-touch-dragging");
-          const r=el.getBoundingClientRect(),g=el.cloneNode(true);
-          g.classList.add("ps-layer-drag-ghost");g.classList.remove("is-active","is-dragover","is-longpress","is-touch-dragging","in-folder");
-          g.style.width=r.width+"px";g.style.left=r.left+"px";g.style.top=(e.clientY-r.height/2)+"px";
-          document.body.append(g);lpGhost=g;lpGhost._hh=r.height;
-          const sc=el.closest("#ps-block-layers")||layerListEl;
-          if(sc&&sc.scrollHeight>sc.clientHeight+1){
-            lpAutoScroll=setInterval(()=>{
-              if(!lpDragging||!lpLast||!sc.isConnected)return;
-              const sr=sc.getBoundingClientRect();
-              if(lpLast.y<sr.top+54)sc.scrollTop-=14;
-              else if(lpLast.y>sr.bottom-54)sc.scrollTop+=14;
-              markDrop(lpLast.x,lpLast.y);
-            },16);
-          }
-        }
-        if(lpDragging){moveGhost();markDrop(e.clientX,e.clientY)}
-      },{passive:false});
-      el.addEventListener("pointerup",e=>{
-        if(e.pointerId!==lpId)return;
-        const wasActive=lpActive,wasDragging=lpDragging,wasScrolling=lpScrolling,start=lp0,last=lpLast,targetEl=lpTargetEl;
-        endPressVisual();lp0=null;lpId=null;lpActive=false;lpDragging=false;lpScrolling=false;lpScrollEl=null;lpLast=null;
-        try{el.releasePointerCapture(e.pointerId)}catch{}
-        if(wasScrolling){
-          el._lpFired=true;suppressMenuClickUntil=performance.now()+360;setTimeout(()=>{el._lpFired=false},380);
-        }else if(wasDragging){
-          el._lpFired=true;suppressMenuClickUntil=performance.now()+420;setTimeout(()=>{el._lpFired=false},380);
-          if(targetEl&&layerListEl.contains(targetEl)&&targetEl!==el){
-            const tgt=layers[Number(targetEl.dataset.idx)];
-            if(tgt){
-              const r=targetEl.getBoundingClientRect(),pos=((last?last.y:e.clientY)-r.top)/Math.max(1,r.height),above=pos<.5,into=pos>.2&&pos<.8;
-              reorder(l,tgt,above,into);
-            }
-          }
-        }else if(wasActive){
-          el._lpFired=true;suppressMenuClickUntil=performance.now()+420;setTimeout(()=>{el._lpFired=false},380);
-          layerMenu({preventDefault(){},stopPropagation(){},clientX:start?start.x:e.clientX,clientY:start?start.y:e.clientY,target:el},l);
-        }
-        releaseGuard();
-      },{passive:false});
-      el.addEventListener("pointercancel",abortPress,{passive:false});
-      el.addEventListener("pointerleave",e=>{if(e.pointerId===lpId&&!lpActive)abortPress()},{passive:false});
       el.ondblclick=e=>{
         if(e.target.closest("b"))return rename(l);
         if(e.target.closest("button,.mask-thumb"))return;
@@ -6168,12 +7774,16 @@
           openSmartEditor(l);return;
         }
         if(l.textData&&e.target.closest(".main-thumb")){
-          setTool("text");const t=l.textData;openTextEditor(t.x,t.y,t.w,t.h,l);
+          if(l.locked||parent(l)?.locked)return;
+          setTool("text");const t=l.textData;openTextEditor(t.x,t.y,t.w,t.h,l,t.mode,false,true);
         }else if(!l.isFolder)openStyleDialog(l);
       };
       frag.append(el);
+      if(draw)drawingMode.decorateLayer(l,el,eye,frag);
+      if(effectGroup)frag.append(effectGroup);
     }
     layerListEl.replaceChildren(frag);
+    if(drawingMode?.on())drawingMode.sync();
     if(filtering&&!layerListEl.childElementCount){
       const em=document.createElement("div");em.className="ps-layer-empty";
       em.textContent=q?"没有匹配「"+layerSearchQuery.trim()+"」的图层":"没有符合筛选条件的图层";
@@ -6183,130 +7793,111 @@
   }
 
   /* ---------- 绘图核心：画笔 / 橡皮 / 仿制图章 / 局部打码 / 油漆桶 / 魔棒 ---------- */
-  const BRUSH_PRESETS=[
-    {id:"soft-round",name:"柔边圆",shape:"round",hard:0},
-    {id:"hard-round",name:"硬边圆",shape:"round",hard:100},
-    {id:"soft-square",name:"柔边方",shape:"square",hard:0},
-    {id:"hard-square",name:"硬边方（正方形）",shape:"square",hard:100},
-    {id:"hard-round-pressure",name:"硬边圆 压力大小",shape:"round",hard:100,pressureSize:true},
-    {id:"soft-round-pressure",name:"柔边圆 压力不透明度",shape:"round",hard:0,pressureOp:true},
-    {id:"hard-square-pressure",name:"硬边方 压力不透明度",shape:"square",hard:100,pressureOp:true}
-  ];
-  function findBrushPreset(id){return BRUSH_PRESETS.find(p=>p.id===id)||BRUSH_PRESETS[0]}
-  const brushMaskCache=new Map();
-  function brushMask(shape,size,hard){
-    const key=(shape==="square"?"sq":"rd")+"|"+Number(size).toFixed(2)+"|"+Math.round(clamp(hard,0,100));
-    if(brushMaskCache.has(key))return brushMaskCache.get(key);
-    // 1px 笔尖：严格只占一个像素，不再用 2×2 蒙版或抗锯齿扩散成好几个像素
-    if(size<=1.5){
-      const c1=makeCanvas(1,1),x1=c1.getContext("2d"),im1=x1.createImageData(1,1);
-      im1.data[0]=255;im1.data[1]=255;im1.data[2]=255;im1.data[3]=255;x1.putImageData(im1,0,0);
-      if(brushMaskCache.size>70)brushMaskCache.clear();
-      brushMaskCache.set(key,c1);return c1;
-    }
-    const dim=Math.max(1,Math.ceil(size)+1),c=makeCanvas(dim,dim),cx=c.getContext("2d"),img=cx.createImageData(dim,dim),d=img.data;
-    const r=Math.max(0.5,size/2),c0=dim/2,hr=clamp(hard/100,0,1);
-    for(let y=0;y<dim;y++)for(let x=0;x<dim;x++){
-      const dx=x+0.5-c0,dy=y+0.5-c0;
-      const dist=shape==="square"?Math.max(Math.abs(dx),Math.abs(dy)):Math.hypot(dx,dy);
-      let a=0;
-      if(dist<=r){
-        if(hr>=0.995){
-          a=shape==="square"?clamp(Math.min(r-Math.abs(dx),r-Math.abs(dy))+0.5,0,1):clamp(r-dist+0.5,0,1);
-        }else{
-          const inner=r*hr;
-          if(dist<=inner)a=1;
-          else{const t=clamp((dist-inner)/Math.max(0.001,r-inner),0,1);a=1-t*t*(3-2*t)}
-        }
+  const brushKit=createPsBrushTips(),ink=createPsInk(brushKit.tips);
+  const brushes=createPsBrushLibrary({
+    kit:brushKit,ink,toolOpts,key:()=>tool==="eraser"?"eraser":"brush",
+    colors:()=>({fg:fgColor,bg:bgColor}),setForeground:hex=>{fgColor=hex;pickBG=false;syncSwatches()},
+    refresh:()=>{if(["brush","eraser"].includes(tool))renderToolOpts()},
+    ensureTool:()=>{if(!["brush","eraser"].includes(tool))setTool("brush");else if(tool==="eraser"&&toolOpts.eraserType==="pencil"){toolOpts.eraserType="brush";renderToolOpts()}},
+    selectionSource:()=>{
+      const layer=activeLayer();
+      if(!docs.length||!layer||layer.isFolder)throw new Error("请先选择带有图案的图层");
+      const canvas=editingMask&&layer.maskCtx?layer.maskCtx.canvas:layer.ctx.canvas;
+      if(!selection)return canvas;
+      const mask=maskOf(selection),box=findContentBounds(mask,true);
+      if(!box)throw new Error("选区为空");
+      const c=makeCanvas(box.w,box.h),cx=c.getContext("2d");
+      cx.drawImage(canvas,-box.x,-box.y);
+      cx.globalCompositeOperation="destination-in";cx.drawImage(mask,-box.x,-box.y);
+      return c;
+    },toast
+  });
+  function penSample(e){
+    return e.pointerType==="pen"?{pressure:clamp(e.pressure??1,0,1),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||0}:null;
+  }
+  // Keep exactly one immutable source tile per touched area, including on
+  // layered documents. A cancelled stroke restores those tiles without undo.
+  function paintInk(act){
+    const c=act.drawCtx;
+    const dirty=act.stroke.flush((t,data)=>{
+      const {x,y,w,h}=t;
+      if(!t.base){t.base=makeCanvas(w,h);t.base.getContext("2d").drawImage(c.canvas,x,y,w,h,0,0,w,h)}
+      const tmp=act.tmp||(act.tmp=makeCanvas(96,96)),ctx=tmp.getContext("2d");
+      ctx.putImageData(new ImageData(data,w,h),0,0);
+      if(act.mask){ctx.save();ctx.globalCompositeOperation="destination-in";ctx.drawImage(act.mask,x,y,w,h,0,0,w,h);ctx.restore()}
+      c.save();c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
+      c.clearRect(x,y,w,h);c.drawImage(t.base,x,y);
+      c.globalAlpha=act.cfg.opacity/100;
+      c.globalCompositeOperation=act.erase?"destination-out":act.locked&&act.cfg.mode==="source-over"?"source-atop":act.cfg.mode;
+      c.drawImage(tmp,0,0,w,h,x,y,w,h);c.restore();
+      if(act.locked&&act.cfg.mode!=="source-over"){
+        const before=t.base.getContext("2d").getImageData(0,0,w,h).data,after=c.getImageData(x,y,w,h);
+        for(let i=3;i<before.length;i+=4)after.data[i]=before[i];
+        c.putImageData(after,x,y);
       }
-      const i=(y*dim+x)*4;d[i]=255;d[i+1]=255;d[i+2]=255;d[i+3]=Math.round(clamp(a,0,1)*255);
-    }
-    cx.putImageData(img,0,0);
-    if(brushMaskCache.size>70)brushMaskCache.clear();
-    brushMaskCache.set(key,c);return c;
-  }
-  let brushTint=null;
-  function stampBrush(ctx,x,y,size,hardness,opacity,color,erase,shape,flow,mode,extraAlpha){
-    const shapeSafe=shape==="square"?"square":"round";
-    const mask=brushMask(shapeSafe,size,hardness),dim=mask.width;
-    const alpha=clamp((opacity/100)*((flow??100)/100)*(extraAlpha??1),0,1);
-    if(alpha<=0)return;
-    ctx.save();
-    ctx.globalAlpha=alpha;
-    const single=size<=1.5;
-    if(single)ctx.imageSmoothingEnabled=false;
-    const dx=single?Math.floor(x):Math.round((x-dim/2)*100)/100,dy=single?Math.floor(y):Math.round((y-dim/2)*100)/100;
-    if(erase){
-      ctx.globalCompositeOperation="destination-out";ctx.drawImage(mask,dx,dy);
-    }else{
-      if(!brushTint)brushTint=document.createElement("canvas");
-      if(brushTint.width!==dim||brushTint.height!==dim){brushTint.width=dim;brushTint.height=dim}
-      const tc=brushTint.getContext("2d");
-      tc.globalCompositeOperation="source-over";tc.clearRect(0,0,dim,dim);
-      tc.drawImage(mask,0,0);
-      tc.globalCompositeOperation="source-in";tc.fillStyle=color;tc.fillRect(0,0,dim,dim);
-      ctx.globalCompositeOperation=mode||"source-over";
-      ctx.drawImage(brushTint,dx,dy);
-    }
-    ctx.restore();
-  }
-  function strokeLine(ctx,x0,y0,x1,y1,size,hardness,opacity,color,erase,shape,flow,mode,spacing,extraAlpha){
-    const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(0.75,size*clamp((spacing??18)/100,0.02,2)),n=Math.max(1,Math.ceil(dist/step));
-    withSelection(ctx,c=>{for(let i=0;i<=n;i++){const t=i/n;stampBrush(c,x0+(x1-x0)*t,y0+(y1-y0)*t,size,hardness,opacity,color,erase,shape,flow,mode,extraAlpha)}});
-  }
-  /* 画笔/橡皮擦的“单笔不透明度封顶”笔画引擎（Photoshop 语义）：
-     同一笔内先按流量累积覆盖率，再整笔按不透明度一次性合成；同一笔来回涂不会超过设定不透明度，流量只负责笔内累积。 */
-  function brushCoverageStamp(act,x,y,size,mul){
-    const pad=Math.ceil(size*0.5)+3;
-    for(const [sx,sy] of symmetryPoints(x,y)){
-      stampBrush(act.covCtx,sx,sy,size,act.hd,100,act.erase?"#ffffff":act.col,false,act.shape,act.flow,"source-over",mul);
-      if(act.dirty){
-        if(sx-pad<act.dirty.x0)act.dirty.x0=sx-pad;if(sx+pad>act.dirty.x1)act.dirty.x1=sx+pad;
-        if(sy-pad<act.dirty.y0)act.dirty.y0=sy-pad;if(sy+pad>act.dirty.y1)act.dirty.y1=sy+pad;
-      }else act.dirty={x0:sx-pad,y0:sy-pad,x1:sx+pad,y1:sy+pad};
-    }
-  }
-  function brushCoverageLine(act,x0,y0,x1,y1,size,mul){
-    const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(0.75,size*clamp((act.spacing??18)/100,0.02,2)),n=Math.max(1,Math.ceil(dist/step));
-    for(let i=0;i<=n;i++){const t=i/n;brushCoverageStamp(act,x0+(x1-x0)*t,y0+(y1-y0)*t,size,mul)}
-  }
-  function applyBrushCoverage(act){
-    if(!act||!act.drawCtx||!act.base||!act.cov)return;
-    const al=activeLayer();
-    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
-    const locked=!!al?.alphaLock&&act.drawCtx===al.ctx;
-    const dirty=act.dirty;act.dirty=null;
-    if(!selection&&!locked&&dirty){
-      // 只重绘本帧新增笔触覆盖的小块区域，大画布画笔不再每帧整幅复制底图和覆盖率画布
-      const x0=clamp(Math.floor(dirty.x0),0,W),y0=clamp(Math.floor(dirty.y0),0,H),x1=clamp(Math.ceil(dirty.x1),0,W),y1=clamp(Math.ceil(dirty.y1),0,H);
-      if(x1>x0&&y1>y0){
-        const c=act.drawCtx,sw=x1-x0,sh=y1-y0,alpha=clamp((act.op??100)/100,0,1);
-        c.save();
-        c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
-        c.clearRect(x0,y0,sw,sh);
-        c.drawImage(act.base,x0,y0,sw,sh,x0,y0,sw,sh);
-        if(alpha>0){
-          if(act.erase){c.globalCompositeOperation="destination-out";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
-          else{c.globalCompositeOperation=act.mode||"source-over";c.globalAlpha=alpha;c.drawImage(act.cov,x0,y0,sw,sh,x0,y0,sw,sh)}
-        }
-        c.restore();
-      }
-      alphaBoundsCache.delete(act.drawCtx.canvas);
-      return;
-    }
-    withSelection(act.drawCtx,c=>{
-      c.save();
-      c.globalCompositeOperation="source-over";c.globalAlpha=1;c.imageSmoothingEnabled=false;
-      c.clearRect(0,0,W,H);
-      c.drawImage(act.base,0,0);
-      const alpha=clamp((act.op??100)/100,0,1);
-      if(alpha>0){
-        if(act.erase){c.globalCompositeOperation="destination-out";c.globalAlpha=alpha;c.drawImage(act.cov,0,0)}
-        else{c.globalCompositeOperation=act.mode||"source-over";c.globalAlpha=alpha;c.drawImage(act.cov,0,0)}
-      }
-      c.restore();
     });
-    alphaBoundsCache.delete(act.drawCtx.canvas);
+    if(!dirty)return;
+    if(!act.painted&&!act.editMask)dropLayerSolid(act.layer);
+    act.painted=true;alphaBoundsCache.delete(c.canvas);render(dirty);
+  }
+  function cancelInk(act){
+    if(!act)return;
+    clearInterval(act.airTimer);cancelAnimationFrame(act.previewFrame);
+    if(act.stroke){
+      const c=act.drawCtx;
+      c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";
+      for(const t of act.stroke.tiles.values())if(t.base){c.clearRect(t.x,t.y,t.w,t.h);c.drawImage(t.base,t.x,t.y)}
+      c.restore();
+      act.layer._solid=act.wasSolid;act.layer._solidBox=act.solidBox;
+    }else if(act.base&&act.drawCtx&&["pencil","mixer","replaceColor"].includes(act.type)){
+      act.drawCtx.clearRect(0,0,W,H);act.drawCtx.drawImage(act.base,0,0);
+      if(act.layer){act.layer._solid=act.wasSolid;act.layer._solidBox=act.solidBox}
+    }else return;
+    alphaBoundsCache.delete(act.drawCtx.canvas);render();
+  }
+  function moveInk(act,e,pt){
+    const events=e.pointerType==="pen"?e.getCoalescedEvents?.()||[]:[];
+    const last=events.at(-1);
+    const add=sample=>{
+      let x=pt.x+(sample.clientX-e.clientX)/zoom,y=pt.y+(sample.clientY-e.clientY)/zoom;
+      if(e.shiftKey){
+        act.axis??=Math.abs(x-act.sx)>Math.abs(y-act.sy)?"x":"y";
+        if(act.axis==="x")y=act.sy;else x=act.sx;
+      }else act.axis=null;
+      act.stroke.point(x,y,penSample(sample),e.shiftKey);
+    };
+    for(const sample of events)add(sample);
+    if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure)add(e);
+    brushes.meter(e);
+    // Preserve every hardware sample. Flush overlapping tile updates together
+    // when a high-frequency pen supplies several packets in one display frame.
+    const now=performance.now();
+    if(!act.lastPaint||now-act.lastPaint>=7){
+      cancelAnimationFrame(act.previewFrame);act.previewFrame=0;
+      act.lastPaint=now;paintInk(act);
+    }else if(!act.previewFrame){
+      act.previewFrame=requestAnimationFrame(()=>{
+        act.previewFrame=0;
+        if(action===act){act.lastPaint=performance.now();paintInk(act)}
+      });
+    }
+  }
+  function startInk(e,pt,layer,drawCtx,isE){
+    const cfg=brushes.current(isE?"eraser":"brush"),maskEdit=!!(editingMask&&layer.maskCtx);
+    const erase=isE||!!(maskEdit&&hexToRgb(fgColor).reduce((a,b)=>a+b,0)<380);
+    const locked=!!(layer.alphaLock&&drawCtx===layer.ctx);
+    if(locked&&erase){toast("透明像素已锁定，请先解锁再擦除");return}
+    if(maskEdit||isE)cfg.mode="source-over";
+    const stroke=ink.begin(cfg,{width:W,height:H,fg:maskEdit||isE?"#ffffff":fgColor,bg:bgColor,mono:maskEdit||isE,symmetry:symMode});
+    const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:e.pointerType,layer,stroke,cfg,drawCtx,erase,locked,
+      mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
+    action=act;
+    if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===act.type)stroke.point(lastStroke.x,lastStroke.y,penSample(e),true);
+    stroke.point(pt.x,pt.y,penSample(e),true);paintInk(act);brushes.meter(e);
+    if(cfg.build)act.airTimer=setInterval(()=>{
+      if(action!==act){clearInterval(act.airTimer);return}
+      stroke.buildup();paintInk(act);
+    },1000/cfg.buildRate);
   }
   /* ---------- 颜色替换 / 混合器画笔 ---------- */
   function rgbToHsl(r,g,b){
@@ -6322,7 +7913,13 @@
   }
   function areaAvgColor(base,cx,cy,rad){
     const x0=clamp(Math.floor(cx-rad),0,W-1),y0=clamp(Math.floor(cy-rad),0,H-1),x1=clamp(Math.ceil(cx+rad),x0+1,W),y1=clamp(Math.ceil(cy+rad),y0+1,H);
-    let r=0,g=0,b=0,n=0;try{const d=base.getContext("2d").getImageData(x0,y0,x1-x0,y1-y0).data;for(let i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++}}catch{}
+    let r=0,g=0,b=0,n=0;
+    try{
+      const d=base.getContext("2d").getImageData(x0,y0,x1-x0,y1-y0).data;
+      for(let i=0;i<d.length;i+=16){
+        const a=d[i+3];r+=d[i]*a;g+=d[i+1]*a;b+=d[i+2]*a;n+=a;
+      }
+    }catch{}
     return n?[r/n,g/n,b/n]:hexToRgb(fgColor);
   }
   function colorToolStamp(act,x,y,size){
@@ -6331,16 +7928,20 @@
     if(x1<=x0||y1<=y0)return;
     const bw=x1-x0,bh=y1-y0;
     let img,sel=null;
-    try{img=act.base.getContext("2d").getImageData(x0,y0,bw,bh)}catch{return}
-    if(selection?.mask){try{sel=selection.mask.getContext("2d").getImageData(x0,y0,bw,bh).data}catch{}}
-    const d=img.data,inner=act.type==="replaceColor"?clamp(act.hd/100,0,0.98):clamp(act.hd/100,0,0.98);
+    // Read the current patch so the corners of a new dab cannot erase the
+    // previous stroke. The unmodified source remains available for sampling.
+    try{img=cctx.getImageData(x0,y0,bw,bh)}catch{return}
+    if(act.coverage)sel=act.coverage.getImageData(x0,y0,bw,bh).data;
+    let touched=false;
+    const d=img.data,inner=clamp(act.hd/100,0,0.98);
     const [fh,fs,fl]=rgbToHsl(...act.fgRGB),tol=clamp(act.tol/100,0,1);
     let mr=act.mixCol?.[0]??act.fgRGB[0],mg=act.mixCol?.[1]??act.fgRGB[1],mb=act.mixCol?.[2]??act.fgRGB[2];
     for(let py=0;py<bh;py++){
       const dy=(y0+py+0.5-y)/rad;
       for(let px=0;px<bw;px++){
         const dx=(x0+px+0.5-x)/rad,dist=Math.hypot(dx,dy);if(dist>1)continue;
-        const i=(py*bw+px)*4;if(d[i+3]<8)continue;
+        const i=(py*bw+px)*4,under=d[i+3]/255;
+        if(!under&&(act.type==="replaceColor"||act.locked))continue;
         let cov=dist<=inner?1:clamp((1-dist)/Math.max(0.001,1-inner),0,1);cov=cov*cov*(3-2*cov);
         if(sel)cov*=sel[i+3]/255;
         if(cov<=0)continue;
@@ -6354,20 +7955,34 @@
           else if(dcol>tol)continue;
           else if(dcol>tol*0.68)cov*=clamp(1-(dcol-tol*0.68)/(tol*0.32),0,1);
           const res=act.mode==="color"?hslToRgb(fh,fs,l):act.mode==="luminosity"?hslToRgb(h,s,fl):hslToRgb(fh,s,l);
-          tr=res[0];tg=res[1];tb=res[2];a*=act.opacity;
+          tr=res[0];tg=res[1];tb=res[2];a=cov*act.opacity;
         }else{
-          const flw=act.flow/100;a*=cov*flw;tr=mr;tg=mg;tb=mb;
+          a=cov*act.flow/100*act.pressure;tr=mr;tg=mg;tb=mb;
+          if(act.maskEdit){
+            if(act.maskErase){d[i+3]*=1-a;touched=true;continue}
+            tr=tg=tb=255;
+          }
+          if(!act.locked){
+            const out=a+under*(1-a);
+            if(!out)continue;
+            d[i+3]=out*255;a/=out;
+          }
         }
-        d[i]=Math.round(r+(tr-r)*a);d[i+1]=Math.round(g+(tg-g)*a);d[i+2]=Math.round(b+(tb-b)*a);d[i+3]=255;
+        d[i]=Math.round(r+(tr-r)*a);d[i+1]=Math.round(g+(tg-g)*a);d[i+2]=Math.round(b+(tb-b)*a);touched=true;
       }
     }
+    if(!touched)return;
+    if(!act.painted&&!act.maskEdit)dropLayerSolid(act.layer);
+    act.painted=true;alphaBoundsCache.delete(cctx.canvas);
     cctx.putImageData(img,x0,y0);
   }
-  function colorToolLine(act,x0,y0,x1,y1,size){
+  function colorToolLine(act,x0,y0,x1,y1,size,pressure=act.pressure){
+    const lastPressure=act.pressure;
     const dist=Math.hypot(x1-x0,y1-y0),step=Math.max(2,size*0.18),n=Math.max(1,Math.min(140,Math.ceil(dist/step)));
     for(let i=1;i<=n;i++){
       const t=i/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;
       if(act.type==="mixer"){
+        act.pressure=lastPressure+(pressure-lastPressure)*t;
         const samp=areaAvgColor(act.base,x,y,Math.max(3,size*0.28));
         const wet=act.wet/100,mix=act.mix/100*0.22;
         const tgt=[act.fgRGB[0]*(1-wet)+samp[0]*wet,act.fgRGB[1]*(1-wet)+samp[1]*wet,act.fgRGB[2]*(1-wet)+samp[2]*wet];
@@ -6430,10 +8045,30 @@
     }
   }
   // 把覆盖率 Layer 一次性合成到目标图层/蒙版（保留选区与透明锁；支持混合模式、不透明度、蒙版擦除）
-  function applyPencilCoverage(act){
+  // Pixel pencil and mixer strokes only update the swept area. Include
+  // mirrored copies and a one-pixel guard for the even-width pixel tip.
+  function strokeRect(x,y,ex,ey,size){
+    const r=Math.ceil(size*.5)+1;
+    let l=Math.min(x,ex)-r,t=Math.min(y,ey)-r,right=Math.max(x,ex)+r,bottom=Math.max(y,ey)+r;
+    if(symMode==="vertical"||symMode==="both")[l,right]=[Math.min(l,W-right),Math.max(right,W-l)];
+    if(symMode==="horizontal"||symMode==="both")[t,bottom]=[Math.min(t,H-bottom),Math.max(bottom,H-t)];
+    l=Math.max(0,Math.floor(l));t=Math.max(0,Math.floor(t));
+    const w=Math.min(W,Math.ceil(right))-l,h=Math.min(H,Math.ceil(bottom))-t;
+    return w>0&&h>0?{x:l,y:t,w,h}:null;
+  }
+  function applyPencilCoverage(act,rect){
     if(!act||!act.drawCtx||!act.base||!act.cov)return;
     const al=activeLayer();
-    if(act.erase&&al&&act.drawCtx===al.ctx)dropLayerSolid(al);
+    if(al&&act.drawCtx===al.ctx)dropLayerSolid(al);
+    if(rect&&!selection&&!(al?.alphaLock&&act.drawCtx===al.ctx)){
+      const c=act.drawCtx,{x,y,w,h}=rect;
+      c.save();c.globalAlpha=1;c.globalCompositeOperation="source-over";c.imageSmoothingEnabled=false;
+      c.clearRect(x,y,w,h);c.drawImage(act.base,x,y,w,h,x,y,w,h);
+      c.globalCompositeOperation=act.erase?"destination-out":act.mode||"source-over";
+      c.globalAlpha=clamp((act.op??100)/100,0,1);
+      c.drawImage(act.cov,x,y,w,h,x,y,w,h);c.restore();
+      alphaBoundsCache.delete(c.canvas);return;
+    }
     withSelection(act.drawCtx,c=>{
       c.save();
       c.globalCompositeOperation="source-over";c.globalAlpha=1;
@@ -6665,7 +8300,6 @@
   }
   function openSelectMaskDialog(){
     if(!selection?.mask){toast("请先建立选区");return}
-    if(protectText(false))return;
     const orig=maskOf(selection);
     selMaskState={orig,params:{feather:2,contrast:20,shift:0,invert:false},prev:selection};
     const wrap=$("ps-selmask-fields");wrap.innerHTML="";
@@ -6753,7 +8387,9 @@
   function snapToNewDoc(){
     const list=layers.filter(l=>!l.isFolder).map(l=>{
       const nl=createLayer(l.name,"transparent",{visible:l.visible,opacity:l.opacity,blend:l.blend,fx:cloneFX(l.fx),textData:l.textData?cloneTextData(l.textData):null});
-      if(l.adjustment){nl.adjustment=structuredClone(l.adjustment)}else nl.ctx.drawImage(l.canvas,0,0);
+      if(l.adjustment){nl.adjustment=structuredClone(l.adjustment)}
+      else if(l.region)layerPixels.attach(nl,l.region);
+      else nl.ctx.drawImage(l.canvas,0,0);
       if(l.mask){nl.mask=cloneCanvas(l.mask);nl.maskCtx=nl.mask.getContext("2d")}
       return nl;
     });
@@ -6772,18 +8408,31 @@
     ["render","渲染",["clouds","diffClouds","lensFlare"]],
     ["other","其他",["highPass","maximum","minimum","offset"]]
   ];
+  const FILTER_CENTER_FIELDS=[
+    ["quality","品质",0,2,1,"",1,["草图","好","最好"]],
+    ["x","中心 X",0,100,0.1,"%",50],["y","中心 Y",0,100,0.1,"%",50]
+  ];
+  const FILTER_EXTREMA_FIELDS=[["radius","半径",1,500,1," px",2],["preserve","保留",0,1,1,"",0,["方正度","圆度"]]];
   const FILTER_DEFS={
-    gaussian:{name:"高斯模糊",fields:[["radius","半径",0,80,1," px",8]]},
+    camera:{name:"Camera Raw 滤镜",fields:psPhotoActionFields()},
+    gaussian:{name:"高斯模糊",detail:true,fields:[["radius","半径",0,250,0.1," px",8]]},
     motion:{name:"动感模糊",detail:true,fields:[["angle","角度",-180,180,1,"°",0],["distance","距离",1,2000,1," px",30]]},
-    radial:{name:"径向模糊",fields:[["amount","数量",1,120,1," px",24]]},
-    spin:{name:"径向模糊（旋转）",fields:[["angle","角度",1,180,1,"°",30]]},
-    box:{name:"方框模糊",fields:[["radius","半径",1,60,1," px",6]]},
-    usm:{name:"USM 锐化",fields:[["amount","数量",1,300,1,"%",100],["radius","半径",1,40,1," px",4],["threshold","阈值",0,100,1,"",0]]},
-    smartSharpen:{name:"智能锐化",fields:[["amount","数量",1,300,1,"%",120],["radius","半径",1,30,1," px",4],["reduceNoise","减少杂色",0,100,1,"%",10]]},
-    sharpen:{name:"锐化",fields:[["amount","数量",1,300,1,"%",80],["radius","半径",1,10,1," px",2]]},
-    noise:{name:"添加杂色",fields:[["amount","数量",1,100,1,"%",20]]},
-    dust:{name:"蒙尘与划痕",fields:[["radius","半径",1,6,1," px",2],["threshold","阈值",0,120,1,"",18]]},
-    median:{name:"中间值",fields:[["radius","半径",1,6,1," px",2]]},
+    radial:{name:"径向模糊",detail:true,fields:[["amount","数量",1,100,1,"",24],["method","模糊方法",0,1,1,"",1,["旋转","缩放"]],...FILTER_CENTER_FIELDS]},
+    spin:{name:"径向模糊（旋转）",detail:true,fields:[["angle","角度",1,180,1,"°",30],...FILTER_CENTER_FIELDS]},
+    box:{name:"方框模糊",detail:true,fields:[["radius","半径",1,250,1," px",6]]},
+    usm:{name:"USM 锐化",detail:true,fields:[["amount","数量",1,500,1,"%",100],["radius","半径",0.1,1000,0.1," px",4],["threshold","阈值",0,255,1,"",0]]},
+    smartSharpen:{name:"智能锐化",detail:true,fields:[
+      ["amount","数量",1,500,1,"%",120],["radius","半径",0.1,64,0.1," px",4],["reduceNoise","减少杂色",0,100,1,"%",10],
+      ["remove","移去",0,2,1,"",1,["高斯模糊","镜头模糊","动感模糊"]],["angle","角度",-180,180,1,"°",0],
+      ["shadowFade","阴影渐隐量",0,100,1,"%",0],["shadowWidth","阴影色调宽度",0,100,1,"%",50],["shadowRadius","阴影半径",1,100,1," px",1],
+      ["highlightFade","高光渐隐量",0,100,1,"%",0],["highlightWidth","高光色调宽度",0,100,1,"%",50],["highlightRadius","高光半径",1,100,1," px",1]
+    ]},
+    sharpen:{name:"锐化",detail:true,fields:[["amount","数量",1,300,1,"%",80],["radius","半径",0.1,10,0.1," px",2]]},
+    noise:{name:"添加杂色",detail:true,fields:[
+      ["amount","数量",0.1,400,0.01,"%",20],["distribution","分布",0,1,1,"",0,["平均分布","高斯分布"]],["monochromatic","单色",0,1,1,"",0,["关","开"]]
+    ]},
+    dust:{name:"蒙尘与划痕",detail:true,fields:[["radius","半径",1,100,1," px",2],["threshold","阈值",0,255,1,"",18]]},
+    median:{name:"中间值",detail:true,fields:[["radius","半径",1,100,1," px",2]]},
     reduceNoise:{name:"减少杂色",detail:true,fields:[
       ["advanced","模式",0,1,1,"",0,["基本","高级"]],["strength","强度",0,10,1,"",6],["preserve","保留细节",0,100,1,"%",60],
       ["color","减少彩色杂色",0,100,1,"%",45],["sharpen","锐化细节",0,100,1,"%",20],
@@ -6791,8 +8440,8 @@
     ]},
     ripple:{name:"波纹",detail:true,fields:[["amount","数量",-999,999,1,"%",100],["size","大小",0,2,1,"",1,["小","中","大"]]]},
     pinch:{name:"挤压",detail:true,fields:[["amount","数量",-100,100,1,"%",40]]},
-    spherize:{name:"球面化",fields:[["amount","数量",-100,100,1,"%",50]]},
-    twirl:{name:"旋转扭曲",fields:[["angle","角度",-360,360,1,"°",90]]},
+    spherize:{name:"球面化",detail:true,fields:[["amount","数量",-100,100,1,"%",50],["mode","模式",0,2,1,"",0,["正常","仅水平","仅垂直"]]]},
+    twirl:{name:"旋转扭曲",detail:true,fields:[["angle","角度",-999,999,1,"°",90]]},
     wave:{name:"波浪",detail:true,fields:[
       ["generators","生成器数",1,999,1,"",5],["waveform","波形",0,2,1,"",0,["正弦","三角形","方形"]],
       ["minLength","最小波长",1,999,1," px",10],["maxLength","最大波长",1,999,1," px",120],
@@ -6800,37 +8449,52 @@
       ["horizontal","水平比例",0,100,1,"%",100],["vertical","垂直比例",0,100,1,"%",100],
       ["edge","未定义区域",0,1,1,"",0,["重复边缘像素","绕回"]]
     ]},
-    mosaicP:{name:"马赛克",fields:[["size","单元格大小",2,100,1," px",12]]},
-    halftone:{name:"彩色半调",fields:[["size","最大半径",2,24,1," px",6]]},
-    pointillize:{name:"点状化",fields:[["size","单元格大小",2,30,1," px",6]]},
+    mosaicP:{name:"马赛克",detail:true,fields:[["size","单元格大小",2,200,1," px",12]]},
+    halftone:{name:"彩色半调",detail:true,fields:[
+      ["size","最大半径",4,127,1," px",6],
+      ["angle1","通道 1（青）",-360,360,1,"°",108],["angle2","通道 2（品红）",-360,360,1,"°",162],
+      ["angle3","通道 3（黄）",-360,360,1,"°",90],["angle4","通道 4（黑）",-360,360,1,"°",45]
+    ]},
+    pointillize:{name:"点状化",detail:true,fields:[["size","单元格大小",2,300,1," px",6]]},
     findEdges:{name:"查找边缘",fields:[]},
-    emboss:{name:"浮雕效果",fields:[["angle","角度",0,360,1,"°",135],["height","高度",1,10,1," px",3],["amount","数量",1,300,1,"%",100]]},
+    emboss:{name:"浮雕效果",detail:true,fields:[["angle","角度",0,360,1,"°",135],["height","高度",1,100,1," px",3],["amount","数量",1,500,1,"%",100]]},
     solarize:{name:"曝光过度",fields:[]},
-    wind:{name:"风",fields:[["amount","强度",1,100,1," px",18],["angle","方向",0,360,1,"°",0]]},
-    clouds:{name:"云彩",fields:[["scale","缩放",10,240,1," px",80]]},
-    diffClouds:{name:"分层云彩",fields:[["scale","缩放",10,240,1," px",80]]},
-    lensFlare:{name:"镜头光晕",fields:[["x","光晕中心 X",0,100,1,"%",50],["y","光晕中心 Y",0,100,1,"%",50],["size","大小",10,300,1," px",140],["brightness","亮度",10,200,1,"%",120]]},
-    highPass:{name:"高反差保留",fields:[["radius","半径",1,40,1," px",4]]},
-    maximum:{name:"最大值",fields:[["radius","半径",1,20,1," px",2]]},
-    minimum:{name:"最小值",fields:[["radius","半径",1,20,1," px",2]]},
-    offset:{name:"位移",fields:[["dx","水平",-500,500,1," px",60],["dy","垂直",-500,500,1," px",60]]}
+    wind:{name:"风",detail:true,fields:[["amount","强度",1,100,1," px",18],["angle","方向",0,360,1,"°",0],["method","方法",0,2,1,"",0,["风","大风","飓风"]]]},
+    clouds:{name:"云彩",detail:true,fields:[["scale","缩放",10,240,1," px",80]]},
+    diffClouds:{name:"分层云彩",detail:true,fields:[["scale","缩放",10,240,1," px",80]]},
+    lensFlare:{name:"镜头光晕",detail:true,fields:[
+      ["x","光晕中心 X",0,100,0.1,"%",50],["y","光晕中心 Y",0,100,0.1,"%",50],["size","大小",10,300,1," px",140],["brightness","亮度",10,300,1,"%",120],
+      ["lens","镜头类型",0,3,1,"",0,["50–300 毫米变焦","35 毫米定焦","105 毫米定焦","电影镜头定焦"]]
+    ]},
+    highPass:{name:"高反差保留",detail:true,fields:[["radius","半径",0.1,1000,0.1," px",4]]},
+    maximum:{name:"最大值",detail:true,fields:FILTER_EXTREMA_FIELDS},
+    minimum:{name:"最小值",detail:true,fields:FILTER_EXTREMA_FIELDS},
+    offset:{name:"位移",detail:true,fields:[
+      ["dx","水平",-32768,32768,1," px",60],["dy","垂直",-32768,32768,1," px",60],
+      ["edge","未定义区域",0,3,1,"",1,["重复边缘像素","绕回","设为透明","设为背景色"]]
+    ]}
   };
   let filterState=null;
   const FILTER_HEAVY=new Set(["clouds","diffClouds","wind","motion","radial","spin","ripple","twirl","wave","pinch","spherize","maximum","minimum","lensFlare"]);
   // 波浪保留原尺寸和固定种子，避免预览与确认时的短波、方波和边缘位置发生变化。
-  const FILTER_PREVIEW_PX={median:70000,dust:70000,clouds:130000,diffClouds:130000,wind:130000,motion:520000,ripple:520000,pinch:520000,reduceNoise:1048576,wave:Infinity,radial:180000,spin:180000,lensFlare:180000};
+  const FILTER_PREVIEW_PX={noise:1500000,smartSharpen:420000,halftone:400000,median:95000,dust:95000,clouds:130000,diffClouds:130000,wind:130000,motion:520000,ripple:520000,pinch:520000,reduceNoise:1048576,wave:Infinity,radial:180000,spin:180000,lensFlare:180000};
   function filterPreviewMaxPx(kind){return FILTER_PREVIEW_PX[kind]||(FILTER_HEAVY.has(kind)?180000:520000)}
   function canvasBlurData(src,w,h,sigma){
+    // 大半径对缩小后的副本卷积，避免额外创建数千像素宽的四周填充。
+    const scale=Math.min(1,32/sigma),sw=Math.max(1,Math.round(w*scale)),sh=Math.max(1,Math.round(h*scale));
     const c=makeCanvas(w,h),ctx=c.getContext("2d",{willReadFrequently:true});
-    ctx.putImageData(new ImageData(new Uint8ClampedArray(src),w,h),0,0);
-    const pad=Math.max(2,Math.ceil(sigma*2));
-    const ext=makeCanvas(w+pad*2,h+pad*2),ec=ext.getContext("2d",{willReadFrequently:true});
-    drawPaddedImage(ec,c,w,h,pad);
-    const out=makeCanvas(w,h),oc=out.getContext("2d",{willReadFrequently:true});
-    drawBlurCanvas(oc,ext,-pad,-pad,Math.max(0.01,sigma));
-    return oc.getImageData(0,0,w,h).data;
+    ctx.putImageData(new ImageData(src instanceof Uint8ClampedArray?src:new Uint8ClampedArray(src),w,h),0,0);
+    const reduced=scale<1?makeCanvas(sw,sh):c,small=reduced.getContext("2d");
+    if(scale<1){small.imageSmoothingQuality="high";small.drawImage(c,0,0,sw,sh)}
+    const pad=Math.max(2,Math.ceil(sigma*scale*2));
+    const ext=makeCanvas(sw+pad*2,sh+pad*2),ec=ext.getContext("2d",{willReadFrequently:true});
+    drawPaddedImage(ec,reduced,sw,sh,pad);
+    small.clearRect(0,0,sw,sh);drawBlurCanvas(small,ext,-pad,-pad,Math.max(0.01,sigma*scale));
+    if(scale<1){
+      ctx.clearRect(0,0,w,h);ctx.imageSmoothingQuality="high";ctx.drawImage(reduced,0,0,w,h);
+    }
+    return ctx.getImageData(0,0,w,h).data;
   }
-  // 把边缘像素向外拉伸补齐，避免气泡/模糊采样到透明区域出现黑边；只需 1 次整图 + 8 条薄边，性能比 3x3 整图复制好很多
   function drawPaddedImage(ctx,src,w,h,pad){
     const ox=pad,oy=pad;
     ctx.drawImage(src,0,0,w,h,ox,oy,w,h);
@@ -6853,11 +8517,13 @@
     const out={...params};
     if(scale>=0.999)return out;
     if(kind==="ripple")out._scale=scale;
+    if(kind==="radial"&&params.method==null)out.amount*=scale;
+    if(kind==="noise"&&params.distribution!=null)out.amount*=scale;
     for(const f of (FILTER_DEFS[kind]?.fields||[])){
       const val=Number(out[f[0]]);
       if(!Number.isFinite(val))continue;
       const unit=f[5]||"";
-      if(unit.includes("px")&&f[0]!=="threshold")out[f[0]]=Math.max(f[2],val*scale);
+      if(unit.includes("px")&&f[0]!=="threshold")out[f[0]]=Math.max(f[2]>0?0.1:f[2],val*scale);
     }
     return out;
   }
@@ -6867,25 +8533,24 @@
     ctx.drawImage(srcCanvas,0,0,W,H,0,0,pw,ph);
     return {canvas:c,pw,ph,scale,data:ctx.getImageData(0,0,pw,ph).data};
   }
-  function boxBlurData(src,w,h,r){
-    r=Math.max(0,Math.round(r));if(r<=0)return new Uint8ClampedArray(src);
-    const tmp=new Float32Array(src.length),out=new Uint8ClampedArray(src.length),win=2*r+1;
-    for(let y=0;y<h;y++){
-      const row=y*w;
-      for(let c=0;c<4;c++){
+  function boxBlurData(src,w,h,r,out){
+    r=Math.max(0,Math.round(r));if(r<=0)return out;
+    // 一次只暂存一个通道，避免大画布额外分配 RGBA 四通道浮点缓冲。
+    const tmp=new Float32Array(w*h),win=2*r+1;
+    for(let c=0;c<4;c++){
+      for(let y=0;y<h;y++){
+        const row=y*w;
         let sum=0;for(let k=-r;k<=r;k++)sum+=src[(row+clamp(k,0,w-1))*4+c];
         for(let x=0;x<w;x++){
-          tmp[(row+x)*4+c]=sum/win;
+          tmp[row+x]=sum/win;
           sum+=src[(row+Math.min(w-1,x+r+1))*4+c]-src[(row+Math.max(0,x-r))*4+c];
         }
       }
-    }
-    for(let x=0;x<w;x++){
-      for(let c=0;c<4;c++){
-        let sum=0;for(let k=-r;k<=r;k++)sum+=tmp[(clamp(k,0,h-1)*w+x)*4+c];
+      for(let x=0;x<w;x++){
+        let sum=0;for(let k=-r;k<=r;k++)sum+=tmp[clamp(k,0,h-1)*w+x];
         for(let y=0;y<h;y++){
           out[(y*w+x)*4+c]=sum/win;
-          sum+=tmp[(Math.min(h-1,y+r+1)*w+x)*4+c]-tmp[(Math.max(0,y-r)*w+x)*4+c];
+          sum+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x];
         }
       }
     }
@@ -6927,13 +8592,291 @@
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)filterSample(src,out,(y*w+x)*4,w,h,x+dx[y],y+dy[x],p.edge===1);
     return out;
   }
+  // 固定种子并共用一个正态分布查找表。拖动数量不会改变纹理，也不必对每个通道求对数。
+  let filterNormalTable=null;
+  function filterAddNoise(p,src,out){
+    let state=Math.imul(Math.round((p._seed||1)*1e6),1597334677)||1;
+    const rand=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return state>>>0};
+    if(p.distribution&&!filterNormalTable){
+      const table=filterNormalTable=new Float32Array(16384),half=table.length/2;
+      let x=0,area=0;
+      for(let j=0;j<half;j++){
+        while(area<(j+0.5)/table.length&&x<5){
+          area+=Math.exp(-0.5*(x+0.00005)**2)*0.0001/Math.sqrt(2*Math.PI);x+=0.0001;
+        }
+        table[half+j]=x;table[half-1-j]=-x;
+      }
+    }
+    const amp=p.amount*2.55,normal=p.distribution?filterNormalTable:null,mono=!!p.monochromatic;
+    for(let i=0;i<src.length;i+=4){
+      if(mono){
+        const shift=(normal?normal[rand()>>>18]:rand()/2147483648-1)*amp;
+        out[i]=src[i]+shift;out[i+1]=src[i+1]+shift;out[i+2]=src[i+2]+shift;
+      }else for(let c=i;c<i+3;c++)out[c]=src[c]+(normal?normal[rand()>>>18]:rand()/2147483648-1)*amp;
+    }
+    return out;
+  }
+  function filterRadial(kind,p,w,h,src,out){
+    const zooming=kind==="radial"&&p.method===1,quality=p.quality??1;
+    const cx=(w-1)*(p.x??50)/100,cy=(h-1)*(p.y??50)/100;
+    const amount=zooming?-p.amount/100:(kind==="spin"?p.angle:p.amount*0.6)*Math.PI/180;
+    // 每轮将当前结果与偏移一段的自身求均值，旋转角相加、缩放比例相乘。
+    // 只需 log2(N) 轮即可覆盖 N 个等距角度或等比缩放位置，避免大半径下出现放射状断层。
+    const span=Math.abs(amount)*Math.hypot(Math.max(cx,w-cx),Math.max(cy,h-cy));
+    const levels=clamp(Math.ceil(Math.log2(Math.max(1,span)))+quality-1,2+quality,[4,8,11][quality]);
+    const tmp=new Uint8ClampedArray(src.length);
+    let from=src;
+    for(let j=levels-1;j>=0;j--){
+      const part=amount*(1<<j)/((1<<levels)-1),cs=zooming?Math.exp(part):Math.cos(part),sn=zooming?0:Math.sin(part);
+      const to=j%2?tmp:out,linear=quality===2||(quality===1&&j<2);
+      for(let y=0;y<h;y++){
+        let sx=cx*(1-cs)-(y-cy)*sn,sy=cy+(y-cy)*cs-cx*sn;
+        for(let x=0,q=4*y*w;x<w;x++,q+=4,sx+=cs,sy+=sn){
+          let index=q;
+          if(linear)filterSample(from,to,q,w,h,sx,sy);
+          else index=4*(clamp(Math.round(sy),0,h-1)*w+clamp(Math.round(sx),0,w-1));
+          const sample=linear?to:from,a=from[q+3],b=sample[index+3],t=a+b;
+          for(let k=0;k<3;k++)to[q+k]=t?(from[q+k]*a+sample[index+k]*b)/t:0;
+          to[q+3]=t/2;
+        }
+      }
+      from=to;
+    }
+    return out;
+  }
+  // 单通道滑动窗口计算局部明度，只在用户启用阴影/高光渐隐时分配。
+  function filterLocalLight(src,w,h,radius){
+    const r=Math.max(1,Math.round(radius)),sums=new Float64Array(w),light=new Uint8Array(w*h);
+    function addRow(y,sign){
+      if(y<0||y>=h)return;
+      for(let x=0,q=y*w*4;x<w;x++,q+=4)sums[x]+=sign*(src[q]*0.2126+src[q+1]*0.7152+src[q+2]*0.0722);
+    }
+    for(let y=0;y<=Math.min(r,h-1);y++)addRow(y,1);
+    for(let y=0;y<h;y++){
+      const rows=Math.min(h-1,y+r)-Math.max(0,y-r)+1;
+      let total=0;
+      for(let x=0;x<=Math.min(r,w-1);x++)total+=sums[x];
+      for(let x=0;x<w;x++){
+        light[y*w+x]=Math.round(total/rows/(Math.min(w-1,x+r)-Math.max(0,x-r)+1));
+        if(x>=r)total-=sums[x-r];
+        if(x+r+1<w)total+=sums[x+r+1];
+      }
+      addRow(y-r,-1);addRow(y+r+1,1);
+    }
+    return light;
+  }
+  function filterSmartSharpen(p,w,h,src,out){
+    const radius=p.radius,amount=p.amount/100,threshold=(p.reduceNoise*0.38)**2;
+    const blur=p.remove===2?filterImageData("motion",{distance:radius*2,angle:p.angle||0},w,h,src)
+      :canvasBlurData(src,w,h,Math.max(0.35,radius*0.58));
+    const shadow=p.shadowFade?filterLocalLight(src,w,h,p.shadowRadius):null;
+    const highlight=p.highlightFade?(shadow&&p.shadowRadius===p.highlightRadius?shadow:filterLocalLight(src,w,h,p.highlightRadius)):null;
+    const shadowMax=Math.max(1,p.shadowWidth*2.55),highlightMax=Math.max(1,p.highlightWidth*2.55);
+    for(let i=0,q=0;i<w*h;i++,q+=4){
+      if(!src[q+3])continue;
+      let gain=amount;
+      if(shadow)gain*=1-p.shadowFade/100*Math.max(0,1-shadow[i]/shadowMax);
+      if(highlight)gain*=1-p.highlightFade/100*Math.max(0,1-(255-highlight[i])/highlightMax);
+      const dr=src[q]-blur[q],dg=src[q+1]-blur[q+1],db=src[q+2]-blur[q+2];
+      const contrast=(dr*dr+2*dg*dg+db*db)*0.25;
+      if(threshold)gain*=contrast/(contrast+threshold);
+      if(p.remove===1){
+        // 用局部边缘的斜率限定镜头锐化增益，抑制强边缘两侧的明暗光晕。
+        const l=i%w?q-4:q,r=i%w<w-1?q+4:q,t=i>=w?q-4*w:q,b=i+w<w*h?q+4*w:q;
+        for(let c=0;c<3;c++){
+          const diff=src[q+c]-blur[q+c];
+          const slope=Math.abs(src[l+c]-src[r+c])+Math.abs(src[t+c]-src[b+c]);
+          const detail=(src[q+c]-(src[l+c]+src[r+c]+src[t+c]+src[b+c])/4);
+          const limit=4+slope*0.32;
+          out[q+c]=src[q+c]+gain*(diff*0.68+detail*0.65)/(1+Math.abs(diff)/limit);
+        }
+      }else{
+        out[q]=src[q]+dr*gain;out[q+1]=src[q+1]+dg*gain;out[q+2]=src[q+2]+db*gain;
+      }
+    }
+    return out;
+  }
+  function filterSmallMedian(kind,p,w,h,src,out){
+    // 分段直方图沿每行来回平移，换行只增删最外行。边界处根据实际样本数取中值。
+    const r=clamp(Math.round(p.radius),1,100),threshold=kind==="dust"?p.threshold:0;
+    const hist=new Int32Array(3*272);
+    function put(q,n){
+      for(let c=0;c<3;c++){
+        const base=c*272,v=src[q+c];hist[base+v]+=n;hist[base+256+(v>>4)]+=n;
+      }
+    }
+    const initialW=Math.min(r+1,w),initialH=Math.min(r+1,h);
+    for(let y=0;y<initialH;y++)for(let x=0;x<initialW;x++)put((y*w+x)*4,1);
+    for(let y=0;y<h;y++){
+      const top=Math.max(0,y-r),bottom=Math.min(h-1,y+r),dir=y%2?-1:1;
+      let x=dir===1?0:w-1;
+      for(let i=0;i<w;i++,x+=dir){
+        const q=(y*w+x)*4,mid=((Math.min(w-1,x+r)-Math.max(0,x-r)+1)*(bottom-top+1))>>1;
+        for(let c=0;c<3;c++){
+          const base=c*272;let count=mid,b=0;
+          while(count>=hist[base+256+b])count-=hist[base+256+b++];
+          let v=b*16;while(count>=hist[base+v])count-=hist[base+v++];
+          if(Math.abs(src[q+c]-v)>=threshold)out[q+c]=v;
+        }
+        if(i+1===w)break;
+        const left=x-dir*r,right=x+dir*(r+1);
+        if(left>=0&&left<w)for(let j=top;j<=bottom;j++)put((j*w+left)*4,-1);
+        if(right>=0&&right<w)for(let j=top;j<=bottom;j++)put((j*w+right)*4,1);
+      }
+      for(let j=Math.max(0,x-r);j<=Math.min(w-1,x+r);j++){
+        if(y>=r)put(((y-r)*w+j)*4,-1);
+        if(y+r+1<h)put(((y+r+1)*w+j)*4,1);
+      }
+    }
+    return out;
+  }
+  function filterMedian(kind,p,w,h,src,out){
+    if(p.radius<=10)return filterSmallMedian(kind,p,w,h,src,out);
+    // 列直方图沿 Y 滑动。先查找中值所在的 16 级分组，只更新该组的细分桶。
+    // 201×201 窗口最多 40401 个样本，两个相邻计数可安全打包到同一个 32 位字。
+    const r=clamp(Math.round(p.radius),1,100),threshold=kind==="dust"?p.threshold:0;
+    const columns=new Uint32Array(w*136),hist=new Uint32Array(136),lastX=new Int32Array(16);
+    function shiftRow(y,c,delta){
+      if(y<0||y>=h)return;
+      for(let i=0,q=y*w*4+c;i<columns.length;i+=136,q+=4){
+        const value=src[q];
+        columns[i+(value>>5)]+=value&16?65536*delta:delta;
+        columns[i+8+(value>>1)]+=value&1?65536*delta:delta;
+      }
+    }
+    function shiftBins(start,from,to,delta){
+      for(let k=from*136;k<to*136;k+=136){
+        for(let i=start;i<start+8;i++)hist[i]+=delta*columns[k+i];
+      }
+    }
+    for(let c=0;c<3;c++){
+      columns.fill(0);
+      for(let y=0;y<Math.min(h,r);y++)shiftRow(y,c,1);
+      for(let y=0;y<h;y++){
+        shiftRow(y-r-1,c,-1);shiftRow(y+r,c,1);
+        const rows=Math.min(h-1,y+r)-Math.max(0,y-r)+1;
+        hist.fill(0);lastX.fill(-1);shiftBins(0,0,Math.min(w,r+1),1);
+        for(let x=0,q=y*w*4+c;x<w;x++,q+=4){
+          const left=Math.max(0,x-r),right=Math.min(w,x+r+1);
+          let count=((right-left)*rows)>>1,b=0;
+          for(;b<16;b++){
+            const n=(hist[b>>1]>>>(b&1?16:0))&65535;
+            if(count<n)break;
+            count-=n;
+          }
+          const start=8+b*8,prev=lastX[b];
+          if(prev<0||prev+r<left){
+            hist.fill(0,start,start+8);shiftBins(start,left,right,1);
+          }else{
+            shiftBins(start,Math.max(0,prev-r),left,-1);
+            shiftBins(start,Math.min(w,prev+r+1),right,1);
+          }
+          lastX[b]=x;
+          let value=b*16;
+          for(;value<b*16+15;value++){
+            const n=(hist[8+(value>>1)]>>>(value&1?16:0))&65535;
+            if(count<n)break;
+            count-=n;
+          }
+          if(Math.abs(src[q]-value)>=threshold)out[q]=value;
+          if(x>=r)shiftBins(0,x-r,x-r+1,-1);
+          if(right<w)shiftBins(0,right,right+1,1);
+        }
+      }
+    }
+    return out;
+  }
+  function filterExtrema(kind,p,w,h,src,out){
+    const radius=clamp(Math.round(p.radius||2),1,500),max=kind==="maximum";
+    if(p.preserve&&radius<=4){
+      const offsets=[];
+      for(let j=-radius;j<=radius;j++)for(let i=-radius;i<=radius;i++)if(i*i+j*j<=radius*radius)offsets.push(i,j);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const q=(y*w+x)*4;
+        for(let k=0;k<offsets.length;k+=2){
+          const a=(clamp(y+offsets[k+1],0,h-1)*w+clamp(x+offsets[k],0,w-1))*4;
+          for(let c=0;c<3;c++)out[q+c]=max?Math.max(out[q+c],src[a+c]):Math.min(out[q+c],src[a+c]);
+        }
+      }
+      return out;
+    }
+    // 单调队列滑动极值，大半径圆形由两组相差 45° 的方形近似，时间与半径无关。
+    const tmp=new Uint8ClampedArray(src.length),queue=new Int32Array(Math.max(w,h));
+    function line(from,to,start,stride,length,r){
+      for(let c=0;c<3;c++){
+        let head=0,tail=0,right=0;
+        const first=start*4+c,step=stride*4;
+        for(let i=0;i<length;i++){
+          while(head<tail&&queue[head]<i-r)head++;
+          while(right<length&&right<=i+r){
+            const val=from[first+right*step];
+            while(tail>head){
+              const prev=from[first+queue[tail-1]*step];
+              if(max?prev>val:prev<val)break;
+              tail--;
+            }
+            queue[tail++]=right++;
+          }
+          to[first+i*step]=from[first+queue[head]*step];
+        }
+      }
+    }
+    const corner=p.preserve?Math.round(radius*(1-Math.SQRT1_2)):0,side=radius-2*corner;
+    for(let y=0;y<h;y++)line(src,tmp,y*w,1,w,side);
+    for(let x=0;x<w;x++)line(tmp,out,x,w,h,side);
+    if(corner){
+      for(let x=0;x<w;x++)line(out,tmp,x,w+1,Math.min(w-x,h),corner);
+      for(let y=1;y<h;y++)line(out,tmp,y*w,w+1,Math.min(w,h-y),corner);
+      for(let x=0;x<w;x++)line(tmp,out,x,w-1,Math.min(x+1,h),corner);
+      for(let y=1;y<h;y++)line(tmp,out,y*w+w-1,w-1,Math.min(w,h-y),corner);
+    }
+    return out;
+  }
+  function filterHalftone(p,w,h,src,out){
+    // RGB 转印刷四色，各色按独立网角累计单元格油墨量。网格按长边排布，窄长图也只占线性空间。
+    const pitch=Math.max(1,p.size*Math.SQRT2),swap=w<h,W=swap?h:w,H=swap?w:h;
+    for(let channel=0;channel<4;channel++){
+      const angle=(((p["angle"+(channel+1)]%90)+135)%90-45)*(swap?-1:1)*Math.PI/180;
+      const cs=Math.cos(angle)/pitch,sn=Math.sin(angle)/pitch;
+      const cols=Math.ceil(W*cs+H*Math.abs(sn))+2,rows=Math.ceil(H/Math.cos(angle)/pitch)+3;
+      const ink=new Float32Array(cols*rows),weight=new Float32Array(cols*rows);
+      const startU=Math.max(-H*sn,0)+0.5,startV=Math.max(W*sn,0)+0.5;
+      for(let pass=0;pass<2;pass++){
+        for(let y=0;y<H;y++){
+          let u=startU+y*sn,v=startV+y*cs;
+          for(let x=0;x<W;x++,u+=cs,v-=sn){
+            const q=(swap?x*w+y:y*w+x)*4;
+            if(!src[q+3])continue;
+            const col=Math.floor(u),row=Math.floor(v),id=col*rows+(row%rows);
+            if(!pass){
+              const m=Math.max(src[q],src[q+1],src[q+2]);
+              const k=channel===3?1-m/255:m?1-src[q+channel]/m:0;
+              ink[id]+=k*src[q+3];weight[id]+=src[q+3];
+            }else{
+              const du=u-col-0.5,dv=v-row-0.5;
+              const t=clamp(0.5+(Math.sqrt(du*du+dv*dv)-ink[id])*pitch,0,1);
+              if(channel===3){out[q]*=t;out[q+1]*=t;out[q+2]*=t}
+              else out[q+channel]=255*t;
+            }
+          }
+        }
+        if(!pass)for(let i=0;i<ink.length;i++){
+          const v=weight[i]?ink[i]/weight[i]:0;
+          // 大网点重叠后圆弧受单元格裁切，逐渐补足四角，纯白和纯黑保持实色。
+          ink[i]=v<=0?-1:v>=0.999999?1.5:Math.sqrt(v/Math.PI)+0.1433*Math.pow(Math.max(0,(v-0.785)/0.215),3);
+        }
+      }
+    }
+    return out;
+  }
   function filterImageData(kind,p,w,h,src){
-    const n=w*h,out=new Uint8ClampedArray(src);
+    if(kind==="camera")return psPhotoProcess(src,w,h,p);
     if(kind==="gaussian"){
       // 原生高斯模糊（Skia/GPU 加速）；sigma 约等于原三次盒式模糊的等效半径
-      if(!(p.radius>0))return out;
-      return new Uint8ClampedArray(canvasBlurData(src,w,h,Math.max(0.25,p.radius*0.55)));
+      if(!(p.radius>0))return new Uint8ClampedArray(src);
+      return canvasBlurData(src,w,h,Math.max(0.25,p.radius*0.55));
     }
+    const n=w*h,out=new Uint8ClampedArray(src);
     if(kind==="motion"){
       // 沿角度主轴逐条扫描平行线，用预乘色前缀和求连续线段的均值，长距离也不稀疏采样。
       const a=p.angle*Math.PI/180,dx=Math.cos(a),dy=-Math.sin(a),vertical=Math.abs(dy)>Math.abs(dx);
@@ -6964,6 +8907,7 @@
       return out;
     }
     if(kind==="radial"){
+      if(p.method!=null)return filterRadial(kind,p,w,h,src,out);
       const cx=w/2,cy=h/2,maxR=Math.hypot(w,h)/2,amt=Math.min(0.9,p.amount/maxR),steps=12;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         let R=0,G=0,B=0,A=0;
@@ -6986,6 +8930,8 @@
       return out;
     }
     if(kind==="noise"){
+      if(p.distribution!=null||p.monochromatic!=null)return filterAddNoise(p,src,out);
+      // 旧项目的单色杂色沿用原有的随机序列。
       const amp=p.amount*2.55,seed=p._seed||1;
       for(let i=0;i<n;i++){
         const rnd=k=>{const v=Math.sin((i*4+k)*12.9898+seed)*43758.5453;return v-Math.floor(v)-0.5};
@@ -7005,8 +8951,9 @@
       }
       return out;
     }
-    if(kind==="box")return boxBlurData(src,w,h,p.radius);
+    if(kind==="box")return boxBlurData(src,w,h,p.radius,out);
     if(kind==="spin"){
+      if(p.quality!=null)return filterRadial(kind,p,w,h,src,out);
       const cx=w/2,cy=h/2,ang=(p.angle||30)*Math.PI/180,steps=10,maxR=Math.hypot(w,h)/2;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const rx=x-cx,ry=y-cy,rr=Math.hypot(rx,ry)/maxR;let R=0,G=0,B=0,A=0;
@@ -7019,33 +8966,13 @@
       }
       return out;
     }
+    if(kind==="smartSharpen"&&p.remove!=null)return filterSmartSharpen(p,w,h,src,out);
     if(kind==="smartSharpen"||kind==="sharpen"){
       const blur=canvasBlurData(src,w,h,Math.max(0.35,p.radius*0.58)),amt=(p.amount||100)/100;
       for(let i=0;i<src.length;i+=4)for(let c=0;c<3;c++)out[i+c]=clamp(src[i+c]+(src[i+c]-blur[i+c])*amt,0,255);
       return out;
     }
-    if(kind==="median"||kind==="dust"){
-      const rr=Math.max(1,Math.min(6,Math.round(p.radius))),thr=kind==="dust"?p.threshold:0,count=(rr*2+1)**2,mid=count>>1;
-      // 直方图中位数：比每像素排序 (2r+1)^2 个数快一个数量级，拖动滑杆时不再卡顿
-      const hr=new Uint16Array(256),hg=new Uint16Array(256),hb=new Uint16Array(256);
-      const median=h=>{let sum=0;for(let v=0;v<256;v++){sum+=h[v];if(sum>mid)return v}return 255};
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        hr.fill(0);hg.fill(0);hb.fill(0);
-        const y0=Math.max(0,y-rr),y1=Math.min(h-1,y+rr),x0=Math.max(0,x-rr),x1=Math.min(w-1,x+rr);
-        for(let yy=y0;yy<=y1;yy++){
-          const row=yy*w;
-          for(let xx=x0;xx<=x1;xx++){const q=(row+xx)*4;hr[src[q]]++;hg[src[q+1]]++;hb[src[q+2]]++}
-        }
-        const q=(y*w+x)*4,mr=median(hr),mg=median(hg),mb=median(hb);
-        if(kind==="dust"){
-          out[q]=Math.abs(src[q]-mr)>=thr?mr:src[q];
-          out[q+1]=Math.abs(src[q+1]-mg)>=thr?mg:src[q+1];
-          out[q+2]=Math.abs(src[q+2]-mb)>=thr?mb:src[q+2];
-        }else{out[q]=mr;out[q+1]=mg;out[q+2]=mb}
-        out[q+3]=src[q+3];
-      }
-      return out;
-    }
+    if(kind==="median"||kind==="dust")return filterMedian(kind,p,w,h,src,out);
     if(kind==="reduceNoise"){
       // 从亮度、色度残差分别去噪，保留细节控制跨边缘的平滑量。高级模式仅追加指定通道的修正。
       const blur=canvasBlurData(src,w,h,1.3),k=p.strength/(p.advanced==null?100:10),color=(p.color??0)/100;
@@ -7086,6 +9013,20 @@
       return out;
     }
     if(kind==="spherize"){
+      if(p.mode!=null){
+        if(!p.amount)return out;
+        const cx=(w-1)/2,cy=(h-1)/2,amount=Math.abs(p.amount)/100;
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const dx=p.mode===2?0:x-cx,dy=p.mode===1?0:y-cy;
+          const r=Math.sqrt((2*dx/w)**2+(2*dy/h)**2);
+          if(r>0&&r<1){
+            const curve=p.amount>0?Math.asin(r)*2/Math.PI:Math.sin(r*Math.PI/2);
+            const k=amount*(curve/r-1);
+            filterSample(src,out,(y*w+x)*4,w,h,x+k*dx,y+k*dy);
+          }
+        }
+        return out;
+      }
       const cx=w/2,cy=h/2,maxR=Math.min(w,h)/2,str=(p.amount||0)/100;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         let dx=(x-cx)/maxR,dy=(y-cy)/maxR,rr=Math.hypot(dx,dy);let sx=x,sy=y;
@@ -7098,7 +9039,7 @@
       return out;
     }
     if(kind==="twirl"){
-      const cx=w/2,cy=h/2,maxR=Math.max(w,h)/2,ang=(p.angle||90)*Math.PI/180;
+      const cx=w/2,cy=h/2,maxR=Math.max(w,h)/2,ang=(p.angle??90)*Math.PI/180;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const dx=x-cx,dy=y-cy,rr=Math.hypot(dx,dy)/maxR,a=rr<1?ang*(1-rr)*(1-rr):0,cs=Math.cos(a),sn=Math.sin(a);
         const sx=clamp(Math.round(cx+dx*cs-dy*sn),0,w-1),sy=clamp(Math.round(cy+dx*sn+dy*cs),0,h-1),q=(y*w+x)*4,s0=(sy*w+sx)*4;
@@ -7126,6 +9067,7 @@
       return out;
     }
     if(kind==="halftone"){
+      if(p.angle1!=null)return filterHalftone(p,w,h,src,out);
       const bs=Math.max(2,Math.round(p.size||6));
       for(let by=0;by<h;by+=bs)for(let bx=0;bx<w;bx+=bs){
         const q0=(by*w+bx)*4,rv=src[q0],gv=src[q0+1],bv=src[q0+2],av=src[q0+3];
@@ -7157,7 +9099,7 @@
       return out;
     }
     if(kind==="emboss"){
-      const a=(p.angle||135)*Math.PI/180,dx=Math.round(Math.cos(a)*(p.height||3)),dy=Math.round(Math.sin(a)*(p.height||3)),k=(p.amount||100)/100;
+      const a=(p.angle??135)*Math.PI/180,dx=Math.round(Math.cos(a)*(p.height||3)),dy=Math.round(Math.sin(a)*(p.height||3)),k=(p.amount||100)/100;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const q=(y*w+x)*4,q1=(clamp(y-dy,0,h-1)*w+clamp(x-dx,0,w-1))*4;
         for(let c=0;c<3;c++)out[q+c]=clamp(128+(src[q+c]-src[q1+c])*k,0,255);
@@ -7170,6 +9112,38 @@
       return out;
     }
     if(kind==="wind"){
+      if(p.method!=null){
+        // 每条扫描线采用固定强度与长度。风和大风沿方向衰减，飓风直接错位相邻条纹。
+        const angle=p.angle*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle),len=p.amount;
+        const vertical=Math.abs(dy)>Math.abs(dx),side=vertical?w:h,major=vertical?h:w,ratio=vertical?dx/dy:dy/dx;
+        const reverse=(vertical?dy:dx)<0,stride=vertical?w:1,cross=vertical?1:w;
+        let state=Math.round((p._seed||1)*1e6)>>>0;
+        for(let b=-major;b<side+major;b++){
+          state=(Math.imul(state,1664525)+1013904223)>>>0;
+          const f=state/4294967296;
+          if(f<0.18)continue;
+          const shift=len*f*(p.method===1?1.8:1),decay=shift/(shift+1),opacity=p.method===1?0.85:0.56;
+          let R=0,G=0,B=0,A=0,first=true;
+          const lo=ratio?Math.max(0,Math.floor(Math.min((-0.5-b)/ratio,(side-0.5-b)/ratio))):0;
+          const hi=ratio?Math.min(major,Math.ceil(Math.max((-0.5-b)/ratio,(side-0.5-b)/ratio))):major;
+          if(!ratio&&(b<0||b>=side))continue;
+          for(let j=lo;j<hi;j++){
+            const i=reverse?hi+lo-1-j:j,u=b+Math.round(i*ratio);
+            if(u<0||u>=side)continue;
+            const q=4*(i*stride+u*cross);
+            if(p.method===2){
+              filterSample(src,out,q,w,h,(vertical?u:i)-dx*shift,(vertical?i:u)-dy*shift);continue;
+            }
+            const a=src[q+3],v=first?0:decay,weight=(1-v)*a;
+            R=R*v+src[q]*weight;G=G*v+src[q+1]*weight;B=B*v+src[q+2]*weight;A=A*v+weight;first=false;
+            const base=a*(1-opacity),alpha=base+A*opacity;
+            if(!alpha)continue;
+            out[q]=(src[q]*base+R*opacity)/alpha;out[q+1]=(src[q+1]*base+G*opacity)/alpha;
+            out[q+2]=(src[q+2]*base+B*opacity)/alpha;out[q+3]=alpha;
+          }
+        }
+        return out;
+      }
       const a=(p.angle||0)*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),len=Math.max(2,Math.round(p.amount||18));
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const q=(y*w+x)*4;let R=src[q],G=src[q+1],B=src[q+2],A=src[q+3];
@@ -7197,6 +9171,22 @@
       return out;
     }
     if(kind==="lensFlare"){
+      if(p.lens!=null){
+        const cx=(w-1)*p.x/100,cy=(h-1)*p.y/100,sz=p.size,br=p.brightness/100;
+        const [spread,ring,red,green,blue,streak]=[[1,1,1,0.84,0.55,0.15],[1.25,0.64,1,0.68,0.54,0.2],[0.73,0.45,0.78,0.9,1,0.08],[0.6,0.15,0.61,0.82,1,1.25]][p.lens];
+        const gx=(w-1-2*cx)/sz,gy=(h-1-2*cy)/sz;
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          const q=(y*w+x)*4,dx=(x-cx)/sz,dy=(y-cy)/sz,d2=dx*dx+dy*dy;
+          const ghost=(dx-gx)**2+(dy-gy)**2;
+          if(d2>25&&ghost>1)continue;
+          const halo=br*(255*Math.exp(-d2/(0.16*spread*spread))+115*ring*Math.exp(-(((Math.sqrt(d2)-spread)/0.06)**2)));
+          const shine=br*(140*streak*Math.exp(-dx*dx/3-dy*dy*1200)+120*Math.exp(-d2*135));
+          const reflection=br*ring*55*Math.exp(-ghost*24);
+          out[q]+=halo*red+shine*red+reflection*0.5;out[q+1]+=halo*green+shine+reflection;
+          out[q+2]+=halo*blue+shine+reflection*0.85;out[q+3]=Math.max(src[q+3],(halo+shine+reflection)*0.9);
+        }
+        return out;
+      }
       const cx=w*(p.x||50)/100,cy=h*(p.y||50)/100,sz=Math.max(10,p.size||140),br=(p.brightness||100)/100;
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const q=(y*w+x)*4,dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy),g=Math.exp(-(d*d)/(2*sz*sz*0.08))*255*br;
@@ -7210,25 +9200,19 @@
       for(let i=0;i<src.length;i+=4)for(let c=0;c<3;c++)out[i+c]=clamp(128+(src[i+c]-blur[i+c]),0,255);
       return out;
     }
-    if(kind==="maximum"||kind==="minimum"){
-      const rr=Math.max(1,Math.round(p.radius||2)),isMax=kind==="maximum";
-      const tmp=new Uint8ClampedArray(src);
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<3;c++){
-        let best=src[(y*w+x)*4+c];
-        for(let k=-rr;k<=rr;k++){const v=src[(y*w+clamp(x+k,0,w-1))*4+c];best=isMax?Math.max(best,v):Math.min(best,v)}
-        tmp[(y*w+x)*4+c]=best;
-      }
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(let c=0;c<3;c++){
-        let best=tmp[(y*w+x)*4+c];
-        for(let k=-rr;k<=rr;k++){const v=tmp[(clamp(y+k,0,h-1)*w+x)*4+c];best=isMax?Math.max(best,v):Math.min(best,v)}
-        out[(y*w+x)*4+c]=best;
-      }
-      return out;
-    }
+    if(kind==="maximum"||kind==="minimum")return filterExtrema(kind,p,w,h,src,out);
     if(kind==="offset"){
-      const dx=Math.round(p.dx||0),dy=Math.round(p.dy||0);
+      const dx=Math.round(p.dx||0),dy=Math.round(p.dy||0),edge=p.edge??1;
+      const color=p.fill??parseInt(bgColor.slice(1),16);
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        const sx=((x-dx)%w+w)%w,sy=((y-dy)%h+h)%h,q=(y*w+x)*4,s0=(sy*w+sx)*4;
+        const q=(y*w+x)*4;let sx=x-dx,sy=y-dy;
+        if(sx<0||sy<0||sx>=w||sy>=h){
+          if(edge===1){sx=((sx%w)+w)%w;sy=((sy%h)+h)%h}
+          else if(edge===0){sx=clamp(sx,0,w-1);sy=clamp(sy,0,h-1)}
+          else if(edge===3){out[q]=color>>16&255;out[q+1]=color>>8&255;out[q+2]=color&255;out[q+3]=255;continue}
+          else{out[q]=out[q+1]=out[q+2]=out[q+3]=0;continue}
+        }
+        const s0=(sy*w+sx)*4;
         out[q]=src[s0];out[q+1]=src[s0+1];out[q+2]=src[s0+2];out[q+3]=src[s0+3];
       }
       return out;
@@ -7257,53 +9241,56 @@
     }
     return {pw,ph,scale,width:sw,height:sh,data,tail};
   }
-  function applyFilterPreviewToLayer(st,smallCanvas){
-    const l=st.layer;
-    if(selection?.mask){
-      l.ctx.putImageData(st.base,0,0);
-      const tmp=makeCanvas(W,H),tc=tmp.getContext("2d");
-      tc.imageSmoothingEnabled=true;tc.imageSmoothingQuality="high";
-      tc.drawImage(smallCanvas,0,0,W,H);
-      tc.globalCompositeOperation="destination-in";tc.drawImage(maskOf(selection),0,0);
-      l.ctx.drawImage(tmp,0,0);
-    }else{
-      l.ctx.clearRect(0,0,W,H);
-      l.ctx.imageSmoothingEnabled=true;l.ctx.imageSmoothingQuality="high";
-      l.ctx.drawImage(smallCanvas,0,0,W,H);
-    }
+  function invalidateFilterPixels(layer,kind,p){
+    alphaBoundsCache.delete(layer.canvas);
+    if(!layer._solid||layer.alphaLock)return;
+    if(kind==="offset"&&p.edge===2){dropLayerSolid(layer);return}
+    const b=layer._solidBox;
+    if(b&&b.x===0&&b.y===0&&b.w===W&&b.h===H)return;
+    if(["gaussian","motion","radial","spin","box","ripple","pinch","spherize","twirl","wave","mosaicP","wind","clouds","lensFlare","offset"].includes(kind))dropLayerSolid(layer);
+  }
+  function pushFilterHistory(layer,label){
+    histChangedIds=new Set([layer.id]);pushHistory(label);renderLayerList();
+  }
+  function filterIsIdentity(kind,p){
+    return (["pinch","ripple","spherize"].includes(kind)&&p.amount===0)||
+      (kind==="twirl"&&p.angle===0)||(kind==="gaussian"&&p.radius===0)||(kind==="offset"&&!p.dx&&!p.dy);
   }
   function previewFilter(){
     if(!filterState)return;
-    const st=filterState,{kind,params,layer,isSmart}=st;
+    const st=filterState,{kind,layer,isSmart}=st;
+    if(!$("ps-filter-live").checked){
+      if(isSmart){
+        if(layer.smart.preview){delete layer.smart.preview;renderSmartLayer(layer)}
+      }else{
+        layer.ctx.putImageData(st.base,0,0);layer._solid=st.solid;layer._solidBox=st.solidBox;alphaBoundsCache.delete(layer.canvas);
+      }
+      st.previewFull=false;st.dirty=true;st.drawPreview?.();render();return;
+    }
+    // 未改参数的智能滤镜继续按项目中原始参数回放，包括旧版像素单位和杂色序列。
+    const params=st.editSmart&&!st.edited?st.editSmart.params:st.params;
     if(isSmart){
-      layer.smart.preview={kind,params:{...params},seed:params._seed||1};
+      layer.smart.preview={kind,params:{...params},seed:st.params._seed||1};
       renderSmartLayer(layer);st.drawPreview?.();render();return;
     }
     const pv=st.previewBase;if(!pv)return;
-    if(st.def.detail){
-      const zero=(kind==="pinch"||kind==="ripple")&&params.amount===0;
-      st.previewFull=zero||pv.pw===W&&pv.ph===H;
-      if(zero)layer.ctx.putImageData(st.base,0,0);
-      else{
-        const data=filterImageData(kind,scaledFilterParams(kind,params,pv.scale),pv.pw,pv.ph,pv.data);
-        const image=new ImageData(data,pv.pw,pv.ph);
-        if(selection||layer.alphaLock)layer.ctx.putImageData(st.base,0,0);
-        withSelection(layer.ctx,ctx=>{
-          if(st.previewFull){ctx.putImageData(image,0,0);return}
-          pv.canvas.getContext("2d").putImageData(image,0,0);
-          ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-          ctx.drawImage(pv.canvas,0,0,W,H);
-        });
-      }
-      st.dirty=false;st.drawPreview();render();return;
+    const zero=filterIsIdentity(kind,params);
+    st.previewFull=zero||pv.pw===W&&pv.ph===H;
+    if(zero){
+      layer.ctx.putImageData(st.base,0,0);layer._solid=st.solid;layer._solidBox=st.solidBox;alphaBoundsCache.delete(layer.canvas);
+    }else{
+      const data=filterImageData(kind,scaledFilterParams(kind,params,pv.scale),pv.pw,pv.ph,pv.data);
+      const image=new ImageData(data,pv.pw,pv.ph);
+      if(selection||layer.alphaLock)layer.ctx.putImageData(st.base,0,0);
+      withSelection(layer.ctx,ctx=>{
+        if(st.previewFull){ctx.putImageData(image,0,0);return}
+        pv.canvas.getContext("2d").putImageData(image,0,0);
+        ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+        ctx.drawImage(pv.canvas,0,0,W,H);
+      });
+      invalidateFilterPixels(layer,kind,params);
     }
-    // 拖动滑杆时在降低后的分辨率上计算，避免大画布每个 input 事件都全量跑卷积；确定时再按原始分辨率应用一次。
-    const out=filterImageData(kind,params,pv.pw,pv.ph,pv.data);
-    const small=makeCanvas(pv.pw,pv.ph);
-    small.getContext("2d").putImageData(new ImageData(out,pv.pw,pv.ph),0,0);
-    applyFilterPreviewToLayer(st,small);
-    st.previewFull=pv.pw===W&&pv.ph===H;st.dirty=false;
-    render();
+    st.dirty=false;st.drawPreview?.();render();
   }
   function scheduleFilterPreview(){
     if(!filterState||filterPreviewRaf)return;
@@ -7312,16 +9299,21 @@
       if(filterState)previewFilter();
     });
   }
+  function filterFieldValue(value,min,max,step){
+    const factor=1/step;
+    return clamp(Math.round(value*factor)/factor,min,max);
+  }
   function detailFilterParams(def,source={}){
     const values={};
-    for(const [key,,min,max,,,fallback] of def.fields){
+    for(const [key,,min,max,step,,fallback] of def.fields){
       const value=source[key];
-      values[key]=Number.isFinite(value)?clamp(Math.round(value),min,max):fallback;
+      values[key]=Number.isFinite(value)?filterFieldValue(value,min,max,step):fallback;
     }
+    if(def===FILTER_DEFS.offset)values.fill=Number.isInteger(source.fill)?source.fill:parseInt(bgColor.slice(1),16);
     return values;
   }
-  function setupNoisePresets(st,controls,refresh){
-    const key="ps-reduce-noise-presets-v1",{def,params}=st;
+  function setupFilterPresets(st,controls,refresh){
+    const key=st.kind==="smartSharpen"?"ps-smart-sharpen-presets-v1":"ps-reduce-noise-presets-v1",{def,params}=st;
     let presets=[];
     try{
       const saved=JSON.parse(localStorage.getItem(key)||"[]");
@@ -7374,6 +9366,29 @@
     };
     return angle=>{dial.style.setProperty("--angle",`${-angle}deg`);dial.setAttribute("aria-valuenow",angle)};
   }
+  function setupFilterCenter(st,preview,refresh){
+    const {params,layer}=st,source=layer.smart?.source,sw=source?.width||W,sh=source?.height||H;
+    const matrix=matrixFromArray(layer.smart?.matrix),inverse=matrix.inverse();
+    preview.className="ps-filt-center";preview.title="在预览图中单击或拖动以设置中心";
+    function move(e){
+      const rect=preview.getBoundingClientRect();
+      const point=inverse.transformPoint({x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height});
+      if(!Number.isFinite(point.x+point.y))return;
+      params.x=filterFieldValue((point.x-0.5)*100/Math.max(1,sw-1),0,100,0.1);
+      params.y=filterFieldValue((point.y-0.5)*100/Math.max(1,sh-1),0,100,0.1);
+      refresh();
+    }
+    preview.onpointerdown=e=>{if(e.button===0&&e.isPrimary){preview.setPointerCapture(e.pointerId);move(e)}};
+    preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId))move(e)};
+    return ctx=>{
+      const point=matrix.transformPoint({x:(sw-1)*params.x/100+0.5,y:(sh-1)*params.y/100+0.5});
+      const x=point.x*preview.width/W,y=point.y*preview.height/H,r=clamp(Math.min(preview.width,preview.height)*0.065,5,15);
+      ctx.save();ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);
+      ctx.moveTo(x+r/2,y);ctx.arc(x,y,r/2,0,Math.PI*2);
+      ctx.strokeStyle="#151515";ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle="#fff";ctx.lineWidth=1.8;ctx.stroke();ctx.restore();
+    };
+  }
   function setupDetailFilter(st,wrap){
     const {kind,def,params}=st,controls=document.createElement("div"),fields=new Map();
     const s=Math.min(1,480/Math.max(W,H)),preview=makeCanvas(Math.max(1,Math.round(W*s)),Math.max(1,Math.round(H*s)));
@@ -7382,18 +9397,24 @@
     st.drawPreview=()=>{
       const c=preview.getContext("2d");c.clearRect(0,0,preview.width,preview.height);
       c.imageSmoothingQuality="high";c.drawImage(st.layer.canvas,0,0,preview.width,preview.height);
+      drawCenter?.(c);
     };
-    let syncPreset,syncDial,channelRow,channel;
+    let syncPreset,syncDial,channelRow,channel,drawCenter,tonePanel;
     function sync(typing){
       for(const [key,{row,input,slider}] of fields){
-        if(input!==typing)input.value=params[key];
+        if(input.type==="checkbox")input.checked=!!params[key];
+        else if(input!==typing)input.value=params[key];
+        if(kind==="smartSharpen"&&key==="angle")row.hidden=params.remove!==2;
         if(slider)slider.value=params[key];
         if(channel&&/^[rgb](Strength|Preserve)$/.test(key))row.hidden=!params.advanced||channel.value!==key[0];
       }
       if(channelRow)channelRow.hidden=!params.advanced;
       syncDial?.(params.angle);
     }
-    function refresh(typing){sync(typing);st.dirty=true;scheduleFilterPreview()}
+    function refresh(typing){
+      sync(typing);st.edited=st.dirty=true;
+      if($("ps-filter-live").checked)scheduleFilterPreview();else st.drawPreview();
+    }
     function change(key,value,typing){
       params[key]=value;
       if(kind==="wave"){
@@ -7405,9 +9426,17 @@
       }
       syncPreset?.();refresh(typing);
     }
-    if(kind==="reduceNoise")syncPreset=setupNoisePresets(st,controls,refresh);
+    if("x" in params&&"y" in params)drawCenter=setupFilterCenter(st,preview,refresh);
+    if(kind==="reduceNoise"||kind==="smartSharpen")syncPreset=setupFilterPresets(st,controls,refresh);
     if(kind==="motion")syncDial=setupMotionDial(controls,change);
-    for(const [key,title,min,max,step,unit,,choices] of def.fields){
+    for(const [key,title,lower,upper,step,unit,,choices] of def.fields){
+      const extent=kind==="offset"&&key!=="edge"?Math.max(Math.abs(params[key]),2*(key==="dx"?st.layer.smart?.source?.width||W:st.layer.smart?.source?.height||H)):0;
+      const min=extent?-extent:lower,max=extent||upper;
+      if(key==="shadowFade"){
+        tonePanel=document.createElement("details");tonePanel.className="ps-filt-tones";
+        tonePanel.innerHTML="<summary>阴影和高光</summary>";tonePanel.open=!!(params.shadowFade||params.highlightFade);
+        controls.append(tonePanel);
+      }
       if(key==="rStrength"){
         channelRow=document.createElement("label");channelRow.className="ps-filt-select ps-filt-channel";
         channelRow.innerHTML=`<span>分通道</span><select><option value="r">红</option><option value="g">绿</option><option value="b">蓝</option></select>`;
@@ -7416,7 +9445,11 @@
       const row=document.createElement(choices?"label":"div");row.className=choices?"ps-filt-select":"ps-filt-number";
       row.dataset.filterField=key;
       const caption=document.createElement("span");caption.textContent=title;row.append(caption);
-      if(choices){
+      if(key==="monochromatic"){
+        row.className="ps-filt-check";
+        const input=document.createElement("input");input.type="checkbox";input.onchange=()=>change(key,+input.checked);
+        row.prepend(input);fields.set(key,{row,input});
+      }else if(choices){
         const input=document.createElement("select");choices.forEach((v,i)=>input.add(new Option(v,String(i))));
         input.onchange=()=>change(key,+input.value);row.append(input);fields.set(key,{row,input});
       }else{
@@ -7424,7 +9457,7 @@
         slider.type="range";input.type="number";suffix.textContent=unit;
         for(const el of [slider,input]){
           el.min=min;el.max=max;el.step=step;el.setAttribute("aria-label",title);
-          el.oninput=()=>{if(Number.isFinite(el.valueAsNumber))change(key,clamp(Math.round(el.valueAsNumber),min,max),el===input?input:null)};
+          el.oninput=()=>{if(Number.isFinite(el.valueAsNumber))change(key,filterFieldValue(el.valueAsNumber,min,max,step),el===input?input:null)};
         }
         if(kind==="wave"&&/^(min|max)(Amp|Length)$/.test(key)){
           const peer=(key.startsWith("min")?"max":"min")+key.slice(3);
@@ -7433,18 +9466,26 @@
         input.onblur=()=>{input.value=params[key];delete input.rangePeer};
         row.append(slider,input,suffix);fields.set(key,{row,input,slider});
       }
-      controls.append(row);
+      (tonePanel||controls).append(row);
     }
-    if(kind==="wave"||kind==="pinch"){
+    const randomize=["wave","noise","wind","clouds","diffClouds"].includes(kind);
+    if(randomize||kind==="pinch"||drawCenter){
       const btn=document.createElement("button");btn.type="button";btn.className="ps-btn ps-filt-action";
-      btn.textContent=kind==="wave"?"随机化":"归零";
-      btn.onclick=()=>{if(kind==="wave"){params._seed=Math.random()*1000||1;refresh()}else change("amount",0)};
-      controls.append(btn);
+      btn.textContent=randomize?"随机化":drawCenter?"居中":"归零";
+      btn.onclick=()=>{
+        if(randomize){params._seed=Math.random()*1000||1;refresh()}
+        else if(drawCenter){params.x=params.y=50;refresh()}
+        else change("amount",0);
+      };
+      if(drawCenter){
+        const tip=document.createElement("small");tip.textContent=preview.title;
+        const row=document.createElement("div");row.className="ps-filt-center-row";row.append(tip,btn);controls.append(row);
+      }else controls.append(btn);
     }
     st.syncFields=()=>{syncPreset?.();sync()};st.syncFields();
   }
   function openFilterDialog(kind,editSmart=null){
-    if(protectText(false))return;
+    if(protectText(false,true))return;
     const dialogLayer=editSmart?.layer||activeLayer();
     const l=dialogLayer;if(!l||l.isFolder||l.adjustment){toast("请先选择像素图层或智能对象");return}
     if(adjBackup){adjBackup=null;resetAdjSliders()}
@@ -7454,59 +9495,58 @@
     const isSmart=!!l.smart;
     const base=isSmart?null:l.ctx.getImageData(0,0,W,H);
     const previous=lastFilterParams?.kind===kind?lastFilterParams:null;
-    const source=editSmart?.params||previous?.params||{},params=def.detail?detailFilterParams(def,source):{};
-    if(!def.detail)for(const f of def.fields)params[f[0]]=editSmart?.params?.[f[0]]??previous?.params[f[0]]??f[6];
+    const source=editSmart?.params||previous?.params||{},params=detailFilterParams(def,source);
+    if(kind==="offset"&&!editSmart)params.fill=parseInt(bgColor.slice(1),16);
     if(kind==="reduceNoise"&&source.strength!=null&&source.advanced==null){
       params.strength=clamp(Math.round(source.strength/10),0,10);params.color=0;params.sharpen=0;
     }
     if(kind==="wave"&&source.length!=null){
       params.generators=1;params.minLength=params.maxLength=source.length;params.minAmp=params.maxAmp=source.amount;
     }
-    params._seed=editSmart?.seed||(kind==="wave"&&previous?.seed)||Math.random()*1000||1;
-    const full=def.detail&&W*H<=filterPreviewMaxPx(kind);
+    if(kind==="noise"&&source.amount!=null&&source.distribution==null)params.monochromatic=1;
+    if(kind==="smartSharpen"&&source.amount!=null&&source.remove==null){params.remove=0;params.reduceNoise=0}
+    if(kind==="radial"&&source.amount!=null&&source.method==null){
+      const maxR=Math.hypot(l.smart?.source?.width||W,l.smart?.source?.height||H)/2;
+      params.amount=clamp(Math.round(-100*Math.log(1-Math.min(0.9,source.amount/maxR))),1,100);
+    }
+    params._seed=editSmart?.seed||previous?.seed||Math.random()*1000||1;
+    const full=W*H<=filterPreviewMaxPx(kind);
     const previewBase=isSmart?null:full?{pw:W,ph:H,scale:1,data:base.data}:makeFilterPreviewSource(l.canvas,kind);
-    const smartPreviewBase=isSmart?buildSmartPreviewBase(l,kind,def.detail?editSmart?.f:null):null;
+    const smartPreviewBase=isSmart?buildSmartPreviewBase(l,kind,editSmart?.f):null;
     filterState={kind,def,params,layer:l,base,isSmart,editSmart,previewBase,smartPreviewBase,previewFull:false,dirty:true,
       initialSeed:params._seed,solid:l._solid,solidBox:l._solidBox};
-    $("ps-filter-title").textContent=def.name;
+    $("ps-filter-title").textContent=def.name;$("ps-filter-live").checked=true;
     const wrap=$("ps-filter-fields");wrap.innerHTML="";
     filterDlg.classList.toggle("ps-filt-detail",!!def.detail);
     if(def.detail)setupDetailFilter(filterState,wrap);
-    else for(const [key,title,min,max,step,unit] of def.fields){
-      const lab=document.createElement("label");lab.innerHTML=`${title}<input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
-      const inp=lab.querySelector("input"),out=lab.querySelector("output");
-      inp.value=params[key];out.textContent=params[key]+unit;
-      inp.oninput=()=>{params[key]=+inp.value;out.textContent=inp.value+unit;if(filterState){filterState.dirty=true;scheduleFilterPreview()}};
-      wrap.append(lab);
-    }
+    $("ps-filter-reset").hidden=!def.fields.length;
     const hint=document.createElement("small");hint.textContent=isSmart?"拖动滑杆实时预览：滤镜会作为可开关、可重调的智能滤镜挂在智能对象上。":"拖动滑杆实时预览（仅作用于当前图层与选区范围）。确定后可 Ctrl+F 重复上次滤镜。";wrap.append(hint);
+    if((previewBase||smartPreviewBase)?.scale<1){
+      const sizeHint=document.createElement("small");sizeHint.textContent="大图使用缩小预览，确定后按原尺寸处理。";wrap.append(sizeHint);
+    }
     previewFilter();filterDlg.showModal();
   }
   function closeFilterDialog(apply){
     if(!filterState)return;
     cancelFilterPreview();
     const st=filterState;filterState=null;if(filterDlg.open)filterDlg.close();
-    if(st.def.detail){
-      $("ps-filter-fields").replaceChildren();
-      if(!st.isSmart&&(!apply||((st.kind==="pinch"||st.kind==="ripple")&&st.params.amount===0))){
-        st.layer._solid=st.solid;st.layer._solidBox=st.solidBox;
-        if(apply){st.layer.ctx.putImageData(st.base,0,0);render();return}
-      }
+    $("ps-filter-fields").replaceChildren();
+    if(!st.isSmart&&(!apply||filterIsIdentity(st.kind,st.params))){
+      st.layer._solid=st.solid;st.layer._solidBox=st.solidBox;alphaBoundsCache.delete(st.layer.canvas);
+      if(apply){st.layer.ctx.putImageData(st.base,0,0);render();return}
     }
     if(apply){
-      const p={...st.params};delete p._seed;
-      lastFilterParams={kind:st.kind,params:p};lastFilter=st.kind;
-      if(st.kind==="wave")lastFilterParams.seed=st.params._seed||1;
+      const p={...(st.editSmart&&!st.edited?st.editSmart.params:st.params)};delete p._seed;
+      lastFilterParams={kind:st.kind,params:p,seed:st.params._seed||1};lastFilter=st.kind;
       if(st.isSmart){
         const sl=st.layer;
         if(st.editSmart){
-          const target=st.def.detail?st.editSmart.f:st.editSmart;
-          target.params=p;target.on=true;
-          if(st.def.detail)target.seed=st.params._seed||1;
+          const target=st.editSmart.f;
+          target.params=p;target.on=true;target.seed=st.params._seed||1;
         }
         else(sl.smart.filters=sl.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind:st.kind,params:p,on:true,seed:st.params._seed||1});
         delete sl.smart.preview;renderSmartLayer(sl);render();
-        pushHistory((st.editSmart?"重调智能滤镜 · ":"智能滤镜 · ")+st.def.name);toast("已应用智能滤镜："+st.def.name);
+        pushFilterHistory(sl,(st.editSmart?"重调智能滤镜 · ":"智能滤镜 · ")+st.def.name);toast("已应用智能滤镜："+st.def.name);
       }else{
         // 预览可能是降分辨率版本；确认时按文档原始分辨率重算一次，保证最终像素质量
         if(st.dirty||!st.previewFull){
@@ -7514,7 +9554,7 @@
           st.layer.ctx.putImageData(st.base,0,0);
           withSelection(st.layer.ctx,c=>c.putImageData(new ImageData(out,W,H),0,0));
         }
-        render();pushHistory("滤镜 · "+st.def.name);toast("已应用 "+st.def.name);
+        invalidateFilterPixels(st.layer,st.kind,st.params);render();pushFilterHistory(st.layer,"滤镜 · "+st.def.name);toast("已应用 "+st.def.name);
       }
     }else{
       if(st.isSmart){delete st.layer.smart.preview;renderSmartLayer(st.layer);render()}
@@ -7523,49 +9563,44 @@
   }
   $("ps-filter-close").onclick=$("ps-filter-cancel").onclick=()=>closeFilterDialog(false);
   $("ps-filter-ok").onclick=()=>closeFilterDialog(true);
+  $("ps-filter-live").onchange=()=>{cancelFilterPreview();previewFilter()};
   $("ps-filter-reset").onclick=()=>{
     if(!filterState)return;
-    cancelFilterPreview();
-    if(filterState.def.detail){
-      Object.assign(filterState.params,detailFilterParams(filterState.def),{_seed:filterState.initialSeed});
-      filterState.syncFields();filterState.dirty=true;previewFilter();return;
-    }
-    const wrap=$("ps-filter-fields");filterState.def.fields.forEach((f,i)=>{
-      filterState.params[f[0]]=f[6];
-      const inp=wrap.querySelectorAll("input[type=range]")[i];if(inp){inp.value=f[6];inp.nextElementSibling.textContent=f[6]+f[5]}
-    });
-    filterState.dirty=true;previewFilter();
+    cancelFilterPreview();filterState.edited=true;
+    Object.assign(filterState.params,detailFilterParams(filterState.def),{_seed:filterState.initialSeed});
+    filterState.syncFields?.();filterState.dirty=true;previewFilter();
   };
   filterDlg.addEventListener("cancel",e=>{e.preventDefault();closeFilterDialog(false)});
   function repeatLastFilter(){
     if(lastFilterParams){
-      if(protectText(false))return;
+      if(protectText(false,true))return;
       const l=activeLayer();if(!l||l.isFolder||l.adjustment){toast("请先选择像素图层或智能对象");return}
       const {kind,params}=lastFilterParams;
       if(kind==="gaussian"&&needBlurFallbackNotice()){showBlurFallbackNotice(()=>repeatLastFilter());return}
       if(l.smart){
         if(!FILTER_DEFS[kind]){toast("该快捷滤镜不支持智能对象，请先栅格化");return}
         (l.smart.filters=l.smart.filters||[]).push({id:"sf-"+(smartSourceSeq++)+"-"+Date.now(),kind,params:{...params},on:true,seed:lastFilterParams.seed||Math.random()*1000});
-        renderSmartLayer(l);render();pushHistory("上次智能滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜（智能滤镜）");return;
+        renderSmartLayer(l);render();pushFilterHistory(l,"上次智能滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜（智能滤镜）");return;
       }
       const base=l.ctx.getImageData(0,0,W,H);
       const out=filterImageData(kind,{...params,_seed:lastFilterParams.seed||Math.random()*1000},W,H,base.data);
       withSelection(l.ctx,c=>c.putImageData(new ImageData(out,W,H),0,0));
-      render();pushHistory("上次滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜");
+      invalidateFilterPixels(l,kind,params);render();pushFilterHistory(l,"上次滤镜 · "+(FILTER_DEFS[kind]?.name||kind));toast("已重复上次滤镜");
     }else if(lastFilter)applyFilter(lastFilter);
     else toast("暂无上次滤镜记录");
   }
   function toggleSmartFilter(l,f){
     if(!l?.smart||!f)return;
-    f.on=f.on===false;renderSmartLayer(l);render();pushHistory((f.on?"开启":"关闭")+"智能滤镜 · "+(FILTER_DEFS[f.kind]?.name||f.kind));
+    f.on=f.on===false;renderSmartLayer(l);render();pushFilterHistory(l,(f.on?"开启":"关闭")+"智能滤镜 · "+(FILTER_DEFS[f.kind]?.name||f.kind));
   }
   function removeSmartFilter(l,f){
     if(!l?.smart||!f)return;
     const arr=l.smart.filters||[],i=arr.indexOf(f);if(i<0)return;
-    arr.splice(i,1);renderSmartLayer(l);render();pushHistory("删除智能滤镜 · "+(FILTER_DEFS[f.kind]?.name||f.kind));
+    arr.splice(i,1);renderSmartLayer(l);render();pushFilterHistory(l,"删除智能滤镜 · "+(FILTER_DEFS[f.kind]?.name||f.kind));
   }
   function editSmartFilter(l,f){
     if(!l?.smart||!f)return;
+    if(f.kind==="camera")return openPhotoFilter(l,f);
     openFilterDialog(f.kind,{layer:l,kind:f.kind,params:{...f.params},seed:f.seed||1,f});
   }
   /* ---------- PSD 导入（8-bit RGB，raw / RLE 图层、图层组、蒙版、文字字体与多字体分段）与分层导出 ---------- */
@@ -7848,10 +9883,10 @@
     const stops=cs.map(s=>({pos:s.pos,color:s.color,op:Math.round(interp(ts,s.pos,"op",100))}));
     return {stops,c1:cs[0].color,c2:cs.at(-1).color};
   }
-  let psdGlobalLightAngle=120;
+  const DEFAULT_PSD_LIGHT_ANGLE=120;
   // 最近打开的 PSD 图像资源段原始字节（含全局光 1037、分辨率 1005、VersionInfo 1057 等），导出时原样写回，避免 Photoshop 丢失全局光角度或提示更新文字图层
   let psdImageResourcesRaw=null;
-  function psdMapFx(root){
+  function psdMapFx(root,psdGlobalLightAngle){
     if(!root||typeof root!=="object")return null;
     if(root.masterFXSwitch===false)return null;
     const fx=defaultFX(),gs=ms=>ms.flatMap(m=>Array.isArray(m)?m:m?[m]:[]).filter(o=>o&&typeof o==="object"&&o.enab!==false&&o.present!==false);
@@ -7918,12 +9953,12 @@
     }
     return hasAnyFX(fx)?fx:null;
   }
-  function psdParseLfx2(raw){
+  function psdParseLfx2(raw,lightAngle=DEFAULT_PSD_LIGHT_ANGLE){
     if(!raw||raw.length<12)return null;
     const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
     const ver=dv.getUint32(0),dv2=dv.getUint32(4);
     if(ver>1||dv2>16)return null;
-    return psdMapFx(psdDescVal(raw,8,true));
+    return psdMapFx(psdDescVal(raw,8,true),lightAngle);
   }
   function psdParseLrFx(raw){
     if(!raw||raw.length<4)return null;
@@ -8065,7 +10100,7 @@
     const cmLen=U32();p+=cmLen;
     if(p+4>ab.byteLength)throw Error("PSD 文件不完整");
     const irLen=U32();
-    psdGlobalLightAngle=120;let imageResourcesRaw=null;
+    let psdGlobalLightAngle=DEFAULT_PSD_LIGHT_ANGLE,imageResourcesRaw=null;
     try{
       const irEnd=Math.min(ab.byteLength,p+irLen);let q=p;
       // 整段图像资源原样留存（1037 全局光 / 1005 分辨率 / 1049 高度 / 1057 VersionInfo 等），导出时写回以免 Photoshop 丢失或提示更新
@@ -8109,7 +10144,7 @@
         if(p>=extraEnd){p=extraEnd;records.push({...blank(),mask});continue}
         const nmLen=U8();let name="";for(let k=0;k<nmLen&&p<extraEnd;k++)name+=String.fromCharCode(U8());
         p+=(4-((1+nmLen)%4))%4;
-        let section=0,tysh=null,locks=0,fillOp=255,label=0,lfxRaw=null,lrFxRaw=null;const rawBlocks=[];
+        let section=0,sectionBlend="",tysh=null,locks=0,fillOp=255,label=0,lfxRaw=null,lrFxRaw=null;const rawBlocks=[];
         while(p+12<=extraEnd){
           const bStart=p;
           const sg=readSig(),key=readSig(),len=U32(),start=p;
@@ -8117,7 +10152,11 @@
           const bEnd=Math.min(extraEnd,start+len+(len%2));
           rawBlocks.push({key,sig:sg,bytes:u8b.slice(bStart,bEnd)});
           if(key==="luni"){const nc=Math.min(U32(),Math.max(0,(len-4)>>1));let s="";for(let k=0;k<nc&&p+2<=start+len;k++)s+=String.fromCharCode(U16());if(s)name=s}
-          else if(key==="lsct"||key==="lsdk"){if(len>=4)section=new DataView(ab,start,4).getUint32(0)}
+          else if((key==="lsct"||key==="lsdk")&&len>=4&&start+len<=extraEnd){
+            section=U32();
+            // 旧文件只有分隔符类型。带 8BIM 的扩展块单独指定组的混合模式。
+            if(len>=12&&readSig()==="8BIM")sectionBlend=readSig();
+          }
           else if(key==="TySh"){tysh=u8b.slice(start,Math.min(ab.byteLength,start+len))}
           else if(key==="lfx2"||key==="lmfx"||key==="lfxs"){const b=u8b.slice(start,Math.min(ab.byteLength,start+len));if(!lfxRaw||key==="lfx2")lfxRaw=b}
           else if(key==="lrFX"){lrFxRaw=u8b.slice(start,Math.min(ab.byteLength,start+len))}
@@ -8127,7 +10166,7 @@
           p=start+len+(len%2);
         }
         p=extraEnd;
-        records.push({top,left,bottom,right,chs,blend,opacity,clipping,flags,name,section,tysh,mask,locks,fillOp,label,lfxRaw,lrFxRaw,rawBlocks});
+        records.push({top,left,bottom,right,chs,blend,opacity,clipping,flags,name,section,sectionBlend,tysh,mask,locks,fillOp,label,lfxRaw,lrFxRaw,rawBlocks});
       }
       for(const r of records){
         const lw=Math.max(1,r.right-r.left),lh=Math.max(1,r.bottom-r.top),planes={};
@@ -8163,7 +10202,7 @@
       }
       for(const r of records){
         if(r.tysh){try{r.textData=psdParseTySh(r.tysh,r)}catch{r.textData=null}}
-        if(r.lfxRaw){try{r.fx=psdParseLfx2(r.lfxRaw)}catch{r.fx=null}}
+        if(r.lfxRaw){try{r.fx=psdParseLfx2(r.lfxRaw,psdGlobalLightAngle)}catch{r.fx=null}}
         if(!r.fx&&r.lrFxRaw){try{r.fx=psdParseLrFx(r.lrFxRaw)}catch{r.fx=null}}
       }
     }
@@ -8176,13 +10215,22 @@
       if(r.section===3){stack.push({id:++folderSeq});continue}
       if(r.section===1||r.section===2){
         const ctx=stack.length?stack.pop():{id:++folderSeq};
-        outLayers.push({isFolder:true,id:ctx.id,name:r.name||("组 "+(++groupSeq)),folded:r.section===2,folderId:stack.length?stack.at(-1).id:0,visible:!(r.flags&2),opacity:Math.round(r.opacity/255*100),blend:"source-over",colorLabel:LABEL_COLORS[r.label]||"",canvas:null});
+        const key=(r.sectionBlend||r.blend).trim(),blend=key==="pass"?"pass-through":blendMap[key]||"source-over";
+        outLayers.push({isFolder:true,id:ctx.id,name:r.name||("组 "+(++groupSeq)),folded:r.section===2,folderId:stack.length?stack.at(-1).id:0,visible:!(r.flags&2),opacity:Math.round(r.opacity/255*100),rawOpacity:r.opacity,blend,colorLabel:LABEL_COLORS[r.label]||"",canvas:null});
         continue;
       }
-      const canvas=makeCanvas(w,h),c=canvas.getContext("2d"),img=c.createImageData(r.lw,r.lh),dd=img.data;
+      // Preserve the layer's local coordinates. A 27 × 30 label should not cost
+      // a full poster's worth of pixel storage just because it lives near the bottom.
+      const tight=layerPixels.worthwhile(w,h,usable.length)&&!r.maskPlane;
+      const x=tight?Math.max(0,r.left):0,y=tight?Math.max(0,r.top):0;
+      const cw=tight?Math.max(1,Math.min(w,r.right)-x):w,ch=tight?Math.max(1,Math.min(h,r.bottom)-y):h;
+      const canvas=makeCanvas(cw,ch),c=canvas.getContext("2d"),img=c.createImageData(r.lw,r.lh),dd=img.data;
       const R=r.planes[0]||new Uint8Array(r.lw*r.lh),G=r.planes[1]||R,B=r.planes[2]||R,A=r.planes[-1]||new Uint8Array(r.lw*r.lh).fill(255);
       for(let k=0;k<r.lw*r.lh;k++){dd[k*4]=R[k];dd[k*4+1]=G[k];dd[k*4+2]=B[k];dd[k*4+3]=A[k]}
-      c.putImageData(img,r.left,r.top);
+      c.putImageData(img,r.left-x,r.top-y);
+      const patch=tight?layerPixels.patch(canvas,x,y,w,h):null;
+      if(patch&&cw===r.lw&&ch===r.lh)layerPixels.measureAlpha(canvas,A);
+      r.planes=null;
       let maskCanvas=null;
       if(r.maskPlane&&r.mask){
         maskCanvas=makeCanvas(w,h);const mc=maskCanvas.getContext("2d"),mi=mc.createImageData(r.mask.w,r.mask.h),md=mi.data;
@@ -8190,15 +10238,15 @@
         try{mc.putImageData(mi,r.mask.left,r.mask.top)}catch{maskCanvas=null}
       }
       outLayers.push({
-        name:r.name||("图层 "+(outLayers.length+1)),canvas,
-        opacity:Math.round(r.opacity/255*100),blend:blendMap[r.blend]||"source-over",visible:!(r.flags&2),
+        name:r.name||("图层 "+(outLayers.length+1)),canvas,patch,
+        opacity:Math.round(r.opacity/255*100),blend:blendMap[r.blend.trim()]||"source-over",visible:!(r.flags&2),
         clipped:!!r.clipping,folderId:stack.length?stack.at(-1).id:0,
-        alphaLock:!!(r.locks&1),lockPos:!!(r.locks&4||r.locks&2),
+        alphaLock:!!(r.locks&1),pixelLock:!!(r.locks&2),lockPos:!!(r.locks&4),
         colorLabel:LABEL_COLORS[r.label]||"",mask:maskCanvas,
         fillOpacity:Math.round(r.fillOp/255*100),
         textData:r.textData||null,fx:r.fx||null,
         rawTysh:r.tysh||null,rawLfx2:r.lfxRaw||null,rawLrFx:r.lrFxRaw||null,
-        rawRect:r.planes?{left:r.left,top:r.top,w:r.lw,h:r.lh}:null,
+        rawRect:{left:r.left,top:r.top,w:r.lw,h:r.lh},
         rawBlocks:r.rawBlocks||[],rawChs:r.rawChs||[],rawFlags:r.flags,rawLocks:r.locks||0,rawFillOp:r.fillOp,rawLabel:r.label
       });
     }
@@ -8244,7 +10292,7 @@
     const U32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,v);return b};
     const I32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v);return b};
     const ASC=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b};
-    const blendKey={"source-over":"norm",multiply:"mul ",screen:"scrn",overlay:"over",darken:"dark",lighten:"lite",difference:"diff","soft-light":"sLit","hard-light":"hLit","linear-light":"lLit","vivid-light":"vLit","pin-light":"pLit","color-dodge":"div ","color-burn":"idiv",lighter:"lDd",hue:"hue",saturation:"sat",color:"colr",luminosity:"lum"};
+    const blendKey={"source-over":"norm","pass-through":"pass",multiply:"mul ",screen:"scrn",overlay:"over",darken:"dark",lighten:"lite",difference:"diff","soft-light":"sLit","hard-light":"hLit","linear-light":"lLit","vivid-light":"vLit","pin-light":"pLit","color-dodge":"div ","color-burn":"idiv",lighter:"lddg",hue:"hue ",saturation:"sat ",color:"colr",luminosity:"lum "};
     const labelIdx={"#e5484d":1,"#f76b15":2,"#f5c518":3,"#30a46c":4,"#3e8bed":5,"#8e4ec6":6,"#8b8d98":7};
     // 与 Photoshop/ag-psd 一致：Pascal 名称只用可打印 ASCII（非 ASCII 用 ? 占位），完整名称交给 luni（UTF-16BE 且块长按 4 字节补齐并计入长度）
     const pascalBlock=name=>{
@@ -8257,25 +10305,33 @@
       v.setUint32(0,nm.length);for(let i=0;i<nm.length;i++)v.setUint16(4+i*2,nm.charCodeAt(i));
       return [ASC("8BIM"),ASC("luni"),U32(aligned),b];
     };
-    const recChunks=[],chanChunks=[];
-    function nameExtra(name,section){
+    const recChunks=[],chanChunks=[];let layerRecCount=0;
+    function nameExtra(name,section,groupKey){
       const ex=[];
       ex.push(U32(0));
       ex.push(U32(0));
       ex.push(...pascalBlock(name));
       ex.push(...luniBlock(name));
-      if(section){const b=new Uint8Array(16);const v=new DataView(b.buffer);b.set(ASC("8BIM"),0);b.set(ASC("lsct"),4);v.setUint32(8,4);v.setUint32(12,section);ex.push(b)}
+      if(section)ex.push(ASC("8BIM"),ASC("lsct"),U32(groupKey?12:4),U32(section));
+      if(groupKey)ex.push(ASC("8BIM"),ASC(groupKey));
       return ex;
     }
-    function pushMarker(section,name){
-      const ex=nameExtra(name||"</Layer group>",section);
+    function pushMarker(section,name,folder=null){
+      const mode=folder?.blend||"pass-through";
+      const key=blendKey[mode]||"norm";
+      const ex=nameExtra(name||"</Layer group>",section,folder?key:null);
+      const raw=folder?._psdOpacity;
+      const opacity=Number.isInteger(raw)&&Math.round(raw*100/255)===folder.opacity?raw:Math.round(clamp(folder?.opacity??100,0,100)*255/100);
+      const flags=8|(folder?.visible===false?2:0);
+      const label=labelIdx[folder?.colorTag||folder?.colorLabel];
+      if(label)ex.push(ASC("8BIM"),ASC("lclr"),U32(8),U16(label),U16(0),U32(0));
       const exLen=ex.reduce((s,a)=>s+a.length,0);
-      const rec=[I32(0),I32(0),I32(0),I32(0),U16(0),ASC("8BIM"),ASC("pass"),new Uint8Array([255,0,8,0]),U32(exLen),...ex];
-      recChunks.push(...rec);
+      const rec=[I32(0),I32(0),I32(0),I32(0),U16(0),ASC("8BIM"),ASC(key),new Uint8Array([opacity,0,flags,0]),U32(exLen),...ex];
+      recChunks.push(...rec);layerRecCount++;
     }
     function pushPixelLayer(l,srcCanvas){
-      const cv=srcCanvas||l.ctx.canvas;
-      const img=cv.getContext("2d").getImageData(0,0,w,h).data;
+      const region=!srcCanvas&&!l.mask?layerPixels.read(l):null;
+      const cv=srcCanvas||region?.canvas||l.ctx.canvas;
       // 仅当文字内容/位置/变换与样式均未改动且无蒙版时，才原样写回原始 TySh 及原图层矩形
       let rawTysh=null,tr=null;
       if(l._psdRaw?.tysh&&l.textData&&l._psdSig?.text&&!l.mask){
@@ -8287,7 +10343,8 @@
       }
       const rawObj=l._psdRaw||null;
       const useRawChs=!!(rawTysh&&rawObj?.chs?.length);
-      const rw=tr?tr.w:w,rh=tr?tr.h:h,rl=tr?tr.left:0,rt=tr?tr.top:0,rtotal=rw*rh;
+      const rw=tr?.w??region?.canvas.width??w,rh=tr?.h??region?.canvas.height??h;
+      const rl=tr?.left??region?.x??0,rt=tr?.top??region?.y??0,rtotal=rw*rh;
       let chans=[];
       if(useRawChs){
         // 未修改的导入文字层：连原始通道数据（含 RLE 压缩）一起原样写回，
@@ -8295,7 +10352,8 @@
         chans=rawObj.chs.map(c=>({id:c.id,wire:c.data}));
       }else{
         const A=new Uint8Array(rtotal),R=new Uint8Array(rtotal),G=new Uint8Array(rtotal),B=new Uint8Array(rtotal);
-        for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){const q=((rt+yy)*w+rl+xx)*4,i=yy*rw+xx;R[i]=img[q];G[i]=img[q+1];B[i]=img[q+2];A[i]=img[q+3]}
+        const img=cv.getContext("2d").getImageData(rl-(region?.x??0),rt-(region?.y??0),rw,rh).data;
+        for(let i=0;i<rtotal;i++){const q=4*i;R[i]=img[q];G[i]=img[q+1];B[i]=img[q+2];A[i]=img[q+3]}
         if(l.mask)chans.push({id:-2,data:l.mask.getContext("2d").getImageData(0,0,w,h).data.filter((_,i)=>i%4===3)});
         chans.push({id:-1,data:A},{id:0,data:R},{id:1,data:G},{id:2,data:B});
       }
@@ -8311,7 +10369,7 @@
       }else ex.push(U32(0));
       ex.push(U32(0));
       ex.push(...pascalBlock(l.name));
-      const locks=(l.alphaLock?1:0)|(l.lockPos?4:0);
+      const locks=(l.alphaLock?1:0)|(l.pixelLock?2:0)|(l.lockPos?4:0);
       const fill=Math.round((l.fx?.fillOpacity??100)/100*255);
       const lab=labelIdx[l.colorLabel]||0;
       let keepRawFx=false;
@@ -8358,7 +10416,7 @@
         }catch{}
       }
       const exLen=ex.reduce((s,a)=>s+a.length,0);
-      rec.push(U32(exLen),...ex);recChunks.push(...rec);
+      rec.push(U32(exLen),...ex);recChunks.push(...rec);layerRecCount++;
       for(const ch of chans){
         if(ch.wire){chanChunks.push(ch.wire);continue}
         const cd=new Uint8Array(2+rtotal);cd.set(ch.data,2);chanChunks.push(cd);
@@ -8366,18 +10424,7 @@
     }
     function glassBelowCanvas(idx){
       const c=makeCanvas(w,h),xc=c.getContext("2d");
-      const hidden=new Set(layers.filter(l=>l.isFolder&&!l.visible).map(l=>l.id));
-      let base=null;
-      for(let i=0;i<idx;i++){
-        const l=layers[i];
-        if(!l.clipped)base=null;
-        if(l.isFolder||!l.visible||l.opacity<=0||hidden.has(l.folderId))continue;
-        if(l.clipped&&(!base||base.folderId!==l.folderId))continue;
-        if(l.adjustment)continue;
-        if(!l.clipped&&l.fx?.backdropBlur?.on){const b=cloneCanvas(xc.canvas);backdropBlurLayer(l,b,l.opacity,xc)}
-        if(!l.clipped)base=l;
-        drawLayerWithFX(xc,l,l.opacity,l.clipped?base:null);
-      }
+      paintLayerStack(xc,idx);
       return c;
     }
     function pushLayerOrGlass(l){
@@ -8391,24 +10438,19 @@
       const snapCtx=makeCanvas(w,h);backdropBlurLayer(l,below,100,snapCtx.getContext("2d"));
       pushPixelLayer({name:"下方快照 · "+(l.name||"毛玻璃"),blend:l.blend||"source-over",opacity:l.opacity??100,clipped:true,visible:l.visible,fx:null,mask:null,colorLabel:null,alphaLock:false,lockPos:false},snapCtx);
     }
-    // 自底向上写入：与内部 layers 数组一致，不再 reverse()
-    function pushUnit(u){
-      if(u.folder){
-        pushMarker(3,"</Layer group>");
-        for(const k of u.list.slice(0,-1)){if(k.isFolder)continue;pushLayerOrGlass(k)}
-        pushMarker(u.folder.folded?2:1,u.folder.name);
-      }else pushLayerOrGlass(u.list[0]);
+    // 每个组自底向上写入分隔符、成员和组头。保留已导入的多级结构和各组的可见性。
+    const members=new Map(layers.filter(l=>l.isFolder).map(l=>[l.id,[]])),roots=[],written=new Set();
+    for(const l of layers)(members.get(l.folderId)||roots).push(l);
+    function pushUnit(l){
+      if(written.has(l))return;
+      written.add(l);
+      if(!l.isFolder){pushLayerOrGlass(l);return}
+      pushMarker(3,"</Layer group>");
+      for(const child of members.get(l.id))pushUnit(child);
+      pushMarker(l.folded?2:1,l.name,l);
     }
-    const units=rootLayerUnits();
-    for(const u of units)pushUnit(u);
-    const psdCount=l=>(!l||l.isFolder||l.adjustment||!l.fx?.backdropBlur?.on)?1:2;
-    let layerRecCount=0;
-    for(const u of units){
-      if(u.folder){
-        layerRecCount+=2;
-        for(const k of u.list.slice(0,-1)){if(!k.isFolder)layerRecCount+=psdCount(k)}
-      }else layerRecCount+=psdCount(u.list[0]);
-    }
+    for(const l of roots)pushUnit(l);
+    if(written.size!==layers.length)for(const l of layers)pushUnit(l);
     const header=new Uint8Array(26),hv=new DataView(header.buffer);
     header.set([56,66,80,83]);hv.setUint16(4,1);hv.setUint16(12,4);hv.setUint32(14,h);hv.setUint32(18,w);hv.setUint16(22,8);hv.setUint16(24,3);
     const body=[I16(-layerRecCount),...recChunks,...chanChunks];
@@ -8426,7 +10468,7 @@
       const irBlock=(id,data)=>{const b=new Uint8Array(12+data.length+(data.length%2));b.set(ASC("8BIM"),0);b[4]=(id>>8)&255;b[5]=id&255;new DataView(b.buffer).setUint32(8,data.length);b.set(data,12);return b};
       const rs=new Uint8Array(16),rv=new DataView(rs.buffer);
       rv.setUint32(0,72<<16);rv.setUint16(4,1);rv.setUint16(6,1);rv.setUint32(8,72<<16);rv.setUint16(12,1);rv.setUint16(14,1);
-      const parts=[irBlock(1005,rs),irBlock(1037,u32raw(psdGlobalLightAngle||120)),irBlock(1049,u32raw(30))];
+      const parts=[irBlock(1005,rs),irBlock(1037,u32raw(DEFAULT_PSD_LIGHT_ANGLE)),irBlock(1049,u32raw(30))];
       const rlen=parts.reduce((s,a)=>s+a.length,0);resBytes=new Uint8Array(rlen);let ro=0;for(const p of parts){resBytes.set(p,ro);ro+=p.length}
     }
     const blob=new Blob([header,new Uint8Array(4),U32(resBytes.length),resBytes,U32(lmLen),...lmChunks,new Uint8Array([0,0]),cr,cg,cb,ca],{type:"image/vnd.adobe.photoshop"});
@@ -8449,10 +10491,272 @@
     cloud:{name:"云朵",path:"M26 78 Q6 78 6 58 Q6 40 24 38 Q30 16 54 16 Q74 16 82 34 Q96 36 96 54 Q96 78 74 78 Z"}
   };
   function cloneShapeData(sd){return sd?JSON.parse(JSON.stringify(sd)):null}
+  const SHAPE_NAMES={rect:"矩形",roundrect:"圆角矩形",ellipse:"椭圆",triangle:"三角形",polygon:"多边形",star:"星形",line:"直线",arrow:"箭头",custom:"自定形状"};
+  const isShapeLine=sd=>sd.type==="line"||sd.type==="arrow";
+  const hasShapeCorners=sd=>sd.type==="rect"||sd.type==="roundrect";
+  function editableShape(l){return l&&!l.isFolder?(l.smart?.shape||l.shapeData||null):null}
+  function shapeScale(l){
+    const [a,b,c,d]=l?.smart?.matrix||[1,0,0,1];
+    return {w:Math.hypot(a,b)||1,h:Math.hypot(c,d)||1};
+  }
+  function shapeFrame(l){
+    const sd=editableShape(l);if(!sd)return null;
+    const m=matrixFromArray(l.smart?.matrix),c=m.transformPoint({x:sd.x+sd.w/2,y:sd.y+sd.h/2}),scale=shapeScale(l);
+    const w=sd.w*scale.w,h=sd.h*scale.h;
+    return {x:c.x-w/2,y:c.y-h/2,w,h};
+  }
+  function shapeRotation(l){
+    const m=matrixFromArray(l?.smart?.matrix);
+    return ((Math.atan2(m.b,m.a)*180/Math.PI+(+editableShape(l)?.angle||0)+540)%360)-180;
+  }
+  function shapeOptionsHtml(){
+    const st=toolOpts.shapeType||"rect",target=shapeToolTarget(),sd=target||shapeDataFromTool(0,0,200,200);
+    const sep='<i class="ps-tb-sep"></i>';
+    const select=(attr,choices,key,title)=>'<select '+attr+' aria-label="'+title+'" title="'+title+'">'+Object.entries(choices).map(([k,n])=>'<option value="'+k+'"'+(key===k?' selected':'')+'>'+n+'</option>').join("")+'</select>';
+    const field=(name,key,min,max,unit="")=>'<label class="ps-opt">'+name+'<span class="ps-unit-input"><input type="number" data-shape-field="'+key+'" aria-label="'+name+'" min="'+min+'" max="'+max+'" step="1">'+(unit?'<small>'+unit+'</small>':'')+'</span></label>';
+    const color=(name,key)=>'<span class="ps-opt"><label for="ps-opt-'+key+'">'+name+'</label><span class="ps-shape-swatch ps-shape-'+key+'-swatch"><input id="ps-opt-'+key+'" data-shape-field="'+key+'" type="color" title="'+(key==="stroke"?"描边颜色":"填充颜色")+'"></span><button class="ps-paint-arrow" type="button" data-shape-paint="'+key+'" title="'+(key==="stroke"?"描边选项":"填充选项")+'" aria-label="'+(key==="stroke"?"描边选项":"填充选项")+'">⌄</button></span>';
+    let html=sep+select('data-opt="shapeType"',SHAPE_NAMES,st,"形状工具")+select('data-opt="shapeMode"',{smart:"智能对象",vector:"形状"} ,toolOpts.shapeMode||"smart","新建图层类型")+sep;
+    if(!isShapeLine(sd))html+=color("填充","fill");
+    html+=color("描边","stroke")+'<span class="ps-unit-input"><input type="number" data-shape-field="strokeWidth" min="0" max="500" step="0.1" title="描边宽度" aria-label="描边宽度"><small>像素</small></span>'+
+      select('data-shape-field="strokeStyle"',{solid:"━━━━",dash:"━ ━ ━",dot:"• • • • •"},sd.strokeStyle,"线型");
+    if(!isShapeLine(sd)){
+      html+=sep;
+      const dim=k=>'<label class="ps-opt">'+k.toUpperCase()+'<span class="ps-unit-input"><input id="ps-shape-opt-'+k+'" type="number" min="1" max="16384" step="0.1" '+(target?'':'disabled placeholder="—"')+'><small>像素</small></span></label>';
+      html+=dim("w")+linkRatioBtn("ps-shape-opt-link",toolOpts.shapeLockRatio!==false,"保持长宽比（按下等比，不按可变比例）")+dim("h");
+    }
+    if(hasShapeCorners(sd)){
+      html+=sep+'<label class="ps-opt" title="同时设置四个圆角"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 14v-3a9 9 0 0 1 9-9h3"/></svg><span class="ps-unit-input"><input type="number" aria-label="圆角" data-shape-field="radius" min="0" max="8192" step="1"><small>像素</small></span></label>';
+    }
+    if(st==="polygon")html+=field("边数","sides",3,12);
+    if(st==="star")html+=field("角点数","points",3,16)+field("内径","inner",10,90,"%");
+    if(st==="custom")html+=select('data-shape-field="custom"',{heart:"心形",bolt:"闪电",bubble:"对话气泡",cloud:"云朵"},sd.custom,"自定形状");
+    html+=sep+'<label class="ps-opt"><input type="checkbox" data-opt="shapeEdges"'+(toolOpts.shapeEdges!==false?" checked":"")+'><span>对齐边缘</span></label>';
+    html+=sep+select('data-shape-command=""',{0:"路径操作",merge:"合并形状",subtract:"减去顶层形状",intersect:"相交形状",exclude:"排除重叠形状"},"0","路径操作")+
+      select('data-shape-position=""',{0:"对齐",left:"左对齐",hcenter:"水平居中",right:"右对齐",top:"顶对齐",vcenter:"垂直居中",bottom:"底对齐"},"0","对齐图层");
+    return html;
+  }
+  function shapeToolTarget(){
+    const l=activeLayer(),sd=editableShape(l);
+    return sd&&sd.type===toolOpts.shapeType&&!editingMask&&!multi.size&&!l.locked?sd:null;
+  }
+  function syncShapeFields(sd,l){
+    const side=$("ps-shape-props");
+    function write(root,s,layer){
+      const scale=shapeScale(layer),rr=s.radii||[0,0,0,0];
+      const vals={...s,strokeStyle:s.strokeStyle||"solid",strokeJoin:s.strokeJoin||"round",strokeCap:s.strokeCap||"round",
+        r0:rr[0],r1:rr[1],r2:rr[2],r3:rr[3],radius:rr.every(r=>r===rr[0])?rr[0]:""};
+      for(const el of root.querySelectorAll("[data-shape-field]")){
+        const k=el.dataset.shapeField,v=vals[k];
+        if(el.type==="checkbox")el.checked=!!v;
+        else if(document.activeElement!==el)el.value=typeof v==="number"?+v.toFixed(2):v??"";
+        if(k==="radius")el.placeholder="—";
+        if(el.type==="color"){
+          const p=s[k+"Paint"],bg=s[k+"On"]===false?"linear-gradient(140deg,#fff 46%,#ef4444 47% 53%,#fff 54%)":
+            p?.type==="gradient"?gradCss(p.stops):p?.type==="pattern"?'url("'+makePatternCanvas(p.index).toDataURL()+'")':v;
+          el.parentElement.style.setProperty("--paint",bg);
+        }
+        el.disabled=!!layer&&(!!layer.locked||editingMask||multi.size>0||!!xform);
+      }
+      if(root===side){
+        for(const el of side.querySelectorAll("button"))el.disabled=!!layer.locked||editingMask||!!xform||(!!multi.size&&!el.dataset.shapeOp);
+        side.querySelector(".ps-shape-corners-row").hidden=!hasShapeCorners(s);
+        side.querySelector('[data-shape-row="fill"]').hidden=isShapeLine(s);
+        $("ps-shape-align").hidden=isShapeLine(s);
+        side.querySelector(".ps-stroke-config label").hidden=isShapeLine(s);
+        $("ps-shape-r-summary").textContent=[rr[0],rr[1],rr[3],rr[2]].map(v=>+Number(v).toFixed(1)+"像素").join(" ");
+        for(const b of side.querySelectorAll("[data-shape-align]"))b.setAttribute("aria-pressed",String((s.strokeAlign||"center")===b.dataset.shapeAlign));
+        $("ps-shape-link").setAttribute("aria-pressed",String(s.linked!==false));
+      }else{
+        for(const axis of ["w","h"]){
+          const el=$("ps-shape-opt-"+axis);if(!el)continue;
+          el.disabled=!layer||layer.lockPos;
+          if(document.activeElement!==el)el.value=layer?+(s[axis]*scale[axis]).toFixed(2):"";
+        }
+      }
+    }
+    if(sd&&l)write(side,sd,l);
+    if(tool==="shape"&&!xform){
+      const target=shapeToolTarget();
+      write(optsBar,target||shapeDataFromTool(0,0,16384,16384),target?activeLayer():null);
+    }
+  }
+  function shapeSet(root,mutate,label){
+    const toolbar=root===optsBar,target=toolbar?shapeToolTarget():editableShape(activeLayer());
+    if(!toolbar&&!target)return;
+    if(toolbar){
+      const s=cloneShapeData(target)||shapeDataFromTool(0,0,16384,16384);
+      mutate(s);
+      const defaults={shapeWidth:s.strokeWidth,shapeDash:s.strokeStyle,shapeAlign:s.strokeAlign,shapeCap:s.strokeCap,shapeJoin:s.strokeJoin,
+        shapeStroke:s.strokeOn,shapeStrokeColor:s.stroke,shapeStrokePaint:s.strokePaint,shapePoints:s.points,shapeSides:s.sides,shapeInner:s.inner,shapeCustom:s.custom};
+      if(!isShapeLine(s))Object.assign(defaults,{shapeFill:s.fillOn,shapeFillColor:s.fill,shapeFillPaint:s.fillPaint});
+      if(hasShapeCorners(s))defaults.shapeRadius=s.radii[0];
+      Object.assign(toolOpts,defaults);
+    }
+    if(target)changeShape(mutate,label);
+    else syncShapeFields(editableShape(activeLayer()),activeLayer());
+  }
+  function shapePaintDialog(root,k){
+    const dlg=$("ps-shape-paint"),sd=(root===optsBar?shapeToolTarget():editableShape(activeLayer()))||shapeDataFromTool(0,0,200,200);
+    const p=sd[k+"Paint"],color=$("ps-shape-solid"),hex=$("ps-shape-hex"),grad=$("ps-shape-grad"),grid=$("ps-shape-patterns");
+    let type=sd[k+"On"]===false?"none":p?.type||"solid",index=p?.index||0,stops=(p?.stops||getActiveGradStops()).map(s=>({...s}));
+    $("ps-shape-paint-title").textContent=k==="fill"?"填充":"描边";
+    const choose=c=>{hex.value=color.value=c;dlg.style.setProperty("--paint",c)};
+    choose(sd[k]);
+    color.oninput=()=>choose(color.value);
+    hex.oninput=()=>{const h=hex.value.replace(/^#/,"");if(/^[a-f0-9]{6}$/i.test(h))choose("#"+h)};
+    const swatches=$("ps-shape-swatches");swatches.replaceChildren();
+    for(const h of new Set([fgColor,bgColor,"#000000","#ffffff","#7f7f7f","#ba2436","#ed6143","#ffb330","#f3de54","#60ba5b","#28c3ac","#45bbe8","#2466e9","#663bcb","#d7449d"])){
+      const b=document.createElement("button");b.type="button";b.style.background=h;b.title=h;b.onclick=()=>choose(h);swatches.append(b);
+    }
+    const showStops=()=>{grad.style.background=gradCss(stops)};
+    $("ps-shape-grad-angle").value=p?.angle??0;$("ps-shape-pat-scale").value=p?.scale??100;
+    grad.onclick=()=>openGradDialog({stops,onApply:list=>{stops=list;showStops()}});
+    grid.replaceChildren();
+    FILL_PATTERNS.forEach((item,i)=>{
+      const b=document.createElement("button");b.type="button";b.style.background='url("'+makePatternCanvas(i).toDataURL()+'")';b.title=item.name;
+      b.onclick=()=>{index=i;sync()};grid.append(b);
+    });
+    function sync(){
+      for(const el of dlg.querySelectorAll("[data-paint-pane]"))el.hidden=el.dataset.paintPane!==type;
+      for(const b of dlg.querySelectorAll("[data-paint]"))b.setAttribute("aria-pressed",String(b.dataset.paint===type));
+      Array.from(grid.children).forEach((el,i)=>el.setAttribute("aria-pressed",String(i===index)));
+      showStops();
+    }
+    for(const btn of dlg.querySelectorAll("[data-paint]"))btn.onclick=()=>{type=btn.dataset.paint;sync()};
+    $("ps-shape-paint-ok").onclick=()=>{
+      dlg.close();
+      shapeSet(root,s=>{
+        s[k+"On"]=type!=="none";
+        if(type==="none")return;
+        s[k]=color.value;
+        if(k==="stroke"&&!s.strokeWidth)s.strokeWidth=1;
+        s[k+"Paint"]=type==="gradient"?{type,stops,angle:Number($("ps-shape-grad-angle").value)||0}:
+          type==="pattern"?{type,index,scale:clamp(Number($("ps-shape-pat-scale").value)||100,5,1000)}:null;
+      },k==="fill"?"更改形状填充":"更改形状描边");
+    };
+    sync();dlg.showModal();
+  }
+  function bindShapeControls(root){
+    const handle=e=>{
+      const el=e.target,key=el.dataset.shapeField;
+      if(!key||el.type==="number"&&el.value==="")return;
+      const val=el.type==="number"?clamp(Number(el.value),el.min===""?-36000:+el.min,el.max===""?36000:+el.max):el.type==="checkbox"?el.checked:el.value;
+      if(e.type==="input"&&el.type!=="number"&&el.type!=="color")return;
+      shapeSet(root,s=>{
+        if(key==="radius"||/^r[0-3]$/.test(key)){
+          const r=clamp(val,0,Math.min(s.w,s.h)/2);
+          if(!s.radii)s.radii=[0,0,0,0];
+          if(s.linked!==false||key==="radius")s.radii.fill(r);
+          else s.radii[+key[1]]=r;
+        }else{
+          s[key]=val;
+          if(key==="fill"||key==="stroke"){s[key+"On"]=true;s[key+"Paint"]=null}
+          if(key==="strokeWidth")s.strokeOn=val>0;
+          if(key==="strokeStyle"||key==="strokeCap"||key==="strokeJoin")s.strokeOn=true;
+          if(s.strokeOn&&!s.strokeWidth)s.strokeWidth=1;
+        }
+      },e.type==="change"?"修改形状属性":null);
+      if(e.type==="change"&&el.type==="number"){
+        const sd=root===optsBar?shapeToolTarget():editableShape(activeLayer());
+        if(sd&&key.startsWith("r"))el.value=sd.radii[key==="radius"?0:+key[1]];
+        else el.value=val;
+      }
+    };
+    root.addEventListener("input",handle);
+    root.addEventListener("change",e=>{
+      handle(e);
+      if(e.target.hasAttribute("data-shape-command")&&e.target.value!=="0"){pathfinderShapes(e.target.value);e.target.value="0"}
+      if(e.target.hasAttribute("data-shape-position")&&e.target.value!=="0"){alignLayers(e.target.value);e.target.value="0"}
+    });
+    root.addEventListener("click",e=>{
+      const btn=e.target.closest("[data-shape-paint]");if(btn)shapePaintDialog(root,btn.dataset.shapePaint);
+    });
+  }
   function shapeDataFromTool(x0,y0,x1,y1){
     const st=toolOpts.shapeType||"rect",x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.max(1,Math.abs(x1-x0)),h=Math.max(1,Math.abs(y1-y0));
-    const r=st==="roundrect"?Math.min(20,w/4,h/4):0;
-    return {type:st,x,y,w,h,angle:0,fillOn:!!toolOpts.shapeFill,fill:fgColor,strokeOn:!!toolOpts.shapeStroke,stroke:toolOpts.shapeFill?bgColor:fgColor,strokeWidth:Math.max(0,Number(toolOpts.shapeWidth)||1),strokeAlign:"center",radii:[r,r,r,r],linked:true,sides:clamp(Math.round(toolOpts.shapeSides||5),3,12),points:clamp(Math.round(toolOpts.shapePoints||5),3,16),inner:clamp(Number(toolOpts.shapeInner||48),10,90),custom:toolOpts.shapeCustom||"heart",p0:{x:x0,y:y0},p1:{x:x1,y:y1}};
+    const r=Math.min(w/2,h/2,toolOpts.shapeRadius??(st==="roundrect"?20:0)),line=isShapeLine({type:st});
+    return {type:st,x,y,w,h,angle:0,fillOn:!line&&!!toolOpts.shapeFill,fill:toolOpts.shapeFillColor||fgColor,
+      strokeOn:line||!!toolOpts.shapeStroke,stroke:toolOpts.shapeStrokeColor||(line||!toolOpts.shapeFill?fgColor:bgColor),
+      strokeWidth:Math.max(line?1:0,Number(toolOpts.shapeWidth)||0),strokeAlign:toolOpts.shapeAlign||"center",
+      strokeStyle:toolOpts.shapeDash||"solid",strokeCap:toolOpts.shapeCap||"butt",strokeJoin:toolOpts.shapeJoin||"miter",
+      fillPaint:cloneShapeData(toolOpts.shapeFillPaint),strokePaint:cloneShapeData(toolOpts.shapeStrokePaint),
+      radii:[r,r,r,r],linked:true,sides:clamp(Math.round(toolOpts.shapeSides||5),3,12),points:clamp(Math.round(toolOpts.shapePoints||5),3,16),
+      inner:clamp(Number(toolOpts.shapeInner||48),10,90),custom:toolOpts.shapeCustom||"heart",p0:{x:x0,y:y0},p1:{x:x1,y:y1}};
+  }
+  // 路径存储在原始内容坐标。描边、圆角、旋转可能改变位图边界，
+  // 以每个实例原有的矩阵补偿原点变化，不会把链接副本拉回原处。
+  function storeSmartShape(l,geometry){
+    const sd=cloneShapeData(geometry),box=shapeBounds(sd,true);
+    if(!box||box.w>32767||box.h>32767||box.w*box.h>67108864){toast("形状尺寸过大，请减小尺寸或描边宽度");return false}
+    const {x,y,w,h}=box;
+    sd.x-=x;sd.y-=y;
+    for(const point of [sd.p0,sd.p1])if(point){point.x-=x;point.y-=y}
+    const source=makeCanvas(w,h);
+    drawShapeData(source.getContext("2d"),sd);
+    const id=l.smart?.sourceId||nextSmartId(),version=(l.smart?.version||0)+1;
+    const instances=l.smart?layers.filter(it=>it.smart?.sourceId===id):[l];
+    for(const it of instances){
+      const m=matrixFromArray(it.smart?.matrix).translate(x,y);
+      it.smart={filters:[],...it.smart,shape:cloneShapeData(sd),source,sourceW:w,sourceH:h,sourceId:id,version,matrix:matrixToArray(m)};
+      renderSmartLayer(it);
+    }
+    return true;
+  }
+  function changeShape(fn,label){
+    const l=activeLayer(),current=editableShape(l);
+    if(!current||l.locked||editingMask||xform||multi.size>0)return false;
+    const sd=cloneShapeData(current);
+    fn(sd);
+    if(sd.radii)sd.radii=sd.radii.map(r=>clamp(+r||0,0,Math.min(sd.w,sd.h)/2));
+    if(l.smart){if(!storeSmartShape(l,sd))return false}
+    else{l.shapeData=sd;renderShapeLayer(l)}
+    if(label){
+      histChangedIds=new Set(layers.filter(it=>it===l||l.smart&&it.smart?.sourceId===l.smart.sourceId).map(it=>it.id));
+      changed(label);
+    }else{render();syncShapeFields(sd,l)}
+    return true;
+  }
+  function createLiveShape(sd){
+    const shape=createLayer(SHAPE_NAMES[sd.type]+" "+layerSeq,"transparent");
+    if(toolOpts.shapeMode==="vector"){
+      shape.shapeData=sd;renderShapeLayer(shape);
+    }else if(!storeSmartShape(shape,sd))return;
+    if(selection){shape.mask=cloneCanvas(maskOf(selection));shape.maskCtx=shape.mask.getContext("2d")}
+    insertLayer(shape);
+    showInspectorTab("props");
+    $("ps-shape-props").querySelector("details").open=true;
+    $("ps-inspector-props").scrollTop=0;
+    changed(shape.smart?"新建形状图层（智能对象）":"新建形状图层");
+    renderToolOpts();optsBar.scrollLeft=0;
+  }
+  function preciseShape(x,y){
+    const dlg=$("ps-shape-new"),rect=["rect","roundrect"].includes(toolOpts.shapeType);
+    $("ps-shape-new-name").textContent="创建"+SHAPE_NAMES[toolOpts.shapeType];
+    $("ps-shape-new-r").parentElement.hidden=!rect;
+    $("ps-shape-new-r").value=toolOpts.shapeRadius??(toolOpts.shapeType==="roundrect"?20:0);
+    $("ps-shape-new-form").onsubmit=e=>{
+      e.preventDefault();
+      const w=$("ps-shape-new-w").valueAsNumber,h=$("ps-shape-new-h").valueAsNumber,center=$("ps-shape-new-center").checked;
+      const x0=center?x-w/2:x,y0=center?y-h/2:y,sd=shapeDataFromTool(x0,y0,x0+w,y0+h);
+      if(rect)sd.radii.fill(Math.min(w/2,h/2,$("ps-shape-new-r").valueAsNumber||0));
+      dlg.close();createLiveShape(sd);
+    };
+    dlg.showModal();$("ps-shape-new-w").select();
+  }
+  function shapePaint(ctx,sd,key){
+    const p=sd[key+"Paint"];
+    if(p?.type==="gradient"&&p.stops?.length){
+      const a=(p.angle||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),k=(Math.abs(sd.w*co)+Math.abs(sd.h*si))/2;
+      const cx=sd.x+sd.w/2,cy=sd.y+sd.h/2;
+      const g=ctx.createLinearGradient(cx-k*co,cy-k*si,cx+k*co,cy+k*si);
+      for(const s of p.stops)g.addColorStop(clamp(s.pos/100,0,1),rgbaStr(s.color,s.op??100));
+      return g;
+    }
+    if(p?.type==="pattern"){
+      const pat=ctx.createPattern(makePatternCanvas(p.index),"repeat");
+      pat.setTransform(new DOMMatrix().translate(sd.x,sd.y).scale((p.scale||100)/100));return pat;
+    }
+    return sd[key]||"#000000";
   }
   function renderShapeLayer(l,useSelection=false){
     if(!l?.shapeData)return;
@@ -8483,29 +10787,32 @@
     alphaBoundsCache.delete(l.canvas);
   }
   function setShapeSize(axis,v){
-    const l=activeLayer(),sd=l?.shapeData;
+    const l=activeLayer(),sd=editableShape(l);
     if(!l||!sd||l.isFolder||l.adjustment||l.lockPos||!isFinite(v)||v<=0)return;
+    v/=shapeScale(l)[axis];
     if(sd.type==="line"||sd.type==="arrow")return;
     const cw=Math.max(0.01,Number(sd.w)||1),ch=Math.max(0.01,Number(sd.h)||1),cx=sd.x+cw/2,cy=sd.y+ch/2;
     const lock=toolOpts.shapeLockRatio!==false;
     let nw=cw,nh=ch;
     if(axis==="w"){nw=clamp(v,1,16384);nh=lock?nw*ch/cw:ch}
     else{nh=clamp(v,1,16384);nw=lock?nh*cw/ch:cw}
-    sd.x=cx-nw/2;sd.y=cy-nh/2;sd.w=nw;sd.h=nh;
-    renderShapeLayer(l);render();syncInspectorProps();renderToolOpts();pushHistory("更改形状尺寸");
+    changeShape(s=>{s.x=cx-nw/2;s.y=cy-nh/2;s.w=nw;s.h=nh},"更改形状尺寸");
   }
   function drawShapeData(ctx,sd){
     const st=sd.type||"rect",x=sd.x,y=sd.y,w=Math.max(0.01,sd.w),h=Math.max(0.01,sd.h),cx=x+w/2,cy=y+h/2,rx=Math.max(0.01,w/2),ry=Math.max(0.01,h/2);
     ctx.save();
     if(sd.angle){ctx.translate(cx,cy);ctx.rotate(sd.angle*Math.PI/180);ctx.translate(-cx,-cy)}
     if(ctx.globalAlpha!==undefined)ctx.globalAlpha*=clamp((sd.opacity??100)/100,0,1);
-    ctx.lineCap="round";ctx.lineJoin="round";
+    const unit=Math.max(1,sd.strokeWidth||1);
+    ctx.lineCap=sd.strokeStyle==="dot"?"round":sd.strokeCap||"round";ctx.lineJoin=sd.strokeJoin||"round";ctx.miterLimit=3;
+    ctx.setLineDash(sd.strokeStyle==="dash"?[unit*4,unit*2]:sd.strokeStyle==="dot"?[0,unit*2.2]:[]);
     if(st==="line"||st==="arrow"){
+      if(sd.strokeOn===false||sd.strokeWidth===0){ctx.restore();return}
       const a=sd.p0||{x,y},b=sd.p1||{x:x+w,y:y+h};
-      ctx.strokeStyle=sd.stroke||sd.fill||"#000";ctx.lineWidth=Math.max(0.1,sd.strokeWidth||1);
+      ctx.strokeStyle=shapePaint(ctx,sd,"stroke");ctx.lineWidth=Math.max(0.1,sd.strokeWidth||1);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
       if(st==="arrow"){
-        const ang=Math.atan2(b.y-a.y,b.x-a.x),hl=Math.max(12,ctx.lineWidth*3.5);
+        ctx.setLineDash([]);const ang=Math.atan2(b.y-a.y,b.x-a.x),hl=Math.max(12,ctx.lineWidth*3.5);
         ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-hl*Math.cos(ang-0.45),b.y-hl*Math.sin(ang-0.45));
         ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-hl*Math.cos(ang+0.45),b.y-hl*Math.sin(ang+0.45));ctx.stroke();
       }
@@ -8535,14 +10842,14 @@
     }else{
       p.rect(x,y,w,h);
     }
-    if(sd.fillOn!==false){ctx.fillStyle=sd.fill||"#000";ctx.fill(p)}
+    if(sd.fillOn!==false){ctx.fillStyle=shapePaint(ctx,sd,"fill");ctx.fill(p)}
     const sw=Math.max(0,Number(sd.strokeWidth)||0);
     if(sd.strokeOn&&sw>0){
-      const align=sd.strokeAlign||"center";ctx.strokeStyle=sd.stroke||"#000";
+      const align=sd.strokeAlign||"center";ctx.strokeStyle=shapePaint(ctx,sd,"stroke");
       if(align==="inside"){
         ctx.save();ctx.clip(p);ctx.lineWidth=sw*2;ctx.stroke(p);ctx.restore();
       }else if(align==="outside"){
-        ctx.save();const outer=new Path2D();outer.rect(0,0,W,H);outer.addPath(p);ctx.clip(outer,"evenodd");ctx.lineWidth=sw*2;ctx.stroke(p);ctx.restore();
+        ctx.save();const outer=new Path2D();outer.rect(x-4*sw-2,y-4*sw-2,w+8*sw+4,h+8*sw+4);outer.addPath(p);ctx.clip(outer,"evenodd");ctx.lineWidth=sw*2;ctx.stroke(p);ctx.restore();
       }else{ctx.lineWidth=sw;ctx.stroke(p)}
     }
     ctx.restore();
@@ -8599,10 +10906,21 @@
       return `<button type="button" data-${attr}="${id}" title="${label}" aria-label="${label}" aria-pressed="${toolOpts.textAlign===id}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="1.6"/></svg></button>`;
     }).join("");
   }
+  function layerAlignButtons(){
+    return `
+          <button type="button" data-lalign="left" title="左对齐到画布/选区边缘" aria-label="左对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="1.5" width="1.6" height="13"/><rect x="4.5" y="3.5" width="9" height="3.2" rx=".7"/><rect x="4.5" y="9" width="6" height="3.2" rx=".7"/></svg></button>
+          <button type="button" data-lalign="hcenter" title="水平居中对齐" aria-label="水平居中对齐"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="7.2" y="1.5" width="1.6" height="13"/><rect x="3" y="3.5" width="10" height="3.2" rx=".7"/><rect x="4.8" y="9" width="6.4" height="3.2" rx=".7"/></svg></button>
+          <button type="button" data-lalign="right" title="右对齐到画布/选区边缘" aria-label="右对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="12.9" y="1.5" width="1.6" height="13"/><rect x="2.5" y="3.5" width="9" height="3.2" rx=".7"/><rect x="5.5" y="9" width="6" height="3.2" rx=".7"/></svg></button>
+          <button type="button" data-lalign="top" title="顶对齐到画布/选区边缘" aria-label="顶对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="1.5" width="13" height="1.6"/><rect x="3.5" y="4.5" width="3.2" height="9" rx=".7"/><rect x="9" y="4.5" width="3.2" height="6" rx=".7"/></svg></button>
+          <button type="button" data-lalign="vcenter" title="垂直居中对齐" aria-label="垂直居中对齐"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="7.2" width="13" height="1.6"/><rect x="3.5" y="3" width="3.2" height="10" rx=".7"/><rect x="9" y="4.8" width="3.2" height="6.4" rx=".7"/></svg></button>
+          <button type="button" data-lalign="bottom" title="底对齐到画布/选区边缘" aria-label="底对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="12.9" width="13" height="1.6"/><rect x="3.5" y="2.5" width="3.2" height="9" rx=".7"/><rect x="9" y="5.5" width="3.2" height="6" rx=".7"/></svg></button>`;
+  }
   function renderToolOpts(){
+    syncHistoryButtons();
     // 切换到变换工具时保持画布原点，避免选项栏高度变化带动控制点漂移。
     optsBar.classList.toggle("is-xform",!!xform);
     optsBar.classList.toggle("is-text",!xform&&tool==="text");
+    optsBar.classList.toggle("is-shape",!xform&&tool==="shape");
     if(tool!=="text")closeTextMorePop();
     if(!xform)optsBar.style.minHeight="";
     else if(!optsBar.style.minHeight)optsBar.style.minHeight=optsBar.getBoundingClientRect().height+"px";
@@ -8630,9 +10948,9 @@
         <span class="ps-opt"><label for="ps-xf-interp">插值:</label><select id="ps-xf-interp" aria-label="插值">${interpOpts.map(([v,n])=>`<option value="${v}"${curInterp===v?" selected":""}>${n}</option>`).join("")}</select></span>`;
       const resetBtn=xform.deform?`<button type="button" class="ps-btn icon-only ps-xf-act" id="ps-warp-reset" title="重置变形" aria-label="重置变形"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6M4.6 10A8 8 0 1 1 5 16"/></svg></button>`:"";
       optsBar.innerHTML=`${xform.deform?warpControls(xform):""}${warpMode?"":xfFields}
-        <span class="ps-xf-spacer" aria-hidden="true"></span>${resetBtn}${warpToolIcon()}
+        <span class="ps-xf-actions" role="group" aria-label="变换操作">${resetBtn}${warpToolIcon()}
         <button type="button" class="ps-btn icon-only ps-xf-act" id="ps-xf-cancel" title="取消变换 (Esc)" aria-label="取消变换"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M6.2 17.8l11.6-11.6"/></svg></button>
-        <button type="button" class="ps-btn primary icon-only ps-xf-act" id="ps-xf-ok" title="确认变换 (Enter)" aria-label="确认变换"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></button>`;
+        <button type="button" class="ps-btn primary icon-only ps-xf-act" id="ps-xf-ok" title="确认变换 (Enter)" aria-label="确认变换"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg></button></span>`;
       $("ps-xf-ok").onclick=commitTransform;$("ps-xf-cancel").onclick=cancelTransform;
       if(!warpMode){
         for(const b of optsBar.querySelectorAll("[data-xf-rx]"))b.onclick=()=>{if(!xform)return;xform.refX=Number(b.dataset.xfRx);xform.refY=Number(b.dataset.xfRy);renderToolOpts();drawOverlay()};
@@ -8644,7 +10962,7 @@
         $("ps-xf-a").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformAngle(v);else renderToolOpts()};
         $("ps-xf-sh").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("h",v);else renderToolOpts()};
         $("ps-xf-sv").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v))setXformSkew("v",v);else renderToolOpts()};
-        $("ps-xf-interp").onchange=e=>{if(!xform)return;xform.interp=e.target.value;paintTransform();drawOverlay()};
+        $("ps-xf-interp").onchange=e=>{if(!xform)return;saveWarpStep(xform);xform.interp=e.target.value;paintTransform();drawOverlay()};
       }
       bindWarpTools(xform);
       return;
@@ -8665,7 +10983,7 @@
       const checkIco='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg>';
       html+=`<span class="ps-opt ps-tb-dir"><button type="button" class="ps-tb-ico" id="ps-text-dir-btn" title="${vertical?"直排 → 横排":"横排 → 直排"}" aria-label="切换文字方向" aria-pressed="${vertical}">${dirIco}</button></span>
         <span class="ps-tb-sep" aria-hidden="true"></span>
-        <span class="ps-opt"><button type="button" class="ps-tb-font-btn" id="ps-font-pick-btn" title="打开字体选择器（支持搜索/收藏/本地导入）"><span id="ps-font-pick-label">${toolOpts.textFont}</span>${chev}</button><select data-opt="textFont" aria-label="字体" hidden>${fontOpts}</select></span>
+        <span class="ps-opt"><button type="button" class="ps-tb-font-btn" id="ps-font-pick-btn" aria-haspopup="dialog" aria-controls="ps-font-pop" aria-expanded="false" title="打开字体选择器（支持搜索/收藏/本地导入）"><span id="ps-font-pick-label">${toolOpts.textFont}</span>${chev}</button><select data-opt="textFont" aria-label="字体" hidden>${fontOpts}</select></span>
         <span class="ps-opt"><select class="ps-tb-style" data-opt="textWeight" aria-label="字体样式"></select></span>
         <span class="ps-opt ps-tb-size"><span class="ps-tb-size-ico" aria-hidden="true">${sizeIco}</span><input type="number" data-opt="textSize" min="1" max="4000" value="${toolOpts.textSize}" aria-label="字体大小" title="字号（1–4000 点）"><span class="ps-tb-unit">点</span>${chev}</span>
         <span class="ps-tb-sep" aria-hidden="true"></span>
@@ -8712,20 +11030,12 @@
     }else if(tool==="brush"||tool==="eraser"){
       const p=tool==="brush"?"brush":"eraser",isBrush=tool==="brush";
       const eraserPencil=!isBrush&&toolOpts.eraserType==="pencil";
-      const preset=findBrushPreset(toolOpts.brushPreset);
-      const modes=[["source-over","正常"],["multiply","正片叠底"],["screen","滤色"],["overlay","叠加"],["darken","变暗"],["lighten","变亮"],["difference","差值"]];
-      const curMode=isBrush?toolOpts.brushMode:toolOpts.eraserMode;
-      if(!isBrush)html+=`<span class="ps-opt"><label title="橡皮擦的笔型：画笔为柔边抗锯齿，铅笔为硬边无抗锯齿像素擦除（对齐 Photoshop）">类型</label><select data-opt="eraserType"><option value="brush"${!eraserPencil?" selected":""}>画笔</option><option value="pencil"${eraserPencil?" selected":""}>铅笔</option></select></span>`;
-      if(!eraserPencil)html+=`<button type="button" class="ps-brush-chip" id="ps-brush-pop-btn" title="打开画笔预设面板（大小 / 硬度 / 笔尖形状）"><canvas id="ps-brush-chip" width="26" height="26"></canvas><span>${isBrush?preset.name:"橡皮擦"}</span><i>▾</i></button>`;
-      html+=`<span class="ps-opt"><label>大小</label><input type="range" data-opt="${p}Size" min="1" max="300" value="${toolOpts[p+'Size']}"><output>${toolOpts[p+'Size']}px</output></span>`;
-      if(!eraserPencil)html+=`<span class="ps-opt"><label>硬度</label><input type="range" data-opt="${p}Hard" min="0" max="100" value="${toolOpts[p+'Hard']}"><output>${toolOpts[p+'Hard']}%</output></span>`;
-      html+=`<span class="ps-opt"><label>模式</label><select data-opt="${p}Mode">${modes.map(([v,n])=>`<option value="${v}"${curMode===v?" selected":""}>${n}</option>`).join("")}</select></span>
-        <span class="ps-opt"><label>不透明度</label><input type="range" data-opt="${p}Opacity" min="1" max="100" value="${toolOpts[p+'Opacity']}"><output>${toolOpts[p+'Opacity']}%</output></span>`;
-      if(!eraserPencil)html+=`<span class="ps-opt"><label>流量</label><input type="range" data-opt="${p}Flow" min="1" max="100" value="${toolOpts[p+'Flow']}"><output>${toolOpts[p+'Flow']}%</output></span>`;
-      if(isBrush)html+=`<span class="ps-opt"><label>平滑</label><input type="range" data-opt="brushSmooth" min="0" max="100" value="${toolOpts.brushSmooth}" style="width:54px"><output>${toolOpts.brushSmooth}%</output></span>`;
-      html+=`<span class="ps-opt"><label>笔尖</label><select data-opt="${p}Shape"><option value="round"${toolOpts[p+"Shape"]!=="square"?" selected":""}>${eraserPencil?"像素圆":"圆形"}</option><option value="square"${toolOpts[p+"Shape"]==="square"?" selected":""}>${eraserPencil?"像素方":"正方形"}</option></select></span>`;
-      if(eraserPencil)html+=`<span class="ps-opt" title="铅笔模式橡皮擦与铅笔工具相同：无抗锯齿、像素对齐、无硬度/流量">硬边像素擦除 · 无抗锯齿 · 无硬度/流量</span>`;
-      html+=`<button type="button" class="ps-btn${symMode!=="off"?" is-on":""}" id="ps-sym-btn" title="镜像对称绘制：关 / 左右 / 上下 / 四向（围绕画布中心轴）">${SYM_LABELS[symMode]}</button>`;
+      if(!isBrush)html+=`<span class="ps-opt"><label>类型</label><select data-opt="eraserType"><option value="brush"${!eraserPencil?" selected":""}>画笔</option><option value="pencil"${eraserPencil?" selected":""}>铅笔</option></select></span>`;
+      if(!eraserPencil)html+=brushes.toolbar(p,symMode,SYM_LABELS[symMode]);
+      else html+='<span class="ps-opt"><label>大小</label><input type="number" data-opt="eraserSize" min="1" max="500" value="'+toolOpts.eraserSize+'">px</span>'+
+        '<span class="ps-opt"><label>不透明度</label><input type="range" data-opt="eraserOpacity" min="1" max="100" value="'+toolOpts.eraserOpacity+'"><output>'+toolOpts.eraserOpacity+'%</output></span>'+
+        `<span class="ps-opt"><label>笔尖</label><select data-opt="eraserShape"><option value="round">像素圆</option><option value="square"${toolOpts.eraserShape==="square"?" selected":""}>像素方</option></select></span>`+
+        '<button type="button" class="ps-btn" id="ps-sym-btn">'+SYM_LABELS[symMode]+'</button>';
     }else if(tool==="pencil"){
       const modes=[["source-over","正常"],["multiply","正片叠底"],["screen","滤色"],["overlay","叠加"],["darken","变暗"],["lighten","变亮"],["difference","差值"]];
       html+=`<span class="ps-opt"><label>大小</label><input type="range" data-opt="pencilSize" min="1" max="128" value="${toolOpts.pencilSize}"><output>${toolOpts.pencilSize}px</output></span>
@@ -8816,40 +11126,15 @@
         <span class="ps-opt"><label><input type="checkbox" data-opt="gradReverse"${toolOpts.gradReverse?" checked":""}> 反向</label></span>
         <span class="ps-opt"><label><input type="checkbox" data-opt="gradDither"${toolOpts.gradDither?" checked":""}> 仿色</label></span>`;
     }else if(tool==="shape"){
-      const st=toolOpts.shapeType||"rect";
-      const shapeOpts=[["rect","矩形"],["roundrect","圆角矩形"],["ellipse","椭圆"],["triangle","三角形"],["polygon","多边形"],["star","星形"],["line","直线"],["arrow","箭头"],["custom","自定形状"]];
-      html+=`<span class="ps-opt"><label>工具</label><select data-opt="shapeType">${shapeOpts.map(([v,n])=>`<option value="${v}"${st===v?" selected":""}>${n}</option>`).join("")}</select></span>`;
-      if(st==="polygon")html+=`<span class="ps-opt"><label>边数</label><input type="number" data-opt="shapeSides" min="3" max="12" value="${toolOpts.shapeSides||5}" style="width:54px"></span>`;
-      if(st==="star"){
-        html+=`<span class="ps-opt"><label>角点数</label><input type="number" data-opt="shapePoints" min="3" max="16" value="${toolOpts.shapePoints||5}" style="width:52px"></span>
-          <span class="ps-opt"><label>内径</label><input type="range" data-opt="shapeInner" min="10" max="90" value="${toolOpts.shapeInner||48}"><output>${toolOpts.shapeInner||48}%</output></span>`;
-      }
-      if(st==="custom")html+=`<span class="ps-opt"><label>形状</label><select data-opt="shapeCustom"><option value="heart"${toolOpts.shapeCustom==="heart"?" selected":""}>心形</option><option value="bolt"${toolOpts.shapeCustom==="bolt"?" selected":""}>闪电</option><option value="bubble"${toolOpts.shapeCustom==="bubble"?" selected":""}>对话气泡</option><option value="cloud"${toolOpts.shapeCustom==="cloud"?" selected":""}>云朵</option></select></span>`;
-      if(st!=="line"&&st!=="arrow"){
-        html+=`<span class="ps-opt"><label><input type="checkbox" data-opt="shapeFill"${toolOpts.shapeFill?" checked":""}> 填充</label></span>
-          <span class="ps-opt"><label><input type="checkbox" data-opt="shapeStroke"${toolOpts.shapeStroke?" checked":""}> 描边</label></span>`;
-      }
-      html+=`<span class="ps-opt"><label>线宽</label><input type="range" data-opt="shapeWidth" min="1" max="40" value="${toolOpts.shapeWidth}"><output>${toolOpts.shapeWidth}px</output></span>`;
-      const activeShape=activeLayer(),sdShape=activeShape?.shapeData&&!activeShape.isFolder&&!["line","arrow"].includes(activeShape.shapeData.type)?activeShape.shapeData:null;
-      if(sdShape){
-        const slock=toolOpts.shapeLockRatio!==false;
-        html+=`<span class="ps-opt"><label>W</label><input type="number" id="ps-shape-opt-w" min="1" max="16384" step="1" value="${Math.round(sdShape.w)}" style="width:72px" title="${slock?"宽度（等比联动高度）":"宽度（独立调整）"}"><small>px</small></span>
-          ${linkRatioBtn("ps-shape-opt-link",slock,"保持长宽比（按下等比，不按可变比例）")}
-          <span class="ps-opt"><label>H</label><input type="number" id="ps-shape-opt-h" min="1" max="16384" step="1" value="${Math.round(sdShape.h)}" style="width:72px" title="${slock?"高度（等比联动宽度）":"高度（独立调整）"}"><small>px</small></span>`;
-      }
+      html+=shapeOptionsHtml();
     }else if(tool==="move"){
       html+=`<span class="ps-opt"><label><input type="checkbox" data-opt="autoSelect"${toolOpts.autoSelect?" checked":""}> 自动选择</label></span>
         <span class="ps-opt"><label><input type="checkbox" data-opt="showTransform"${toolOpts.showTransform?" checked":""}> 显示变换控件</label></span>
         <span class="ps-align-grp" role="group" aria-label="对齐图层到画布或选区">
-          <button type="button" data-lalign="left" title="左对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="1.5" width="1.6" height="13"/><rect x="4.5" y="3.5" width="9" height="3.2" rx=".7"/><rect x="4.5" y="9" width="6" height="3.2" rx=".7"/></svg></button>
-          <button type="button" data-lalign="hcenter" title="水平居中对齐"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="7.2" y="1.5" width="1.6" height="13"/><rect x="3" y="3.5" width="10" height="3.2" rx=".7"/><rect x="4.8" y="9" width="6.4" height="3.2" rx=".7"/></svg></button>
-          <button type="button" data-lalign="right" title="右对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="12.9" y="1.5" width="1.6" height="13"/><rect x="2.5" y="3.5" width="9" height="3.2" rx=".7"/><rect x="5.5" y="9" width="6" height="3.2" rx=".7"/></svg></button>
-          <button type="button" data-lalign="top" title="顶对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="1.5" width="13" height="1.6"/><rect x="3.5" y="4.5" width="3.2" height="9" rx=".7"/><rect x="9" y="4.5" width="3.2" height="6" rx=".7"/></svg></button>
-          <button type="button" data-lalign="vcenter" title="垂直居中对齐"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="7.2" width="13" height="1.6"/><rect x="3.5" y="3" width="3.2" height="10" rx=".7"/><rect x="9" y="4.8" width="3.2" height="6.4" rx=".7"/></svg></button>
-          <button type="button" data-lalign="bottom" title="底对齐到画布/选区边缘"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="1.5" y="12.9" width="13" height="1.6"/><rect x="3.5" y="2.5" width="3.2" height="9" rx=".7"/><rect x="9" y="5.5" width="3.2" height="6" rx=".7"/></svg></button>
+          ${layerAlignButtons()}
         </span>
         <span class="ps-opt"><select data-opt="alignTo" aria-label="对齐基准"><option value="canvas"${toolOpts.alignTo!=="selection"?" selected":""}>对齐画布</option><option value="selection"${toolOpts.alignTo==="selection"?" selected":""}>对齐选区</option></select></span>
-        <button type="button" class="ps-btn primary" id="ps-opt-xform" style="height:26px">自由变换 (Ctrl+Alt+T)</button>
+        <button type="button" class="ps-btn primary" id="ps-opt-xform" style="height:26px" title="自由变换当前图层 (Ctrl+T / F2)">自由变换 (Ctrl+T)</button>
         <span class="ps-opt">Alt 拖动复制 · Ctrl / Shift 多选</span>`;
     }else if(tool==="eyedropper"){
       html+=`<span class="ps-opt" style="color:var(--muted)">点击画布吸取颜色到前景色</span>`;
@@ -8865,7 +11150,12 @@
     if($("ps-close-poly"))$("ps-close-poly").onclick=finishPolygon;
     for(const inp of optsBar.querySelectorAll("[data-opt]")){
       const k=inp.dataset.opt;
-      inp.oninput=inp.onchange=()=>{
+      inp.oninput=inp.onchange=event=>{
+        if(k==="textSize"&&!inp.value)return;
+        if(inp.type==="number"&&/^(brush|eraser)/.test(k)&&(inp.value===""||inp.validity.badInput)){
+          if(event.type==="change")inp.value=toolOpts[k];
+          return;
+        }
         if(inp.type==="checkbox")toolOpts[k]=inp.checked;
         else if(inp.type==="range"||inp.type==="number"){
           toolOpts[k]=clamp(Number(inp.value),Number(inp.min),Number(inp.max));
@@ -8877,24 +11167,9 @@
         if(k==="showTransform"){drawOverlay();return}
         if(k==="gradReverse"){renderToolOpts();return}
         if(k==="eraserType"){closeBrushPop();renderToolOpts();return}
-        if(k==="shapeType"||k==="shapeCustom"){renderToolOpts();syncToolGroups();drawOverlay();return}
-        if(k==="brushMode"||k==="eraserMode"||k==="pencilAutoErase")return;
-        if(tool==="brush"&&["brushSize","brushHard","brushShape"].includes(k)){
-          if(k==="brushSize"||k==="brushHard"){
-            const preset=BRUSH_PRESETS.find(p=>p.shape===toolOpts.brushShape&&Math.abs(p.hard-toolOpts.brushHard)<30&&!p.pressureSize&&!p.pressureOp);
-            if(preset)toolOpts.brushPreset=preset.id;
-          }
-          if(k==="brushShape"){renderToolOpts();return}
-          if($("ps-brush-chip"))paintBrushChip($("ps-brush-chip"),toolOpts.brushShape,toolOpts.brushHard);
-          if($("ps-brush-pop")&&!$("ps-brush-pop").hidden)syncBrushPop();
-          return;
-        }
-        if(tool==="eraser"&&["eraserSize","eraserHard","eraserShape"].includes(k)){
-          if(k==="eraserShape"){renderToolOpts();return}
-          if($("ps-brush-chip"))paintBrushChip($("ps-brush-chip"),toolOpts.eraserShape,toolOpts.eraserHard);
-          if($("ps-brush-pop")&&!$("ps-brush-pop").hidden)syncBrushPop();
-          return;
-        }
+        if(k==="shapeType"||k==="shapeCustom"){toolOpts.shapeRadius=null;renderToolOpts();syncToolGroups();drawOverlay();return}
+        if(k==="pencilAutoErase")return;
+        if(/^(brush|eraser)/.test(k)){brushes.readBar(k);if(event.type==="change"&&inp.type==="number")inp.value=toolOpts[k];return}
         if(k==="textWarp"||k==="textWarpBend"){
           if(textEdit)applyStyleToTextEdit({warp:toolOpts.textWarp,warpBend:toolOpts.textWarpBend},false);
           else{const tl=activeLayer();if(tl?.textData){tl.textData.warp=toolOpts.textWarp;tl.textData.warpBend=toolOpts.textWarpBend;drawTextToLayer(tl,tl.textData);changed("文字变形")}}
@@ -8912,13 +11187,13 @@
           else{const tl=activeLayer();if(tl?.textData){tl.textData.verticalLatinRotate=!!toolOpts.textVerticalLatin;drawTextToLayer(tl,tl.textData);changed("竖排英文方向")}}
           return;
         }
-        if(textEdit){
+        if(tool==="text"&&floatTypeTarget()){
           const mapOpt={textFont:"font",textWeight:"weight",textSize:"size",textColor:"color",textItalic:"italic",textUnderline:"underline",textStrike:"strike",textLeading:"leading",textTracking:"tracking"};
           if(k==="textStylePreset"){
             if(inp.value)applyTextStylePreset(inp.value);else renderToolOpts();
             return;
           }
-          if(mapOpt[k])applyStyleToTextEdit({[mapOpt[k]]:toolOpts[k]},true);
+          if(mapOpt[k])floatTypePatch({[mapOpt[k]]:toolOpts[k]},event?.type==="input");
           else positionTextEditor();
         }
       };
@@ -8962,14 +11237,10 @@
       b.onclick=()=>{
         toolOpts.textAlign=b.dataset.talign;
         for(const x of optsBar.querySelectorAll("[data-talign]"))x.setAttribute("aria-pressed",String(x===b));
-        if(textEdit)applyStyleToTextEdit({align:toolOpts.textAlign},true);
+        if(floatTypeTarget())floatTypePatch({align:toolOpts.textAlign});
       };
     }
-    if($("ps-brush-pop-btn")){
-      $("ps-brush-pop-btn").onclick=e=>{e.stopPropagation();toggleBrushPop()};
-      if($("ps-brush-chip"))paintBrushChip($("ps-brush-chip"),tool==="eraser"?toolOpts.eraserShape:toolOpts.brushShape,tool==="eraser"?toolOpts.eraserHard:toolOpts.brushHard);
-      if($("ps-brush-pop")&&!$("ps-brush-pop").hidden)syncBrushPop();
-    }
+    if($("ps-brush-pop-btn"))brushes.bindBar(optsBar);
     if($("ps-sym-btn"))$("ps-sym-btn").onclick=()=>{
       symMode=SYM_MODES[(SYM_MODES.indexOf(symMode)+1)%SYM_MODES.length];
       renderToolOpts();drawOverlay();
@@ -8995,8 +11266,9 @@
       $("ps-crop-w").onchange=$("ps-crop-h").onchange=updateCropFromFields;
       if($("ps-crop-ppi"))$("ps-crop-ppi").onchange=()=>{const raw=$("ps-crop-ppi").value.trim();if(toolOpts.cropPreset==="dimensions")toolOpts.cropInputPpi=raw;toolOpts.cropPpi=clamp(Number(raw)||300,36,1200);drawOverlay()};
     }
+    if(tool==="shape")syncShapeFields(editableShape(activeLayer()),activeLayer());
     if($("ps-shape-opt-link")){
-      $("ps-shape-opt-link").onclick=()=>{toolOpts.shapeLockRatio=toolOpts.shapeLockRatio===false;renderToolOpts()};
+      $("ps-shape-opt-link").onclick=toggleShapeRatio;
       $("ps-shape-opt-w").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setShapeSize("w",v);else renderToolOpts()};
       $("ps-shape-opt-h").onchange=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&v>0)setShapeSize("h",v);else renderToolOpts()};
     }
@@ -9022,110 +11294,26 @@
     for(const b of optsBar.querySelectorAll("[data-lalign]"))b.onclick=()=>alignLayers(b.dataset.lalign);
   }
 
-  /* ---------- 画笔预设面板（仿 PS 画笔设置：实时笔尖预览 / 大小硬度间距 / 预设列表含正方形笔刷） ---------- */
-  let brushPopOpen=false;
-  function brushPopKey(){return tool==="eraser"?"eraser":"brush"}
-  function paintBrushChip(cv,shape,hard){
-    if(!cv)return;
-    const c=cv.getContext("2d");c.clearRect(0,0,cv.width,cv.height);
-    const mask=brushMask(shape==="square"?"square":"round",Math.min(18,cv.width-2),hard);
-    c.drawImage(mask,Math.round((cv.width-mask.width)/2),Math.round((cv.height-mask.height)/2));
-  }
-  function paintBrushPreview(){
-    const cv=$("ps-brush-preview");if(!cv)return;
-    const c=cv.getContext("2d"),key=brushPopKey();
-    const shape=key==="eraser"?toolOpts.eraserShape:toolOpts.brushShape;
-    const hard=key==="eraser"?toolOpts.eraserHard:toolOpts.brushHard;
-    c.clearRect(0,0,cv.width,cv.height);
-    const mask=brushMask(shape==="square"?"square":"round",44,hard);
-    c.drawImage(mask,Math.round((cv.width-mask.width)/2),Math.round((cv.height-mask.height)/2));
-  }
-  function renderBrushPresetList(){
-    const list=$("ps-brush-list");if(!list)return;
-    const key=brushPopKey();
-    list.innerHTML="";
-    const active=key==="eraser"?("eraser-"+toolOpts.eraserShape+(toolOpts.eraserHard>=50?"-hard":"-soft")):toolOpts.brushPreset;
-    for(const p of BRUSH_PRESETS){
-      const b=document.createElement("button");b.type="button";b.className="ps-brush-row"+(active===p.id?" is-active":"");
-      const cv=document.createElement("canvas");cv.width=64;cv.height=26;
-      const cc=cv.getContext("2d");const mask=brushMask(p.shape,20,p.hard);
-      cc.drawImage(mask,Math.round((cv.width-mask.width)/2),3);
-      const nm=document.createElement("span");nm.textContent=p.name;
-      b.append(cv,nm);
-      b.onclick=()=>{
-        if(key==="eraser"){toolOpts.eraserShape=p.shape;toolOpts.eraserHard=p.hard}
-        else{toolOpts.brushPreset=p.id;toolOpts.brushShape=p.shape;toolOpts.brushHard=p.hard}
-        renderToolOpts();renderBrushPresetList();paintBrushPreview();syncBrushPop();
-      };
-      list.append(b);
-    }
-  }
-  function syncBrushPop(){
-    const pop=$("ps-brush-pop");if(!pop)return;
-    const key=brushPopKey(),p=key==="eraser"?"eraser":"brush";
-    const size=toolOpts[p+"Size"],hard=toolOpts[p+"Hard"],spacing=toolOpts[p+"Spacing"];
-    const si=$("ps-brush-pop-size"),sr=$("ps-brush-pop-size-r"),hi=$("ps-brush-pop-hard"),hr=$("ps-brush-pop-hard-r"),sp=$("ps-brush-pop-spacing");
-    if(si)si.value=size;if(sr)sr.value=size;if(hi)hi.value=hard;if(hr)hr.value=hard;if(sp)sp.value=spacing;
-    const title=$("ps-brush-pop-title");
-    if(title)title.textContent=key==="eraser"?"橡皮擦笔尖":"画笔预设";
-    paintBrushPreview();
-  }
-  function openBrushPop(){
-    const pop=$("ps-brush-pop"),btn=$("ps-brush-pop-btn");if(!pop||!btn||!["brush","eraser"].includes(tool))return;
-    brushPopOpen=true;pop.hidden=false;
-    renderBrushPresetList();syncBrushPop();
-    const r=btn.getBoundingClientRect();
-    pop.style.left=clamp(r.left,6,Math.max(6,innerWidth-286))+"px";
-    pop.style.top=Math.round(r.bottom+4)+"px";
-  }
-  function closeBrushPop(){const pop=$("ps-brush-pop");if(pop)pop.hidden=true;brushPopOpen=false}
-  function toggleBrushPop(){if(brushPopOpen)closeBrushPop();else openBrushPop()}
-  function bindBrushPop(){
-    const pop=$("ps-brush-pop");if(!pop)return;
-    const key=()=>brushPopKey(),p=()=>key()==="eraser"?"eraser":"brush";
-    const bindPair=(numId,rangeId,opt)=>{
-      const n=$(numId),rg=$(rangeId);
-      const set=v=>{
-        const key2=p();toolOpts[key2+opt]=clamp(Math.round(Number(v)||1),opt==="Hard"?0:1,opt==="Hard"?100:300);
-        if(opt==="Hard"||opt==="Size"){
-          if(key2==="brush"){
-            const pr=BRUSH_PRESETS.find(x=>x.shape===toolOpts.brushShape&&Math.abs(x.hard-toolOpts.brushHard)<30&&!x.pressureSize&&!x.pressureOp);
-            if(pr)toolOpts.brushPreset=pr.id;
-          }
-        }
-        syncBrushPop();
-        const pkey=p(),nameSpan=$("ps-brush-pop-btn")?.querySelector("span");
-        if(nameSpan)nameSpan.textContent=key2==="eraser"?"橡皮擦":findBrushPreset(toolOpts.brushPreset).name;
-        if($("ps-brush-chip"))paintBrushChip($("ps-brush-chip"),key2==="eraser"?toolOpts.eraserShape:toolOpts.brushShape,key2==="eraser"?toolOpts.eraserHard:toolOpts.brushHard);
-        // 同步顶部栏滑杆与数值
-        const topIn=document.querySelector(`#ps-opts [data-opt="${pkey+opt}"]`);
-        if(topIn){topIn.value=toolOpts[pkey+opt];if(topIn.nextElementSibling?.tagName==="OUTPUT")topIn.nextElementSibling.textContent=toolOpts[pkey+opt]+(opt==="Size"?"px":"%")}
-      };
-      if(n)n.oninput=n.onchange=()=>{if(rg)rg.value=n.value;set(n.value)};
-      if(rg)rg.oninput=rg.onchange=()=>{if(n)n.value=rg.value;set(rg.value)};
-    };
-    bindPair("ps-brush-pop-size","ps-brush-pop-size-r","Size");
-    bindPair("ps-brush-pop-hard","ps-brush-pop-hard-r","Hard");
-    const sp=$("ps-brush-pop-spacing");
-    if(sp)sp.oninput=sp.onchange=()=>{toolOpts[p()+"Spacing"]=clamp(Number(sp.value)||1,1,200)};
-    document.addEventListener("pointerdown",e=>{
-      if(!brushPopOpen)return;
-      if(e.target.closest("#ps-brush-pop,#ps-brush-pop-btn"))return;
-      closeBrushPop();
-    },true);
-  }
+  function closeBrushPop(){brushes.close()}
+  function toggleBrushPop(){brushes.toggle("settings")}
   function selectTextTool(dir){
     toolOpts.textDir=dir==="vertical"?"vertical":"horizontal";
     if(tool==="text"){syncToolGroups();renderToolOpts();drawOverlay();}
     else setTool(dir==="vertical"?"vtext":"text");
   }
-  function setTool(t){
+  function setTool(t,explicitShape=false){
+    // Editing a type layer from its thumbnail needs the full options bar.
+    if(drawingMode?.on()&&!["brush","eraser","pencil","mixer","eyedropper","lasso","move"].includes(t))drawingMode.exit();
     commitSelFloat();
+    if(t==="shape"&&!explicitShape&&tool!=="shape"){
+      const sd=editableShape(activeLayer());
+      if(sd&&SHAPE_CYCLE.includes(sd.type))toolOpts.shapeType=sd.type;
+    }
     let forcedDir="";
     if(t==="vtext"){forcedDir="vertical";t="text"}
     if(tool==="text"&&t!=="text")commitTextEdit();
     if(xform)commitTransform();
-    if(brushPopOpen)closeBrushPop();
+    if(brushes.opened())closeBrushPop();
     brushCursor.style.display="none";polygon=null;dragPreview=null;cropAngle=0;display.style.transform="";
     if(t!=="pen")penHover=null;
     if(forcedDir)toolOpts.textDir=forcedDir;
@@ -9141,6 +11329,8 @@
     if(t==="crop"){cropRect=fitCropRatio(toolOpts.cropRatio);resetCropFieldInputs();}
     if(t!=="crop")cropRect=null;
     renderToolOpts();drawOverlay();
+    if(t==="text"||t==="move")syncProperties();else positionTextFloat();
+    if(drawingMode?.on())drawingMode.sync();
   }
 
   /* ---------- 指针交互（桌面鼠标 + 移动端双指缩放平移 + 自由变换 + 拉框文字） ---------- */
@@ -9155,14 +11345,25 @@
       borderTopColor:fgColor,borderBottomColor:action.old,borderLeftColor:action.old,borderRightColor:fgColor});
   }
   const rotateCursor='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><path d="M5 20Q3 3 21 8L17 3M21 8L15 12M5 20L1 14M5 20L10 15" stroke="white" stroke-width="4" fill="none"/><path d="M5 20Q3 3 21 8L17 3M21 8L15 12M5 20L1 14M5 20L10 15" stroke="black" stroke-width="2" fill="none"/></svg>')+'") 12 12, crosshair';
-  canvasArea.addEventListener("dblclick",e=>{
+  function canvasDoubleClick(e){
+    if(e.target.closest(".ps-text-float,.ps-font-pop,.ps-text-editor,.ps-sel-float,.ps-scroll-x,.ps-scroll-y"))return;
     const pt=clientToCanvas(e.clientX,e.clientY);
+    if(tool==="move"&&!xform&&!selection&&!editingMask&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+      const l=pickLayerAt(pt.x,pt.y),td=l?.textData;
+      if(td&&!l.locked&&parent(l)?.locked!==true){
+        e.preventDefault();focusLayers([l]);setTool("text");renderLayerList();
+        openTextEditor(td.x,td.y,td.w,td.h,l,td.mode||"paragraph");return;
+      }
+    }
     if(xform&&!outsideTransform(pt))commitTransform();else if(polygon)finishPolygon();
     else if(tool==="pen"&&penPath){
       const pts=penPath.points;
       if(pts.length>1&&Math.hypot(pts.at(-1).x-pts.at(-2).x,pts.at(-1).y-pts.at(-2).y)*zoom<4)pts.pop();
       penHover=null;drawOverlay();renderPathsUI();
     }
+  }
+  canvasArea.addEventListener("dblclick",e=>{
+    if(!e.sourceCapabilities?.firesTouchEvents)canvasDoubleClick(e);
   });
   function inBox(pt,b){return pt.x>=b.x&&pt.y>=b.y&&pt.x<=b.x+b.w&&pt.y<=b.y+b.h}
   function marquee(a){
@@ -9170,7 +11371,7 @@
     if(Math.max(box.w,box.h)*zoom<3){if(!a.extend)selectRow(null,false);drawOverlay();return}
     const list=layers.filter(l=>{
       if(a.extend&&chosen(l))return true;
-      if(l.isFolder||!l.visible||parent(l)?.visible===false)return false;
+      if(l.isFolder||!l.visible||hiddenParent(l))return false;
       const b=layerContentBounds(l);
       return b&&!(b.w===W&&b.h===H)&&b.x<box.x+box.w&&b.y<box.y+box.h&&b.x+b.w>box.x&&b.y+b.h>box.y;
     });
@@ -9186,7 +11387,10 @@
     const sz=(tool==="pencil"?toolOpts.pencilSize:tool==="brush"?toolOpts.brushSize:tool==="eraser"?toolOpts.eraserSize:tool==="clone"?toolOpts.cloneSize:tool==="replaceColor"?toolOpts.replaceSize:tool==="mixer"?toolOpts.mixerSize:tool==="heal"?toolOpts.healSize:tool==="histbrush"?toolOpts.histSize:toolOpts.quickSize)*zoom;
     brushCursor.style.display="block";
     brushCursor.style.left=e.clientX+"px";brushCursor.style.top=e.clientY+"px";
-    brushCursor.style.width=Math.max(4,sz)+"px";brushCursor.style.height=Math.max(4,sz)+"px";
+    const cfg=action?.cfg||(["brush","eraser"].includes(tool)&&!(tool==="eraser"&&toolOpts.eraserType==="pencil")?brushes.current():null);
+    const [cw,ch]=cfg?ink.cursor(cfg,e.buttons?penSample(e):null).map(n=>n*zoom):[sz,sz];
+    brushCursor.style.transform="translate(-50%,-50%) rotate("+(cfg?.angle||0)+"deg)";
+    brushCursor.style.width=Math.max(3,cw)+"px";brushCursor.style.height=Math.max(3,ch)+"px";
   }
   canvasArea.addEventListener("pointerleave",()=>{brushCursor.style.display="none"});
 
@@ -9194,12 +11398,13 @@
   function cancelLongPress(){clearTimeout(longPressTimer);longPressTimer=0;longPressOrigin=null}
   // 长按菜单弹出后，手指抬起会产生一次合成 click，可能误点到刚好位于手指下方的菜单项，统一拦截一次
   document.addEventListener("click",e=>{
-    if(performance.now()<suppressMenuClickUntil){suppressMenuClickUntil=0;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
+    if(performance.now()<suppressMenuClickUntil&&canvasArea.contains(e.target)){suppressMenuClickUntil=0;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}
   },true);
   const LONGPRESS_BLOCK_TOOLS=new Set(["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer","fill","wand","gradient","shape","text","pen","crop","patch"]);
   function openCanvasContextMenu(x,y){
     if(!docs.length)return;
     if(xform){openTransformMenu(x,y);return}
+    if((tool==="brush"||tool==="eraser"&&toolOpts.eraserType==="brush")&&!action){brushes.open("library",x,y);return}
     if(selection?.mask){openSelectionMenu(x,y);return}
   }
   function isPointInSelection(pt){
@@ -9208,24 +11413,74 @@
     if(ix<0||iy<0||ix>=W||iy>=H)return false;
     return maskOf(selection).getContext("2d").getImageData(ix,iy,1,1).data[3]>0;
   }
+  function fullPhotoLayer(l){
+    const r=layerPixels.read(l);
+    if(r&&(r.x!==0||r.y!==0||r.canvas.width!==W||r.canvas.height!==H))return false;
+    if(!l||l.mask||l.backing||!(r||l.canvas))return false;
+    if(l._solid&&l._solidBox?.w===W&&l._solidBox?.h===H)return true;
+    const c=makeCanvas(32,32),ctx=c.getContext("2d",{willReadFrequently:true});
+    ctx.imageSmoothingQuality="medium";ctx.drawImage(r?.canvas||l.canvas,0,0,32,32);
+    const data=ctx.getImageData(0,0,32,32).data;
+    for(let i=3;i<data.length;i+=4)if(data[i]!==255)return false;
+    return true;
+  }
   function isFullOpaqueBase(l){
-    if(!l||l!==layers[0]||l.isFolder||l.adjustment)return false;
-    const d=l.ctx.getImageData(0,0,W,H).data;
-    const pts=[0,(W-1)*4,((H-1)*W)*4,((H-1)*W+(W-1))*4,(Math.floor(H/2)*W+Math.floor(W/2))*4];
-    return pts.every(p=>d[p+3]===255);
+    return !!l&&l===layers[0]&&!l.isFolder&&!l.adjustment&&fullPhotoLayer(l);
   }
 
+  // 移动端只接管绘画表面。文字输入、浮动控件仍可正常选字、粘贴和滚动。
+  const nativeSurface=".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home,textarea,input,select,button,a,[contenteditable=true]";
+  const drawingSurface=e=>docs.length&&!e.target.closest(nativeSurface);
+  let touchTap=null,previousTap=null,recentCanvasTouch=0;
+  for(const eventName of ["touchstart","touchmove"]){
+    canvasArea.addEventListener(eventName,e=>{
+      if(!drawingSurface(e))return;
+      recentCanvasTouch=performance.now();
+      if(e.cancelable)e.preventDefault();
+    },{capture:true,passive:false});
+  }
+  for(const eventName of ["dragstart","selectstart"]){
+    canvasArea.addEventListener(eventName,e=>{if(drawingSurface(e))e.preventDefault()},{capture:true});
+  }
   canvasArea.addEventListener("contextmenu",e=>{
-    if(!docs.length)return;
-    if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
-    e.preventDefault();
+    if(!drawingSurface(e))return;
+    e.preventDefault();e.stopPropagation();
+    // 触屏只允许应用自己的定时器打开一次菜单，避免原生长按与画笔、捏合竞争。
+    if(e.pointerType==="touch"||e.sourceCapabilities?.firesTouchEvents||
+       (recentCanvasTouch&&performance.now()-recentCanvasTouch<800&&!e.button))return;
     openCanvasContextMenu(e.clientX,e.clientY);
-  });
+  },true);
+  canvasArea.addEventListener("pointerdown",e=>{
+    if(!drawingSurface(e)||e.pointerType!=="touch")return;
+    recentCanvasTouch=performance.now();
+    touchTap=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY,at:recentCanvasTouch,tool}:null;
+    if(!touchTap)previousTap=null;
+  },true);
+  canvasArea.addEventListener("pointermove",e=>{
+    if(touchTap&&e.pointerId===touchTap.id&&Math.hypot(e.clientX-touchTap.x,e.clientY-touchTap.y)>8)touchTap=null;
+    if(longPressOrigin&&Math.hypot(e.clientX-longPressOrigin.x,e.clientY-longPressOrigin.y)>8)cancelLongPress();
+  },true);
+  function finishCanvasTouch(e){
+    if(e.pointerType!=="touch")return;
+    const now=performance.now(),tap=touchTap;
+    touchTap=null;
+    if(!tap||tap.id!==e.pointerId||now-tap.at>325||pointers.size||tool!==tap.tool||!docs.length){previousTap=null;return}
+    if(previousTap&&previousTap.tool===tool&&now-previousTap.at<355&&Math.hypot(previousTap.x-tap.x,previousTap.y-tap.y)<18){
+      previousTap=null;canvasDoubleClick(e);
+    }else previousTap=tap;
+  }
 
   canvasArea.addEventListener("pointerdown",e=>{
     if(!docs.length)return;
+    if(drawingMode?.on()&&e.pointerType!=="pen")return;
     if(e.target.closest(".ps-text-editor,.ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
-    if(e.button>1)return;
+    const penRubber=e.pointerType==="pen"&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);
+    if(e.button>1&&!penRubber)return;
+    const drawing=["brush","eraser","pencil","mixer","replaceColor"].includes(tool);
+    if(drawing&&action?.pointerType==="pen"&&action.pointerId!==e.pointerId)return;
+    if(drawing&&e.pointerType==="pen"&&pointers.size){
+      cancelLongPress();cancelInk(action);pointers.clear();pinchState=null;action=null;
+    }
     const pt0=clientToCanvas(e.clientX,e.clientY);
     if(fillPickMode){
       const ix=clamp(Math.floor(pt0.x),0,W-1),iy=clamp(Math.floor(pt0.y),0,H-1);
@@ -9239,8 +11494,8 @@
     if(pointers.size===2){
       cancelLongPress();
       cancelFloatDrag();
-      cancelTextResize();
-      ring.style.display="none";action=null;dragPreview=null;drawOverlay();
+      cancelTextResize();cancelInk(action);
+      disposeMovePreview(action);ring.style.display="none";action=null;dragPreview=null;drawOverlay();
       const [a,b]=[...pointers.values()];
       pinchState={dist:Math.hypot(b.x-a.x,b.y-a.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,zoom,panX,panY};
       return;
@@ -9251,12 +11506,14 @@
     updateHud(pt.x,pt.y);
 
     // 触屏长按 = 右键：静止 520ms 触发（拖动超过 8px 自动取消）；绘图类工具不触发，避免和落笔按住冲突
-    if(e.pointerType==="touch"&&(xform||(selection?.mask&&!LONGPRESS_BLOCK_TOOLS.has(tool)))){
+    if(e.pointerType==="touch"&&!spaceDown&&tool!=="hand"&&(xform||(selection?.mask&&!LONGPRESS_BLOCK_TOOLS.has(tool)))){
       cancelLongPress();longPressConsumed=false;
       const org={x:e.clientX,y:e.clientY};
       longPressOrigin=org;
       longPressTimer=setTimeout(()=>{
-        longPressTimer=0;longPressOrigin=null;longPressConsumed=true;
+        longPressTimer=0;longPressOrigin=null;
+        if(!pointers.has(e.pointerId)||pointers.size!==1||!docs.length||(!xform&&!selection?.mask))return;
+        longPressConsumed=true;touchTap=null;previousTap=null;disposeMovePreview(action);
         if(selection?.mask&&!xform){
           if(action?.type==="move-sel-pixels"){cancelFloatDrag();action=null}
           else if(action&&(action.type==="select"||action.type==="lasso")){
@@ -9272,7 +11529,7 @@
     if((spaceDown&&(e.ctrlKey||e.metaKey))||(!spaceDown&&tool==="zoom"&&e.button===0)){
       action={type:"zoom",z:zoom,x:e.clientX,y:e.clientY,out:e.altKey};return;
     }
-    if(spaceDown||tool==="hand"||e.button===1){
+    if(spaceDown||tool==="hand"||e.button===1||drawing&&e.pointerType!=="pen"&&brushes.penOnly()){
       action={type:"pan",sx:e.clientX,sy:e.clientY,panX,panY};
       canvasArea.style.cursor="grabbing";return;
     }
@@ -9318,14 +11575,24 @@
       selectRow(layers[0],false);
     }
     const layer=activeLayer();
-    const drawCtx=editingMask&&layer?.maskCtx?layer.maskCtx:layer?.ctx;
+    // Avoid acquiring a writable full bitmap for hit testing, moving or text input.
+    const drawCtx=editingMask&&layer?.maskCtx?layer.maskCtx:["move","text","shape","select","lasso","eyedropper","pen","crop","hand","zoom"].includes(tool)?null:layer?.ctx;
     if(tool==="eyedropper"||(e.altKey&&["brush","pencil","eraser"].includes(tool))){
       action={type:"sample",old:fgColor};sample(e,pt);return;
     }
     if((!layer||layer.isFolder||layer.adjustment&&!editingMask)&&["clone","brush","pencil","replaceColor","mixer","eraser","gradient","fill","wand","heal","patch","histbrush","quick"].includes(tool)){
       toast("请先选择像素图层或蒙版");return;
     }
-    if(["clone","brush","pencil","replaceColor","mixer","eraser","gradient","fill","heal","patch"].includes(tool)&&protectText())return;
+    if(["clone","brush","pencil","replaceColor","mixer","eraser","gradient","fill","heal","patch","histbrush","mosaic"].includes(tool)){
+      if(drawing&&layer){
+        if(!layer.visible||hiddenParent(layer)){toast("图层已隐藏，请先打开图层可见性");return}
+        if(layer.locked||ancestorMatches(layer,g=>g.locked||g.pixelLock)){toast("图层已锁定");return}
+        if(layer.alphaLock&&drawCtx===layer.ctx&&(tool==="eraser"||penRubber)){
+          toast("透明像素已锁定，请先解锁再擦除");return;
+        }
+      }
+      if(protectText())return;
+    }
     const operation=(e.shiftKey&&e.altKey)?"intersect":e.shiftKey?"add":e.altKey?"subtract":(toolOpts.selMode||"replace");
     if(["select","lasso","wand"].includes(tool)){
       if(!polygon&&operation==="replace"&&selection&&isPointInSelection(pt)){
@@ -9362,8 +11629,9 @@
       const hs=history[histSourceIdx];let sl=hs?.layers.find(x=>x.id===layer.id);
       if(!sl?.canvas){for(let i=histSourceIdx+1;i<history.length;i++){const cd=history[i].layers.find(x=>x.id===layer.id);if(cd?.canvas){sl=cd;break}}}
       if(!sl?.canvas){toast("历史源中找不到当前图层，请先在「历史」面板点 ◎ 指定源");return}
-      stampHist(drawCtx,pt.x,pt.y,toolOpts.histSize,60,sl.canvas);render();
-      action={type:"histbrush",lx:pt.x,ly:pt.y,drawCtx,src:sl.canvas};return;
+      const source=sl.region?layerPixels.full(sl.region):sl.canvas;
+      stampHist(drawCtx,pt.x,pt.y,toolOpts.histSize,60,source);render();
+      action={type:"histbrush",lx:pt.x,ly:pt.y,drawCtx,src:source};return;
     }
     if(tool==="pen"){
       if(!penPath||penPath.closed)penPath={points:[],closed:false};
@@ -9386,26 +11654,13 @@
       return;
     }
     if(tool==="text"){
+      // 防止浏览器的 mousedown 在 pointerdown 之后又把焦点从新建的输入框抢走。
+      e.preventDefault();
       if(textEdit){
-        // 2. 点击当前编辑框内部：原地定位光标 / 拖选文字 / 双击选词 / 三击选段
+        // 2. 点击当前编辑框内部：原地定位光标 / 拖选文字 / 连按选词、行、段落或全部
         const local=new DOMMatrix(textEdit.td.matrix).inverse().transformPoint(pt);
         if(inBox(local,textEdit.td)){
-          const idx=hitTestTextIndex(textEdit.layout||layoutRichText(measureCtx,textEdit.td),textEdit.td,local);
-          const txt=textEdit.td.text;
-          if(e.detail>=3){
-            let ps=txt.lastIndexOf("\n",Math.max(0,idx-1))+1,pe=txt.indexOf("\n",idx);
-            if(pe<0)pe=txt.length;
-            textEdit.selStart=ps;textEdit.selEnd=pe;
-          }else if(e.detail===2){
-            let ws=idx,we=idx;
-            while(ws>0&&/[\w\u4e00-\u9fa5]/.test(txt[ws-1]))ws--;
-            while(we<txt.length&&/[\w\u4e00-\u9fa5]/.test(txt[we]))we++;
-            if(ws===we&&idx<txt.length)we=idx+1;
-            textEdit.selStart=ws;textEdit.selEnd=we;
-          }else{
-            if(e.shiftKey)textEdit.selEnd=idx;else{textEdit.selStart=idx;textEdit.selEnd=idx}
-            action={type:"text-select",anchor:textEdit.selStart};
-          }
+          selectTypeAt(e,local);
           textEdit.pendingStyle=null;textEdit.caretOn=true;
           focusTextInput(textEdit.textarea);
           try{textEdit.textarea.setSelectionRange(Math.min(textEdit.selStart,textEdit.selEnd),Math.max(textEdit.selStart,textEdit.selEnd))}catch{}
@@ -9416,26 +11671,33 @@
       // 检查是否点击了画布上任意已有文字图层（支持旋转后逆变换命中）
       const hitTextLayer=layers.slice().reverse().find(l=>{
         const td=l.textData;
-        if(!l.visible||!td)return false;
+        if(!l.visible||!td||hiddenParent(l))return false;
         if(inBox(new DOMMatrix(td.matrix).inverse().transformPoint(pt),td))return true;
         // 初次编辑前，PSD 原字形可能落在估算框外。只读点击的像素，不扫描每个文字层。
         if(!td.psdText||l.textPreviewRaster===false)return false;
-        return l.ctx.getImageData(Math.floor(pt.x),Math.floor(pt.y),1,1).data[3]>6;
+        const r=layerPixels.read(l);
+        return r?layerPixels.at(r,Math.floor(pt.x),Math.floor(pt.y)):l.ctx.getImageData(Math.floor(pt.x),Math.floor(pt.y),1,1).data[3]>6;
       });
       if(hitTextLayer){
         focusLayers([hitTextLayer]);renderLayerList();
-        openTextEditor(hitTextLayer.textData.x,hitTextLayer.textData.y,hitTextLayer.textData.w,hitTextLayer.textData.h,hitTextLayer,hitTextLayer.textData.mode||"paragraph");
+        openTextEditor(hitTextLayer.textData.x,hitTextLayer.textData.y,hitTextLayer.textData.w,hitTextLayer.textData.h,hitTextLayer,hitTextLayer.textData.mode||"paragraph",false,false,{
+          x:pt.x,y:pt.y,tap:{time:e.timeStamp,x:e.clientX,y:e.clientY,kind:e.pointerType,count:1}
+        });
         return;
       }
       const snapT=collectSnapTargets(null,{allLayers:true}),sp=snapPoint(pt.x,pt.y,snapT,e.ctrlKey||e.metaKey);
       action={type:"text-box",sx:sp.x,sy:sp.y,ex:sp.x,ey:sp.y,snapTargets:snapT};
       return;
     }
-    if(tool==="replaceColor"||tool==="mixer"){
+    if(!penRubber&&(tool==="replaceColor"||tool==="mixer")){
       const base=cloneCanvas(drawCtx.canvas),isMix=tool==="mixer";
+      const maskEdit=!!(editingMask&&layer.maskCtx);
       const sz=isMix?toolOpts.mixerSize:toolOpts.replaceSize;
       const fh2=hexToRgb(fgColor);
-      const act={type:tool,drawCtx,base,sz,hd:isMix?toolOpts.mixerHard:toolOpts.replaceHard,
+      const act={type:tool,pointerId:e.pointerId,pointerType:e.pointerType,drawCtx,base,sz,
+        layer,maskEdit,maskErase:maskEdit&&fh2[0]+fh2[1]+fh2[2]<380,locked:!!(layer.alphaLock&&!maskEdit),
+        coverage:selection?maskOf(selection).getContext("2d"):null,wasSolid:layer._solid,solidBox:layer._solidBox,
+        pressure:e.pointerType==="pen"?clamp(e.pressure,.04,1):1,hd:isMix?toolOpts.mixerHard:toolOpts.replaceHard,
         opacity:clamp(toolOpts.replaceOpacity/100,0,1),tol:toolOpts.replaceTol,mode:toolOpts.replaceMode||"hue",
         fgRGB:[fh2[0],fh2[1],fh2[2]],flow:toolOpts.mixerFlow,mix:toolOpts.mixerMix,wet:toolOpts.mixerWet,
         lx:pt.x,ly:pt.y,sx:pt.x,sy:pt.y};
@@ -9445,35 +11707,11 @@
       }
       if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===tool)colorToolLine(act,lastStroke.x,lastStroke.y,pt.x,pt.y,sz);
       else for(const [sx,sy] of symmetryPoints(pt.x,pt.y))colorToolStamp(act,sx,sy,sz);
-      act.cov=null;render();action=act;return;
+      const dr=e.shiftKey?null:strokeRect(pt.x,pt.y,pt.x,pt.y,sz);
+      action=act;if(act.painted)render(dr);return;
     }
-    if(tool==="brush"||(tool==="eraser"&&toolOpts.eraserType!=="pencil")){
-      const isE=tool==="eraser";
-      const sz=isE?toolOpts.eraserSize:toolOpts.brushSize;
-      const hd=isE?toolOpts.eraserHard:toolOpts.brushHard;
-      const op=isE?toolOpts.eraserOpacity:toolOpts.brushOpacity;
-      const shape=isE?toolOpts.eraserShape:toolOpts.brushShape;
-      const flow=isE?toolOpts.eraserFlow:toolOpts.brushFlow;
-      const mode=isE?(toolOpts.eraserMode||"source-over"):(toolOpts.brushMode||"source-over");
-      const spacing=isE?toolOpts.eraserSpacing:toolOpts.brushSpacing;
-      const preset=isE?null:findBrushPreset(toolOpts.brushPreset);
-      const pen=e.pointerType==="pen";
-      const pMul=pen&&preset?.pressureSize?clamp(e.pressure||0.5,0.08,1.4):1;
-      const pAlpha=pen&&preset?.pressureOp?clamp(e.pressure||0.5,0.08,1):1;
-      // 蒙版模式下：黑色擦除(destination-out)，白色恢复(source-over #fff)
-      const maskErase=editingMask&&layer.maskCtx&&(isE||hexToRgb(fgColor).reduce((a,b)=>a+b,0)<380);
-      const col=editingMask?"#ffffff":fgColor;
-      const erase=editingMask?maskErase:isE;
-      const useSz=Math.max(1,sz*pMul);
-      const cov=makeCanvas(W,H),covCtx=cov.getContext("2d"),base=cloneCanvas(drawCtx.canvas);
-      const act={type:tool,sx:pt.x,sy:pt.y,lx:pt.x,ly:pt.y,smx:pt.x,smy:pt.y,sz:useSz,hd,op,col,erase,shape,flow,mode,spacing,pAlpha,smooth:isE?0:toolOpts.brushSmooth,drawCtx,cov,covCtx,base};
-      if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===tool)
-        brushCoverageLine(act,lastStroke.x,lastStroke.y,pt.x,pt.y,useSz,pAlpha);
-      else brushCoverageStamp(act,pt.x,pt.y,useSz,pAlpha);
-      applyBrushCoverage(act);
-      render();
-      action=act;
-      return;
+    if(penRubber||tool==="brush"||(tool==="eraser"&&toolOpts.eraserType!=="pencil")){
+      startInk(e,pt,layer,drawCtx,penRubber||tool==="eraser");return;
     }
     if(tool==="pencil"||(tool==="eraser"&&toolOpts.eraserType==="pencil")){
       const isEP=tool==="eraser",toolKey=isEP?"eraser-pencil":"pencil";
@@ -9502,13 +11740,12 @@
       const cov=makeCanvas(W,H),covCtx=cov.getContext("2d");
       const base=cloneCanvas(drawCtx.canvas);
       const tip=pencilTip(erase?"#ffffff":col,shape,sz);
-      const act={type:"pencil",toolKey,sx:pt.x,sy:pt.y,lx:pt.x,ly:pt.y,lastPx:px,lastPy:py,sz,op,col,erase,shape,mode,drawCtx,cov,covCtx,base,tip};
+      const act={type:"pencil",pointerId:e.pointerId,pointerType:e.pointerType,toolKey,layer,wasSolid:layer._solid,solidBox:layer._solidBox,sx:pt.x,sy:pt.y,lx:pt.x,ly:pt.y,lastPx:px,lastPy:py,sz,op,col,erase,shape,mode,drawCtx,cov,covCtx,base,tip};
       if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===toolKey)
         pencilLineCoverage(covCtx,lastStroke.x,lastStroke.y,pt.x,pt.y,sz,col,erase,shape,tip,false);
       else stampPencilCoverage(covCtx,px+0.5,py+0.5,sz,col,erase,shape,tip);
-      applyPencilCoverage(act);
-      render();
-      action=act;
+      const dr=e.shiftKey?null:strokeRect(pt.x,pt.y,pt.x,pt.y,sz);
+      action=act;applyPencilCoverage(act,dr);render(dr);
       return;
     }
     if(tool==="move"){
@@ -9607,6 +11844,7 @@
       if(tool==="shape"){
         snapT=collectSnapTargets(null,{allLayers:true});
         sp=snapPoint(pt.x,pt.y,snapT,e.ctrlKey||e.metaKey);
+        if(toolOpts.shapeEdges!==false){sp.x=Math.round(sp.x);sp.y=Math.round(sp.y)}
         smartLines=[];pushSmartLine("v",sp.lineX);pushSmartLine("h",sp.lineY);drawOverlay();
       }
       action={type:tool,sx:sp.x,sy:sp.y,ex:sp.x,ey:sp.y,snapTargets:snapT,startLineX:sp.lineX,startLineY:sp.lineY};return;
@@ -9614,6 +11852,7 @@
   });
 
   canvasArea.addEventListener("pointermove",e=>{
+    if(action?.pointerId!=null&&action.pointerId!==e.pointerId)return;
     // 手形/空格平移：跳过笔刷光标、坐标换算与状态栏文本更新，避免每帧触发多次布局读取
     if(action?.type==="pan"&&pointers.size<2){
       if(!pointers.has(e.pointerId))return;
@@ -9625,7 +11864,10 @@
     const pt=clientToCanvas(e.clientX,e.clientY);
     updateHud(pt.x,pt.y);
     if(!action){
-      if(xform)canvasArea.style.cursor=outsideTransform(pt)?rotateCursor:"move";
+      if(xform?.deform){
+        if(xform.split){xform.splitPoint=warpPoint(xform,pt);drawOverlay()}
+        canvasArea.style.cursor=xform.split||e.ctrlKey||e.metaKey?"crosshair":warpHit(xform,pt,9)?"grab":"move";
+      }else if(xform)canvasArea.style.cursor=outsideTransform(pt)?rotateCursor:"move";
       else if(tool==="crop"&&cropRect)canvasArea.style.cursor=inBox(pt,cropRect)?"move":(e.altKey?rotateCursor:"crosshair");
       else if(tool==="zoom"||spaceDown&&e.ctrlKey)canvasArea.style.cursor=e.altKey?"zoom-out":"zoom-in";
       else if((tool==="move"||tool==="text")&&!spaceDown){
@@ -9639,7 +11881,6 @@
       if(tool==="pen"){penHover=pt;if(penPath)drawOverlay()}
     }
     if(!pointers.has(e.pointerId))return;
-    if(longPressOrigin&&Math.hypot(e.clientX-longPressOrigin.x,e.clientY-longPressOrigin.y)>8)cancelLongPress();
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
     if(pointers.size===2&&pinchState){
@@ -9825,26 +12066,12 @@
 
     const layer=activeLayer();
     if(action.type==="replaceColor"||action.type==="mixer"){
-      colorToolLine(action,action.lx,action.ly,pt.x,pt.y,action.sz);
-      action.lx=pt.x;action.ly=pt.y;render();return;
+      const dr=strokeRect(action.lx,action.ly,pt.x,pt.y,action.sz);
+      if(dr)colorToolLine(action,action.lx,action.ly,pt.x,pt.y,action.sz,e.pointerType==="pen"?clamp(e.pressure,.04,1):1);
+      action.lx=pt.x;action.ly=pt.y;if(dr&&action.painted)render(dr);return;
     }
-    if(action.type==="brush"||action.type==="eraser"){
-      if(action.smooth>0&&!e.shiftKey){
-        const k=1-clamp(action.smooth,0,100)/100*0.85;
-        action.smx+=(pt.x-action.smx)*k;action.smy+=(pt.y-action.smy)*k;
-        pt.x=action.smx;pt.y=action.smy;
-      }
-      if(e.shiftKey){
-        action.axis??=Math.abs(pt.x-action.sx)>Math.abs(pt.y-action.sy)?"x":"y";
-        if(action.axis==="x")pt.y=action.sy;else pt.x=action.sx;
-      }
-      let mul=1;
-      if(e.pointerType==="pen"&&action.type==="brush"){
-        const preset=findBrushPreset(toolOpts.brushPreset);
-        if(preset.pressureSize)mul=clamp(e.pressure||0.5,0.08,1.4);
-      }
-      brushCoverageLine(action,action.lx,action.ly,pt.x,pt.y,Math.max(1,action.sz*mul),action.pAlpha);
-      action.lx=pt.x;action.ly=pt.y;applyBrushCoverage(action);render();
+    if(action.stroke){
+      moveInk(action,e,pt);
     }else if(action.type==="pencil"){
       let tx=pt.x,ty=pt.y;
       if(e.shiftKey){
@@ -9853,9 +12080,10 @@
       }else action.axis=null;
       const px=Math.floor(tx),py=Math.floor(ty);
       if(px===action.lastPx&&py===action.lastPy)return;
-      pencilLineCoverage(action.covCtx,action.lx,action.ly,tx,ty,action.sz,action.col,action.erase,action.shape,action.tip,true);
+      const dr=strokeRect(action.lx,action.ly,tx,ty,action.sz);
+      if(dr)pencilLineCoverage(action.covCtx,action.lx,action.ly,tx,ty,action.sz,action.col,action.erase,action.shape,action.tip,true);
       action.lastPx=px;action.lastPy=py;action.lx=tx;action.ly=ty;
-      applyPencilCoverage(action);render();
+      if(dr){applyPencilCoverage(action,dr);render(dr)}
     }else if(action.type==="clone"){
       const cctx=editingMask&&layer.maskCtx||layer.ctx,dist=Math.hypot(pt.x-action.lx,pt.y-action.ly),step=Math.max(2,toolOpts.cloneSize*0.22),n=Math.min(80,Math.max(1,Math.ceil(dist/step)));
       for(let i=1;i<=n;i++){const t=i/n,x=action.lx+(pt.x-action.lx)*t,y=action.ly+(pt.y-action.ly)*t;stampClone(cctx,x,y,x+cloneSrc.ox,y+cloneSrc.oy,toolOpts.cloneSize)}
@@ -9867,7 +12095,8 @@
         if(!movable.length){action=null;toast("所选图层已锁定位置");return}
         if(action.copy)copyLayers({linkedSmart:true});
         const moveList=targets().filter(l=>!l.lockPos);
-        action.items=moveList.map(snapshot);action.bounds=unionBounds(moveList);action.snapTargets=collectSnapTargets();
+        action.items=moveList.map(moveSnapshot);action.bounds=unionBounds(moveList);action.snapTargets=collectSnapTargets();
+        action.preview=prepareMovePreview(action.items);
       }
       let dx=Math.round(pt.x-action.sx),dy=Math.round(pt.y-action.sy);
       if(action.bounds){
@@ -9878,12 +12107,19 @@
       action.lastDx=dx;action.lastDy=dy;
       // 每帧最多重绘一次：高采样率鼠标 / 触屏一次拖动会连发多个 pointermove，合并到 rAF 后只重算最后一帧
       if(!action.raf){
+        const current=action;
         action.raf=requestAnimationFrame(()=>{
+          if(action!==current)return;
           action.raf=0;
-          if(!action||action.type!=="move"||!action.items)return;
           const ndx=action.lastDx||0,ndy=action.lastDy||0;
           const pdx=action.renderedDx||0,pdy=action.renderedDy||0;
-          if(ndx===pdx&&ndy===pdy)return;
+          if(!action.preview&&ndx===pdx&&ndy===pdy)return;
+          if(action.preview){
+            app.dataset.moveRenderer=action.preview.draw(ndx/W,ndy/H);
+            // The preview lives outside the full-resolution composite until release.
+            drawOverlay();return;
+          }
+          app.dataset.moveRenderer="full";
           moveItems(action.items,ndx,ndy,false);
           // 只重绘旧位置到新位置覆盖的脏矩形；大图拖动小形状/毛玻璃矩形时不再整幅 17MP 重合成
           let dirty=null;
@@ -9893,7 +12129,7 @@
             const x1=Math.max(b.x+b.w+pdx,b.x+b.w+ndx)+pad,y1=Math.max(b.y+b.h+pdy,b.y+b.h+ndy)+pad;
             dirty={x:x0,y:y0,w:x1-x0,h:y1-y0};
           }
-          render(dirty);
+          render(moveDamage(action.items,ndx,ndy,pdx,pdy)||dirty);
           action.renderedDx=ndx;action.renderedDy=ndy;
         });
       }
@@ -10079,8 +12315,10 @@
           ex=action.sx+(dx<0?-s:s);ey=action.sy+(dy<0?-s:s);
         }
       }
+      if(toolOpts.shapeEdges!==false){ex=Math.round(ex);ey=Math.round(ey)}
       action.ex=ex;action.ey=ey;
-      dragPreview=ctx=>drawShape(ctx,action.sx,action.sy,action.ex,action.ey);drawOverlay();
+      action.x0=e.altKey?2*action.sx-ex:action.sx;action.y0=e.altKey?2*action.sy-ey:action.sy;
+      dragPreview=ctx=>drawShape(ctx,action.x0,action.y0,action.ex,action.ey);drawOverlay();
     }else if(action.type==="gradient"){
       let ex=pt.x,ey=pt.y;
       if(e.shiftKey){
@@ -10094,6 +12332,7 @@
   });
 
   function finishPointer(e){
+    if(!pointers.has(e.pointerId)||action?.pointerId!=null&&action.pointerId!==e.pointerId)return;
     cancelLongPress();
     if(longPressConsumed){longPressConsumed=false;suppressMenuClickUntil=performance.now()+360}
     pointers.delete(e.pointerId);
@@ -10101,8 +12340,27 @@
     if(!action)return;
     if(e.type==="pointercancel"&&cancelTextResize())return;
     const act=action;action=null;dragPreview=null;smartLines=[];cropSnapX=null;cropSnapY=null;
+    if(e.type==="pointercancel"&&act.pointerId!=null){cancelInk(act);return}
+    if(act.type==="mixer"||act.type==="replaceColor"||act.type==="pencil"){
+      if(act.type!=="pencil"&&!act.painted)return;
+      histChangedIds=new Set([act.layer.id]);renderLayerList();
+    }
+    if(act.stroke){
+      clearInterval(act.airTimer);cancelAnimationFrame(act.previewFrame);
+      const end=clientToCanvas(e.clientX,e.clientY);
+      if(act.axis==="x")end.y=act.sy;if(act.axis==="y")end.x=act.sx;
+      const prev=act.stroke.end;
+      if(Math.hypot(prev.x-end.x,prev.y-end.y)>.5)act.stroke.point(end.x,end.y,prev.pen,e.shiftKey);
+      act.stroke.finish();paintInk(act);
+      if(!act.painted)return;
+      act.lx=act.stroke.end.x;act.ly=act.stroke.end.y;histChangedIds=new Set([act.layer.id]);
+      brushes.used(act.type);renderLayerList();
+    }
     if(act.type.startsWith("text-resize-")&&act.layer){if(act.dirty)changed("调整文本框");return}
-    if(act.type==="text-select"||act.type.startsWith("text-resize-")){keepTextFocus();return}
+    if(act.type==="text-select"||act.type.startsWith("text-resize-")){
+      if(act.dirty)rememberTypeState();
+      keepTextFocus();return;
+    }
     if(act.type==="sample"){ring.style.display="none";return}
     if(act.type==="zoom"){if(!act.drag)setZoom(act.z*(act.out?0.8:1.25),act.x,act.y);return}
     if(act.type==="marquee"){marquee(act);return}
@@ -10126,7 +12384,13 @@
       else toast(`已放置${g.axis==="h"?"水平":"垂直"}参考线 (${g.pos}px)`);
       drawOverlay();return;
     }
-    if(act.type.startsWith("xform-")){drawOverlay();return}
+    if(act.type.startsWith("xform-")){
+      if(xform&&act.type==="xform-grid"){
+        xform.box=null;
+        if(act.moved&&!xform.items?.some(it=>it.src.width*it.src.height>4000000))paintTransform();
+      }else if(xform&&act.start)rememberAffine(xform,warpSnapshot(act.start));
+      drawOverlay();return;
+    }
     const layer=activeLayer();
     if(act.type==="heal"){pushHistory("污点修复画笔");return}
     if(act.type==="patch"){
@@ -10140,14 +12404,17 @@
     }
     if(act.type==="histbrush"){pushHistory("历史记录画笔");return}
     if(act.type==="pen-handle"){drawOverlay();renderPathsUI();return}
+    if(act.pointerId!=null&&layerPanelTab==="channels"&&!$("ps-pane-channels")?.hidden)scheduleChannelUpdate();
     if(["brush","eraser","pencil","replaceColor","mixer"].includes(act.type))lastStroke={ctx:act.drawCtx,x:act.lx,y:act.ly,tool:act.toolKey||act.type};
     if(["brush","eraser","pencil","replaceColor","mixer"].includes(act.type))pushHistory(editingMask?"编辑蒙版":act.type==="eraser"?"橡皮擦":act.type==="pencil"?(act.toolKey==="eraser-pencil"?"橡皮擦":"铅笔"):act.type==="replaceColor"?"颜色替换":act.type==="mixer"?"混合器画笔":"画笔");
     else if(act.type==="clone")pushHistory("仿制图章");
-        else if(act.type==="move"){
+    else if(act.type==="move"){
+      disposeMovePreview(act,true);
       if(act.items){
         moveItems(act.items,act.lastDx,act.lastDy,true);
         histChangedIds=new Set(act.items.map(i=>i.l.id));
-        render();renderLayerList();pushHistory(act.copy?"复制并移动":"移动图层");
+        render(moveDamage(act.items,act.lastDx,act.lastDy,act.renderedDx||0,act.renderedDy||0));
+        renderLayerList();pushHistory(act.copy?"复制并移动":"移动图层");scheduleAutosave();
       }
       drawOverlay();
     }else if(act.type==="select"||act.type==="lasso"){
@@ -10157,28 +12424,35 @@
     else if(act.type==="text-box"){
       const x=Math.min(act.sx,act.ex),y=Math.min(act.sy,act.ey);
       const bw=Math.abs(act.ex-act.sx),bh=Math.abs(act.ey-act.sy);
-      const isPoint=bw<14&&bh<14,vertical=toolOpts.textDir==="vertical";
+      const isPoint=Math.max(bw,bh)*zoom<5,vertical=toolOpts.textDir==="vertical";
       drawOverlay();
       openTextEditor(x,y,isPoint?(vertical?Math.max(24,toolOpts.textSize+8):220):bw,isPoint?toolOpts.textSize*1.6:bh,null,isPoint?"point":"paragraph");
     }else if(act.type==="shape"){
       if(Math.hypot(act.ex-act.sx,act.ey-act.sy)>2){
-        const shape=createLayer("形状 "+layerSeq,"transparent");
-        shape.shapeData=shapeDataFromTool(act.sx,act.sy,act.ex,act.ey);
-        renderShapeLayer(shape,true);
-        insertLayer(shape);
-        // 与 Photoshop 一致：形状创建后默认作为智能对象（可无损缩放/旋转/加智能滤镜）
-        convertToSmartObject(shape,{noHistory:true,silent:true});
-        changed("新建形状图层（智能对象）");renderToolOpts();
-      }else drawOverlay();
+        createLiveShape(shapeDataFromTool(act.x0??act.sx,act.y0??act.sy,act.ex,act.ey));
+      }else if(e.type!=="pointercancel"){drawOverlay();preciseShape(act.sx,act.sy)}
     }else if(act.type==="gradient"){
       if(Math.hypot(act.ex-act.sx,act.ey-act.sy)>2){drawGradient(editingMask&&layer.maskCtx||layer.ctx,act.sx,act.sy,act.ex,act.ey);render();pushHistory("渐变填充")}else drawOverlay();
     }
   }
   canvasArea.addEventListener("pointerup",finishPointer);
-  canvasArea.addEventListener("pointercancel",e=>{cancelFloatDrag();finishPointer(e)});
+  canvasArea.addEventListener("pointerup",finishCanvasTouch);
+  function cancelCanvasPointer(e){
+    if(!pointers.has(e.pointerId))return;
+    touchTap=previousTap=null;cancelLongPress();cancelFloatDrag();
+    finishPointer({type:"pointercancel",pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY});
+  }
+  canvasArea.addEventListener("pointercancel",cancelCanvasPointer);
+  canvasArea.addEventListener("lostpointercapture",cancelCanvasPointer);
+  window.addEventListener("blur",()=>{
+    for(const [pointerId,pos] of pointers)cancelCanvasPointer({pointerId,clientX:pos.x,clientY:pos.y});
+    pinchState=null;touchTap=previousTap=null;
+  });
   canvasArea.addEventListener("wheel",e=>{
-    if(!docs.length)return;
+    // 字体浮窗和上下文栏也挂在画布内，滚动到尽头仍应由它们自己处理。
+    if(!docs.length||e.defaultPrevented||e.target.closest(".ps-font-pop,.ps-text-float,.ps-text-bar,.ps-sel-float,.ps-text-pop,.ps-pop,input,textarea,select"))return;
     e.preventDefault();
+    if(action?.pointerType==="pen")return;
     if(e.altKey){
       setZoom(zoom*(e.deltaY>0?0.9:1.11),e.clientX,e.clientY);
     }else if(e.ctrlKey||e.metaKey||e.shiftKey){
@@ -10235,7 +12509,7 @@
     const l=activeLayer();
     if(!l||l.isFolder||l.adjustment){toast("请选择像素图层进行选区拷贝");return}
     const m=maskOf(selection),patch=extractMasked(l.canvas,m);
-    if(!hasOpaquePixels(patch)){toast("当前图层选区为空，可使用 Ctrl+Alt+Shift+C 合并复制");return}
+    if(!hasOpaquePixels(patch)){toast("当前图层选区为空，可使用 Ctrl+Shift+C 合并复制");return}
     const nl=createLayer(l.name+" 拷贝","transparent");
     nl.ctx.drawImage(patch,0,0);
     insertLayer(nl);
@@ -10269,7 +12543,7 @@
     if(!merged&&(!l||l.isFolder||l.adjustment)){toast("请选择像素图层");return}
     const src=merged?display:l.canvas;
     const out=selection?.mask?extractMasked(src,maskOf(selection)):cloneCanvas(src);
-    if(!hasOpaquePixels(out)){toast(merged?"可见区域为空":"当前图层选区为空，可尝试 Ctrl+Alt+Shift+C 合并复制");return}
+    if(!hasOpaquePixels(out)){toast(merged?"可见区域为空":"当前图层选区为空，可尝试 Ctrl+Shift+C 合并复制");return}
     appClip={canvas:out,w:W,h:H};
     out.toBlob(async blob=>{try{if(blob)await navigator.clipboard.write([new ClipboardItem({"image/png":blob})])}catch{}},"image/png");
     toast(merged?"已合并复制可见内容":"已复制选区内容");
@@ -10503,7 +12777,7 @@
     const fakeEvt={clientX,clientY,currentTarget:canvasArea};
     popup(fakeEvt,[
       {label:"取消选择",kbd:"Ctrl+D",run:()=>clearSelection(true)},
-      {label:"选择反向",kbd:"Alt+Shift+Ctrl+I",run:invertSelection},
+      {label:"选择反向",kbd:"Ctrl+Shift+I",run:invertSelection},
       {label:"羽化…",run:featherSelectionPrompt},
       {label:"扩展选区…",run:()=>modifySelectionPrompt("expand")},
       {label:"收缩选区…",run:()=>modifySelectionPrompt("contract")},
@@ -10512,14 +12786,14 @@
       {label:"存储选区…",run:saveSelectionPrompt},
       savedSelections.size?{label:"载入选区…",run:loadSelectionPrompt}:null,
       "---",
-      {label:"通过拷贝的图层",kbd:"Alt+Ctrl+J",disabled:!canEdit,run:layerViaCopy},
-      {label:"通过剪切的图层",kbd:"Alt+Shift+Ctrl+J",disabled:!canEdit,run:layerViaCut},
+      {label:"通过拷贝的图层",kbd:"Ctrl+J",disabled:!canEdit,run:layerViaCopy},
+      {label:"通过剪切的图层",kbd:"Ctrl+Shift+J",disabled:!canEdit,run:layerViaCut},
       {label:"新建图层…",run:()=>$("ps-layer-add").click()},
       "---",
-      {label:"自由变换",kbd:"Alt+Ctrl+T",disabled:!canEdit,run:startTransform},
+      {label:"自由变换",kbd:"Ctrl+T",disabled:!canEdit,run:startTransform},
       {label:"变换选区",run:startTransformSelection},
       "---",
-      {label:"填充…",kbd:"Alt+F5",disabled:!canEdit,run:openFillDialog},
+      {label:"填充…",kbd:"Shift+F5",disabled:!canEdit,run:openFillDialog},
       {label:"描边…",disabled:!canEdit,run:openStrokeDialog},
       {label:"生成式填充…",disabled:true,title:"离线版不内置在线生成模型"},
       {label:"删除和填充选区",disabled:true,title:"内容识别填充暂未内置"},
@@ -10773,29 +13047,97 @@
   };
 
   /* ---------- 文件导入 / 拖放 / 剪贴板粘贴 / 导出 ---------- */
+  const camera=createPsCamera();
+  function photoTarget(l=activeLayer()){
+    const target=l||(layers.length===1?layers[0]:null);
+    return docs.length&&target&&!target.isFolder&&!target.adjustment&&!target.textData&&
+      (!target.shapeData||target.smart)&&!target.locked&&!target.pixelLock&&
+      !ancestorMatches(target,g=>g.locked||g.pixelLock)?target:null;
+  }
+  async function openPhotoFilter(layer=activeLayer(),filter=null){
+    commitTransform();commitTextEdit();commitSelFloat();
+    const l=photoTarget(layer);
+    if(!l||editingMask||multi.size){toast("请选择一个可编辑的照片图层或智能对象");return}
+    const doc=activeDocId;
+    if(adjBackup){adjBackup=null;resetAdjSliders()}
+    try{
+      const smart=l.smart,filters=smart?.filters||[],index=filter?filters.indexOf(filter):filters.length;
+      if(index<0)return;
+      let source;
+      if(smart){
+        source=smartRenderedSource({smart:{...smart,preview:null,filters:filters.slice(0,index)}});
+      }else{
+        const region=layerPixels.read(l);
+        source=region?layerPixels.full(region):l.canvas;
+      }
+      const result=await camera.open({source,name:l.photoMeta?docName:l.name,meta:l.photoMeta,params:filter?.params});
+      if(!result||doc!==activeDocId||!layers.includes(l))return;
+      const {image,params}=result;
+      if(!image&&!filter)return;
+      if(!activeLayer())focusLayers([l]);
+      if(smart){
+        const before=smart.filters;
+        const next=filters.slice();
+        if(!image)next.splice(index,1);
+        else next[index]={id:filter?.id||("sf-"+smartSourceSeq+++"-"+Date.now()),kind:"camera",params,on:true,seed:1};
+        smart.filters=next;
+        try{
+          if(image&&!next.slice(index+1).some(f=>f.on!==false)){
+            const canvas=makeCanvas(image.width,image.height);
+            canvas.getContext("2d").putImageData(image,0,0);
+            rememberSmartRaster(smart,canvas);paintSmartPixels(l,canvas);
+          }else renderSmartLayer(l);
+        }catch(error){smart.filters=before;throw error}
+      }else{
+        const opaque=l.background&&l.alphaLock;
+        if(selection||l.alphaLock&&!opaque)withSelection(l.ctx,c=>c.putImageData(image,0,0));
+        else l.ctx.putImageData(image,0,0);
+        if(!opaque)dropLayerSolid(l);
+        alphaBoundsCache.delete(l.canvas);layerBoundsMemo.delete(l);
+      }
+      render();pushFilterHistory(l,smart?"智能滤镜 · Camera Raw":"滤镜 · Camera Raw");
+      syncFXQuickPane();scheduleAutosave();
+    }catch(error){toast("照片调整失败："+error.message)}
+  }
+  let rawQueue=Promise.resolve();
+  async function openRawPhoto(file,asNewDoc){
+    const result=await camera.open({file});
+    if(!result)return;
+    let source=result.source;
+    if(result.image){
+      source=makeCanvas(result.image.width,result.image.height);
+      source.getContext("2d").putImageData(result.image,0,0);
+    }
+    importBitmap(file,source,asNewDoc,result.meta,true);
+  }
   function loadImageFile(file,asNewDoc,sourceHandle){
+    if(/\.(abr|pugua-brushes\.json)$/i.test(file.name||""))return brushes.importFiles([file]);
     commitTransform();commitTextEdit();
+    if(PS_RAW_FILES.test(file.name||"")){
+      rawQueue=rawQueue.then(()=>openRawPhoto(file,asNewDoc)).catch(error=>toast("打开失败："+error.message));
+      return rawQueue;
+    }
     if(/\.psd$/i.test(file.name||"")){
       file.arrayBuffer().then(ab=>{
         const psd=parsePSD(ab);
         const docResRaw=psd.imageResourcesRaw;
-        W=psd.w;H=psd.h;
-        const folderMap=new Map(),folderLayers=new Map();
+        const folderMap=new Map();
         const ls=psd.layers.map((L,idx)=>{
           if(L.isFolder){
-            const f=createLayer(L.name||("组 "+(idx+1)),"transparent",{isFolder:true,opacity:L.opacity,visible:L.visible});
-            f.folded=!!L.folded;if(L.colorLabel)f.colorLabel=L.colorLabel;
-            folderMap.set(L.id,f.id);folderLayers.set(L.id,f);return f;
+            const f=createLayer(L.name||("组 "+(idx+1)),"transparent",{canvas:makeCanvas(psd.w,psd.h),isFolder:true,opacity:L.opacity,_psdOpacity:L.rawOpacity,visible:L.visible,blend:L.blend});
+            f.folded=!!L.folded;if(L.colorLabel)f.colorTag=L.colorLabel;
+            folderMap.set(L.id,f.id);return f;
           }
           return null;
         });
         for(let idx=0;idx<psd.layers.length;idx++){
-          const L=psd.layers[idx];if(!L||L.isFolder)continue;
-          const l=createLayer(L.name||("图层 "+(idx+1)),"transparent",{opacity:L.opacity,blend:L.blend,visible:L.visible});
-          l.canvas=L.canvas;l.ctx=L.canvas.getContext("2d");
+          const L=psd.layers[idx];if(!L)continue;
+          if(L.isFolder){ls[idx].folderId=folderMap.get(L.folderId)||0;continue}
+          const l=createLayer(L.name||("图层 "+(idx+1)),"transparent",{canvas:L.canvas,opacity:L.opacity,blend:L.blend,visible:L.visible});
+          if(L.patch)layerPixels.attach(l,L.patch);
           if(L.fx)l.fx=normalizeFX(cloneFX(L.fx));
           if(L.fillOpacity!=null)l.fx.fillOpacity=L.fillOpacity;
-          l.clipped=!!L.clipped;l.alphaLock=!!L.alphaLock;l.lockPos=!!L.lockPos;
+          l.clipped=!!L.clipped;l.alphaLock=!!L.alphaLock;l.pixelLock=!!L.pixelLock;l.lockPos=!!L.lockPos;
           if(L.colorLabel)l.colorLabel=L.colorLabel;
           if(L.folderId&&folderMap.has(L.folderId))l.folderId=folderMap.get(L.folderId);
           if(L.mask){l.mask=cloneCanvas(L.mask);l.maskCtx=l.mask.getContext("2d")}
@@ -10829,12 +13171,9 @@
         }
         const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true});
         if(doc){doc.psdResRaw=docResRaw||null;psdImageResourcesRaw=doc.psdResRaw;doc.fileHandle=sourceHandle||null;doc.sourceName=file.name||""}
-        // PSD 默认选中最顶层图层（与 Photoshop 一致）
-        const topIdx=ls.map((l,i)=>({l,i})).filter(x=>!x.l.isFolder).at(-1)?.i??-1;
-        if(doc){doc.activeIdx=topIdx;activeIdx=topIdx;multi.clear()}
-        renderLayerList();render();syncLayerControls();updateChannelsPanel();
+        updateChannelsPanel();
         recordRecentFile(file.name);
-        setTimeout(()=>saveRecentSnapshot(file.name),260);
+        saveRecentSnapshot(file.name);
         renderDocTabs();
         setTool("move");
         const groupCount=ls.filter(l=>l?.isFolder).length;
@@ -10848,80 +13187,122 @@
       return;
     }
     const url=URL.createObjectURL(file),img=new Image();
-    img.onload=()=>{
+    const meta=/\.(?:jpe?g|png)$/i.test(file.name||"")||/^image\/(jpeg|png)$/.test(file.type)?psReadPhotoMeta(file):null;
+    img.onload=async()=>{
       URL.revokeObjectURL(url);
-      const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
-      const isJpeg=file.type==="image/jpeg"||/\.jpe?g$/i.test(file.name||"");
-      if(asNewDoc||!docs.length){
-        const nw=clamp(img.naturalWidth,16,8192),nh=clamp(img.naturalHeight,16,8192);
-        W=nw;H=nh;
-        const l=createLayer(nm,"transparent");l.ctx.drawImage(img,0,0,nw,nh);
-        // 与 Photoshop 一致：直接打开“无透明像素”的图片（JPEG、不含透明通道的 PNG 等）才创建锁定的「背景」图层；
-        // 含透明像素的 PNG/WebP/GIF 以普通图层打开，不锁位置/透明像素。
-        let opaque=isJpeg;
-        if(!opaque){
-          try{
-            const px=l.ctx.getImageData(0,0,nw,nh).data;opaque=true;
-            for(let k=3;k<px.length;k+=4){if(px[k]!==255){opaque=false;break}}
-          }catch{opaque=false}
-        }
-        if(opaque){l.name="背景";l.background=true;l.lockPos=true;l.alphaLock=true}
-        if(isJpeg){l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh}}
-        recordRecentFile(file.name||"图片.png");
-        const doc=openNewDocTab({name:file.name||"图片.png",w:nw,h:nh,initLayers:[l],useOpenZoom:true});
-        if(doc){doc.activeIdx=0;activeIdx=0;multi.clear();renderLayerList();syncLayerControls();updateDocTab()}
-        setTool("move");
-        setTimeout(()=>saveRecentSnapshot(file.name||"图片.png"),260);
-      }else{
-        if(xform)commitTransform();
-        const l=createLayer(nm,"transparent");
-        const s=Math.min(1,W/img.naturalWidth,H/img.naturalHeight),dw=Math.round(img.naturalWidth*s),dh=Math.round(img.naturalHeight*s);
-        const dx=Math.round((W-dw)/2),dy=Math.round((H-dh)/2);
-        l.ctx.drawImage(img,dx,dy,dw,dh);
-        if(isJpeg){l._solid=true;l._solidBox={x:dx,y:dy,w:dw,h:dh}}
-        insertLayer(l);
-        render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
-        if(!prefs.skipTransform)startTransform();
-      }
-      toast("已载入 "+nm);
+      try{importBitmap(file,img,asNewDoc,await meta)}
+      catch(error){toast("打开失败："+error.message)}
     };
     img.onerror=()=>{URL.revokeObjectURL(url);toast("无法读取该图片")};
     img.src=url;
+  }
+  function importBitmap(file,img,asNewDoc,meta,raw=false){
+    const nm=(file.name||"粘贴图片").replace(/\.[^.]+$/,"");
+    const opaqueFile=raw||file.type==="image/jpeg"||/\.jpe?g$/i.test(file.name||"");
+    const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+    if(!iw||!ih)throw Error("无效的图片尺寸");
+    let resized=false;
+    if(asNewDoc||!docs.length){
+      // Larger and very narrow originals must retain their aspect ratio.
+      const scale=Math.min(1,16384/iw,16384/ih,Math.sqrt(64000000/(iw*ih)));
+      const nw=Math.max(1,Math.floor(iw*scale)),nh=Math.max(1,Math.floor(ih*scale));
+      resized=nw!==iw||nh!==ih;
+      const direct=raw&&!resized;
+      const l=createLayer(nm,"transparent",{canvas:direct?img:makeCanvas(nw,nh)});
+      if(!direct)l.ctx.drawImage(img,0,0,nw,nh);
+      if(meta)l.photoMeta=meta;
+      let opaque=opaqueFile;
+      if(!opaque){
+        try{
+          opaque=true;
+          for(let y=0;y<nh&&opaque;y+=256){
+            const px=l.ctx.getImageData(0,y,nw,Math.min(256,nh-y)).data;
+            for(let k=3;k<px.length;k+=4)if(px[k]!==255){opaque=false;break}
+          }
+        }catch{opaque=false}
+      }
+      if(opaque){
+        l.name="背景";l.background=true;l.lockPos=true;l.alphaLock=true;
+        l._solid=true;l._solidBox={x:0,y:0,w:nw,h:nh};
+      }
+      const name=file.name||"图片.png";
+      recordRecentFile(name);
+      openNewDocTab({name,w:nw,h:nh,initLayers:[l],useOpenZoom:true});
+      setTool("move");saveRecentSnapshot(name);
+    }else{
+      if(xform)commitTransform();
+      const l=createLayer(nm,"transparent");
+      const s=Math.min(1,W/iw,H/ih),dw=Math.max(1,Math.round(iw*s)),dh=Math.max(1,Math.round(ih*s));
+      const dx=Math.round((W-dw)/2),dy=Math.round((H-dh)/2);
+      l.ctx.drawImage(img,dx,dy,dw,dh);
+      if(meta)l.photoMeta=meta;
+      if(opaqueFile){l._solid=true;l._solidBox={x:dx,y:dy,w:dw,h:dh}}
+      insertLayer(l);render();renderLayerList();syncFXQuickPane();pushHistory("置入图层");
+      if(!prefs.skipTransform)startTransform();
+    }
+    toast(resized?"图片已等比缩小至 "+W+" × "+H:"已载入 "+nm);
   }
 
   async function loadProjectObject(proj,fileName="自动保存工程"){
     if(!proj?.W||!proj?.H||!Array.isArray(proj.layers))throw Error("无效工程");
     if(![proj.W,proj.H].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!proj.layers.length)throw Error("无效工程尺寸或图层");
-    async function decode(url){
+    const large=layerPixels.worthwhile(proj.W,proj.H,proj.layers.length);
+    async function decode(url,compact=false){
       if(!url)return null;
-      if(!/^data:image\/png;base64,/.test(url))throw Error("仅支持内嵌 PNG 图层");
-      const img=new Image();img.src=url;await img.decode();
-      const c=makeCanvas(img.width,img.height);c.getContext("2d").drawImage(img,0,0);return c;
+      const blob=url instanceof Blob;
+      if(blob?url.type!=="image/png":typeof url!=="string"||!/^data:image\/png;base64,/.test(url))throw Error("仅支持内嵌 PNG 图层");
+      let img;
+      try{
+        if((blob||compact)&&typeof createImageBitmap==="function"){
+          img=await createImageBitmap(blob?url:await (await fetch(url)).blob());
+        }else{
+          img=new Image();img.src=blob?URL.createObjectURL(url):url;await img.decode();
+        }
+        if(compact){
+          if(img.width!==proj.W||img.height!==proj.H)throw Error("图层尺寸无效");
+          return layerPixels.trim(img);
+        }
+        const c=makeCanvas(img.width,img.height);c.getContext("2d").drawImage(img,0,0);return c;
+      }finally{
+        if(img?.close)img.close();
+        else if(img){if(blob)URL.revokeObjectURL(img.src);img.removeAttribute("src")}
+      }
     }
     const smartSourceMap=new Map();
-    await Promise.all((Array.isArray(proj.smartSources)?proj.smartSources:[]).map(async source=>{
-      if(!source?.id||!source.data)return;
+    for(const source of Array.isArray(proj.smartSources)?proj.smartSources:[]){
+      if(!source?.id||!source.data)continue;
       const canvas=await decode(source.data);
       smartSourceMap.set(source.id,{...source,canvas});
-    }));
-    const list=await Promise.all(proj.layers.map(async item=>{
-      const b=item.backing;
+    }
+    const list=[];
+    // Older snapshots may contain dozens of full-document PNGs. Decode, trim
+    // and release each full-sized bitmap before decoding the next one.
+    for(const item of proj.layers){
+      const b=item.backing,rect=item.pixelRect;
       const backing=b?{x:b.x,y:b.y,canvas:await decode(b.canvas),mask:await decode(b.mask)}:null;
-      const canvas=await decode(item.data),mask=await decode(item.mask);
-      if(!item.isFolder&&(!canvas||canvas.width!==proj.W||canvas.height!==proj.H))throw Error("图层尺寸无效");
+      const mask=await decode(item.mask);
+      if(rect&&![rect.x,rect.y].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=2147483647))throw Error("图层位置无效");
+      const trim=large&&!rect&&!mask&&!b&&!item.isFolder&&!item.smart&&!item.shapeData&&!item.adjustment;
+      const img=await decode(item.data,trim);
+      const region=trim?img:rect&&img?layerPixels.patch(img,rect.x,rect.y,proj.W,proj.H):null;
+      const canvas=region?.canvas||img;
+      if(!item.isFolder&&(!canvas||!region&&(canvas.width!==proj.W||canvas.height!==proj.H)))throw Error("图层尺寸无效");
       if(item.adjustment)toneTable(item.adjustment);
-      return {item,canvas,mask,backing};
-    }));
+      list.push({item,canvas,mask,backing,region});
+    }
     const loadedLayers=[];
-    W=proj.W;H=proj.H;
     const ids=new Map(list.map(({item})=>[item.id,layerSeq++]));
-    for(const {item,canvas,mask,backing} of list){
-      const l=createLayer(item.name,"transparent",{...extraState(item),backing,isFolder:!!item.isFolder,
+    for(const {item,canvas,mask,backing,region} of list){
+      const l=createLayer(item.name,"transparent",{...extraState(item),canvas:canvas||makeCanvas(proj.W,proj.H),backing,isFolder:!!item.isFolder,
         folderId:item.folderId?ids.get(item.folderId)||0:0,folded:!!item.folded,
-        visible:item.visible!==false,opacity:item.opacity??100,blend:item.blend||"source-over",fx:cloneFX(item.fx),textData:item.textData?migrateTextData(item.textData):null});
+        visible:item.visible!==false,opacity:item.opacity??100,blend:item.blend||(item.isFolder?"pass-through":"source-over"),fx:cloneFX(item.fx),textData:item.textData?migrateTextData(item.textData):null});
+      if(region){
+        layerPixels.attach(l,region);
+        if(item.data instanceof Blob)patchPNGs.set(canvas,Promise.resolve(item.data));
+      }
+      if(l.textData)l.textPreviewRaster=item.textPreviewRaster??!!l.textData.psdText;
       if(item.id)l.id=ids.get(item.id);
       if(l._glassBlurOf)l._glassBlurOf=ids.get(l._glassBlurOf)||null;
-      if(canvas){l.canvas=canvas;l.ctx=canvas.getContext("2d")}
       if(l.smart){
         const source=smartSourceMap.get(l.smart.sourceId);
         if(source?.canvas)l.smart={...l.smart,source:source.canvas,version:source.version||l.smart.version||1,filters:Array.isArray(l.smart.filters)?l.smart.filters:[]};
@@ -10931,7 +13312,7 @@
     }
     recordRecentFile(fileName);
     openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,useOpenZoom:true});
-    setTimeout(()=>saveRecentSnapshot(fileName),320);
+    saveRecentSnapshot(fileName);
     const loadedSet=new Set(allFonts().map(f=>f.family));
     const missing=[...new Set(layers.flatMap(l=>l.textData?.fontDeps||[]).filter(f=>f&&!loadedSet.has(f)))];
     setTool("move");
@@ -10957,17 +13338,29 @@
     if(b.dataset.tool==="hand")fitView();
     else if(b.dataset.tool==="zoom")setZoom(1);
   });
-  function syncSwatches(){$("ps-fg-swatch").style.background=fgColor;$("ps-fg-color").value=fgColor;$("ps-bg-swatch").style.background=bgColor;$("ps-bg-color").value=bgColor;syncPalette()}
+  function syncSwatches(){$("ps-fg-swatch").style.background=fgColor;$("ps-fg-color").value=fgColor;$("ps-bg-swatch").style.background=bgColor;$("ps-bg-color").value=bgColor;syncPalette();if(drawingMode?.on())drawingMode.sync()}
   $("ps-fg-color").oninput=e=>{fgColor=e.target.value;pickBG=false;syncSwatches()};
   $("ps-bg-color").oninput=e=>{bgColor=e.target.value;pickBG=true;syncSwatches()};
   $("ps-swap-colors").onclick=()=>{[fgColor,bgColor]=[bgColor,fgColor];syncSwatches()};
 
+  function localStep(redo){
+    if(xform){undoWarp(xform,redo);return true}
+    if(!textEdit)return false;
+    closeFontPicker(true);restoreTypeState(redo?1:-1);
+    if(!textEdit.composing)focusTextInput(textEdit.textarea);
+    return true;
+  }
+  function redoStep(){
+    if(!localStep(true))restoreHistory(histIdx+1);
+  }
   function undoStep(){
+    if(localStep(false))return;
     if(action?.type==="move-sel-pixels"){cancelFloatDrag();return}
     restoreHistory(histIdx-1);
   }
   $("ps-undo-btn").onclick=undoStep;
-  $("ps-redo-btn").onclick=()=>restoreHistory(histIdx+1);
+  $("ps-redo-btn").onclick=redoStep;
+  for(const id of ["ps-undo-btn","ps-redo-btn"])$(id).onmousedown=e=>{if(textEdit)e.preventDefault()};
   $("ps-xform-btn").onclick=startTransform;
   $("ps-zoom-in").onclick=()=>setZoom(zoom*1.25);
   $("ps-zoom-out").onclick=()=>setZoom(zoom/1.25);
@@ -11043,7 +13436,9 @@
     e.preventDefault();canvasArea.parentElement.classList.remove("is-dragover");
     const fontFiles=[...e.dataTransfer.files].filter(f=>/\.(ttf|otf|woff2?)$/i.test(f.name||""));
     if(fontFiles.length)importFontFiles(fontFiles);
-    for(const f of e.dataTransfer.files)if(f.type.startsWith("image/")||f.name.endsWith(".json"))loadImageFile(f,docs.length===0);
+    const drops=Array.from(e.dataTransfer.files),packs=drops.filter(f=>/\.(abr|pugua-brushes\.json)$/i.test(f.name||""));
+    if(packs.length)brushes.importFiles(packs);
+    for(const f of drops)if(!packs.includes(f)&&(f.type.startsWith("image/")||/\.(json|psd)$/i.test(f.name)||PS_RAW_FILES.test(f.name)))loadImageFile(f,docs.length===0);
   });
 
   $("ps-copy-btn").onclick=()=>{
@@ -11072,7 +13467,7 @@
     head.addEventListener("pointerup",()=>{drag=null});
     head.addEventListener("pointercancel",()=>{drag=null});
   }
-  [styleDlg,newDlg,expDlg,gradDlg,fillDlg,strokeDlg,expAsDlg].forEach(makeDraggableDialog);
+  [styleDlg,newDlg,expDlg,gradDlg,fillDlg,strokeDlg,expAsDlg,$("ps-camera-dialog")].forEach(makeDraggableDialog);
 
   // 渐变编辑器逻辑（支持从渐变工具打开 & 从图层样式「渐变叠加」嵌套打开）
   let editGradStops=[],gradApplyCallback=null,gradSelIdx=0,gradDrag=null;
@@ -11245,7 +13640,7 @@
     dynamicColors:"ps-pref-dynamic-colors",menuColors:"ps-pref-menu-colors",simpleMenus:"ps-pref-simple-menus",showTooltips:"ps-pref-show-tooltips",
     shiftTools:"ps-pref-shift-tools",springTools:"ps-pref-spring-tools",wheelZoom:"ps-pref-wheel-zoom",animZoom:"ps-pref-anim-zoom",hudSize:"ps-pref-hud-size",hudHard:"ps-pref-hud-hard",hudOp:"ps-pref-hud-op",mouseWheelPan:"ps-pref-mouse-wheel-pan",
     quickTrans:"ps-pref-quick-trans",quickSmall:"ps-pref-quick-small",quickSrgb:"ps-pref-quick-srgb",quickLegacy:"ps-pref-quick-legacy",
-    reduceMotion:"ps-pref-reduce-motion",lowMem:"ps-pref-low-mem",fastGrid:"ps-pref-fast-grid",lazyThumbs:"ps-pref-lazy-thumbs"};
+    gpu:"ps-pref-gpu",reduceMotion:"ps-pref-reduce-motion",lowMem:"ps-pref-low-mem",fastGrid:"ps-pref-fast-grid",lazyThumbs:"ps-pref-lazy-thumbs"};
   const PREF_SELECT_MAP={picker:"ps-pref-picker",hud:"ps-pref-hud",interpolation:"ps-pref-interp",highlight:"ps-pref-highlight",neutral:"ps-pref-neutral",uiFont:"ps-pref-uifont",uiDensity:"ps-pref-density",xformValues:"ps-pref-xform-values",quickFmt:"ps-pref-quick-fmt",quickMeta:"ps-pref-quick-meta",histSteps:"ps-pref-hist"};
   const PREF_PAGES=["general","interface","tools","export","perf"];
   let prefPage="general",prefBackup=null,prefBound=false;
@@ -11329,6 +13724,8 @@
   function openPrefDialog(){
     if(!prefDlg)return;
     prefBackup={...prefs};
+    const status=$("ps-gpu-status");
+    if(status)status.textContent=getDragRenderer()?.available()?"WebGL 2 可用":"当前设备使用 Canvas 2D 回退";
     syncPrefsUI();prefDlg.showModal();
   }
   if(prefDlg){
@@ -11540,7 +13937,7 @@
     if(unit==="mm")return Math.round(n/25.4*r);
     return Math.round(n);
   }
-  let newAspectLock=true,newAspectRatio=1280/720;
+  let newAspectLock=false,newAspectRatio=1280/720;
   function newRawRatio(){const w=Number($("ps-new-w").value),h=Number($("ps-new-h").value);return w>0&&h>0?w/h:newAspectRatio}
   function fmtNewDim(v){const u=$("ps-new-unit").value;return u==="px"?Math.max(1,Math.round(v)):Math.round(Math.max(0.1,v)*100)/100}
   function updateNewPxRead(){
@@ -11854,24 +14251,56 @@
   let openMenuKey=null;
   function closeMenus(){
     openMenuKey=null;menuDrop.hidden=true;subDrop.hidden=true;
+    $("ps-mode-btn").setAttribute("aria-expanded","false");
     if(menubarEl)for(const b of menubarEl.querySelectorAll("button[data-menu]"))b.classList.remove("is-open");
+  }
+  function openBatch(mode="batch"){
+    commitTransform();commitTextEdit();snapshotCurrentDoc();
+    // 只在同步合成期间使用目标文档的坐标系，不切换标签、选区、历史或当前图层。
+    function compose(width,height,stack){
+      const old={W,H,layers};
+      try{
+        W=width;H=height;layers=stack;
+        const out=makeCanvas(W,H);paintLayerStack(out.getContext("2d"));return out;
+      }finally{W=old.W;H=old.H;layers=old.layers}
+    }
+    const detail={
+      mode,activeId:activeDocId,toast,fgColor,filters:FILTER_DEFS,filterImageData,scaledFilterParams,
+      normalizeFilter:(kind,p)=>detailFilterParams(FILTER_DEFS[kind],p),
+      docs:docs.map(d=>({id:d.id,name:d.docName,canvas:()=>compose(d.W,d.H,d.layers)})),
+      decodePSD:async file=>{
+        const psd=parsePSD(await file.arrayBuffer());
+        const stack=psd.layers.map((l,i)=>{
+          const fx=cloneFX(l.fx);if(l.fillOpacity!=null)fx.fillOpacity=l.fillOpacity;
+          const item={...l,id:l.id??-i-1,folderId:l.folderId||0,opacity:l.opacity??100,visible:l.visible!==false,fx,
+            ctx:l.canvas?.getContext("2d"),maskCtx:l.mask?.getContext("2d")};
+          return l.patch?layerPixels.attach(item,l.patch):item;
+        });
+        return compose(psd.w,psd.h,stack);
+      }
+    };
+    document.dispatchEvent(new CustomEvent("ps:batch",{detail}));
   }
   function getMenuSpec(key){
     const l=activeLayer(),hasSel=!!selection?.mask,canEdit=!!(l&&!l.isFolder&&!(l.adjustment&&!editingMask));
+    if(key==="mode")return [
+      {label:"普通模式",checked:!drawingMode?.on(),radio:true,run:()=>drawingMode.exit()},
+      {label:"绘画模式",checked:!!drawingMode?.on(),radio:true,run:()=>drawingMode.enter()}
+    ];
     if(key==="file")return [
-      {label:"新建…",kbd:"Ctrl+Alt+N",run:openNewDialog},
-      {label:"打开…",kbd:"Ctrl+Alt+O",run:()=>openFileDialog()},
+      {label:"新建…",kbd:"Ctrl+N",run:openNewDialog},
+      {label:"打开…",kbd:"Ctrl+O",run:()=>openFileDialog()},
       {label:"在 Bridge 中浏览…",kbd:"Alt+Ctrl+O",disabled:true},
       {label:"打开为…",kbd:"Alt+Shift+Ctrl+O",disabled:true},
       {label:"打开为智能对象…",disabled:true},
       {label:"最近打开文件",children:recentFiles.length?recentFiles.map(n=>({label:n,run:()=>{toast(`浏览器安全限制无法自动读取路径，请重新选择「${n}」`);openFileDialog()}})):[{label:"(暂无记录)",disabled:true}]},
       "---",
-      {label:"关闭",kbd:"Ctrl+Alt+W",disabled:!docs.length,run:()=>closeDoc(activeDocId)},
-      {label:"关闭全部",kbd:"Alt+Shift+Ctrl+W",disabled:!docs.length,run:()=>{while(docs.length)closeDoc(docs[docs.length-1].id)}},
+      {label:"关闭",kbd:"Ctrl+W",disabled:!docs.length,run:()=>closeDoc(activeDocId)},
+      {label:"关闭全部",kbd:"Ctrl+Shift+W",disabled:!docs.length,run:()=>{closeAllDocs()}},
       {label:"关闭并转到 Bridge…",disabled:true},
       "---",
       {label:"存储",kbd:"Ctrl+S",disabled:!docs.length,run:()=>savePSD(false)},
-      {label:"存储为…",kbd:"Alt+Ctrl+S",disabled:!docs.length,run:()=>savePSD(true)},
+      {label:"存储为…",kbd:"Ctrl+Shift+S",disabled:!docs.length,run:()=>savePSD(true)},
       {label:"存储副本…",disabled:!docs.length,run:()=>savePSD(true,true)},
       {label:"恢复",disabled:true},
       {label:"自动保存",checked:autoSaveEnabled,run:()=>setAutoSaveEnabled(!autoSaveEnabled)},
@@ -11891,8 +14320,8 @@
       {label:"置入免费的 Adobe Stock 图像…",disabled:true},
       {label:"打包…",disabled:true},
       "---",
-      {label:"自动",children:[{label:"批处理…",disabled:true},{label:"创建快捷批处理…",disabled:true},{label:"图像处理器…",disabled:true}]},
-      {label:"脚本",children:[{label:"浏览…",disabled:true},{label:"图像处理器…",disabled:true}]},
+      {label:"自动",children:[{label:"批处理…",run:()=>openBatch()},{label:"创建快捷批处理…",disabled:true},{label:"图像处理器…",run:()=>openBatch("processor")}]},
+      {label:"脚本",children:[{label:"浏览…",disabled:true},{label:"图像处理器…",run:()=>openBatch("processor")}]},
       {label:"导入",children:[{label:"变量数据组…",disabled:true},{label:"置入图片为图层…",run:()=>$("ps-file-place").click()}]},
       "---",
       {label:"文件简介…",kbd:"Alt+Shift+Ctrl+I",disabled:true},
@@ -11901,15 +14330,15 @@
       {label:"退出",kbd:"Ctrl+Q",run:()=>toast("请直接关闭浏览器标签页退出")}
     ];
     if(key==="edit")return [
-      {label:"还原",kbd:"Ctrl+Z",disabled:histIdx<=0,run:undoStep},
-      {label:"重做",kbd:"Ctrl+Y",disabled:histIdx>=history.length-1,run:()=>restoreHistory(histIdx+1)},
+      {label:"还原",kbd:"Ctrl+Z",disabled:!canStep(false),run:undoStep},
+      {label:"重做",kbd:"Ctrl+Y",disabled:!canStep(true),run:redoStep},
       {label:"切换最终状态",kbd:"Alt+Ctrl+Z",disabled:history.length<2,run:()=>restoreHistory(history.length-1)},
       "---",
       {label:"渐隐…",kbd:"Shift+Ctrl+F",disabled:true},
       "---",
       {label:"剪切",kbd:"Ctrl+X",disabled:!canEdit,run:cutSelectionToClip},
       {label:"拷贝",kbd:"Ctrl+C",disabled:!canEdit,run:()=>copySelectionToClip(false)},
-      {label:"合并拷贝",kbd:"Alt+Shift+Ctrl+C",run:()=>copySelectionToClip(true)},
+      {label:"合并拷贝",kbd:"Ctrl+Shift+C",run:()=>copySelectionToClip(true)},
       {label:"粘贴",kbd:"Ctrl+V",disabled:!appClip,run:pasteFromAppClip},
       {label:"选择性粘贴",disabled:true,children:[{label:"原位粘贴…",disabled:true},{label:"粘贴到…",disabled:true}]},
       {label:"清除",kbd:"Delete",disabled:!canEdit,run:clearSelectionPixels},
@@ -11918,7 +14347,7 @@
       {label:"拼写检查…",disabled:true},
       {label:"查找和替换文本…",disabled:true},
       "---",
-      {label:"填充…",kbd:"Alt+F5",disabled:!canEdit,run:openFillDialog},
+      {label:"填充…",kbd:"Shift+F5",disabled:!canEdit,run:openFillDialog},
       {label:"描边…",disabled:!canEdit||!hasSel,run:openStrokeDialog},
       {label:"内容识别填充…",disabled:!canEdit||!hasSel,run:()=>{if(protectText())return;contentAwareFill()}},
       {label:"生成式填充…",disabled:true},
@@ -11928,14 +14357,14 @@
       {label:"内容识别缩放",kbd:"Alt+Shift+Ctrl+C",disabled:true},
       {label:"操控变形",disabled:true},
       {label:"透视变形",disabled:true},
-      {label:"自由变换",kbd:"Alt+Ctrl+T",disabled:!canEdit,run:startTransform},
+      {label:"自由变换",kbd:"Ctrl+T",disabled:!canEdit,run:startTransform},
       {label:"变换",disabled:!canEdit,children:[
-        {label:"缩放",disabled:true},
-        {label:"旋转",disabled:true},
-        {label:"斜切",disabled:true},
-        {label:"扭曲",disabled:true},
-        {label:"透视",disabled:true},
-        {label:"变形",disabled:true},
+        {label:"缩放",run:()=>focusTransformField("ps-xf-w")},
+        {label:"旋转",run:()=>focusTransformField("ps-xf-a")},
+        {label:"斜切",run:()=>focusTransformField("ps-xf-sh")},
+        {label:"扭曲",run:()=>changeWarpMode("distort")},
+        {label:"透视",run:()=>changeWarpMode("perspective")},
+        {label:"变形",run:()=>changeWarpMode("warp")},
         "---",
         {label:"水平翻转",run:()=>transformLayer("flipH")},
         {label:"垂直翻转",run:()=>transformLayer("flipV")},
@@ -11951,7 +14380,7 @@
       {label:"自动混合图层…",disabled:true},
       {label:"天空替换…",disabled:true},
       "---",
-      {label:"定义画笔预设…",disabled:true},
+      {label:"定义画笔预设…",disabled:!canEdit,run:()=>brushes.defineTip()},
       {label:"定义图案…",disabled:true},
       {label:"定义自定形状…",disabled:true},
       "---",
@@ -11965,7 +14394,7 @@
       {label:"指定配置文件",disabled:true},
       {label:"转换为配置文件",disabled:true},
       "---",
-      {label:"键盘快捷键…",kbd:"Alt+Shift+Ctrl+K",run:()=>toast("常用快捷键：V移动 M选框 B画笔 T文字 · 变换 Ctrl+Alt+T · 色阶 Ctrl+L · 曲线 Ctrl+M · 首选项 Ctrl+K（浏览器保留的组合键已改用 Ctrl+Alt）")},
+      {label:"键盘快捷键…",kbd:"Ctrl+Alt+Shift+K",run:()=>window.openPsGuide?.("keys")},
       {label:"菜单…",disabled:true},
       {label:"工具栏…",disabled:true},
       {label:"首选项",children:[
@@ -11992,7 +14421,7 @@
         {label:"曲线…",kbd:"Ctrl+M",run:()=>toneDialog("curves")},
         {label:"曝光度…",run:()=>toneDialog("exposure")},
         "---",
-        {label:"色相/饱和度…",kbd:"Alt+Ctrl+U",run:()=>toneDialog("hsl")},
+        {label:"色相/饱和度…",kbd:"Ctrl+U",run:()=>toneDialog("hsl")},
         {label:"去色",kbd:"Ctrl+Shift+U",run:()=>applyFilter("grayscale")},
         {label:"反相",kbd:"Ctrl+I",run:()=>applyFilter("invert")},
         "---",
@@ -12012,9 +14441,9 @@
         {label:"阈值…",run:()=>toneDialog("threshold")},
         {label:"海报化…",run:()=>toneDialog("posterize")}
       ]},
-      {label:"自动色调",kbd:"Alt+Ctrl+L",run:()=>autoTone("autoTone")},
+      {label:"自动色调",kbd:"Ctrl+Shift+L",run:()=>autoTone("autoTone")},
       {label:"自动对比度",kbd:"Alt+Shift+Ctrl+L",run:()=>autoTone("autoContrast")},
-      {label:"自动颜色",kbd:"Alt+Ctrl+B",run:()=>autoTone("autoColor")},
+      {label:"自动颜色",kbd:"Ctrl+Shift+B",run:()=>autoTone("autoColor")},
       "---",
       {label:"图像大小…",kbd:"Alt+Ctrl+I",run:()=>openSizeDialog("image")},
       {label:"画布大小…",kbd:"Alt+Ctrl+C",run:()=>openSizeDialog("canvas")},
@@ -12043,7 +14472,7 @@
       {label:"分析",disabled:true,children:[{label:"设置测量比例…",disabled:true}]}
     ];
     if(key==="layer")return [
-      {label:"新建图层",kbd:"Alt+Shift+Ctrl+N",run:()=>$("ps-layer-add").click()},
+      {label:"新建图层",kbd:"Ctrl+Shift+N",run:()=>$("ps-layer-add").click()},
       {label:"新建图层组",run:()=>$("ps-layer-folder").click()},
       {label:"编组图层",kbd:"Ctrl+G",run:groupSelected},
       {label:"取消编组",kbd:"Ctrl+Shift+G",disabled:!l?.isFolder&&!parent(l),run:ungroupSelected},
@@ -12054,8 +14483,8 @@
         "---",
         {label:"置底",kbd:"Ctrl+Shift+[",run:()=>moveSelectedLayers("bottom")}
       ]},
-      {label:"通过拷贝的图层",kbd:"Alt+Ctrl+J",run:layerViaCopy},
-      {label:"通过剪切的图层",kbd:"Alt+Shift+Ctrl+J",disabled:!hasSel||!canEdit,run:layerViaCut},
+      {label:"通过拷贝的图层",kbd:"Ctrl+J",run:layerViaCopy},
+      {label:"通过剪切的图层",kbd:"Ctrl+Shift+J",disabled:!hasSel||!canEdit,run:layerViaCut},
       "---",
       {label:"图层样式…",disabled:!canEdit,run:()=>openStyleDialog(l)},
       {label:"新建调整图层",children:[
@@ -12087,7 +14516,8 @@
         {label:"底对齐",run:()=>alignLayers("bottom")}
       ]},
       "---",
-      {label:"向下合并",kbd:"Ctrl+E",run:()=>$("ps-layer-merge").click()},
+      {label:isClipBase(activeLayer())?"合并剪贴蒙版":multi.size?"合并图层":"向下合并",kbd:"Ctrl+E",run:()=>$("ps-layer-merge").click()},
+      {label:"盖印可见图层",kbd:"Ctrl+Alt+Shift+E",run:stampVisible},
       {label:"合并可见图层",kbd:"Ctrl+Shift+E",run:mergeVisibleLayers},
       {label:"拼合图像",run:flattenImage}
     ];
@@ -12104,8 +14534,8 @@
     if(key==="select")return [
       {label:"全部",kbd:"Ctrl+A",run:()=>combineSelection({kind:"rect",x:0,y:0,w:W,h:H},null,"replace")},
       {label:"取消选择",kbd:"Ctrl+D",disabled:!hasSel,run:()=>clearSelection(true)},
-      {label:"重新选择",kbd:"Alt+Shift+Ctrl+D",disabled:!lastSelection,run:reselectLast},
-      {label:"反向",kbd:"Alt+Shift+Ctrl+I",disabled:!hasSel,run:invertSelection},
+      {label:"重新选择",kbd:"Ctrl+Shift+D",disabled:!lastSelection,run:reselectLast},
+      {label:"反向",kbd:"Ctrl+Shift+I",disabled:!hasSel,run:invertSelection},
       "---",
       {label:"羽化…",disabled:!hasSel,run:featherSelectionPrompt},
       {label:"修改",disabled:!hasSel,children:[
@@ -12129,6 +14559,8 @@
         {label:"删除此智能滤镜",run:()=>removeSmartFilter(l,f)}
       ]}));
       return [
+        {label:"Camera Raw 滤镜…",kbd:"Ctrl+Shift+A",disabled:!photoTarget(l)||editingMask||!!multi.size,run:()=>openPhotoFilter()},
+        "---",
         {label:lastFilterParams?`上次滤镜 (${FILTER_DEFS[lastFilterParams.kind]?.name||lastFilterParams.kind})`:lastFilter?`上次滤镜 (${lastFilter})`:"上次滤镜操作",kbd:"Ctrl+F",disabled:!(lastFilter||lastFilterParams)||!canEdit,run:repeatLastFilter},
         "---",
         l?.smart?{label:"智能滤镜",children:smartItems.length?smartItems:[{label:"(尚无智能滤镜，选择下方滤镜应用到智能对象)",disabled:true}]}:{label:"转换为智能滤镜（先转成智能对象）",disabled:!canEdit,run:()=>convertToSmartObject(l)},
@@ -12150,7 +14582,7 @@
       {label:"按屏幕大小缩放",kbd:"Ctrl+0",run:fitView},
       {label:"100% 实际像素",kbd:"Ctrl+1",run:()=>setZoom(1)},
       "---",
-      {label:"标尺",kbd:"Alt+Shift+Ctrl+R",checked:showRulers,run:()=>$("ps-ruler-btn").click()},
+      {label:"标尺",kbd:"Ctrl+R",checked:showRulers,run:()=>$("ps-ruler-btn").click()},
       {label:"对齐吸附",checked:snapEnabled,run:()=>$("ps-snap-btn").click()},
       {label:"吸附到",children:[
         {label:"画布边缘与中心",checked:snapTo.canvas,run:()=>{snapTo.canvas=!snapTo.canvas;$("ps-snap-btn").classList.toggle("is-on",snapEnabled)}},
@@ -12169,6 +14601,7 @@
       {label:"全屏",kbd:"F11",checked:!!document.fullscreenElement,run:toggleFullscreen}
     ];
     if(key==="window")return [
+      {label:"文字上下文任务栏",checked:!textFloatHidden,run:()=>setTextFloatHidden(!textFloatHidden)},
       {label:"颜色",checked:!$("ps-palette-body")?.hidden&&!app.classList.contains("is-immersive"),run:()=>{app.classList.remove("is-immersive");toggleDock("palette")}},
       {label:"属性",checked:inspectorPanelTab==="props"&&!$("ps-inspector-body")?.hidden&&!app.classList.contains("is-immersive"),run:()=>{app.classList.remove("is-immersive");if(inspectorPanelTab==="props")toggleDock("inspector");else showInspectorTab("props")}},
       {label:"调整",checked:inspectorPanelTab==="adjust"&&!$("ps-inspector-body")?.hidden&&!app.classList.contains("is-immersive"),run:()=>{app.classList.remove("is-immersive");if(inspectorPanelTab==="adjust")toggleDock("inspector");else showInspectorTab("adjust")}},
@@ -12179,7 +14612,7 @@
       {label:"路径",checked:layerPanelTab==="paths"&&!$("ps-bottom-body")?.hidden&&!app.classList.contains("is-immersive"),run:()=>{app.classList.remove("is-immersive");if(layerPanelTab==="paths")toggleDock("layers");else showLayerTab("paths")}},
       {label:"历史记录",run:()=>openHistoryPanel()},
       "---",
-      {label:"画笔设置",kbd:"F5",checked:brushPopOpen,run:()=>{app.classList.remove("is-immersive");toggleBrushPop()}},
+      {label:"画笔设置",kbd:"F5",checked:brushes.opened(),run:()=>{app.classList.remove("is-immersive");toggleBrushPop()}},
       {label:"颜色（快捷切换）",kbd:"F6",run:()=>{app.classList.remove("is-immersive");toggleDock("palette")}},
       {label:"图层（快捷切换）",kbd:"F7",run:()=>{app.classList.remove("is-immersive");toggleDock("layers")}},
       {label:"信息",kbd:"F8",run:()=>toast(docs.length?`${docName} · ${W}×${H} px · ${layers.length} 个图层 · 缩放 ${Math.round(zoom*100)}%`:"没有打开的文档")},
@@ -12207,7 +14640,7 @@
       "---",
       {label:"命令搜索…",kbd:"Ctrl+Alt+P",run:openCommandPalette},
       "---",
-      {label:"常用快捷键提示",run:()=>toast("V移动 · M选框 · C裁剪 · B画笔 · T文字 · 命令搜索 Ctrl+Alt+P · 变换 Ctrl+Alt+T · 编组 Ctrl+G · 排序 Ctrl+[ ] · 切层 Alt+[ ] · Tab沉浸 · 浏览器会拦 Ctrl+T/N/W，统一用 Ctrl+Alt+…")}
+      {label:"常用快捷键提示",run:()=>window.openPsGuide?.("keys")},
     ];
   }
   function renderMenuItems(container,items,isSub=false){
@@ -12216,12 +14649,37 @@
       if(it==="---"){const hr=document.createElement("hr");hr.className="ps-menu-sep";container.append(hr);continue}
       const b=document.createElement("button");b.type="button";b.className="ps-menu-item";
       b.disabled=!!it.disabled;
-      b.innerHTML=`<span class="m-left"><span class="m-chk">${it.checked?"✓":""}</span><span>${it.label}</span></span><span class="m-kbd">${it.children?"▸":(it.kbd||"")}</span>`;
+      b.setAttribute("role",it.radio?"menuitemradio":"menuitem");
+      if(it.radio)b.setAttribute("aria-checked",String(it.checked));
+      if(it.children)b.setAttribute("aria-haspopup","menu");
+      b.onkeydown=e=>{
+        if(e.key==="ArrowRight"&&it.children){b.onmouseenter?.();subDrop.querySelector("button:enabled")?.focus()}
+        else if(e.key==="ArrowLeft"&&isSub){subDrop.hidden=true;menuDrop.querySelector("[aria-expanded=true]")?.focus()}
+        else if(e.key==="ArrowUp"||e.key==="ArrowDown"){
+          const buttons=Array.from(container.querySelectorAll("button:enabled"));
+          buttons[(buttons.indexOf(b)+(e.key==="ArrowUp"?-1:1)+buttons.length)%buttons.length]?.focus();
+        }else return;
+        e.preventDefault();e.stopPropagation();
+      };
+      b.innerHTML='<span class="m-left"><span class="m-chk"></span><span></span></span><span class="m-kbd"></span>';
+      b.firstElementChild.firstElementChild.textContent=it.checked?"✓":"";
+      b.firstElementChild.lastElementChild.textContent=it.label;
+      b.lastElementChild.textContent=it.children?"▸":(it.kbd||"");
       if(!isSub){
-        b.onmouseenter=()=>{
+        b.onmouseenter=e=>{
+          // 触摸设备会在 click 之前合成 mouseenter。若此时新菜单盖住落点，原来的单击会穿透执行子项。
+          if(e&&(e.sourceCapabilities?.firesTouchEvents||matchMedia("(hover: none)").matches))return;
+          for(const sib of container.querySelectorAll("[aria-expanded=true]"))sib.setAttribute("aria-expanded","false");
           if(it.children&&!it.disabled){
+            b.setAttribute("aria-expanded","true");
             renderMenuItems(subDrop,it.children,true);
-            subDrop.hidden=false;
+            if(innerWidth<=900){
+              const back=document.createElement("button");
+              back.type="button";back.className="ps-menu-item ps-sub-back";back.textContent="‹  "+it.label;
+              back.onclick=()=>{subDrop.hidden=true;b.setAttribute("aria-expanded","false");b.focus({preventScroll:true})};
+              subDrop.prepend(back);
+            }
+            subDrop.scrollTop=0;subDrop.hidden=false;
             const br=b.getBoundingClientRect(),sw=subDrop.offsetWidth||200,sh=subDrop.offsetHeight||160;
             subDrop.style.left=clamp(br.right+2+sw>innerWidth?br.left-sw-2:br.right+2,6,Math.max(6,innerWidth-sw-6))+"px";
             subDrop.style.top=clamp(br.top+sh>innerHeight?innerHeight-sh-6:br.top,6,Math.max(6,innerHeight-sh-6))+"px";
@@ -12229,7 +14687,8 @@
         };
       }
       b.onclick=()=>{
-        if(it.disabled||it.children)return;
+        if(it.disabled)return;
+        if(it.children){b.onmouseenter?.();return}
         closeMenus();it.run();
       };
       container.append(b);
@@ -12237,12 +14696,17 @@
   }
   function openTopMenu(key,btn){
     openMenuKey=key;subDrop.hidden=true;
+    menuDrop.dataset.activeMenu=key;
+    $("ps-mode-btn").setAttribute("aria-expanded",String(key==="mode"));
+    if(key==="mode")setMobileMenu(false);
     for(const b of menubarEl.querySelectorAll("button[data-menu]"))b.classList.toggle("is-open",b.dataset.menu===key);
     renderMenuItems(menuDrop,getMenuSpec(key),false);
     menuDrop.hidden=false;
     const r=btn.getBoundingClientRect(),mw=menuDrop.offsetWidth||214;
     menuDrop.style.left=clamp(r.left+mw>innerWidth?innerWidth-mw-6:r.left,6,Math.max(6,innerWidth-mw-6))+"px";
-    menuDrop.style.top=Math.round(r.bottom+2)+"px";
+    const top=menubarEl.contains(btn)&&(menubarEl.classList.contains("is-mobile-menu-open")||innerWidth<=900)?menubarEl.getBoundingClientRect().bottom:r.bottom;
+    menuDrop.style.top=Math.round(top+2)+"px";
+    menuDrop.style.maxHeight=Math.max(80,innerHeight-top-9)+"px";
   }
   function toggleImmersive(){
     const on=app.classList.toggle("is-immersive");
@@ -12251,12 +14715,23 @@
   async function toggleFullscreen(){
     try{
       if(document.fullscreenElement){await document.exitFullscreen()}
-      else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen()}
+      else if(document.documentElement.requestFullscreen){
+        await document.documentElement.requestFullscreen();
+        // 仅在用户主动进入网页全屏时申请编辑快捷键。Esc 和系统切换键始终交给浏览器。
+        if(!navigator.keyboard?.lock)toast("当前浏览器无法接管快捷键，按 F2 自由变换");
+        else if(document.fullscreenElement){
+          try{
+            await navigator.keyboard.lock(["KeyT","KeyJ","KeyN","KeyO","KeyR","KeyW","KeyU","KeyI","KeyD","KeyL","KeyM","KeyB","KeyC","KeyK","F5"]);
+            if(!document.fullscreenElement)navigator.keyboard.unlock();
+          }catch{toast("浏览器未授权全屏快捷键，按 F2 自由变换")}
+        }
+      }
       else{toast("当前浏览器不支持网页全屏，请按 F11")}
     }catch{toast("浏览器阻止了全屏请求，请再点一次或按 F11")}
   }
   function syncFullscreenButton(){
     const on=!!document.fullscreenElement,btn=$("ps-immerse-btn");
+    if(!on)navigator.keyboard?.unlock?.();
     if(btn){
       btn.classList.toggle("is-on",on);
       btn.setAttribute("aria-pressed",String(on));
@@ -12279,23 +14754,66 @@
       if(openMenuKey===b.dataset.menu)closeMenus();else openTopMenu(b.dataset.menu,b);
     });
     menubarEl.addEventListener("pointerover",e=>{
-      if(!openMenuKey)return;
+      if(!openMenuKey||e.pointerType==="touch")return;
       const b=e.target.closest("button[data-menu]");
       if(b&&b.dataset.menu!==openMenuKey)openTopMenu(b.dataset.menu,b);
     });
     document.addEventListener("pointerdown",e=>{
-      if(openMenuKey&&!menubarEl.contains(e.target)&&!menuDrop.contains(e.target)&&!subDrop.contains(e.target))closeMenus();
+      if(openMenuKey&&!menubarEl.contains(e.target)&&!menuDrop.contains(e.target)&&!subDrop.contains(e.target)&&!e.target.closest("#ps-draw-bar [data-paint=adjust]"))closeMenus();
     },true);
   }
 
-  function serializeProject(){
+  function serializeProject(source={W,H,layers},encode=c=>c.toDataURL("image/png")){
+    const {W,H,layers}=source;
     const smartSourceMap=new Map();
     for(const l of layers){
       if(l.smart?.source&&!smartSourceMap.has(l.smart.sourceId)){
-        smartSourceMap.set(l.smart.sourceId,{id:l.smart.sourceId,version:l.smart.version||1,width:l.smart.source.width,height:l.smart.source.height,data:l.smart.source.toDataURL("image/png")});
+        const c=l.smart.source;
+        smartSourceMap.set(l.smart.sourceId,{id:l.smart.sourceId,version:l.smart.version||1,width:c.width,height:c.height,data:encode(c)});
       }
     }
-    return {format:"pugua-ps-project",version:2,W,H,smartSources:[...smartSourceMap.values()],layers:layers.map(l=>({...extraState(l),id:l.id,folded:l.folded,folderId:l.folderId,backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:l.backing.canvas.toDataURL(),mask:l.backing.mask?.toDataURL()}:null,name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,fx:l.fx,textData:l.textData,data:l.isFolder?"":l.canvas.toDataURL("image/png"),mask:l.mask?l.mask.toDataURL("image/png"):""}))};
+    const entries=layers.map(l=>{
+      const r=layerPixels.freeze(l)||l.region,b=l.backing;
+      return {...extraState(l),id:l.id,folded:l.folded,folderId:l.folderId,
+        backing:b?{x:b.x,y:b.y,canvas:encode(b.canvas),mask:b.mask?encode(b.mask):null}:null,
+        name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,
+        fx:l.fx,textData:l.textData,textPreviewRaster:l.textPreviewRaster,
+        ...(r?{pixelRect:{x:r.x,y:r.y}}:{}),
+        data:l.isFolder?"":encode(r?.canvas||l.canvas,!!r),mask:l.mask?encode(l.mask):""};
+    });
+    return {format:"pugua-ps-project",version:entries.some(l=>l.pixelRect)?3:2,W,H,smartSources:[...smartSourceMap.values()],layers:entries};
+  }
+  // IndexedDB accepts binary PNGs. Avoid blocking the editor with synchronous
+  // base64 conversions. Reuse an encoded patch when only its position changes.
+  const patchPNGs=new WeakMap();
+  async function serializeLocal(source,frozen=false){
+    if(!layerPixels.worthwhile(source.W,source.H,source.layers.length))return serializeProject(source);
+    const work=[];
+    const project=structuredClone(serializeProject(source,(c,immutable)=>{
+      const slot=work.length;
+      work.push({c:immutable||frozen?c:cloneCanvas(c),immutable});
+      return {slot};
+    }));
+    const encode=async owner=>{
+      if(!owner)return;
+      for(const key of ["data","canvas","mask"]){
+        if(owner[key]?.slot==null)continue;
+        const w=work[owner[key].slot];
+        let job=w.immutable&&patchPNGs.get(w.c);
+        if(!job){
+          job=new Promise((resolve,reject)=>w.c.toBlob(b=>b?resolve(b):reject(new Error("PNG 编码失败")),"image/png"));
+          if(w.immutable){
+            patchPNGs.set(w.c,job);
+            job.catch(()=>patchPNGs.delete(w.c));
+          }
+        }
+        owner[key]=await job;
+        w.c=null;
+      }
+    };
+    for(const s of project.smartSources)await encode(s);
+    for(const l of project.layers){await encode(l);await encode(l.backing)}
+    return project;
   }
   /* ---------- 自动保存与崩溃恢复（IndexedDB） ---------- */
   const AUTOSAVE_DB="pugua-ps-autosave-v1",AUTOSAVE_DIRTY_KEY="pugua.ps.autosave.dirty",AUTOSAVE_ENABLED_KEY="pugua.ps.autosave.enabled";
@@ -12311,7 +14829,7 @@
       toast("已关闭自动保存，不再写入恢复快照");
     }else{
       toast("已开启自动保存");
-      if(docs.length&&dirty){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveNow,1200)}
+      if(docs.length&&dirty)scheduleAutosave(1200);
     }
   }
   function autosaveDB(){
@@ -12329,18 +14847,25 @@
       tx.oncomplete=()=>{db.close();res(req?.result)};tx.onerror=()=>{db.close();rej(tx.error)};tx.onabort=()=>{db.close();rej(tx.error)};
     });
   }
-  async function autosaveNow(){
-    if(!autoSaveEnabled||!docs.length||autosaveBusy)return;
+  async function autosaveNow(id=activeDocId){
+    if(!autoSaveEnabled||!docs.length)return;
+    if(autosaveBusy){if(id===activeDocId)scheduleAutosave(1000);return}
+    const source=id===activeDocId?{W,H,layers,docName}:docs.find(d=>d.id===id);
+    if(!source)return;
     autosaveBusy=true;
     try{
-      const proj=serializeProject();
-      await autosaveStore("readwrite",st=>st.put({proj,docName,savedAt:Date.now()}, "latest"));
+      const name=source.docName,proj=await serializeLocal(source);
+      if(!autoSaveEnabled||!docs.some(d=>d.id===id))return;
+      await autosaveStore("readwrite",st=>st.put({proj,docName:name,savedAt:Date.now()}, "latest"));
       lastAutosaveAt=Date.now();
       try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"1")}catch{}
     }catch(err){/* 存储空间不足时静默跳过，不打断编辑 */}
-    autosaveBusy=false;
+    finally{autosaveBusy=false}
   }
-  function scheduleAutosave(){if(!autoSaveEnabled||!docs.length)return;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(autosaveNow,2800)}
+  function scheduleAutosave(delay=2800){
+    if(!autoSaveEnabled||!docs.length)return;
+    const owner=activeDocId;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(()=>autosaveNow(owner),delay);
+  }
   async function checkAutosaveRecovery(){
     if(!autoSaveEnabled)return;
     let dirtyFlag=null;try{dirtyFlag=localStorage.getItem(AUTOSAVE_DIRTY_KEY)}catch{}
@@ -12361,7 +14886,11 @@
     dlg.showModal();
   }
   setInterval(()=>{if(autoSaveEnabled&&docs.length&&dirty&&Date.now()-lastAutosaveAt>18000)autosaveNow()},18000);
-  window.addEventListener("pagehide",()=>{if(autoSaveEnabled&&docs.length)autosaveNow();if(!dirty){try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}}});
+  window.addEventListener("pagehide",()=>{
+    const owner=dirty?activeDocId:docs.findLast(d=>d.id!==activeDocId&&d.dirty)?.id;
+    if(owner)autosaveNow(owner);
+    else try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}
+  });
   setTimeout(()=>checkAutosaveRecovery(),1200);
   /* ---------- 命令搜索（Ctrl+Alt+P） ---------- */
   let cmdDlg=null,cmdItems=[],cmdSel=0;
@@ -12514,19 +15043,30 @@
     // 「存储为」「存储副本」始终另存/下载，不覆盖原文件。
     if(!askName&&!copy&&curDoc?.fileHandle){
       try{
-        const fh=curDoc.fileHandle;
+        const fh=curDoc.fileHandle,initial=history[histIdx];
+        const changed=()=>activeDocId!==curDoc.id||curDoc.fileHandle!==fh||history[histIdx]!==initial;
+        const cancel=()=>toast("文档已切换或更改，已取消写回原文件。");
         // 先处理写入权限（必须在用户点击/按键的激活期内），再生成 PSD，避免大文件导出后激活过期
         const p=fh.queryPermission?await fh.queryPermission({mode:"readwrite"}):"prompt";
+        if(changed())return cancel();
         if(p!=="granted"){
           const req=fh.requestPermission?await fh.requestPermission({mode:"readwrite"}):"granted";
           if(req!=="granted"){toast("无原 PSD 写入权限，请用「存储为」");return}
         }
+        if(changed())return cancel();
         const blob=exportPSD({name:base,trackName:false,silent:true,download:false});
         if(!blob)return;
+        const savedFrame=history[histIdx],source=captureRecentSnapshot(),name=fh.name||docName;
         const writable=await fh.createWritable();
-        await writable.write(blob);await writable.close();
-        docName=fh.name||docName;dirty=false;if(curDoc){curDoc.dirty=false;curDoc.docName=docName}
-        renderDocTabs();toast(`已保存到原 PSD：${docName}`);setTimeout(()=>saveRecentSnapshot(docName),260);
+        try{await writable.write(blob);await writable.close()}
+        catch(err){try{await writable.abort()}catch{}throw err}
+        // 写入期间可切换标签或继续编辑，只清除实际写入版本的未保存标记。
+        const active=activeDocId===curDoc.id;
+        if((active?history[histIdx]:curDoc.history[curDoc.histIdx])===savedFrame){
+          curDoc.dirty=false;curDoc.docName=name;
+          if(active){dirty=false;docName=name}
+        }
+        renderDocTabs();toast(`已保存到原 PSD：${name}`);saveRecentSnapshot(name,source);
         return;
       }catch(err){
         console.error(err);
@@ -12548,7 +15088,7 @@
         }else{
           toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);
         }
-        setTimeout(()=>saveRecentSnapshot(base+".psd"),260);
+        saveRecentSnapshot(base+".psd");
       }
     }catch(err){
       console.error(err);
@@ -12604,9 +15144,8 @@
   };
 
   // 经典 PS 图层底部栏事件
-  blendSel.onchange=()=>{const l=activeLayer();if(!l)return;l.blend=blendSel.value;render();pushHistory("混合模式")};
-  layerOpRange.oninput=()=>{const l=activeLayer();if(!l)return;l.opacity=Number(layerOpRange.value);layerOpVal.textContent=l.opacity+"%";render()};
-  layerOpRange.onchange=()=>{renderLayerList();pushHistory("图层不透明度")};
+  blendSel.onchange=()=>{if(!activeLayer())return;for(const l of layers.filter(chosen))if(l.isFolder||blendSel.value!=="pass-through")l.blend=blendSel.value;changed("混合模式")};
+
   $("ps-layer-fx-btn").onclick=()=>openStyleDialog(activeLayer());
   $("ps-layer-mask").onclick=()=>{
     const l=activeLayer();if(!l||l.isFolder)return;
@@ -12685,7 +15224,8 @@
     }else throw Error("无效调整");
     return lut;
   }
-  function applyTone(l,opacity,base){
+  function applyTone(l,opacity,base,target=dctx){
+    const dctx=target;
     const raw=l.adjustment,adj=raw.kind==="desat"?{kind:"hsl",hue:0,sat:-100,light:0}:raw;
     const image=dctx.getImageData(0,0,W,H),d=image.data;
     const masks=[l.maskCtx,base?.ctx,base?.maskCtx].filter(Boolean).map(ctx=>ctx.getImageData(0,0,W,H).data);
@@ -12849,19 +15389,17 @@
     }],
     ["色阶…    Ctrl+L",()=>toneDialog("levels")],["曲线…    Ctrl+M",()=>toneDialog("curves")],
     ["亮度/对比度…",()=>toneDialog("bright")],["曝光度…",()=>toneDialog("exposure")],
-    ["色相/饱和度…    Ctrl+Alt+U",()=>toneDialog("hsl")],["色彩平衡…",()=>toneDialog("colorBalance")],
+    ["色相/饱和度…    Ctrl+U",()=>toneDialog("hsl")],["色彩平衡…",()=>toneDialog("colorBalance")],
     ["照片滤镜…",()=>toneDialog("photoFilter")],["渐变映射…",()=>toneDialog("gradientMap")],
     ["阈值…",()=>toneDialog("threshold")],["海报化…",()=>toneDialog("posterize")],"---",
     ["去色",()=>toneDialog("desat")],["反相",()=>toneDialog("invert")]
   ]);
   $("ps-layer-folder").onclick=()=>{
-    const f=createLayer("组 "+layers.length,"transparent",{isFolder:true});
-    const list=multi.size?layers.filter(l=>chosen(l)&&!l.isFolder):[];
-    const anchor=parent(activeLayer())||activeLayer()||layers.at(-1);
-    const index=layers.slice(0,layers.indexOf(anchor)+1).filter(l=>!list.includes(l)).length;
-    layers=layers.filter(l=>!list.includes(l));
-    for(const l of list)l.folderId=f.id;
-    layers.splice(index,0,...list,f);focusLayers([f]);changed("新建图层组");
+    if(multi.size){groupSelected();return}
+    const cur=activeLayer(),f=createLayer("组 "+(layers.filter(l=>l.isFolder).length+1),"transparent",{isFolder:true,folderId:cur?.folderId||0});
+    let pos=cur?activeIdx+1:layers.length;
+    while(pos<layers.length&&layers[pos].clipped&&layers[pos].folderId===f.folderId)pos++;
+    layers.splice(pos,0,f);focusLayers([f]);changed("新建图层组");
   };
   $("ps-layer-add").onclick=()=>{
     const l=createLayer("图层 "+(layers.length+1),"transparent");
@@ -12882,17 +15420,64 @@
     const inp=$("ps-dup-name");inp.focus();inp.select();
   }
   function duplicateLayerToDoc(src,target,newName){
-    const canvas=cloneCanvas(src.canvas),mask=cloneCanvas(src.mask);
-    const copy={...src,id:++target.layerSeq,name:newName,canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),fx:cloneFX(src.fx),textData:src.textData&&{...src.textData},shapeData:cloneShapeData(src.shapeData),smart:null,folderId:0,clipped:false,_thumbCache:null,background:false,...(src.background?{lockPos:false,alphaLock:false}:{})};
-    const at=clamp((target.activeIdx??-1)+1,0,target.layers.length);
-    target.layers.splice(at,0,copy);target.activeIdx=at;target.dirty=true;
-    if(src.isFolder){
-      let add=at+1;
-      for(const k of layers.filter(x=>x.folderId===src.id)){
-        const kc=cloneCanvas(k.canvas),km=cloneCanvas(k.mask);
-        const kcopy={...k,id:++target.layerSeq,name:k.name+" 副本",canvas:kc,ctx:kc.getContext("2d"),mask:km,maskCtx:km?.getContext("2d"),fx:cloneFX(k.fx),textData:k.textData&&{...k.textData},shapeData:cloneShapeData(k.shapeData),smart:null,folderId:copy.id,clipped:false,_thumbCache:null};
-        target.layers.splice(add++,0,kcopy);
+    // 目标标签未激活。插入点、图层编号和画布尺寸全部来自目标文档。
+    const dest=target.layers,byId=new Map(dest.map(l=>[l.id,l]));
+    let anchor=dest[target.activeIdx];
+    for(let n=0;anchor?.folderId&&n<dest.length;n++)anchor=byId.get(anchor.folderId);
+    let at=anchor?dest.indexOf(anchor)+1:dest.length;
+    while(dest[at]?.clipped)at++;
+    const originals=src.isFolder?layers.filter(l=>l===src||ancestorMatches(l,g=>g===src)):[src];
+    let next=dest.reduce((n,l)=>Math.max(n,l.id+1),target.layerSeq||1);
+    const ids=new Map(originals.map(l=>[l.id,next++]));
+    const linked=new Map(),usedSources=new Set(dest.map(l=>l.smart?.sourceId));
+    function copySmart(l){
+      if(!l.smart?.source)return null;
+      if(!linked.has(l.smart.sourceId)){
+        let sourceId;do{sourceId=nextSmartId()}while(usedSources.has(sourceId));
+        usedSources.add(sourceId);
+        linked.set(l.smart.sourceId,{sourceId,source:cloneCanvas(l.smart.source)});
       }
+      return {...smartStateMeta(l),...linked.get(l.smart.sourceId)};
+    }
+    function fit(canvas,x,y){
+      const out=makeCanvas(target.W,target.H);
+      if(canvas)out.getContext("2d").drawImage(canvas,x,y);
+      return out;
+    }
+    const copies=originals.map(l=>{
+      const {src:image,ms,b}=snapshot(l),x=b?.x||0,y=b?.y||0;
+      const canvas=fit(image,x,y),mask=ms?fit(ms,x,y):null;
+      const overflow=!l.isFolder&&image&&(x<0||y<0||x+image.width>target.W||y+image.height>target.H);
+      const backing=overflow?{x,y,canvas:cloneCanvas(image),mask:cloneCanvas(ms)}:null;
+      return {...l,id:ids.get(l.id),name:l===src?newName:l.name,folderId:ids.get(l.folderId)||0,
+        clipped:l!==src&&!!l.clipped,_glassBlurOf:ids.get(l._glassBlurOf)||null,
+        canvas,ctx:canvas.getContext("2d"),mask,maskCtx:mask?.getContext("2d"),backing,_thumbCache:null,
+        fx:cloneFX(l.fx),textData:l.textData?cloneTextData(l.textData):null,shapeData:cloneShapeData(l.shapeData),
+        adjustment:l.adjustment?JSON.parse(JSON.stringify(l.adjustment)):null,smart:copySmart(l),
+        _solidBox:l._solidBox?{...l._solidBox}:null,background:false,...(l.background?{lockPos:false,alphaLock:false}:{})};
+    });
+    // 先完成整个组再一次性插入。组头在成员上方，组内的剪贴链保持原顺序。
+    dest.splice(at,0,...copies);
+    const copy=copies[originals.indexOf(src)];
+    target.activeIdx=dest.indexOf(copy);target.layerSeq=next;target.dirty=true;
+    target.multi=new Set();target.editingMask=false;target.selFloatBuf=null;
+    // 不调用只针对当前标签的 pushHistory。未修改的目标图层复用上一个历史快照。
+    const prev=target.history?.[target.histIdx];
+    if(prev){
+      const shared=new Map(prev.layers.map(l=>[l.id,l]));
+      const states=dest.map(l=>{
+        if(shared.has(l.id)&&prev.floating?.layerId!==l.id)return shared.get(l.id);
+        return {id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+          solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
+          fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
+          textData:l.textData?cloneTextData(l.textData):null,...historySource(l),canvas:l.isFolder||l.adjustment?null:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),
+          mask:cloneCanvas(l.mask),backing:l.backing?{...l.backing,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null};
+      });
+      target.history=target.history.slice(0,target.histIdx+1);
+      target.history.push({...prev,label:"复制图层",dirty:true,activeIdx:target.activeIdx,multi:[],editingMask:false,
+        floating:null,selMask:cloneCanvas(target.selection?.mask),layers:states,smartSources:collectSmartSources(dest,prev)});
+      if(target.history.length>MAX_HIST)target.history.shift();
+      target.histIdx=target.history.length-1;
     }
     return copy;
   }
@@ -12916,25 +15501,32 @@
   $("ps-dup-name").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("ps-dup-confirm").click()}});
   $("ps-layer-dup").onclick=openDuplicateDialog;
   $("ps-layer-merge").onclick=()=>{
-    if(activeIdx<=0){toast("已是最底层，无法向下合并");return}
-    const top=layers[activeIdx],bot=layers[activeIdx-1];
-    if(top.isFolder||bot.isFolder){toast("文件夹不能直接合并");return}
-    if(top.adjustment||bot.adjustment||top.clipped||top.folderId!==bot.folderId){toast("请先解除剪贴或选择同组普通图层");return}
-    const src=(top.mask||hasAnyFX(top.fx))?renderLayerComposite(top):top.canvas;
-    bot.ctx.save();bot.ctx.globalAlpha=top.opacity/100;bot.ctx.globalCompositeOperation=top.blend;
-    bot.ctx.drawImage(src,0,0);bot.ctx.restore();
-    bot.textData=null;multi.clear();    layers.splice(activeIdx,1);activeIdx--;editingMask=false;render();renderLayerList();pushHistory("向下合并");
+    const active=activeLayer();if(!active)return;
+    if(isClipBase(active)){mergeClippingMask(active);return}
+    const picked=multi.size?layers.filter(chosen):layers.slice(Math.max(0,activeIdx-1),activeIdx+1);
+    if(picked.length<2){toast("已是最底层，无法向下合并");return}
+    const bot=picked[0];
+    if(picked.some(l=>l.isFolder||l.folderId!==bot.folderId||l.clipped||isClipBase(l)||l.adjustment)){
+      toast("请先解除剪贴或选择同组普通图层");return;
+    }
+    if(!pixelLayer(bot)||bot.pixelLock){toast("请先将下方图层栅格化并解锁图像像素");return}
+    if(picked.some(l=>!l.visible)){toast("请先显示要合并的图层");return}
+    const merged=createLayer(bot.name,"transparent",{folderId:bot.folderId,background:bot.background,lockPos:bot.lockPos,alphaLock:bot.alphaLock});
+    paintSiblingLayers(merged.ctx,picked);
+    layers[layers.indexOf(bot)]=merged;layers=layers.filter(l=>!picked.includes(l));focusLayers([merged]);
+    changed(picked.length>2?"合并图层":"向下合并");
   };
   $("ps-layer-del").onclick=()=>{
     if(!activeLayer())return;
-    const remove=new Set([...layers.filter(chosen),...targets()]);
+    const remove=new Set(layers.filter(x=>chosen(x)||ancestorMatches(x,chosen)));
     if(remove.size===layers.length){toast("至少保留一个图层");return}
+    for(const l of remove)if(!l.clipped)releaseClipsFrom(layers.indexOf(l)+1);
     layers=layers.filter(l=>!remove.has(l));focusLayers([layers[Math.min(activeIdx,layers.length-1)]]);changed("删除图层");
   };
 
   for(const b of app.querySelectorAll("[data-filter]"))b.onclick=()=>applyFilter(b.dataset.filter);
   for(const b of app.querySelectorAll("[data-xform]"))b.onclick=()=>transformLayer(b.dataset.xform);
-  bindBrushPop();
+  brushes.bind();
   $("ps-resize-canvas").onclick=()=>resizeDocument($("ps-resize-w").value,$("ps-resize-h").value,false);
   $("ps-resize-image").onclick=()=>resizeDocument($("ps-resize-w").value,$("ps-resize-h").value,true);
   $("ps-sel-all").onclick=()=>{combineSelection({kind:"rect",x:0,y:0,w:W,h:H},null,"replace")};
@@ -13042,7 +15634,7 @@
     optsBar.addEventListener("touchend",end,{passive:true,capture:true});
     optsBar.addEventListener("touchcancel",end,{passive:true,capture:true});
   })();
-  // 移动端横向滑动提示：在可滑动区域（顶部选项栏/底部工具栏/文字浮动栏）边缘显示呼吸箭头，滑到尽头自动消失。
+  // 横向工具条均提供可点击的端点提示，随滚动位置更新。
   const hscrollDefs=[];let hscrollRaf=0;
   function updateHScrollCues(){
     hscrollRaf=0;
@@ -13050,7 +15642,7 @@
     for(const d of hscrollDefs){
       const el=d.el,c=d.cues;
       const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
-      const visible=mobile&&el.offsetParent!==null&&cs.display!=="none"&&cs.visibility!=="hidden"&&r.width>40&&r.height>10&&r.bottom>0&&r.top<innerHeight;
+      const visible=(!d.mobileOnly||mobile)&&(!d.desktopOnly||!mobile)&&el.getClientRects().length>0&&cs.display!=="none"&&cs.visibility!=="hidden"&&r.width>40&&r.height>10&&r.bottom>0&&r.top<innerHeight;
       const set=(node,on,x,y)=>{
         if(!on){node.style.display="none";return}
         node.style.left=Math.round(x-12)+"px";
@@ -13062,7 +15654,7 @@
       if(max<=6){set(c.left,false);set(c.right,false);continue}
       const y=r.top+r.height/2;
       set(c.left,el.scrollLeft>4,Math.max(12,r.left+(d.leftOffset??14)),y);
-      set(c.right,el.scrollLeft<max-4,Math.min(innerWidth-12,r.right-(d.rightOffset??14)),y);
+      set(c.right,el.scrollLeft<max-4,Math.min(innerWidth-12,r.right-(d.rightOffset??14)-(el===optsBar?(el.querySelector(".ps-xf-actions")?.offsetWidth||0):0)),y);
     }
   }
   function scheduleHScrollCues(){
@@ -13072,22 +15664,32 @@
   (()=>{
     const defs=[
       {el:optsBar,rightOffset:16,leftOffset:14},
-      {el:$("ps-tools"),rightOffset:54,leftOffset:14},
+      {el:menubarNode?.querySelector(".ps-menu-list"),desktopOnly:true},
+      {el:docTabsEl},
+      {el:$("ps-tools"),mobileOnly:true,rightOffset:54,leftOffset:14},
       {el:textFloat,rightOffset:16,leftOffset:14}
     ].filter(d=>d.el);
     for(const d of defs){
       d.cues={};
       for(const side of ["left","right"]){
-        const c=document.createElement("div");
+        const c=document.createElement("button");c.type="button";
         c.className="ps-hscroll-cue is-"+side;
-        c.setAttribute("aria-hidden","true");
+        c.title=side==="right"?"向右滚动":"向左滚动";
+        c.setAttribute("aria-label",c.title);c.dataset.bar=d.el.id||"ps-menu-list";
+        c.addEventListener("pointerdown",e=>e.preventDefault());
+        c.onclick=()=>d.el.scrollBy({left:(side==="right"?1:-1)*Math.max(90,d.el.clientWidth*.65),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"instant":"smooth"});
         c.innerHTML=side==="right"
           ?'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5L8.5 7 4 11.5M8 2.5L12.5 7 8 11.5"/></svg>'
           :'<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5L5.5 7 10 11.5M6 2.5L1.5 7 6 11.5"/></svg>';
-        document.body.appendChild(c);
+        app.appendChild(c);
         d.cues[side]=c;
       }
       d.el.addEventListener("scroll",scheduleHScrollCues,{passive:true});
+      d.el.addEventListener("wheel",e=>{
+        if(e.defaultPrevented||e.ctrlKey||e.altKey||e.deltaX||!e.deltaY||d.el.scrollWidth<=d.el.clientWidth+5||d.mobileOnly&&innerWidth>900||d.desktopOnly&&innerWidth<=900)return;
+        if(e.target.closest("input:focus,select:focus"))return;
+        e.preventDefault();d.el.scrollLeft+=e.deltaY*(e.deltaMode===1?18:1);
+      },{passive:false});
       try{new ResizeObserver(scheduleHScrollCues).observe(d.el)}catch{}
       try{new MutationObserver(scheduleHScrollCues).observe(d.el,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]})}catch{}
       hscrollDefs.push(d);
@@ -13111,7 +15713,12 @@
   function clearSelModeTemp(){
     for(const b of optsBar.querySelectorAll("[data-selmode]"))b.classList.remove("is-temp");
   }
-  // 键盘快捷键（避开浏览器保留键：Ctrl+T/N/W、Ctrl+Shift+N/C/J/I 等统一改用 Ctrl+Alt+…）
+  // 编辑器内避免单独的 Alt 弹出浏览器菜单，保留 Alt 拖动的复制手势。
+  function suppressMenuAlt(e){
+    if(e.key==="Alt"&&!e.ctrlKey&&!e.metaKey&&!e.isComposing&&docs.length&&!document.querySelector("dialog[open]"))e.preventDefault();
+  }
+  window.addEventListener("keydown",suppressMenuAlt,true);
+  window.addEventListener("keyup",suppressMenuAlt,true);
   let layerPaneHot=false;
   const markLayerPaneHot=e=>{layerPaneHot=!!(e.target instanceof Element&&e.target.closest("#ps-pane-layers"))};
   document.addEventListener("pointerdown",markLayerPaneHot,true);
@@ -13120,10 +15727,18 @@
     syncSelModeTemp(e);
     if(e.key==="Escape"&&textMorePop){e.preventDefault();e.stopPropagation();closeTextMorePop();return}
     if(e.key==="Escape"&&warpPopup){e.preventDefault();e.stopPropagation();closeWarpPopup();return}
+    if(warpPopup?.contains(e.target))return;
     if(e.key==="Escape"&&cancelTextResize()){e.preventDefault();return}
     if(e.key==="Escape"&&$("ps-brush-pop")&&!$("ps-brush-pop").hidden){closeBrushPop();return}
     if(fillPickMode&&e.key==="Escape"){fillPickMode=false;canvasArea.style.cursor="";fillDlg.showModal();return}
-    if($("ps-tone").open||filterDlg.open||selMaskDlg.open||prefDlg?.open||sizeDlg?.open||newDlg.open||expDlg.open||expAsDlg.open||styleDlg.open||gradDlg.open||fillDlg.open||strokeDlg.open)return;
+    if(e.isComposing||document.querySelector("dialog[open]"))return;
+    if(openMenuKey&&e.key==="Escape"){e.preventDefault();closeMenus();return}
+    if(drawingMode?.on()&&e.key==="Tab")return;
+    if(drawingMode?.hotkey(e)){e.preventDefault();return}
+    if(action?.pointerId!=null){
+      if(e.key==="Escape")cancelCanvasPointer({pointerId:action.pointerId});
+      e.preventDefault();return;
+    }
     if(!e.ctrlKey&&!e.altKey&&!e.shiftKey&&["F5","F6","F7","F8"].includes(e.key)){
       e.preventDefault();
       if(e.key==="F5"){if(!docs.length){toast("请先新建或打开文档");return}toggleBrushPop()}
@@ -13133,58 +15748,69 @@
       return;
     }
     const k=e.key.toLowerCase();
-    if(openMenuKey&&k==="escape"){closeMenus();return}
     if(!menu.hidden&&k==="escape"){menu.hidden=true;return}
     const tgt=e.target instanceof Element?e.target:null;
     const inText=!!tgt?.closest("textarea,input[type=text],input[type=search],input[type=email],input[type=url],input[type=password],input:not([type]),[contenteditable='true']");
     if(inText)return;
     const ctrl=e.ctrlKey||e.metaKey;
-    if(e.shiftKey&&!ctrl&&!e.altKey&&e.key==="F5"){e.preventDefault();toast("填充已改用 Alt+F5（Shift+F5 会刷新页面）");return}
+    if(e.shiftKey&&!ctrl&&!e.altKey&&e.key==="F5"){e.preventDefault();if(docs.length)openFillDialog();return}
     const inField=!!tgt?.closest("input,select");
+    if(xform&&!warpPopup){
+      if(k==="escape"&&xform.split){e.preventDefault();clearWarpSelection(xform);renderToolOpts();drawOverlay();return}
+      if(k==="escape"){e.preventDefault();cancelTransform();return}
+      if(k==="enter"&&!tgt?.closest("button,select")){e.preventDefault();tgt?.blur();commitTransform();return}
+      if(ctrl&&(k==="z"||k==="y")){
+        e.preventDefault();undoWarp(xform,k==="y"||e.shiftKey);return;
+      }
+      if(!inField&&!ctrl&&!e.altKey&&["arrowup","arrowdown","arrowleft","arrowright"].includes(k)){
+        e.preventDefault();const n=e.shiftKey?10:1;
+        nudgeTransform(xform,k==="arrowleft"?-n:k==="arrowright"?n:0,k==="arrowup"?-n:k==="arrowdown"?n:0,e.repeat);return;
+      }
+      if(xform.deform==="warp"&&ctrl&&k==="h"){e.preventDefault();xform.extrasHidden=!xform.extrasHidden;drawOverlay();return}
+      if(!inField&&(k==="delete"||k==="backspace")){
+        e.preventDefault();if(xform.deform==="warp")eraseWarpSelection(xform);return;
+      }
+    }
     if(inField&&!ctrl&&!e.altKey)return;
-    // 旧版 PS 键位在浏览器里会被 Edge / Windows 抢占：尽量拦住并提示新的安全组合键
-    if(ctrl&&!e.altKey&&!e.shiftKey){
-      const hint={w:"关闭文档改用 Ctrl+Alt+W",n:"新建改用 Ctrl+Alt+N",o:"打开改用 Ctrl+Alt+O",t:"自由变换改用 Ctrl+Alt+T",u:"色相/饱和度改用 Ctrl+Alt+U",r:"标尺改用 Ctrl+Alt+Shift+R",j:"拷贝图层改用 Ctrl+Alt+J",p:""}[k];
-      if(hint!==undefined){e.preventDefault();if(hint)toast("浏览器快捷键冲突："+hint);return}
-    }
-    if(ctrl&&e.shiftKey&&!e.altKey){
-      const hint={n:"新建图层改用 Ctrl+Alt+Shift+N",c:"合并拷贝改用 Ctrl+Alt+Shift+C",j:"剪切图层改用 Ctrl+Alt+Shift+J",i:"反选/内部命令改用 Ctrl+Alt+Shift+I",b:"自动颜色改用 Ctrl+Alt+B",d:"重新选择改用 Ctrl+Alt+Shift+D",l:"自动色调改用 Ctrl+Alt+L",w:"关闭全部改用 Ctrl+Alt+Shift+W"}[k];
-      if(hint){e.preventDefault();toast("浏览器快捷键冲突："+hint);return}
-    }
+    if(ctrl&&e.shiftKey&&e.altKey&&k==="k"){e.preventDefault();window.openPsGuide?.("keys");return}
     if(ctrl&&!e.altKey&&!e.shiftKey&&k==="q"){e.preventDefault();toast("请直接关闭浏览器标签页退出");return}
     if(e.key==="Tab"&&!textEdit){e.preventDefault();toggleImmersive();return}
-    // 只注册不会被 Edge / Windows 抢占的组合键，浏览器保留键避开
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="n"){e.preventDefault();openNewDialog();return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="o"){e.preventDefault();openFileDialog();return}
+    // 采用桌面快捷键，同时兼容已习惯的网页组合键。
+    if(ctrl&&!e.shiftKey&&k==="n"){e.preventDefault();openNewDialog();return}
+    if(ctrl&&!e.shiftKey&&k==="o"){e.preventDefault();openFileDialog();return}
     if(ctrl&&!e.shiftKey&&!e.altKey&&k==="k"){e.preventDefault();openPrefDialog();return}
     if(ctrl&&!e.shiftKey&&!e.altKey&&k==="p"){e.preventDefault();toast("网页版暂不支持直接打印，请用「文件 > 导出」保存 PNG 或 PSD 后打印");return}
     if(!docs.length)return;
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="w"){e.preventDefault();closeDoc(activeDocId);return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="w"){e.preventDefault();while(docs.length)closeDoc(docs[docs.length-1].id);return}
+    if(ctrl&&e.shiftKey&&!e.altKey&&k==="a"){e.preventDefault();openPhotoFilter();return}
+    if(ctrl&&!e.shiftKey&&k==="w"){e.preventDefault();closeDoc(activeDocId);return}
+    if(ctrl&&e.shiftKey&&k==="w"){e.preventDefault();closeAllDocs();return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="i"){e.preventDefault();openSizeDialog("image");return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="c"){e.preventDefault();openSizeDialog("canvas");return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="z"){e.preventDefault();restoreHistory(history.length-1);return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="t"){e.preventDefault();startTransform();return}
+    if(!e.shiftKey&&(ctrl&&(k==="t"||e.code==="KeyT")||!ctrl&&!e.altKey&&k==="f2")){
+      e.preventDefault();if(!e.repeat&&!xform&&!action)startTransform();return;
+    }
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="e"){e.preventDefault();openExportAsDialog("doc");return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="n"){e.preventDefault();$("ps-layer-add").click();return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="j"){e.preventDefault();layerViaCopy();return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="j"){e.preventDefault();layerViaCut();return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="c"){e.preventDefault();copySelectionToClip(true);return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="r"){e.preventDefault();$("ps-ruler-btn").click();return}
+    if(ctrl&&e.shiftKey&&k==="n"){e.preventDefault();$("ps-layer-add").click();return}
+    if(ctrl&&!e.shiftKey&&k==="j"){e.preventDefault();layerViaCopy();return}
+    if(ctrl&&e.shiftKey&&k==="j"){e.preventDefault();layerViaCut();return}
+    if(ctrl&&e.shiftKey&&k==="c"){e.preventDefault();copySelectionToClip(true);return}
+    if(ctrl&&((e.altKey&&e.shiftKey)||(!e.altKey&&!e.shiftKey))&&k==="r"){e.preventDefault();$("ps-ruler-btn").click();return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="r"){e.preventDefault();openSelectMaskDialog();return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="l"){e.preventDefault();autoTone("autoTone");return}
+    if(ctrl&&e.altKey!==e.shiftKey&&k==="l"){e.preventDefault();autoTone("autoTone");return}
     if(ctrl&&e.altKey&&e.shiftKey&&k==="l"){e.preventDefault();autoTone("autoContrast");return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="b"){e.preventDefault();autoTone("autoColor");return}
-    if(ctrl&&e.altKey&&!e.shiftKey&&k==="u"){e.preventDefault();toneDialog("hsl");return}
+    if(ctrl&&e.altKey!==e.shiftKey&&k==="b"){e.preventDefault();autoTone("autoColor");return}
+    if(ctrl&&!e.shiftKey&&k==="u"){e.preventDefault();toneDialog("hsl");return}
+    if(ctrl&&!e.altKey&&e.shiftKey&&k==="s"){e.preventDefault();savePSD(true);return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="s"){e.preventDefault();savePSD(false);return}
     if(ctrl&&!e.altKey&&k==="s"){e.preventDefault();savePSD(false);return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="d"){e.preventDefault();reselectLast();return}
-    if(ctrl&&e.altKey&&e.shiftKey&&k==="i"){e.preventDefault();invertSelection();return}
+    if(ctrl&&e.shiftKey&&k==="d"){e.preventDefault();reselectLast();return}
+    if(ctrl&&e.shiftKey&&k==="i"){e.preventDefault();invertSelection();return}
     if(e.altKey&&!ctrl&&e.key==="F5"){e.preventDefault();openFillDialog();return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="f"){e.preventDefault();repeatLastFilter();return}
     if(ctrl&&e.altKey&&!e.shiftKey&&k==="p"){e.preventDefault();openCommandPalette();return}
     if(ctrl&&!e.shiftKey&&k==="e"){e.preventDefault();$("ps-layer-merge").click();return}
-    if(ctrl&&e.shiftKey&&k==="e"){e.preventDefault();mergeVisibleLayers();return}
+    if(ctrl&&e.shiftKey&&k==="e"){e.preventDefault();if(e.altKey)stampVisible();else mergeVisibleLayers();return}
     if(ctrl&&e.altKey&&k==="g"){e.preventDefault();toggleClip();return}
     if(ctrl&&!e.altKey&&k==="g"){e.preventDefault();if(e.shiftKey)ungroupSelected();else groupSelected();return}
     if(ctrl&&!e.altKey&&(e.code==="BracketLeft"||e.code==="BracketRight")){e.preventDefault();const up=e.code==="BracketRight";if(e.shiftKey)moveSelectedLayers(up?"top":"bottom");else moveSelectedLayers(up?"up":"down");return}
@@ -13211,8 +15837,8 @@
     if(ctrl&&!e.altKey&&k==="c"){e.preventDefault();copySelectionToClip(false);return}
     if(ctrl&&k==="x"){e.preventDefault();cutSelectionToClip();return}
     if(ctrl&&k==="v"&&appClip){e.preventDefault();pasteFromAppClip();return}
-    if(ctrl&&k==="z"){e.preventDefault();if(e.shiftKey)restoreHistory(histIdx+1);else undoStep();return}
-    if(ctrl&&k==="y"){e.preventDefault();restoreHistory(histIdx+1);return}
+    if(ctrl&&k==="z"){e.preventDefault();if(e.shiftKey)redoStep();else undoStep();return}
+    if(ctrl&&k==="y"){e.preventDefault();redoStep();return}
     if(ctrl&&k==="a"){e.preventDefault();combineSelection({kind:"rect",x:0,y:0,w:W,h:H},null,"replace");return}
     if(ctrl&&k==="d"){e.preventDefault();clearSelection(true);return}
     if(e.key==="Delete"||e.key==="Backspace"){
@@ -13229,7 +15855,8 @@
         selFloatBuf.dx+=dx;selFloatBuf.dy+=dy;selFloatBuf.moved=true;
         saveFloatStep();return;
       }
-      moveItems(targets().map(snapshot),dx,dy,true);changed("微调位置");
+      const moved=targets().map(moveSnapshot);
+      moveItems(moved,dx,dy,true);histChangedIds=new Set(moved.map(i=>i.l.id));changed("微调位置",moveDamage(moved,dx,dy));
       return;
     }
     if(e.shiftKey&&!ctrl&&!e.altKey&&k==="w"){
@@ -13250,10 +15877,10 @@
     if(map[k]){
       e.preventDefault();
       if(k==="t"){if(e.shiftKey)selectTextTool(toolOpts.textDir==="vertical"?"horizontal":"vertical");else selectTextTool(toolOpts.textDir==="vertical"?"vertical":"horizontal");return}
-      if(k==="u"&&tool==="shape"){
+      if(k==="u"&&e.shiftKey){
         const cur=SHAPE_CYCLE.includes(toolOpts.shapeType)?toolOpts.shapeType:"rect";
         toolOpts.shapeType=SHAPE_CYCLE[(SHAPE_CYCLE.indexOf(cur)+1)%SHAPE_CYCLE.length];
-        setTool("shape");renderToolOpts();
+        setTool("shape",true);renderToolOpts();
         toast("形状工具："+({rect:"矩形",roundrect:"圆角矩形",ellipse:"椭圆",triangle:"三角形",polygon:"多边形",star:"星形",line:"直线",arrow:"箭头",custom:"自定形状"})[toolOpts.shapeType]);
         return;
       }
@@ -13268,11 +15895,11 @@
       const dir=k==="]"?1:-1;
       if(e.shiftKey&&(tool==="brush"||tool==="eraser")){
         const p=tool==="brush"?"brushHard":"eraserHard";
-        toolOpts[p]=clamp(toolOpts[p]+dir*10,0,100);toast((tool==="brush"?"画笔":"橡皮擦")+"硬度 "+toolOpts[p]+"%");renderToolOpts();
+        toolOpts[p]=clamp(toolOpts[p]+dir*10,0,100);brushes.readBar(p);toast((tool==="brush"?"画笔":"橡皮擦")+"硬度 "+toolOpts[p]+"%");renderToolOpts();
       }else{
         const p=tool==="pencil"?"pencilSize":tool==="brush"?"brushSize":tool==="eraser"?"eraserSize":tool==="clone"?"cloneSize":tool==="replaceColor"?"replaceSize":tool==="mixer"?"mixerSize":tool==="heal"?"healSize":"histSize";
         const step=tool==="pencil"?(toolOpts[p]<=4?1:4):(tool==="clone"||tool==="heal"||tool==="histbrush"?8:4);
-        toolOpts[p]=clamp(toolOpts[p]+dir*step,1,tool==="pencil"?128:tool==="replaceColor"?180:tool==="mixer"?200:300);renderToolOpts();
+        toolOpts[p]=clamp(toolOpts[p]+dir*step,1,tool==="pencil"?128:tool==="replaceColor"?180:tool==="mixer"?200:["brush","eraser"].includes(tool)?500:300);if(/^(brush|eraser)/.test(p))brushes.readBar(p);renderToolOpts();
       }
     }
   });
@@ -13416,20 +16043,61 @@
   for(const b of sideEl.querySelectorAll("[data-inspector-tab]"))b.onclick=()=>showInspectorTab(b.dataset.inspectorTab);
   for(const b of sideEl.querySelectorAll("[data-layer-tab]"))b.onclick=()=>showLayerTab(b.dataset.layerTab);
   $("ps-prop-toggle").onclick=()=>toggleDock("prop");
-  // 三块面板之间可拖拽调整高度
+  $("ps-prop-align").innerHTML=layerAlignButtons();
+  // 拖动时给下一块面板和图层操作栏留出空间，防止调整后找不到图层列表。
   for(const rz of sideEl.querySelectorAll(".ps-panel-resizer")){
-    rz.addEventListener("pointerdown",e=>{
-      e.preventDefault();rz.setPointerCapture(e.pointerId);
-      const which=rz.dataset.resize,block=which==="color"?$("ps-palette"):$("ps-block-inspector");if(!block)return;
-      const startY=e.clientY,startH=block.getBoundingClientRect().height,minH=which==="color"?90:90;
-      const maxH=Math.max(minH,sideEl.clientHeight-120);
-      const move=ev=>{const h=clamp(startH+ev.clientY-startY,minH,maxH);block.style.flex="0 0 "+h+"px";block.style.height=h+"px"};
-      const up=()=>{rz.removeEventListener("pointermove",move);rz.removeEventListener("pointerup",up);rz.removeEventListener("pointercancel",up);try{rz.releasePointerCapture(e.pointerId)}catch{};drawOverlay?.()};
-      rz.addEventListener("pointermove",move);rz.addEventListener("pointerup",up);rz.addEventListener("pointercancel",up);
+    const color=rz.dataset.resize==="color",block=$(color?"ps-palette":"ps-block-inspector");
+    if(!block)continue;
+    const palette=$("ps-palette"),props=$("ps-block-inspector"),layerPanel=$("ps-block-layers");
+    const minimum=n=>n.classList.contains("is-collapsed")?n.getBoundingClientRect().height:Math.max(90,parseFloat(getComputedStyle(n).minHeight)||0);
+    const maxHeight=()=>{
+      const other=color?props:palette;
+      const reserve=other.style.height||!color?other.getBoundingClientRect().height:minimum(other);
+      return Math.max(minimum(block),sideEl.clientHeight-reserve-minimum(layerPanel)-16);
+    };
+    function syncHandle(){
+      if(!rz.offsetHeight)return;
+      const h=Math.round(block.getBoundingClientRect().height);
+      rz.setAttribute("aria-valuemin",Math.min(h,Math.round(minimum(block))));
+      rz.setAttribute("aria-valuemax",Math.max(h,Math.round(maxHeight())));
+      rz.setAttribute("aria-valuenow",h);
+    }
+    function resize(height){
+      const h=Math.round(clamp(height,minimum(block),maxHeight()));
+      block.style.height=h+"px";block.style.flex="0 1 "+h+"px";syncHandle();
+    }
+    function reset(){block.style.flex="";block.style.height="";syncHandle()}
+    rz.tabIndex=0;rz.setAttribute("aria-label",rz.title);rz.setAttribute("aria-controls",block.id);
+    rz.addEventListener("keydown",e=>{
+      if(e.key==="Enter"||e.key==="Home")reset();
+      else if(e.key==="ArrowUp"||e.key==="ArrowDown")resize(block.getBoundingClientRect().height+(e.key==="ArrowUp"?-1:1)*(e.shiftKey?32:8));
+      else return;
+      e.stopPropagation();e.preventDefault();
     });
-    rz.addEventListener("dblclick",()=>{const which=rz.dataset.resize,block=which==="color"?$("ps-palette"):$("ps-block-inspector");if(block){block.style.flex="";block.style.height=""}});
+    if(typeof ResizeObserver!=="undefined")new ResizeObserver(syncHandle).observe(block);
+    rz.addEventListener("pointerdown",e=>{
+      if(e.button!==0||block.classList.contains("is-collapsed"))return;
+      e.preventDefault();rz.setPointerCapture(e.pointerId);rz.classList.add("is-resizing");
+      const startY=e.clientY,startH=block.getBoundingClientRect().height;
+      const move=ev=>{if(ev.pointerId===e.pointerId)resize(startH+ev.clientY-startY)};
+      const up=ev=>{
+        if(ev.pointerId!==e.pointerId)return;
+        rz.classList.remove("is-resizing");rz.removeEventListener("pointermove",move);
+        for(const type of ["pointerup","pointercancel","lostpointercapture"])rz.removeEventListener(type,up);
+        if(rz.hasPointerCapture(e.pointerId))rz.releasePointerCapture(e.pointerId);
+        drawOverlay();
+      };
+      rz.addEventListener("pointermove",move);
+      for(const type of ["pointerup","pointercancel","lostpointercapture"])rz.addEventListener(type,up);
+    });
+    rz.addEventListener("dblclick",reset);
   }
   let inspectorBound=false,channelBound=false;
+  function toggleShapeRatio(){
+    toolOpts.shapeLockRatio=toolOpts.shapeLockRatio===false;
+    $("ps-frame-link").setAttribute("aria-pressed",String(toolOpts.shapeLockRatio));
+    if(tool==="shape")renderToolOpts();
+  }
   function syncInspectorProps(){
     const l=activeLayer(),hasDoc=docs.length>0;
     const nameEl=$("ps-prop-layer-name"),metaEl=$("ps-prop-layer-meta"),icoEl=$("ps-prop-layer-icon");
@@ -13441,19 +16109,31 @@
       metaEl.textContent="";if(icoEl)icoEl.textContent="▣";
     }else{
       nameEl.textContent=l.name||"图层";
-      const typ=l.isFolder?"组":l.adjustment?"调整图层":l.textData?"文字图层":l.shapeData?"形状图层":editingMask?"蒙版":"像素图层";
+      const typ=editingMask?"蒙版":l.isFolder?"组":l.adjustment?"调整图层":l.textData?"文字图层":editableShape(l)?(l.smart?"形状 · 智能对象":"形状图层"):l.smart?"智能对象":"像素图层";
       metaEl.textContent=box?`${typ} · ${Math.round(box.x)},${Math.round(box.y)} · ${Math.round(box.w)}×${Math.round(box.h)}`:`${typ} · ${W}×${H}`;
-      if(icoEl)icoEl.textContent=l.isFolder?"📁":l.adjustment?"◐":l.textData?"T":l.shapeData?"⬚":"▣";
+      if(editableShape(l))metaEl.textContent=typ;
+      if(icoEl)icoEl.textContent=l.isFolder?"📁":l.adjustment?"◐":l.textData?"T":editableShape(l)?"⬚":"▣";
       if(l.textData&&!l.isFolder){/* 文字属性由下方专用面板接管 */}
     }
+    const sd=editableShape(l),hasSize=!!sd&&!isShapeLine(sd);
+    if(sd)box=shapeFrame(l);
+    const angleEl=$("ps-shape-angle");angleEl.parentElement.hidden=!sd;
+    angleEl.disabled=!!(l?.lockPos||editingMask||xform||multi.size);
+    if(sd&&angleEl!==document.activeElement)angleEl.value=+shapeRotation(l).toFixed(2);
     const boxEl=$("ps-layer-transform");
+    $("ps-frame-link").hidden=!hasSize;
+    const frameLocked=!l||l.isFolder||l.lockPos||!!xform||editingMask||multi.size>0;
+    for(const btn of boxEl.querySelectorAll("button"))btn.disabled=!!frameLocked;
+    $("ps-frame-link").setAttribute("aria-pressed",String(toolOpts.shapeLockRatio!==false));
+    boxEl.classList.toggle("with-ratio",hasSize);
     if(boxEl){
       for(const inp of boxEl.querySelectorAll("input[data-lframe]")){
-        const k=inp.dataset.lframe,disabled=!l||l.isFolder;
-        inp.disabled=disabled;
-        if(!disabled){
+        const k=inp.dataset.lframe,disabled=!l||l.isFolder||l.lockPos||!!xform||editingMask||multi.size>0;
+        inp.disabled=!!disabled;
+        if(!l||l.isFolder)inp.value="";
+        else{
           const v=k==="w"?(box?box.w:W):k==="h"?(box?box.h:H):k==="x"?(box?box.x:0):(box?box.y:0);
-          if(document.activeElement!==inp)inp.value=Math.round(v);
+          if(document.activeElement!==inp)inp.value=hasSize&&(k==="w"||k==="h")?+(sd[k]*shapeScale(l)[k]).toFixed(2):+v.toFixed(2);
         }
       }
     }
@@ -13461,7 +16141,7 @@
     if(!sfEl&&$("ps-inspector-props")){
       sfEl=document.createElement("details");sfEl.id="ps-smart-filters";sfEl.open=true;
       sfEl.innerHTML='<summary>智能滤镜</summary><div id="ps-smart-filter-list"></div>';
-      $("ps-inspector-props").insertBefore(sfEl,$("ps-shape-props"));
+      $("ps-shape-props").after(sfEl);
       sfEl.addEventListener("click",e=>{
         const l2=activeLayer();if(!l2?.smart)return;
         const row=e.target.closest("[data-sf-row]");if(!row)return;
@@ -13484,28 +16164,12 @@
         });
       }
     }
-    const sd=l?.shapeData&&!l.isFolder?l.shapeData:null;
     const shapePropsEl=$("ps-shape-props");
-    if(shapePropsEl){
-      shapePropsEl.hidden=!hasDoc||!sd;
-      if(sd){
-        const setVal=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
-        const f=$("ps-shape-fill");if(f&&document.activeElement!==f)f.value=sd.fill||"#000000";
-        const sc=$("ps-shape-stroke");if(sc&&document.activeElement!==sc)sc.value=sd.stroke||"#000000";
-        $("ps-shape-fill-on").checked=sd.fillOn!==false;
-        $("ps-shape-stroke-on").checked=!!sd.strokeOn;
-        setVal("ps-shape-stroke-w",Math.round(Number(sd.strokeWidth)||0));
-        setVal("ps-shape-angle",Math.round((Number(sd.angle)||0)*10)/10);
-        const rr=sd.radii||[0,0,0,0],map={r0:0,r1:1,r2:3,r3:2};
-        for(const [id,idx] of Object.entries(map))setVal("ps-shape-"+id,Math.round(Number(rr[idx])||0));
-        const rsum=$("ps-shape-r-summary");if(rsum)rsum.textContent=[rr[0],rr[1],rr[3],rr[2]].map(v=>Math.round(Number(v)||0)+"像素").join(" ");
-        for(const b of $("ps-shape-align")?.querySelectorAll("[data-shape-align]")||[])b.setAttribute("aria-pressed",String((sd.strokeAlign||"center")===b.dataset.shapeAlign));
-        $("ps-shape-link")?.setAttribute("aria-pressed",String(sd.linked!==false));
-      }
-    }
+    shapePropsEl.hidden=!hasDoc||!sd;
+    syncShapeFields(sd,l);
     const glassBox=$("ps-glass-box");
     if(glassBox){
-      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked&&!l._glassBlurOf&&(!!l.shapeData||!!l.fx?.backdropBlur?.on);
+      const canGlass=hasDoc&&!!l&&!l.isFolder&&!l.adjustment&&!l.locked&&!l._glassBlurOf&&(!!editableShape(l)||!!l.fx?.backdropBlur?.on);
       glassBox.hidden=!canGlass;
       if(canGlass){
         const on=!!l.fx?.backdropBlur?.on;
@@ -13518,14 +16182,14 @@
         }
       }
     }
-    for(const b of $("ps-prop-align")?.querySelectorAll("button")||[])b.disabled=!l||l.isFolder;
+    for(const b of $("ps-prop-align")?.querySelectorAll("button")||[])b.disabled=!l||l.isFolder||(l.lockPos&&!multi.size);
     for(const b of $("ps-prop-quick")?.querySelectorAll("button")||[])b.disabled=!l;
     if(!inspectorBound){
       $("ps-glass-presets")?.addEventListener("click",e=>{
         if(!e.target.closest("#ps-glass-blur-btn"))return;
         const l=activeLayer();
         if(!l||l.isFolder||l.adjustment){toast("请先选择形状图层");return}
-        if(!l.shapeData&&!l.fx?.backdropBlur?.on){toast("高斯模糊快捷按钮仅支持形状图层");return}
+        if(!editableShape(l)&&!l.fx?.backdropBlur?.on){toast("高斯模糊快捷按钮仅支持形状图层");return}
         const run=()=>{const l2=activeLayer();if(!l2||l2.isFolder||l2.adjustment)return;if(l2.fx?.backdropBlur?.on)materializeGlassLayer(l2);else applyGlassShortcut(l2)};
         if(needBlurFallbackNotice()){showBlurFallbackNotice(run);return}
         run();
@@ -13534,10 +16198,11 @@
       boxEl?.addEventListener("change",e=>{
         const inp=e.target.closest("input[data-lframe]");if(!inp)return;
         const l=activeLayer();if(!l||l.isFolder)return;
-        if(l.lockPos&&["x","y"].includes(inp.dataset.lframe)){toast("图层位置已锁定");syncInspectorProps();return}
-        const b=layerContentBounds(l)||{x:0,y:0,w:W,h:H},v=Number(inp.value);
+        if(l.lockPos){toast("图层位置已锁定");syncInspectorProps();return}
+        const b=shapeFrame(l)||layerContentBounds(l)||{x:0,y:0,w:W,h:H},v=inp.valueAsNumber;
         if(!isFinite(v)){syncInspectorProps();return}
         const k=inp.dataset.lframe;let m=new DOMMatrix(),msg="变换图层";
+        if((k==="w"||k==="h")&&editableShape(l)&&!isShapeLine(editableShape(l))){setShapeSize(k,v);return}
         if(l.shapeData){
           const sd=l.shapeData;
           if(k==="w"&&v>=1&&b.w>0){const sx=clamp(v/b.w,0.01,20);sd.x=b.x+(sd.x-b.x)*sx;sd.w=Math.max(1,sd.w*sx);
@@ -13563,10 +16228,11 @@
       });
       boxEl?.addEventListener("click",e=>{
         const btn=e.target.closest("[data-lframe='flipX'],[data-lframe='flipY']");if(!btn)return;
-        const l=activeLayer();if(!l||l.isFolder)return;const b=layerContentBounds(l);if(!b)return;
+        const l=activeLayer();if(!l||l.isFolder||l.lockPos)return;const b=shapeFrame(l)||layerContentBounds(l);if(!b)return;
         const cx=b.x+b.w/2,cy=b.y+b.h/2;
         if(l.shapeData){
           const sd=l.shapeData;
+          if(sd.radii){const [tl,tr,br,bl]=sd.radii;sd.radii=btn.dataset.lframe==="flipX"?[tr,tl,bl,br]:[bl,br,tr,tl]}
           if(btn.dataset.lframe==="flipX"){sd.x=2*cx-(sd.x+sd.w);if(sd.p0){sd.p0.x=2*cx-sd.p0.x;sd.p1.x=2*cx-sd.p1.x}sd.angle=-sd.angle}
           else{sd.y=2*cy-(sd.y+sd.h);if(sd.p0){sd.p0.y=2*cy-sd.p0.y;sd.p1.y=2*cy-sd.p1.y}sd.angle=-sd.angle}
           renderShapeLayer(l);changed(btn.dataset.lframe==="flipX"?"水平翻转形状":"垂直翻转形状");return;
@@ -13576,12 +16242,7 @@
       });
       $("ps-prop-align")?.addEventListener("click",e=>{
         const btn=e.target.closest("[data-lalign]");if(!btn)return;
-        const l=activeLayer();if(!l||l.isFolder)return;const b=layerContentBounds(l);if(!b)return;
-        let dx=0,dy=0;const k=btn.dataset.lalign;
-        if(k==="left")dx=-b.x;else if(k==="hcenter")dx=(W-b.w)/2-b.x;else if(k==="right")dx=W-b.w-b.x;
-        else if(k==="top")dy=-b.y;else if(k==="vcenter")dy=(H-b.h)/2-b.y;else if(k==="bottom")dy=H-b.h-b.y;
-        if(!dx&&!dy)return;
-        mapLayer(snapshot(l),new DOMMatrix().translate(Math.round(dx),Math.round(dy)),true);changed("对齐图层");
+        alignLayers(btn.dataset.lalign);
       });
       $("ps-prop-quick")?.addEventListener("click",e=>{
         const btn=e.target.closest("[data-quick]");if(!btn)return;const l=activeLayer();if(!l)return;const k=btn.dataset.quick;
@@ -13589,36 +16250,38 @@
           if(l.isFolder){toast("文件夹请展开后对齐内部图层");return}
           const b=layerContentBounds(l);if(!b)return;
           mapLayer(snapshot(l),new DOMMatrix().translate(Math.round((W-b.w)/2-b.x),Math.round((H-b.h)/2-b.y)),true);changed("居中到画布");
-        }else if(k==="fit"){transformLayer("fit")}
+        }else if(k==="camera"){openPhotoFilter()}
+        else if(k==="fit"){transformLayer("fit")}
         else if(k==="clear"){
           if(l.isFolder||l.textData){toast("文字图层和文件夹不能直接清空像素");return}
           l.ctx.clearRect(0,0,W,H);l.backing=null;dropLayerSolid(l);changed("清空当前层");
         }else if(k==="dup"){openDuplicateDialog()}
       });
       // 形状属性面板交互
-      const withShape=(fn)=>{const l=activeLayer();if(!l?.shapeData)return false;fn(l.shapeData);renderShapeLayer(l);render();return true};
-      const commitShape=(label)=>{const l=activeLayer();if(!l?.shapeData)return;renderLayerList();syncInspectorProps();changed(label)};
-      const bindLive=(id,evName,mutate,label)=>{const el=$(id);if(!el)return;el.addEventListener("input",e=>{withShape(sd=>mutate(sd,e.target.value,e.target))});el.addEventListener("change",e=>{if(withShape(sd=>mutate(sd,e.target.value,e.target)))commitShape(label)})};
-      bindLive("ps-shape-fill","input",(sd,v)=>{sd.fill=v;sd.fillOn=true},"修改形状填充颜色");
-      bindLive("ps-shape-stroke","input",(sd,v)=>{sd.stroke=v;sd.strokeOn=true},"修改形状描边颜色");
-      bindLive("ps-shape-stroke-w","input",(sd,v)=>{sd.strokeWidth=clamp(Number(v)||0,0,500)},"调整形状描边宽度");
-      bindLive("ps-shape-angle","input",(sd,v)=>{sd.angle=Number(v)||0},"旋转形状");
-      $("ps-shape-fill-on")?.addEventListener("change",e=>{if(withShape(sd=>{sd.fillOn=e.target.checked}))commitShape("切换形状填充")});
-      $("ps-shape-stroke-on")?.addEventListener("change",e=>{if(withShape(sd=>{sd.strokeOn=e.target.checked}))commitShape("切换形状描边")});
-      const rMap={r0:0,r1:1,r2:3,r3:2};
-      for(const [rid,idx] of Object.entries(rMap)){
-        const el=$("ps-shape-"+rid);if(!el)continue;
-        const mut=(sd,v)=>{const lim=Math.min(sd.w,sd.h)/2,num=clamp(Number(v)||0,0,Math.max(0,lim));if(!sd.radii)sd.radii=[0,0,0,0];if(sd.linked!==false)sd.radii=[num,num,num,num];else sd.radii[idx]=num};
-        el.addEventListener("input",e=>withShape(sd=>mut(sd,e.target.value)));
-        el.addEventListener("change",e=>{if(withShape(sd=>mut(sd,e.target.value)))commitShape("调整形状圆角")});
-      }
-      $("ps-shape-link")?.addEventListener("click",()=>{const l=activeLayer();if(!l?.shapeData)return;const sd=l.shapeData;sd.linked=sd.linked===false;if(sd.linked){const r=Math.max(...(sd.radii||[0,0,0,0]));sd.radii=[r,r,r,r]}renderShapeLayer(l);render();renderLayerList();syncInspectorProps()});
-      $("ps-shape-align")?.addEventListener("click",e=>{const btn=e.target.closest("[data-shape-align]");if(!btn)return;if(withShape(sd=>{sd.strokeAlign=btn.dataset.shapeAlign}))commitShape("修改描边对齐")});
+      bindShapeControls($("ps-shape-props"));
+      bindShapeControls(optsBar);
+      $("ps-frame-link").onclick=toggleShapeRatio;
+      $("ps-shape-angle").onchange=e=>{
+        const l=activeLayer(),sd=editableShape(l),v=e.target.valueAsNumber;if(!sd||l.lockPos||!isFinite(v))return;
+        if(l.smart){
+          const p=shapeFrame(l),cx=p.x+p.w/2,cy=p.y+p.h/2;
+          mapLayer(snapshot(l),new DOMMatrix().translate(cx,cy).rotate(v-shapeRotation(l)).translate(-cx,-cy),true);
+          changed("旋转形状");
+        }else changeShape(s=>s.angle=v%360,"旋转形状");
+      };
+      $("ps-shape-link").onclick=()=>changeShape(sd=>{
+        sd.linked=sd.linked===false;
+        if(sd.linked)sd.radii.fill(sd.radii[0]);
+      },"切换圆角联动");
+      $("ps-shape-align").addEventListener("click",e=>{
+        const btn=e.target.closest("[data-shape-align]");
+        if(btn)changeShape(sd=>{sd.strokeAlign=btn.dataset.shapeAlign},"修改描边对齐");
+      });
       $("ps-shape-pathfinder")?.addEventListener("click",e=>{const btn=e.target.closest("[data-shape-op]");if(btn)pathfinderShapes(btn.dataset.shapeOp)});
     }
   }
   function pathfinderShapes(op){
-    const picked=layers.filter(l=>chosen(l)&&l.shapeData&&!l.isFolder);
+    const picked=layers.filter(l=>chosen(l)&&editableShape(l)&&!l.isFolder);
     if(picked.length<2){toast("请按住 Ctrl 多选两个以上形状图层，再使用路径查找器");return}
     const base=picked[0],out=createLayer({merge:"合并形状",subtract:"减去顶层形状",intersect:"相交形状",exclude:"排除重叠形状"}[op]||"形状","transparent");
     const oc=out.ctx;oc.drawImage(base.canvas,0,0);
@@ -13688,9 +16351,10 @@
   syncSwatches();
   const properties=$("ps-properties"),propBody=$("ps-prop-body");
   $("ps-paragraph-icons").innerHTML=alignmentButtons("para");
-  let fontSignature="",inspectedLayer=null,wasEditing=false;
+  let inspectedLayer=null,wasEditing=false;
   function syncProperties(){
     const l=activeLayer(),t=textEdit?.td||l?.textData;
+    positionTextFloat();
     properties.hidden=!docs.length||!t||editingMask||(!l&&!textEdit);
     $("ps-ink").hidden=properties.hidden;
     if(properties.hidden){inspectedLayer=null;wasEditing=false;return}
@@ -13700,14 +16364,15 @@
       propBody.scrollTop=0;sideEl.scrollTop=0;
     }
     inspectedLayer=l;wasEditing=!!textEdit;
-    const fontSelect=propBody.querySelector("select[data-char=font]");
-    const fonts=allFonts().filter(f=>f.loaded).map(f=>f.family);
+    const fontButton=$("ps-prop-font");
     const st=textEdit?inspectRangeStyles(t,textEdit.selStart,textEdit.selEnd,textEdit.pendingStyle):inspectRangeStyles(t,0,t.text.length);
-    if(st.font!==MIXED&&!fonts.includes(st.font))fonts.unshift(st.font);
-    const sig=fonts.join("|");
-    if(sig!==fontSignature){
-      fontSignature=sig;fontSelect.replaceChildren(...fonts.map(f=>new Option(f,f)));
-    }
+    syncFloatType(t,st);
+    if(textEdit||tool==="text"&&floatTypeTarget())syncTypeOptions(t,st);
+    const label=st.font===MIXED?"混合字体":st.font;
+    if(fontButton.textContent!==label)fontButton.textContent=label;
+    fontButton.title=label;
+    fontButton.disabled=!floatTypeTarget(true);
+    fillWeightSelect(propBody.querySelector("select[data-char=weight]"),st.font===MIXED?t.font:st.font,st.weight===MIXED?t.weight:st.weight);
     const m=new DOMMatrix(t.matrix),p=m.transformPoint(t);
     const box={w:t.w,h:t.h,x:p.x,y:p.y,angle:Math.atan2(m.b,m.a)*180/Math.PI};
     for(const el of propBody.querySelectorAll("[data-frame]")){
@@ -13842,6 +16507,104 @@
     if(textEdit&&e.target.closest("button"))e.preventDefault();
   });
 
+  // The drawing workspace only changes the chrome and input routing.
+  drawingMode=createPsDrawingMode({
+    brushes,toast,create:openNewDialog,hideCursor:()=>{brushCursor.style.display="none"},
+    readOption:key=>toolOpts[key],
+    writeOption:(key,value)=>{
+      if(/^(pencil(Mode|AutoErase|Shape)|mixer(Hard|Mix|Wet))$/.test(key)){
+        toolOpts[key]=value;
+        const el=optsBar.querySelector('[data-opt="'+key+'"]');
+        if(el){
+          if(el.type==="checkbox")el.checked=value;
+          else el.value=value;
+          if(el.nextElementSibling?.tagName==="OUTPUT")el.nextElementSibling.textContent=value+"%";
+        }
+      }
+    },
+    get:()=>{
+      const paintKey=["brush","eraser","pencil","mixer"].includes(tool)?tool:"brush";
+      const layer=activeLayer();
+      return {tool,docs:docs.length,name:docName,layer:layer?.name,layerId:layer?.id,zoom,canUndo:canStep(false),canRedo:canStep(true),
+        size:toolOpts[paintKey+"Size"],opacity:toolOpts[paintKey+(paintKey==="mixer"?"Flow":"Opacity")],
+        min:paintKey==="mixer"?4:1,max:paintKey==="pencil"?128:paintKey==="mixer"?200:500,view:{zoom,panX,panY},
+        fg:fgColor,hue,sat,value:valueV,chips:customColors,mirror:SYM_LABELS[symMode]};
+    },
+    prepare:()=>{
+      if(action||xform||textEdit||polygon?.points?.length||penPath?.points?.length){
+        toast("请先完成或取消当前编辑，再进入绘画模式");return null;
+      }
+      closeMenus();closeToolFlyouts();brushes.close();
+      const prev={tool,showRulers,lastBrushTool,pickBG,layerPanelTab,side:sideEl.classList.contains("is-open"),
+        tab:sideEl.dataset.mobileTab,collapsed:$("ps-bottom-body").hidden,imm:app.classList.contains("is-immersive"),
+        oldWidth:canvasArea.clientWidth,oldHeight:canvasArea.clientHeight,panX,panY,zoom,viewManual,id:activeDocId,eraserType:toolOpts.eraserType,
+        crop:cropRect?{...cropRect}:null,angle:cropAngle};
+      app.classList.remove("is-immersive");sideEl.classList.remove("is-open");
+      setMobileMenu(false);showRulers=false;spaceDown=false;
+      return prev;
+    },
+    layout:prev=>{
+      if(prev.viewManual){
+        panX=prev.panX+(canvasArea.clientWidth-prev.oldWidth)/2;panY=prev.panY+(canvasArea.clientHeight-prev.oldHeight)/2;
+        applyView();
+      }else fitView();
+    },
+    restore:prev=>{
+      app.classList.toggle("is-immersive",prev.imm);
+      showRulers=prev.showRulers;pickBG=prev.pickBG;spaceDown=false;
+      showLayerTab(prev.layerPanelTab);toggleDock("layers",!prev.collapsed);
+      setMobileSideTab(prev.tab);sideEl.classList.toggle("is-open",prev.side);
+      toolOpts.eraserType=prev.eraserType;
+      if(docs.length){
+        setTool(prev.tool);lastBrushTool=prev.lastBrushTool;syncToolGroups();
+        if(prev.id===activeDocId){
+          if(prev.tool==="crop"&&prev.crop){cropRect=prev.crop;cropAngle=prev.angle;renderToolOpts()}
+          viewManual=prev.viewManual;zoom=prev.zoom;panX=prev.panX;panY=prev.panY;
+          if(viewManual){
+            panX+=(canvasArea.clientWidth-prev.oldWidth)/2;panY+=(canvasArea.clientHeight-prev.oldHeight)/2;
+            applyView();
+          }else fitView();
+        }else fitView();
+      }
+      renderLayerList();syncSwatches();scheduleHScrollCues();
+    },
+    tool:k=>{if(k==="eraser")toolOpts.eraserType="brush";setTool(k)},
+    change:(k,n)=>{
+      const which=["pencil","mixer","eraser"].includes(tool)?tool:"brush",field=k==="size"?"Size":which==="mixer"?"Flow":"Opacity";
+      if(which==="mixer"&&k==="size")n=Math.max(4,n);
+      toolOpts[which+field]=n;
+      if(["brush","eraser"].includes(which))brushes.readBar(which+field);
+    },
+    foreground:()=>{pickBG=false;syncPalette()},
+    setColor:hex=>{pickBG=false;useColor(hex)},
+    hsv:(h,s,v)=>{pickBG=false;hue=h;sat=s;valueV=v;sendHSV()},
+    keep:()=>{$("ps-save-chip").click()},
+    swap:()=>{$("ps-swap-colors").click()},
+    step:redo=>{if(canStep(redo)){if(redo)redoStep();else undoStep()}},
+    add:()=>$("ps-layer-add").click(),
+    export:()=>$("ps-export-btn").click(),
+    layers:()=>{showLayerTab("layers");setMobileSideTab("layers");renderLayerList()},
+    selectLayer:l=>{if(layers.includes(l))selectRow(l,false)},
+    openFilters:btn=>openMenuKey==="filter"?closeMenus():openTopMenu("filter",btn),
+    gallery:()=>({
+      open:docs.map(d=>({id:d.id,name:d.id===activeDocId?docName:d.docName,w:d.W,h:d.H,active:d.id===activeDocId})),
+      recent:recentItems.map(({id,name,w,h,thumb})=>({id,name,w,h,thumb}))
+    }),
+    chooseDoc:async(id,recent)=>{
+      if(recent)await openRecentItem(id);else switchDoc(id);
+      if(docs.length&&!drawingMode.on())drawingMode.enter();
+    },
+    fit:fitView,refit:()=>{if(!viewManual)fitView()},one:()=>setZoom(1),
+    mirror:()=>{symMode=SYM_MODES[(SYM_MODES.indexOf(symMode)+1)%SYM_MODES.length];renderToolOpts();drawOverlay()},
+    pan:(anchor,cx,cy,dist)=>{
+      const vr=canvasArea.getBoundingClientRect(),start=anchor.view;
+      zoom=clamp(start.zoom*dist/anchor.d,.005,64);viewManual=true;
+      panX=cx-vr.left-(anchor.x-vr.left-start.panX)*zoom/start.zoom;
+      panY=cy-vr.top-(anchor.y-vr.top-start.panY)*zoom/start.zoom;applyView();
+    },
+    cancel:()=>{for(const [id,pos] of pointers)cancelCanvasPointer({pointerId:id,clientX:pos.x,clientY:pos.y})}
+  });
+  drawingMode.bind();
   // 默认进入空启动屏（仅提供新建与打开，不默认创建空白项目）
   $("ps-snap-new").onclick=()=>{if(!docs.length)return;snapshots.push(snapCapture("快照 "+(snapshots.length+1)));updateHistoryUI();toast("已新建快照，可在「历史」面板点击恢复")};
   $("ps-snap-doc").onclick=snapToNewDoc;
@@ -13868,7 +16631,9 @@
   window.visualViewport?.addEventListener("scroll",syncVisibleViewport);
   function handleViewportResize(){
     if(!docs.length)return;
-    if(performance.now()<skipResizeFit)return;
+    if(performance.now()<skipResizeFit){
+      clearTimeout(viewportResizeTimer);viewportResizeTimer=setTimeout(handleViewportResize,skipResizeFit-performance.now()+20);return;
+    }
     // 软键盘弹出/收起只影响可视区域，不应重算缩放，否则输入框会失焦、画面会跳。
     if(textEdit||document.activeElement?.matches?.("textarea,input,select")){
       clearTimeout(viewportResizeTimer);

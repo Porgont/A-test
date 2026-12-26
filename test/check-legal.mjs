@@ -28,7 +28,9 @@ check("正式使用许可和第三方声明",()=>{
   assert.doesNotMatch(content,/<dialog[^>]+\sopen(?:\s|=|>)/);
   assert.doesNotMatch(legalScript,/\.click\(|setTimeout\(/);
   assert.match(legalScript,/button\.addEventListener\("click",/);
-  assert.equal(content.split('class="ca-package"').length-1,20);
+  assert.equal(content.split('class="ca-package"').length-1,22);
+  assert.match(content,/LibRaw-Wasm/);
+  assert.match(content,/Lensfun/);
   assert.equal(content.split('class="ca-clause"').length-1,6);
   for(const link of content.matchAll(/<a [^>]*href="https:[^>]+>/g))assert.match(link[0],/target="_blank" rel="noopener noreferrer"/);
 });
@@ -43,7 +45,7 @@ check("离线下载对应仓库文件",()=>{
 check("汇编与随附组件的原始声明一致",()=>{
   assert.ok(bundle===licenseTexts());
   assert.ok(bundle.includes(read("THIRD_PARTY_NOTICES.md").trimEnd()));
-  for(const name of ["7z-wasm/License.txt","7z-wasm/unRarLicense.txt","docx/LICENSE.txt","pdfjs/LICENSE.txt","marked/LICENSE.txt",
+  for(const name of ["licenses/LibRaw-Wasm.txt","licenses/Lensfun-CC-BY-SA-3.0.txt","7z-wasm/License.txt","7z-wasm/unRarLicense.txt","docx/LICENSE.txt","pdfjs/LICENSE.txt","marked/LICENSE.txt",
     "lamejs/LICENSE.txt","licenses/GPL-2.0.txt","licenses/NotoSansSC-OFL.txt"]){
     assert.ok(bundle.includes(read("assets/vendor/"+name).replace(/[ \t]+$/gm,"").trimEnd()),name);
   }

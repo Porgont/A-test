@@ -8,13 +8,14 @@ import {withSurface} from "./inject-surface.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>readFileSync(join(root,"src",file),"utf8").trimEnd();
 const bundles={
-  image:["toolbox"],ps:["ps-tool","ps-guide"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
+  image:["toolbox"],ps:["resources","ps-lens-data","ps-camera-core","ps-camera","ps-preview","ps-warp","ps-brush-tips","ps-abr","ps-ink","ps-brush-store","ps-brush-library","ps-drawing","ps-pixels","ps-tool","ps-batch","ps-guide"],video:["resources","video-tool","video-pro"],convert:["resources","convert-tool","pdf-tool"],
   pack:["resources","pack-audit"],uuid:["uuid-tool"],qrcode:["qrcode-tool"],manifest:["manifest-tool"]
 };
 export const libraries={
   video:["mp4box.all.min.js"],convert:["lamejs/lamejs.iife.js","marked/marked.umd.js","turndown/turndown.js"],qrcode:["qrcode.js"]
 };
 export const lazyAssets={
+  ps:["libraw/ps-raw-worker.js","libraw/libraw.wasm"],
   video:["ffmpeg/814.ffmpeg.js","ffmpeg/ffmpeg-core.js","ffmpeg/ffmpeg-core.wasm"],
   pack:["7z-wasm/7zz.umd.js","7z-wasm/7zz.wasm"],
   convert:["pdfjs/pdf.min.mjs","pdfjs/pdf.worker.min.mjs","docx/docx.iife.js"]

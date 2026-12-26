@@ -13,6 +13,7 @@ const SUITES = [
   ["矩阵特征与相似", "check-spectrum.mjs"],
   ["空间几何与求参", "check-space.mjs"],
   ["工具箱与日常工具", "check-tools.mjs"],
+  ["网页版 PS 照片校正", "check-ps-camera.mjs"],
   ["直播工具网页与服务", "check-live.mjs"],
   ["变换页", "check-transform.mjs"],
   ["微积分引擎", "calculus.test.mjs"],

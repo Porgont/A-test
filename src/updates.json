@@ -1,5 +1,23 @@
 [
   {
+    "version": "4.7",
+    "date": "2026-12-26",
+    "title": "V4.7 · 网页版 PS 新增绘画模式、RAW 显影与批处理",
+    "notes": [
+      "在顶部「模式」切换普通编辑与绘画。绘画模式下用数位笔落笔，手指平移和缩放。新增压感画笔、笔尖与动态设置，支持导入 ABR 笔尖和图片，自定义画笔可保存在本机。",
+      "在「滤镜」打开 Camera Raw 滤镜，可以为 JPG、PNG 调整曝光、色温、降噪和镜头校正。可直接打开部分相机的 ARW、DNG 等 RAW 原片，在本机显影为 sRGB 8 位图像。大图可以选择半尺寸解码。",
+      "「文件 → 自动 → 批处理」支持预览与批量导出。形状图层可随时调整填充、描边和圆角。改进图层拖动、样式复制、剪贴蒙版、文字工具和变形操作。",
+      "优化长图和多图层 PSD 的内存占用，减少移动图层、输入文字和重复预览智能滤镜时的等待。"
+    ],
+    "en": [
+      "V4.7 · Drawing, RAW and batch editing",
+      "Switch to pen-only drawing with touch navigation. Import ABR tips and images, customize and save pressure brushes locally.",
+      "Tune JPEG and PNG images in Camera Raw Filter. Develop supported RAW files, including ARW and DNG, as 8-bit sRGB at full or half size.",
+      "Preview and export batches. Edit fills, strokes and corners. Improved layer dragging, clipping, type and warp.",
+      "Reduced memory use for tall PSDs and faster layer moves, typing and Smart Filter previews."
+    ]
+  },
+  {
     "version": "4.6.19",
     "date": "2026-12-26",
     "title": "V4.6.19：自由变换变形、参数滤镜设置与内置使用教程",
@@ -407,34 +425,6 @@
       "V4.2: Mobile-ready Web Photoshop, Pencil/Eraser Upgrades",
       "Web Photoshop tools and UI: added a Pencil tool and Brush/Pencil modes for the Eraser, with soft-edge blending for the Brush and crisp pixel drawing for the Pencil so 1px stays 1px; updated shortcuts, default black text, white transparent-grid in dark mode, expanded color dock by default, and the new title.",
       "Web Photoshop mobile support: portrait now exposes the Layers panel with a simplified Canvas / Layers bar; landscape, 20:9 / 21:9 and ultra-wide screens adapt to the visible viewport, keeping top quick actions and options visible, the Color/Swatches dock expandable in the right drawer, and modal actions such as Cancel/Create always on screen; mobile text editing keeps the keyboard stable and supports native text selection."
-    ]
-  },
-  {
-    "version": "3.1",
-    "date": "2026-12-16",
-    "title": "解方程、数列与平面几何",
-    "notes": [
-      "解多元多次方程，按通项或递推式计算数列。平面几何支持点线作图、圆锥曲线、联立求交与参数求解。",
-      "更多输入框共用数学键盘，计算结果优先显示精确形式。长按首页和计算概览的卡片可调整顺序。"
-    ],
-    "en": [
-      "Equations, sequences and plane geometry",
-      "Solve polynomial systems, work with explicit formulas and recurrences, draw conics and find intersections or unknown parameters.",
-      "Expanded the math keyboard and exact results. Hold and drag cards to reorder Home and Math."
-    ]
-  },
-  {
-    "version": "3.0",
-    "date": "2026-12-14",
-    "title": "从「蒲瓜的计算器」到「Conium Acid 的工具箱」",
-    "notes": [
-      "新增图片处理、视频处理、格式转换、二维码、UUID、资源包检测与转换和 manifest.json 生成器。",
-      "数学计算器加入空间几何建模、向量与夹角计算。矩阵支持特征值、特征向量、对角化和相似判断。"
-    ],
-    "en": [
-      "From Pugua Calculator to Conium Acid's Toolbox",
-      "Added image and video tools, format conversion, QR, UUID, pack inspection and manifest generation.",
-      "Added 3D geometry, vectors, angles, eigenvalues, eigenvectors, diagonalization and similarity checks."
     ]
   }
 ]

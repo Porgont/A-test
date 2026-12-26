@@ -1,0 +1,105 @@
+// The brush sampler runs on ordinary JS arrays. These tests require no browser, DOM, canvas or native driver.
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const createInk=Function(readFileSync(new URL("../src/utility/ps-ink.js",import.meta.url),"utf8")+"\nreturn createPsInk;")();
+const tips={stamp:{width:3,height:2,alpha:new Uint8Array([255,255,255,255,0,0])}};
+const ink=createInk(tips);
+let total=0;
+function test(name,fn){fn();console.log("PASS",name);total++}
+const point=[60.5,60.5],line=[[20.5,60.5],[210.5,60.5]];
+function raster(cfg={},pts=[point],opt={}){
+  const params={width:240,height:125,seed:417,fg:"#ed2365",...opt};
+  const {width,height}=params;
+  const stroke=ink.begin({size:24,...cfg},params);
+  const img=new Uint8ClampedArray(width*height*4);
+  for(const p of pts)stroke.point(...p);
+  stroke.finish();
+  const dirty=stroke.flush((t,d)=>{
+    assert.equal(d.length,t.w*t.h*4);
+    for(let i=0;i<t.h;i++)img.set(d.subarray(i*t.w*4,(i+1)*t.w*4),((i+t.y)*width+t.x)*4);
+  });
+  assert.equal(stroke.flush(()=>assert.fail("already flushed")),null);
+  const rgba=(x,y)=>Array.from(img.subarray((y*width+x)*4,(y*width+x+1)*4));
+  const alpha=(x,y)=>rgba(x,y)[3];
+  const span=(x)=>Array.from({length:height},(_,y)=>alpha(x,y)>90).filter(Boolean).length;
+  const coverage=img.reduce((a,n,i)=>a+(i%4===3?n:0),0);
+  return {rgba,alpha,span,coverage,img,dirty,tiles:stroke.tiles};
+}
+test("normalized settings are bounded and stable",()=>{
+  const cfg=ink.normalize({size:-80,angle:4000,mode:"oops",flow:Infinity,pressureSize:true,color:"var(--bad)",hard:500,name:" a "+String.fromCharCode(0)});
+  assert.deepEqual([cfg.size,cfg.angle,cfg.mode,cfg.flow,cfg.sizeControl,cfg.color,cfg.hard,cfg.name],[1,180,"source-over",100,"pressure","#000000",100,"a"]);
+  assert.deepEqual(ink.normalize(cfg),cfg);
+  assert.equal(ink.nib("constructor"),null);
+});
+test("pixel dots, partial edge tiles, no drawing beyond the canvas",()=>{
+  const r=raster({size:1},[[239.99,124.9]]);
+  assert.deepEqual(r.dirty,{x:192,y:96,w:48,h:29});assert.equal(r.coverage,255);
+  assert.deepEqual(r.rgba(239,124),[237,35,101,255]);
+  for(const p of [[-1,40],[240.01,5],[2,-1],[20,125],[NaN,10],[2,Infinity]])assert.equal(raster({size:1},[p]).coverage,0);
+  const stroke=ink.begin({size:7},{width:16384,height:16384});stroke.point(35,25);
+  assert.equal(stroke.tiles.size,1);assert.ok(stroke.tiles.values().next().value.data.length<=96*96*4);
+});
+test("fixed spacing is independent of input event grouping",()=>{
+  const cfg={spacing:25,hard:80,scatter:18,scatterBoth:true,angleJitter:60,roundness:40,flow:45};
+  const a=raster(cfg,line),b=raster(cfg,Array.from({length:20},(_,i)=>[20.5+i*10,60.5]));
+  assert.deepEqual(a.img,b.img);assert.ok(a.coverage>0);
+  assert.notDeepEqual(a.img,raster({...cfg,spacing:43},line).img);
+});
+test("size, opacity and flow react to real pressure values, mouse remains full strength",()=>{
+  const ps=[[20,60,{pressure:.08}],[211,60,{pressure:.95}]];
+  const r=raster({sizeControl:"pressure"},ps);
+  assert.ok(r.span(28)<r.span(190)*.4);
+  const mouse=raster({sizeControl:"pressure",opacityControl:"pressure"},line);
+  assert.equal(mouse.span(70),raster({},line).span(70));assert.equal(mouse.alpha(100,60),255);
+  for(const k of ["opacityControl","flowControl"]){
+    const a=raster({[k]:"pressure"},[[...point,{pressure:.2}]]),b=raster({[k]:"pressure"},[[...point,{pressure:.9}]]);
+    assert.ok(a.alpha(60,60)<b.alpha(60,60)/2);
+  }
+  const pressure=curve=>raster({curve,sizeControl:"pressure"},[[...point,{pressure:.5}]]).span(60);
+  assert.ok(pressure("soft")>pressure("linear")&&pressure("firm")<pressure("linear"));
+});
+test("pose overrides and tilt change the footprint independently of hardware",()=>{
+  const p={pose:true,overridePressure:true,pressure:50,sizeControl:"pressure",minSize:0};
+  assert.equal(raster(p).span(60),raster(p,[[...point,{pressure:.99}]]).span(60));
+  assert.equal(raster(p).span(60),13);
+  const a={roundness:20,angleControl:"tilt"};
+  assert.ok(raster(a,[[...point,{tiltY:45}]]).span(60)>raster(a,[[...point,{tiltX:45}]]).span(60)*3);
+  assert.ok(raster({...a,angleControl:"twist"},[[...point,{twist:90}]]).span(60)>20);
+});
+test("flow builds as long as the airbrush stays down, pressure limits the maximum",()=>{
+  const s=ink.begin({size:8,build:true,flow:25,opacityControl:"pressure",minOp:0},{width:32,height:32});
+  s.point(10.5,10.5,{pressure:.5});
+  const at=()=>{let n;s.flush((t,d)=>n=d[(10*32+10)*4+3]);return n};
+  const before=at();s.buildup();const during=at();
+  for(let i=0;i<60;i++)s.buildup();const after=at();
+  assert.ok(before>0&&before<during&&during<after&&after<=128&&after>=124);
+});
+test("texture, grain, wet edges, scatter and secondary tips produce actual coverage changes",()=>{
+  const n=raster({},line).coverage;
+  for(const cfg of [{texture:true},{wet:true},{noise:true},{dual:true,dualSize:7},{texture:true,texEach:true,textureType:"dots"}]){
+    const r=raster(cfg,line);assert.ok(r.coverage>0&&r.coverage<n);
+  }
+  assert.ok(raster({scatter:140,count:6},line).coverage>n);
+  assert.ok(raster({hard:0}).coverage<raster({hard:100}).coverage);
+});
+test("sample mask, flip and angle are applied at rasterization",()=>{
+  const cfg={shape:"sample",tip:"stamp",size:42};
+  const a=raster(cfg),b=raster({...cfg,flipX:true});
+  assert.ok(a.alpha(42,71)>a.alpha(78,71)+130);
+  assert.ok(b.alpha(42,71)<b.alpha(78,71));
+  assert.notDeepEqual(a.img,raster({...cfg,angle:90}).img);
+});
+test("symmetry reflects ink and mask strokes stay monochrome",()=>{
+  const cfg={colors:true,hueJitter:100,perTip:true,satJitter:20};
+  const a=raster(cfg,[[30,28]],{symmetry:"both",mono:true});
+  for(const [x,y] of [[30,28],[210,28],[30,97],[210,97]])assert.deepEqual(a.rgba(x,y),[237,35,101,255]);
+  assert.notDeepEqual(raster(cfg,line).rgba(45,60),raster(cfg,line).rgba(160,60));
+  assert.deepEqual(raster({...cfg,perTip:false},line).rgba(45,60),raster({...cfg,perTip:false},line).rgba(160,60));
+});
+test("stroke smoothing can catch up to the exact endpoint without a second history entry",()=>{
+  for(const catchUp of [true,false]){
+    const a=raster({smooth:100,catchUp},line);
+    assert.equal(a.alpha(210,60)>0,catchUp);
+  }
+});
+console.log(total+" brush engine checks passed.");

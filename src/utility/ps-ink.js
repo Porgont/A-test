@@ -1,0 +1,298 @@
+/* Brush engine. The same distance sampler, tip masks and sub-stroke coverage
+   are used in thumbnails, the scratch pad and the document. No DOM dependency. */
+function createPsInk(tips){
+  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+  const options={
+    shape:["round","square","sample"],mode:["source-over","multiply","screen","overlay","darken","lighten","color-dodge","color-burn","hard-light","soft-light","difference","exclusion","hue","saturation","color","luminosity"],
+    textureType:["paper","canvas","dots","grain","cross"],textureMode:["multiply","subtract","overlay","darken"],
+    dualMode:["multiply","darken","burn","overlay"],curve:["linear","soft","firm"],
+    sizeControl:["off","pressure","tilt","fade"],opacityControl:["off","pressure","tilt","fade"],flowControl:["off","pressure","tilt","fade"],
+    angleControl:["off","direction","initial","tilt","twist","pressure","fade"],roundControl:["off","pressure","tilt","fade"],
+    colorControl:["off","pressure","tilt","twist","fade"],scatterControl:["off","pressure","tilt","fade"],depthControl:["off","pressure","tilt","fade"]
+  };
+  const ranges={
+    size:[1,500,18],hard:[0,100,100],opacity:[1,100,100],flow:[1,100,100],spacing:[1,1000,12],smooth:[0,100,0],
+    roundness:[1,100,100],angle:[-180,180,0],minSize:[0,100,8],minOp:[0,100,8],minFlow:[0,100,8],minRound:[1,100,10],
+    sizeJitter:[0,100,0],angleJitter:[0,180,0],roundJitter:[0,100,0],scatter:[0,1000,0],count:[1,12,1],countJitter:[0,100,0],
+    opJitter:[0,100,0],flowJitter:[0,100,0],colorJitter:[0,100,0],hueJitter:[0,100,0],satJitter:[0,100,0],brightJitter:[0,100,0],purity:[-100,100,0],
+    tiltX:[-100,100,0],tiltY:[-100,100,0],rotation:[0,360,0],pressure:[0,100,100],
+    depth:[0,100,52],depthJitter:[0,100,0],minDepth:[0,100,0],textureScale:[5,500,100],brightness:[-100,100,0],contrast:[-100,100,0],
+    dualSize:[1,500,34],dualSpacing:[1,1000,25],dualScatter:[0,1000,0],dualCount:[1,10,1],
+    fade:[1,5000,50],noiseAmount:[0,100,32],wetAmount:[0,100,50],buildRate:[1,30,12]
+  };
+  const flags=["flipX","flipY","randomX","randomY","scatterBoth","perTip","texEach","invert","dualBoth","dualFlip","overrideX","overrideY","overrideRotation","overridePressure","noise","wet","build","protect","captureSize","captureTool","captureColor","spacingOn","catchUp"];
+  const groups={
+    tip:["shape","tip","size","roundness","hard","angle","spacing","flipX","flipY","spacingOn"],
+    dynamics:["sizeJitter","sizeControl","minSize","angleJitter","angleControl","roundJitter","roundControl","minRound","randomX","randomY","curve","fade"],
+    scattering:["scatter","scatterBoth","scatterControl","count","countJitter"],
+    texture:["textureType","textureScale","invert","brightness","contrast","depth","textureMode","texEach","minDepth","depthJitter","depthControl"],
+    dual:["dualTip","dualSize","dualSpacing","dualScatter","dualBoth","dualCount","dualFlip","dualMode"],
+    colors:["colorJitter","colorControl","perTip","hueJitter","satJitter","brightJitter","purity"],
+    transfer:["opJitter","flowJitter","opacityControl","flowControl","minOp","minFlow"],
+    pose:["overrideX","overrideY","overrideRotation","overridePressure","tiltX","tiltY","rotation","pressure"],
+    noise:["noiseAmount"],wet:["wetAmount"],build:["buildRate"],smoothing:["smooth","catchUp"],protect:[]
+  };
+  function normalize(raw={}){
+    const p={};
+    if(!raw||typeof raw!=="object")raw={};
+    for(const key of ["id","name","group","tip","dualTip"]){
+      const v=raw[key];p[key]=typeof v==="string"?v.replace(/[\u0000-\u001F\u007F]/g,"").trim().slice(0,128):"";
+    }
+    p.dualTip=p.dualTip||"round";
+    const src={sizeControl:raw.pressureSize?"pressure":"off",opacityControl:raw.pressureOp?"pressure":"off",flowControl:raw.pressureFlow?"pressure":"off",angleControl:raw.follow?"direction":"off",...raw};
+    for(const [k,valid] of Object.entries(options))p[k]=valid.includes(src[k])?src[k]:valid[0];
+    for(const [k,[lo,hi,fallback]] of Object.entries(ranges))p[k]=Number.isFinite(raw[k])?Math.round(clamp(raw[k],lo,hi)):fallback;
+    for(const k of flags)p[k]=raw[k]===true||(["captureSize","captureTool","spacingOn","catchUp"].includes(k)&&raw[k]!==false);
+    p.color=/^#[\da-f]{6}$/i.test(raw.color)?raw.color:"#000000";
+    p.dynamics=raw.dynamics??!!(p.sizeJitter||p.angleJitter||p.roundJitter||p.sizeControl!=="off"||p.angleControl!=="off"||p.roundControl!=="off");
+    p.transfer=raw.transfer??!!(p.opJitter||p.flowJitter||p.opacityControl!=="off"||p.flowControl!=="off");
+    p.scattering=raw.scattering??!!(p.scatter||p.count>1);
+    p.smoothing=raw.smoothing??(p.smooth>0);
+    for(const k of Object.keys(groups))if(k!=="tip")p[k]=(p[k]??raw[k])===true;
+    return p;
+  }
+  const rad=Math.PI/180,stepTile=96;
+  const rgb=hex=>{const n=parseInt(String(hex).slice(1),16);return [n>>16&255,n>>8&255,n&255]};
+  function hueShift(rgb,h,s,v,p){
+    const [r,g,b]=rgb.map(n=>n/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+    const hue=d===0?0:mx===r?(g-b)/d:mx===g?(b-r)/d+2:(r-g)/d+4;
+    const sat=clamp((mx?d/mx:0)+s+p),val=clamp(mx+v);
+    return [5,3,1].map(n=>{const k=(n+hue+h*6+18)%6;return 255*val*(1-sat*Math.max(0,Math.min(k,4-k,1)))});
+  }
+  function hash(x,y,seed){
+    let h=(Math.imul(x,0x1f123bb5)^Math.imul(y,0x05491333)^seed)|0;
+    h=Math.imul(h^(h>>>16),0x7feb352d);
+    return ((h^(h>>>15))>>>0)/4294967296;
+  }
+  const textures=new Map();
+  function textureTile(p){
+    if(textures.has(p.textureType))return textures.get(p.textureType);
+    const a=new Uint8Array(128*128);
+    for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+      const r=hash(x,y,36497),dx=(x%8)-3.5,dy=(y%8)-3.5;
+      const v=p.textureType==="canvas"?.36+.21*Math.cos(x*Math.PI*.5)+.2*Math.cos(y*Math.PI*.5)+r*.22:
+        p.textureType==="paper"?.23+.49*r+.28*hash(x>>1,y>>1,471):
+        p.textureType==="dots"?(dx*dx+dy*dy<8?.99:.12):
+        p.textureType==="cross"?(((x+y)&7)<2||((x-y)&7)<2?.18:.93):r;
+      a[(y<<7)|x]=clamp(v)*255;
+    }
+    textures.set(p.textureType,a);return a;
+  }
+  function nib(tip){
+    if(!tip||!Object.hasOwn(tips,tip))return null;
+    const data=tips[tip];return data?.alpha&&data.width>0&&data.height>0?data:null;
+  }
+  function dims(size,roundness,sample){
+    const m=sample?Math.max(sample.width,sample.height):1;
+    return [Math.max(1,size*(sample?sample.width/m:1)),Math.max(1,size*(sample?sample.height/m:1)*roundness/100)];
+  }
+  function pressure(p,pen){
+    if(!pen&&!(p.pose&&p.overridePressure))return 1;
+    let n=p.pose&&p.overridePressure?p.pressure/100:clamp(pen.pressure??1);
+    return p.curve==="soft"?Math.sqrt(n):p.curve==="firm"?n*n:n;
+  }
+  function cursor(p,pen){
+    const effect=p.dynamics&&p.sizeControl==="pressure"&&pen?p.minSize/100+(1-p.minSize/100)*pressure(p,pen):1;
+    return dims(p.size*effect,p.roundness,p.shape==="sample"?nib(p.tip):null);
+  }
+  // Stamps are built only for tiles touched by a stroke. Opacity caps coverage,
+  // flow builds up to that cap. Symmetry mirrors the entire oriented stamp.
+  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false}){
+    const p=normalize(raw),tiles=new Map(),pending=new Set(),fgRGB=rgb(fg),bgRGB=rgb(bg);
+    const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
+    const tex=p.texture?textureTile(p):null,texK=100/p.textureScale,contrast=Math.pow(2,p.contrast/50);
+    let next=0,dualNext=0,prev=null,rawPt=null,lastDab=null,firstAngle=null,initialColor=null,serial=0,rng=seed|0,travel=0,lastAngle=0;
+    const random=()=>{rng=(Math.imul(rng,1664525)+1013904223)|0;return (rng>>>0)/4294967296};
+    const signed=()=>random()*2-1;
+    const hv=symmetry==="both"||symmetry==="vertical",vv=symmetry==="both"||symmetry==="horizontal";
+    function tileAt(tx,ty){
+      const key=ty*65536+tx;
+      let t=tiles.get(key);
+      if(!t){
+        const x=tx*stepTile,y=ty*stepTile,w=Math.min(stepTile,width-x),h=Math.min(stepTile,height-y);
+        t={x,y,w,h,data:new Uint8ClampedArray(w*h*4),second:p.dual?new Uint8ClampedArray(w*h):null};
+        tiles.set(key,t);
+      }
+      return t;
+    }
+    function textureValue(x,y,alpha,depth){
+      let v=tex[((Math.floor(y*texK)&127)<<7)|(Math.floor(x*texK)&127)]/255;
+      if(p.invert)v=1-v;
+      v=clamp((v-.5)*contrast+.5+p.brightness/100);
+      const mod=p.textureMode==="subtract"?Math.max(0,alpha+v-1):p.textureMode==="darken"?Math.min(alpha,v):p.textureMode==="overlay"?(v<.5?alpha*2*v:alpha+alpha*(1-alpha)*(2*v-1)):alpha*v;
+      return alpha+(mod-alpha)*depth;
+    }
+    function stamp(x,y,size,round,angle,flipX,flipY,col,flow,cap,depth,dual){
+      const sample=dual?secondary:primary,square=(dual?p.dualTip:p.shape)==="square",hard=dual?1:p.hard/100;
+      const [w,h]=dims(size,round,sample),c=Math.cos(angle),s=Math.sin(angle),rx=Math.abs(c)*w*.5+Math.abs(s)*h*.5,ry=Math.abs(s)*w*.5+Math.abs(c)*h*.5;
+      const mxx=(flipX?-2:2)*c/w,mxy=(flipX?-2:2)*s/w,myx=(flipY?2:-2)*s/h,myy=(flipY?-2:2)*c/h;
+      const aa=clamp(Math.max(1/w,1/h),.001,1),one=size<=1.01,fadeEdge=Math.max(.00001,1-hard);
+      const x0=Math.max(0,Math.floor(one?x:x-rx-.5)),y0=Math.max(0,Math.floor(one?y:y-ry-.5));
+      const x1=Math.min(width,one?x0+1:Math.ceil(x+rx+.5)),y1=Math.min(height,one?y0+1:Math.ceil(y+ry+.5));
+      if(x1<=x0||y1<=y0||one&&(x<0||y<0)||cap<=0||flow<=0)return;
+      const sw=sample?.width||0,sh=sample?.height||0,bits=sample?.alpha,soft=hard<1;
+      for(let ty=Math.floor(y0/stepTile);ty*stepTile<y1;ty++)for(let tx=Math.floor(x0/stepTile);tx*stepTile<x1;tx++){
+        const t=tileAt(tx,ty),xA=Math.max(t.x,x0),yA=Math.max(t.y,y0),xB=Math.min(t.x+t.w,x1),yB=Math.min(t.y+t.h,y1);
+        const data=t.data,second=t.second;
+        let changed=false;
+        for(let j=yA;j<yB;j++){
+          const dx0=xA+.5-x,dy=j+.5-y;
+          let u=dx0*mxx+dy*mxy,v=dx0*myx+dy*myy,idx=(j-t.y)*t.w+xA-t.x;
+          for(let i=xA;i<xB;i++,idx++,u+=mxx,v+=myx){
+            const k=idx*4,old=dual?second[idx]:data[k+3];
+            if(old>=cap*255&&!(p.colors&&p.perTip))continue;
+            let a=1;
+            if(!one){
+              if(sample){
+                if(u<-1||u>1||v<-1||v>1)continue;
+                const xx=(u+1)*.5*(sw-1),yy=(v+1)*.5*(sh-1),xi=xx|0,yi=yy|0,f=xx-xi,g=yy-yi;
+                const b=yi*sw+xi,b2=yi+1<sh?b+sw:b,off=xi+1<sw?1:0;
+                a=((bits[b]*(1-f)+bits[b+off]*f)*(1-g)+(bits[b2]*(1-f)+bits[b2+off]*f)*g)/255;
+                if(soft)a*=hard+(1-hard)*clamp(1-(u*u+v*v)*.84);
+              }else{
+                const d=square?Math.max(Math.abs(u),Math.abs(v)):Math.sqrt(u*u+v*v);
+                if(soft){const f=clamp((d-hard)/fadeEdge);a=1-f*f*(3-2*f)}
+                else a=clamp((1-d)/(aa*2)+.5);
+              }
+            }
+            if(a<=0)continue;
+            if(dual){second[idx]=old+(255-old)*a;changed=true;continue}
+            if(tex&&p.texEach)a=textureValue(u*w*.5,v*h*.5,a,depth);
+            if(p.wet)a*=1-p.wetAmount*.004;
+            const delta=Math.max(0,cap*255-old)*a*flow;
+            if(delta<.5&&!(old&&p.colors&&p.perTip))continue;
+            if(old&&p.colors&&p.perTip){
+              const blend=Math.max(delta/Math.max(1,old+delta),a*flow*cap);
+              data[k]+=(col[0]-data[k])*blend;data[k+1]+=(col[1]-data[k+1])*blend;data[k+2]+=(col[2]-data[k+2])*blend;
+            }else{data[k]=col[0];data[k+1]=col[1];data[k+2]=col[2]}
+            data[k+3]=old+delta;changed=true;
+          }
+        }
+        if(changed)pending.add(t);
+      }
+    }
+    function spray(pt,dir,dual){
+      const pen=pt.pen;
+      const pr=pressure(p,pen),tiltX=p.pose&&p.overrideX?p.tiltX*.9:pen?.tiltX||0,tiltY=p.pose&&p.overrideY?p.tiltY*.9:pen?.tiltY||0;
+      const tilt=clamp(Math.hypot(tiltX,tiltY)/90),twist=p.pose&&p.overrideRotation?p.rotation:pen?.twist||0;
+      const control=(value,min=0)=>{
+        let n=value==="pressure"?pr:value==="tilt"?tilt:value==="fade"?clamp(1-serial/p.fade):value==="twist"?twist/360:1;
+        return min/100+(1-min/100)*n;
+      };
+      const dyn=p.dynamics&&!dual;
+      const base=dual?p.dualSize:dyn?p.size*control(p.sizeControl,p.minSize):p.size;
+      const scatter=dual?p.dualScatter:p.scattering?p.scatter*control(p.scatterControl):0,both=dual?p.dualBoth:p.scatterBoth;
+      const count=dual?p.dualCount:p.scattering?Math.max(1,Math.round(p.count*(1-random()*p.countJitter/100))):1;
+      const cap=!dual&&p.transfer?control(p.opacityControl,p.minOp)*(1-random()*p.opJitter/100):1;
+      const flow=dual?1:p.flow/100*(p.transfer?control(p.flowControl,p.minFlow)*(1-random()*p.flowJitter/100):1);
+      let angle=dual?0:p.angle*rad;
+      if(dyn)switch(p.angleControl){
+        case "initial":angle+=firstAngle??dir;break;
+        case "direction":angle+=dir;break;
+        case "tilt":angle+=Math.atan2(tiltY,tiltX);break;
+        case "twist":angle+=twist*rad;break;
+        case "pressure":case "fade":angle+=Math.PI*2*control(p.angleControl);break;
+      }
+      for(let n=0;n<count;n++){
+        const size=Math.max(1,base*(dyn?1-random()*p.sizeJitter/100:1));
+        let x=pt.x,y=pt.y;
+        if(scatter){
+          const cross=signed()*size*scatter/100,along=both?signed()*size*scatter/100:0;
+          x+=along*Math.cos(dir)-cross*Math.sin(dir);y+=along*Math.sin(dir)+cross*Math.cos(dir);
+        }
+        const turn=angle+(dyn&&p.angleJitter?signed()*p.angleJitter*rad:0);
+        const round=dual?100:p.roundness*(dyn?control(p.roundControl,p.minRound)*(1-random()*p.roundJitter/100):1);
+        const fx=dual?p.dualFlip:p.flipX!==(dyn&&p.randomX&&random()<.5),fy=dual?false:p.flipY!==(dyn&&p.randomY&&random()<.5);
+        let col=fgRGB;
+        if(!dual&&p.colors&&!mono){
+          if(!initialColor||p.perTip){
+            const mix=clamp((p.colorControl==="off"?0:1-control(p.colorControl))+random()*p.colorJitter/100);
+            initialColor=hueShift(fgRGB.map((a,i)=>a+(bgRGB[i]-a)*mix),signed()*p.hueJitter/100,signed()*p.satJitter/100,signed()*p.brightJitter/100,p.purity/100);
+          }
+          col=initialColor;
+        }
+        const depth=tex&&p.texEach?p.depth/100*control(p.depthControl,p.minDepth)*(1-random()*p.depthJitter/100):1;
+        const dab=(cx,cy,a,hFlip,vFlip)=>stamp(cx,cy,size,round,a,hFlip,vFlip,col,flow,cap,depth,dual);
+        dab(x,y,turn,fx,fy);
+        if(hv&&Math.abs(x-width/2)>.001)dab(width-x,y,-turn,!fx,fy);
+        if(vv&&Math.abs(y-height/2)>.001)dab(x,height-y,-turn,fx,!fy);
+        if(hv&&vv&&Math.abs(x-width/2)>.001&&Math.abs(y-height/2)>.001)dab(width-x,height-y,turn,!fx,!fy);
+      }
+      if(!dual){serial++;lastDab=pt}
+      return Math.max(.55,base*(dual?p.dualSpacing:p.spacingOn?p.spacing:1)/100);
+    }
+    function interpolatePt(a,b,t){
+      const value=k=>(a.pen?.[k]||0)*(1-t)+(b.pen?.[k]||0)*t;
+      return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pen:b.pen?{pressure:value("pressure"),tiltX:value("tiltX"),tiltY:value("tiltY"),twist:value("twist")}:null};
+    }
+    function line(pt){
+      if(!prev){
+        prev=pt;next=spray(pt,0,false);
+        if(p.dual)dualNext=spray(pt,0,true);
+        return;
+      }
+      const dx=pt.x-prev.x,dy=pt.y-prev.y,dist=Math.hypot(dx,dy);
+      if(dist<.001){
+        if(pt.pen&&Math.abs((pt.pen.pressure||0)-(prev.pen?.pressure||0))>.003&&
+          (p.dynamics&&p.sizeControl==="pressure"||p.transfer&&(p.opacityControl==="pressure"||p.flowControl==="pressure")))spray(pt,lastAngle,false);
+        prev=pt;return;
+      }
+      lastAngle=Math.atan2(dy,dx);firstAngle??=lastAngle;
+      for(;next<=dist+1e-6;){
+        next+=spray(interpolatePt(prev,pt,next/dist),lastAngle,false);
+      }
+      next-=dist;
+      if(p.dual){
+        for(;dualNext<=dist+1e-6;)dualNext+=spray(interpolatePt(prev,pt,dualNext/dist),lastAngle,true);
+        dualNext-=dist;
+      }
+      travel+=dist;prev=pt;
+    }
+    function point(x,y,pen=null,straight=false){
+      if(!Number.isFinite(x)||!Number.isFinite(y))return;
+      rawPt={x:clamp(x,-width*2-2000,width*3+2000),y:clamp(y,-height*2-2000,height*3+2000),pen};
+      if(!prev||!p.smoothing||!p.smooth||straight)line(rawPt);
+      else line(interpolatePt(prev,rawPt,1-.89*p.smooth/100));
+    }
+    function finish(){
+      if(!prev)return;
+      if(p.smoothing&&p.catchUp&&rawPt!==prev)line(rawPt);
+      if(travel>0&&lastDab&&(!p.spacingOn||p.spacing<=30)&&Math.hypot(lastDab.x-prev.x,lastDab.y-prev.y)>.54)spray(prev,lastAngle,false);
+    }
+    function buildup(){
+      if(!p.build||!prev)return;
+      spray(prev,lastAngle,false);if(p.dual)spray(prev,lastAngle,true);
+    }
+    function processed(t){
+      if(!(tex&&!p.texEach||p.dual||p.noise||p.wet))return t.data;
+      const data=t.data.slice();
+      for(let j=0,k=3,idx=0;j<t.h;j++)for(let i=0;i<t.w;i++,k+=4,idx++){
+        if(!data[k])continue;
+        let a=data[k]/255;
+        if(p.dual){
+          const b=t.second[idx]/255;
+          a=p.dualMode==="darken"?Math.min(a,b):p.dualMode==="burn"?Math.max(0,a+b-1):p.dualMode==="overlay"?a*b*(2-a*b):a*b;
+        }
+        if(p.wet){
+          // More pigment at the rim and a lighter wash in the interior.
+          const strength=p.wetAmount/100;
+          a=clamp(a*(1-.54*strength)+Math.sin(a*Math.PI)*.42*strength);
+        }
+        if(tex&&!p.texEach)a=textureValue(t.x+i,t.y+j,a,p.depth/100);
+        if(p.noise)a*=1-p.noiseAmount/100*hash(t.x+i,t.y+j,seed);
+        data[k]=255*clamp(a);
+      }
+      return data;
+    }
+    function flush(fn){
+      if(!pending.size)return null;
+      let l=width,r=0,top=height,b=0;
+      for(const t of pending){
+        fn(t,processed(t));l=Math.min(l,t.x);r=Math.max(r,t.x+t.w);top=Math.min(top,t.y);b=Math.max(b,t.y+t.h);
+      }
+      pending.clear();return {x:l,y:top,w:r-l,h:b-top};
+    }
+    return {point,finish,flush,buildup,tiles,get end(){return prev}};
+  }
+  return {normalize,groups,ranges,options,nib,dims,begin,cursor};
+}

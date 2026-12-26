@@ -183,8 +183,22 @@ try {
   await page.goto(url, { waitUntil: "load", timeout: 30000 });
   await page.waitForSelector("#ps-app", { timeout: 10000 });
 
-  await check("默认字体静默预载：不弹确认框，下载 HUD 可出现并完成", async () => {
-    await page.waitForTimeout(1200);
+  if (url.startsWith("file:")) {
+    await check("离线启动仅使用本机字体缓存，无自动下载或错误卡片", async () => {
+      await page.waitForTimeout(850);
+      if (await page.locator("#ps-font-dl:visible, #ps-confirm-dialog[open]").count()) throw new Error("离线预载出现提示");
+      if (await page.evaluate(() => performance.getEntriesByType("resource").some(x=>/HarmonyOS_Sans_SC_Regular/.test(x.name)))) throw new Error("离线预载发起了网络请求");
+    });
+    if (fontRoute) {
+      // 单独模拟本站 HTTP 页面以保留网页字体预载测试，测试全程不访问公网。
+      const html = await readFile(fileURLToPath(url));
+      await page.route("https://ps-font.test/tools-ps.html", route => route.fulfill({contentType:"text/html; charset=utf-8",body:html}));
+      await page.goto("https://ps-font.test/tools-ps.html", {waitUntil:"domcontentloaded"});
+    }
+  }
+  await check("网页默认字体静默预载：不弹确认框，下载 HUD 可出现并完成", async () => {
+    if (fontRoute) await page.locator("#ps-font-dl").waitFor({state:"visible",timeout:8000});
+    else await page.waitForTimeout(800);
     const confirmOpen = await page.locator("#ps-confirm-dialog[open]").count();
     if (confirmOpen) throw new Error("默认字体预载弹出了下载确认对话框");
 
@@ -200,15 +214,17 @@ try {
     await page.screenshot({ path: join(shotDir, "01-font-download-hud.png") });
     await hud.waitFor({ state: "hidden", timeout: 12000 });
     notes.push(`字体 HUD 最终文案/状态：${hudText}`);
+    if(!await page.evaluate(()=>[...document.fonts].some(face=>face.family.includes("HarmonyOS Sans SC")&&face.status==="loaded")))throw new Error("成功下载后没有可用的字体");
   });
+  if (page.url()!==url && url.startsWith("file:")) await page.goto(url,{waitUntil:"load"});
 
   await check("新建文档后文字工具默认字体为 HarmonyOS Sans SC", async () => {
     await createDocument(page);
     await createText(page);
     const font = (await page.locator("#ps-tf-font").innerText()).trim();
     if (font !== "HarmonyOS Sans SC") throw new Error(`实际字体为 ${font}`);
-    const selectValue = await page.locator('select[data-char="font"]').inputValue().catch(() => "");
-    if (selectValue && selectValue !== "HarmonyOS Sans SC") throw new Error(`属性字体下拉为 ${selectValue}`);
+    const selectValue = (await page.locator("#ps-prop-font").textContent()).trim();
+    if (selectValue !== "HarmonyOS Sans SC") throw new Error(`属性字体下拉为 ${selectValue}`);
   });
 
   await check("字体选择器中 HarmonyOS Sans SC 带推荐标签", async () => {
@@ -250,9 +266,7 @@ try {
     const font = (await page.locator("#ps-tf-font").innerText()).trim();
     if (font !== "HarmonyOS Sans SC") throw new Error(`无效值未回退，实际为 ${font}`);
     const persistedInvalid = await page.evaluate(() => localStorage.getItem("ps-text-last-font-v1"));
-    if (persistedInvalid === "__QA_INVALID_FONT__") {
-      notes.push("无效字体键未被主动清理：运行时已回退默认值，但 localStorage 仍保留该无效值，直到下次有效选择覆盖。");
-    }
+    if (persistedInvalid === "__QA_INVALID_FONT__") throw new Error("无效字体键仍在本地缓存中");
   });
 
   await check("核心交互冒烟：切换工具、打开导出弹窗、切换主题", async () => {

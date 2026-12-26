@@ -1,6 +1,6 @@
 # 第三方开源声明
 
-组件与许可 · 2026 年 12 月 18 日更新
+组件与许可 · 2026 年 12 月 26 日更新
 
 以下是工具箱使用的主要第三方组件。原作者保留各自权利，使用和再分发以相应许可原文为准。下列链接会在新标签页打开。
 
@@ -25,6 +25,20 @@
 MP3 编码使用 @breezystack/lamejs 1.2.7，软件包标注 LGPL-3.0，基于 Alex Zhukov 等开发的 lamejs 和 LAME。原包所附的授权问答也一并保留。
 
 [lamejs](https://www.npmjs.com/package/@breezystack/lamejs/v/1.2.7) · [LAME](https://lame.sourceforge.net/)
+
+## 摄影与 RAW 文件
+
+### LibRaw-Wasm / LibRaw / Little CMS | ISC · CDDL 1.0 · MIT
+
+网页版 PS 仅在打开相机 RAW 文件时加载 ybouane 的 libraw-wasm 1.6.0。使用其中的 LibRaw 0.22.1、Little CMS 2.19.1 与 Emscripten 运行时。离线页将解码器交给本地工作线程。此软件部分基于 Independent JPEG Group 的工作。This software is based in part on the work of the Independent JPEG Group.
+
+[封装与构建源码](https://github.com/ybouane/LibRaw-Wasm/tree/909d3ff518958d4c28e64d0293be00fc3ab33685) · [LibRaw 源码](https://github.com/LibRaw/LibRaw/tree/0.22.1) · [Little CMS 源码](https://github.com/mm2/Little-CMS/tree/lcms2.19.1)
+
+### Lensfun 镜头校正数据 | CC BY-SA 3.0
+
+网页版 PS 的镜头配置来自 Lensfun 项目贡献者。选取 Sony E 与 FE 的部分条目，转换为紧凑的系数表。暗角取各焦距和光圈下最远的标定距离。转换后的数据表沿用 CC BY-SA 3.0 许可。
+
+[原始数据库](https://github.com/lensfun/lensfun/blob/4305b30012fc9fff7fe167dafd140116837be698/data/db/mil-sony.xml) · [许可原文](https://creativecommons.org/licenses/by-sa/3.0/)
 
 ## 文档与文本
 

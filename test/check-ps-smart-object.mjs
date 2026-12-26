@@ -95,7 +95,9 @@ test('图层标识、双击区域和编辑弹窗存在', () => {
 
 test('工程持久化写入源 dataURL、变换矩阵和链接 id', () => {
   assert.ok(js.includes('smartSources:[...smartSourceMap.values()]'));
-  assert.ok(js.includes('data:l.smart.source.toDataURL("image/png")'));
+  // The same encoder now supports PNG data URLs for portable JSON and PNG Blobs for IndexedDB.
+  assert.ok(js.includes('encode=c=>c.toDataURL("image/png")'));
+  assert.match(js,/const c=l\.smart\.source;\s*smartSourceMap\.set\(l\.smart\.sourceId,\{[^}]*data:encode\(c\)/);
   assert.ok(js.includes('const smartSourceMap=new Map();'));
   assert.ok(js.includes('const source=smartSourceMap.get(l.smart.sourceId)'));
 });
@@ -152,9 +154,10 @@ async function optionalBrowserSmoke() {
     await page.click('#ps-export-btn');
     await page.selectOption('#ps-export-fmt', 'project');
     const file = join(outDir, name);
+    await page.click('#ps-export-confirm');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.click('#ps-export-confirm')
+      page.click('#ps-preflight-dialog [data-pf-go]')
     ]);
     await download.saveAs(file);
     return JSON.parse(readFileSync(file, 'utf8'));
@@ -211,14 +214,13 @@ async function optionalBrowserSmoke() {
     await page.click('#ps-smart-apply');
     await page.waitForSelector('#ps-smart-dialog[open]', { state: 'detached' });
 
-    await page.locator('.ps-layer-item').first().evaluate(el => {
-      const dataTransfer = new DataTransfer();
-      const options = { bubbles: true, cancelable: true, dataTransfer, altKey: true, clientY: el.getBoundingClientRect().top + 4 };
-      el.dispatchEvent(new DragEvent('dragstart', options));
-      el.dispatchEvent(new DragEvent('dragover', options));
-      el.dispatchEvent(new DragEvent('drop', options));
-      el.dispatchEvent(new DragEvent('dragend', options));
-    });
+    const row = await page.locator('.ps-layer-item').first().boundingBox();
+    await page.keyboard.down('Alt');
+    await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(row.x + row.width / 2, row.y + 3, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
     await page.waitForTimeout(200);
     assert.equal(await page.locator('.ps-smart-badge').count(), 2);
 

@@ -11,6 +11,7 @@ const originals=[
   "7z-wasm/License.txt","7z-wasm/unRarLicense.txt","licenses/qrcode-generator.txt",
   "licenses/NotoSansSC-OFL.txt","licenses/UnboundedSans-OFL.txt","licenses/HarmonyOS-Sans-LICENSE.txt",
   "licenses/SmileySans-OFL.txt","licenses/SourceHanSans-OFL.txt","licenses/SourceHanSerif-OFL.txt","licenses/Inter-OFL.txt",
+  "licenses/LibRaw-Wasm.txt","licenses/Lensfun-CC-BY-SA-3.0.txt",
   "licenses/GPL-2.0.txt","licenses/LGPL-2.1.txt",
   "licenses/GPL-3.0.txt","licenses/LGPL-3.0.txt"
 ];

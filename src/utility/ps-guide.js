@@ -54,6 +54,29 @@
         `
       },
       {
+        id:"drawing",
+        label:"用笔绘画",
+        html:`
+          <h2>进入绘画模式</h2>
+          <p class="ps-guide-lead">从首页点「新建绘画」，或在文档顶部打开「模式」，选择「绘画模式」。需要完整工具时在同一菜单选「普通模式」。两种模式共用文档、图层和撤销记录。</p>
+          <h3>开始第一笔</h3>
+          <ol class="ps-guide-steps">
+            <li>在照片上画之前，先点底部图层名旁的加号新建空白图层。可以单独擦除笔迹，也能隐藏这一层查看原图。</li>
+            <li>点画笔，再点一次打开画笔库。选「工作室画笔」，在画布上从轻到重画一笔。底部会显示实际笔压，压得越重，线条越粗。</li>
+            <li>侧边上方滑条调大小，下方调不透明度，混合器画笔对应流量。按住后向画布内侧拉远再上下滑动，可以微调。点两条滑条之间的吸管取色，抬笔后自动切回。</li>
+            <li>点右上角的色盘换颜色。打开图层后，点图层名右侧的 N 调整不透明度和混合模式，点复选框控制显隐。点标题旁的更多按钮使用完整图层操作。</li>
+          </ol>
+          <p>左上角的图库可切换文档，扳手菜单里能换笔、适合屏幕和移动侧边工具条。套索和移动工具也支持用笔操作，再点一次可回到画笔。</p>
+          <h3>手势与笔压</h3>
+          <p>单指或鼠标拖动可平移画布。双指捏合可缩放，双指轻点撤销，三指轻点重做。笔尖落下后会忽略碰到画布的手指。</p>
+          <p class="ps-guide-tip">只有浏览器识别为笔的设备才能在绘画模式里落笔。如果底部显示「鼠标平移」或「手指平移」，请检查设备配对与驱动。在 Windows 上也可以试着开启 Windows Ink。普通触控笔若仅模拟手指，可切回普通模式绘制。</p>
+          <p>点「绘画操作 → 画笔设置」，或按 F5，试笔区不会改动画布。形状动态控制笔压与粗细，传递控制笔压与浓淡。点锁图标可以在换笔时保留一组设置。</p>
+          <h3>导入和备份画笔</h3>
+          <p>画笔库支持 ABR、PNG、JPG、WebP 和本工具的画笔包。ABR 主要读取笔尖和基础参数。透明图按透明度取样，白底图取深色区域。也可以用「编辑 → 定义画笔预设」从当前图层或选区取样。</p>
+          <p>自建画笔和设置保存在当前浏览器中。清除站点数据或换设备前，在画笔菜单中选「导出所有自定义画笔」，以后可以用「导入画笔」恢复。要保留可编辑图层，请另外保存工程。</p>
+        `
+      },
+      {
         id:"paint",
         label:"图层与修图",
         html:`
@@ -61,6 +84,17 @@
           <h3>图层与蒙版</h3>
           <p>图层面板支持新建、复制（<kbd>Ctrl</kbd>+<kbd>J</kbd>）、删除、重命名、显示/隐藏、拖拽排序、置顶/置底（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>]</kbd> / <kbd>[</kbd>）、编组（<kbd>Ctrl</kbd>+<kbd>G</kbd>）、取消编组（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>）、不透明度、混合模式、锁定和剪贴蒙版（<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>）。</p>
           <p><b>图层蒙版</b>的规则和 Photoshop 一样：选中蒙版缩略图后，<b>黑色画笔隐藏、白色画笔恢复、灰色半透明</b>，不破坏原图，适合抠图和边缘过渡。<b>剪贴蒙版</b>可把上层内容限制在下层形状范围内，常用于给文字或形状内部填图。</p>
+          <h3>可编辑形状</h3>
+          <p>按 <kbd>U</kbd> 拖出形状，或点一下画布输入精确尺寸。按住 Shift 绘制正方形或正圆，按住 Alt 从中心绘制。新形状会自动选中，顶部选项栏和「属性 → 外观」会同步更新填充、描边和圆角。点开圆角旁的锁链可分别修改四角。</p>
+          <p>旧版工程如果只保存了像素，无法恢复原来的形状参数。用新版本创建的智能形状可随时换色，建议用工程 JSON 保留可编辑内容。</p>
+          <h3>用形状做局部模糊</h3>
+          <ol class="ps-guide-steps">
+            <li>从下到上依次放置原图、矩形、原图副本。选中最上方的副本，应用「滤镜 → 模糊 → 高斯模糊」。</li>
+            <li>选中副本，按 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>，也可以按住 Alt 点击副本和形状之间的分界线。副本缩进并出现箭头后，模糊只会显示在形状覆盖的位置。</li>
+            <li>选中矩形，按 <kbd>V</kbd> 拖动。若要让模糊跟着矩形的位置取景，请保持副本和矩形没有链接。要移除剪贴，再次按住 Alt 点击两层分界线。</li>
+          </ol>
+          <p>在图层面板拖动图层可以排序，按住 Alt 拖动会复制。拖动 <b>fx</b> 到其他图层会移交样式，按住 Alt 拖动则保留原图层的样式。</p>
+          <p class="ps-guide-tip">可在「编辑 → 首选项 → 性能」切换 GPU 拖动预览。大图拖动时先合成屏幕所需的像素，松手后恢复全分辨率。设备不支持 WebGL 2 时使用 Canvas 2D。复杂混合和部分特效使用完整合成。</p>
           <h3>选区与抠图</h3>
           <ul class="ps-guide-list">
             <li><b>矩形 / 椭圆选框</b>：拖出规则选区，适合局部调整和取块。</li>
@@ -78,7 +112,7 @@
             <div class="ps-guide-card"><h4>渐变与填充</h4><p>渐变编辑器支持自定义色标与方向；油漆桶快速填充相似颜色区域。</p></div>
           </div>
           <h3>调色与图层样式</h3>
-          <p><b>调整图层</b>：色阶（<kbd>Ctrl</kbd>+<kbd>L</kbd>）、曲线（<kbd>Ctrl</kbd>+<kbd>M</kbd>）、亮度/对比度、曝光度、色相/饱和度（<kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>U</kbd>）、色彩平衡、照片滤镜、渐变映射、阈值、海报化、去色（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>）、反相（<kbd>Ctrl</kbd>+<kbd>I</kbd>）。随时能改参数、随时关掉。</p>
+          <p><b>调整图层</b>：色阶（<kbd>Ctrl</kbd>+<kbd>L</kbd>）、曲线（<kbd>Ctrl</kbd>+<kbd>M</kbd>）、亮度/对比度、曝光度、色相/饱和度（<kbd>Ctrl</kbd>+<kbd>U</kbd>）、色彩平衡、照片滤镜、渐变映射、阈值、海报化、去色（<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>）、反相（<kbd>Ctrl</kbd>+<kbd>I</kbd>）。随时能改参数、随时关掉。</p>
           <p><b>图层样式</b>：选中图层点图层面板底部 <b>fx</b>，支持描边、投影、外发光、内阴影、内发光、颜色叠加、渐变叠加，可实时预览或勾选「预览」开关，也能一键清除全部样式。</p>
           <p class="ps-guide-tip">修人物或产品图时，先复制一层留底，或给图层加蒙版再局部涂抹，随时可以撤回和调整。</p>
         `
@@ -100,22 +134,23 @@
           </ul>
           <p>输入完点顶部 <b>✓</b> 确认，点 <b>⊘</b> 取消。之后双击文字图层或在画布上点文字可以重新编辑；文字打完也能直接进自由变换。</p>
           <h3>自由变换</h3>
-          <p>入口：移动工具选项栏的「自由变换」按钮，或快捷键 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>。顶部栏包含：</p>
+          <p>入口：移动工具选项栏的「自由变换」按钮，或快捷键 <kbd>Ctrl</kbd>+<kbd>T</kbd>。顶部栏包含：</p>
           <ul class="ps-guide-list">
             <li>九宫格<b>参考点</b>：决定缩放、旋转、斜切围绕哪个点。</li>
             <li><b>X / Y</b> 位置、<b>W / H</b> 尺寸、<b>锁链</b> 等比联动。</li>
             <li><b>∠ 旋转</b>、<b>H / V 斜切</b>、<b>插值</b>（邻近、两次线性、两次立方、两次立方较平滑、两次立方较锐利）。</li>
-            <li>右侧是<b>变形切换按钮</b>、取消 <b>⊘</b>、确认 <b>✓</b>。</li>
+            <li>参数组末尾依次是<b>变形切换</b>、取消 <b>⊘</b> 和确认 <b>✓</b>。窄屏下横滑调整参数时也可以直接点确认。</li>
           </ul>
           <h3>变形（Warp）</h3>
-          <p>点自由变换栏右侧的变形按钮进入变形模式：</p>
+          <p>在「编辑 → 变换 → 变形」打开，或点自由变换参数组末尾的网格图标。切回自由变换会保留当前变形。</p>
           <div class="ps-guide-grid">
             <div class="ps-guide-card"><h4>17 种变形样式</h4><p>自定、扇形、下弧、上弧、拱形、凸起、贝壳、花冠、旗帜、波浪、鱼形、增加、鱼眼、膨胀、挤压、扭转、圆柱体。</p></div>
-            <div class="ps-guide-card"><h4>网格与控制点</h4><p>3×3 / 4×4 / 5×5 网格；画布上直接拖拽网格点或控制柄，会自动切到「自定」样式。</p></div>
-            <div class="ps-guide-card"><h4>数值控制</h4><p>弯曲、H、V 数值；方向切换；网格选项齿轮可设置显示网格与网格颜色；「重置」清空变形。</p></div>
+            <div class="ps-guide-card"><h4>网格与控制点</h4><p>选「自定」后可以设置不同行列数。拖动交点、控制柄或网格内的区域调整曲面。Shift 点选或框选多个锚点，Alt 点击切换控制柄联动。</p></div>
+            <div class="ps-guide-card"><h4>数值控制</h4><p>预设可调弯曲程度、水平与垂直扭曲、方向。点齿轮调网格的显示方式、颜色、不透明度和密度。</p></div>
             <div class="ps-guide-card"><h4>扭曲与透视</h4><p>右键菜单可切到「扭曲」「透视」「自由变换」「变形」；扭曲/透视拖四角控制点。</p></div>
           </div>
-          <p class="ps-guide-tip">文字层、形状层、智能对象应用变形前会询问是否转为像素图层；取消则保留原件。按 <kbd>Esc</kbd> 或 <b>⊘</b> 取消，<b>✓</b> 提交并写入历史，之后可用 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销。</p>
+          <p>按住 <kbd>Ctrl</kbd> 点击网格内部可交叉分割，在线条附近点击可单向分割。也可以先点选项栏的分割图标，再点画面指定位置。选中分割线按 <kbd>Delete</kbd> 删除，选中交点时会同时删除经过它的内部横线和竖线。</p>
+          <p class="ps-guide-tip">按 <kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤销变形步骤，按 <kbd>Esc</kbd> 取消，按 <kbd>Enter</kbd> 确认。单个未附加图层蒙版的智能对象能保留源图和网格。文字、普通形状、多层或带蒙版的智能对象需要转成像素时会先询问。</p>
         `
       },
       {
@@ -123,6 +158,13 @@
         label:"滤镜与导出",
         html:`
           <h2>滤镜、调整与导出</h2>
+          <h3>用本地照片调整画面</h3>
+          <ul class="ps-guide-list">
+            <li>JPG、PNG 打开后，选中照片图层，再点「滤镜 → Camera Raw 滤镜」。选「100%」检查噪点，拖动画面查看细节，用「对比」拖动分界线。</li>
+            <li>直接打开 ARW 或 DNG 会进入 RAW 显影。使用相机白平衡，输出 sRGB 8 位图像。大文件可以改用半尺寸解码，原始文件保持不变。</li>
+            <li>镜头校正可匹配部分索尼 E、FE 镜头。确认镜头和焦距后再启用，避免重复校正。没有匹配时，仍能手动调整畸变、暗角和色差。</li>
+            <li>降噪使用本地算法。先转成智能对象，之后就能在智能滤镜里重新调节。</li>
+          </ul>
           <h3>滤镜（带实时预览）</h3>
           <p>「滤镜」菜单按 Photoshop 习惯分八类，打开是仿 PS 的参数弹窗：左侧预览、右侧滑块/下拉/输入框，支持预设、确定、取消、重置。</p>
           <ul class="ps-guide-list">
@@ -135,7 +177,10 @@
             <li><b>渲染</b>：云彩、分层云彩、镜头光晕。</li>
             <li><b>其他</b>：高反差保留、最大值、最小值、位移。</li>
           </ul>
-          <h3>新版双栏设置滤镜</h3>
+          <h3>批量处理文件</h3>
+          <p>在「文件 → 自动 → 批处理」选择本机文件、文件夹或打开的文档。按执行顺序添加操作，用第一张图检查效果，再选输出格式和文件名。处理结果可下载为 ZIP，支持目录授权的浏览器还可输出到文件夹。</p>
+          <p>只想转换格式和限制尺寸时，打开「文件 → 脚本 → 图像处理器」。批量输出的 PSD 是合并后的 8 位图像。需要保留图层时请从编辑器单独导出。</p>
+          <h3>滤镜参数</h3>
           <div class="ps-guide-grid">
             <div class="ps-guide-card"><h4>减少杂色</h4><p>基本/高级、强度、保留细节、减少彩色杂色、锐化细节；高级模式分 R/G/B 通道，支持保存预设。</p></div>
             <div class="ps-guide-card"><h4>动感模糊</h4><p>角度盘 + 距离，适合拉出速度感或背景虚化。</p></div>
@@ -145,7 +190,7 @@
           <p class="ps-guide-tip">预览会先按较小尺寸计算保证流畅，点「确定」后按实际尺寸应用到当前图层或选区内；大图的波浪、云彩、动感模糊需要一点计算时间。</p>
           <h3>保存与导出</h3>
           <ul class="ps-guide-list">
-            <li><b>存储 / 存储为</b>：<kbd>Ctrl</kbd>+<kbd>S</kbd> 存储回原 PSD（浏览器支持文件句柄时写回原文件，否则下载）；<kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>S</kbd> 另存为。</li>
+            <li><b>存储 / 存储为</b>：<kbd>Ctrl</kbd>+<kbd>S</kbd> 存储回原 PSD（浏览器支持文件句柄时写回原文件，否则下载）；<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 另存为。</li>
             <li><b>导出</b>：右上角「导出」可选分层 PSD、多层工程 <b>.pugua-ps.json</b>、PNG、JPEG、WebP，可填文件名与质量。</li>
             <li><b>PSD 往返保真</b>：未修改的文字层原样写回原始文字数据，未修改的图层样式保留原始效果块（包括网页暂未建模的斜面浮雕、光泽、图案叠加等），尽量保证导回 Photoshop 后不丢效果、不提示文字更新。</li>
           </ul>
@@ -165,6 +210,7 @@
             <li>新建弹窗里选预设或填宽高，点右下角「创建」进入画布。</li>
             <li>文档打开后，左上角「← 返回」回工具箱首页；<b>☰</b> 菜单展开后是 5 列网格，包含文件、编辑、图像、图层、文字、选择、滤镜、视图、窗口、帮助和「教程」。</li>
           </ol>
+          <p>用一根手指操作当前工具，用两根手指平移或缩放。选区和变换时，手指停留约半秒会打开相应菜单。使用画笔或形状工具时可以直接按住再拖动。</p>
           <h3>2. 屏幕分区</h3>
           <div class="ps-guide-grid">
             <div class="ps-guide-card"><h4>顶部栏</h4><p>返回、☰ 主菜单、撤销/重做、EN 语言、导出、主题切换、全屏。右侧还有「导出」蓝色按钮。</p></div>
@@ -203,21 +249,24 @@
         label:"快捷键",
         html:`
           <h2>常用快捷键</h2>
-          <p class="ps-guide-lead">浏览器会抢占部分 Ctrl 组合键，网页版把常用项统一改成了 <b>Ctrl+Alt</b> 组合。</p>
+          <p class="ps-guide-lead">如果 Ctrl+T 打开了浏览器新标签页，可以按 <b>F2</b> 或 <b>Ctrl+Alt+T</b> 自由变换。也可以点编辑器右上角的全屏按钮，在支持的浏览器中允许键盘快捷键，再用 Ctrl+T。按 Esc 退出全屏。</p>
           <table class="ps-guide-table">
             <thead><tr><th>操作</th><th>快捷键</th></tr></thead>
             <tbody>
-              <tr><td>新建文档</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
-              <tr><td>打开文件</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd></td></tr>
-              <tr><td>关闭文档</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd></td></tr>
-              <tr><td>存储 / 存储为</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>S</kbd></td></tr>
-              <tr><td>自由变换</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></td></tr>
-              <tr><td>撤销 / 重做</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr>
-              <tr><td>复制图层</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
-              <tr><td>通过拷贝 / 剪切的图层</td><td><kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
+              <tr><td>新建文档</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td></tr>
+              <tr><td>打开文件</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td></tr>
+              <tr><td>关闭文档</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td></tr>
+              <tr><td>存储 / 存储为</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td></tr>
+              <tr><td>自由变换</td><td><kbd>Ctrl</kbd>+<kbd>T</kbd> / <kbd>F2</kbd></td></tr>
+              <tr><td>撤销 / 重做</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td></tr>
+              <tr><td>复制图层 / 图层样式</td><td><kbd>Alt</kbd> 拖动图层行 / 拖动 fx</td></tr>
+              <tr><td>新建图层 / 标尺</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>R</kbd></td></tr>
+              <tr><td>反选 / 重新选择</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td></tr>
+              <tr><td>填充 / 合并拷贝</td><td><kbd>Shift</kbd>+<kbd>F5</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td></tr>
+              <tr><td>通过拷贝 / 剪切的图层</td><td><kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd></td></tr>
               <tr><td>取消选择</td><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td></tr>
               <tr><td>色阶 / 曲线</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Ctrl</kbd>+<kbd>M</kbd></td></tr>
-              <tr><td>色相/饱和度</td><td><kbd>Alt</kbd>+<kbd>Ctrl</kbd>+<kbd>U</kbd></td></tr>
+              <tr><td>色相/饱和度</td><td><kbd>Ctrl</kbd>+<kbd>U</kbd></td></tr>
               <tr><td>去色 / 反相</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>I</kbd></td></tr>
               <tr><td>编组 / 取消编组</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td></tr>
               <tr><td>创建剪贴蒙版</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd></td></tr>

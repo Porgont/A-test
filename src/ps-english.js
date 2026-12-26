@@ -118,6 +118,7 @@
   const NAME_SELECTOR = [
     '.ps-layer-item .ps-layer-meta > b',
     '#ps-prop-layer-name',
+    '#ps-draw-info [data-paint="layers"]',
     '#ps-style-layer-name'
   ].join(',');
 
