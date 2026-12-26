@@ -187,8 +187,8 @@
       <span class="ps-tool-sep" aria-hidden="true"></span>
       <!-- 前景色 / 背景色 -->
       <div class="ps-swatches" title="前景色 / 背景色 (X 交换, D 重置)">
-        <label class="ps-swatch fg" id="ps-fg-swatch" style="background:#1c5bdc" title="前景色">
-          <input type="color" id="ps-fg-color" value="#1c5bdc" aria-label="前景色">
+        <label class="ps-swatch fg" id="ps-fg-swatch" style="background:#000000" title="前景色">
+          <input type="color" id="ps-fg-color" value="#000000" aria-label="前景色">
         </label>
         <label class="ps-swatch bg" id="ps-bg-swatch" style="background:#ffffff" title="背景色">
           <input type="color" id="ps-bg-color" value="#ffffff" aria-label="背景色">
@@ -234,7 +234,7 @@
             <input type="number" id="ps-tf-size" min="1" max="4000" value="48" title="字号 (点，最大 4000)" aria-label="浮动栏字号">
             <button type="button" data-tf-pop="sizes" title="常用字号" aria-label="常用字号" aria-haspopup="dialog">点</button>
           </span>
-          <input type="color" id="ps-tf-color" value="#1c5bdc" title="文字颜色" aria-label="浮动栏文字颜色">
+          <input type="color" id="ps-tf-color" value="#000000" title="文字颜色" aria-label="浮动栏文字颜色">
           <span class="ps-tf-align" role="group" aria-label="对齐方式"></span>
           <button type="button" data-tf-pop="style" title="文字样式" aria-label="文字样式" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M4.5 5h10M9.5 5v10.5M6.5 15.5h6M4.5 5v2M14.5 5v2"/><path d="M18.2 10.5l-3.4 5.2h3.3l-1.8 4.8 4.4-6.2h-3.2l1.6-3.8z" fill="currentColor" stroke="none"/></svg></button>
           <button type="button" data-tf-pop="char" title="字符 / 段落" aria-label="字符 / 段落" aria-haspopup="dialog">
@@ -331,6 +331,7 @@
             <div id="ps-pick-h" aria-label="色相" tabindex="0"><i></i></div>
             <div class="ps-color-values"><input id="ps-pick-hex" aria-label="十六进制色值" maxlength="7"><button id="ps-save-chip">＋ 色板</button><button id="ps-ink">用于文字</button></div>
           </div>
+          <div id="ps-swatch-search-wrap" hidden><label class="ps-preset-search-wrap"><input type="search" id="ps-swatch-search" class="ps-preset-search" placeholder="搜索色板" aria-label="搜索色板" autocomplete="off"></label></div>
           <div id="ps-chip-grid" hidden></div>
         </div>
       </section>
@@ -680,13 +681,14 @@
       </div>
       <div class="ps-side-pane" id="ps-pane-channels" hidden>
         <div class="ps-section-title">通道</div>
-        <div class="ps-channel-list" id="ps-channel-list">
-          <div class="ps-channel-row is-active" data-channel="rgb"><span class="ps-channel-thumb" id="ps-ch-rgb"></span><b>RGB</b><small>复合通道</small></div>
-          <div class="ps-channel-row" data-channel="r"><span class="ps-channel-thumb" id="ps-ch-r"></span><b>红</b><small>Red</small></div>
-          <div class="ps-channel-row" data-channel="g"><span class="ps-channel-thumb" id="ps-ch-g"></span><b>绿</b><small>Green</small></div>
-          <div class="ps-channel-row" data-channel="b"><span class="ps-channel-thumb" id="ps-ch-b"></span><b>蓝</b><small>Blue</small></div>
+        <div class="ps-channel-list" id="ps-channel-list"></div>
+        <div class="ps-channel-bar" id="ps-channel-bar" role="toolbar" aria-label="通道操作">
+          <button type="button" id="ps-ch-load" title="将通道作为选区载入" aria-label="载入选区"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+          <button type="button" id="ps-ch-store" title="将选区存储为通道" aria-label="存储选区"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="13" height="13" rx="2"/><circle cx="15" cy="15" r="4" fill="var(--ps-panel)"/><path d="M15 13.2v3.6M13.2 15h3.6"/></svg></button>
+          <button type="button" id="ps-ch-new" title="新建通道" aria-label="新建通道"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h9v9H5z"/><path d="M17.5 11v7M14 14.5h7"/></svg></button>
+          <button type="button" id="ps-ch-del" title="删除当前通道" aria-label="删除通道"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12M10.5 10v6M13.5 10v6"/></svg></button>
         </div>
-        <p class="ps-grad-hint">通道面板显示当前文档的复合通道与 R/G/B 单色通道缩略图，图层蒙版和 Alpha 通道以缩略图保留在图层行上。</p>
+        <p class="ps-grad-hint">选择 Alpha 通道后点载入可恢复为选区；双击通道名可重命名，Ctrl+2/3/4/5 切换 RGB 与红绿蓝通道。</p>
       </div>
         </div>
       </section>
@@ -1130,6 +1132,7 @@
   <div class="ps-modal-body ps-grad-body">
     <div class="ps-grad-side">
       <div class="ps-section-title">预设</div>
+      <label class="ps-preset-search-wrap"><input type="search" id="ps-grad-search" class="ps-preset-search" placeholder="搜索渐变" aria-label="搜索渐变" autocomplete="off"></label>
       <div class="ps-grad-grid" id="ps-grad-grid"></div>
     </div>
     <div class="ps-grad-main">
@@ -1193,7 +1196,7 @@
       <div class="ps-row-check">
         <span>自定义填充颜色</span>
         <div style="display:flex;align-items:center;gap:6px">
-          <input type="color" id="ps-fill-custom-color" value="#1c5bdc" aria-label="填充颜色">
+          <input type="color" id="ps-fill-custom-color" value="#000000" aria-label="填充颜色">
           <button type="button" class="ps-btn" id="ps-fill-pick-btn" style="height:26px">从画布吸色</button>
         </div>
       </div>
@@ -1245,7 +1248,7 @@
   <div class="ps-modal-body ps-fill-body">
     <div class="ps-grid-2">
       <div class="ps-field"><div class="ps-field-head"><span>宽度 (px)</span></div><input type="number" id="ps-stroke-width" min="1" max="120" value="4"></div>
-      <div class="ps-field"><div class="ps-field-head"><span>颜色</span></div><input type="color" id="ps-stroke-color" value="#1c5bdc" style="width:100%;height:30px;padding:2px;border:1px solid var(--ps-border);border-radius:6px"></div>
+      <div class="ps-field"><div class="ps-field-head"><span>颜色</span></div><input type="color" id="ps-stroke-color" value="#000000" style="width:100%;height:30px;padding:2px;border:1px solid var(--ps-border);border-radius:6px"></div>
     </div>
     <div class="ps-field">
       <div class="ps-field-head"><span>位置</span></div>
