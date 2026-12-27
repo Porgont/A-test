@@ -15,7 +15,8 @@ async function check(label,test){
 
 const VERSION='4.3';
 const RELEASES_URL='https://github.com/Porgont/PuguaLive/releases/latest';
-const DOWNLOAD_URL='https://github.com/Porgont/PuguaLive/releases/download/v4.3/PuguaLive-4.3.zip';
+const desktop=JSON.parse(read('src/live/site/desktop.json'));
+const DOWNLOAD_URL='https://github.com/Porgont/PuguaLive/releases/download/v'+desktop.version+'/PuguaLive-'+desktop.version+'.zip';
 
 await check('src/live/version.json 固定为 V4.3',()=>{
   const pkg=JSON.parse(read('src/live/version.json'));
@@ -48,20 +49,22 @@ await check('check-live 断言直播版本文件',()=>{
   assert.ok(src.includes("read('live/version.json'),read('src/live/version.json')"));
 });
 
-await check('build-tools 直播卡片描述体现冻结与 Releases',()=>{
+await check('build-tools 直播卡片描述体现冻结与下载来源',()=>{
   const src=read('test/build-tools.mjs');
   assert.ok(src.includes('网页版已冻结'));
-  assert.ok(src.includes('GitHub Releases'));
+  assert.ok(src.includes('直链和 GitHub 下载'));
   assert.ok(!/buildLive\(ver\)/.test(src),'buildLive 不应再接收工具箱版本参数');
 });
 
-await check('构建产物：data-release/zip 名、GitHub 直链与冻结提示',()=>{
+await check('构建产物分别使用定制包与站内、GitHub 双源标准包',()=>{
   const htmlPath='live/index.html';
   assert.ok(existsSync(join(root,htmlPath)),'请先运行 node test/build-live.mjs');
   const html=read(htmlPath);
   assert.ok(html.includes('data-release="4.3"'),'data-release 应为 4.3');
   assert.ok(html.includes('data-zip-name="PuguaLive-4.3.zip"'),'zip 名应为 PuguaLive-4.3.zip');
   assert.ok(html.includes(DOWNLOAD_URL),'缺少当前版本 GitHub 直链');
+  assert.ok(html.includes('id="siteDownloadLabel"')&&html.includes('id="githubDownloadLabel"'));
+  assert.ok(existsSync(join(root,'live/downloads/PuguaLive-'+desktop.version+'.zip')));
   assert.ok(html.includes(RELEASES_URL),'缺少 Releases 页面链接');
   assert.ok(html.includes('网页版已冻结'),'缺少网页版冻结提示');
   assert.ok(html.includes('生成带当前场景的定制 ZIP'),'缺少定制 ZIP 入口文案');

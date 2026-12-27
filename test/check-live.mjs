@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {browserPage,liveZip,appFiles,deliveryFiles,shortcutPage} from './build-live.mjs';
+import {browserPage,liveZip,appFiles,deliveryFiles,shortcutPage,desktopRelease} from './build-live.mjs';
 import {desktopFiles,launcherName} from './desktop-files.mjs';
 import {imageLabels,geometry,normalize} from '../src/live/public/core.mjs';
 import {mediaURL} from '../src/live/public/stage.mjs';
@@ -120,10 +120,21 @@ await check('静态目录与白名单完全一致',()=>{
     return f.isDirectory()?walk(path):[path];
   });
   const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'].map(n=>'art/'+n+'.png');
-  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs',zipName,'version.json',...art].map(n=>'live/'+n).sort());
+  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs',zipName,'downloads/'+desktopRelease.file,'version.json',...art].map(n=>'live/'+n).sort());
   assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
   assert(read('live/resample.mjs')===read('src/live/public/resample.mjs'));
+});
+await check('本站和 GitHub 共用同一个发布包，不与网页定制包混用',()=>{
+  const {file,version:desktop,bytes:size,sha256,github}=desktopRelease;
+  const mirror=bytes('live/downloads/'+file);
+  assert.equal(file,'PuguaLive-'+desktop+'.zip');
+  assert.equal(github,'https://github.com/Porgont/PuguaLive/releases/download/v'+desktop+'/'+file);
+  assert.equal(mirror.length,size);
+  assert.equal(sha(mirror),sha256);
+  assert(page.includes(github)&&page.includes('直链下载')&&page.includes('GitHub 下载'));
+  assert.equal(mirror.subarray(0,4).toString('hex'),'504b0304');
+  assert(!appFiles.some(f=>f.includes('site/downloads')));
 });
 await check('托盘启动系统默认浏览器控制台',()=>{
   const host=read('src/live/desktop/TrayHost.cs');

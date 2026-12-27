@@ -1,0 +1,18 @@
+#desktopDownload .dialog-body{gap:12px;overscroll-behavior:contain}
+#desktopDownloadFile{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;justify-content:space-between;margin-bottom:3px}
+#desktopDownloadFile b{font-size:15px;font-weight:620}
+#desktopDownloadFile span,#desktopDownload p,#desktopDownload small{font-size:13px;color:var(--sub)}
+#desktopDownload a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;
+  background:var(--input);color:var(--text);padding:14px;border:1px solid var(--stroke);border-radius:8px;transition:background-color .14s,border-color .14s}
+#desktopDownload a span{display:grid;gap:2px}
+#desktopDownload a b{font-size:16px;font-weight:650}
+#desktopDownload a .ico{color:var(--icon)}
+#desktopDownload a .ico:first-child{box-sizing:content-box;padding:10px;border-radius:8px;background:var(--inset)}
+#desktopDownload a[data-source=direct] .ico:first-child{background:var(--blue);color:var(--active)}
+#desktopDownload a:is(:hover,:focus-visible){background:var(--blue-tint);border-color:var(--blue-line)}
+#desktopDownload p{margin-top:1px}
+@media(max-width:460px){
+  #desktopDownload a{gap:10px;padding:12px}
+  #desktopDownload a .ico:first-child{padding:7px}
+  #desktopDownload small{font-size:12px}
+}

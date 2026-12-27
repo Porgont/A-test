@@ -4,15 +4,27 @@ import {legalMarkup,legalStyle,legalScript} from './legal.mjs';
 import {updatesScript,updatesStyle} from './updates.mjs';
 import {releaseDialog,updatesButton} from '../src/live/lib/news.mjs';
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync,unlinkSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
 import {deflateRawSync} from 'node:zlib';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {zipParts} from '../src/live/public/archive.mjs';
+import {installDesktopDownloads} from '../src/live/site/downloads.mjs';
 const root=join(dirname(fileURLToPath(import.meta.url)),'..');
 const source=join(root,'src/live'),out=join(root,'live');
 const read=f=>readFileSync(join(source,f),'utf8').replace(/\r\n/g,'\n');
 const pub=f=>read('public/'+f);
+// Hosted Windows downloads and the editor's frozen scene ZIP have
+// independent versions. Never rebuild the mirrored release asset here.
+const release=JSON.parse(read('site/desktop.json'));
+if(!/^\d+\.\d+(?:\.\d+)?$/.test(release.version))throw Error('无效的直播本地版版本号');
+const file='PuguaLive-'+release.version+'.zip';
+export const desktopRelease={...release,file,github:'https://github.com/Porgont/PuguaLive/releases/download/v'+release.version+'/'+file};
+function checkDesktopMirror(){
+  const bytes=readFileSync(join(out,'downloads',file));
+  if(bytes.length!==release.bytes||createHash('sha256').update(bytes).digest('hex')!==release.sha256)
+    throw Error('站内标准包与 GitHub 发布文件不一致 '+file);
+}
 const scripts=['shadows','widgets','plates','core','scenes','icons','resample','stream','extras','stage','crop','plateeditor','stylemodel','styleinputs','cardstyle','typography','controls','layers','precision','transform','rulers','timeline','shortcuts','layout','ui','appearance','files','archive','playback','draft','devices','layerstyle','speech','capture','studio'];
 const art=['pugua.png','coast.png','seasons.png','relay-devmode.png','relay-puzzle.png','relay-menu.png','board-ice.png','board-night.png','board-sakura.png','board-mint.png'];
 import {desktopFiles,pinned,destination} from './desktop-files.mjs';
@@ -131,6 +143,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
   const resources=offline?bundledResources(version):{};
   const zip=offline?null:readFileSync(join(out,zipName(version)));
   const integrity=' data-zip-name="'+zipName(version)+'"'+(zip?' data-zip-bytes="'+zip.length+'" data-zip-hash="'+createHash('sha256').update(zip).digest('hex')+'"':'');
+  const desktop='('+installDesktopDownloads.toString().replace(/\r\n/g,'\n')+')('+literal(desktopRelease)+',modules);';
   const script='const modules=Object.create(null);\nglobalThis.__puguaSources='+literal(sources)+';\n'+
     'globalThis.__puguaResources='+literal(resources)+';\n'+(offline?'':fileSetup)+inlineGraph().replace(/<\/script/gi,'<\\/script');
   let stage=pub('stage.css');
@@ -143,7 +156,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('class="gate-home" href="https://cal.pugua.net/"','class="gate-home" href="'+home+'"')
     .replace('直播控制台</title>','Conium Acid 的工具箱</title>')
     .replace('<link rel="stylesheet" href="./stage.css">',()=>'<style id="stageStyle">'+stage+'</style>')
-    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'\n'+updatesStyle+'</style>')
+    .replace('<link rel="stylesheet" href="./studio.css">',()=>'<style>'+pub('studio.css')+'\n'+displayStyle+'\n'+legalStyle+'\n'+updatesStyle+'\n'+read('site/downloads.css')+'</style>')
     .replace('<link rel="stylesheet" href="./shortcuts.css">',()=>'<style>'+pub('shortcuts.css')+'</style>')
     .replace('<script defer src="./launch.js"></script>','')
     .replace('<script defer src="./english.js"></script>','')
@@ -151,7 +164,7 @@ export function browserPage({offline=false,home='../index.html',version=''}={}){
     .replace('</footer>',()=>updatesButton+'</footer>\n'+legalMarkup({live:true,offline})+'\n'+shrinkNews(releaseDialog(liveHistory(),version)))
     .replaceAll('./art/pugua.png',resources['/art/pugua.png']||'./art/pugua.png')
     .replace('正在连接直播控制台…','正在打开本机草稿…')
-    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+pub('english.js')+'\n'+pub('language.js')+'\n'+script+setup+'\n</script>');
+    .replace('<script type="module" src="./studio.mjs"></script>',()=>'<script type="module">\n'+displayStart+'\n'+displayScript+'\n'+legalScript+'\n'+updatesScript+'\n'+pub('english.js')+'\n'+pub('language.js')+'\n'+script+setup+'\n'+desktop+'\n</script>');
   return src;
 }
 export function shortcutPage(){
@@ -161,12 +174,15 @@ export function shortcutPage(){
     .replace('<script type="module" src="./shortcuts.mjs"></script>',()=>'<script type="module">'+pub('shortcuts.mjs')+'</script>');
 }
 export function buildLive(){
+  checkDesktopMirror();
   const ver=liveVersion();
   mkdirSync(join(out,'art'),{recursive:true});
   for(const name of art)copyFileSync(join(source,'public/art',name),join(out,'art',name));
   copyFileSync(join(source,'public/resample.mjs'),join(out,'resample.mjs'));
-  for(const name of readdirSync(out))if(/^PuguaLive(?:-[0-9.]+)?\.zip$/.test(name))unlinkSync(join(out,name));
-  writeFileSync(join(out,zipName(ver.version)),liveZip());
+  // A clean checkout reads its pinned runtime from the current scene
+  // ZIP, so finish building and verifying before replacing that file.
+  const sceneZip=liveZip(),target=join(out,zipName(ver.version));
+  if(!existsSync(target)||!readFileSync(target).equals(sceneZip))writeFileSync(target,sceneZip);
   writeFileSync(join(out,'version.json'),read('version.json'));
   const cache=join(root,'assets/offline');
   mkdirSync(cache,{recursive:true});

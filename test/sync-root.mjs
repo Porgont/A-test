@@ -44,7 +44,8 @@ function offline(id){
 }
 // A Studio-only build keeps other desktop copies untouched. The iOS shell
 // opens index.html, so include the portal that links to the editor as well.
-const selected=process.argv.includes("--ps")?(ios?["index","ps"]:["ps"]):pages;
+const selected=process.argv.includes("--live")?["index","live"]:
+  process.argv.includes("--ps")?(ios?["index","ps"]:["ps"]):pages;
 for(const page of selected){
   const text=offline(page),filename=outputName(page);
   writeFileSync(join(out,filename),text,"utf8");

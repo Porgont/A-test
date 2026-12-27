@@ -48,7 +48,7 @@ function surface(){
 function portal(){
   const descriptions={
     calculator:"方程、数列、几何、矩阵与微积分等 11 项",
-    live:"网页版已冻结 · 本地版 V4.3 从 GitHub Releases 下载",
+    live:"网页版已冻结 · 本地版支持直链和 GitHub 下载",
     image:"批量缩放、压缩、透明背景转白底",
     ps:"网页版 Photoshop · Procreate · Lightroom",
     video:"查看参数、裁切画面、调整码率与转码",
