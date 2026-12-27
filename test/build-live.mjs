@@ -176,6 +176,8 @@ export function shortcutPage(){
 }
 export function buildLive(){
   checkDesktopMirror();
+  // The Windows tray checks the standard ZIP, independent of the frozen scene editor.
+  writeFileSync(join(out,'downloads','version.json'),read('site/desktop.json'));
   const ver=liveVersion();
   mkdirSync(join(out,'art'),{recursive:true});
   for(const name of art)copyFileSync(join(source,'public/art',name),join(out,'art',name));

@@ -18,9 +18,9 @@
 
 点「下载本地版」后可选「直链下载」或「GitHub 下载」，两处提供同一份 Windows 标准包。弹窗底部的「查看 GitHub 仓库」会在新标签页打开[直播工具项目主页](https://github.com/Porgont/PuguaLive)。要把当前布局和原图一起带走，请在接入指南里选「生成带当前场景的定制 ZIP」。定制包沿用网页版 V4.3，只在本机生成。之后可通过带图 JSON 传递修改，定制包和 JSON 只供自己使用。
 
-Windows 10/11 x64 用户完整解压后，双击 `蒲瓜牌直播工具.exe`。本地版[自带运行环境](src/live/docs/NODE.md)，自动使用系统默认浏览器打开控制台。右击托盘图标可重新打开控制台、设置开机启动或退出服务。把本地控制台复制的链接粘贴到 OBS 浏览器源或 B站直播姬网页素材。公开版不含私人立绘。详见[本地版说明](src/live/README.md)和[更新、配对与远程部署手册](src/live/docs/DEPLOY.md)。
+Windows 10/11 x64 用户完整解压后，双击 `蒲瓜牌直播工具.exe`。标准包默认使用 WebView2 独立窗口，右击托盘图标可选「用浏览器打开控制台」。点 × 后选「最小化到托盘」可保持直播，选「关闭控制台」将停止服务。点「分离输出」可为单个组件复制链接。把本地控制台复制的链接粘贴到 OBS 浏览器源或 B站直播姬网页素材。公开版不含私人立绘。详见[本地版说明](src/live/README.md)和[更新、配对与远程部署手册](src/live/docs/DEPLOY.md)。
 
-维护站内下载时，从 [PuguaLive Releases](https://github.com/Porgont/PuguaLive/releases) 取出已发布的标准包原件，替换 `live/downloads/` 下的 ZIP，并将版本号、字节数和发布页的 SHA-256 写入 `src/live/site/desktop.json`。运行 `node test/build-home.mjs` 和 `node test/check-live.mjs` 核对文件。保留 `live/PuguaLive-4.3.zip` 和 `src/live/version.json` 供冻结的场景编辑器使用。
+维护站内下载时，从 [PuguaLive Releases](https://github.com/Porgont/PuguaLive/releases) 取出已发布的标准包原件，替换 `live/downloads/` 下的 ZIP，并将版本号、字节数和发布页的 SHA-256 写入 `src/live/site/desktop.json`。运行 `node test/build-home.mjs` 和 `node test/check-live.mjs` 核对文件。构建会同步更新托盘检查所用的 `live/downloads/version.json`。保留 `live/PuguaLive-4.3.zip` 和 `src/live/version.json` 供冻结的场景编辑器使用。
 
 ## 使用许可与第三方声明
 
