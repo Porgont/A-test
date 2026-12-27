@@ -659,7 +659,9 @@ function createPsStudio(bridge){
           output.clear();check();
           if(source!==result){psStudioRelease(source);source=null}
           const originalType=(blob.type||"").toLowerCase();
-          const untouched=!retouch&&result===source&&!item.p.crop&&!item.p.rotate&&!item.p.mirror&&!longSide&&!half&&
+          const resized=longSide>0&&longSide<Math.max(result.width,result.height);
+          const untouched=!retouch&&result===source&&!item.p.crop&&!item.p.rotate&&!item.p.mirror&&
+            !resized&&!(item.raw&&half)&&(ext==="png"||quality===1)&&
             ((ext==="jpg"&&(originalType==="image/jpeg"||originalType==="image/jpg"))||
              (ext==="png"&&originalType==="image/png")||(ext==="webp"&&originalType==="image/webp"));
           if(retouch){
@@ -681,6 +683,14 @@ function createPsStudio(bridge){
             final=psStudioFrame(result,item.p,false,longSide,!retouch&&ext==="jpg");
             if(result!==final){psStudioRelease(result);result=null}
             data=await psStudioEncode(final,format,quality);check();
+            if(format==="image/png"){
+              // The lossless pass only needs the encoded file. Release the full
+              // resolution canvases before allocating the worker's buffers.
+              for(const c of new Set([source,result,final]))psStudioRelease(c);
+              source=result=final=null;
+              jobStatus(progress+"  "+t("无损压缩","Lossless compression"));
+              data=await psStudioCompactPng(data,signal);check();
+            }
           }
           if(zip)await zip.add(name,data,check);else download(data,name);
           used.add(name.toLowerCase());count++;

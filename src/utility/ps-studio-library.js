@@ -92,6 +92,188 @@ function psStudioRelease(c){if(c){c.width=1;c.height=1}}
 function psStudioEncode(canvas,mime="image/jpeg",quality=.92){
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b&&b.type===mime?resolve(b):reject(Error("当前浏览器无法导出此格式")),mime,quality));
 }
+// The browser has already rendered the final sRGB pixels. Refilter only its
+// own 8-bit PNG, never an uploaded file. Working on those samples avoids an
+// additional round of alpha premultiplication at translucent edges.
+async function psStudioRepackPng(file){
+  const {pngSignature,chunk,paeth}=psPngParts();
+  // Some WebKit builds cannot read blobs in a worker. In that case have
+  // the page read one slice at a time, keeping all pixel work off the UI.
+  const blockSize=262144;
+  let remote=false;
+  async function read(part){
+    if(!remote){
+      try{return await part.arrayBuffer()}
+      catch(error){if(error.name!=="NotReadableError")throw error;remote=true}
+    }
+    return new Promise((resolve,reject)=>{
+      const {port1,port2}=new MessageChannel();
+      port1.onmessage=({data})=>{port1.close();data?resolve(data):reject(Error("PNG"))};
+      port1.onmessageerror=()=>{port1.close();reject(Error("PNG"))};
+      postMessage(part,[port2]);
+    });
+  }
+  const head=new Uint8Array(await read(file.slice(0,33)));
+  if(head.length!==33||!pngSignature.every((n,i)=>head[i]===n))return;
+  const dv=new DataView(head.buffer),w=dv.getUint32(16),h=dv.getUint32(20);
+  if(dv.getUint32(8)!==13||dv.getUint32(12)!==0x49484452||!w||!h||w>16384||h>16384||w*h>64e6||
+     head[24]!==8||![2,6].includes(head[25])||head[26]||head[27]||head[28])return;
+  const channels=head[25]===6?4:3;
+  // Index compressed slices, without loading a whole full-size PNG into JS.
+  // Retain resolution and colour tags verbatim. Leave other encodings alone.
+  const data=[],tags=[],supported=["sRGB","gAMA","cHRM","pHYs","iCCP","eXIf","cICP","tEXt","zTXt","iTXt"];
+  let at=33,start=-1,view,ended=false,bitsIndex=-1;
+  while(at+12<=file.size){
+    if(!view||at+8>start+view.byteLength){
+      start=at;view=new DataView(await read(file.slice(start,start+blockSize)));
+    }
+    const off=at-start,n=view.getUint32(off),kind=String.fromCharCode(...new Uint8Array(view.buffer,off+4,4));
+    if(at+12+n>file.size)return;
+    if(kind==="IEND"){ended=true;break}
+    if(kind==="IDAT")data.push(file.slice(at+8,at+8+n));
+    else if(kind==="sBIT"&&!data.length&&n===channels&&bitsIndex<0){
+      bitsIndex=tags.length;tags.push(file.slice(at,at+12+n));
+    }else if(supported.includes(kind)&&!data.length)tags.push(file.slice(at,at+12+n));
+    else return;
+    at+=12+n;
+  }
+  if(!ended||!data.length)return;
+  const compressed=new Blob(data);
+  async function* rows(alphaOnly=false){
+    let pos=0;
+    const stream=remote?new ReadableStream({async pull(controller){
+      if(pos>=compressed.size){controller.close();return}
+      const block=await read(compressed.slice(pos,pos+blockSize));pos+=block.byteLength;
+      controller.enqueue(new Uint8Array(block));
+    }}):compressed.stream();
+    const bytes=w*channels,reader=stream.pipeThrough(new DecompressionStream("deflate")).getReader();
+    let row=new Uint8Array(bytes),above=new Uint8Array(bytes),filter=0,x=-1,y=0;
+    try{
+      for(;;){
+        const {done,value}=await reader.read();if(done)break;
+        for(let i=0;i<value.length;){
+          if(x<0){filter=value[i++];x=0;if(filter>4||y>=h)throw Error("PNG")}
+          const n=Math.min(bytes-x,value.length-i);
+          row.set(value.subarray(i,i+n),x);i+=n;x+=n;
+          if(x!==bytes)continue;
+          // Each filter predicts a component using that same component only.
+          // For the opacity check skip reconstruction of the three colour bytes.
+          if(filter){
+            const stride=alphaOnly?4:1,first=alphaOnly?3:0;
+            if(filter===2){
+              for(let j=first;j<bytes;j+=stride)row[j]+=above[j];
+            }else for(let j=first;j<bytes;j+=stride){
+              const left=j>=channels?row[j-channels]:0,up=above[j],corner=j>=channels?above[j-channels]:0;
+              row[j]+=filter===1?left:filter===3?(left+up)>>1:paeth(left,up,corner);
+            }
+          }
+          yield row;
+          [row,above]=[above,row];x=-1;y++;
+        }
+      }
+      if(y!==h||x!==-1)throw Error("PNG");
+    }finally{await reader.cancel().catch(()=>{})}
+  }
+  let stride=3;
+  if(channels===4){
+    scan:for await(const row of rows(true)){
+      for(let x=3;x<row.length;x+=4)if(row[x]!==255){stride=4;break scan}
+    }
+  }
+  // WebKit records significant bits per component, including alpha. Keep
+  // the RGB entries in their original order if we remove opaque alpha.
+  if(bitsIndex>=0&&stride!==channels){
+    const bits=new Uint8Array(await read(tags[bitsIndex].slice(8,11)));
+    tags[bitsIndex]=new Blob([chunk("sBIT",bits)]);
+  }
+  const size=w*stride,lines=Math.max(1,Math.floor(blockSize/(size+1)));
+  async function* blocks(){
+    // Choose the filter with the smallest sum of absolute signed residuals
+    // per scanline. Keep the last unfiltered line across deflate blocks.
+    const candidates=Array.from({length:5},()=>new Uint8Array(size));
+    const cost=v=>Math.abs(((v+128)&255)-128);
+    let previous=new Uint8Array(size),row=new Uint8Array(size);
+    let block,offset=0,y=0;
+    for await(const src of rows()){
+      if(!offset)block=new Uint8Array(Math.min(lines,h-y)*(size+1));
+      if(stride===channels)row.set(src);
+      else for(let j=0,k=0;j<src.length;j+=4){
+        row[k++]=src[j];row[k++]=src[j+1];row[k++]=src[j+2];
+      }
+      let none=0,sub=0,up=0,avg=0,predict=0;
+      for(let j=0;j<size;j++){
+        const v=row[j],a=j>=stride?row[j-stride]:0,b=previous[j],c=j>=stride?previous[j-stride]:0;
+        none+=cost(v);
+        sub+=cost(candidates[1][j]=v-a);
+        up+=cost(candidates[2][j]=v-b);
+        avg+=cost(candidates[3][j]=v-((a+b)>>1));
+        predict+=cost(candidates[4][j]=v-paeth(a,b,c));
+      }
+      const filter=[none,sub,up,avg,predict].indexOf(Math.min(none,sub,up,avg,predict));
+      block[offset++]=filter;block.set(filter?candidates[filter]:row,offset);offset+=size;
+      [row,previous]=[previous,row];y++;
+      if(offset===block.length){yield block;offset=0}
+    }
+  }
+  const source=blocks();
+  const reader=new ReadableStream({
+    async pull(controller){
+      const {done,value}=await source.next();
+      if(done)controller.close();else controller.enqueue(value);
+    },cancel(){return source.return()}
+  }).pipeThrough(new CompressionStream("deflate")).getReader();
+  head[25]=stride===4?6:2;
+  const parts=[pngSignature,chunk("IHDR",head.subarray(16,29)),...tags];
+  let total=45+tags.reduce((sum,t)=>sum+t.size,0),buffered=0;
+  const pending=[];
+  try{
+    for(;;){
+      const {done,value}=await reader.read();if(done)break;
+      if(!value.length)continue;
+      total+=value.length+12;if(total>=file.size)return;
+      pending.push(chunk("IDAT",value));buffered+=value.length+12;
+      // Hand large blocks to the browser as we go instead of keeping a
+      // second complete copy of the compressed file on the worker heap.
+      if(buffered>=1048576){parts.push(new Blob(pending));pending.length=buffered=0}
+    }
+  }finally{await reader.cancel().catch(()=>{})}
+  parts.push(...pending,chunk("IEND",new Uint8Array()));
+  return new Blob(parts,{type:"image/png"});
+}
+// Unsupported browsers and worker failures keep the native export. An
+// explicit cancellation must never download a fallback or finish a ZIP.
+async function psStudioCompactPng(file,signal){
+  psStudioCheck(signal);
+  if(file.size<256||!globalThis.Worker||!globalThis.CompressionStream||!globalThis.DecompressionStream)return file;
+  let worker,url,abort;
+  try{
+    const code=[psPngParts.toString(),"\n",psStudioRepackPng.toString(),
+      "\nonmessage=async e=>{try{postMessage(await psStudioRepackPng(e.data))}catch{postMessage(null)}}"];
+    url=URL.createObjectURL(new Blob(code,{type:"text/javascript"}));
+    worker=new Worker(url);
+    const result=await new Promise(resolve=>{
+      abort=()=>resolve(null);
+      signal?.addEventListener("abort",abort,{once:true});
+      worker.onmessage=async e=>{
+        const port=e.ports?.[0];
+        if(!port){resolve(e.data);return}
+        try{
+          const block=await e.data.arrayBuffer();
+          port.postMessage(block,[block]);
+        }catch{resolve(null)}
+        finally{port.close()}
+      };
+      worker.onerror=e=>{e.preventDefault();resolve(null)};
+      worker.onmessageerror=abort;worker.postMessage(file);
+    });
+    return result?.type==="image/png"&&result.size>0&&result.size<file.size?result:file;
+  }catch{return file}
+  finally{
+    if(abort)signal?.removeEventListener("abort",abort);
+    worker?.terminate();if(url)URL.revokeObjectURL(url);
+    psStudioCheck(signal);
+  }
+}
 function psStudioCheck(signal){
   if(signal?.aborted)throw new DOMException("Canceled","AbortError");
 }

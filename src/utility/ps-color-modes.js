@@ -255,17 +255,7 @@ function createPsColorModes(){
     }
     return new Blob(parts,{type:"image/tiff"});
   }
-  const pngSignature=Uint8Array.of(137,80,78,71,13,10,26,10);
-  const crc=Uint32Array.from({length:256},(_,i)=>{
-    let n=i;for(let b=0;b<8;b++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;
-  });
-  function chunk(type,data){
-    const out=new Uint8Array(12+data.length),dv=new DataView(out.buffer);
-    dv.setUint32(0,data.length);out.set(new TextEncoder().encode(type),4);out.set(data,8);
-    let c=0xffffffff;
-    for(let i=4;i<out.length-4;i++)c=crc[(c^out[i])&255]^(c>>>8);
-    dv.setUint32(out.length-4,(c^0xffffffff)>>>0);return out;
-  }
+  const {pngSignature,chunk,paeth}=psPngParts();
   async function png(canvas,m,alpha=true){
     if(m.depth===32||!["rgb","gray","bitmap","indexed"].includes(m.space))throw Error("此模式请使用 TIFF 输出");
     const {width:w,height:h}=canvas,ctx=canvas.getContext("2d"),specs=spec(m,alpha);
@@ -293,10 +283,6 @@ function createPsColorModes(){
       chunks.push(chunk("IDAT",new Uint8Array(await output)),chunk("IEND",new Uint8Array()));
       return new Blob(chunks,{type:"image/png"});
     }catch(error){output.catch(()=>{});await writer.abort().catch(()=>{});throw error}
-  }
-  function paeth(a,b,c){
-    const p=a+b-c,da=Math.abs(p-a),db=Math.abs(p-b),dc=Math.abs(p-c);
-    return da<=db&&da<=dc?a:db<=dc?b:c;
   }
   // Decode only noninterlaced truecolor or gray PNGs at 16 bits per channel.
   // Other sources keep the browser's color-managed import path.
@@ -378,4 +364,24 @@ function createPsColorModes(){
   }
   return {spaces,labels,names,depths,normalize,label,limited,nativePng,apply,needsPreview,makePalette,
     components,encodeRows,spec,tiff,png,read16,attachPreview,pack,unpack,paletteFor,reduce};
+}
+
+// Shared by channel export and the lossless photo export worker.
+function psPngParts(){
+  const pngSignature=Uint8Array.of(137,80,78,71,13,10,26,10);
+  const crc=Uint32Array.from({length:256},(_,i)=>{
+    let n=i;for(let b=0;b<8;b++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;
+  });
+  function chunk(type,data){
+    const out=new Uint8Array(12+data.length),dv=new DataView(out.buffer);
+    dv.setUint32(0,data.length);out.set(new TextEncoder().encode(type),4);out.set(data,8);
+    let c=0xffffffff;
+    for(let i=4;i<out.length-4;i++)c=crc[(c^out[i])&255]^(c>>>8);
+    dv.setUint32(out.length-4,(c^0xffffffff)>>>0);return out;
+  }
+  function paeth(a,b,c){
+    const p=a+b-c,da=Math.abs(p-a),db=Math.abs(p-b),dc=Math.abs(p-c);
+    return da<=db&&da<=dc?a:db<=dc?b:c;
+  }
+  return {pngSignature,chunk,paeth};
 }

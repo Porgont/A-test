@@ -1,5 +1,19 @@
 [
   {
+    "version": "4.16.1",
+    "date": "2026-12-27",
+    "title": "V4.16.1 · 摄影模式 PNG 无损压缩",
+    "notes": [
+      "摄影模式导出 PNG 时自动比较无损压缩结果，保留更小的文件，颜色和透明度不变。未编辑且长边限制未触发缩放时，默认按原格式保留原文件。",
+      "修复未编辑的 JPEG 和 WebP 在手动调低导出品质后仍返回原文件的问题。"
+    ],
+    "en": [
+      "V4.16.1 · Smaller photo PNGs",
+      "Photo mode keeps the smaller lossless PNG without changing colours or alpha. Unedited originals pass through at default settings if no resizing is needed.",
+      "JPEG and WebP exports now honour a lower quality setting even without edits."
+    ]
+  },
+  {
     "version": "4.16",
     "date": "2026-12-27",
     "title": "V4.16 · 工作区、修图与绘画手势",

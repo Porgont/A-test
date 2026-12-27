@@ -44,6 +44,16 @@ await workspace(async({page,$,go,click,ev,wait,drag})=>{
     const original=await download(()=>action("applySheet"));
     assert.ok(original.name.endsWith("."+ext),original.name);
     assert.ok(original.data.equals(buffer),"unedited photo kept original bytes "+ext);
+    if(fmt!=="png"){
+      for(const cap of ["4096","0"]){
+        await action("export");
+        await $("#ps-studio [data-size]").selectOption(cap);
+        await $("#ps-studio [data-quality]").fill("30");
+        const compressed=await download(()=>action("applySheet"));
+        assert.ok(!compressed.data.equals(buffer),"honour custom quality, even without resizing "+ext);
+        assert.ok(compressed.data.toString("hex",0,4).startsWith(magic),compressed.name);
+      }
+    }
     await back(copy);assert.deepEqual(await digest(),before);
     assert.equal(await $(".ps-doc-tab").count(),2);
     await click("#ps-export-btn");assert.equal(await $("#ps-expas-fmt").inputValue(),mime);
