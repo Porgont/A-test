@@ -43,6 +43,7 @@ function createPsInk(tips){
     const src={sizeControl:raw.pressureSize?"pressure":"off",opacityControl:raw.pressureOp?"pressure":"off",flowControl:raw.pressureFlow?"pressure":"off",angleControl:raw.follow?"direction":"off",...raw};
     for(const [k,valid] of Object.entries(options))p[k]=valid.includes(src[k])?src[k]:valid[0];
     for(const [k,[lo,hi,fallback]] of Object.entries(ranges))p[k]=Number.isFinite(raw[k])?Math.round(clamp(raw[k],lo,hi)):fallback;
+    for(const k of ["smooth","motionFilter","motionExpr"])if(Number.isFinite(raw[k]))p[k]=Math.round(clamp(raw[k],0,100)*10)/10;
     for(const k of flags)p[k]=raw[k]===true||(["captureSize","captureTool","spacingOn","catchUp"].includes(k)&&raw[k]!==false);
     p.color=/^#[\da-f]{6}$/i.test(raw.color)?raw.color:"#000000";
     p.dynamics=raw.dynamics??!!(p.sizeJitter||p.angleJitter||p.roundJitter||p.sizeControl!=="off"||p.angleControl!=="off"||p.roundControl!=="off");
@@ -106,7 +107,7 @@ function createPsInk(tips){
   }
   // Stamps are built only for tiles touched by a stroke. Opacity caps coverage,
   // flow builds up to that cap. Symmetry mirrors the entire oriented stamp.
-  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false,native=null,gpu=null}){
+  function begin(raw,{width,height,fg="#000000",bg="#ffffff",symmetry="off",seed=(Math.random()*4294967296)|0,mono=false,native=null,gpu=null,trace=null}){
     const p=normalize(raw),tiles=new Map(),pending=new Set(),fgRGB=rgb(fg),bgRGB=rgb(bg);
     let nativeDirty=null;
     const primary=p.shape==="sample"?nib(p.tip):null,secondary=p.dual?nib(p.dualTip):null;
@@ -305,9 +306,11 @@ function createPsInk(tips){
         return Math.min(step,Math.max(1.1,base*.05));
       return step;
     }
+    // Angles wrap at 360°. A nib turned from 359° to 1° travels through zero.
+    const rollDelta=(from,to)=>((to-from+540)%360)-180;
     function interpolatePt(a,b,t){
       const value=k=>(a.pen?.[k]||0)*(1-t)+(b.pen?.[k]||0)*t;
-      return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pen:b.pen?{pressure:value("pressure"),tiltX:value("tiltX"),tiltY:value("tiltY"),twist:value("twist")}:null};
+      return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pen:b.pen?{pressure:value("pressure"),tiltX:value("tiltX"),tiltY:value("tiltY"),twist:((a.pen?.twist||0)+rollDelta(a.pen?.twist||0,b.pen.twist||0)*t+360)%360}:null};
     }
     function line(pt){
       if(!prev){
@@ -338,18 +341,19 @@ function createPsInk(tips){
       else line(interpolatePt(prev,pt,1-.89*p.smooth/100));
     }
     function motionCenter(i){
-      const buf=mfBuf;let x=0,y=0,pressure=0,tx=0,ty=0,tw=0,psum=0,lastPen=null;
+      const buf=mfBuf,origin=buf[Math.max(0,Math.min(buf.length-1,i))]?.pen?.twist||0;let x=0,y=0,pressure=0,tx=0,ty=0,tw=0,psum=0,lastPen=null;
       for(let k=-mfHalf;k<=mfHalf;k++){
         const j=Math.max(0,Math.min(buf.length-1,i+k)),q=buf[j],w=mfKernel[k+mfHalf];
         x+=q.x*w;y+=q.y*w;
-        if(q.pen){pressure+=(q.pen.pressure??1)*w;tx+=(q.pen.tiltX||0)*w;ty+=(q.pen.tiltY||0)*w;tw+=(q.pen.twist||0)*w;psum+=w;lastPen=q.pen}
+        if(q.pen){pressure+=(q.pen.pressure??1)*w;tx+=(q.pen.tiltX||0)*w;ty+=(q.pen.tiltY||0)*w;tw+=rollDelta(origin,q.pen.twist||0)*w;psum+=w;lastPen=q.pen}
       }
       const held=buf[Math.max(0,Math.min(buf.length-1,i))];
-      const pen=psum>0?{...lastPen,pressure:clamp(pressure/psum),tiltX:tx/psum,tiltY:ty/psum,twist:tw/psum}:held.pen;
+      const pen=psum>0?{...lastPen,pressure:clamp(pressure/psum),tiltX:tx/psum,tiltY:ty/psum,twist:(origin+tw/psum+360)%360}:held.pen;
       return {x,y,pen};
     }
     function point(x,y,pen=null,straight=false){
       if(!Number.isFinite(x)||!Number.isFinite(y))return;
+      if(trace)trace.push({x,y,pen,straight});
       const cx=clamp(x,-width*2-2000,width*3+2000),cy=clamp(y,-height*2-2000,height*3+2000);
       if(pen&&pressureAmt){
         const raw=clamp(pen.pressure??1);
@@ -364,7 +368,11 @@ function createPsInk(tips){
         lastMove={x:cx,y:cy,t};
       }else lastMove={x:cx,y:cy,t:Number.isFinite(pen?.t)?pen.t:0};
       rawPt={x:cx,y:cy,pen};
-      if(straight){feed(rawPt,true);return}
+      if(straight){
+        // A modifier key may change in the middle of a smoothed stroke.
+        // Discard the old look-ahead so it cannot bend back after a straight segment.
+        mfBuf.length=0;mfSettled=0;feed(rawPt,true);return;
+      }
       if(!motionActive){feed(rawPt,false);return}
       if(!mfBuf.length){mfBuf.push(rawPt);mfSettled=1;feed(rawPt,false);return}
       mfBuf.push(rawPt);
@@ -372,6 +380,8 @@ function createPsInk(tips){
         const pt=motionCenter(mfSettled);mfSettled++;
         feed(pt,false);
       }
+      // Only keep the samples needed by the centered motion kernel.
+      if(mfSettled>mfHalf+128){mfBuf.splice(0,mfSettled-mfHalf);mfSettled=mfHalf}
     }
     function finish(){
       if(!prev)return;
@@ -379,11 +389,12 @@ function createPsInk(tips){
         while(mfSettled<mfBuf.length){const pt=motionCenter(mfSettled);mfSettled++;feed(pt,false)}
         mfBuf=[];
       }
-      if((motionActive||p.smoothing&&p.catchUp)&&rawPt!==prev)line(rawPt);
+      if(p.catchUp&&(p.smoothing&&p.smooth||motionActive)&&rawPt!==prev)line(rawPt);
       if(travel>0&&lastDab&&(!p.spacingOn||p.spacing<=30)&&Math.hypot(lastDab.x-prev.x,lastDab.y-prev.y)>.54)spray(prev,lastAngle,false);
     }
     function buildup(){
       if(!p.build||!prev)return;
+      if(trace)trace.push(null);
       spray(prev,lastAngle,false);if(p.dual)spray(prev,lastAngle,true);
     }
     function processed(t){
@@ -429,7 +440,7 @@ function createPsInk(tips){
       for(let i=Math.max(1,mfSettled);i<mfBuf.length;i++)out.push(mfBuf[i]);
       return out.length>=2?out:null;
     }
-    return {point,finish,flush,buildup,preview,tiles,footprint,get end(){return prev}};
+    return {point,finish,flush,buildup,preview,tiles,footprint,get end(){return prev},get rawEnd(){return rawPt}};
   }
   return {normalize,groups,ranges,options,nib,dims,begin,cursor};
 }

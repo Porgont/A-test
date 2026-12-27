@@ -42,9 +42,12 @@ function offline(id){
   }
   return offlineLicenseLink(html);
 }
-for(const page of pages){
+// A Studio-only build keeps other desktop copies untouched. The iOS shell
+// opens index.html, so include the portal that links to the editor as well.
+const selected=process.argv.includes("--ps")?(ios?["index","ps"]:["ps"]):pages;
+for(const page of selected){
   const text=offline(page),filename=outputName(page);
   writeFileSync(join(out,filename),text,"utf8");
   console.log("wrote "+filename+"  "+Math.round(Buffer.byteLength(text)/1024)+" KB");
 }
-console.log(pages.length+" 份已同步 → "+out);
+console.log(selected.length+" 份已同步 → "+out);

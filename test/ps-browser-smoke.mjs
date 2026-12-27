@@ -280,10 +280,10 @@ try {
     }
 
     await page.click("#ps-export-btn");
-    await page.waitForSelector("#ps-export-dialog[open]", { timeout: 5000 });
+    await page.waitForSelector("#ps-export-as-dialog[open]", { timeout: 5000 });
     await page.screenshot({ path: join(shotDir, "03-export-dialog.png") });
-    await page.click('#ps-export-dialog [data-close-modal]');
-    await page.waitForSelector("#ps-export-dialog", { state: "hidden", timeout: 5000 });
+    await page.click('#ps-export-as-dialog [data-close-expas]');
+    await page.waitForSelector("#ps-export-as-dialog", { state: "hidden", timeout: 5000 });
 
     const before = await page.locator("html").getAttribute("data-ps-theme");
     await page.click("#ps-theme-btn");
@@ -307,12 +307,12 @@ try {
     await closeFontPicker(page);
 
     await page.click("#ps-export-btn");
-    await page.waitForSelector("#ps-export-dialog[open]", { timeout: 5000 });
-    const modalAnim = await page.$eval("#ps-export-dialog", el => getComputedStyle(el).animationName);
-    const backdropAnim = await page.$eval("#ps-export-dialog", el => getComputedStyle(el, "::backdrop").animationName);
+    await page.waitForSelector("#ps-export-as-dialog[open]", { timeout: 5000 });
+    const modalAnim = await page.$eval("#ps-export-as-dialog", el => getComputedStyle(el).animationName);
+    const backdropAnim = await page.$eval("#ps-export-as-dialog", el => getComputedStyle(el, "::backdrop").animationName);
     if (modalAnim !== "psDialogIn") throw new Error(`模态 animation-name=${modalAnim}`);
     if (backdropAnim !== "psVeilIn") throw new Error(`遮罩 animation-name=${backdropAnim}`);
-    await page.click('#ps-export-dialog [data-close-modal]');
+    await page.click('#ps-export-as-dialog [data-close-expas]');
 
     await page.click("#ps-theme-btn");
     await page.waitForSelector("#ps-toast:not([hidden])", { timeout: 5000 });
@@ -423,12 +423,13 @@ try {
     if (menu !== "none") throw new Error(`菜单动画未禁用：${menu}`);
     await reducedPage.keyboard.press("Escape").catch(() => {});
 
+    await createDocument(reducedPage);
     await reducedPage.click("#ps-export-btn");
-    await reducedPage.waitForSelector("#ps-export-dialog[open]");
-    const modal = await reducedPage.$eval("#ps-export-dialog", el => getComputedStyle(el).animationName);
-    const backdrop = await reducedPage.$eval("#ps-export-dialog", el => getComputedStyle(el, "::backdrop").animationName);
+    await reducedPage.waitForSelector("#ps-export-as-dialog[open]");
+    const modal = await reducedPage.$eval("#ps-export-as-dialog", el => getComputedStyle(el).animationName);
+    const backdrop = await reducedPage.$eval("#ps-export-as-dialog", el => getComputedStyle(el, "::backdrop").animationName);
     if (modal !== "none" || backdrop !== "none") throw new Error(`模态/遮罩动画未禁用：${modal}/${backdrop}`);
-    await reducedPage.click('#ps-export-dialog [data-close-modal]');
+    await reducedPage.click('#ps-export-as-dialog [data-close-expas]');
 
     await reducedPage.click("#ps-theme-btn");
     await reducedPage.waitForSelector("#ps-toast:not([hidden])");

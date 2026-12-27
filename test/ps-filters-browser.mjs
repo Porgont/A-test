@@ -22,7 +22,7 @@ try{
   };
   async function open(group,name){
     await $('[data-menu="filter"]').click();
-    await $(".ps-menu-drop button").filter({hasText:group}).first().hover();
+    await $('.ps-menu-drop button[aria-haspopup="menu"]').filter({has:page.getByText(group,{exact:true})}).hover();
     await $(".ps-submenu-drop button").filter({hasText:name}).first().click();
     await $("#ps-filter[open]").waitFor();
   }

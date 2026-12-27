@@ -1,5 +1,5 @@
 // Local batch processing and Image Processor. Keep this module independent of the live document.
-let createPsStudioArchive;
+let createPsStudioArchive,createPsActionPanel;
 (function(){
   "use strict";
   const STORAGE="conium.ps.batch.actions.v1", MAX_SIDE=16384, MAX_AREA=64000000;
@@ -500,11 +500,210 @@ let createPsStudioArchive;
     document.head.append(style);
   }
 
+  // The dialog and docked player share one catalog. A loaded action is always
+  // a copy, so temporarily muting a step cannot change the saved preset.
+  function actionCatalog(filters){
+    const defs={...personal,...filters};
+    function stepFor(kind,values={},enabled=true,seed=1){
+      if(!has(defs,kind))throw Error("未知动作步骤");
+      const p={};
+      for(const [key,,min,max,step,,fallback,choices] of defs[kind].fields){
+        const value=values?.[key];
+        if(choices==="text")p[key]=typeof value==="string"?value.slice(0,180):fallback;
+        else if(choices==="color")p[key]=/^#[0-9a-f]{6}$/i.test(value)?value:fallback;
+        else p[key]=bounded(value,min,max,step,fallback);
+      }
+      return {kind,p,enabled:enabled!==false,seed:Number.isFinite(seed)?seed:1};
+    }
+    const builtin=[
+      {name:"仅转换格式",steps:[]},
+      {name:"长边不超过 1920 像素",steps:[stepFor("resize")]},
+      {name:"方形缩略图",steps:[stepFor("crop"),stepFor("resize",{width:640,height:640,shrink:0})]},
+      {name:"高对比度黑白",steps:[stepFor("gray"),stepFor("tone",{contrast:20})]},
+      {name:"网页水印",steps:[stepFor("resize"),stepFor("watermark")]}
+    ];
+    const restore=step=>stepFor(step.kind,step.p,step.enabled,step.seed);
+    let saved=[];
+    function read(){
+      saved=[];
+      try{
+        const data=JSON.parse(localStorage.getItem(STORAGE)||"[]");
+        if(Array.isArray(data))for(const value of data){
+          if(typeof value?.name!=="string"||!Array.isArray(value.steps))continue;
+          try{saved.push({name:value.name.slice(0,64),steps:value.steps.map(restore)})}catch{}
+        }
+      }catch{}
+    }
+    function save(next){
+      localStorage.setItem(STORAGE,JSON.stringify(next));saved=next;
+    }
+    const entries=()=>[...builtin,...saved];
+    function load(index){
+      const action=entries()[index]||builtin[0];
+      return {name:action.name,steps:action.steps.map(restore)};
+    }
+    read();
+    return {defs,builtin,stepFor,restore,read,save,entries,load,get saved(){return saved}};
+  }
+  function isRelevant(kind,p,key){
+    if(kind==="resize"){
+      if(key==="width")return ![2,4].includes(p.mode);
+      if(key==="height")return ![1,4].includes(p.mode);
+      if(key==="percent")return p.mode===4;
+      if(key==="shrink")return p.mode<3;
+    }
+    if(kind==="watermark"&&["size","percent"].includes(key))return key===(p.relative?"size":"percent");
+    if(kind==="reduceNoise"&&/^[rgb](Strength|Preserve)$/.test(key))return !!p.advanced;
+    if(kind==="smartSharpen"&&key==="angle")return p.remove===2;
+    return true;
+  }
+  createPsActionPanel=function(api){
+    const {filters,filterImageData,scaledFilterParams,normalizeFilter}=api;
+    const catalog=actionCatalog(filters),{defs,builtin}=catalog;
+    let root,picker,target,steps,count,hint,play,edit,add,revert;
+    let selected=builtin.findIndex(a=>a.steps.some(s=>s.kind==="gray")),current=catalog.load(selected);
+    let running=null,preferred="layer",changed=false,result="";
+    const node=(tag,cls,value="")=>{
+      const el=document.createElement(tag);el.className=cls;
+      if(value)text(el,value);return el;
+    };
+    function controls(name,label){
+      const b=node("button","",label);b.dataset.actionCmd=name;b.type="button";return b;
+    }
+    function fillPicker(){
+      const groups=["内置动作","我的动作"].map(title=>{
+        const group=node("optgroup","");group.label=translate(title);return group;
+      });
+      catalog.entries().forEach((a,i)=>{
+        const custom=i>=builtin.length,opt=new Option(custom?a.name:translate(a.name),String(i));
+        if(custom)opt.translate=false;
+        groups[Number(custom)].append(opt);
+      });
+      picker.replaceChildren(...groups.filter(g=>g.childElementCount));picker.value=String(selected);
+    }
+    function select(index){
+      selected=catalog.entries()[index]?index:0;
+      current=catalog.load(selected);changed=false;result="";
+      if(!root)return;
+      picker.value=String(selected);steps.replaceChildren();
+      for(const [pos,s] of current.steps.entries()){
+        const def=defs[s.kind],row=node("li","ps-act-step"),check=node("input","");
+        row.dataset.actionStep=s.kind;check.type="checkbox";check.checked=s.enabled;
+        check.setAttribute("aria-label",translate("启用步骤")+" "+(pos+1)+" · "+translate(def.name));
+        row.append(check);
+        const fields=def.fields.filter(([key])=>isRelevant(s.kind,s.p,key));
+        if(fields.length){
+          const details=node("details",""),summary=node("summary","",def.name),params=node("dl","");
+          for(const [key,label,,,,unit,,choices] of fields){
+            const v=s.p[key],suffix=s.kind==="crop"&&s.p.mode&&["width","height"].includes(key)?" px":unit;
+            const value=Array.isArray(choices)?choices[v]:String(v)+(suffix||"");
+            const dd=node("dd","",value);
+            if(choices==="text")dd.translate=false;
+            params.append(node("dt","",label),dd);
+          }
+          details.append(summary,params);row.append(details);
+        }else row.append(node("span","",def.name));
+        check.onchange=()=>{
+          s.enabled=check.checked;result="";
+          const original=catalog.entries()[selected];
+          changed=current.steps.some((v,i)=>v.enabled!==original.steps[i]?.enabled);
+          refresh();
+        };
+        steps.append(row);
+      }
+      if(!current.steps.length)steps.append(node("li","ps-act-empty","此动作没有处理步骤。可在批处理中添加步骤。"));
+      steps.scrollTop=0;refresh();
+    }
+    function mount(k,pane){
+      if(root)return;
+      root=node("div","ps-actions-panel");pane.append(root);
+      picker=node("select","ps-act-pick");picker.setAttribute("aria-label","动作");
+      add=controls("add","新建…");edit=controls("edit","编辑步骤…");revert=controls("reset","还原步骤");
+      const manage=node("div","ps-act-row");manage.append(add,edit,revert);
+      const title=node("div","ps-act-title","已启用步骤");
+      count=node("span","ps-act-count");title.append(count);
+      steps=node("ol","ps-act-list");
+      target=node("select","ps-act-target");target.setAttribute("aria-label","执行位置");
+      target.add(new Option("当前图层","layer"));target.add(new Option("新文档","document"));
+      hint=node("div","ps-act-tip");hint.setAttribute("role","status");
+      play=controls("play","播放动作");play.className="ps-act-play";
+      const footer=node("div","ps-act-row");footer.append(target,play);
+      root.append(picker,manage,title,steps,hint,footer);
+      picker.onchange=()=>select(+picker.value);
+      revert.onclick=()=>select(selected);
+      target.onchange=()=>{preferred=target.value;result="";refresh()};
+      add.onclick=()=>api.edit({index:0,create:true});
+      edit.onclick=()=>api.edit({index:selected,steps:current.steps.map(catalog.restore),changed});
+      play.onclick=()=>{if(running){running.cancel=true;refresh()}else run()};
+      fillPicker();select(selected);
+    }
+    function refresh(){
+      if(!root)return;
+      const state=api.read(),active=current.steps.filter(step=>step.enabled);
+      const geometric=active.some(s=>["crop","resize","rotate"].includes(s.kind));
+      const useLayer=state.writable&&!geometric;
+      target.options[0].disabled=!useLayer;
+      target.value=useLayer?preferred:"document";
+      picker.disabled=edit.disabled=add.disabled=target.disabled=!!running;
+      revert.disabled=!!running||!changed;
+      steps.inert=!!running;
+      text(count,active.length+" / "+current.steps.length);
+      play.disabled=running?running.cancel:!active.length||!state.available;
+      play.classList.toggle("is-playing",!!running);
+      text(play,running?"停止":"播放动作");
+      const info=!state.available?"请先新建或打开文档":!active.length?"请启用至少一个步骤":
+        geometric?"尺寸或旋转操作会用合成图像新建文档。":
+        !state.writable?"当前目标不可写，将用合成图像新建文档。":
+        preferred==="document"?"用合成图像新建文档，保留原稿。":
+        state.selection?"仅处理选区内的可编辑通道。":"对当前图层的可编辑通道执行，可一次撤销。";
+      text(hint,running?"正在执行动作…":result||info);
+    }
+    async function run(){
+      const task=running={cancel:false},newDoc=target.value==="document";
+      let source,output;
+      const job={steps:current.steps.map(catalog.restore),start:1,digits:2,date:new Date()};
+      const name=current.name;
+      refresh();
+      try{
+        source=api.capture(newDoc);
+        if(!source)throw Error("当前目标不可用");
+        const guard=()=>{
+          if(task.cancel)throw canceled;
+          if(!source.valid())throw Error("文档或编辑目标已更改，已停止动作。");
+        };
+        const item={name:source.name,path:[],doc:{canvas:()=>source.canvas}};
+        output=await render(item,0,job,api,false,guard);
+        guard();
+        source.commit(output,name);
+        if(newDoc)output=null; // ownership transferred to the new layer
+        result="";
+      }catch(error){result=error===canceled?"已停止动作":errorOf(error)}
+      finally{
+        release(output?.canvas);source?.dispose();
+        running=null;refresh();
+      }
+    }
+    function updated(index){
+      if(root)fillPicker();
+      select(index);
+    }
+    window.addEventListener("storage",e=>{
+      if(e.key!==STORAGE||document.getElementById("ps-batch-dialog"))return;
+      const name=current.name;catalog.read();
+      const i=selected<builtin.length?selected:catalog.entries().findIndex((a,j)=>j>=builtin.length&&a.name===name);
+      updated(i);
+    });
+    function batch(seed){
+      return {filters,filterImageData,scaledFilterParams,normalizeFilter,catalog,actionSeed:seed,onActionChanged:updated};
+    }
+    return {mount,refresh,batch};
+  };
   function open(api){
     if(document.getElementById("ps-batch-dialog"))return;
     installStyle();
     const processor=api.mode==="processor",docs=api.docs||[];
-    const defs={...personal,...api.filters};
+    const catalog=api.catalog||actionCatalog(api.filters);
+    const {defs,builtin,stepFor,restore}=catalog;
     const dlg=document.createElement("dialog");
     dlg.className="ps-modal";dlg.id="ps-batch-dialog";
     dlg.setAttribute("aria-labelledby","ps-batch-title");
@@ -797,41 +996,15 @@ let createPsStudioArchive;
       catch(error){status(errorOf(error),true)}
     };
 
-    function stepFor(kind,values={},enabled=true,seed=1){
-      if(!has(defs,kind))throw Error("未知动作步骤");
-      const p={};
-      for(const [key,,min,max,step,,fallback,choices] of defs[kind].fields){
-        const value=values?.[key];
-        if(choices==="text")p[key]=typeof value==="string"?value.slice(0,180):fallback;
-        else if(choices==="color")p[key]=/^#[0-9a-f]{6}$/i.test(value)?value:fallback;
-        else p[key]=bounded(value,min,max,step,fallback);
-      }
-      return {kind,p,enabled:enabled!==false,seed:Number.isFinite(seed)?seed:1};
-    }
-    const builtin=[
-      {name:"仅转换格式",steps:[]},
-      {name:"长边不超过 1920 像素",steps:[stepFor("resize")]},
-      {name:"方形缩略图",steps:[stepFor("crop"),stepFor("resize",{width:640,height:640,shrink:0})]},
-      {name:"高对比度黑白",steps:[stepFor("gray"),stepFor("tone",{contrast:20})]},
-      {name:"网页水印",steps:[stepFor("resize"),stepFor("watermark")]}
-    ];
-    const restore=step=>stepFor(step.kind,step.p,step.enabled,step.seed);
-    let saved=[];
-    try{
-      const data=JSON.parse(localStorage.getItem(STORAGE)||"[]");
-      if(Array.isArray(data))for(const value of data){
-        if(typeof value?.name!=="string"||!Array.isArray(value.steps))continue;
-        try{saved.push({name:value.name.slice(0,64),steps:value.steps.map(restore)})}catch{}
-      }
-    }catch{}
-    function saveList(next){
-      try{localStorage.setItem(STORAGE,JSON.stringify(next));saved=next;return true}
+    function saveList(next,index){
+      try{catalog.save(next)}
       catch{status("无法保存到浏览器，请检查本地存储权限和空间。",true);return false}
+      api.onActionChanged?.(index);return true;
     }
     function listActions(index){
       const select=$("action");
       select.replaceChildren();
-      for(const [i,act] of [...builtin,...saved].entries()){
+      for(const [i,act] of catalog.entries().entries()){
         const node=new Option(act.name,String(i));
         if(i>=builtin.length)node.translate=false;
         select.add(node);
@@ -841,8 +1014,8 @@ let createPsStudioArchive;
       select.value=String(index);$("delete").disabled=!(index>=builtin.length);
     }
     function loadAction(index){
-      const action=[...builtin,...saved][index];
-      steps=action.steps.map(restore);expanded=steps.length-1;
+      const action=catalog.load(index);
+      steps=action.steps;expanded=steps.length-1;
       $("name").value=index>=builtin.length?action.name:"";
       listActions(index);showSteps();
     }
@@ -854,35 +1027,23 @@ let createPsStudioArchive;
     $("save").onclick=()=>{
       const name=$("name").value.trim();
       if(!name){$("name").focus();status("请输入动作名称。",true);return}
-      const next=saved.slice(),existing=next.findIndex(a=>a.name===name);
+      const next=catalog.saved.slice(),existing=next.findIndex(a=>a.name===name);
       if(existing!==-1&&!window.confirm(translate("已有同名动作，是否替换？")))return;
       const i=existing<0?next.length:existing;
       next[i]={name,steps:steps.map(restore)};
-      if(saveList(next)){listActions(builtin.length+i);status("动作已保存在此浏览器。")}
+      if(saveList(next,builtin.length+i)){listActions(builtin.length+i);status("动作已保存在此浏览器。")}
     };
     $("name").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();$("save").click()}};
     $("delete").onclick=()=>{
       const index=+$("action").value-builtin.length;
-      if(!saved[index]||!window.confirm(translate("删除此浏览器中保存的动作？")))return;
-      if(saveList(saved.filter((_,i)=>i!==index))){loadAction(0);status("已删除动作。")}
+      if(!catalog.saved[index]||!window.confirm(translate("删除此浏览器中保存的动作？")))return;
+      if(saveList(catalog.saved.filter((_,i)=>i!==index),0)){loadAction(0);status("已删除动作。")}
     };
     $("reset").onclick=()=>{steps=[];expanded=-1;dirty();showSteps()};
     $("add").onclick=()=>{
       steps.push(stepFor($("kind").value,{},true,Math.floor(Math.random()*1000000)+1));
       expanded=steps.length-1;dirty();showSteps(true);
     };
-    function isRelevant(kind,p,key){
-      if(kind==="resize"){
-        if(key==="width")return ![2,4].includes(p.mode);
-        if(key==="height")return ![1,4].includes(p.mode);
-        if(key==="percent")return p.mode===4;
-        if(key==="shrink")return p.mode<3;
-      }
-      if(kind==="watermark"&&["size","percent"].includes(key))return key===(p.relative?"size":"percent");
-      if(kind==="reduceNoise"&&/^[rgb](Strength|Preserve)$/.test(key))return !!p.advanced;
-      if(kind==="smartSharpen"&&key==="angle")return p.remove===2;
-      return true;
-    }
     function field(step,def){
       const [key,label,min,max,increment,unit,,choices]=def,{p,kind}=step;
       const prefix=kind==="reduceNoise"&&/^[rgb](Strength|Preserve)$/.test(key)?key[0].toUpperCase()+" ":"";
@@ -1112,8 +1273,18 @@ let createPsStudioArchive;
         }
       }
     };
-    dlg.showModal();showArea(0);refreshSources();loadAction(processor?0:1);
-    $("choose").focus({preventScroll:true});
+    const seed=api.actionSeed;
+    if(seed){
+      const doc=docs.find(d=>d.id===api.activeId);
+      if(doc)sources.push({doc,name:doc.name,path:[]});
+    }
+    dlg.showModal();showArea(0);refreshSources();loadAction(seed?.index??(processor?0:1));
+    if(seed){
+      if(seed.changed){steps=seed.steps.map(restore);expanded=steps.length-1;dirty();showSteps()}
+      if(seed.create){$("reset").click();$("name").value=""}
+      $("go-actions").click();
+      $(seed.create?"name":"action").focus({preventScroll:true});
+    }else $("choose").focus({preventScroll:true});
   }
   createPsStudioArchive=archive;
   document.addEventListener("ps:batch",e=>open(e.detail||{}));

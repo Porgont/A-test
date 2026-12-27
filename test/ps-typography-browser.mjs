@@ -70,7 +70,7 @@ async function assertInsideWorkspace(page) {
 }
 
 async function exportType(page, $, activate) {
-  await activate("#ps-export-btn");
+  await activate("#ps-export-btn");await activate("#ps-expas-proj-btn");
   await $("#ps-export-fmt").selectOption("project");
   await activate("#ps-export-confirm");
   const download = page.waitForEvent("download");
@@ -168,6 +168,13 @@ async function desktopChecks() {
   await activate("[data-tf-pop=char]");
   await activate("#ps-tp-italic");
   await key("Escape");
+  assert.deepEqual(await $("#ps-tf-weight").locator("option").allTextContents(),await $("[data-opt=textWeight]").locator("option").allTextContents());
+  await $("#ps-tf-weight").selectOption("700");
+  assert.equal(await $("[data-opt=textWeight]").inputValue(),"700");
+  await $("[data-opt=textWeight]").selectOption("400");
+  assert.equal(await $("#ps-tf-weight").inputValue(),"400");
+  await $("#ps-tf-weight").selectOption("700");
+  assert.deepEqual(await selection(),[0,5]);
   await $("#ps-tf-color").fill("#b31320");
   await $("#ps-tf-size").fill("32");
   await key("Enter");
@@ -179,6 +186,7 @@ async function desktopChecks() {
   // Read back persisted character runs. A visually checked checkbox alone cannot prove range formatting.
   const type = await exportType(page, $, activate);
   assert.equal(type.text, "Hello World");
+  assert.equal(Number(type.runs[0].weight),700);
   assert.deepEqual(type.runs.map(r => [r.start, r.end, r.size, r.color, r.underline, r.italic]), [
     [0, 5, 32, "#b31320", true, true], [5, 11, 48, "#000000", false, false]
   ]);
@@ -297,14 +305,17 @@ async function inputChecks() {
   await key("v");
   await activate("[data-tf-pop=more]");
   await activate("[data-tf-act=warp]");
-  await $("#ps-tp-warp").selectOption("arc");
-  await $("#ps-tp-bend").fill("-45");
-  assert.equal(await $("#ps-tp-bend-val").inputValue(), "-45");
-  await key("Escape");
-  await key("Control+z");
+  await activate("#ps-warp-style");
+  await activate('[data-warp-style="arc"]');
+  await $("#ps-warp-bend").fill("-45");
+  await $("#ps-warp-bend").blur();
+  assert.equal(parseFloat(await $("#ps-warp-bend").inputValue()), -45);
+  await activate("#ps-undo-btn");
+  assert.equal(parseFloat(await $("#ps-warp-bend").inputValue()), 50);
+  await activate("#ps-xf-ok");
   const original = await exportType(page, $, activate);
-  assert.equal(original.warp, "arc");
-  assert.equal(original.warpBend, 50);
+  assert.equal(original.envelope.warp.style, "arc");
+  assert.equal(original.envelope.warp.bend, 50);
   assert.equal(original.font, type.font);
   report("caret placement, cancel and one-step undo of a signed warp slider");
   await page.close();

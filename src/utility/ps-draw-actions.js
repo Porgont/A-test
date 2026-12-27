@@ -4,6 +4,7 @@ function psDrawPreferences(){
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
   const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true,pencilRoll:true};
   for(const k of Object.keys(prefs))if(typeof stored[k]==="boolean")prefs[k]=stored[k];
+  psReadGesturePrefs(prefs,stored);
   const options={
     cursor:["hover","both","paint","off"],previousCursor:["hover","both","paint"],outline:["contrast","color"],
     marker:["tip","point"],scale:["canvas","screen"],curve:["preset","linear","soft","firm"],
@@ -13,7 +14,7 @@ function psDrawPreferences(){
   for(const [k,list] of Object.entries(options))prefs[k]=list.includes(stored[k])?stored[k]:list[0];
   for(const [k,[v,l,h]] of Object.entries({mask:[25,0,100],smooth:[-1,-1,100],filter:[0,0,100],filterExpr:[0,0,100],tolerance:[24,0,100],
     delay:[.85,.2,2],distance:[8,1,50],fps:[12,1,30]})){
-    prefs[k]=Number.isFinite(stored[k])?Math.min(h,Math.max(l,k==="delay"?stored[k]:Math.round(stored[k]))):v;
+    prefs[k]=Number.isFinite(stored[k])?Math.min(h,Math.max(l,k==="delay"?stored[k]:Math.round(stored[k]*10)/10)):v;
   }
   return {prefs,save(){try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}}};
 }
@@ -21,6 +22,7 @@ function psDrawPreferences(){
 function createPsDrawActions(ui,api,prefs,context){
   const {tools,svg,save}=ui,out=createPsDrawOutput(api);
   const assist=createPsDrawAssist(ui,api,prefs,out);
+  const gestures=createPsGestureEditor(ui,api,prefs,edit),pressure=psPressureEditor(prefs,save);
   const tabs=[["add","plus","添加"],["canvas","canvas","画布"],["share","export","分享"],["video","video","视频"],["prefs","prefs","偏好设置"],["help","help","帮助"]];
   const t=(a,b)=>document.documentElement.lang==="en"?b:a;
   const q=s=>tools.querySelector(s);
@@ -50,24 +52,47 @@ function createPsDrawActions(ui,api,prefs,context){
     video:()=>group(toggle("recording","延时录像"),button("replay","延时回放",'<small data-count></small>'),button("movie","导出延时视频"),button("gif","导出延时 GIF"))+
       group(range("fps","帧率",1,30),button("discard","清除录像"))+
       text("只在本机记录每次操作完成后的画布，长边最多 1080 像素。切换文档或退出绘画模式会清空录像，请提前导出。"),
-    prefs:()=>group(toggle("stylusOnly","仅数位板/触控笔可绘制"))+text("开启后只能用数位板或触控笔落笔，手指和鼠标用于平移与手势；关闭后手指和鼠标也可以直接绘画与操作。")+
+    prefs:()=>group(toggle("stylusOnly","仅数位板/触控笔可绘制"))+text("开启时，单指和鼠标默认平移画布。关闭后也能直接绘画。单独设置的触摸手势优先。")+
       group(toggle("light","浅色界面"),toggle("side","右侧界面"),option("scale","画笔缩放",[["canvas","画布"],["screen","屏幕"]]),toggle("project","投射画布"),toggle("cursor","画笔光标"),sub("cursorPage","高级光标设置"))+
-      group(sub("brushes","画笔存储与备份"))+group(sub("pressure","压力与平滑度"),sub("gestures","手势控制"))+
+      group(sub("brushes","画笔存储与备份"))+group(sub("pressure","压力与平滑度"),sub("gestures","手势控制"),sub("shortcuts","侧栏与笔杆快捷键"))+
       group(range("delay","快速撤销延迟",.2,2,.05),range("mask","选区蒙版可见度",0,100))+
       group(toggle("rail","画笔尺寸与不透明度侧栏")),
     help:()=>group(call("fit","适合屏幕"),call("original","实际像素"),call("library","画笔库"),call("settings","画笔设置"),call("mirror","切换对称绘画"))+
       title("用笔绘画")+text("笔尖靠近画布可预览落点。只有支持悬停的设备会发送落笔前的位置。再点一次画笔或橡皮擦可选择笔刷。")+
-      title("手势与选区")+text("单指或鼠标平移，双指缩放。双指轻点撤销，三指轻点重做。选区与变换也能用手指操作。")+
+      title("手势与选区")+text("默认用单指或鼠标平移，用双指缩放。双指轻点撤销，三指轻点重做。选区与变换也能用手指操作。")+
       text("自动选区时左右拖动可调阈值。点箭头变换选区，点勾确认。")+
       title("动画与页面")+text("打开辅助后，每个可见图层对应一帧或一页。背景可共用，关闭辅助后恢复合成视图。"),
     cursorPage:()=>group(option("cursor","显示时机",[["hover","仅悬停时"],["paint","仅绘画时"],["both","悬停与绘画时"],["off","关闭"]]),
       option("marker","悬停指示",[["tip","笔尖轮廓"],["point","定位小圆圈"]]),option("outline","轮廓样式",[["contrast","高对比度"],["color","当前颜色"]]))+
       text("悬停需要笔和浏览器支持。压感画笔按最近的笔压预估大小，实际粗细会随落笔力度改变。"),
-    pressure:()=>group(range("smooth","稳定性",-1,100),
-      range("filter","动作过滤",0,100),range("filterExpr","动作过滤表达",0,100),
-      option("curve","压力曲线",[["preset","跟随笔刷"],["linear","线性"],["soft","轻柔"],["firm","用力"]]),button("defaults","恢复笔刷设置"))+
-      text("动作过滤会去掉手抖并保留曲线，默认关闭；开启后可用动作过滤表达挽回部分笔触细节。压力曲线只影响启用压感的画笔。"),
-    gestures:()=>group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),toggle("pencilRoll","Apple Pencil Pro 滚转旋转笔刷"),range("delay","快速撤销延迟",.2,2,.05))+text("按住两指或三指可连续撤销或重做。拖动手指可平移画布。关闭「仅数位板/触控笔可绘制」后，手指和鼠标也可以直接绘画。Apple Pencil Pro 滚转笔杆可实时旋转有角度的笔刷朝向；轻捏由系统显示撤销滑条，双击/侧键可临时切换橡皮擦。"),
+    pressure:()=>group(range("smooth","稳定性",-1,100,.1),range("filter","动作过滤",0,100,.1),range("filterExpr","动作过滤表达",0,100,.1))+
+      group(toggle("follow","笔尖跟随"))+title("应用压力敏感度")+
+      '<div class="draw-curve-wrap"><div class="draw-curve"><svg viewBox="0 0 256 256" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div class="draw-curve-controls"></div></div>'+
+      '<div class="draw-curve-tools"><output class="draw-curve-value"></output><button type="button" data-curve-remove disabled>删除控制点</button></div></div>'+
+      group(button("defaults","全部重置"))+
+      group(option("curve","笔刷压力响应",[["preset","跟随笔刷"],["linear","线性"],["soft","轻柔"],["firm","用力"]]))+
+      text("轻点曲线区域添加控制点，拖动可调整压感。笔尖跟随会在收笔时让平滑线条追上笔尖。"),
+    shortcuts:()=>title("侧栏快捷键")+group(
+      option("modifyTap","轻点 ▢",Object.entries(psDrawCommands)),
+      option("modifyDouble","轻点两下 ▢",Object.entries(psDrawCommands)),
+      option("modifyHold","长按 ▢",Object.entries(psDrawCommands)),
+      option("modifyTouch","▢ + 触摸",psModifyTouch.map(k=>[k,psDrawCommands[k]])),
+      option("modifyPen","▢ + Apple Pencil",psModifyTouch.map(k=>[k,psDrawCommands[k]])))+
+      text("按住两条滑杆之间的方键，同时用笔或手指触碰画布。临时工具会在松开后还原。")+
+      title("Apple Pencil")+group(option("doubleTap","轻点两下笔杆",Object.entries(psDrawCommands)),
+      option("squeeze","轻捏笔杆",Object.entries(psDrawCommands)),
+      option("penHold","笔尖长按",Object.entries(psDrawCommands)),range("penDelay","长按延迟",.1,1.5,.01),
+      toggle("pencilRoll","Apple Pencil Pro 侧旋笔刷"))+
+      text(window.__psPencilNative==="pro"?"笔杆手势需要兼容的 Apple Pencil，并在系统设置中启用。":
+      window.__psPencilNative==="tap"?"当前系统支持笔杆轻点两下。轻捏需要兼容的 iPad 和更新的系统。":
+      "浏览器可能无法接收笔杆手势。双击侧栏方键可切换画笔和橡皮擦，长按方键可打开速选菜单。")+
+      text("笔尖长按画布，滑到工具上抬笔就能切换。也可以直接抬笔，再轻点工具。")+
+      title("多指手势")+group(toggle("taps","双指撤销与三指重做"),toggle("pinch","双指缩放"),toggle("rotate","捏合缩放旋转"),range("delay","快速撤销延迟",.2,2,.05))+
+      group(sub("quickPage","自定义速选菜单"),sub("gestures","手势控制"),button("resetShortcuts","恢复快捷键默认值")),
+    quickPage:()=>group(option("quickIndex","当前菜单",psQuickPresets.map((_,i)=>[i,"速选菜单 "+(i+1)])))+
+      group(...["上","右上","右下","下","左下","左上"].map((name,i)=>option("quick"+i,name,Object.entries(psDrawCommands).filter(([k])=>k!=="quick"))))+
+      group(button("resetQuick","重置当前菜单"))+
+      text("轻点速选菜单的中央按钮，可切换菜单并编辑六个操作。"),
     brushes:()=>group(call("library","管理与导入画笔"),button("backup","备份自定义画笔"))+
       text("自定义画笔保存在这个浏览器中。备份时可以在系统文件选择器里保存到 iCloud 云盘或其他位置。"),
     resize:()=>group(button("canvasSize","画布大小"),button("imageSize","图像大小"))+
@@ -80,7 +105,7 @@ function createPsDrawActions(ui,api,prefs,context){
     discard:()=>text("清除后无法恢复，画布内容会保留。")+group(button("clearRecording","清除录像"),button("back","取消"))
   };
   let active="add",page="",job=0,exporting=false;
-  const pageTitle={cursorPage:"高级光标设置",pressure:"压力与平滑度",gestures:"手势控制",brushes:"画笔存储与备份",
+  const pageTitle={cursorPage:"高级光标设置",pressure:"压力与平滑度",shortcuts:"侧栏与笔杆快捷键",quickPage:"自定义速选菜单",brushes:"画笔存储与备份",
     resize:"裁剪并调整大小",text:"添加文本",info:"画布信息",discard:"清除录像"};
   tools.innerHTML='<div class="draw-action-head"><b>操作</b>'+ui.btn("close","关闭")+'</div>'+
     '<div class="draw-action-tabs" role="tablist">'+tabs.map(([key,icon,name])=>'<button type="button" role="tab" data-draw-tab="'+key+'">'+svg(icon)+'<span>'+name+'</span></button>').join("")+
@@ -88,10 +113,11 @@ function createPsDrawActions(ui,api,prefs,context){
   const body=q(".draw-action-body"),progress=q(".draw-action-progress");
   function render(k=active){
     if(tabs.some(([id])=>id===k))active=k;
-    page=k;
+    page=k;tools.dataset.page=k;
     for(const el of tools.querySelectorAll("[data-draw-tab]"))el.setAttribute("aria-selected",String(el.dataset.drawTab===active));
     body.innerHTML=(k===active?"":'<button type="button" data-do="back" class="draw-action-back"><i>‹</i><strong>'+pageTitle[k]+'</strong></button>')+menuPages[k]();
     body.scrollTop=0;
+    if(k==="pressure")pressure.mount(q(".draw-curve"));
     const s=api.state();
     if(k==="text"){
       q("[data-font-size]").value=s.fontSize;q("[data-font-color]").value=s.fg;q("[data-words]").focus();
@@ -110,12 +136,15 @@ function createPsDrawActions(ui,api,prefs,context){
   function syncMenu(s){
     const a=assist.state();
     const checked={light:s.light,side:ui.right(),guide:s.grid,animation:a.kind==="animation",pages:a.kind==="pages",reference:a.reference,
-      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly,pencilRoll:prefs.pencilRoll};
+      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly,pencilRoll:prefs.pencilRoll,follow:prefs.follow,rotate:prefs.rotate};
     for(const b of body.querySelectorAll("[data-switch]"))b.setAttribute("aria-checked",String(!!checked[b.dataset.switch]));
-    for(const el of body.querySelectorAll("[data-pref]"))el.value=prefs[el.dataset.pref];
+    for(const el of body.querySelectorAll("[data-pref]")){
+      const k=el.dataset.pref;el.value=/^quick[0-5]$/.test(k)?prefs.quickSets[prefs.quickIndex][+k[5]]:prefs[k];
+    }
     for(const el of body.querySelectorAll("[data-number]")){
-      const k=el.dataset.number,n=prefs[k];el.value=n;
-      el.previousElementSibling.textContent=k==="delay"?n.toFixed(2)+" s":k==="fps"?n+" fps":
+      const k=el.dataset.number,n=k==="penDelay"?prefs.delays.pen:prefs[k];el.value=n;
+      el.style.setProperty("--amount",100*(n-Number(el.min))/(Number(el.max)-Number(el.min))+"%");
+      el.previousElementSibling.textContent=k==="delay"||k==="penDelay"?n.toFixed(2)+" s":k==="fps"?n+" fps":
         (k==="filter"||k==="filterExpr")?(n<=0?t("无","None"):n>=100?t("最大","Max"):n+"%"):
         n<0?t("跟随笔刷","Brush default"):n+"%";
       if(k==="filterExpr"){
@@ -180,7 +209,10 @@ function createPsDrawActions(ui,api,prefs,context){
     api.toast("剪贴板中没有图片");
   }
   function edit(key,value){
-    prefs[key]=value;
+    if(/^quick[0-5]$/.test(key))prefs.quickSets[prefs.quickIndex][+key[5]]=value;
+    else if(key==="penDelay")prefs.delays.pen=value;
+    else prefs[key]=key==="quickIndex"?+value:value;
+    if(key==="rotate"&&value)prefs.pinch=true;
     if(key==="cursor"&&value!=="off")prefs.previousCursor=value;
     if(["cursor","marker","scale","outline"].includes(key))api.drawPen();
     if(key==="stylusOnly"){
@@ -192,6 +224,7 @@ function createPsDrawActions(ui,api,prefs,context){
     }
     if(key==="mask")api.update();
     save();syncMenu(api.state());
+    if(Object.hasOwn(psDrawShortcuts,key))ui.sync();
   }
   tools.addEventListener("input",e=>{
     const el=e.target;
@@ -213,12 +246,15 @@ function createPsDrawActions(ui,api,prefs,context){
   async function handle(k){
     if(k==="abort"){abort();return}
     if(exporting)return;
-    if(k==="back"){render();return}
+    if(k==="back"){render(page==="quickPage"?"shortcuts":active);return}
+    if(k==="gestures"){ui.closeAll();gestures.open();return}
+    if(k==="resetQuick"){prefs.quickSets[prefs.quickIndex]=psQuickPresets[prefs.quickIndex].slice();save();syncMenu(api.state());return}
+    if(k==="resetShortcuts"){Object.assign(prefs,psDrawShortcuts,{delays:{...psGestureDelays}});save();syncMenu(api.state());return}
     if(Object.hasOwn(pageTitle,k)){render(k);return}
     const s=api.state(),a=assist.state();
     if(k==="cursor"){edit("cursor",prefs.cursor==="off"?prefs.previousCursor:"off");return}
-    if(k==="defaults"){edit("filter",0);edit("filterExpr",0);edit("smooth",-1);edit("curve","preset");return}
-    if(["taps","rail","pinch","stylusOnly","pencilRoll"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
+    if(k==="defaults"){Object.assign(prefs,{filter:0,filterExpr:0,smooth:-1,curve:"preset",follow:true,pressurePoints:[[0,0],[1,1]]});save();render("pressure");return}
+    if(["taps","rail","pinch","stylusOnly","pencilRoll","follow","rotate"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
     if(k==="light"){api.toggleTheme();return}
     if(k==="project"){assist.project();return}
     if(k==="reference"){assist.reference(!a.reference);ui.closeAll();return}
@@ -243,7 +279,7 @@ function createPsDrawActions(ui,api,prefs,context){
     if(k==="export")api.openExport();
   }
   tools.addEventListener("click",async e=>{
-    const b=e.target.closest("button");if(!b||b.disabled||ui.busy()||b.hasAttribute("data-paint"))return;
+    const b=e.target.closest("button");if(!b||b.disabled||ui.busy()||b.hasAttribute("data-paint")||b.closest(".draw-curve-wrap"))return;
     e.stopPropagation();
     try{
       if(b.dataset.drawTab)render(b.dataset.drawTab);
@@ -252,6 +288,6 @@ function createPsDrawActions(ui,api,prefs,context){
     }catch(err){api.toast(err.message||"操作失败")}
     if(ui.on())ui.sync();
   });
-  return {sync,menu:()=>{if(!exporting)render()},painted:assist.painted,viewSource:assist.viewSource,
+  return {sync,pressure:pressure.sample,paste,menu:k=>{if(!exporting)render(k)},shortcuts:(quick=false)=>{if(!exporting){active="prefs";render(quick?"quickPage":"shortcuts")}},painted:assist.painted,viewSource:assist.viewSource,
     beforeDown:()=>exporting||assist.beforeDown(),exit:()=>{abort();assist.exit()}};
 }

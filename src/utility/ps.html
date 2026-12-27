@@ -55,7 +55,7 @@
       <button type="button" class="ps-ico-btn" id="ps-copy-btn" title="复制画布为 PNG 到剪贴板" aria-label="复制画布">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       </button>
-      <button type="button" class="ps-btn primary" id="ps-export-btn" title="导出图片或保存工程">
+      <button type="button" class="ps-btn primary" id="ps-export-btn" title="导出为…">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>
         <span class="ps-lbl">导出</span>
       </button>
@@ -160,9 +160,30 @@
           <button type="button" role="menuitem" data-shaper="custom" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 7a4 4 0 0 1 7 3.5C19 15.6 12 20 12 20Z"/></svg><span>自定形状工具</span></button>
         </div>
       </div>
-      <button type="button" class="ps-tool" data-tool="pen" aria-pressed="false" title="钢笔工具：点击添加锚点，拖动调整贝塞尔手柄 (P)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m12 19 7-7-4-4-7 7z"/><path d="m12 19-2 2 2-2 2 2"/><path d="M15 8V3l4 1-1 4z"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg><span class="ps-tool-name">钢笔</span><kbd>P</kbd>
-      </button>
+      <div class="ps-tool-group ps-path-group" data-tool-group="pen">
+        <button type="button" class="ps-tool ps-tool-main" data-tool="pen" data-group-main="pen" aria-pressed="false" title="钢笔工具组" aria-haspopup="menu" aria-expanded="false">
+          <span class="ps-tool-ico" data-group-ico="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></svg></span><span class="ps-tool-name" data-group-name="pen">钢笔</span><kbd>P</kbd>
+          <span class="ps-tool-caret" aria-hidden="true">◢</span>
+        </button>
+        <div class="ps-tool-flyout" data-tool-flyout="pen" role="menu" aria-label="钢笔工具组" hidden>
+          <button type="button" role="menuitem" data-subtool="pen" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></svg><span>钢笔工具</span><kbd>P</kbd></button>
+          <button type="button" role="menuitem" data-subtool="freePen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><g transform="translate(5 -1) scale(.89)"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></g><path stroke-dasharray="1.6 2.6" d="M3 3c9 2-4 7 1 13l4 3"/></svg><span>自由钢笔工具</span><kbd>P</kbd></button>
+          <button type="button" role="menuitem" data-subtool="curvePen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><g transform="translate(2 -1) scale(.92)"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></g><path d="M4 20c8-10 11 9 17-4"/></svg><span>弯度钢笔工具</span><kbd>P</kbd></button>
+          <button type="button" role="menuitem" data-subtool="addAnchor" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><g transform="translate(-.5 2) scale(.93)"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></g><path stroke-width="2.2" d="M2 5h6M5 2v6"/></svg><span>添加锚点工具</span></button>
+          <button type="button" role="menuitem" data-subtool="deleteAnchor" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><g transform="translate(-.5 2) scale(.93)"><path d="M3 21 5.6 9.4l7.3-3.3 5 5-3.3 7.3L3 21Zm0 0 6.5-6.5M12.9 6.1l2.6-2.6 5 5-2.6 2.6"/><circle cx="10.8" cy="13.2" r="1.9"/></g><path stroke-width="2.2" d="M2 5h6"/></svg><span>删除锚点工具</span></button>
+          <button type="button" role="menuitem" data-subtool="convertPoint" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="m3 20 6-16 12 12M6 4h6v6H6z" stroke-width="1.8"/></svg><span>转换点工具</span></button>
+        </div>
+      </div>
+      <div class="ps-tool-group ps-path-group" data-tool-group="path">
+        <button type="button" class="ps-tool ps-tool-main" data-tool="pathSelect" data-group-main="path" aria-pressed="false" title="路径选择工具组" aria-haspopup="menu" aria-expanded="false">
+          <span class="ps-tool-ico" data-group-ico="path"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M5 2 20 15H13L9 22Z" fill="#151516" stroke="#fbfbfd" stroke-width="1.45"/></svg></span><span class="ps-tool-name" data-group-name="path">路径选择</span><kbd>A</kbd>
+          <span class="ps-tool-caret" aria-hidden="true">◢</span>
+        </button>
+        <div class="ps-tool-flyout" data-tool-flyout="path" role="menu" aria-label="路径选择工具组" hidden>
+          <button type="button" role="menuitem" data-subtool="pathSelect" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M5 2 20 15H13L9 22Z" fill="#151516" stroke="#fbfbfd" stroke-width="1.45"/></svg><span>路径选择工具</span><kbd>A</kbd></button>
+          <button type="button" role="menuitem" data-subtool="directSelect" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65" aria-hidden="true"><path d="M5 2 20 15H13L9 22Z" fill="#fff" stroke="#151516" stroke-width="1.45"/></svg><span>直接选择工具</span><kbd>A</kbd></button>
+        </div>
+      </div>
       <span class="ps-tool-sep" aria-hidden="true"></span>
       <div class="ps-tool-group" data-tool-group="text">
         <button type="button" class="ps-tool ps-tool-main" data-tool="text" data-group-main="text" aria-pressed="false" title="文字工具组 (T 当前方向 · Shift+T 切换横排/直排 · 悬停 / 右键 / 长按展开)">
@@ -229,6 +250,7 @@
         <div class="ps-text-float" id="ps-text-float" hidden role="toolbar" aria-label="文字上下文任务栏">
           <span class="ps-tf-drag" title="拖动任务栏，双击复位" aria-hidden="true"></span>
           <button type="button" id="ps-tf-font" aria-controls="ps-font-pop" aria-expanded="false" class="ps-tf-font" title="选择或导入字体" aria-haspopup="dialog">Microsoft YaHei</button>
+          <select class="ps-tb-style" id="ps-tf-weight" title="字体样式" aria-label="浮动栏字体样式"></select>
           <span class="ps-tf-sizebox">
             <span class="ps-tf-scrub" title="左右拖动调整字号，按住 Shift 加速"><svg viewBox="0 0 30 24" width="30" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true"><path d="M13 4.5h12M19 4.5v11M15.5 15.5h7M13 4.5v2.2M25 4.5v2.2"/><path d="M3 11.5h6M6 11.5v9M4 20.5h4M3 11.5v1.6M9 11.5v1.6"/></svg></span>
             <input type="number" id="ps-tf-size" min="1" max="4000" value="48" title="字号 (点，最大 4000)" aria-label="浮动栏字号">
@@ -303,7 +325,7 @@
         <button type="button" id="ps-grid-btn" class="is-on" title="显示/隐藏像素网格（放大到 400% 以上显示 1px 网格，不会导出到图片）">像素网格</button>
         <button type="button" id="ps-layout-grid-btn" title="布局网格：参考线网格 / 方形网格 / 基线网格与列网格设置">网格设置</button>
           <button type="button" id="ps-clear-guides-btn" title="清除所有手动参考线">清参考线</button>
-          <span class="ps-mode-tag" title="颜色模式">RGB/8</span>
+          <button type="button" class="ps-mode-tag" id="ps-color-status" title="颜色模式">RGB/8</button>
         </div>
       </div>
     </div>
@@ -331,8 +353,12 @@
             <div id="ps-pick-h" aria-label="色相" tabindex="0"><i></i></div>
             <div class="ps-color-values"><input id="ps-pick-hex" aria-label="十六进制色值" maxlength="7"><button id="ps-save-chip">＋ 色板</button><button id="ps-ink">用于文字</button></div>
           </div>
-          <div id="ps-swatch-search-wrap" hidden><label class="ps-preset-search-wrap"><input type="search" id="ps-swatch-search" class="ps-preset-search" placeholder="搜索色板" aria-label="搜索色板" autocomplete="off"></label></div>
-          <div id="ps-chip-grid" hidden></div>
+          <div id="ps-ws-swatches" hidden>
+            <div id="ps-swatch-search-wrap"><label class="ps-preset-search-wrap"><input type="search" id="ps-swatch-search" class="ps-preset-search" placeholder="搜索色板" aria-label="搜索色板" autocomplete="off"></label></div>
+            <div id="ps-chip-grid"></div>
+          </div>
+          <div id="ps-grad-grid" hidden></div>
+          <div id="ps-pattern-grid" hidden></div>
         </div>
       </section>
       <div class="ps-panel-resizer" data-resize="color" title="拖动调整颜色区高度" role="separator" aria-orientation="horizontal"></div>
@@ -426,8 +452,8 @@
               <button type="button" id="ps-prop-font" aria-label="字体" aria-haspopup="dialog" aria-controls="ps-font-pop" aria-expanded="false"></button>
               <select data-char="weight" aria-label="字重"><option value="400">常规</option><option value="700">粗体</option><option value="900">特粗</option></select>
               <label>字号<input data-char="size" type="number" min="1" max="4000"></label>
-              <label>行距 %<input data-char="leading" type="number" min="50" max="400"></label>
-              <label>字距 px<input data-char="tracking" type="number" min="-20" max="100"></label>
+              <div class="ps-spacing-row"><label for="ps-leading-field">行距 %</label><input id="ps-leading-field" data-char="leading" type="number" min="50" max="400" step="any"></div>
+              <div class="ps-spacing-row"><label for="ps-tracking-field">字距 px</label><input id="ps-tracking-field" data-char="tracking" type="number" min="-1000" max="4000" step="any"></div>
               <label>颜色<input data-char="color" type="color"></label>
               <label>基线偏移<input data-char="baseline" type="number" min="-100" max="100"></label>
             </div>
@@ -451,7 +477,57 @@
               <small>仅形状图层可用。点一下不是套用实时滤镜，而是直接生成普通图层结构：当前形状 + 上方剪贴的「高斯模糊副本」。不加染色、描边或投影；模糊画面是独立像素层，可隐藏、删除或继续用滤镜调整，拖动底下的形状即可带动整个毛玻璃区域。</small>
             </div>
           </div>
-          <div class="ps-inspector-pane" id="ps-inspector-adjust" hidden></div>
+          <div class="ps-inspector-pane" id="ps-inspector-adjust" hidden>
+            <div class="ps-card-box">
+              <div class="ps-section-title">实时色彩调整</div>
+              <div class="ps-field">
+                <label id="ps-adj-bri-label" for="ps-adj-bri">亮度</label>
+                <input type="range" id="ps-adj-bri" min="-100" max="100" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-bri-val" aria-labelledby="ps-adj-bri-label" min="-100" max="100" value="0"></div>
+              </div>
+              <div class="ps-field">
+                <label id="ps-adj-con-label" for="ps-adj-con">对比度</label>
+                <input type="range" id="ps-adj-con" min="-100" max="100" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-con-val" aria-labelledby="ps-adj-con-label" min="-100" max="100" value="0"></div>
+              </div>
+              <div class="ps-field">
+                <label id="ps-adj-sat-label" for="ps-adj-sat">饱和度</label>
+                <input type="range" id="ps-adj-sat" min="-100" max="100" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-sat-val" aria-labelledby="ps-adj-sat-label" min="-100" max="100" value="0"></div>
+              </div>
+              <div class="ps-field">
+                <label id="ps-adj-hue-label" for="ps-adj-hue">色相</label>
+                <input type="range" id="ps-adj-hue" min="-180" max="180" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-hue-val" aria-labelledby="ps-adj-hue-label" min="-180" max="180" value="0"><span>°</span></div>
+              </div>
+              <div class="ps-field">
+                <label id="ps-adj-temp-label" for="ps-adj-temp">色温</label>
+                <input type="range" id="ps-adj-temp" min="-60" max="60" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-temp-val" aria-labelledby="ps-adj-temp-label" min="-60" max="60" value="0"></div>
+              </div>
+              <div class="ps-field">
+                <label id="ps-adj-blur-label" for="ps-adj-blur">高斯模糊</label>
+                <input type="range" id="ps-adj-blur" min="0" max="30" value="0">
+                <div class="ps-adj-value"><input type="number" id="ps-adj-blur-val" aria-labelledby="ps-adj-blur-label" min="0" max="30" value="0"><span>px</span></div>
+              </div>
+              <div class="ps-grid-2">
+                <button type="button" class="ps-btn" id="ps-adj-reset">重置</button>
+                <button type="button" class="ps-btn primary" id="ps-adj-apply">应用调色</button>
+              </div>
+            </div>
+
+            <div class="ps-section-title">一键滤镜（可撤销）</div>
+            <div class="ps-grid-2">
+              <button type="button" class="ps-chip-btn" data-filter="grayscale">黑白去色</button>
+              <button type="button" class="ps-chip-btn" data-filter="invert">反相</button>
+              <button type="button" class="ps-chip-btn" data-filter="sepia">复古怀旧</button>
+              <button type="button" class="ps-chip-btn" data-filter="sharpen">清晰锐化</button>
+              <button type="button" class="ps-chip-btn" data-filter="pixelate">全层马赛克</button>
+              <button type="button" class="ps-chip-btn" data-filter="vignette">暗角氛围</button>
+              <button type="button" class="ps-chip-btn" data-filter="autowhite">一键去白底</button>
+              <button type="button" class="ps-chip-btn" data-filter="clearlayer">清空当前层</button>
+            </div>
+          </div>
           <div class="ps-inspector-pane" id="ps-inspector-library" hidden></div>
         </div>
       </section>
@@ -585,35 +661,6 @@
         <p style="margin:0;font-size:11.5px;color:var(--muted);line-height:1.5">提示：样式 FX 实时无损作用于当前图层（文字、贴纸、抠图人像均适用），导出 PNG 时自动合并。</p>
       </div>
 
-      <!-- 3. 调色与滤镜页 -->
-      <div class="ps-side-pane" id="ps-pane-adjust" hidden>
-        <div class="ps-card-box">
-          <div class="ps-section-title">实时色彩调整</div>
-          <div class="ps-field"><div class="ps-field-head"><span>亮度</span><output id="ps-adj-bri-val">0</output></div><input type="range" id="ps-adj-bri" min="-100" max="100" value="0"></div>
-          <div class="ps-field"><div class="ps-field-head"><span>对比度</span><output id="ps-adj-con-val">0</output></div><input type="range" id="ps-adj-con" min="-100" max="100" value="0"></div>
-          <div class="ps-field"><div class="ps-field-head"><span>饱和度</span><output id="ps-adj-sat-val">0</output></div><input type="range" id="ps-adj-sat" min="-100" max="100" value="0"></div>
-          <div class="ps-field"><div class="ps-field-head"><span>色相</span><output id="ps-adj-hue-val">0°</output></div><input type="range" id="ps-adj-hue" min="-180" max="180" value="0"></div>
-          <div class="ps-field"><div class="ps-field-head"><span>色温（冷/暖）</span><output id="ps-adj-temp-val">0</output></div><input type="range" id="ps-adj-temp" min="-60" max="60" value="0"></div>
-          <div class="ps-field"><div class="ps-field-head"><span>高斯模糊</span><output id="ps-adj-blur-val">0 px</output></div><input type="range" id="ps-adj-blur" min="0" max="30" value="0"></div>
-          <div class="ps-grid-2">
-            <button type="button" class="ps-btn" id="ps-adj-reset">重置</button>
-            <button type="button" class="ps-btn primary" id="ps-adj-apply">应用调色</button>
-          </div>
-        </div>
-
-        <div class="ps-section-title">一键滤镜（可撤销）</div>
-        <div class="ps-grid-2">
-          <button type="button" class="ps-chip-btn" data-filter="grayscale">黑白去色</button>
-          <button type="button" class="ps-chip-btn" data-filter="invert">反相</button>
-          <button type="button" class="ps-chip-btn" data-filter="sepia">复古怀旧</button>
-          <button type="button" class="ps-chip-btn" data-filter="sharpen">清晰锐化</button>
-          <button type="button" class="ps-chip-btn" data-filter="pixelate">全层马赛克</button>
-          <button type="button" class="ps-chip-btn" data-filter="vignette">暗角氛围</button>
-          <button type="button" class="ps-chip-btn" data-filter="autowhite">一键去白底</button>
-          <button type="button" class="ps-chip-btn" data-filter="clearlayer">清空当前层</button>
-        </div>
-      </div>
-
       <!-- 4. 历史记录与画布变换页 -->
       <div class="ps-side-pane" id="ps-pane-history" hidden>
         <div class="ps-card-box">
@@ -680,15 +727,17 @@
         <div class="ps-hist-list" id="ps-path-list"></div>
       </div>
       <div class="ps-side-pane" id="ps-pane-channels" hidden>
-        <div class="ps-section-title">通道</div>
-        <div class="ps-channel-list" id="ps-channel-list"></div>
+        <details id="ps-channel-compact">
+          <summary aria-label="通道选项">☰</summary>
+          <div></div>
+        </details>
+        <div class="ps-channel-list" id="ps-channel-list" role="group" aria-label="通道"></div>
         <div class="ps-channel-bar" id="ps-channel-bar" role="toolbar" aria-label="通道操作">
           <button type="button" id="ps-ch-load" title="将通道作为选区载入" aria-label="载入选区"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8" stroke-dasharray="3 2.6"/><circle cx="12" cy="12" r="3.2"/></svg></button>
           <button type="button" id="ps-ch-store" title="将选区存储为通道" aria-label="存储选区"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="13" height="13" rx="2"/><circle cx="15" cy="15" r="4" fill="var(--ps-panel)"/><path d="M15 13.2v3.6M13.2 15h3.6"/></svg></button>
           <button type="button" id="ps-ch-new" title="新建通道" aria-label="新建通道"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h9v9H5z"/><path d="M17.5 11v7M14 14.5h7"/></svg></button>
           <button type="button" id="ps-ch-del" title="删除当前通道" aria-label="删除通道"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12M10.5 10v6M13.5 10v6"/></svg></button>
         </div>
-        <p class="ps-grad-hint">选择 Alpha 通道后点载入可恢复为选区；双击通道名可重命名，Ctrl+2/3/4/5 切换 RGB 与红绿蓝通道。</p>
       </div>
         </div>
       </section>
@@ -829,7 +878,10 @@
         <div class="ps-field"><div class="ps-field-head"><span>分辨率 (PPI)</span></div><input type="number" id="ps-new-ppi" min="1" max="1200" value="72"></div>
         <div class="ps-field"><div class="ps-field-head"><span>实际像素</span></div><output id="ps-new-px-read" style="height:30px;display:flex;align-items:center;font-size:12px;color:var(--muted)">1280 × 720 px</output></div>
       </div>
-      <div class="ps-field"><div class="ps-field-head"><span>颜色模式</span><small style="color:var(--muted)">RGB 颜色 · 8 位 (sRGB)</small></div></div>
+      <div class="ps-grid-2">
+        <label class="ps-field"><span class="ps-field-head">颜色模式</span><select id="ps-new-space"></select></label>
+        <label class="ps-field"><span class="ps-field-head">位深度</span><select id="ps-new-depth"></select></label>
+      </div>
       <div class="ps-field">
         <div class="ps-field-head"><span>背景内容</span></div>
         <div style="display:flex;gap:6px;align-items:center">
@@ -982,7 +1034,7 @@
       <button type="button" data-pref-cat="tools">工具</button>
       <button type="button" data-pref-cat="export">导出</button>
       <button type="button" data-pref-cat="perf">性能</button>
-      <button type="button" disabled>工作区</button><button type="button" disabled>通知</button>
+      <button type="button" data-pref-cat="workspace">工作区</button><button type="button" disabled>通知</button>
       <button type="button" disabled>历史记录</button><button type="button" disabled>文件处理</button><button type="button" disabled>暂存盘</button>
       <button type="button" disabled>光标</button><button type="button" disabled>透明度与色域</button><button type="button" disabled>单位与标尺</button><button type="button" disabled>参考线、网格和切片</button><button type="button" disabled>增效工具</button><button type="button" disabled>文字</button><button type="button" disabled>技术预览</button>
       <div class="ps-pref-search"><input type="search" id="ps-pref-search" placeholder="搜索首选项" aria-label="搜索首选项"></div>
@@ -1052,14 +1104,20 @@
         <div class="ps-grad-hint">“导出位置”受浏览器安全限制固定为下载目录；快速导出设置会作为「导出」和「存储为」窗口的默认格式与透明度选项。</div>
         <div class="ps-pref-notes"><button type="button" class="ps-btn" id="ps-pref-quick-run">按当前设置快速导出一次</button></div>
       </div>
+      <div class="ps-pref-page" data-pref-page="workspace" hidden>
+        <div class="ps-pref-row"><label for="ps-pref-preset">面板布局</label><select id="ps-pref-preset"></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-dock-width">右栏宽度</label><input type="number" id="ps-pref-dock-width" placeholder="自动" inputmode="numeric" step="1"><span>px</span><button type="button" class="ps-btn" id="ps-pref-dock-auto">自动</button></div>
+        <div class="ps-pref-checks"><label><input type="checkbox" id="ps-pref-lock-panels">锁定面板拖动</label></div>
+        <div class="ps-pref-notes"><p id="ps-pref-work-note"></p></div>
+      </div>
       <div class="ps-pref-page" data-pref-page="perf" hidden>
         <div class="ps-pref-row"><label for="ps-pref-hist">历史记录步数：</label><select id="ps-pref-hist"><option value="20">20 步</option><option value="50">50 步（默认）</option><option value="80">80 步</option><option value="120">120 步</option></select></div>
         <div class="ps-pref-checks">
           <label><input type="checkbox" id="ps-pref-reduce-motion"> 减少动画与过渡效果</label>
           <label><input type="checkbox" id="ps-pref-low-mem"> 低内存模式（关闭毛玻璃与重阴影）</label>
           <label><input type="checkbox" id="ps-pref-fast-grid"> 缓存像素网格图案（推荐）</label>
-          <label><input type="checkbox" id="ps-pref-gpu"> 使用 GPU 加速画笔、橡皮擦、选区与图层预览</label>
-          <small id="ps-gpu-status"></small>
+          <label><input type="checkbox" id="ps-pref-gpu"> 使用 GPU 加速笔触、选区、图层拖动和变形预览</label>
+          <small id="ps-gpu-status" role="status"></small>
           <label><input type="checkbox" id="ps-pref-lazy-thumbs"> 降低非活动图层缩略图刷新频率</label>
         </div>
         <div class="ps-grad-hint">历史记录会随步数自动裁剪，并在总内存超过约 768MB 时提前释放旧记录；低内存模式适合手机或超大文档。</div>
@@ -1133,7 +1191,7 @@
     <div class="ps-grad-side">
       <div class="ps-section-title">预设</div>
       <label class="ps-preset-search-wrap"><input type="search" id="ps-grad-search" class="ps-preset-search" placeholder="搜索渐变" aria-label="搜索渐变" autocomplete="off"></label>
-      <div class="ps-grad-grid" id="ps-grad-grid"></div>
+      <div class="ps-grad-grid" id="ps-grad-dialog-grid"></div>
     </div>
     <div class="ps-grad-main">
       <div class="ps-grad-quick">
@@ -1282,6 +1340,38 @@
 </dialog>
 
 <!-- 三栏「导出为…」专业弹窗（图 1 4a46991d：多倍率 + 双联预览 + 文件/图像/画布设置） -->
+<dialog class="ps-modal" id="ps-color-dialog" aria-labelledby="ps-color-title">
+  <div class="ps-modal-head">
+    <h3 id="ps-color-title">转换颜色模式</h3>
+    <button type="button" class="ps-btn icon-only" data-close-modal aria-label="关闭">✕</button>
+  </div>
+  <div class="ps-modal-body">
+    <div class="ps-color-proof">
+      <div><canvas id="ps-color-preview" width="256" height="180" aria-label="转换预览"></canvas></div>
+      <output id="ps-color-caption"></output>
+      <div id="ps-color-palette" hidden></div>
+    </div>
+    <div class="ps-color-controls">
+      <label class="ps-field"><span>颜色模式</span><select id="ps-color-space"></select></label>
+      <label class="ps-field"><span>位深度</span><select id="ps-color-depth"></select></label>
+      <label class="ps-field" id="ps-color-dither-row"><span>抖动</span><select id="ps-color-dither">
+        <option value="none">无</option><option value="ordered">图案</option><option value="diffusion">扩散</option>
+      </select></label>
+      <label class="ps-field" id="ps-color-count-row"><span>颜色数量</span><input type="number" min="2" max="256" value="256" id="ps-color-count"></label>
+      <label class="ps-field" id="ps-color-threshold-row"><span>阈值</span><input type="number" min="0" max="255" value="128" id="ps-color-threshold"></label>
+      <label class="ps-field" id="ps-color-ev-row"><span>曝光补偿 (EV)</span><input type="number" min="-8" max="8" value="0" step="0.1" id="ps-color-ev"></label>
+      <label class="ps-row-check" id="ps-color-alpha-row"><input type="checkbox" id="ps-color-alpha" checked> 保留透明色</label>
+      <label class="ps-row-check" id="ps-color-merge-row"><input type="checkbox" id="ps-color-merge"> 拼合图层</label>
+      <small id="ps-color-note"></small>
+    </div>
+  </div>
+  <div class="ps-modal-foot">
+    <label class="ps-row-check"><input type="checkbox" id="ps-color-show" checked> 预览</label>
+    <button type="button" class="ps-btn" data-close-modal>取消</button>
+    <button type="button" class="ps-btn primary" id="ps-color-apply">确定</button>
+  </div>
+</dialog>
+
 <dialog class="ps-modal ps-expas-modal" id="ps-export-as-dialog">
   <div class="ps-modal-head">
     <h3>导出为… <small id="ps-expas-scope" style="font-weight:500;color:var(--muted);font-size:12px">当前文档</small></h3>
@@ -1344,6 +1434,7 @@
           <option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option>
           <option value="image/webp">WebP</option>
+          <option value="image/tiff">TIFF</option>
         </select>
       </div>
       <label class="ps-row-check" id="ps-expas-trans-wrap" style="justify-content:flex-start;gap:8px;font-weight:550">
@@ -1372,7 +1463,7 @@
       <button type="button" class="ps-btn" id="ps-expas-reset" style="height:26px">复位图像与画布大小</button>
 
       <div class="ps-section-title" style="margin-top:6px">色彩空间</div>
-      <div style="font-size:12px;color:var(--muted)">sRGB (8 位标准输出)</div>
+      <div id="ps-expas-color" style="font-size:12px;color:var(--ps-dim)">sRGB (8 位标准输出)</div>
     </div>
   </div>
   <div class="ps-modal-foot">

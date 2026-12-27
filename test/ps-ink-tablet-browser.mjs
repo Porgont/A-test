@@ -6,7 +6,7 @@ import {pathToFileURL} from "node:url";
 const pw=process.env.PLAYWRIGHT_MODULE||"playwright";
 const {chromium}=await import(isAbsolute(pw)?pathToFileURL(pw).href:pw);
 const url=process.argv[2]?(/^https:/.test(process.argv[2])?process.argv[2]:pathToFileURL(resolve(process.argv[2])).href):new URL("../tools-ps.html",import.meta.url).href;
-const browser=await chromium.launch({channel:"msedge",headless:true,args:["--disable-gpu","--disable-background-networking"]});
+const browser=await chromium.launch({channel:"msedge",headless:true,args:["--disable-background-networking",...(process.env.PS_TEST_GPU==="1"?[]:["--disable-gpu","--disable-webgl"])]});
 try{
  const page=await browser.newPage({viewport:{width:1180,height:820},hasTouch:true,deviceScaleFactor:1.25});
  page.setDefaultTimeout(8000);
@@ -62,9 +62,25 @@ try{
    return {changed,inside,holes,outside};
  });
  await pen("mousePressed",492,385);await pause(65);
+ if(process.env.PS_TEST_GPU==="1"){
+   const mid=await page.evaluate(()=>{
+     const app=document.getElementById("ps-app"),src=document.getElementById("ps-gpu-view");
+     const r=src.getBoundingClientRect(),d=document.getElementById("ps-display").getBoundingClientRect();
+     const c=document.createElement("canvas");c.width=src.width;c.height=src.height;
+     const cx=c.getContext("2d");cx.drawImage(src,0,0);
+     const pixel=(x,y)=>Array.from(cx.getImageData((d.left+x*d.width/1163-r.left)*src.width/r.width,(d.top+y*d.height/769-r.top)*src.height/r.height,1,1).data);
+     return {live:app.dataset.inkLive,center:pixel(492,385),outside:pixel(702,385),error:src.getContext("webgl2").getError()};
+   });
+   assert.equal(mid.live,"1");assert.equal(mid.error,0);
+   assert.notDeepEqual(mid.center,mid.outside);assert.deepEqual(mid.outside,[56,41,25,255]);
+ }
+ // The GPU preview keeps the document immutable until the stroke is committed.
+ await pen("mouseReleased",492,385,0);await pause(35);
  const a=await inspect();
  assert.equal(a.holes,0,JSON.stringify(a));
  assert.equal(a.outside,0,JSON.stringify(a));assert.ok(a.changed>77000);
+ await page.keyboard.press("Control+z");await pause(60);assert.equal((await inspect()).changed,0);
+ await pen("mousePressed",492,385);
  await pen("mouseMoved",705,385,.65);await pause(150);
  await pen("mouseMoved",1099,385,.55);await pen("mouseReleased",1099,385,0);await pause(60);
  const strip=await page.locator("#ps-display").evaluate(c=>{

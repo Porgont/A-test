@@ -136,6 +136,12 @@ async function psStudioDecode(blob,name,max,signal,stage=()=>{},small=false){
   }finally{close?.()}
 }
 function psStudioId(){return crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2)}
+// Separate the preferred file format from the lossless pixels used by the editor bridge.
+function psStudioPhotoFormat(name){
+  const ext=String(name).match(/\.(jpe?g|webp|png)$/i)?.[1];
+  const format=ext?/^jpe?g$/i.test(ext)?"jpg":ext.toLowerCase():"png";
+  return {supported:!!ext,ext:ext||"png",format,mime:format==="jpg"?"image/jpeg":"image/"+format};
+}
 function psStudioSupported(file){
   return file.size>0&&(PS_RAW_FILES.test(file.name)||/\.(png|webp|gif|avif|bmp|jpe?g|jfif|heic|heif|tiff?)$/i.test(file.name)||/^image\/(jpeg|png|webp|bmp|gif|avif)$/.test(file.type));
 }

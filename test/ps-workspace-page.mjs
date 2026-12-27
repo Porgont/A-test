@@ -4,14 +4,18 @@ import {resolve,isAbsolute} from "node:path";
 import {pathToFileURL} from "node:url";
 import assert from "node:assert/strict";
 const pw=process.env.PLAYWRIGHT_MODULE||"playwright";
-const {chromium}=await import(isAbsolute(pw)?pathToFileURL(pw).href:pw);
+const {chromium,webkit}=await import(isAbsolute(pw)?pathToFileURL(pw).href:pw);
 const file=process.argv[2]||"tools-ps.html",url=/^https:/.test(file)?file:pathToFileURL(resolve(file)).href;
-export async function workspace(test){
-  const args=["--disable-gpu","--disable-background-networking"];
+export async function workspace(test,{mobile=false}={}){
+  const args=["--disable-background-networking"];
+  if(process.env.PS_TEST_GPU!=="1")args.push("--disable-gpu");
+  if(process.env.PS_NO_WEBGL==="1")args.push("--disable-webgl");
   if(url.startsWith("file:")&&file.endsWith("tools-ps.html"))args.push("--allow-file-access-from-files");
-  const browser=await chromium.launch({channel:"msedge",headless:true,args});
+  // The DOM-only cases can also run on WebKit. Pen/touch CDP cases use Edge.
+  const browser=process.env.PS_TEST_WEBKIT==="1"?await webkit.launch({headless:true}):
+    await chromium.launch({channel:"msedge",headless:true,args});
   try{
-    const page=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,acceptDownloads:true});
+    const page=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,isMobile:mobile,acceptDownloads:true});
     const errors=[];
     page.on("pageerror",e=>{errors.push(e.message);console.log(e.stack?.slice(0,550))});
     page.setDefaultTimeout(10000);

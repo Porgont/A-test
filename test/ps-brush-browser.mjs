@@ -167,8 +167,22 @@ const mixed=await alphas([[91,300],[479,300],[240,290],[240,320]]);
 assert.ok(mixed[0]>0&&mixed[0]<mixed[1]&&mixed[2]>0&&mixed[3]<mixed[2],String(mixed));
 await tap("eraser");await stroke(201,.7,.7,171,281);
 assert.deepEqual(await alphas([[125,201],[208,201],[300,201]]),[255,0,255]);
-await tap("eyedropper");await pen("mousePressed",120,201,.6);await pen("mouseReleased",120,201,0);
+// Check inside the same event dispatch. A timeout can leave the picker armed
+// for an extra contact, even if an eventual UI assertion sees the eraser.
+await tap("modify");
+await ev(()=>document.addEventListener("pointerup",e=>{
+  if(e.pointerType==="pen")window._toolAtLift=[
+    document.querySelector('#ps-draw-bar [data-paint="eraser"]').ariaPressed,
+    document.querySelector('#ps-draw-rail [data-paint="modify"]').ariaPressed
+  ];
+},{once:true}));
+await pen("mousePressed",120,201,.6);await pen("mouseReleased",120,201,0);
 assert.equal(await $('#ps-draw-bar [data-paint="eraser"]').getAttribute("aria-pressed"),"true");
+assert.deepEqual(await ev(()=>window._toolAtLift),["true","false"]);
+assert.equal(await sample(120,201),255,"Sampling leaves the layer intact");
+await pen("mousePressed",120,201,.9);await pen("mouseReleased",120,201,0);
+assert.equal(await sample(120,201),0,"The next contact erases instead of sampling again");
+await key("Control+z");assert.equal(await sample(120,201),255);
 report("Pencil tip, wet mixer on transparent canvas, eraser and one-tap color sampling");
 
 await tap("brush");await tap("brush");

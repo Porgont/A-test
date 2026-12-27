@@ -210,3 +210,5 @@
 @media(prefers-reduced-motion:reduce){
   #ps-draw-menu [role=switch] i,#ps-draw-menu [role=switch] i::after{transition:none}
 }
+
+#ps-draw-rail [data-paint=modify]{touch-action:none;-webkit-touch-callout:none}

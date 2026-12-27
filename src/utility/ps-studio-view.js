@@ -19,7 +19,7 @@ function psStudioShell(){
       </div>
       <div class="st-line st-end">
         ${b("undo","undo","","撤销 (Ctrl+Z)")+b("redo","redo","","重做 (Ctrl+Shift+Z)")}
-        <span class="st-sep"></span>${b("retouch","layers","转到 PS","在普通模式中精修副本","st-retouch")+b("export","export","导出","导出照片 (Ctrl+Shift+E)","st-primary")+b("more","more","","更多操作")}
+        <span class="st-sep"></span>${b("retouch","layers","转到普通模式","在普通模式中精修副本","st-retouch")+b("export","export","导出","导出照片 (Ctrl+Shift+E)","st-primary")+b("more","more","","更多操作")}
       </div>
     </div>
     <div class="st-body">
@@ -116,7 +116,7 @@ function psStudioShell(){
           ["G / D","网格 / 单张"],["← / →","切换照片"],["P / U / X","留用 / 取消标记 / 淘汰"],["0 – 5","设置星级"],["Y / \\","前后对比 / 查看原片"],["F / R","专注预览 / 裁剪"],["Ctrl + A","全选可见照片"],["Ctrl + C / V","复制 / 粘贴调整"],["Ctrl + Shift + S","同步调整"],["Ctrl + Z / Ctrl + Shift + Z","撤销 / 重做"],["Ctrl + Shift + E","导出照片"]
         ].map(([k,v])=>`<kbd translate="no">${k}</kbd><span>${v}</span>`).join("")}</div>
           <p>按 Ctrl 点选多张，按 Shift 连选。触屏可点缩略图左上角的勾选框。同步时以蓝框照片为准。双击滑条恢复默认值。</p>
-          <p>原片保持不变。转到 PS 会按当前参数创建精修副本，图层修改保留在新文档中。</p>
+          <p>原片保持不变。转到普通模式 会按当前参数创建精修副本，图层修改保留在新文档中。</p>
         </div>
         <div data-page="errors"><p>下列文件未完成处理，其余文件不受影响。</p><ul data-failures></ul></div>
       </div>

@@ -1,0 +1,100 @@
+import {workspace} from "./ps-workspace-page.mjs";
+import assert from "node:assert/strict";
+await workspace(async({page,$,go,wait,ev,mk,click})=>{
+  const labels={character:"字符",paragraph:"段落",charStyles:"字符样式",paraStyles:"段落样式",glyphs:"字形"};
+  const selector=k=>'[data-type-panel="'+k+'"]';
+  let current="character";
+  const show=async k=>{
+    if(!await $(selector(k)).isVisible()){
+      await click('[data-menu="window"]');
+      await click('.ps-menu-drop[data-active-menu="window"] button[title="'+labels[k]+'"]');
+    }
+    current=k;await $(selector(k)).waitFor();await wait(100);
+  };
+  const panel=s=>$(selector(current)+" "+s);
+  const act=id=>panel('[data-tp-act="'+id+'"]').click();
+  const key=k=>page.keyboard.press(k),field=k=>panel('[data-tp-field="'+k+'"]');
+  const set=async(k,value)=>{await field(k).fill(String(value));await field(k).press("Enter");await wait(120)};
+  const ta=$(".ps-text-editor textarea");
+  const ink=()=>$("#ps-display").evaluate(c=>{
+    const data=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+    let count=0,r=0,b=0,l=c.width,t=c.height;
+    for(let i=0;i<data.length;i+=4){
+      if(!data[i+3]||data[i]>128)continue;
+      count++;const x=(i>>2)%c.width,y=Math.floor((i>>2)/c.width);
+      r=Math.max(r,x);b=Math.max(b,y);l=Math.min(l,x);t=Math.min(t,y);
+    }
+    return {count,w:r-l,h:b-t,l,t};
+  });
+  await go(1490,970);await mk(1040,810);await show("character");
+
+  await act("edit");await ta.waitFor();await ta.focus();await page.keyboard.insertText("Type");
+  await ta.press("Control+a");
+  await field("font").selectOption("Arial");await wait(100);
+  assert.equal(await $("#ps-prop-font").textContent(),"Arial");
+  await field("weight").selectOption("700");await wait(100);
+  assert.equal(await $("#ps-tf-weight").inputValue(),"700");
+  await set("size",61);assert.equal(await $("#ps-tf-size").inputValue(),"61");
+  const baseline=await ink();
+  await panel("select[data-spacing=tracking]").selectOption("30");await wait(120);
+  assert.ok((await ink()).w>baseline.w+80);
+  await panel("select[data-spacing=tracking]").selectOption("auto");await wait(120);
+  assert.equal((await ink()).w,baseline.w);
+  await set("tracking",25);
+  await panel("[data-tp-toggle=italic]").click();await wait(100);
+  assert.equal(await $("#ps-prop-body button[data-char=italic]").getAttribute("aria-pressed"),"true");
+  const styled=await ink();
+  const style=name=>panel('[data-tp-style="'+name+'"]');
+  const name=()=>panel("input[type=text]");
+  await show("charStyles");await name().fill("Review");await act("save");
+  assert.ok(await style("Review").isVisible());
+  await name().fill("Proof");await act("rename");assert.equal(await style("Review").count(),0);
+  await show("character");await set("size",80);await set("tracking",0);assert.ok((await ink()).h>styled.h);
+  await show("charStyles");await style("Proof").click();await wait(130);
+  assert.deepEqual(await ink(),styled);
+  await show("character");assert.equal(await field("tracking").inputValue(),"25");
+  await set("tracking",23);await show("charStyles");await act("update");
+  // Styling a range must leave the other characters unchanged.
+  await ta.evaluate(t=>{t.focus();t.setSelectionRange(0,2);t.dispatchEvent(new Event("select"))});
+  await show("character");await set("size",34);
+  await ta.press("Control+a");await wait(150);
+  assert.equal(await field("size").inputValue(),"");
+  await show("charStyles");await style("Proof").click();await wait(100);
+  assert.equal(await $("#ps-tf-size").inputValue(),"61");assert.equal(await $("#ps-tracking-field").inputValue(),"23");
+  await show("paragraph");await set("w",560);
+  await panel('[data-para="center"]').click();await panel("select[data-spacing=leading]").selectOption("160");await wait(120);
+  assert.equal(await $("#ps-leading-field").inputValue(),"160");
+  assert.equal(await $('#ps-paragraph-icons [data-para=center]').getAttribute("aria-pressed"),"true");
+  await show("paraStyles");await name().fill("Poem");await act("save");assert.ok(await style("Poem").isVisible());
+  await show("paragraph");await panel('[data-para="left"]').click();await set("leading",97);
+  await show("paraStyles");await style("Poem").click();await wait(130);
+  assert.equal(await $("#ps-leading-field").inputValue(),"160");
+  assert.equal(await $('#ps-paragraph-icons [data-para=center]').getAttribute("aria-pressed"),"true");
+  await show("paragraph");await field("direction").selectOption("vertical");await wait(100);
+  assert.equal(await field("direction").inputValue(),"vertical");
+  await field("direction").selectOption("horizontal");await wait(100);
+  await panel('[data-tp-list="bullet"]').click();await wait(100);assert.equal(await ta.inputValue(),"• Type");
+  await panel('[data-tp-list="bullet"]').click();await wait(100);assert.equal(await ta.inputValue(),"Type");
+  await ta.evaluate(t=>{t.focus();t.setSelectionRange(1,3);t.dispatchEvent(new Event("select"))});
+  await show("glyphs");const search=panel("input[type=search]"),group=panel("select");
+  await search.fill("U+2605");await act("insert");await wait(100);assert.equal(await ta.inputValue(),"T★e");
+  await ta.press("Control+z");await wait(100);assert.equal(await ta.inputValue(),"Type");
+  await search.fill("U+1F600");await panel('[data-tp-glyph="😀"]').click();await wait(140);
+  assert.equal(await ta.inputValue(),"T😀e");
+  await group.selectOption("recent");assert.ok(await panel('[data-tp-glyph="★"]').isVisible());
+  await group.selectOption("han");assert.ok(await panel('[data-tp-glyph="一"]').isVisible());await act("next");
+  assert.equal(await panel('[data-tp-glyph="一"]').count(),0);
+  await ta.press("Control+z");await wait(100);assert.equal(await ta.inputValue(),"Type");
+  await act("edit");await wait(130);assert.equal(await ta.count(),0);
+  const committed=await ink();
+  await search.fill("★");await act("insert");await wait(110);
+  assert.ok((await ink()).w>committed.w);
+  await key("Control+z");await wait(120);assert.deepEqual(await ink(),committed);
+  await go(1490,970);await mk(1040,810);await show("charStyles");assert.ok(await style("Proof").isVisible());
+  await style("Proof").click();await act("remove");assert.equal(await style("Proof").count(),0);
+  await show("paraStyles");assert.ok(await style("Poem").isVisible());
+  await show("glyphs");await panel("select").selectOption("recent");
+  assert.ok(await panel('[data-tp-glyph="😀"]').isVisible());
+  assert.equal(await ev(()=>new Set([...document.querySelectorAll("[data-type-panel] [id]")].map(n=>n.id)).size),0);
+  console.log("Type panels: rich selection, spacing, style persistence, paragraph formatting, Unicode and undo passed.");
+});

@@ -576,7 +576,7 @@ function createPsStudio(bridge){
       const added=[],existing=new Map(photos.filter(a=>!a.demo).map(a=>[a.key,a]));
       let skipped=0;
       try{
-        for(const [i,{file,folder,demo}] of files.entries()){
+        for(const [i,{file,folder,demo,displayName,photoMeta}] of files.entries()){
           psStudioCheck(signal);
           jobStatus(t("正在导入 ","Importing ")+(i+1)+" / "+files.length+"   "+file.name);
           const path=folder||file.webkitRelativePath?.split("/").slice(0,-1).join("/")||t("单独导入","Individual files");
@@ -587,8 +587,8 @@ function createPsStudio(bridge){
           try{
             data=await psStudioDecode(file,file.name,336,signal);
             psStudioCheck(signal);
-            const {canvas,width,height,meta,raw}=data;
-            const item={id:psStudioId(),key,name:file.name,folder:path,added:lastTick=Math.max(lastTick+1,Date.now()),
+            const {canvas,width,height,raw}=data,meta=photoMeta?psPhotoMeta(photoMeta):data.meta;
+            const item={id:psStudioId(),key,name:displayName||file.name,folder:path,added:lastTick=Math.max(lastTick+1,Date.now()),
               modified:file.lastModified||Date.now(),size:file.size,width,height,meta,raw,flag:0,rating:0,
               sourceThumb:canvas.toDataURL("image/webp",.86),thumb:"",p:psStudioRecipe({},meta),edited:false,demo:demo||""};
             if(remember&&storageOK&&!demo)await library.add(item,file);
@@ -614,10 +614,13 @@ function createPsStudio(bridge){
   async function fromEditor(){
     if(!bridge.hasDoc())return;
     await importFiles(async()=>{
-      const {name,canvas}=bridge.snapshot();
+      const {name,canvas,file,meta,converted}=bridge.snapshot(),folder=t("来自普通模式","From standard mode");
+      if(file)return [{file,folder}];
       try{
+        // Transport edited pixels losslessly. Keep the source format for the library and export.
         const blob=await psStudioEncode(canvas,"image/png");
-        return [{file:new File([blob],name,{type:"image/png"}),folder:t("来自 PS","From PS")}];
+        if(converted)toast(t("已发送 PNG 合成副本，原文档保留在普通模式","A PNG composite was sent. The original document stays in standard mode."));
+        return [{file:new File([blob],name.replace(/\.[^.]+$/,"")+".png",{type:"image/png"}),folder,displayName:name,photoMeta:meta}];
       }finally{psStudioRelease(canvas)}
     });
   }
@@ -665,8 +668,10 @@ function createPsStudio(bridge){
             bridge.retouch(final,item);close();return;
           }
           const base=safeName(item.name.replace(/\.[^.]+$/,"")+suffix);
-          let name=base+"."+ext,n=1;
-          while(used.has(name.toLowerCase()))name=base+"-"+(++n)+"."+ext;
+          const preferred=psStudioPhotoFormat(item.name);
+          const suffixExt=preferred.format===ext?preferred.ext:ext;
+          let name=base+"."+suffixExt,n=1;
+          while(used.has(name.toLowerCase()))name=base+"-"+(++n)+"."+suffixExt;
           let data;
           if(untouched){
             // No edits and the requested format matches the original: keep the
@@ -739,6 +744,7 @@ function createPsStudio(bridge){
       byAction("presetRemove").querySelector("span").textContent=t("删除预设","Delete preset");
     }
     if(name==="export"){
+      if(selected.size===1&&psStudioPhotoFormat(active.name).supported)$("[data-format]").value=psStudioPhotoFormat(active.name).format;
       $("[data-export-count]").textContent=selected.size===1?active.name:t("已选 "+selected.size+" 张照片 · ZIP",selected.size+" photos · ZIP");
       $("[data-quality]").closest("label").hidden=$("[data-format]").value==="png";
       $("[data-small-raw]").closest("label").hidden=![...selected].some(x=>x.raw);

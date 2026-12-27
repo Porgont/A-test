@@ -1,6 +1,6 @@
 // Coverage and integrity checks for the PS (tools-ps.html) English dictionary.
 //
-// Static scan of src/utility/ps.html and src/utility/ps-tool.js for Chinese
+// Static scan of the editor and its panel and filter modules for Chinese
 // visible copy. Every extracted atom must be an exact shared/ps dictionary
 // key, a literal segment of a "{n}" template, or an explicitly whitelisted
 // proper noun / example / internal token. Dynamic concatenations are covered
@@ -169,18 +169,19 @@ function looksLikeCode(s) {
 }
 
 const html = read('src/utility/ps.html');
-const js = read('src/utility/ps-tool.js');
+const modules = ['tool','panels','type-panels','extra-panels','preset-panels','document-views','shortcuts',
+  'detail','optics','spatial','spatial-editor','filter-gallery','path-tools','draw-gestures','color-modes','export-view','heal'];
 
 const candidates = [];
 for (const atom of htmlAtoms(html)) candidates.push({ atom, from: 'ps.html' });
-for (const raw of jsStringValues(js)) {
+for (const module of modules) for (const raw of jsStringValues(read('src/utility/ps-'+module+'.js'))) {
   if (looksLikeCode(raw.replace(/\{\d+\}/g, ''))) continue;
   // JS strings that contain markup carry their own text/attribute atoms.
   if (/<[a-zA-Z/]/.test(raw)) {
-    for (const a of htmlAtoms(raw)) candidates.push({ atom: a, from: 'ps-tool.js' });
+    for (const a of htmlAtoms(raw)) candidates.push({ atom: a, from: 'ps-'+module+'.js' });
   } else {
     const t = norm(raw);
-    if (t) candidates.push({ atom: t, from: 'ps-tool.js' });
+    if (t) candidates.push({ atom: t, from: 'ps-'+module+'.js' });
   }
 }
 

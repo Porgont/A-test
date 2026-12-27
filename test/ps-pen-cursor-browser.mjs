@@ -46,6 +46,8 @@ try{
  async function compare(x){
    const b=await ring.boundingBox();
    assert.ok(b,"cursor must be visible immediately on pen contact");
+   // A live GPU overlay becomes part of the exported composite on release.
+   await pen("mouseReleased",x,0);
    const c=await $("#ps-display").boundingBox();
    const pixels=await $("#ps-display").evaluate((a,x)=>{
      const d=a.getContext("2d").getImageData(x,370,1,310).data;
@@ -80,7 +82,7 @@ try{
  const sizes=[];
  for(const [x,force] of [[310,.055],[900,.4],[1550,.95]]){
    await pen("mousePressed",x,force);sizes.push(await compare(x));
-   await pen("mouseReleased",x,0);assert.equal(await ring.isVisible(),false,"stale pen cursor after release");
+   assert.equal(await ring.isVisible(),false,"stale pen cursor after release");
  }
  assert.ok(sizes[0]<sizes[1]&&sizes[1]<sizes[2]&&sizes[2]>50);
  const r=await $("#ps-display").boundingBox();

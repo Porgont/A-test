@@ -1,0 +1,82 @@
+/* Shared density, keyboard focus, and overflow handling for the six preset panels. */
+.ps-pp{
+  container-type:inline-size;display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;min-height:225px;
+  color:var(--ps-text);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;padding:3px;
+}
+.ps-pp,.ps-pp *{box-sizing:border-box}
+.ps-pp :is(input,button,select){
+  min-width:0;max-width:100%;min-height:27px;border-radius:5px;border:1px solid var(--ps-border);
+  font:inherit;color:inherit;outline:0;padding:3px 6px;
+}
+.ps-pp input,.ps-pp select{background-color:var(--ps-stage);width:100%}
+.ps-pp input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.ps-pp input[type=number]::-webkit-inner-spin-button{appearance:none}
+.ps-pp input[type=checkbox]{width:auto;min-height:0;accent-color:var(--ps-accent);margin:0;cursor:pointer}
+.ps-pp input[type=color]{height:28px;padding:2px 3px;cursor:pointer}
+.ps-pp select{padding-right:22px;cursor:pointer}
+.ps-pp button{cursor:pointer;background:var(--ps-panel-2);display:inline-flex;align-items:center;justify-content:center}
+.ps-pp button:enabled:hover{background-color:var(--ps-hover)}
+.ps-pp :is(input,button,select):focus-visible{outline:1.5px solid var(--ps-accent);outline-offset:-1px}
+.ps-pp :is(input,button,select):disabled{opacity:.55;cursor:default}
+.ps-pp button:is(.ps-pp-primary,[aria-pressed=true]){
+  border-color:var(--ps-accent);background:color-mix(in srgb,var(--ps-accent) 24%,var(--ps-panel-2));
+}
+.ps-pp-row,.ps-pp-pair{display:flex;gap:6px;align-items:center;min-width:0}
+.ps-pp-row{flex:none;flex-wrap:wrap}
+.ps-pp-row>.ps-pp-pair:has(input[type=checkbox]){flex:1 0 auto}
+.ps-pp-row>.ps-pp-pair input[type=checkbox]{flex:none}
+.ps-pp-pair{flex:1;gap:4px;font-size:11.5px}
+.ps-pp-pair>span{flex:none;color:var(--ps-dim)}
+.ps-pp-pair :is(input:not([type=checkbox]),select){flex:1}
+.ps-pp-row>button{flex:1 0 auto;white-space:nowrap}
+.ps-pp-row>select[data-preset-key=tool]{flex:1 0 72px}
+.ps-pp-row>input,.ps-pp-row>select{flex:1;min-width:0}
+.ps-pp-row>input[type=text]{flex-basis:150px}
+.ps-pp-row>input[type=search]{flex:1 0 86px}
+.ps-pp-row>select[data-preset-key=category]{flex-basis:90px}
+.ps-pp-status{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)}
+.ps-pp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 9px}
+.ps-pp-note{grid-column:1/-1;line-height:1.55;color:var(--ps-dim);font-size:11.5px;margin:4px}
+.ps-pp-grid,.ps-pp-brush-list{
+  display:grid;align-content:start;gap:4px;grid-template-columns:repeat(auto-fill,minmax(65px,1fr));
+  flex:1;min-height:68px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+}
+.ps-pp-grid button,.ps-pp-brush-list button{
+  flex-direction:column;gap:2px;border-color:transparent;background:transparent;
+  font-size:11px;padding:4px;
+}
+.ps-pp-grid button>span,.ps-pp-brush-list button>span{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;flex-shrink:0;
+}
+.ps-pp-grid canvas{display:block;max-width:100%;width:46px;height:35px}
+.ps-pp-brush-list{grid-auto-rows:61px;grid-template-columns:repeat(auto-fill,minmax(126px,1fr))}
+.ps-pp .ps-pp-brush-list button{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;min-height:61px;
+  background-color:var(--ps-stage);padding:5px 7px;
+}
+.ps-pp-brush-list button small,.ps-pp-tools button small{color:var(--ps-dim);font-size:10px}
+.ps-pp-brush-list button canvas{grid-column:1/-1;width:100%;height:30px;display:block}
+.ps-pp-tools{grid-template-columns:1fr;gap:2px}
+.ps-pp .ps-pp-tools button{padding:6px;flex-direction:row;justify-content:flex-start;gap:7px;font-size:12px}
+.ps-pp-tools i{width:14px;height:14px;border-radius:4px;border:1px solid var(--ps-border)}
+.ps-pp-tools button small{margin-left:auto;flex:none}
+.ps-pp-slots{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.ps-pp .ps-pp-slots button{position:relative;background-color:var(--ps-stage);padding:3px}
+.ps-pp-slots canvas{display:block;width:100%;height:auto}
+.ps-pp-slots span{
+  position:absolute;left:3px;top:3px;line-height:14px;font-size:10px;border-radius:3px;
+  background:#0008;color:#fff;min-width:14px;text-align:center;
+}
+.ps-pp[data-preset-panel=shapes],.ps-pp[data-preset-panel=materials]{min-height:264px}
+.ps-pp[data-preset-panel=cloneSource] .ps-pp-fields .ps-pp-pair>span{min-width:42px}
+.ps-pp-style-preview{
+  display:grid;place-items:center;width:100%;height:37px;font:700 23px/1 system-ui,sans-serif;
+  color:#bcc7db;letter-spacing:-1px;
+}
+.ps-pp-materials{grid-auto-rows:74px;grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
+.ps-pp-materials canvas{width:100%;height:46px;object-fit:cover;border-radius:3px}
+@container (max-width:270px){
+  .ps-pp .ps-pp-row>button{padding-inline:4px}
+  .ps-pp .ps-pp-pair{flex-basis:90px}
+  .ps-pp .ps-pp-fields{gap:4px}
+}

@@ -1,0 +1,34 @@
+/* Pen and path-selection menus share the toolbar's fixed-position flyout.
+   Keep the corner target independent from the current-tool button. */
+.ps-path-group .ps-tool-main{position:relative;-webkit-touch-callout:none;user-select:none}
+#ps-tools .ps-path-group .ps-tool-caret{
+  display:flex;align-items:flex-end;justify-content:flex-end;pointer-events:auto;box-sizing:border-box;
+  right:0;bottom:0;width:14px;height:14px;padding:0 2px 2px 0;
+  font-size:7px;line-height:1;color:inherit;opacity:.85;cursor:context-menu;
+}
+.ps-path-group .ps-tool-caret:hover{opacity:1;color:var(--ps-accent)}
+#ps-tools .ps-path-group .ps-tool-flyout{
+  min-width:202px;max-width:min(292px,calc(100vw - 12px));
+  max-height:calc(100dvh - 12px);overflow:auto;overscroll-behavior:contain;
+  padding:4px;gap:1px;user-select:none;-webkit-touch-callout:none;
+}
+#ps-tools .ps-path-group .ps-tool-flyout button{
+  display:flex;flex:none;align-items:center;gap:9px;
+  height:32px;min-width:0;padding:0 10px 0 6px;font-size:13px;
+}
+#ps-tools .ps-path-group .ps-tool-flyout button::before{
+  content:"";flex:0 0 5px;width:5px;height:5px;border-radius:50%;background:transparent;
+}
+#ps-tools .ps-path-group .ps-tool-flyout button[aria-pressed=true]::before{background:currentColor}
+#ps-tools .ps-path-group .ps-tool-flyout button svg{width:18px;height:18px;flex:none}
+#ps-tools .ps-path-group .ps-tool-flyout button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#ps-tools .ps-path-group .ps-tool-flyout button kbd{display:block;margin-left:auto;font:inherit;font-size:12px}
+#ps-tools .ps-path-group .ps-tool-flyout button:focus-visible{outline:1px solid var(--ps-accent);outline-offset:-1px}
+#ps-tools .ps-path-group .ps-tool-main kbd:empty{display:none}
+.ps-path-group [data-tool-flyout=path] svg,.ps-path-group [data-group-ico=path] svg{filter:drop-shadow(0 0 .55px #888)}
+#ps-path-list .ps-path-item span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#ps-path-list .ps-path-item small{white-space:nowrap;flex:none}
+@media(pointer:coarse){
+  #ps-tools .ps-path-group .ps-tool-caret{height:16px;width:16px;font-size:8px;padding-right:3px;padding-bottom:3px}
+  #ps-tools .ps-path-group .ps-tool-flyout button{height:40px;font-size:14px}
+}

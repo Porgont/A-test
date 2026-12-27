@@ -27,7 +27,7 @@ await drag(r.x+r.width*.22,r.y+r.height*.22,r.x+r.width*.62,r.y+r.height*.6)};
 const number=async(s,n)=>{await $(s).fill(String(n));await $(s).press("Tab");await wait(65)};
 const rgba=async(x,y)=>ev(([x,y])=>[...document.querySelector("#ps-display").getContext("2d").getImageData(x,y,1,1).data],[x,y]);
 const exportJSON=async()=>{
- await click("#ps-export-btn");await $("#ps-export-fmt").selectOption("project");await click("#ps-export-confirm");
+ await click("#ps-export-btn");await click("#ps-expas-proj-btn");await $("#ps-export-fmt").selectOption("project");await click("#ps-export-confirm");
  const d=page.waitForEvent("download");await click("#ps-preflight-dialog [data-pf-go]");
  return JSON.parse(readFileSync(await (await d).path(),"utf8"));
 };

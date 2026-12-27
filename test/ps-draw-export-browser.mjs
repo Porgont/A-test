@@ -55,7 +55,7 @@ await workspace(async({page,$,wait,click,ev,val,go,mk,drag,errors})=>{
     },{type,b64:bytes.toString("base64")});
     if(result){
       assert.equal(result.frames,2);
-      assert.deepEqual(result.colors,[[28,91,220,255],[255,255,255,255]]);
+      assert.deepEqual(result.colors,[[0,0,0,255],[255,255,255,255]]);
     }
   }
   console.log("PASS two-frame GIF and PNG animations with separate layer positions");

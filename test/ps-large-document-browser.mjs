@@ -19,7 +19,7 @@ try{
     await page.waitForTimeout(320);
   };
   async function save(fmt="project"){
-    await click("#ps-export-btn");await $("#ps-export-fmt").selectOption(fmt);
+    await click("#ps-export-btn");await click("#ps-expas-proj-btn");await $("#ps-export-fmt").selectOption(fmt);
     await click("#ps-export-confirm");
     const download=page.waitForEvent("download");await click("#ps-preflight-dialog [data-pf-go]");
     return readFile(await (await download).path());

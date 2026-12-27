@@ -1,0 +1,47 @@
+/* The panel uses the same action list and step names as the batch dialog. */
+.ps-actions-panel{
+  display:flex;flex-direction:column;gap:8px;flex:1;min-width:0;min-height:282px;padding:4px;
+  color:var(--ps-text);font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;
+}
+.ps-actions-panel,.ps-actions-panel *{box-sizing:border-box}
+.ps-actions-panel :is(select,button){
+  min-height:29px;min-width:0;border:1px solid var(--ps-border);border-radius:5px;padding:4px 7px;
+  background-color:var(--ps-panel-2);font:inherit;color:inherit;cursor:pointer;
+}
+.ps-actions-panel select{background-color:var(--ps-stage);padding-right:24px;text-overflow:ellipsis}
+.ps-actions-panel .ps-act-pick{width:100%;font-weight:600}
+.ps-actions-panel :is(select,button,summary,input):focus-visible{outline:1.5px solid var(--ps-accent);outline-offset:-1px}
+.ps-actions-panel button:hover:enabled{background-color:var(--ps-hover)}
+.ps-actions-panel :is(button,select):disabled{opacity:.52;cursor:default}
+.ps-act-row{display:flex;gap:5px;flex:none;flex-wrap:wrap}
+.ps-act-row>button{flex:1 0 auto}
+.ps-act-row>.ps-act-target{flex:1 1 113px}
+.ps-actions-panel button.ps-act-play{
+  color:white;background:var(--ps-accent);border-color:transparent;font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.ps-actions-panel button.ps-act-play:hover:enabled{background:color-mix(in srgb,var(--ps-accent) 90%,#fff)}
+.ps-act-play::before{content:"";width:0;height:0;border-block:5px solid transparent;border-left:8px solid currentColor}
+.ps-act-play.is-playing::before{width:8px;height:8px;background:currentColor;border:0}
+.ps-act-title{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--ps-dim);font-size:11.5px}
+.ps-act-count{letter-spacing:.05em}
+.ps-act-list{
+  flex:1;overflow:auto;overscroll-behavior:contain;min-height:73px;list-style:none;
+  padding:0;margin:0;border:1px solid var(--ps-border);border-radius:6px;
+  background-color:var(--ps-stage);scrollbar-width:thin;
+}
+.ps-act-step{display:flex;gap:9px;padding:8px;min-height:36px;align-items:flex-start}
+.ps-act-step+.ps-act-step{border-top:1px solid var(--ps-border)}
+.ps-act-step>input{flex:none;width:14px;height:14px;margin:2px 0 0;accent-color:var(--ps-accent);cursor:pointer}
+.ps-act-step>details{min-width:0;flex:1}
+.ps-act-step>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ps-act-step>input:not(:checked)+*{opacity:.53}
+.ps-actions-panel .ps-act-step :is(details,summary){font:inherit;color:inherit;margin:0;padding:0}
+.ps-actions-panel .ps-act-step summary{min-height:18px;cursor:pointer;overflow-wrap:anywhere}
+.ps-act-step summary::marker{color:var(--ps-dim)}
+.ps-act-step dl{display:grid;grid-template-columns:1fr 1fr;gap:3px 7px;margin:7px 0 0 14px;font-size:11px}
+.ps-act-step :is(dd,dt){overflow-wrap:anywhere;margin:0}
+.ps-act-step dt{color:var(--ps-dim)}
+.ps-act-step dd{text-align:end}
+.ps-act-tip,.ps-act-empty{font-size:11.5px;color:var(--ps-dim);line-height:1.5;overflow-wrap:anywhere}
+.ps-act-empty{padding:12px}

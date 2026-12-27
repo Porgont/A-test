@@ -1,0 +1,73 @@
+/* Live document editor over the focused tile. Keep host and area in the
+   same stacking context so floating windows can overlap either one. */
+.ps-viewport.ps-dv-active{isolation:isolate}
+.ps-viewport.ps-dv-active #ps-canvas-area{
+  position:absolute;left:var(--dv-x,0px);top:var(--dv-y,0px);
+  width:var(--dv-w,100%);height:var(--dv-h,100%);z-index:var(--dv-z,1);
+  background:var(--ps-stage);cursor:crosshair;
+}
+.ps-dv-host{
+  flex:1;min-height:0;position:relative;overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:default;
+  background:color-mix(in srgb,var(--ps-stage) 86%,#000);
+}
+.ps-dv-host[hidden],.ps-dv-host [hidden]{display:none!important}
+.ps-dv-window{
+  position:absolute;overflow:hidden;background:var(--ps-stage);
+  box-shadow:inset 0 0 0 1px var(--ps-border);color:var(--ps-dim);
+}
+.ps-dv-window.is-floating{
+  border-radius:8px;box-shadow:inset 0 0 0 1px var(--ps-border),0 6px 26px #0006;
+}
+.ps-dv-window.is-active{
+  box-shadow:inset 0 0 0 1px var(--ps-accent);color:var(--ps-text);
+}
+.ps-dv-window.is-floating.is-active{
+  box-shadow:inset 0 0 0 1px var(--ps-accent),0 8px 35px #0007;
+}
+.ps-dv-head{
+  position:absolute;inset:1px 1px auto;height:28px;
+  display:flex;align-items:center;gap:1px;padding:0 2px 0 9px;
+  box-sizing:border-box;background:var(--ps-head);border-bottom:1px solid var(--ps-border);
+  cursor:grab;
+}
+.ps-dv-head:active,.ps-dv-host.is-dragging .ps-dv-head{cursor:grabbing}
+.ps-dv-window.is-active .ps-dv-head{background:color-mix(in srgb,var(--ps-panel) 88%,var(--ps-accent))}
+.ps-dv-title{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:11.5px;font-weight:500;line-height:23px;
+}
+.ps-dv-head button{
+  min-width:0;width:22px;height:22px;flex:none;box-sizing:border-box;
+  display:grid;place-items:center;padding:0;border:0;border-radius:4px;
+  background:transparent;color:inherit;font:15px/1 system-ui,sans-serif;cursor:pointer;
+}
+.ps-dv-head button.ps-dv-fit{width:43px;font-size:11px;font-variant-numeric:tabular-nums}
+.ps-dv-head button.ps-dv-rotate{font-size:16px}
+.ps-dv-head button.ps-dv-float{font-size:13px}
+.ps-dv-head button:hover,.ps-dv-head button:focus-visible{color:var(--ps-text);background:var(--ps-hover)}
+.ps-dv-head button:focus-visible{outline:1px solid var(--ps-accent)}
+.ps-dv-head button.ps-dv-close:hover{background:#cc4a5a;color:white}
+.ps-dv-window.is-small :is(.ps-dv-minus,.ps-dv-plus),
+.ps-dv-window.is-tiny :is(.ps-dv-rotate,.ps-dv-float){display:none}
+.ps-dv-stage{position:absolute;overflow:hidden;inset:29px 3px 3px;cursor:pointer}
+.ps-dv-window.is-active .ps-dv-stage{display:none}
+.ps-dv-paper{
+  position:absolute;left:0;top:0;transform-origin:0 0;
+  background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%);
+  box-shadow:0 3px 18px #0005;pointer-events:none;
+}
+.ps-dv-window canvas.ps-dv-image{
+  display:block;position:absolute;inset:0;height:100%;width:100%;max-width:none;max-height:none;
+}
+.ps-dv-divider{position:absolute;z-index:4;transform:translateX(-50%);cursor:col-resize}
+.ps-dv-divider.is-horizontal{transform:translateY(-50%);cursor:row-resize}
+.ps-dv-divider:hover,.ps-dv-divider:focus-visible{background:var(--ps-accent);opacity:.7;outline:0}
+.ps-dv-grip{display:none}
+.ps-dv-window.is-floating .ps-dv-grip{
+  display:block;position:absolute;right:0;bottom:0;width:15px;height:15px;
+  background:linear-gradient(135deg,transparent 55%,currentColor 55% 60%,transparent 60% 70%,currentColor 70% 75%,transparent 75%);
+  cursor:nwse-resize;
+}
+.ps-viewport.ps-dv-active #ps-canvas-area{clip-path:var(--dv-clip,none)}
+.ps-doc-tabs.is-dv-dock{box-shadow:inset 0 -3px var(--ps-accent);background:var(--ps-hover)}

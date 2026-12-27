@@ -825,5 +825,20 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
       hasLoaded=true;if(!pop.hidden)renderContent();if($("ps-brush-pop-btn"))refresh();
     });
   }
-  return {bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>activePenOnly(),importFiles,defineTip,backup:()=>own.presets.length?download(true):toast("尚未保存自定义画笔")};
+  // Expose immutable names and resolve the original preset on selection.
+  // This keeps imported tips, protected settings and recent brushes shared.
+  const palette={
+    rows:()=>[...defaults,...own.presets].map(p=>({id:p.id,name:p.name,group:p.group,size:p.size,
+      recent:recent.indexOf(p.id),favorite:favoriteIds.includes(p.id)})),
+    sample(canvas,id,color){const p=byId(id);if(p)thumbnail(canvas,p,"stroke",color)},
+    select(id){const p=byId(id);if(!p)return false;selected.clear();apply(key(),p);return true},
+    restore(which,snapshot){
+      const p=ink.normalize(snapshot);
+      if(p.shape==="sample"&&!ink.nib(p.tip))return false;
+      if(p.dual&&!["round","square"].includes(p.dualTip)&&!ink.nib(p.dualTip))return false;
+      selected.clear();apply(which,p,{reset:true});return true;
+    },
+    update:patch=>mutate(patch)
+  };
+  return {palette,bind,toolbar,bindBar,readBar,current,open,close,toggle,opened:()=>!pop.hidden,used,meter,penOnly:()=>activePenOnly(),importFiles,defineTip,backup:()=>own.presets.length?download(true):toast("尚未保存自定义画笔")};
 }

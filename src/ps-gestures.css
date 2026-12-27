@@ -1,0 +1,155 @@
+/* The gesture editor occupies its own top layer. Scroll each pane independently. */
+#ps-gesture-controls{
+  --dg-bg:#202024;--dg-side:#2b2b30;--dg-card:#34343a;--dg-ink:#f3f3f5;--dg-line:#ffffff16;
+  --dg-hit:#ffffff0b;--draw-blue:#3f89f6;--dg-rule:#ffffff38;
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  overflow:hidden;margin:0;border:0;padding:0;border-radius:0;box-shadow:none;
+  background:var(--dg-bg);color:var(--dg-ink);font:500 16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;text-align:left
+}
+:root[data-ps-theme=light] #ps-gesture-controls{
+  --dg-bg:#f3f3f4;--dg-side:#eaeaec;--dg-card:#fff;--dg-ink:#3c3c3e;--dg-line:#0000000c;
+  --dg-hit:#00000008;--dg-rule:#0002
+}
+#ps-gesture-controls::backdrop{background:var(--dg-bg,#222)}
+#ps-gesture-controls *{box-sizing:border-box}
+#ps-gesture-controls button{
+  display:flex;justify-content:flex-start;align-items:center;gap:12px;padding:0;margin:0;cursor:pointer;
+  background:none;border:0;border-radius:0;box-shadow:none;color:inherit;font:inherit;text-align:left;white-space:normal;touch-action:manipulation
+}
+#ps-gesture-controls button:disabled{opacity:.46;cursor:default}
+#ps-gesture-controls button:focus-visible{outline:2px solid var(--draw-blue);outline-offset:-2px}
+#ps-gesture-controls .dg-layout{
+  height:100%;display:grid;grid-template-columns:clamp(205px,23.5vw,320px) minmax(0,1fr);position:relative;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))
+}
+#ps-gesture-controls aside,#ps-gesture-controls main{min-height:0;min-width:0;width:auto;height:auto;margin:0;background:none;box-shadow:none;padding:0}
+#ps-gesture-controls aside{overflow:auto;overscroll-behavior:contain;border:1px solid var(--dg-rule);border-radius:22px;padding:7px;background:var(--dg-side);scrollbar-width:thin}
+#ps-gesture-controls h1{line-height:1.3;font-size:21px;font-weight:750;margin:12px 16px 24px;color:inherit;text-align:left}
+#ps-gesture-controls nav{display:flex;flex-direction:column;gap:4px;padding:0;margin:0}
+#ps-gesture-controls aside button{gap:16px;width:100%;min-height:clamp(42px,5.6vh,52px);padding:6px 14px;font-size:15px;font-weight:600;border-radius:30px}
+#ps-gesture-controls aside button svg{width:23px;height:23px;flex:none}
+#ps-gesture-controls aside button[aria-selected=true]{background:var(--draw-blue);color:white}
+#ps-gesture-controls aside .dg-shortcuts{margin:14px 0 4px;font-size:14px}
+#ps-gesture-controls aside .dg-shortcuts span:last-child{margin-inline-start:auto;font-size:24px}
+#ps-gesture-controls main{display:flex;flex-direction:column}
+#ps-gesture-controls header{position:static;display:flex;align-items:center;justify-content:center;flex:none;height:64px;margin:0 0 12px;padding:0 64px;box-shadow:none;background:transparent;border:0}
+#ps-gesture-controls h2{font-size:19px;line-height:1.2;font-weight:730;color:inherit;text-align:center;margin:0}
+#ps-gesture-controls [data-list]{display:none}
+#ps-gesture-controls button.dg-done{position:absolute;top:max(20px,calc(env(safe-area-inset-top) + 10px));right:max(20px,calc(env(safe-area-inset-right) + 10px));width:44px;height:44px;justify-content:center;border-radius:50%;background:var(--draw-blue);color:white;box-shadow:0 3px 9px #0001}
+#ps-gesture-controls .dg-detail{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px clamp(10px,6vw,110px) 36px;scrollbar-width:thin}
+#ps-gesture-controls .dg-card,#ps-gesture-controls button.dg-reset{width:min(100%,746px);margin-inline:auto;background:var(--dg-card);border-radius:23px;overflow:hidden}
+#ps-gesture-controls .dg-row+.dg-row{border-top:2px solid var(--dg-bg)}
+#ps-gesture-controls button:is([role=switch],[data-input-prefs]){width:100%;min-height:70px;padding:12px 16px 12px 28px;justify-content:space-between}
+#ps-gesture-controls .dg-link{display:flex;align-items:center;gap:8px;flex:none;font-size:14px;color:var(--draw-blue);font-weight:600}
+#ps-gesture-controls .dg-link span:last-child{font-size:24px;line-height:1}
+#ps-gesture-controls b,#ps-gesture-controls small{display:block;color:inherit}
+#ps-gesture-controls b{font-size:17px;font-weight:720}
+#ps-gesture-controls small{font-size:12px;font-weight:530;margin-top:2px;line-height:1.45}
+#ps-gesture-controls button.dg-reset{justify-content:center;margin-top:28px;padding:10px;min-height:44px}
+#ps-gesture-controls .dg-delay{display:grid;align-items:center;grid-template-columns:auto minmax(60px,1fr) 52px;gap:18px;padding:3px 20px 13px 28px;font-size:15px;font-weight:550}
+#ps-gesture-controls .dg-delay output{font-variant-numeric:tabular-nums;text-align:right}
+#ps-gesture-controls output[role=status]{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:26px;font-size:14px;background:#15151be0;color:#fff;pointer-events:none}
+#ps-gesture-controls [role=switch] i,#ps-app #ps-draw-menu[data-page=pressure] [role=switch] i{flex:none;display:block;box-sizing:border-box;width:63px;height:28px;border-radius:30px;padding:2px;background:#87878d9e}
+#ps-gesture-controls [role=switch] i::after,#ps-app #ps-draw-menu[data-page=pressure] [role=switch] i::after{content:"";display:block;width:37px;height:24px;border-radius:18px;background:#fff;box-shadow:none}
+#ps-gesture-controls [role=switch][aria-checked=true] i,#ps-app #ps-draw-menu[data-page=pressure] [role=switch][aria-checked=true] i{background:var(--draw-blue)}
+#ps-gesture-controls [role=switch][aria-checked=true] i::after,#ps-app #ps-draw-menu[data-page=pressure] [role=switch][aria-checked=true] i::after{transform:translateX(22px)}
+@media (hover:hover){
+  #ps-gesture-controls :is(aside button:not([aria-selected=true]),button[role=switch]:enabled,button[data-input-prefs]):hover{background:var(--dg-hit)}
+}
+@media (prefers-reduced-motion:no-preference){
+  #ps-gesture-controls [role=switch] i::after{transition:transform .16s}
+  #ps-gesture-controls [role=switch] i{transition:background .16s}
+}
+@media(max-width:820px){
+  #ps-gesture-controls .dg-detail{padding-inline:14px}
+  #ps-gesture-controls aside button{gap:9px;padding-inline:10px}
+}
+@media(max-width:620px){
+  #ps-gesture-controls .dg-layout{display:flex}
+  #ps-gesture-controls aside,#ps-gesture-controls main{width:100%}
+  #ps-gesture-controls :is(.dg-layout main,[data-list]){display:none}
+  #ps-gesture-controls.dg-detail-open aside{display:none}
+  #ps-gesture-controls.dg-detail-open :is(.dg-layout main,[data-list]){display:flex}
+  #ps-gesture-controls [data-list]{position:absolute;left:18px;top:max(20px,calc(env(safe-area-inset-top) + 10px));width:44px;height:44px;justify-content:center;font-size:36px;color:var(--draw-blue)}
+  #ps-gesture-controls header{margin-bottom:0;padding-inline:52px}
+  #ps-gesture-controls h2{font-size:17px}
+  #ps-gesture-controls aside button{min-height:46px;gap:16px;padding-inline:16px}
+  #ps-gesture-controls .dg-detail{padding-inline:0}
+  #ps-gesture-controls button:is([role=switch],[data-input-prefs]),#ps-gesture-controls .dg-delay{padding-inline:16px}
+  #ps-gesture-controls b{font-size:16px}
+}
+
+/* The pressure editor stays inside the popover so the canvas can be tested. */
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure]{width:min(390px,calc(100% - 2 * var(--draw-gutter)));border-radius:30px;padding:12px 10px}
+#ps-draw-menu[data-page=pressure] :is(.draw-action-head,.draw-action-tabs){display:none}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-action-back{font-size:22px;min-height:48px!important;color:var(--ps-text)}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-action-back i{font-size:34px;line-height:1}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-action-group{border-radius:20px}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-action-group :is(label,button,output){font-size:16px}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-pref-range{min-height:64px!important}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] .draw-pref-range span{padding-block:0 3px}
+#ps-gesture-controls .dg-delay input[type=range],#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] input[type=range]{
+  --amount:0%;appearance:none;-webkit-appearance:none;width:100%;min-width:0;margin:0;height:26px;touch-action:none;cursor:pointer;box-shadow:none;border:0;border-radius:0;
+  background:linear-gradient(to right,var(--draw-blue) var(--amount),#8885 var(--amount)) center/100% 3px no-repeat!important
+}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] input::-webkit-slider-runnable-track{height:11px;transform:none;background:transparent;box-shadow:none}
+#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] input::-moz-range-track{transform:none;background:transparent}
+#ps-gesture-controls .dg-delay input::-webkit-slider-thumb,#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] input[type=range]::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:17px;height:11px;clip-path:none;transform:none;margin-top:0;background:#fff;border-radius:12px;border:1px solid #0002;box-shadow:0 1px 3px #0005
+}
+#ps-gesture-controls .dg-delay input::-moz-range-thumb,#ps-app #ps-draw-space #ps-draw-menu[data-page=pressure] input[type=range]::-moz-range-thumb{
+  width:17px;height:11px;clip-path:none;transform:none;margin-top:0;background:#fff;border-radius:12px;border:1px solid #0002;box-shadow:0 1px 3px #0005
+}
+#ps-draw-menu .draw-curve-wrap{padding:0 8px}
+#ps-draw-menu .draw-curve{
+  --line:color-mix(in srgb,var(--ps-text) 15%,transparent);
+  position:relative;aspect-ratio:1/1;background-color:var(--draw-item);touch-action:none;cursor:crosshair;
+  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);
+  background-size:25% 25%;outline:1px solid color-mix(in srgb,var(--ps-text) 34%,transparent)
+}
+#ps-app #ps-draw-menu .draw-curve :is(svg,.draw-curve-controls){position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+#ps-draw-menu .draw-curve path{stroke:currentColor;stroke-width:1.25;fill:none;vector-effect:non-scaling-stroke}
+#ps-app #ps-draw-space #ps-draw-menu .draw-curve-controls button[data-curve-node]{
+  position:absolute;width:23px;height:23px;min-height:0!important;padding:0!important;background:none!important;cursor:grab;border-radius:50%;touch-action:none;
+  transform:translate(-50%,-50%);justify-content:center
+}
+#ps-draw-menu [data-curve-node]::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--draw-blue);border:2px solid white;box-shadow:0 1px 3px #0004}
+#ps-draw-menu [data-curve-node].current::after{box-shadow:0 0 0 5px #3388ff50}
+#ps-draw-menu .draw-curve-tools{display:flex;align-items:center;justify-content:space-between;margin-top:10px;min-height:27px}
+#ps-app #ps-draw-space #ps-draw-menu .draw-curve-tools button[data-curve-remove]{width:auto;min-height:28px!important;padding:0 8px!important;color:var(--draw-blue);font-size:13px;border-radius:8px}
+#ps-draw-menu .draw-curve-value{font-size:12px;font-variant-numeric:tabular-nums}
+
+/* Six actions around the current menu. The centre opens the menu editor. */
+#ps-app #ps-draw-quick{
+  --pill:clamp(40px,8vh,48px);right:auto;width:min(552px,calc(100% - 16px));height:calc(3.9 * var(--pill));max-height:none;
+  position:absolute;z-index:119;background:transparent;box-shadow:none;padding:0;border:0;overflow:visible;pointer-events:none
+}
+#ps-app #ps-draw-space #ps-draw-quick button{
+  position:absolute;display:flex;width:31%;height:var(--pill);min-height:0!important;padding:3px 6px!important;pointer-events:auto;
+  color:#141417;background-color:#ffffffe8;box-shadow:inset 0 0 1px 1px #ffffff7a,0 3px 9px #15151720,0 1px 2px #15151715;
+  font-size:clamp(12px,2.6vw,15px);font-weight:700;line-height:1.14;white-space:normal;overflow-wrap:anywhere;text-align:center;
+  border:1px solid #fff4;border-radius:32px;touch-action:manipulation;transform:translate(-50%,-50%);left:50%;top:50%
+}
+#ps-app #ps-draw-space #ps-draw-quick button:not([data-slot]){background-color:#17171be8;color:white}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  #ps-app #ps-draw-space #ps-draw-quick button{
+    -webkit-backdrop-filter:blur(11px) saturate(1.5);backdrop-filter:blur(11px) saturate(1.5);background-color:#ffffffad
+  }
+  #ps-app #ps-draw-space #ps-draw-quick button:not([data-slot]){background-color:#17171bab}
+}
+#ps-app #ps-draw-space #ps-draw-quick button:is(:hover,:focus-visible,:active,.is-aimed):enabled{background-color:#2587f7!important;color:white}
+#ps-app #ps-draw-space #ps-draw-quick button:disabled{opacity:.65}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="0"]{top:13%}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="3"]{top:87%}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="1"]{left:84.5%;top:29%}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="2"]{left:84.5%;top:71%}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="4"]{left:15.5%;top:71%}
+#ps-app #ps-draw-space #ps-draw-quick [data-slot="5"]{left:15.5%;top:29%}
+#ps-app #ps-draw-quick.is-clipboard{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;width:min(438px,calc(100% - 16px));height:auto}
+#ps-app #ps-draw-space #ps-draw-quick.is-clipboard button{position:static;transform:none;width:auto;min-width:min(100px,40%)!important;padding-inline:12px!important;font-size:14px}
+#ps-app.is-drawing:is(.draw-full,.draw-auto-full) :is(#ps-draw-bar,#ps-draw-rail,#ps-draw-info,#ps-draw-timeline){visibility:hidden;pointer-events:none}
+#ps-app.is-drawing.draw-full #ps-draw-space{height:0}
+#ps-app.is-drawing.draw-full #ps-menubar{display:none!important}
+#ps-app #ps-draw-space [data-paint=exitFull]{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:120;display:none;background:#1c1d209e;border-radius:50%;color:white;width:40px;height:40px}
+#ps-app.is-drawing.draw-full #ps-draw-space [data-paint=exitFull]{display:flex}

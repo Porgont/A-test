@@ -151,7 +151,7 @@ async function optionalBrowserSmoke() {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 
   async function exportProject(name) {
-    await page.click('#ps-export-btn');
+    await page.click('#ps-export-btn');await page.click('#ps-expas-proj-btn');
     await page.selectOption('#ps-export-fmt', 'project');
     const file = join(outDir, name);
     await page.click('#ps-export-confirm');
