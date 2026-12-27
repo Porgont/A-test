@@ -2775,18 +2775,22 @@ html:has(#ca-legal-dialog[open]){overflow:hidden}
 #desktopDownloadFile{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;justify-content:space-between;margin-bottom:3px}
 #desktopDownloadFile b{font-size:15px;font-weight:620}
 #desktopDownloadFile span,#desktopDownload p,#desktopDownload small{font-size:13px;color:var(--sub)}
-#desktopDownload a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;
+#desktopDownload a[data-source]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;
   background:var(--input);color:var(--text);padding:14px;border:1px solid var(--stroke);border-radius:8px;transition:background-color .14s,border-color .14s}
-#desktopDownload a span{display:grid;gap:2px}
-#desktopDownload a b{font-size:16px;font-weight:650}
-#desktopDownload a .ico{color:var(--icon)}
-#desktopDownload a .ico:first-child{box-sizing:content-box;padding:10px;border-radius:8px;background:var(--inset)}
+#desktopDownload a[data-source] span{display:grid;gap:2px}
+#desktopDownload a[data-source] b{font-size:16px;font-weight:650}
+#desktopDownload a[data-source] .ico{color:var(--icon)}
+#desktopDownload a[data-source] .ico:first-child{box-sizing:content-box;padding:10px;border-radius:8px;background:var(--inset)}
 #desktopDownload a[data-source=direct] .ico:first-child{background:var(--blue);color:var(--active)}
-#desktopDownload a:is(:hover,:focus-visible){background:var(--blue-tint);border-color:var(--blue-line)}
-#desktopDownload p{margin-top:1px}
+#desktopDownload a[data-source]:is(:hover,:focus-visible){background:var(--blue-tint);border-color:var(--blue-line)}
+#desktopDownload .download-footer{display:flex;align-items:center;justify-content:space-between;gap:8px 14px}
+#desktopDownload .download-footer p{margin:0;line-height:1.5}
+#desktopDownload [data-repository]{flex:none;min-height:36px;font-size:13px;text-decoration:none}
 @media(max-width:460px){
-  #desktopDownload a{gap:10px;padding:12px}
-  #desktopDownload a .ico:first-child{padding:7px}
+  #desktopDownload .download-footer{flex-direction:column;align-items:stretch;text-align:center}
+  #desktopDownload [data-repository]{min-height:42px;justify-content:center}
+  #desktopDownload a[data-source]{gap:10px;padding:12px}
+  #desktopDownload a[data-source] .ico:first-child{padding:7px}
   #desktopDownload small{font-size:12px}
 }
 </style>
@@ -17691,7 +17695,7 @@ boot();
 
 return {};
 })();
-(function installDesktopDownloads({file,bytes,github}, {icons,controls,ui}){
+(function installDesktopDownloads({file,bytes,github,repository}, {icons,controls,ui}){
   const {icon}=icons, {btn}=controls;
   const root=document.getElementById('studio'), modal=document.getElementById('modal');
   const picker=document.createElement('dialog');
@@ -17704,6 +17708,7 @@ return {};
     '直链下载':'Direct download',
     '从本站直接下载 ZIP':'Get the ZIP from this site',
     'GitHub 下载':'Download from GitHub',
+    '查看 GitHub 仓库':'View GitHub repository',
     '从 GitHub Releases 下载同一份 ZIP':'Get the same ZIP from GitHub Releases',
     '解压后运行，无需安装。':'Extract the ZIP and run the app. No installation needed.',
     '下载标准包':'Download the standard ZIP',
@@ -17725,7 +17730,12 @@ return {};
       <a data-source="github" href="${github}" target="_blank" rel="noopener noreferrer" aria-labelledby="githubDownloadLabel">
         ${icon('link',22)}<span><b id="githubDownloadLabel">GitHub 下载</b><small>从 GitHub Releases 下载同一份 ZIP</small></span>${icon('pop',17)}
       </a>
-      <p>解压后运行，无需安装。</p>
+      <div class="download-footer">
+        <p>解压后运行，无需安装。</p>
+        <a class="btn secondary" data-repository href="${repository}" target="_blank" rel="noopener noreferrer">
+          <span>查看 GitHub 仓库</span>${icon('pop',15)}
+        </a>
+      </div>
     </div>`;
   document.body.append(picker);
   picker.querySelector('button').onclick=()=>picker.close();
@@ -17800,7 +17810,7 @@ return {};
     trigger.focus({preventScroll:true});
     picker.showModal();
   });
-})({"version":"4.4","bytes":45864658,"sha256":"3d64568a4f2707cc759f2dab9b5d2e68ae99fead85ed6346ca719052b64986b5","file":"PuguaLive-4.4.zip","github":"https://github.com/Porgont/PuguaLive/releases/download/v4.4/PuguaLive-4.4.zip"},modules);
+})({"version":"4.4","bytes":45864658,"sha256":"3d64568a4f2707cc759f2dab9b5d2e68ae99fead85ed6346ca719052b64986b5","file":"PuguaLive-4.4.zip","repository":"https://github.com/Porgont/PuguaLive","github":"https://github.com/Porgont/PuguaLive/releases/download/v4.4/PuguaLive-4.4.zip"},modules);
 </script>
 </head>
 <body>

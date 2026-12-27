@@ -1,6 +1,6 @@
 // The public site can distribute new Windows releases independently of the
 // frozen V4.3 editor. This file is never bundled into a desktop or scene ZIP.
-export function installDesktopDownloads({file,bytes,github}, {icons,controls,ui}){
+export function installDesktopDownloads({file,bytes,github,repository}, {icons,controls,ui}){
   const {icon}=icons, {btn}=controls;
   const root=document.getElementById('studio'), modal=document.getElementById('modal');
   const picker=document.createElement('dialog');
@@ -13,6 +13,7 @@ export function installDesktopDownloads({file,bytes,github}, {icons,controls,ui}
     '直链下载':'Direct download',
     '从本站直接下载 ZIP':'Get the ZIP from this site',
     'GitHub 下载':'Download from GitHub',
+    '查看 GitHub 仓库':'View GitHub repository',
     '从 GitHub Releases 下载同一份 ZIP':'Get the same ZIP from GitHub Releases',
     '解压后运行，无需安装。':'Extract the ZIP and run the app. No installation needed.',
     '下载标准包':'Download the standard ZIP',
@@ -34,7 +35,12 @@ export function installDesktopDownloads({file,bytes,github}, {icons,controls,ui}
       <a data-source="github" href="${github}" target="_blank" rel="noopener noreferrer" aria-labelledby="githubDownloadLabel">
         ${icon('link',22)}<span><b id="githubDownloadLabel">GitHub 下载</b><small>从 GitHub Releases 下载同一份 ZIP</small></span>${icon('pop',17)}
       </a>
-      <p>解压后运行，无需安装。</p>
+      <div class="download-footer">
+        <p>解压后运行，无需安装。</p>
+        <a class="btn secondary" data-repository href="${repository}" target="_blank" rel="noopener noreferrer">
+          <span>查看 GitHub 仓库</span>${icon('pop',15)}
+        </a>
+      </div>
     </div>`;
   document.body.append(picker);
   picker.querySelector('button').onclick=()=>picker.close();

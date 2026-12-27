@@ -19,7 +19,8 @@ const pub=f=>read('public/'+f);
 const release=JSON.parse(read('site/desktop.json'));
 if(!/^\d+\.\d+(?:\.\d+)?$/.test(release.version))throw Error('无效的直播本地版版本号');
 const file='PuguaLive-'+release.version+'.zip';
-export const desktopRelease={...release,file,github:'https://github.com/Porgont/PuguaLive/releases/download/v'+release.version+'/'+file};
+const repository='https://github.com/Porgont/PuguaLive';
+export const desktopRelease={...release,file,repository,github:repository+'/releases/download/v'+release.version+'/'+file};
 function checkDesktopMirror(){
   const bytes=readFileSync(join(out,'downloads',file));
   if(bytes.length!==release.bytes||createHash('sha256').update(bytes).digest('hex')!==release.sha256)

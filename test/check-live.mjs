@@ -129,7 +129,9 @@ await check('本站和 GitHub 共用同一个发布包，不与网页定制包�
   const {file,version:desktop,bytes:size,sha256,github}=desktopRelease;
   const mirror=bytes('live/downloads/'+file);
   assert.equal(file,'PuguaLive-'+desktop+'.zip');
-  assert.equal(github,'https://github.com/Porgont/PuguaLive/releases/download/v'+desktop+'/'+file);
+  assert.equal(desktopRelease.repository,'https://github.com/Porgont/PuguaLive');
+  assert.equal(github,desktopRelease.repository+'/releases/download/v'+desktop+'/'+file);
+  assert(page.includes('data-repository')&&page.includes('查看 GitHub 仓库'));
   assert.equal(mirror.length,size);
   assert.equal(sha(mirror),sha256);
   assert(page.includes(github)&&page.includes('直链下载')&&page.includes('GitHub 下载'));
