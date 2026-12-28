@@ -116,12 +116,16 @@ function createPsCamera(){
     set("colorNoise",Math.min(95,Math.round(6*median(cs))));
     syncDependent();queuePreview();
   };
-  function histogram(pixels){
+  function histogram(pixels,width,height){
     const c=ui.hist.getContext("2d"),w=ui.hist.width,h=ui.hist.height;
     c.clearRect(0,0,w,h);
     const data=Array.from({length:3},()=>new Uint32Array(256));
-    const step=4*Math.max(1,Math.floor(pixels.length/320000));
-    for(let k=0;k<pixels.length;k+=step)if(pixels[k+3])for(let v=0;v<3;v++)data[v][pixels[k+v]]++;
+    for(const [y,rows] of psPhotoHistogramBands(width,height)){
+      const end=(y+rows)*width*4;
+      for(let k=y*width*4;k<end;k+=4)if(pixels[k+3]){
+        data[0][pixels[k]]++;data[1][pixels[k+1]]++;data[2][pixels[k+2]]++;
+      }
+    }
     const top=Math.max(1,...data.map(row=>Math.max(...row)));
     c.save();c.globalCompositeOperation="screen";
     for(let v=0;v<3;v++){
@@ -197,7 +201,7 @@ function createPsCamera(){
       if(m.apply){submit(s,new ImageData(data,m.w,m.h));return}
       const w=m.r?.w||m.w,h=m.r?.h||m.h;
       ui.preview.getContext("2d").putImageData(new ImageData(data,w,h),0,0);
-      histogram(data);ui.status.textContent="";dlg.removeAttribute("aria-busy");
+      histogram(data,w,h);ui.status.textContent="";dlg.removeAttribute("aria-busy");
     }
     pump(s);
   }

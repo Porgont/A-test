@@ -31,6 +31,7 @@ function createPsExportView({$,state,asset,extent,format,measure,bytes}){
     const x=st.panX-rw/2,y=st.panY-rh/2;
     for(const {canvas,box} of panes){
       if(box.hidden)continue;
+      canvas.style.imageRendering=z>=1&&(st.pixelPreview||st.interp==="nearest")?"pixelated":"auto";
       canvas.style.transform="translate3d("+x+"px,"+y+"px,0) scale("+rw/canvas.width+","+rh/canvas.height+")";
     }
     if(st.lastZoom!==z||st.lastChoice!==st.zoomMode){
@@ -94,7 +95,7 @@ function createPsExportView({$,state,asset,extent,format,measure,bytes}){
     const need=Math.max(.015625,z*Math.min(devicePixelRatio||1,3)*1.15);
     const max=Math.min(1,8192/w,8192/h,Math.sqrt((st.twoUp?14000000:28000000)/(w*h)));
     const ratio=Math.min(max,2**Math.ceil(Math.log2(need)));
-    const key=[st.activeIdx,sc,st.iw,st.ih,w,h,st.fmt,st.trans,st.qual,st.twoUp].join("/");
+    const key=[st.activeIdx,sc,st.iw,st.ih,w,h,st.interp,st.fmt,st.trans,st.qual,st.twoUp].join("/");
     if(st.proofKey!==key||st.proofScale<ratio||st.proofScale>ratio*4){
       st.proofKey=key;st.proofScale=ratio;
       for(const [i,p] of panes.entries()){

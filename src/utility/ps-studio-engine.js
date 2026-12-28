@@ -16,7 +16,7 @@ const PS_STUDIO_GROUPS={
 const PS_STUDIO_LIMITS={exposure:[-5,5,0],luminance:[0,100,0],detail:[0,100,50],sharpen:[0,150,0],colorNoise:[0,100,0],
   midpoint:[0,100,50],blending:[0,100,50],scale:[100,180,100],profileStrength:[0,200,100],shadeStrength:[0,200,100],
   focal:[1,2400,35],aperture:[.7,64,4],rotate:[0,3,0]};
-function psStudioRecipe(raw={},meta={}){
+function psStudioRecipe(raw={},meta={},stored=false){
   const clamp=(v,lo,hi,d=0)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):d;
   const lens=Object.hasOwn(raw,"lens")?PS_LENS_DATA.find(p=>p.model===raw.lens):psMatchLens(meta);
   const p={};
@@ -40,6 +40,8 @@ function psStudioRecipe(raw={},meta={}){
     const [x,y,w,h]=raw.crop;
     if(x>=0&&y>=0&&w>=.005&&h>=.005&&x+w<=1.000001&&y+h<=1.000001&&(w<1||h<1))p.crop=[x,y,w,h];
   }
+  // Older library records applied the effect around the uncropped center.
+  p.postCropVignette=!p.crop||!p.vignette||(stored?raw.postCropVignette===true:raw.postCropVignette!==false);
   p.hsl=PS_STUDIO_CHANNELS.map((_,i)=>[0,1,2].map(k=>clamp(raw.hsl?.[i]?.[k],-100,100)));
   p.grading=[0,1,2].map(i=>[clamp(raw.grading?.[i]?.[0],0,360,[215,35,48][i]),clamp(raw.grading?.[i]?.[1],0,100),clamp(raw.grading?.[i]?.[2],-100,100)]);
   p.curves=[0,1,2,3].map(i=>{
@@ -54,6 +56,7 @@ function psStudioRecipe(raw={},meta={}){
 function psStudioCopy(recipe,from,groups,meta){
   const p={...recipe};
   for(const g of groups)for(const k of PS_STUDIO_GROUPS[g]||[])if(Object.hasOwn(from,k))p[k]=from[k];
+  if(groups.includes("presence"))p.postCropVignette=from.postCropVignette!==false;
   // Focal length and aperture belong to an exposure, even when sharing settings.
   if(groups.includes("optics")){
     const lens=psMatchLens(meta);
@@ -109,6 +112,12 @@ function psStudioColor(p){
   }
   return {gain,ct,sat,curves,ramp,mix};
 }
+function psStudioCropBounds(sw,sh,p,full=false){
+  const q=p.rotate|0,w=q%2?sh:sw,h=q%2?sw:sh;
+  const [x,y,cw,ch]=(!full&&p.crop)||[0,0,1,1];
+  const ox=Math.round(x*w),oy=Math.round(y*h);
+  return {q,w,h,ox,oy,ow:Math.max(1,Math.round((x+cw)*w)-ox),oh:Math.max(1,Math.round((y+ch)*h)-oy)};
+}
 function psStudioProcess(src,w,h,p,rect,table=psStudioColor(p),pixels=1){
   const {x=0,y=0,w:cw=w,h:ch=h}=rect||{};
   const {ct,sat,curves,ramp,mix,gain}=table;
@@ -122,8 +131,16 @@ function psStudioProcess(src,w,h,p,rect,table=psStudioColor(p),pixels=1){
     const left=Math.max(0,x-pad),top=Math.max(0,y-pad);
     stride=Math.min(w,x+cw+pad)-left;rows=Math.min(h,y+ch+pad)-top;
     sx=x-left;sy=y-top;
-    input=psPhotoProcess(src,w,h,{...p,exposure:0,contrast:0,temperature:0,tint:0,saturation:0},
-      {x:left,y:top,w:stride,h:rows});
+    const settings={...p,exposure:0,contrast:0,temperature:0,tint:0,saturation:0};
+    if(p.vignette&&p.crop&&p.postCropVignette){
+      // Invert the display mirror and quarter turns to locate the final crop
+      // in the source. Reuse the optical pass without changing its lens center.
+      const frame=psStudioCropBounds(w,h,p);
+      let dx=(frame.ox+(frame.ow-frame.w)/2)*(p.mirror?-1:1),dy=frame.oy+(frame.oh-frame.h)/2;
+      for(let i=0;i<frame.q;i++)[dx,dy]=[dy,-dx];
+      settings.effectFrame=[(w-1)/2+dx,(h-1)/2+dy,Math.max(1,(frame.ow**2+frame.oh**2)/4)];
+    }
+    input=psPhotoProcess(src,w,h,settings,{x:left,y:top,w:stride,h:rows});
     if(!pad)out=input;
   }
   if(!out){
@@ -214,7 +231,7 @@ function psStudioRenderer(){
         step();
       };
     }
-    const code="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+[psPhotoContrast,psPhotoProcess,psStudioCurve,psStudioColor,psStudioProcess].join("\n")+"\n("+run+")()";
+    const code="const PS_LENS_DATA="+JSON.stringify(PS_LENS_DATA)+";\n"+[psPhotoContrast,psPhotoProcess,psStudioCurve,psStudioColor,psStudioCropBounds,psStudioProcess].join("\n")+"\n("+run+")()";
     const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
     try{
       worker=new Worker(url);
@@ -277,10 +294,8 @@ function psStudioRenderer(){
 }
 // One orientation and crop implementation for the filmstrip, detail and export.
 function psStudioFrame(src,p,full=false,longSide=0,white=false){
-  const sw=src.width,sh=src.height,q=p.rotate|0;
-  const w=q%2?sh:sw,h=q%2?sw:sh;
-  const [x,y,cw,ch]=(!full&&p.crop)||[0,0,1,1];
-  const ox=Math.round(x*w),oy=Math.round(y*h),ow=Math.max(1,Math.round((x+cw)*w)-ox),oh=Math.max(1,Math.round((y+ch)*h)-oy);
+  const sw=src.width,sh=src.height;
+  const {q,w,h,ox,oy,ow,oh}=psStudioCropBounds(sw,sh,p,full);
   const scale=longSide>0?Math.min(1,longSide/Math.max(ow,oh)):1;
   if(!q&&!p.mirror&&!ox&&!oy&&ow===sw&&oh===sh&&scale===1&&!white)return src;
   const c=document.createElement("canvas");

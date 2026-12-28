@@ -62,18 +62,40 @@ await workspace(async({page,$,wait,click,ev,val,go,mk,drag,errors})=>{
   for(const k of ["mp4","hevc","webm"]){
     if(await $('[data-share="'+k+'"]').isDisabled()){console.log("Codec unavailable:",k);continue}
     const bytes=await get(k);assert.ok(bytes.length>200);
-    const size=await ev(async ({type,b64})=>{
+    const result=await ev(async ({type,b64})=>{
       const video=document.createElement("video"),blob=new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type});
       const src=URL.createObjectURL(blob);
+      const c=document.createElement("canvas"),ctx=c.getContext("2d",{willReadFrequently:true}),frames=[];
+      const sample=time=>{
+        ctx.drawImage(video,100,75,1,1,0,0,1,1);
+        frames.push([time,...ctx.getImageData(0,0,1,1).data]);
+      };
+      let timeout,callback;
       try{
         return await new Promise((resolve,reject)=>{
-          video.onloadedmetadata=()=>resolve([video.videoWidth,video.videoHeight]);
+          timeout=setTimeout(()=>reject(Error("video decode timed out")),6000);
+          if(video.requestVideoFrameCallback){
+            const next=(_,frame)=>{sample(frame.mediaTime);callback=video.requestVideoFrameCallback(next)};
+            callback=video.requestVideoFrameCallback(next);
+          }else video.onloadeddata=()=>sample(video.currentTime);
+          video.onended=()=>{
+            sample(video.currentTime);
+            resolve({size:[video.videoWidth,video.videoHeight],frames});
+          };
           video.onerror=()=>reject(Error(video.error?.message||"unplayable"));
-          video.muted=true;video.preload="metadata";video.src=src;
+          video.muted=true;video.playsInline=true;video.playbackRate=.25;video.src=src;
+          video.play().catch(reject);
         });
-      }finally{URL.revokeObjectURL(src)}
+      }finally{
+        clearTimeout(timeout);if(callback)video.cancelVideoFrameCallback(callback);
+        video.pause();video.removeAttribute("src");video.load();URL.revokeObjectURL(src);
+      }
     },{type:k==="webm"?"video/webm":"video/mp4",b64:bytes.toString("base64")});
-    assert.deepEqual(size,[320,224]);console.log("PASS video metadata",k);
+    assert.deepEqual(result.size,[320,224]);
+    const [first,...later]=result.frames;
+    assert.ok(first[4]===255&&Math.max(...first.slice(1,4))<35,k+" missing dark first frame "+JSON.stringify(result.frames));
+    assert.ok(later.some(([time,r,g,b,a])=>time>first[0]&&a===255&&Math.min(r,g,b)>220),k+" missing light second frame "+JSON.stringify(result.frames));
+    console.log("PASS video dimensions and decoded dark/light frames",k);
   }
   const psd=await get("psd");assert.equal(psd.toString("ascii",0,4),"8BPS");
   assert.deepEqual([psd.readUInt32BE(18),psd.readUInt32BE(14)],[320,224]);

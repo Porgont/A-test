@@ -70,14 +70,17 @@ function createPsDocumentViews(api){
     remember();
     cachedDisplay(doc);
   }
+  function previewScale(w,h){
+    const max=views.length>8?520000:1350000;
+    return Math.min(1,2048/Math.max(w,h),Math.sqrt(max/(w*h)));
+  }
   // The composite is always the export source. A channel projection belongs
   // to this document's preview, including its inactive and linked views.
   function cachedDisplay(doc){
     let entry=cache.get(doc);
     if(entry&&entry.epoch===epoch)return entry.canvas;
     if(!entry){entry={canvas:document.createElement("canvas")};cache.set(doc,entry)}
-    const max=views.length>8?520000:1350000;
-    const scale=Math.min(1,2048/Math.max(display.width,display.height),Math.sqrt(max/(display.width*display.height)));
+    const scale=previewScale(display.width,display.height);
     const c=entry.canvas,w=Math.max(1,Math.round(display.width*scale)),h=Math.max(1,Math.round(display.height*scale));
     if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;
     const ctx=c.getContext("2d");ctx.clearRect(0,0,w,h);
@@ -89,13 +92,13 @@ function createPsDocumentViews(api){
     if(p.manual||!v.rect||v===selected)return p;
     const {w,h}=info(v),gap=v.rect.w<600?24:72,fit=Math.min((v.rect.w-gap)/w,(v.rect.h-gap)/h);
     const z=Math.max(w,h)<=256&&fit>=1?Math.floor(fit):Math.min(fit,matchMedia("(pointer:coarse)").matches?2:1.5);
-    return {...defaults(),z:clamp(z,.08,64)};
+    return {...defaults(),z:clamp(z,.01,64)};
   }
   function refreshLabel(v){
     if(!v.win)return;
     const p=pose(v),label=title(v)+(info(v).dirty?" *":"");
     if(v.name.textContent!==label){v.name.textContent=label;v.name.title=label}
-    const text=Math.round(p.z*100)+"%";
+    const text=api.zoomPercent(p.z)+"%";
     if(v.scale.textContent!==text)v.scale.textContent=text;
     if(v.zoom!==p.z){v.zoom=p.z;v.win.dataset.zoom=String(+p.z.toFixed(5))}
     if(v.angle!==p.a){
@@ -103,14 +106,35 @@ function createPsDocumentViews(api){
       v.rotate.title="旋转视图 · "+Math.round(p.a*180/Math.PI)+"°";
     }
   }
+  // At high zoom the full-document thumbnail would merge adjacent pixels.
+  // Project just the visible document pixels, also for rotated linked views.
+  function drawChannelDetail(ctx,p,w,h,rect){
+    const cos=Math.abs(Math.cos(p.a)),sin=Math.abs(Math.sin(p.a));
+    const rx=(rect.w*cos+rect.h*sin)/(2*p.z)+1,ry=(rect.h*cos+rect.w*sin)/(2*p.z)+1;
+    const x=Math.max(0,Math.floor(w*p.x-rx)),y=Math.max(0,Math.floor(h*p.y-ry));
+    const dw=Math.min(w,Math.ceil(w*p.x+rx))-x,dh=Math.min(h,Math.ceil(h*p.y+ry))-y;
+    if(dw<=0||dh<=0)return;
+    const tile=document.createElement("canvas");
+    tile.width=Math.min(1536,dw);tile.height=Math.min(1536,dh);
+    const pixels=tile.getContext("2d");
+    for(let j=0;j<dh;j+=tile.height)for(let i=0;i<dw;i+=tile.width){
+      const tw=Math.min(tile.width,dw-i),th=Math.min(tile.height,dh-j);
+      pixels.clearRect(0,0,tw,th);
+      api.preview(pixels,tw,th,x+i,y+j,tw,th);
+      ctx.drawImage(tile,0,0,tw,th,x+i,y+j,tw,th);
+    }
+    tile.width=tile.height=1;
+  }
   function paint(v){
     if(!active||v===selected||!v.shown||!v.rect)return;
-    const src=live(v)?(api.projected()?cachedDisplay(v.doc):display):cache.get(v.doc)?.canvas;
-    if(!src)return;
     const p=pose(v),{w,h}=info(v),rect=v.rect;
+    const smooth=api.smoothView(p.z),projected=live(v)&&api.projected();
+    const detail=projected&&!smooth&&previewScale(w,h)<1;
+    const src=live(v)?(projected&&!detail?cachedDisplay(v.doc):display):cache.get(v.doc)?.canvas;
+    if(!src)return;
     const dpr=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2000000/(rect.w*rect.h)));
     const cw=Math.max(1,Math.round(rect.w*dpr)),ch=Math.max(1,Math.round(rect.h*dpr));
-    const c=v.image,key=[live(v)?epoch:cache.get(v.doc).epoch,p.x,p.y,p.a,p.z,w,h,rect.w,rect.h].join("/");
+    const c=v.image,key=[live(v)?epoch:cache.get(v.doc).epoch,p.x,p.y,p.a,p.z,w,h,rect.w,rect.h,smooth].join("/");
     if(v.paintKey===key&&c.width===cw&&c.height===ch)return;
     v.paintKey=key;
     if(c.width!==cw)c.width=cw;if(c.height!==ch)c.height=ch;
@@ -118,8 +142,11 @@ function createPsDocumentViews(api){
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);
     ctx.translate(cw*.5,ch*.5);ctx.rotate(p.a);ctx.scale(p.z*dpr,p.z*dpr);
     ctx.translate(-w*p.x,-h*p.y);
-    ctx.imageSmoothingEnabled=p.z<4;
-    ctx.drawImage(src,0,0,w,h);
+    c.style.imageRendering=smooth?"auto":"pixelated";
+    ctx.imageSmoothingEnabled=smooth;
+    if(smooth)ctx.imageSmoothingQuality="high";
+    if(detail)drawChannelDetail(ctx,p,w,h,rect);
+    else ctx.drawImage(src,0,0,w,h);
     const bg=v.paper.style;bg.width=w+"px";bg.height=h+"px";
     bg.transform="translate("+rect.w*.5+"px,"+rect.h*.5+"px) rotate("+p.a+"rad) scale("+p.z+") translate("+(-100*p.x)+"%,"+(-100*p.y)+"%)";
     bg.backgroundSize=16/p.z+"px "+16/p.z+"px";
@@ -320,9 +347,8 @@ function createPsDocumentViews(api){
       e.preventDefault();
       if(!focus(v))return;
       const p=api.pose();
-      if(e.altKey){api.zoom(p.z*(e.deltaY>0?.9:1.11),e.clientX,e.clientY);return}
-      const horizontal=e.ctrlKey||e.metaKey||e.shiftKey;
-      const dx=horizontal?(e.deltaY||e.deltaX):e.deltaX,dy=horizontal?0:e.deltaY;
+      const {factor,dx,dy}=api.wheelAction(e);
+      if(factor){api.zoom(p.z*factor,e.clientX,e.clientY,false);return}
       const c=Math.cos(p.a),s=Math.sin(p.a),{w,h}=info(v);
       api.setPose({...p,x:p.x+(dx*c+dy*s)/(p.z*w),y:p.y+(-dx*s+dy*c)/(p.z*h)});
     },{passive:false});

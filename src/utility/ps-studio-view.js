@@ -138,9 +138,12 @@ function psStudioViewer(root,api){
   const pts=new Map(),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
   const full=[0,0,1,1];
   function histogram(canvas){
-    const s=Math.min(1,450/Math.max(canvas.width,canvas.height));
-    sample.width=Math.max(1,Math.round(canvas.width*s));sample.height=Math.max(1,Math.round(canvas.height*s));
-    samples.drawImage(canvas,0,0,sample.width,sample.height);
+    const w0=canvas.width,bands=psPhotoHistogramBands(w0,canvas.height);
+    const rows=bands[0][1],h0=rows*bands.length;
+    if(sample.width!==w0)sample.width=w0;
+    if(sample.height!==h0)sample.height=h0;
+    samples.clearRect(0,0,w0,h0);
+    for(let i=0;i<bands.length;i++)samples.drawImage(canvas,0,bands[i][0],w0,rows,0,i*rows,w0,rows);
     const d=samples.getImageData(0,0,sample.width,sample.height).data;
     const bins=Array.from({length:4},()=>new Uint32Array(256));
     for(let i=0;i<d.length;i+=4)if(d[i+3]){

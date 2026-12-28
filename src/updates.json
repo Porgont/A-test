@@ -1,5 +1,27 @@
 [
   {
+    "version": "4.18",
+    "date": "2026-12-29",
+    "title": "V4.18 · Studio 像素画、工程兼容与摄影调色",
+    "notes": [
+      "放大画布默认看清每个像素，缩小时保留平滑预览。打开文件可选 31%、适合屏幕或实际像素。滚轮平移和缩放可以单独选择。",
+      "支持 1 像素宽或高的小图和裁剪。缩放、旋转和撤销会同步选区、参考线、路径和通道。打印分辨率随工程与 PSD 保存。",
+      "置入图片默认保留原始像素，缩小后再放大仍可恢复细节。从当前状态新建文档时保留图层组、锁定状态和关联智能对象。",
+      "修复有选区时移动、删除、剪切和翻转可能影响整层的问题。画笔、铅笔、橡皮和填充现在遵循蒙版灰度与透明度锁定。",
+      "导出多图层时按各层尺寸缩放。放大像素画可在「图像大小」和「导出为」里选「邻近」。8 位 RGB PSD 新增 ZIP 和 ZIP 预测解压。",
+      "摄影模式修复高对比度调节失效、高光跳变、直方图漏峰和裁剪后暗角偏心。绘画模式修复短动画导出空视频的问题。"
+    ],
+    "en": [
+      "V4.18 · Studio pixel art, project compatibility and photo editing",
+      "Canvas magnification now shows distinct pixels while zooming out stays smooth. Choose 31%, Fit to Screen or Actual Pixels on open and set the wheel to pan or zoom.",
+      "Create and crop down to a single pixel. Selections, guides, paths and channels follow resizing, rotation and undo. Project files and PSDs retain print resolution.",
+      "Placed images retain their original pixels by default. New documents created from the current state preserve groups, locks and linked Smart Object instances.",
+      "Moving, deleting, cutting or flipping a selection no longer affects the whole layer. Brushes, pencils, erasers and fills respect mask coverage and transparency locks.",
+      "Scale exported layers from their individual dimensions. For pixel art choose Nearest Neighbor in Image Size or Export As. Added ZIP and ZIP prediction support for 8-bit RGB PSDs.",
+      "Fixed contrast limits, sudden highlight changes, missing histogram peaks and off-center vignettes after cropping. Short drawing animations now wait for the video encoder to start."
+    ]
+  },
+  {
     "version": "4.17.1",
     "date": "2026-12-28",
     "title": "V4.17.1 · 保护浏览器草稿，改进数位板预览",
@@ -563,48 +585,6 @@
       "The web version of PS now ships an English interface: an EN/中 switch in the top bar translates menus, tooltips, panels, dialogs, the font list and hint messages. The choice is remembered and persists after refresh, while text the user types and layer names keep their original language.",
       "Basic Smart Objects arrive in web PS: a layer can be converted to a Smart Object for non-destructive move, scale and rotate; double-click to edit its source content, Alt-drag to create linked duplicates, and rasterize at any time. Smart Objects are preserved when saving and opening project JSON. External linked Smart Objects and full Smart Filters are not supported yet.",
       "Live-tool release notes are split: the web live tool is frozen at V4.3, while the desktop edition gets its own version line and is downloaded directly from the Releases page of the GitHub repository Porgont/PuguaLive. The Toolbox keeps its entry point to the web live edition."
-    ]
-  },
-  {
-    "version": "4.5.2",
-    "date": "2026-12-24",
-    "title": "V4.5.2：字体下载与外链确认弹窗",
-    "notes": [
-      "首次选用未下载的内置字体前会弹出「确认下载字体」窗口，展示字体名、字重、文件大小与缓存说明，确认后才开始下载并显示进度；取消不会发起下载，也不会改变当前字体。同一字体家族在当前页面确认一次后，切换其他字重不再重复询问。",
-      "点击阿里巴巴、创客贴、方正、庞门正道等外部字体下载入口前会弹出「确认打开外部链接」窗口，展示字体名和完整网址，确认后才在新标签页打开；取消不会跳转。"
-    ],
-    "en": [
-      "V4.5.2: Confirmation Dialogs for Font Downloads and External Links",
-      "Selecting a built-in font that is not downloaded yet now shows a “Confirm font download” dialog with the font name, weight, file size and caching notes; the download starts only after confirmation with the progress card, while Cancel aborts without downloading or changing the current font. Confirming a font family once per page session skips the prompt for its other weights.",
-      "Clicking external font download entries (Alibaba, Chuangkit, Founder, PangMenZhengDao, etc.) now shows a “Confirm opening external link” dialog with the font name and full URL; the page opens in a new tab only after confirmation."
-    ]
-  },
-  {
-    "version": "4.5.1",
-    "date": "2026-12-24",
-    "title": "V4.5.1：字体下载进度提示更醒目",
-    "notes": [
-      "字体按需下载的进度提示改为顶部居中的醒目卡片：显示字体名称、百分比和大号进度条，并明确提示「下载完成后会自动应用字体」；完成时显示「已下载并应用」，失败时给出重试提示，切换字体时不再误以为没有生效。"
-    ],
-    "en": [
-      "V4.5.1: More Prominent Font Download Progress",
-      "On-demand font downloads now show a prominent card centered at the top with the font name, percentage and a large progress bar, plus a clear “the font will be applied automatically when the download finishes” note; completion shows “downloaded and applied” and failures show a retry hint, so switching fonts no longer looks like nothing happened."
-    ]
-  },
-  {
-    "version": "4.5",
-    "date": "2026-12-24",
-    "title": "V4.5：网页版 PS 免费商用字体按需下载与字体库扩充",
-    "notes": [
-      "网页版 PS 字体系统升级：新增思源黑体、思源宋体、得意黑、Inter 四款免费商用字体，支持可变字重与官方字重；所有内置字体（HarmonyOS Sans、标小智无界黑及新增字体）改为首次选用才按需下载并缓存到浏览器，之后离线可用，下载时右下角显示进度条，切换字重不再重复下载。",
-      "字体列表新增「免费商用」标签，并为阿里巴巴普惠体、创客贴金刚体、方正黑体/书宋/仿宋/楷体、庞门正道标题体提供下载入口：限制再分发的字体不随软件打包，点击下载并导入后即可使用；许可声明与字体说明同步补充。",
-      "性能与体积优化：Photoshop 单页体积从约 69.5 MB 降至约 3 MB，进入页面不再加载全部字体文件；修复单字重字体切换字重时重复下载的问题，并复用已缓存字重。"
-    ],
-    "en": [
-      "V4.5: Web Photoshop On-Demand Free Commercial Fonts and Expanded Font Library",
-      "Web Photoshop font system upgrade: added Source Han Sans, Source Han Serif, Smiley Sans and Inter, with variable and official weight support; all built-in fonts (HarmonyOS Sans, LogoSC Unbounded Sans and the new fonts) now download on demand when first selected and are cached in the browser for offline use, with a progress bar in the bottom-right corner and no duplicate downloads when switching weights.",
-      "The font list now shows a “Free Commercial” tag and offers download links for Alibaba PuHuiTi, Chuangkit JingangTi, Founder Hei/ShuSong/FangSong/Kai and PangMenZhengDao Title: fonts whose licenses restrict redistribution are not bundled and can be imported after downloading; license notices and font descriptions are updated accordingly.",
-      "Performance and size optimization: the Photoshop single page shrank from about 69.5 MB to about 3 MB and no longer loads all font files on page entry; fixed duplicate downloads when switching weights of single-weight fonts and reused cached weights."
     ]
   }
 ]

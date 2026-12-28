@@ -1,11 +1,26 @@
+// Sample full-width bands of adjacent rows. This keeps both phases of fine
+// stripes, without averaging their colors or reading back an entire large view.
+function psPhotoHistogramBands(w,h){
+  const limit=Math.floor(262144/w);
+  if(h<=limit)return [[0,h]];
+  const count=Math.min(32,Math.max(2,Math.floor(limit/2)));
+  const rows=2*Math.max(1,Math.floor(limit/(count*2)));
+  return Array.from({length:count},(_,i)=>[Math.round(i*(h-rows)/(count-1)),rows]);
+}
+
 /* Camera adjustments work on sRGB/RGBA. This same pure kernel also runs in the
    preview worker, on a 1:1 crop and when a smart object is re-rendered. */
-// Smooth endpoint-preserving contrast: protects deep shadows and highlights
-// while leaving the mid-scale slope controlled by the slider.
+// Preserve exposure headroom for later tone adjustments. Both workers copy
+// this function verbatim, so preview and full-resolution output share it.
 function psPhotoContrast(x,ct){
-  if(ct===1)return x;
-  const v=Math.max(0,Math.min(1,x/255)),d=Math.max(-.75,Math.min(.45,ct-1));
-  return Math.max(0,Math.min(255,(v+d*4*v*(1-v)*(v-.5))*255));
+  if(ct===1||x<=0||x>=255)return x;
+  const v=x/255,d=ct-1,base=Math.max(-.75,Math.min(.45,d));
+  const y=v+base*4*v*(1-v)*(v-.5);
+  if(base===d)return y*255;
+  // Extend the original curve with a second monotone S-curve. Even at
+  // maximum contrast and dehaze, its strength stays below the .5 limit.
+  const extra=(d-base)*.5;
+  return (y+extra*4*y*(1-y)*(y-.5))*255;
 }
 function psPhotoProcess(src,w,h,p,r=null,progress=null){
   const x0=r?.x||0,y0=r?.y||0,cw=r?.w||w,ch=r?.h||h;
@@ -39,6 +54,9 @@ function psPhotoProcess(src,w,h,p,r=null,progress=null){
   const shade=aperture&&profile?.shade?.reduce((v,q)=>metric(q)<metric(v)?q:v)?.slice(1);
   const shadeAmount=shade?num("shadeStrength",0,200,100)*.01:0;
   const cx=(w-1)*.5,cy=(h-1)*.5,diag2=Math.max(1,(w*w+h*h)*.25),rad=2/Math.min(w,h);
+  // A photographic effect can follow the crop. Optical corrections and the
+  // manual Camera Raw lens vignette always use the full sensor coordinates.
+  const frame=p.effectFrame;
   const scale=num("scale",100,180,100)*.01;
   const tca=vr!==1||vb!==1||br||bb||cr||cb||manualR||manualB;
   const geometric=dist||profile&&amount||scale!==1||tca;
@@ -115,7 +133,10 @@ function psPhotoProcess(src,w,h,p,r=null,progress=null){
         rr+=diff+dr;gg+=diff-(54*dr+19*db)/183;bbv+=diff+db;
       }
       let gain=1;
-      if(vignette)gain=Math.pow(2,vignette*Math.pow(d2,.45+mid*.025)*1.3);
+      if(vignette){
+        const radius2=frame?Math.min(1,((x-frame[0])**2+(y-frame[1])**2)/frame[2]):d2;
+        gain=Math.pow(2,vignette*Math.pow(radius2,.45+mid*.025)*1.3);
+      }
       if(shadeAmount){
         const t=d2/(zoom*zoom),falloff=Math.max(.18,1+t*(shade[1]+t*(shade[2]+t*shade[3])));
         gain*=Math.pow(1/falloff,shadeAmount*.65);

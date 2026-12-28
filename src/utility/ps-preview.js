@@ -82,11 +82,11 @@ function createPsDragRenderer(host){
     stage.width=stage.height=1;
     if(!recover)canvas.width=canvas.height=1;
   }
-  function project(source,epoch,mask,sx,sy,sw,sh,w,h){
+  function project(source,epoch,mask,sx,sy,sw,sh,w,h,smooth){
     if(recover||!mask||mask===7||!w||!h)return null;
     const ctx=getGPU(),gl=ctx?.gl;
     if(!gl||gl.isContextLost())return null;
-    const key=[epoch,sx,sy,sw,sh,w,h].join(",");
+    const key=[epoch,sx,sy,sw,sh,w,h,smooth].join(",");
     try{
       if(!projected){
         const stage=document.createElement("canvas"),texture=gl.createTexture();
@@ -110,7 +110,7 @@ function createPsDragRenderer(host){
           if(surface.height!==height)surface.height=height;
         }
         const c=stage.getContext("2d");
-        c.clearRect(0,0,width,height);c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
+        c.clearRect(0,0,width,height);c.imageSmoothingEnabled=smooth;c.imageSmoothingQuality="high";
         c.drawImage(source,sx,sy,sw,sh,0,0,w,h);
         if(gl.drawingBufferWidth!==width||gl.drawingBufferHeight!==height)throw Error("Viewport unavailable");
         gl.viewport(0,0,width,height);

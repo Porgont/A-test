@@ -13,7 +13,11 @@ await workspace(async({page,$,go,mk,click,wait})=>{
       headers:{"access-control-allow-origin":"*"}});
   });
   const hash=(selector="#ps-display")=>$(selector).evaluate(c=>{
-    const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+    // Avoid changing Chromium's raster backend by reading the live overlay
+    // repeatedly. Keep comparing all pixels, including antialiased edges.
+    const tmp=document.createElement("canvas");tmp.width=c.width;tmp.height=c.height;
+    const ctx=tmp.getContext("2d",{willReadFrequently:true});ctx.drawImage(c,0,0);
+    const d=ctx.getImageData(0,0,c.width,c.height).data;
     let h=0;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((255-d[i])*d[i+3]),16777619);
     return h;
   });
@@ -26,7 +30,8 @@ await workspace(async({page,$,go,mk,click,wait})=>{
   await click(".ps-tool[data-tool=text]");
   const b=await $("#ps-display").boundingBox();
   await page.mouse.click(b.x+b.width*.07,b.y+b.height*.45);
-  await input.waitFor();await input.focus();await page.keyboard.insertText("孝陵高校明城");await input.press("Control+a");
+  await input.waitFor();await wait(220);await input.focus();await page.keyboard.insertText("孝陵高校明城");
+  assert.equal(await input.inputValue(),"孝陵高校明城");await input.press("Control+a");
   await $("#ps-tf-size").fill("171");await key("Enter");await wait(120);
   const old=await hash();assert.notEqual(old,0);
   await warp();const fallback=await hash();assert.notEqual(old,fallback);
@@ -45,7 +50,7 @@ await workspace(async({page,$,go,mk,click,wait})=>{
   const clean=await hash();assert.notEqual(clean,old);assert.notEqual(clean,refreshed);
   await warp();assert.equal(await hash(),refreshed);
   const warped=await apply();assert.notEqual(warped,clean);
-  await key("Control+z");await wait(120);assert.equal(await hash(),clean);
+  await key("Control+z");await wait(120);assert.equal(await hash(),clean,"undo should preserve the loaded glyph pixels and baseline");
   await key("Control+y");await wait(120);assert.equal(await hash(),warped);
   console.log("PASS delayed font during a live warp, cancel, reapply, undo and redo with the downloaded face");
 });

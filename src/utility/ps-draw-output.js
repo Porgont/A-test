@@ -194,12 +194,12 @@ function createPsDrawOutput(api){
   }
   const formats={
     mp4:["video/mp4;codecs=avc1.420028","video/mp4;codecs=avc1.42E01E","video/mp4;codecs=avc1"],
-    hevc:["video/mp4;codecs=hvc1","video/mp4;codecs=hev1"],
+    hevc:["video/mp4;codecs=hvc1.1.6.L120.90","video/mp4;codecs=hev1.1.6.L120.90","video/mp4;codecs=hvc1","video/mp4;codecs=hev1"],
     webm:["video/webm;codecs=vp8","video/webm"]
   };
   function codec(k){
     if(!globalThis.MediaRecorder?.isTypeSupported||!HTMLCanvasElement.prototype.captureStream)return "";
-    return formats[k]?.find(m=>MediaRecorder.isTypeSupported(m))||"";
+    return formats[k]?.find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch{return false}})||"";
   }
   const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
   function letterbox(c,src){
@@ -213,33 +213,62 @@ function createPsDrawOutput(api){
     if(!mimeType)throw Error("当前浏览器不支持此视频格式");
     const first=await read(0),scale=Math.min(1,1920/Math.max(first.width,first.height));
     const even=n=>Math.max(2,2*Math.round(n*scale/2));
-    const c=make(even(first.width),even(first.height)),ctx=c.getContext("2d"),stream=c.captureStream(30);
+    const c=make(even(first.width),even(first.height)),ctx=c.getContext("2d",{alpha:false});
+    let stream;
     try{
-      const writer=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:7000000});
-      const chunks=[];
-      let failure=null;
-      const done=new Promise(ok=>{
-        writer.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-        writer.onstop=ok;writer.onerror=e=>{failure=e.error||Error("视频编码失败");ok()};
-      });
-      try{
-        writer.start();
-        for(let i=0;i<count;i++){
-          guard(i);if(failure)throw failure;
-          const item=i?await read(i):first;
-          letterbox(c,item);dispose(item);
-          stream.getVideoTracks()[0].requestFrame?.();
-          await sleep(1000/fps);
-        }
-        // Supply a final timestamp even for a still or two-frame video.
-        ctx.drawImage(c,0,0);stream.getVideoTracks()[0].requestFrame?.();
-        await sleep(55);
-        if(writer.state==="recording")writer.stop();
-        await done;if(failure)throw failure;
-        if(!chunks.length)throw Error("视频编码失败");
-        return new Blob(chunks,{type:mimeType.split(";")[0]});
-      }finally{if(writer.state!=="inactive")writer.stop()}
-    }finally{stream.getTracks().forEach(t=>t.stop());dispose(first);dispose(c)}
+      guard(0);letterbox(c,first);dispose(first);
+      stream=c.captureStream(30);
+      const track=stream.getVideoTracks()[0],interval=1000/fps;
+      const repeat=()=>{ctx.drawImage(c,0,0);track.requestFrame?.()};
+      // A cold encoder may need several frames before it starts. Keep the
+      // first frame available and discard a slow warm-up once, so startup
+      // latency does not lengthen short movies or consume their first frames.
+      for(let pass=0;pass<2;pass++){
+        const writer=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:7000000}),chunks=[];
+        let ready=false,finished=false,failed=false;
+        const start=new Promise(ok=>{writer.onstart=()=>{ready=true;ok()}});
+        const done=new Promise(ok=>{
+          writer.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+          writer.onstop=()=>{finished=true;ok()};
+          writer.onerror=()=>{failed=true;ok()};
+        });
+        const check=i=>{
+          guard(i);
+          if(failed||finished||track.readyState==="ended")throw Error("视频编码失败");
+        };
+        try{
+          const began=performance.now();
+          writer.start();
+          do{
+            repeat();
+            await Promise.race([start,done,sleep(100)]);check(0);
+            if(performance.now()-began>5000)throw Error("视频编码失败");
+          }while(!ready);
+          const warmup=!pass&&performance.now()-began>interval;
+          if(!warmup){
+            await sleep(interval);
+            for(let i=1;i<count;i++){
+              check(i);
+              const item=await read(i);
+              try{letterbox(c,item)}finally{dispose(item)}
+              track.requestFrame?.();
+              await sleep(interval);
+            }
+            // Supply a final timestamp even for a two-frame video.
+            repeat();await sleep(55);check(count-1);
+          }
+          writer.stop();
+          const end=performance.now()+5000;
+          while(!finished&&!failed&&performance.now()<end){
+            await Promise.race([done,sleep(100)]);guard(warmup?0:count-1);
+          }
+          if(!finished||failed)throw Error("视频编码失败");
+          if(warmup)continue;
+          if(!chunks.length)throw Error("视频编码失败");
+          return new Blob(chunks,{type:mimeType.split(";")[0]});
+        }finally{if(writer.state!=="inactive")writer.stop()}
+      }
+    }finally{stream?.getTracks().forEach(t=>t.stop());dispose(first);dispose(c)}
   }
   async function bitmap(blob){
     if(typeof createImageBitmap==="function")return createImageBitmap(blob);

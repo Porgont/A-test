@@ -437,6 +437,7 @@ function createPsStudio(bridge){
     if(!pending)pending={item:active,before:snapshot(active)};
     if(viewer.mode()==="original")viewer.setMode("");
     update(active.p);
+    if(active.p.vignette!==pending.before.p.vignette||active.p.midpoint!==pending.before.p.midpoint)active.p.postCropVignette=true;
     controls.refresh(input);renderPreview(true);
     enable("undo",true);enable("redo",false);
   }
@@ -1004,7 +1005,7 @@ function createPsStudio(bridge){
     const saved=await library.start();
     for(const item of saved.photos){
       if(!item||!item.id||!item.sourceThumb||typeof item.name!=="string")continue;
-      item.meta=item.meta||{};item.p=psStudioRecipe(item.p||{},item.meta);item.edited=modified(item);
+      item.meta=item.meta||{};item.p=psStudioRecipe(item.p||{},item.meta,true);item.edited=modified(item);
       photos.push(item);lastTick=Math.max(lastTick,item.added||0);
       if(item.edited&&!item.thumb)enqueue(item);
     }

@@ -23,6 +23,17 @@ function createPsPathTools(api){
   function restore(snapshot){
     state=snapshot||empty();reset();
   }
+  function reframe(m){
+    const project=path=>{
+      const next=copy(path);
+      if(next)for(const p of next.points)for(const k of ["","i","o"]){
+        const {x,y}=m.transformPoint(handle(p,k));
+        setHandle(p,k,{x,y});
+      }
+      return next;
+    };
+    restore({...state,work:project(state.work),saved:state.saved.map(project)});
+  }
   function read(source){
     let remaining=100000;
     const clean=p=>{
@@ -416,7 +427,7 @@ function createPsPathTools(api){
     pathSelect:"点击路径后拖动整条路径，方向键微调，按住 Shift 每次移动 10 像素",
     directSelect:"拖动锚点、路径段或方向点，框选或按住 Shift 多选，Alt 单独调整手柄"
   };
-  return {owns,tools,sync,shortcut,read,flatten,restore,snapshot:()=>state,current,draw,preview,panel,save,remove,close,eraseLast(){
+  return {owns,tools,sync,shortcut,read,flatten,restore,reframe,snapshot:()=>state,current,draw,preview,panel,save,remove,close,eraseLast(){
     if(active())erase(new Set([active().points.length-1]));
   },start,update,finish,doubleClick,cancel,key,hint:t=>hints[t],unfinished:()=>state.continuing};
 }
