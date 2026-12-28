@@ -120,7 +120,7 @@ await check('静态目录与白名单完全一致',()=>{
     return f.isDirectory()?walk(path):[path];
   });
   const art=['coast','pugua','seasons','relay-devmode','relay-puzzle','relay-menu','board-ice','board-night','board-sakura','board-mint'].map(n=>'art/'+n+'.png');
-  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs',zipName,'downloads/'+desktopRelease.file,'version.json',...art].map(n=>'live/'+n).sort());
+  assert.deepEqual(walk('live').sort(),['index.html','shortcuts.html','resample.mjs',zipName,'downloads/'+desktopRelease.file,'downloads/version.json','version.json',...art].map(n=>'live/'+n).sort());
   assert.equal(read('live/shortcuts.html'),shortcutPage());
   for(const file of art)assert(bytes('live/'+file).equals(bytes('src/live/public/'+file)));
   assert(read('live/resample.mjs')===read('src/live/public/resample.mjs'));
@@ -128,6 +128,7 @@ await check('静态目录与白名单完全一致',()=>{
 await check('本站和 GitHub 共用同一个发布包，不与网页定制包混用',()=>{
   const {file,version:desktop,bytes:size,sha256,github}=desktopRelease;
   const mirror=bytes('live/downloads/'+file);
+  assert.deepEqual(JSON.parse(read('live/downloads/version.json')),{version:desktop,bytes:size,sha256});
   assert.equal(file,'PuguaLive-'+desktop+'.zip');
   assert.equal(desktopRelease.repository,'https://github.com/Porgont/PuguaLive');
   assert.equal(github,desktopRelease.repository+'/releases/download/v'+desktop+'/'+file);
