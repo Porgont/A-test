@@ -1,5 +1,83 @@
 /* 网页版 PS 内置使用教程：分页介绍、快速切换（顶部/侧边章节 + 上一页/下一页 + 左右方向键） */
 (function(){
+  const tourKey="conium.ps.modes-tour.v1";
+  let stopTour=null;
+  function startTour(replay=false){
+    const app=document.getElementById("ps-app"),button=document.getElementById("ps-mode-btn");
+    if(!button||stopTour||document.querySelector("dialog[open]"))return;
+    if(!replay){
+      try{if(localStorage.getItem(tourKey)==="1")return}catch{}
+      if(!app.classList.contains("is-empty"))return;
+    }
+    const menu=app.querySelector(".ps-menu-drop");
+    if(!menu||!button.getClientRects().length)return;
+    const root=document.createElement("div");
+    root.id="ps-mode-tour";
+    root.innerHTML=`<div class="ps-tour-ring" aria-hidden="true"></div>
+      <aside role="dialog" aria-labelledby="ps-tour-title" aria-describedby="ps-tour-detail">
+        <div class="ps-tour-head"><span>Conium Acid Studio</span><span id="ps-tour-step"></span></div>
+        <div aria-live="polite"><h2 id="ps-tour-title"></h2><p id="ps-tour-detail"></p></div>
+        <footer><button type="button" class="ps-btn" data-skip>跳过</button><button type="button" class="ps-btn primary" data-next></button></footer>
+      </aside>`;
+    const ring=root.firstElementChild,card=root.lastElementChild,next=root.querySelector("[data-next]");
+    const skip=root.querySelector("[data-skip]"),abort=new AbortController(),signal=abort.signal;
+    let target=button,frame=0;
+    const modeOpen=()=>menu.dataset.activeMenu==="mode"&&!menu.hidden;
+    function finish(close=false){
+      if(signal.aborted)return;
+      abort.abort();cancelAnimationFrame(frame);observer.disconnect();resizeObserver.disconnect();
+      root.remove();button.removeAttribute("aria-describedby");stopTour=null;
+      if(close&&modeOpen())button.click();
+      try{localStorage.setItem(tourKey,"1")}catch{}
+    }
+    function place(){
+      frame=0;
+      const rect=target.getBoundingClientRect();
+      if(!rect.width||!rect.height||target===menu&&!modeOpen()){finish();return}
+      const w=innerWidth,h=innerHeight,space=12,x=Math.max(3,rect.left-4),y=Math.max(3,rect.top-4);
+      const right=Math.min(w-3,rect.right+4),bottom=Math.min(h-3,rect.bottom+4);
+      Object.assign(ring.style,{left:x+"px",top:y+"px",width:right-x+"px",height:bottom-y+"px"});
+      const cw=card.offsetWidth;
+      const beside=target===menu&&w-right>cw+space*2;
+      const left=beside?right+space:Math.max(space,Math.min(x,w-cw-space));
+      const top=beside?y:bottom+space;
+      Object.assign(card.style,{left:left+"px",top:top+"px",maxHeight:Math.max(60,h-top-space)+"px"});
+    }
+    function queue(){if(!frame)frame=requestAnimationFrame(place)}
+    function show(second){
+      target=second?menu:button;
+      root.querySelector("#ps-tour-step").textContent=second?"2 / 2":"1 / 2";
+      root.querySelector("#ps-tour-title").textContent=second?"选一个模式开始吧":"点这里切换工作模式";
+      root.querySelector("#ps-tour-detail").textContent=second?"普通模式修图、加文字，绘画模式用笔画画，摄影模式整理照片、批量调色。以后随时都能从「模式」切换。":"同一个 Studio 可以修图、画画和调色。点一下亮起来的「模式」，看看三种工作界面。";
+      skip.hidden=second;next.textContent=second?"知道了":"看看三种模式";
+      place();
+    }
+    const observer=new MutationObserver(()=>{
+      if(modeOpen()&&target!==menu)show(true);
+      else if(!modeOpen()&&(target===menu||!menu.hidden))finish();
+      else queue();
+    });
+    const resizeObserver=new ResizeObserver(queue);
+    stopTour=finish;
+    app.append(root);
+    button.setAttribute("aria-describedby","ps-tour-detail");
+    observer.observe(menu,{attributes:true,attributeFilter:["hidden","data-active-menu"]});
+    resizeObserver.observe(button);resizeObserver.observe(menu);resizeObserver.observe(card);
+    show(false);
+    skip.onclick=()=>finish(true);
+    next.onclick=()=>{if(target===button)button.click();else finish(true)};
+    document.addEventListener("pointerdown",e=>{
+      if(!root.contains(e.target)&&!button.contains(e.target)&&!menu.contains(e.target))finish();
+    },{capture:true,signal});
+    window.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){e.stopImmediatePropagation();e.preventDefault();finish(true)}
+      else if(!["Tab","Enter"," ","Shift"].includes(e.key)&&!root.contains(e.target))finish();
+    },{capture:true,signal});
+    menu.addEventListener("animationend",queue,{signal});
+    window.addEventListener("resize",queue,{signal});
+    document.addEventListener("scroll",queue,{capture:true,signal});
+    if(replay)next.focus({preventScroll:true});
+  }
   function init(){
     if(document.getElementById("ps-guide-dialog"))return;
 
@@ -62,7 +140,7 @@
       },
       {
         id:"photo",
-        label:"摄影模式·调色",
+        label:"整理与选片",
         html:`
           <h2>用摄影模式整理一组照片</h2>
           <p class="ps-guide-lead">打开「模式」选「摄影模式」，或从首页进入。先点「试用四张示例图」就能练习。示例图和个人图库分开，刷新后不保存示例调整。</p>
@@ -78,7 +156,7 @@
       },
       {
         id:"drawing",
-        label:"绘画模式·手绘",
+        label:"开始第一笔",
         html:`
           <h2>进入绘画模式</h2>
           <p class="ps-guide-lead">从首页点「新建绘画」，或在文档顶部打开「模式」，选择「绘画模式」。需要完整工具时在同一菜单选「普通模式」。两种模式共用文档、图层和撤销记录。</p>
@@ -100,7 +178,8 @@
           <p>在兼容的 iPad 客户端中，双击笔杆切换画笔和橡皮擦，轻捏 Apple Pencil Pro 打开速选菜单。网页里可双击或长按侧栏方键。点速选菜单中央可改六个操作，在「侧栏与笔杆快捷键」中可重新分配手势。</p>
           <p>笔尖长按画布，滑到工具上抬笔就能切换。也可以直接抬笔，再轻点工具。</p>
           <p>在「偏好设置 → 压力与平滑度」中调整稳定性、动作过滤与笔尖跟随。点曲线添加控制点，向上拖会让相同笔压产生更强响应。选中中间的控制点可删除，点「全部重置」恢复默认。</p>
-          <p class="ps-guide-tip">绘画模式默认开启「仅数位板/触控笔可绘制」，只有浏览器识别为笔的设备才能落笔。想用手指或鼠标落笔，打开扳手 →「偏好设置」，关闭「仅数位板/触控笔可绘制」即可。如果底部显示「鼠标平移」或「手指平移」，请检查设备配对与驱动；在 Windows 上也可以试着开启 Windows Ink。</p>
+          <p class="ps-guide-tip">如果数位板拖动画布，先看底部的输入提示。显示「鼠标平移」时，打开扳手 → 偏好设置 → 数位板兼容模式，就能用鼠标信号落笔，同时保留单指平移。要直接用手指画画，关闭「仅数位板/触控笔可绘制」。</p>
+          <p>笔压总是固定？按 F5 试画，检查「形状动态」的大小控制是否选了「钢笔压力」。如果驱动只发送固定的鼠标信号，请检查数位板驱动的 Windows Ink 设置，再重新打开浏览器。</p>
           <p>点「操作 → 帮助 → 画笔设置」，或按 F5，试笔区不会改动画布。形状动态控制笔压与粗细，传递控制笔压与浓淡。点锁图标可以在换笔时保留一组设置。</p>
           <h3>导入和备份画笔</h3>
           <p>画笔库支持 ABR、PNG、JPG、WebP 和本工具的画笔包。ABR 主要读取笔尖和基础参数。透明图按透明度取样，白底图取深色区域。也可以用「编辑 → 定义画笔预设」从当前图层或选区取样。</p>
@@ -109,7 +188,7 @@
       },
       {
         id:"paint",
-        label:"普通模式·图层",
+        label:"图层与工具",
         html:`
           <h2>图层、选区与修图</h2>
           <h3>图层与蒙版</h3>
@@ -150,7 +229,7 @@
       },
       {
         id:"text",
-        label:"普通模式·文字",
+        label:"文字与变形",
         html:`
           <h2>文字工具与自由变换</h2>
           <h3>文字工具</h3>
@@ -186,7 +265,7 @@
       },
       {
         id:"filter",
-        label:"普通模式·滤镜",
+        label:"滤镜与调色",
         html:`
           <h2>滤镜、调整与导出</h2>
           <h3>用本地照片调整画面</h3>
@@ -349,6 +428,46 @@
       }
     ];
 
+    const chapters=[
+      {id:"standard",title:"普通模式",ids:["start","features","paint","text","filter","projects","mobile","keys","faq"]},
+      {id:"drawing",title:"绘画模式",ids:["drawing","pen","artTools"]},
+      {id:"photo",title:"摄影模式",ids:["photo","tone","sync"]}
+    ];
+    const byId=new Map(pages.map(p=>[p.id,p]));
+    const drawing=byId.get("drawing"),contents=drawing.html;
+    const artStart=contents.indexOf("<h3>选区、变换和回放"),penStart=contents.indexOf("<h3>手势与笔压");
+    drawing.html=contents.slice(0,artStart);
+    byId.set("artTools",{id:"artTools",label:"选区、变换和回放",html:contents.slice(artStart,penStart)});
+    byId.set("pen",{id:"pen",label:"手势、压感与笔刷",html:contents.slice(penStart)});
+    byId.set("projects",{id:"projects",label:"继续上次的工程",html:`
+      <h2>打开最近编辑的版本</h2>
+      <p>关闭文档回到首页，点「最近编辑」里的缩略图。两份同名文件会分开显示，可按预览和编辑时间区分。</p>
+      <ol class="ps-guide-steps">
+        <li>想自己决定保存时机？点「文件 → 保存到最近工程」，在浏览器里留一份带图层的草稿。</li>
+        <li>想自动保留进度？在首页勾选「自动保存到浏览器」。修改图层或画完一笔，稍等片刻就会更新草稿。它默认关闭，打开后也不会覆盖磁盘上的 PSD。</li>
+        <li>「最近编辑」最多保留 8 个工程。浏览器草稿保留可编辑内容，不保留完整的撤销历史。</li>
+      </ol>
+      <p class="ps-guide-tip">更换设备、清理站点数据或删除草稿前，用「存储为」另存 PSD。摄影模式的图库在摄影模式中单独管理。</p>`});
+    byId.set("tone",{id:"tone",label:"试着调一张照片",html:`
+      <h2>先把光线调到舒服，再动颜色</h2>
+      <p>按 D 查看单张照片，选一张有天空和树荫的照片开始。</p>
+      <ol class="ps-guide-steps">
+        <li>调整曝光，让画面主体的亮度合适。天空发白时降低高光，树荫太黑时提一点阴影。</li>
+        <li>如果白墙看起来偏蓝，把色温往暖色方向调一点。再试着微调饱和度，留意肤色。</li>
+        <li>按 Y 拖动分界线检查原片，双击不满意的滑条即可恢复默认值。</li>
+        <li>按 R 裁剪，按回车确认。想叠字或局部修补，选择「转到普通模式」打开一份副本。</li>
+      </ol>`});
+    byId.set("sync",{id:"sync",label:"同步调整与导出",html:`
+      <h2>一组照片怎么统一色调</h2>
+      <p>把光线和场景相近的照片放在一起，先调好其中一张，再将调整同步给其他照片。</p>
+      <ol class="ps-guide-steps">
+        <li>按 G 回到网格。先选调好的参考照片，再勾选其他照片，或按住 Ctrl 多选。</li>
+        <li>点「同步」旁的箭头，挑选要复制的参数。每张照片的构图不同时，保留各自的裁剪。</li>
+        <li>同步后逐张检查曝光和肤色，再打开「导出照片」，选择合适的尺寸和格式。</li>
+      </ol>
+      <p class="ps-guide-tip">发送照片通常用 JPEG。需要无损保存时可以选 PNG，文件可能更大。原始 RAW 请另外保留。</p>`});
+    let chapter=chapters[0],list=chapter.ids.map(id=>byId.get(id));
+
     const dlg=document.createElement("dialog");
     dlg.className="ps-modal ps-guide-modal";
     dlg.id="ps-guide-dialog";
@@ -356,8 +475,10 @@
     dlg.innerHTML=`
       <div class="ps-modal-head ps-guide-head">
         <h3 id="ps-guide-title"><span class="ps-guide-title-ico">?</span>使用教程与功能亮点</h3>
+        <button type="button" class="ps-btn" id="ps-guide-tour">重看模式引导</button>
         <button type="button" class="ps-btn" id="ps-guide-close" aria-label="关闭教程">✕</button>
       </div>
+      <div class="ps-guide-modes" role="group" aria-label="按模式浏览教程"></div>
       <div class="ps-guide-layout">
         <nav class="ps-guide-nav" id="ps-guide-nav" role="tablist" aria-label="教程章节"></nav>
         <div class="ps-guide-main" id="ps-guide-main" tabindex="0"></div>
@@ -380,11 +501,23 @@
     const doneBtn=dlg.querySelector("#ps-guide-done");
     let current=0;
 
-    nav.innerHTML=pages.map((p,i)=>`<button type="button" role="tab" data-guide-page="${p.id}" aria-selected="${i===0}"><span class="ps-guide-nav-no">${String(i+1).padStart(2,"0")}</span><span>${p.label}</span></button>`).join("");
-
+    const modes=dlg.querySelector(".ps-guide-modes");
+    modes.innerHTML=chapters.map(c=>`<button type="button" data-guide-mode="${c.id}" aria-pressed="false">${c.title}</button>`).join("");
+    function selectChapter(next,idx=0){
+      chapter=next;list=next.ids.map(id=>byId.get(id));
+      for(const btn of modes.children)btn.setAttribute("aria-pressed",String(btn.dataset.guideMode===chapter.id));
+      nav.innerHTML=list.map((p,i)=>`<button type="button" role="tab" data-guide-page="${p.id}" aria-selected="false"><span class="ps-guide-nav-no">${String(i+1).padStart(2,"0")}</span><span>${p.label}</span></button>`).join("");
+      show(idx,false);
+      nav.scrollLeft=nav.scrollTop=0;
+    }
+    modes.onclick=e=>{
+      const item=chapters.find(c=>c.id===e.target.closest("button")?.dataset.guideMode);
+      if(item)selectChapter(item);
+    };
+    dlg.querySelector("#ps-guide-tour").onclick=()=>{dlg.close();startTour(true)};
     function show(index,fromNav){
-      current=Math.max(0,Math.min(pages.length-1,index));
-      const page=pages[current];
+      current=Math.max(0,Math.min(list.length-1,index));
+      const page=list[current];
       main.innerHTML=`<article class="ps-guide-article">${page.html}</article>`;
       main.scrollTop=0;
       for(const b of nav.querySelectorAll("[data-guide-page]")){
@@ -393,15 +526,15 @@
         b.classList.toggle("is-active",on);
         if(on&&fromNav!==false)b.scrollIntoView({block:"nearest",inline:"nearest"});
       }
-      step.textContent=`${current+1} / ${pages.length}`;
+      step.textContent=`${current+1} / ${list.length}`;
       prevBtn.disabled=current===0;
-      nextBtn.hidden=current===pages.length-1;
-      doneBtn.hidden=current!==pages.length-1;
+      nextBtn.hidden=current===list.length-1;
+      doneBtn.hidden=current!==list.length-1;
     }
     nav.addEventListener("click",e=>{
       const b=e.target.closest("[data-guide-page]");
       if(!b)return;
-      const i=pages.findIndex(p=>p.id===b.dataset.guidePage);
+      const i=list.findIndex(p=>p.id===b.dataset.guidePage);
       if(i>=0)show(i);
     });
     prevBtn.onclick=()=>show(current-1);
@@ -412,7 +545,7 @@
     dlg.addEventListener("keydown",e=>{
       if(e.target.closest("input,textarea,select"))return;
       if(e.key==="ArrowLeft"){e.preventDefault();if(current>0)show(current-1)}
-      else if(e.key==="ArrowRight"){e.preventDefault();if(current<pages.length-1)show(current+1)}
+      else if(e.key==="ArrowRight"){e.preventDefault();if(current<list.length-1)show(current+1)}
     });
 
     window.openPsGuide=function(pageId){
@@ -420,12 +553,12 @@
       if(mbar)mbar.classList.remove("is-mobile-menu-open");
       const mbtn=document.getElementById("ps-mobile-menu-btn");
       if(mbtn)mbtn.setAttribute("aria-expanded","false");
-      if(pageId){
-        const i=pages.findIndex(p=>p.id===pageId);
-        show(i>=0?i:0);
-      }else{
-        show(current);
-      }
+      stopTour?.(true);
+      const next=chapters.find(c=>c.ids.includes(pageId));
+      if(next)selectChapter(next,next.ids.indexOf(pageId));
+      else if(document.getElementById("ps-app")?.classList.contains("is-drawing"))selectChapter(chapters[1]);
+      else show(current);
+      dlg.querySelector("#ps-guide-tour").hidden=!!document.querySelector("dialog[open]:not(#ps-guide-dialog)")||!document.getElementById("ps-mode-btn")?.getClientRects().length||pageId==="photo";
       if(!dlg.open)dlg.showModal();
       requestAnimationFrame(()=>main.focus({preventScroll:true}));
     };
@@ -433,7 +566,9 @@
     if(openBtn)openBtn.addEventListener("click",()=>window.openPsGuide());
     const homeLink=document.getElementById("ps-home-guide");
     if(homeLink)homeLink.addEventListener("click",()=>window.openPsGuide());
-    show(0,false);
+    selectChapter(chapters[0]);
+    window.startPSModeTour=()=>startTour(true);
+    requestAnimationFrame(()=>startTour());
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
   else init();

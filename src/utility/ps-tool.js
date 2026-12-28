@@ -10,6 +10,7 @@
   const overlay=$("ps-overlay"),octx=overlay.getContext("2d");
   const cropScreen=$("ps-crop-screen"),cropSctx=cropScreen?cropScreen.getContext("2d"):null;
   const canvasArea=$("ps-canvas-area"),stageWrap=$("ps-stage-wrap"),checker=$("ps-checker");
+  psPenInput.bind(canvasArea);
   const optsBar=$("ps-opts"),layerListEl=$("ps-layer-list"),hud=$("ps-hud"),toastEl=$("ps-toast");
   let psPanels=null,psShortcuts=null;
   let docViews=null;
@@ -924,31 +925,27 @@
     recentFiles=[name,...recentFiles.filter(x=>x!==name)].slice(0,8);
     try{localStorage.setItem(RECENT_FILES_KEY,JSON.stringify(recentFiles))}catch{}
   }
-  /* ---------- 主页「最近使用项」：缩略图 + IndexedDB 工程快照，点击可直接重新打开 ---------- */
-  const RECENT_ITEMS_KEY="ps-recent-items-v1";
-  let recentItems=[];
-  try{recentItems=JSON.parse(localStorage.getItem(RECENT_ITEMS_KEY)||"[]").filter(x=>x&&x.id&&x.name)}catch{}
-  function renderRecentHome(){
-    const wrap=$("ps-recent"),grid=$("ps-recent-grid");if(!wrap||!grid)return;
-    recentItems=recentItems.filter(x=>x&&x.id&&x.name);
-    wrap.hidden=!recentItems.length;grid.innerHTML="";
-    for(const it of recentItems){
-      const card=document.createElement("button");card.type="button";card.className="ps-recent-card";card.title="打开 "+it.name;
-      const th=document.createElement("div");th.className="ps-recent-thumb";
-      if(it.thumb){const img=document.createElement("img");img.alt="";img.src=it.thumb;th.append(img)}
-      const b=document.createElement("b");b.textContent=it.name;
-      const sm=document.createElement("small");sm.textContent=`${it.kind||"工程"} · ${it.w||"?"} × ${it.h||"?"}`;
-      card.append(th,b,sm);card.onclick=()=>openRecentItem(it.id);grid.append(card);
+  /* ---------- 主页「最近编辑」 ---------- */
+  const recentLibrary=createPSRecentLibrary({
+    toast,capture:captureRecentSnapshot,serialize:source=>serializeLocal(source,true),
+    current(){
+      const d=docs.find(d=>d.id===activeDocId);
+      return d?{recentId:d.recentId,name:docName,dirty,busy:!!(action||adjBackup||textEdit||xform)}:null;
+    },
+    async restore(id,rec){
+      const doc=docs.find(d=>d.recentId===id);
+      if(doc){switchDoc(doc.id);return}
+      await loadProjectObject(rec.proj,rec.docName||"未命名",{...rec,id});
     }
-  }
-  async function openRecentItem(id){
-    const it=recentItems.find(x=>x.id===id);if(!it)return;
-    try{
-      toast("正在打开最近使用项…");
-      const rec=await autosaveStore("readonly",st=>st.get("recent:"+id));
-      if(!rec?.proj)throw Error("快照已不存在");
-      await loadProjectObject(rec.proj,it.name);
-    }catch(err){toast("无法打开最近使用项："+(err?.message||err))}
+  });
+  function scheduleAutosave(delay){recentLibrary.schedule(delay)}
+  function saveRecentSnapshot(name,source){return recentLibrary.save(name,source)}
+  function saveBrowserDraft(){
+    if(!activeDocId)return;
+    commitTransform();commitTextEdit();
+    if(adjBackup)finishAdjustment(true);
+    recentLibrary.cancelTimer();
+    return recentLibrary.save(docName,null,"manual");
   }
   function captureRecentSnapshot(){
     // 编码可以延后，缩略图和图层必须先取自同一文档。复用历史中的不可变像素。
@@ -967,39 +964,14 @@
       const aw=display.width||W,ah=display.height||H,s=Math.min(240/aw,180/ah);
       if(aw>0&&ah>0){x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(display,(240-aw*s)/2,(180-ah*s)/2,aw*s,ah*s);thumb=c.toDataURL("image/png")}
     }catch{}
-    return {W,H,layers:list,thumb,docMode,panelData,channels:copyChannels(channelState),pathState:pathTools.snapshot()};
+    const doc=docs.find(d=>d.id===activeDocId);
+    return {W,H,layers:list,thumb,docMode,panelData,channels:copyChannels(channelState),pathState:pathTools.snapshot(),
+      revision:frame?.revision,recentId:doc?.recentId,activeIdx,dirty,guides:guides.map(g=>({...g})),drawing:!!drawingMode?.on()};
   }
-  async function saveRecentSnapshot(name,source=captureRecentSnapshot()){
-    if(!name)return;
-    const old=recentItems.find(x=>x.name===name);
-    const id=old?.id||("r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-    const ext=(String(name).match(/\.([^.]+)$/)||[])[1]||"";
-    const meta={id,name:String(name),w:source.W,h:source.H,time:Date.now(),kind:ext?ext.toUpperCase():"工程",thumb:source.thumb};
-    recentItems=[meta,...recentItems.filter(x=>x.name!==name&&x.id!==id)].slice(0,8);
-    for(let n=recentItems.length;n>=1;n--){
-      try{localStorage.setItem(RECENT_ITEMS_KEY,JSON.stringify(recentItems.slice(0,n)));if(n<recentItems.length)recentItems=recentItems.slice(0,n);break}catch{}
-    }
-    renderRecentHome();
-    try{
-      await new Promise(resolve=>setTimeout(resolve,260));
-      if(!recentItems.includes(meta))return;
-      const proj=await serializeLocal(source,true);
-      if(!recentItems.includes(meta))return;
-      await autosaveStore("readwrite",st=>st.put({proj,docName:name,savedAt:Date.now()},"recent:"+id));
-    }catch(err){/* 超出配额时保留缩略图记录，不打断编辑 */}
-  }
-  $("ps-recent-clear")?.addEventListener("click",async e=>{
-    e.stopPropagation();
-    const ids=recentItems.map(x=>x.id);recentItems=[];
-    try{localStorage.removeItem(RECENT_ITEMS_KEY)}catch{}
-    try{await autosaveStore("readwrite",st=>{for(const id of ids)st.delete("recent:"+id)})}catch{}
-    renderRecentHome();toast("已清除最近使用记录");
-  });
-  renderRecentHome();
   function snapshotCurrentDoc(leaving=false){
     const d=docs.find(x=>x.id===activeDocId);if(!d)return;
     if(leaving&&adjBackup)finishAdjustment(true);
-    if(leaving)docViews?.capture(d);
+    if(leaving){recentLibrary.flush(true);docViews?.capture(d)}
     Object.assign(d,{
       W,H,docName,docMode,dirty,layers,activeIdx,multi:new Set(multi),editingMask,fontRevision,
       history,histIdx,histSourceIdx,selection,lastSelection,selFloatBuf,savedSelections:new Map(savedSelections),
@@ -1052,7 +1024,8 @@
     snapshots=[];pathTools.restore(initPaths);histSourceIdx=0;
     panelData=initPanels;
     channelState=initChannels||freshChannelState();if(!channelState.visible)channelState.visible={r:true,g:true,b:true};
-    const doc={id,W,H,docName,docMode,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,pathState:pathTools.snapshot(),psdResRaw:null,channels:channelState,panelData};
+    const recentId=window.crypto?.randomUUID?.()||"r"+Date.now().toString(36)+Math.random().toString(36).slice(2);
+    const doc={id,recentId,W,H,docName,docMode,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,pathState:pathTools.snapshot(),psdResRaw:null,channels:channelState,panelData};
     psdImageResourcesRaw=null;
     docs.push(doc);activeDocId=id;viewAngle=0;cloneSrc=null;
     syncEmptyState();docViews?.opened(id,true);
@@ -1082,6 +1055,7 @@
     const d=docs[idx];
     if(d.id===activeDocId){commitTransform();commitTextEdit();snapshotCurrentDoc()}
     if(d.dirty&&!confirm(`文档「${d.docName}」有未保存的更改，确定要关闭吗？`))return;
+    if(d.id===activeDocId)recentLibrary.flush(true);
     docs.splice(idx,1);
     if(!docs.length){
       activeDocId=0;panelData=null;layers=[];activeIdx=0;multi.clear();editingMask=false;
@@ -1277,6 +1251,7 @@
       if(history.length-i>MAX_HIST+1||(history.length-i>3&&bytes>768*1024*1024)){keepHistory(i+1,history.length-i-1);break}
     }
     histIdx=history.length-1;
+    if(previous&&!selectionOnly)scheduleAutosave();
     // Selection, note and final ink commits can skip a full render.
     updateHistoryUI();updateDocTab();psPanels?.refresh(true);
   }
@@ -1323,7 +1298,7 @@
     // A second pointer can select a history state before the pen lifts.
     // Discard any provisional stroke before swapping its target bitmap.
     if(action?.pointerId!=null)cancelCanvasPointer(action);
-    if(restoreInkStep(idx))return;
+    if(restoreInkStep(idx)){scheduleAutosave();return}
     selFloatBuf=null;
     cancelTransform();cancelTextEdit();
     adjBackup=null;resetAdjSliders();
@@ -1375,6 +1350,7 @@
       selFloatBuf={...snap.floating,layer};paintSelFloat(true);
     }
     syncCanvasSize();render();renderLayerList();syncFXQuickPane();updateHistoryUI();updateDocTab();updateSelFloat();if(tool==="shape")renderToolOpts();
+    scheduleAutosave();
   }
   function snapCapture(label){
     return {
@@ -8043,7 +8019,7 @@
     const canvas=$("ps-smart-canvas");
     canvas.addEventListener("pointerdown",e=>{
       if(!smartEdit||smartEdit.drawing||e.button!==0)return;
-      if(e.pointerType!=="pen"&&brushes.penOnly()){e.preventDefault();return}
+      if(!psPenInput.is(e)&&brushes.penOnly()){e.preventDefault();return}
       e.preventDefault();canvas.setPointerCapture(e.pointerId);
       smartEdit.pointerId=e.pointerId;
       smartEdit.drawing=true;smartEdit.last=smartEditorPoint(e);
@@ -9347,8 +9323,8 @@
     const n=clamp(e.pressure??1,0,1);
     return inDrawing()?drawingMode.pressure(n):n;
   }
-  function penSample(e){
-    return e.pointerType==="pen"?{pressure:penForce(e),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||drawingMode?.roll()||0,t:Number.isFinite(e.timeStamp)?e.timeStamp:0}:null;
+  function penSample(e,inherited=false){
+    return psPenInput.is(e)||inherited&&Number.isFinite(e.pressure)?{pressure:penForce(e),tiltX:e.tiltX||0,tiltY:e.tiltY||0,twist:e.twist||drawingMode?.roll()||0,t:Number.isFinite(e.timeStamp)?e.timeStamp:0}:null;
   }
   // Store independent pixel snapshots for each tile. Some tablet renderers
   // defer drawing an intermediate canvas until later in the same frame.
@@ -9691,7 +9667,8 @@
     // sensor samples between frames. Using only the latest integer position
     // produces visible polygonal kinks on fast curves; feed every sample.
     if(act.shaped)return;
-    const events=e.getCoalescedEvents?.()||[];
+    if(psPenInput.is(e))act.pointerType="pen";
+    const events=psPenInput.packets(e);
     const last=events.at(-1),c=Math.cos(viewAngle),s=Math.sin(viewAngle),straight=e.shiftKey||act.assisted;
     const add=sample=>{
       const dx=(sample.clientX-e.clientX)/zoom,dy=(sample.clientY-e.clientY)/zoom;
@@ -9701,7 +9678,7 @@
         act.axis??=Math.abs(x-act.sx)>Math.abs(y-act.sy)?"x":"y";
         if(act.axis==="x")y=act.sy;else x=act.sx;
       }else act.axis=null;
-      const pen=penSample(sample)||penSample(e);
+      const pen=penSample(sample,act.pointerType==="pen")||penSample(e);
       if(pen){
         // Some digitizers send a hovering packet with the lift-off coordinates.
         if((act.hasPressure&&pen.pressure===0)||(pen.t&&pen.t<act.lastSampleTime))return;
@@ -9751,10 +9728,10 @@
     if(locked&&erase&&channel<0){toast("透明像素已锁定，请先解锁再擦除");return}
     if(maskEdit||isE)cfg.mode="source-over";
     const norm=ink.normalize(cfg);
-    const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:e.pointerType,layer,cfg,norm,drawCtx,erase,locked,
+    const act={type:isE?"eraser":"brush",pointerId:e.pointerId,pointerType:psPenInput.is(e)?"pen":e.pointerType,layer,cfg,norm,drawCtx,erase,locked,
       mask:selection?maskOf(selection):null,editMask:maskEdit,sx:pt.x,sy:pt.y,wasSolid:layer._solid,solidBox:layer._solidBox};
     act.assisted=inDrawing()&&drawingMode.assisted(layer.id);
-    act.hasPressure=e.pointerType==="pen"&&e.pressure>0;
+    act.hasPressure=psPenInput.is(e)&&e.pressure>0;
     act.channel=channel;
     if(channel>=0)act.eraseValue=hexToRgb(bgColor)[channel];
     act.nativeEligible=channel<0&&nativeInkEligible(norm,symMode,act);
@@ -9796,7 +9773,7 @@
     const pressureSensitive=cfg.dynamics&&(cfg.sizeControl==="pressure"||cfg.roundControl==="pressure")||
       cfg.transfer&&(cfg.opacityControl==="pressure"||cfg.flowControl==="pressure");
     if(pressureSensitive&&!(norm.pose&&norm.overridePressure)&&!e.shiftKey&&!cfg.build)act.early={points:[],pressures:[],startPressure:0,started:false,done:false};
-    if(drawingMode?.on()&&e.pointerType==="pen"&&pressureSensitive&&!(norm.pose&&norm.overridePressure)&&!e.shiftKey&&!norm.build){
+    if(psPenInput.is(e)&&(inDrawing()||!e.pressure||e.pressure===.5)&&pressureSensitive&&!(norm.pose&&norm.overridePressure)&&!e.shiftKey&&!norm.build){
       act.contact={pen:penSample(e)};
     }else{
       const startPen=penSample(e);
@@ -13472,9 +13449,9 @@
   }
   function updateBrushCursor(e){
     const isCircle=["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer"].includes(tool)&&!e.altKey&&!spaceDown&&!xform;
-    const drawing=inDrawing(),pen=e.pointerType==="pen",pressed=!!(e.buttons||action?.pointerType==="pen"||drawingMode?.contact());
+    const drawing=inDrawing(),pen=psPenInput.is(e),pressed=!!(e.buttons||action?.pointerType==="pen"||drawingMode?.contact());
     const cursor=drawing?drawingMode.prefs.cursor:"both";
-    if(!isCircle||e.pointerType==="touch"||drawing&&((e.pointerType!=="pen"&&brushes.penOnly())||!["brush","eraser","pencil","mixer"].includes(tool)||
+    if(!isCircle||e.pointerType==="touch"||drawing&&((!psPenInput.is(e)&&brushes.penOnly())||!["brush","eraser","pencil","mixer"].includes(tool)||
       cursor==="off"||cursor==="hover"&&pressed||cursor==="paint"&&!pressed)){
       showBrushCursor(false);return;
     }
@@ -13507,11 +13484,11 @@
     const d=drawing?artSize(sz,tool==="pencil"?128:200):sz;
     sizeInkCursor({w:d,h:d,angle:0});
   }
-  canvasArea.addEventListener("pointerenter",e=>{if(inDrawing()&&e.pointerType==="pen"&&!e.buttons)updateBrushCursor(e)});
+  canvasArea.addEventListener("pointerenter",e=>{if(inDrawing()&&psPenInput.is(e)&&!e.buttons)updateBrushCursor(e)});
   canvasArea.addEventListener("pointerleave",()=>{brushCursor.style.display="none"});
   // Some tablet browsers end a hover stream without delivering a final move.
   canvasArea.addEventListener("pointerout",e=>{
-    if(e.pointerType==="pen"&&!canvasArea.contains(e.relatedTarget))brushCursor.style.display="none";
+    if(psPenInput.is(e)&&!canvasArea.contains(e.relatedTarget))brushCursor.style.display="none";
   });
   canvasArea.addEventListener("pointercancel",()=>{brushCursor.style.display="none"});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)brushCursor.style.display="none"});
@@ -13592,19 +13569,20 @@
     }else previousTap=tap;
   }
 
-  canvasArea.addEventListener("pointerdown",e=>{
+  function beginCanvasPointer(e){
     if(!docs.length)return;
     if(e.target.closest(".ps-text-bar,.ps-text-float,.ps-font-pop,.ps-sel-float,.ps-scroll-x,.ps-scroll-y,.ps-empty-home"))return;
     if(e.target.closest(".ps-text-editor")&&e.pointerType==="touch"&&
         !textHandleAt(clientToCanvas(e.clientX,e.clientY),12))return;
     if(inDrawing())brushCursor.style.display="none";
-    const penRubber=e.pointerType==="pen"&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);
+    const penRubber=psPenInput.is(e)&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);
     if(e.button>1&&!penRubber)return;
     const drawing=["brush","eraser","pencil","mixer","replaceColor"].includes(tool);
     // Let an explicitly assigned temporary tool reach the stroke handler.
-    const penRestricted=drawing&&e.pointerType!=="pen"&&brushes.penOnly()&&!(inDrawing()&&drawingMode.temporary());
+    const mouseTip=inDrawing()&&drawingMode.prefs.tabletMouse&&e.pointerType!=="touch"&&e.button===0&&!e.sourceCapabilities?.firesTouchEvents;
+    const penRestricted=drawing&&!psPenInput.is(e)&&!mouseTip&&brushes.penOnly()&&!(inDrawing()&&drawingMode.temporary());
     if(drawing&&action?.pointerType==="pen"&&action.pointerId!==e.pointerId)return;
-    if(drawing&&e.pointerType==="pen"&&pointers.size){
+    if(drawing&&psPenInput.is(e)&&pointers.size){
       cancelLongPress();cancelInk(action);pointers.clear();pinchState=null;action=null;
     }
     refreshViewRect();
@@ -13671,7 +13649,7 @@
       action={type:"zoom",z:zoom,x:e.clientX,y:e.clientY,out:e.altKey};return;
     }
     if(spaceDown||tool==="hand"||e.button===1||penRestricted){
-      action={type:"pan",sx:e.clientX,sy:e.clientY,panX,panY};
+      action={type:"pan",sx:e.clientX,sy:e.clientY,panX,panY,possiblePen:penRestricted&&!spaceDown&&e.button===0&&e.pointerType!=="touch"?e:null};
       canvasArea.style.cursor="grabbing";return;
     }
 
@@ -13832,7 +13810,7 @@
       const act={type:tool,pointerId:e.pointerId,pointerType:e.pointerType,drawCtx,base,sz,
         layer,maskEdit,channel:editChannel(drawCtx),maskErase:maskEdit&&fh2[0]+fh2[1]+fh2[2]<380,locked:!!(layer.alphaLock&&!maskEdit),
         coverage:selection?maskOf(selection).getContext("2d"):null,wasSolid:layer._solid,solidBox:layer._solidBox,
-        pressure:e.pointerType==="pen"?clamp(penForce(e),.04,1):1,hd:isMix?toolOpts.mixerHard:toolOpts.replaceHard,
+        pressure:psPenInput.is(e)?clamp(penForce(e),.04,1):1,hd:isMix?toolOpts.mixerHard:toolOpts.replaceHard,
         opacity:clamp(toolOpts.replaceOpacity/100,0,1),tol:toolOpts.replaceTol,mode:toolOpts.replaceMode||"hue",
         fgRGB:[fh2[0],fh2[1],fh2[2]],flow:toolOpts.mixerFlow,mix:toolOpts.mixerMix,wet:toolOpts.mixerWet,
         lx:pt.x,ly:pt.y,sx:pt.x,sy:pt.y};
@@ -13985,10 +13963,16 @@
       }
       action={type:tool,sx:sp.x,sy:sp.y,ex:sp.x,ey:sp.y,snapTargets:snapT,startLineX:sp.lineX,startLineY:sp.lineY};return;
     }
-  });
+  }
+  canvasArea.addEventListener("pointerdown",beginCanvasPointer);
 
   canvasArea.addEventListener("pointermove",e=>{
     if(action?.pointerId!=null&&action.pointerId!==e.pointerId)return;
+    if(action?.possiblePen?.pointerId===e.pointerId&&pointers.size===1&&psPenInput.is(e)&&e.buttons&1){
+      const first=action.possiblePen;
+      panX=action.panX;panY=action.panY;action=null;pointers.clear();scheduleView();
+      psPenInput.recognize(first);beginCanvasPointer(first);
+    }
     // 手形/空格平移：跳过笔刷光标、坐标换算与状态栏文本更新，避免每帧触发多次布局读取
     if(action?.type==="pan"&&pointers.size<2){
       if(!pointers.has(e.pointerId))return;
@@ -14218,7 +14202,7 @@
     }
     if(action.type==="replaceColor"||action.type==="mixer"){
       const dr=strokeRect(action.lx,action.ly,pt.x,pt.y,action.sz);
-      if(dr)colorToolLine(action,action.lx,action.ly,pt.x,pt.y,action.sz,e.pointerType==="pen"?clamp(penForce(e),.04,1):1);
+      if(dr)colorToolLine(action,action.lx,action.ly,pt.x,pt.y,action.sz,psPenInput.is(e)?clamp(penForce(e),.04,1):1);
       action.lx=pt.x;action.ly=pt.y;if(dr&&action.painted)render(dr);return;
     }
     if(action.stroke){
@@ -14492,7 +14476,7 @@
     if(e.type==="pointercancel"&&cancelTextResize())return;
     if(action.resizeFrame)paintTextResize(action);
     const act=action;action=null;dragPreview=null;smartLines=[];cropSnapX=null;cropSnapY=null;
-    if(e.pointerType==="pen"||act.pointerType==="pen"||e.type==="pointercancel")brushCursor.style.display="none";
+    if(psPenInput.is(e)||act.pointerType==="pen"||e.type==="pointercancel")brushCursor.style.display="none";
     if(act.type==="path-drag"){
       pathTools.finish(e,e.type==="pointercancel"?null:clientToCanvas(e.clientX,e.clientY));return;
     }
@@ -15536,7 +15520,7 @@
     toast(resized?"图片已等比缩小至 "+W+" × "+H:"已载入 "+nm);
   }
 
-  async function loadProjectObject(proj,fileName="自动保存工程"){
+  async function loadProjectObject(proj,fileName="自动保存工程",recent=null){
     if(!proj?.W||!proj?.H||!Array.isArray(proj.layers))throw Error("无效工程");
     if(![proj.W,proj.H].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!proj.layers.length)throw Error("无效工程尺寸或图层");
     const large=layerPixels.worthwhile(proj.W,proj.H,proj.layers.length);
@@ -15621,11 +15605,18 @@
       }catch{}
     }
     recordRecentFile(fileName);
-    openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,initChannels,initPanels:extraPanels.read(proj.panelData,ids),initPaths:pathTools.read(proj.pathState),useOpenZoom:true,initMode:await colorModes.unpack(proj.colorMode,proj.W,proj.H)});
-    saveRecentSnapshot(fileName);
+    const doc=openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,initChannels,initPanels:extraPanels.read(proj.panelData,ids),initPaths:pathTools.read(proj.pathState),useOpenZoom:true,initMode:await colorModes.unpack(proj.colorMode,proj.W,proj.H)});
+    if(recent){
+      doc.recentId=recent.id;
+      if(Number.isInteger(recent.activeIdx)&&layers[recent.activeIdx])activeIdx=doc.activeIdx=recent.activeIdx;
+      if(Array.isArray(recent.guides))guides=doc.guides=recent.guides.filter(g=>["v","h"].includes(g?.axis)&&Number.isFinite(g.pos));
+      dirty=doc.dirty=history[histIdx].dirty=!!recent.draft;
+      renderLayerList();renderDocTabs();render();
+    }else saveRecentSnapshot(fileName);
     const loadedSet=new Set(allFonts().map(f=>f.family));
     const missing=[...new Set(layers.flatMap(l=>l.textData?.fontDeps||[]).filter(f=>f&&!loadedSet.has(f)))];
     setTool("move");
+    if(recent?.drawing&&!drawingMode?.on())drawingMode?.enter();
     if(missing.length)toast(`缺少字体：${missing.join("、")}，可点击「+字体」导入本地字体恢复`);
   }
 
@@ -16821,7 +16812,8 @@
       {label:"存储为…",kbd:"Ctrl+Shift+S",disabled:!docs.length,run:()=>savePSD(true)},
       {label:"存储副本…",disabled:!docs.length,run:()=>savePSD(true,true)},
       {label:"恢复",disabled:true},
-      {label:"自动保存",checked:autoSaveEnabled,run:()=>setAutoSaveEnabled(!autoSaveEnabled)},
+      {label:"保存到最近工程",disabled:!docs.length,run:saveBrowserDraft},
+      {label:"自动保存",checked:recentLibrary.enabled,run:()=>recentLibrary.enable(!recentLibrary.enabled)},
       "---",
       {label:"导出",children:[
         {label:"快速导出为 PNG",run:()=>quickExportPNG("doc")},
@@ -17144,6 +17136,7 @@
     ];
     return [
       {label:"使用教程与功能亮点",run:()=>window.openPsGuide&&window.openPsGuide()},
+      {label:"重看模式引导",run:()=>window.startPSModeTour?.()},
       "---",
       {label:"命令搜索…",kbd:"Ctrl+Alt+P",run:openCommandPalette},
       "---",
@@ -17270,12 +17263,12 @@
       if(openMenuKey===b.dataset.menu)closeMenus();else openTopMenu(b.dataset.menu,b);
     });
     menubarEl.addEventListener("pointerover",e=>{
-      if(!openMenuKey||e.pointerType==="touch")return;
+      if(!openMenuKey||e.pointerType==="touch"||$("ps-mode-tour"))return;
       const b=e.target.closest("button[data-menu]");
       if(b&&b.dataset.menu!==openMenuKey)openTopMenu(b.dataset.menu,b);
     });
     document.addEventListener("pointerdown",e=>{
-      if(openMenuKey&&!menubarEl.contains(e.target)&&!menuDrop.contains(e.target)&&!subDrop.contains(e.target)&&!e.target.closest("#ps-draw-bar [data-paint=adjust]"))closeMenus();
+      if(openMenuKey&&!menubarEl.contains(e.target)&&!menuDrop.contains(e.target)&&!subDrop.contains(e.target)&&!e.target.closest("#ps-draw-bar [data-paint=adjust],#ps-mode-tour"))closeMenus();
     },true);
   }
 
@@ -17308,7 +17301,6 @@
   // base64 conversions. Reuse an encoded patch when only its position changes.
   const patchPNGs=new WeakMap();
   async function serializeLocal(source,frozen=false){
-    if(!layerPixels.worthwhile(source.W,source.H,source.layers.length))return serializeProject(source);
     const work=[];
     const project=structuredClone(serializeProject(source,(c,immutable)=>{
       const slot=work.length;
@@ -17340,84 +17332,6 @@
     }
     return project;
   }
-  /* ---------- 自动保存与崩溃恢复（IndexedDB） ---------- */
-  const AUTOSAVE_DB="pugua-ps-autosave-v1",AUTOSAVE_DIRTY_KEY="pugua.ps.autosave.dirty",AUTOSAVE_ENABLED_KEY="pugua.ps.autosave.enabled";
-  let autosaveTimer=0,autosaveBusy=false,lastAutosaveAt=0,autoSaveEnabled=true;
-  try{autoSaveEnabled=localStorage.getItem(AUTOSAVE_ENABLED_KEY)!=="0"}catch{}
-  async function setAutoSaveEnabled(on){
-    autoSaveEnabled=!!on;
-    try{localStorage.setItem(AUTOSAVE_ENABLED_KEY,autoSaveEnabled?"1":"0")}catch{}
-    if(!autoSaveEnabled){
-      clearTimeout(autosaveTimer);autosaveTimer=0;
-      try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}
-      try{await autosaveStore("readwrite",st=>st.delete("latest"))}catch{}
-      toast("已关闭自动保存，不再写入恢复快照");
-    }else{
-      toast("已开启自动保存");
-      if(docs.length&&dirty)scheduleAutosave(1200);
-    }
-  }
-  function autosaveDB(){
-    return new Promise((res,rej)=>{
-      if(!window.indexedDB){rej(new Error("no indexedDB"));return}
-      const r=indexedDB.open(AUTOSAVE_DB,1);
-      r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains("kv"))db.createObjectStore("kv")};
-      r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error("idb"));
-    });
-  }
-  async function autosaveStore(mode,fn){
-    const db=await autosaveDB();
-    return await new Promise((res,rej)=>{
-      const tx=db.transaction("kv",mode),st=tx.objectStore("kv"),req=fn(st);
-      tx.oncomplete=()=>{db.close();res(req?.result)};tx.onerror=()=>{db.close();rej(tx.error)};tx.onabort=()=>{db.close();rej(tx.error)};
-    });
-  }
-  async function autosaveNow(id=activeDocId){
-    if(!autoSaveEnabled||!docs.length)return;
-    if(autosaveBusy||id===activeDocId&&adjBackup){if(id===activeDocId)scheduleAutosave(1000);return}
-    const liveChannels=id===activeDocId?channelState:docs.find(d=>d.id===id)?.channels;
-    const source=id===activeDocId?{W,H,layers,docName,docMode,panelData,channels:liveChannels,pathState:pathTools.snapshot()}:{...docs.find(d=>d.id===id),channels:liveChannels};
-    if(!source)return;
-    autosaveBusy=true;
-    try{
-      const name=source.docName,proj=await serializeLocal(source);
-      if(!autoSaveEnabled||!docs.some(d=>d.id===id))return;
-      await autosaveStore("readwrite",st=>st.put({proj,docName:name,savedAt:Date.now()}, "latest"));
-      lastAutosaveAt=Date.now();
-      try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"1")}catch{}
-    }catch(err){/* 存储空间不足时静默跳过，不打断编辑 */}
-    finally{autosaveBusy=false}
-  }
-  function scheduleAutosave(delay=2800){
-    if(!autoSaveEnabled||!docs.length)return;
-    const owner=activeDocId;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(()=>autosaveNow(owner),delay);
-  }
-  async function checkAutosaveRecovery(){
-    if(!autoSaveEnabled)return;
-    let dirtyFlag=null;try{dirtyFlag=localStorage.getItem(AUTOSAVE_DIRTY_KEY)}catch{}
-    if(dirtyFlag!=="1"||docs.length)return;
-    let rec=null;try{rec=await autosaveStore("readonly",st=>st.get("latest"))}catch{}
-    if(!rec?.proj||Date.now()-(rec.savedAt||0)>7*86400e3){try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{};return}
-    const dlg=document.createElement("dialog");dlg.className="ps-dialog";dlg.id="ps-recover-dialog";
-    const when=new Date(rec.savedAt).toLocaleString();
-    dlg.innerHTML='<div class="ps-dialog-head"><h3>发现未正常关闭的自动保存</h3></div><div class="ps-dialog-body"><p style="margin:0;font-size:12px;line-height:1.6">上次自动保存：'+when+'<br>文档：'+(rec.docName||"未命名")+' · '+(rec.proj.W||"?")+'×'+(rec.proj.H||"?")+'</p><small style="color:var(--muted)">意外关闭或崩溃后会自动留下最近的工程快照。</small></div><div class="ps-dialog-foot"><button type="button" class="ps-btn" data-rec="discard">丢弃</button><span style="flex:1"></span><button type="button" class="ps-btn primary" data-rec="restore">恢复自动保存</button></div>';
-    document.body.append(dlg);
-    dlg.addEventListener("click",async e=>{
-      const b=e.target.closest("[data-rec]");if(!b)return;const act=b.dataset.rec;dlg.close();dlg.remove();
-      if(act==="restore"){
-        try{await loadProjectObject(rec.proj,(rec.docName||"未命名").replace(/\.[^.]*$/,"")+"（已恢复）");try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{};toast("已恢复自动保存的工程")}
-        catch(err){toast("恢复失败："+err.message)}
-      }else{try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0");await autosaveStore("readwrite",st=>st.delete("latest"))}catch{};toast("已丢弃自动保存")}
-    });
-    dlg.showModal();
-  }
-  setInterval(()=>{if(autoSaveEnabled&&docs.length&&dirty&&Date.now()-lastAutosaveAt>18000)autosaveNow()},18000);
-  window.addEventListener("pagehide",()=>{
-    const owner=dirty?activeDocId:docs.findLast(d=>d.id!==activeDocId&&d.dirty)?.id;
-    if(owner)autosaveNow(owner);
-    else try{localStorage.setItem(AUTOSAVE_DIRTY_KEY,"0")}catch{}
-  });
-  setTimeout(()=>checkAutosaveRecovery(),1200);
   /* ---------- 命令搜索（Ctrl+Alt+P） ---------- */
   let cmdDlg=null,cmdItems=[],cmdSel=0;
   function collectCommands(){
@@ -17592,7 +17506,8 @@
           markSaved(savedFrame,active?history:curDoc.history);curDoc.dirty=false;curDoc.docName=name;
           if(active){dirty=false;docName=name}
         }
-        renderDocTabs();toast(`已保存到原 PSD：${name}`);saveRecentSnapshot(name,source);
+        renderDocTabs();toast(`已保存到原 PSD：${name}`);
+        if(!recentLibrary.enabled||(active?history[histIdx]:curDoc.history[curDoc.histIdx])?.revision===source.revision)saveRecentSnapshot(name,source);
         return;
       }catch(err){
         console.error(err);
@@ -19649,6 +19564,7 @@
     drawPen:()=>{brushCursor.style.display="none"}
   };
   drawingMode=createPsDrawingMode({
+    beginPen:beginCanvasPointer,
     art:artBridge,
     sample:(x,y,old)=>{
       if(x==null){ring.style.display="none";return}
@@ -19752,10 +19668,10 @@
     openFilters:btn=>openMenuKey==="filter"?closeMenus():openTopMenu("filter",btn),
     gallery:()=>({
       open:docs.map(d=>({id:d.id,name:d.id===activeDocId?docName:d.docName,w:d.W,h:d.H,active:d.id===activeDocId})),
-      recent:recentItems.map(({id,name,w,h,thumb})=>({id,name,w,h,thumb}))
+      recent:recentLibrary.items.map(({id,name,w,h,thumb})=>({id,name,w,h,thumb}))
     }),
     chooseDoc:async(id,recent)=>{
-      if(recent)await openRecentItem(id);else switchDoc(id);
+      if(recent)await recentLibrary.open(id);else switchDoc(id);
       if(docs.length&&!drawingMode.on())drawingMode.enter();
     },
     fit:fitView,refit:()=>{if(!viewManual)fitView()},one:()=>setZoom(1),

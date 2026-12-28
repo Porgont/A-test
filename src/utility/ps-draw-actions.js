@@ -2,7 +2,7 @@ function psDrawPreferences(){
   const key="pugua.draw.input.v2";
   let stored={};
   try{stored=JSON.parse(localStorage.getItem(key))||{}}catch{}
-  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true,pencilRoll:true};
+  const prefs={rail:true,taps:true,pinch:true,onion:true,magnet:false,align:true,stylusOnly:true,tabletMouse:false,pencilRoll:true};
   for(const k of Object.keys(prefs))if(typeof stored[k]==="boolean")prefs[k]=stored[k];
   psReadGesturePrefs(prefs,stored);
   const options={
@@ -52,12 +52,12 @@ function createPsDrawActions(ui,api,prefs,context){
     video:()=>group(toggle("recording","延时录像"),button("replay","延时回放",'<small data-count></small>'),button("movie","导出延时视频"),button("gif","导出延时 GIF"))+
       group(range("fps","帧率",1,30),button("discard","清除录像"))+
       text("只在本机记录每次操作完成后的画布，长边最多 1080 像素。切换文档或退出绘画模式会清空录像，请提前导出。"),
-    prefs:()=>group(toggle("stylusOnly","仅数位板/触控笔可绘制"))+text("开启时，单指和鼠标默认平移画布。关闭后也能直接绘画。单独设置的触摸手势优先。")+
+    prefs:()=>group(toggle("stylusOnly","仅数位板/触控笔可绘制")+toggle("tabletMouse","数位板兼容模式"))+text("仅用笔时，单指和鼠标默认平移画布。笔只能拖动画布？开启兼容模式后，鼠标信号也能绘画，手指仍可平移。若笔压不变，请检查驱动的 Windows Ink 设置。")+
       group(toggle("light","浅色界面"),toggle("side","右侧界面"),option("scale","画笔缩放",[["canvas","画布"],["screen","屏幕"]]),toggle("project","投射画布"),toggle("cursor","画笔光标"),sub("cursorPage","高级光标设置"))+
       group(sub("brushes","画笔存储与备份"))+group(sub("pressure","压力与平滑度"),sub("gestures","手势控制"),sub("shortcuts","侧栏与笔杆快捷键"))+
       group(range("delay","快速撤销延迟",.2,2,.05),range("mask","选区蒙版可见度",0,100))+
       group(toggle("rail","画笔尺寸与不透明度侧栏")),
-    help:()=>group(call("fit","适合屏幕"),call("original","实际像素"),call("library","画笔库"),call("settings","画笔设置"),call("mirror","切换对称绘画"))+
+    help:()=>group(button("drawingGuide","绘画模式教程"))+group(call("fit","适合屏幕"),call("original","实际像素"),call("library","画笔库"),call("settings","画笔设置"),call("mirror","切换对称绘画"))+
       title("用笔绘画")+text("笔尖靠近画布可预览落点。只有支持悬停的设备会发送落笔前的位置。再点一次画笔或橡皮擦可选择笔刷。")+
       title("手势与选区")+text("默认用单指或鼠标平移，用双指缩放。双指轻点撤销，三指轻点重做。选区与变换也能用手指操作。")+
       text("自动选区时左右拖动可调阈值。点箭头变换选区，点勾确认。")+
@@ -136,7 +136,7 @@ function createPsDrawActions(ui,api,prefs,context){
   function syncMenu(s){
     const a=assist.state();
     const checked={light:s.light,side:ui.right(),guide:s.grid,animation:a.kind==="animation",pages:a.kind==="pages",reference:a.reference,
-      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly,pencilRoll:prefs.pencilRoll,follow:prefs.follow,rotate:prefs.rotate};
+      recording:a.recording,project:a.projection,cursor:prefs.cursor!=="off",rail:prefs.rail,taps:prefs.taps,pinch:prefs.pinch,stylusOnly:prefs.stylusOnly,tabletMouse:prefs.tabletMouse,pencilRoll:prefs.pencilRoll,follow:prefs.follow,rotate:prefs.rotate};
     for(const b of body.querySelectorAll("[data-switch]"))b.setAttribute("aria-checked",String(!!checked[b.dataset.switch]));
     for(const el of body.querySelectorAll("[data-pref]")){
       const k=el.dataset.pref;el.value=/^quick[0-5]$/.test(k)?prefs.quickSets[prefs.quickIndex][+k[5]]:prefs[k];
@@ -215,11 +215,11 @@ function createPsDrawActions(ui,api,prefs,context){
     if(key==="rotate"&&value)prefs.pinch=true;
     if(key==="cursor"&&value!=="off")prefs.previousCursor=value;
     if(["cursor","marker","scale","outline"].includes(key))api.drawPen();
-    if(key==="stylusOnly"){
-      const hint=value?"仅限笔输入":"手指 / 鼠标可绘制";
+    if(key==="stylusOnly"||key==="tabletMouse"){
+      const hint=prefs.stylusOnly?(prefs.tabletMouse?"数位板兼容模式":"仅限笔输入"):"手指 / 鼠标可绘制";
       const meter=document.getElementById("ps-draw-input");
       if(meter){meter.dataset.input=hint;meter.querySelector("b").textContent=hint;meter.style.setProperty("--pressure","0%");meter.classList.remove("has-pen")}
-      const penOnly=document.getElementById("ps-ink-pen-only");if(penOnly)penOnly.checked=value;
+      const penOnly=document.getElementById("ps-ink-pen-only");if(penOnly)penOnly.checked=prefs.stylusOnly;
       api.drawPen();
     }
     if(key==="mask")api.update();
@@ -247,6 +247,7 @@ function createPsDrawActions(ui,api,prefs,context){
     if(k==="abort"){abort();return}
     if(exporting)return;
     if(k==="back"){render(page==="quickPage"?"shortcuts":active);return}
+    if(k==="drawingGuide"){ui.closeAll();window.openPsGuide?.("drawing");return}
     if(k==="gestures"){ui.closeAll();gestures.open();return}
     if(k==="resetQuick"){prefs.quickSets[prefs.quickIndex]=psQuickPresets[prefs.quickIndex].slice();save();syncMenu(api.state());return}
     if(k==="resetShortcuts"){Object.assign(prefs,psDrawShortcuts,{delays:{...psGestureDelays}});save();syncMenu(api.state());return}
@@ -254,7 +255,7 @@ function createPsDrawActions(ui,api,prefs,context){
     const s=api.state(),a=assist.state();
     if(k==="cursor"){edit("cursor",prefs.cursor==="off"?prefs.previousCursor:"off");return}
     if(k==="defaults"){Object.assign(prefs,{filter:0,filterExpr:0,smooth:-1,curve:"preset",follow:true,pressurePoints:[[0,0],[1,1]]});save();render("pressure");return}
-    if(["taps","rail","pinch","stylusOnly","pencilRoll","follow","rotate"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
+    if(["taps","rail","pinch","stylusOnly","tabletMouse","pencilRoll","follow","rotate"].includes(k)){edit(k,!prefs[k]);if(k==="rail")requestAnimationFrame(ui.refit);return}
     if(k==="light"){api.toggleTheme();return}
     if(k==="project"){assist.project();return}
     if(k==="reference"){assist.reference(!a.reference);ui.closeAll();return}

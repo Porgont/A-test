@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.17",
+    "date": "2026-12-28",
+    "title": "V4.17 · 最近工程、模式引导与数位板兼容",
+    "notes": [
+      "首页点「最近编辑」的缩略图就能继续编辑。可手动保留草稿，或开启浏览器自动保存，最多保留 8 个工程。默认关闭自动保存，不会写回原 PSD。",
+      "首次打开 Studio 会高亮模式按钮和切换菜单。教程分为普通、绘画、摄影三部分，可在帮助菜单重看引导。",
+      "普通和绘画模式识别更多数位板压感数据。绘画偏好设置新增数位板兼容模式，鼠标信号可绘制，单指仍可平移。"
+    ],
+    "en": [
+      "V4.17 · Recent projects, mode tour and tablet input",
+      "Resume a project from its thumbnail. Keep a local draft or enable browser auto-save for up to 8 projects. Auto-save is off by default and never overwrites the original PSD.",
+      "A first-run tour highlights Mode and its menu. The guide now has Standard, Drawing and Photo sections. Replay the tour from Help.",
+      "Standard and Drawing modes handle additional pressure signals. Tablet compatibility allows mouse-based pen input while retaining single-finger panning."
+    ]
+  },
+  {
     "version": "4.16.1",
     "date": "2026-12-27",
     "title": "V4.16.1 · 摄影模式 PNG 无损压缩",

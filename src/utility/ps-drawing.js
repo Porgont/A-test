@@ -227,7 +227,7 @@ function createPsDrawingMode(api){
     shortcut(prefs[kind],false,at);
   }
   function modifyCanvasDown(e){
-    if(held&&!held.used)startShortcut(held,e.pointerType==="pen"?prefs.modifyPen:prefs.modifyTouch);
+    if(held&&!held.used)startShortcut(held,psPenInput.is(e)?prefs.modifyPen:prefs.modifyTouch);
     if(!quick.hidden){quick.hidden=true;syncModifier();return true}
     if(pickOnce){
       api.pick(e.clientX,e.clientY);pickOnce=false;sync();return true;
@@ -237,13 +237,13 @@ function createPsDrawingMode(api){
   let inputAt=0;
   function resetInput(){
     const read=$("ps-draw-input");if(!read)return;
-    const label=stylusOnly()?"仅限笔输入":"手指 / 鼠标可绘制";
+    const label=stylusOnly()?(prefs.tabletMouse?"数位板兼容模式":"仅限笔输入"):"手指 / 鼠标可绘制";
     read.dataset.input=label;read.querySelector("b").textContent=label;
     read.style.setProperty("--pressure","0%");read.classList.remove("has-pen");
   }
   function announceInput(e,force){
     if(!on())return;
-    const read=$("ps-draw-input"),pen=e.pointerType==="pen";
+    const read=$("ps-draw-input"),pen=psPenInput.is(e);
     const n=pen?Math.round(100*(e.pressure??0)):0;
     const painting=strokeDown&&e.pointerId===penId;
     const label=pen?"笔压 "+n+"%":e.pointerType==="touch"?(painting?"手指绘制":"手指平移"):(painting?"鼠标绘制":"鼠标平移");
@@ -523,7 +523,7 @@ function createPsDrawingMode(api){
     app.classList.add("is-drawing");root.hidden=false;
     api.tool(["brush","pencil","mixer","eraser"].includes(saved.tool)?saved.tool:"brush");
     api.foreground();api.layout(saved);sync();
-    api.toast(stylusOnly()?"绘画模式 · 用笔绘制，手指或鼠标平移":"绘画模式 · 手指、鼠标与触控笔均可绘制");
+    api.toast(stylusOnly()?(prefs.tabletMouse?"数位板兼容模式 · 鼠标和笔绘制，单指平移":"绘画模式 · 用笔绘制，手指或鼠标平移"):"绘画模式 · 手指、鼠标与触控笔均可绘制");
   }
   const nav=new Map();
   let gesture=null,penId=null,finger=null;
@@ -660,8 +660,8 @@ function createPsDrawingMode(api){
   }
   function armContact(e,drawing){
     clearHold();
-    if(held||sampling||restoreTool||context.geometry()||!["touch","pen","mouse"].includes(e.pointerType))return;
-    const pen=e.pointerType==="pen",key=pen?prefs.penHold:e.pointerType==="touch"?prefs.touchHold:"none";
+    if(held||sampling||restoreTool||context.geometry()||!psPenInput.is(e)&&!["touch","mouse"].includes(e.pointerType))return;
+    const pen=psPenInput.is(e),key=pen?prefs.penHold:e.pointerType==="touch"?prefs.touchHold:"none";
     const h=contact={id:e.pointerId,x:e.clientX,y:e.clientY,drawing,moved:false,timer:0};
     if(key==="none"||pen&&(e.button===5||e.buttons&32))return;
     h.timer=setTimeout(()=>{
@@ -713,7 +713,7 @@ function createPsDrawingMode(api){
     if(e.button!==0&&e.button!==5&&!(e.buttons&32))return false;
     if(editPointer){api.cancel();editPointer=null}
     stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
-    contactRoll=e.pointerType==="pen"&&rollTime&&performance.now()-rollTime<500?nativeRoll:null;
+    contactRoll=psPenInput.is(e)&&rollTime&&performance.now()-rollTime<500?nativeRoll:null;
     finger=e.pointerType==="touch"?{id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}:null;
     api.hideCursor();
     if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
@@ -724,7 +724,7 @@ function createPsDrawingMode(api){
     clearStaleContact();
     const eat=()=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()};
     if(captured||extra.beforeDown()||modifyCanvasDown(e)){eat();return}
-    if(e.pointerType==="pen"){
+    if(psPenInput.is(e)){
       if(e.button===2){eat();shortcut(prefs.squeeze,false,{x:e.clientX,y:e.clientY});return}
       if(e.button!==0&&e.button!==5&&!(e.buttons&32))return;
       hover=null;lastPenAt=performance.now();
@@ -746,11 +746,12 @@ function createPsDrawingMode(api){
       firstGeo=finger;abandonContact();restoreModified();
     }
     const first=!firstGeo&&!nav.size&&!strokeDown,touch=e.pointerType==="touch";
+    const mouseTip=!touch&&prefs.tabletMouse&&e.button===0&&!e.sourceCapabilities?.firesTouchEvents;
     const adjust=first&&touch&&prefs.hoverAdjust&&hover&&performance.now()-hover.at<1250;
     const assignment=first&&!adjust&&touch&&!held&&!sampling?prefs.touch:"none";
     const immediate=assignment!=="none"&&["eraser","mixer","assist","eyedropper"].includes(assignment);
     if(immediate)shortcut(assignment,true);
-    if(first&&!adjust&&(immediate||assignment==="none"&&(!stylusOnly()||sampling||restoreTool||temporaryAssist))){
+    if(first&&!adjust&&(immediate||assignment==="none"&&(!stylusOnly()||mouseTip||sampling||restoreTool||temporaryAssist))){
       if(!startDraw(e))eat();return;
     }
     eat();
@@ -759,7 +760,7 @@ function createPsDrawingMode(api){
       gesture={at:performance.now(),max:1,travel:0,touch};
       nav.set(firstGeo.id,firstGeo);
     }
-    if(!nav.size)gesture={at:performance.now(),max:0,travel:0,touch,adjust,assignment};
+    if(!nav.size)gesture={at:performance.now(),max:0,travel:0,touch,adjust,assignment,possiblePen:!touch&&e.button===0?e:null};
     surface.setPointerCapture(e.pointerId);
     nav.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY});
     gesture.max=Math.max(gesture.max,nav.size);
@@ -777,7 +778,14 @@ function createPsDrawingMode(api){
     }
     if(e.pointerId===editPointer?.id){editPointer.x=e.clientX;editPointer.y=e.clientY;return}
     followContact(e);
-    if(e.pointerType==="pen"){
+    if(psPenInput.is(e)){
+      // 有些板子按下先给出普通鼠标的 0.5，移动才给真实压力。还原平移并从原落点起笔。
+      if(!strokeDown&&e.buttons&1&&nav.size===1&&nav.has(e.pointerId)&&gesture?.max===1&&gesture.possiblePen){
+        const {possiblePen:first,anchor,panned}=gesture;
+        if(panned)api.pan(anchor,anchor.x,anchor.y,anchor.d);
+        psPenInput.recognize(first);
+        if(startDraw(first))api.beginPen(first);
+      }
       if(strokeDown&&penId===e.pointerId){lastPenAt=performance.now();announceInput(e)}
       else if(!e.buttons&&!e.pressure){hover={x:e.clientX,y:e.clientY,at:performance.now()};if(!quick.hidden)e.stopImmediatePropagation()}
       return;
@@ -827,14 +835,14 @@ function createPsDrawingMode(api){
     if(e.pointerId===captured?.id){endCapture(e);e.stopImmediatePropagation();return}
     if(e.pointerId===editPointer?.id){editPointer=null;setTimeout(sync,0);return}
     if(e.pointerId===penId){
-      if(e.pointerType==="pen")lastPenAt=performance.now();
+      if(psPenInput.is(e))lastPenAt=performance.now();
       strokeDown=false;penId=null;finger=null;contactRoll=null;rollTime=0;
       if(app.classList.contains("draw-auto-full"))autoTimer=setTimeout(hideAuto,prefs.delays.fullscreen*1000);
       if(restoreTool||temporaryAssist||sampling)finishedTools.add(e);
       if(context.geometry())setTimeout(sync,0);
       return;
     }
-    if(e.pointerType==="pen")return;
+    if(psPenInput.is(e)&&!nav.has(e.pointerId))return;
     e.stopImmediatePropagation();
     if(!nav.has(e.pointerId))return;
     stopRapid();nav.delete(e.pointerId);
@@ -902,7 +910,7 @@ function createPsDrawingMode(api){
       surface.addEventListener(name,fn,{capture:true,passive:false});
       if(fn===up)surface.addEventListener(name,finishTool);
     }
-    surface.addEventListener("pointerleave",e=>{if(e.pointerType==="pen")hover=null});
+    surface.addEventListener("pointerleave",e=>{if(psPenInput.is(e))hover=null});
     surface.addEventListener("contextmenu",e=>{if(on())e.preventDefault()});
     window.addEventListener("blur",clearInput);
   }

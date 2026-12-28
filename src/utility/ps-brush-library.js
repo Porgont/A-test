@@ -584,7 +584,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
   let scratch=null,inked=false,reading=null;
   let meterAt=0;
   function meter(e){
-    const pen=e.pointerType==="pen",raw=clamp(e.pressure??0,0,1);
+    const pen=psPenInput.is(e),raw=clamp(e.pressure??0,0,1);
     if(!reading||reading.id!==e.pointerId||e.type==="pointerdown")reading={id:e.pointerId,min:raw,max:raw};
     reading.min=Math.min(reading.min,raw);reading.max=Math.max(reading.max,raw);
     // 笔压读数不需要每个硬件采样都改一次 DOM；高频改字会触发布局重算并拖慢笔触。
@@ -621,6 +621,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     cancelAnimationFrame(previewFrame);previewFrame=requestAnimationFrame(()=>padReset(true));
   }
   function bindPad(){
+    psPenInput.bind(pad);
     function paint(){
       const {stroke,base,p}=scratch,ctx=pad.getContext("2d");
       stroke.flush((t,data)=>{
@@ -631,15 +632,15 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     }
     function move(e){
       if(!scratch||e.pointerId!==scratch.id)return;
-      const r=pad.getBoundingClientRect(),events=e.getCoalescedEvents?.()||[];
+      const r=pad.getBoundingClientRect(),events=psPenInput.packets(e);
       for(const pt of events.length?events:[e]){
-        scratch.stroke.point((pt.clientX-r.left)*pad.width/r.width,(pt.clientY-r.top)*pad.height/r.height,pt.pointerType==="pen"?pt:null);
+        scratch.stroke.point((pt.clientX-r.left)*pad.width/r.width,(pt.clientY-r.top)*pad.height/r.height,psPenInput.is(e)&&Number.isFinite(pt.pressure)?pt:psPenInput.is(e)?e:null);
       }
       meter(e);paint();e.preventDefault();
     }
     pad.onpointerdown=e=>{
       if(e.button||scratch)return;
-      if(e.pointerType!=="pen"&&activePenOnly()){
+      if(!psPenInput.is(e)&&activePenOnly()){
         $("ps-ink-meter-text").textContent="请使用数位笔试画";return;
       }
       pad.setPointerCapture(e.pointerId);
@@ -654,7 +655,7 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
       if(!scratch||scratch.id!==e.pointerId)return;
       clearInterval(scratch.timer);scratch.stroke.finish();paint();scratch=null;
-      if(e.pointerType==="pen"&&reading){
+      if(psPenInput.is(e)&&reading){
         $("ps-ink-meter-text").textContent=reading.min===.5&&reading.max===.5?"笔压固定 50% · 检查驱动":"笔压 "+Math.round(reading.min*100)+"–"+Math.round(reading.max*100)+"%";
       }
     };

@@ -825,7 +825,7 @@ function createPsStudio(bridge){
        ["selectAll","check",t("全选可见照片","Select all visible"),!active],["copy","copy",t("复制设置","Copy settings"),!active],
        ["paste","paste",t("粘贴设置","Paste settings"),!active||!clipboard],["syncPrefs","sync",t("选择同步设置","Sync settings")],
        ["remove","trash",t("从图库移除","Remove from library"),!active],null,
-       ["settings","library",t("图库设置","Library settings")],["help","help",t("摄影快捷键","Shortcuts")]];
+       ["settings","library",t("图库设置","Library settings")],["photoGuide","help",t("摄影模式教程","Photo tutorial")],["help","help",t("摄影快捷键","Shortcuts")]];
     menu.replaceChildren();
     for(const entry of entries){
       if(!entry){menu.append(make("hr"));continue}
@@ -875,6 +875,7 @@ function createPsStudio(bridge){
     },
     presetExport:exportPreset,settingsRemove:()=>showSheet("remove"),applySheet,sheetClose
   };
+  actions.photoGuide=()=>window.openPsGuide?.("photo");
   for(const name of ["settings","help","remove","export","syncPrefs","presetSave"])actions[name]=()=>{
     if(viewer.cropping()&&name==="export")doneCrop(true);
     showSheet(name);
@@ -882,7 +883,7 @@ function createPsStudio(bridge){
   for(let n=0;n<=5;n++)actions["rate"+n]=()=>applyTo([...selected],a=>a.rating=n);
   function act(key,el=byAction(key)){
     if(job&&key!=="cancelJob"||!Object.hasOwn(actions,key)||el?.disabled)return;
-    if(!active&&!["mode","more","leave","draw","current","undo","redo","sheetClose","applySheet","settings","add","folder","snapshot","example","left","right","cancelJob","help","resetFilter","film","syncPrefs","presetImport","presetManage","presetRemove","presetExport"].includes(key))return;
+    if(!active&&!["mode","more","leave","draw","current","undo","redo","sheetClose","applySheet","settings","add","folder","snapshot","example","left","right","cancelJob","help","photoGuide","resetFilter","film","syncPrefs","presetImport","presetManage","presetRemove","presetExport"].includes(key))return;
     if(key!=="mode"&&key!=="more")hideMenu();
     try{Promise.resolve(actions[key](el)).catch(notify)}catch(error){notify(error)}
   }
