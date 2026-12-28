@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.17.1",
+    "date": "2026-12-28",
+    "title": "V4.17.1 · 保护浏览器草稿，改进数位板预览",
+    "notes": [
+      "多个标签页同时编辑同一工程时，分别保留冲突副本。跨文档复制图层后，开启自动保存的目标文档也能恢复最新内容。",
+      "草稿等待保存、写入中和保存失败时会显示状态。保存尚未完成时刷新或离开页面，浏览器可提示确认。",
+      "修复绘画模式最后一段的压感采样，让画笔设置的试画区也能识别数位板压感。"
+    ],
+    "en": [
+      "V4.17.1 · Draft safeguards and tablet previews",
+      "Keep conflicting edits in separate copies when two tabs edit the same project. With auto-save enabled, copying layers into another document also updates its draft.",
+      "See pending writes, progress and errors. Browsers can warn before leaving with an unfinished draft.",
+      "Improved pen pressure at the end of strokes and in the brush settings preview."
+    ]
+  },
+  {
     "version": "4.17",
     "date": "2026-12-28",
     "title": "V4.17 · 最近工程、模式引导与数位板兼容",

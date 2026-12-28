@@ -30,5 +30,9 @@ const psPenInput=(()=>{
     }
     window.addEventListener("blur",()=>active.clear());
   }
-  return {bind,packets,is:e=>native(e)||identified.has(e),recognize:e=>identified.add(e)};
+  function force(e){
+    const last=packets(e).at(-1);
+    return Number.isFinite(last?.pressure)?last.pressure:e.pressure??0;
+  }
+  return {bind,packets,force,is:e=>native(e)||identified.has(e),recognize:e=>identified.add(e)};
 })();

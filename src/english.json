@@ -1629,6 +1629,11 @@
     "包版本": "Pack version"
   },
   "ps": {
+    "冲突副本": "Conflict copy",
+    "草稿待保存": "Draft pending",
+    "草稿已保存": "Draft saved",
+    "正在保存浏览器草稿…": "Saving draft locally…",
+    "另一页更新了同一工程，已分别保留两个版本": "Another tab edited this project. Both versions have been kept.",
     "最近编辑": "Recent projects",
     "自动保存到浏览器": "Auto-save in this browser",
     "继续编辑 {0}": "Continue editing {0}",

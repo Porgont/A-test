@@ -5,7 +5,8 @@ function createPSRecentLibrary(api){
   const $=id=>document.getElementById(id);
   const DB="pugua-ps-autosave-v1",INDEX="recent:index",CACHE="ps-recent-items-v1";
   const OPT_IN="pugua.ps.autosave.enabled",LEGACY="pugua.ps.autosave.dirty",LIMIT=8;
-  const jobs=new Map();
+  // 失败只保留槽位和提示，不持有画布。冲突分流时槽位对象不变。
+  const jobs=new Map(),failures=new Map();
   let items=[],enabled=false,message="",pending=0,start=0,opening=false;
   const validate=list=>Array.isArray(list)?list.filter(r=>typeof r?.id==="string"&&typeof r.name==="string"&&r.id!=="index").slice(0,LIMIT):[];
   try{
@@ -16,10 +17,11 @@ function createPSRecentLibrary(api){
     const grid=$("ps-recent-grid");if(!grid)return;
     $("ps-recent-auto").checked=enabled;
     $("ps-recent-clear").hidden=!items.length;
-    $("ps-recent-note").textContent=message||(enabled?
+    const notice=failures.values().next().value?.text||message;
+    $("ps-recent-note").textContent=notice||(enabled?
       "自动保留最近 8 个工程的编辑进度，仅存于此浏览器。清理站点数据会删除草稿，重要作品请另存 PSD。":
       "保留最近打开或手动保存的版本。开启自动保存后，编辑进度只存在此浏览器，不会写回原文件。");
-    $("ps-recent-note").classList.toggle("is-error",!!message);
+    $("ps-recent-note").classList.toggle("is-error",!!notice);
     grid.replaceChildren();
     if(!items.length){
       const empty=document.createElement("p");empty.className="ps-recent-empty";
@@ -34,8 +36,8 @@ function createPSRecentLibrary(api){
       if(it.thumb?.startsWith?.("data:image/")){
         const img=document.createElement("img");img.alt="";img.src=it.thumb;th.append(img);
       }else th.textContent=it.kind||"工程";
-      if(it.draft){
-        const badge=document.createElement("span");badge.textContent="浏览器草稿";th.append(badge);
+      if(it.draft||it.conflict){
+        const badge=document.createElement("span");badge.textContent=it.conflict?"冲突副本":"浏览器草稿";th.append(badge);
       }
       const b=document.createElement("b");b.textContent=it.name;
       const sm=document.createElement("small");sm.textContent=(it.w||"?")+" × "+(it.h||"?")+(it.time?" · "+new Date(it.time).toLocaleString(undefined,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"");
@@ -51,10 +53,12 @@ function createPSRecentLibrary(api){
     catch{try{localStorage.setItem(CACHE,JSON.stringify(items.map(({thumb,...row})=>row)))}catch{}}
     render();
   }
-  function report(err){
-    const next=err?.name==="QuotaExceededError"?"浏览器存储空间不足，请先将工程另存到本机。":"无法读写浏览器草稿，请检查站点存储权限并另存工程。";
-    if(next!==message)toast(next);
-    message=next;render();
+  function report(err,link,name){
+    const next=err?.name==="QuotaExceededError"?"浏览器存储空间不足，请先将工程另存到本机。":
+      err?.message==="PNG 编码失败"?"草稿图片编码失败，请重试或将工程另存到本机。":"无法读写浏览器草稿，请检查站点存储权限并另存工程。";
+    if(next!==(link?failures.get(link)?.text:message))toast(next);
+    if(link)failures.set(link,{name,text:next});else message=next;
+    render();
   }
   async function transaction(mode,fn){
     const db=await new Promise((resolve,reject)=>{
@@ -100,8 +104,10 @@ function createPSRecentLibrary(api){
   }
   async function remove(id){
     if(!confirm((id?"移除这个工程的浏览器副本？":"清除所有最近工程和浏览器草稿？")+"\n未另存的编辑进度将丢失，磁盘上的原文件不受影响。"))return;
-    if(!id||current()?.recentId===id)cancelTimer();
+    if(!id||current()?.slot.id===id)cancelTimer();
     if(id)jobs.delete(id);else jobs.clear();
+    for(const link of failures.keys())if(!id||link.id===id)failures.delete(link);
+    syncGuard();
     try{
       await mutate((st,rows)=>id?rows.filter(row=>row.id!==id):[]);
       toast(id?"已移除浏览器副本":"已清除最近工程");
@@ -124,34 +130,78 @@ function createPSRecentLibrary(api){
       try{localStorage.removeItem(LEGACY)}catch{}
     }catch(e){report(e)}
   }
-  async function save(name,source,kind="file"){
-    let job,id;
+  // IDB 编码和写入跨事件循环。只在尚有未落盘的草稿时提示刷新风险。
+  let guarding=false,savedTimer=0;
+  function warnOnLeave(e){
+    flush(true);
+    e.preventDefault();e.returnValue="";
+  }
+  function syncGuard(committed=false){
+    const writing=[...jobs.values()].some(job=>job.protect);
+    const failure=failures.values().next().value;
+    const active=!!(pending||writing||failure);
+    if(active!==guarding){
+      if(active)window.addEventListener("beforeunload",warnOnLeave);
+      else window.removeEventListener("beforeunload",warnOnLeave);
+      guarding=active;
+    }
+    const indicator=$("ps-recent-state");if(!indicator)return;
+    const next=failure?"「"+failure.name+"」草稿保存失败，请用“保存到最近工程”重试":writing?"正在保存浏览器草稿…":pending?"草稿待保存":committed?"草稿已保存":"";
+    if(indicator.textContent===next)return;
+    clearTimeout(savedTimer);
+    indicator.textContent=next;indicator.hidden=!next;
+    if(!active&&committed)savedTimer=setTimeout(()=>{indicator.textContent="";indicator.hidden=true},1400);
+  }
+  function newID(){return window.crypto?.randomUUID?.()||"r"+Date.now().toString(36)+Math.random().toString(36).slice(2)}
+  function slot(id=newID(),version){return {id,version,owner:newID()}}
+  function discard(link){
+    // 确认关闭后仍让已启动的保存完成，失败时不再保护已放弃的文档。
+    const job=jobs.get(link.id);if(job)job.discarded=true;
+    if(failures.delete(link)){render();syncGuard()}
+  }
+  async function save(name,source,kind="file",target){
+    const link=source?.slot||target?.recentSlot||current()?.slot,id=link?.id;
+    if(!id||!name)return false;
+    const job={auto:kind==="auto",protect:kind!=="file"};
+    job.ready=new Promise(done=>{job.finish=done});jobs.set(id,job);syncGuard();
+    let committed=false;
     try{
-      source=source||capture();
-      id=source?.recentId;if(!id||!name)return false;
-      const auto=kind==="auto",draft=kind==="manual"||auto&&source.dirty;
-      job={auto};job.ready=new Promise(done=>{job.finish=done});jobs.set(id,job);
+      source=source||capture(target);
+      const draft=kind==="manual"||job.auto&&source.dirty;
       const time=Date.now(),meta={id,name,w:source.W,h:source.H,time,thumb:source.thumb,draft,kind:(String(name).match(/\.([a-z\d]{1,8})$/i)?.[1]||"工程").toUpperCase()};
       const proj=await serialize(source);
       if(jobs.get(id)!==job)return false;
-      const rec={proj,docName:name,savedAt:time,draft,activeIdx:source.activeIdx,guides:source.guides,drawing:source.drawing};
+      meta.version=newID();meta.owner=link.owner;
+      const rec={proj,docName:name,savedAt:time,draft,version:meta.version,activeIdx:source.activeIdx,guides:source.guides,drawing:source.drawing};
       const done=await mutate((st,rows)=>{
         if(jobs.get(id)!==job)return;
-        const next=[meta,...rows.filter(r=>r.id!==id)].sort((a,b)=>b.time-a.time);
+        const stored=rows.find(r=>r.id===id);
+        // 两个标签页打开同一个版本。读取和比较必须与保存处在同一读写事务内。
+        if(stored&&stored.version!==link.version&&stored.owner!==link.owner){
+          meta.id=newID();meta.conflict=true;
+        }else if(stored?.conflict)meta.conflict=true;
+        const next=[meta,...rows.filter(r=>r.id!==meta.id)].sort((a,b)=>b.time-a.time);
         if(next.indexOf(meta)>=LIMIT)return;
-        st.put(rec,"recent:"+id);
+        st.put(rec,"recent:"+meta.id);
         return next;
       });
-      if(done&&kind==="manual")toast("已存到此浏览器的最近工程");
+      if(done){
+        committed=job.protect;link.id=meta.id;link.version=meta.version;
+        if(jobs.get(id)===job&&failures.delete(link))render();
+        if(meta.id!==id)toast("另一页更新了同一工程，已分别保留两个版本");
+        else if(kind==="manual")toast("已存到此浏览器的最近工程");
+      }else if(jobs.get(id)===job&&job.protect)throw Error("未写入最近工程");
       return done;
-    }catch(e){if(!job||jobs.get(id)===job)report(e);return false}
-    finally{if(job&&jobs.get(id)===job)jobs.delete(id);job?.finish()}
+    }catch(e){
+      if(jobs.get(id)===job)report(e,job.protect&&!job.discarded?link:null,name);
+      return false;
+    }finally{if(jobs.get(id)===job)jobs.delete(id);job.finish();syncGuard(committed)}
   }
   function cancelTimer(){clearTimeout(pending);pending=0;start=0}
   function flush(force=false){
     const doc=current();
     if(!enabled||!pending||!doc)return;
-    if(!force&&(doc.busy||jobs.has(doc.recentId))){
+    if(!force&&(doc.busy||jobs.has(doc.slot.id))){
       pending=setTimeout(()=>flush(),650);return;
     }
     cancelTimer();save(doc.name,null,"auto");
@@ -161,15 +211,16 @@ function createPSRecentLibrary(api){
     if(!start)start=Date.now();
     clearTimeout(pending);
     pending=setTimeout(()=>flush(),Math.max(0,Math.min(delay,12000-(Date.now()-start))));
+    syncGuard();
   }
   function enable(on,local=true){
     enabled=!!on;
     if(local)try{localStorage.setItem(OPT_IN,enabled?"1":"0")}catch{}
     if(!enabled){
-      cancelTimer();
+      cancelTimer();failures.clear();
       for(const [id,job] of jobs)if(job.auto)jobs.delete(id);
     }else if(current()?.dirty)schedule(500);
-    render();
+    render();syncGuard();
     if(local)toast(enabled?"已开启浏览器自动保存，不会写回原文件":"已关闭自动保存，已有草稿仍可打开");
   }
   $("ps-recent-clear")?.addEventListener("click",()=>remove());
@@ -181,5 +232,5 @@ function createPSRecentLibrary(api){
   document.addEventListener("visibilitychange",()=>{if(document.hidden)flush(true)});
   window.addEventListener("pagehide",()=>flush(true));
   render();init();
-  return {get items(){return items},get enabled(){return enabled},enable,schedule,flush,open,save,cancelTimer};
+  return {slot,get items(){return items},get enabled(){return enabled},enable,schedule,flush,open,save,cancelTimer,discard,failed:link=>failures.has(link)};
 }

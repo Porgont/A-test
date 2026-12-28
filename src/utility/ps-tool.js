@@ -930,10 +930,10 @@
     toast,capture:captureRecentSnapshot,serialize:source=>serializeLocal(source,true),
     current(){
       const d=docs.find(d=>d.id===activeDocId);
-      return d?{recentId:d.recentId,name:docName,dirty,busy:!!(action||adjBackup||textEdit||xform)}:null;
+      return d?{slot:d.recentSlot,name:docName,dirty,busy:!!(action||adjBackup||textEdit||xform)}:null;
     },
     async restore(id,rec){
-      const doc=docs.find(d=>d.recentId===id);
+      const doc=docs.find(d=>d.recentSlot.id===id);
       if(doc){switchDoc(doc.id);return}
       await loadProjectObject(rec.proj,rec.docName||"未命名",{...rec,id});
     }
@@ -947,11 +947,28 @@
     recentLibrary.cancelTimer();
     return recentLibrary.save(docName,null,"manual");
   }
-  function captureRecentSnapshot(){
+  function recentThumbnail(w,h,list,active){
+    // 非活动文档不能借用当前显示画布。简单图层直接缩小合成，复杂效果等下次前台保存再生成预览。
+    if(!active&&list.some(l=>l.isFolder||l.adjustment||l.clipped||l.mask||hasAnyFX(l.fx)))return "";
+    const c=makeCanvas(240,180),x=c.getContext("2d"),s=Math.min(c.width/w,c.height/h);
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+    x.setTransform(s,0,0,s,(c.width-w*s)/2,(c.height-h*s)/2);
+    if(active)x.drawImage(display,0,0,w,h);
+    else for(const l of list){
+      if(!l.visible||l.opacity<=0)continue;
+      x.globalAlpha=l.opacity*(l.fx?.fillOpacity??100)/10000;
+      x.globalCompositeOperation=l.blend==="normal"?"source-over":l.blend||"source-over";
+      if(l.region)layerPixels.draw(x,l.region);else x.drawImage(l.canvas,0,0);
+    }
+    return c.toDataURL("image/png");
+  }
+  function captureRecentSnapshot(target){
     // 编码可以延后，缩略图和图层必须先取自同一文档。复用历史中的不可变像素。
-    const frame=history[histIdx],saved=new Map((frame?.layers||[]).map(l=>[l.id,l]));
+    const state=target||{W,H,layers,history,histIdx,docMode,panelData,channels:channelState,pathState:pathTools.snapshot(),
+      recentSlot:docs.find(d=>d.id===activeDocId)?.recentSlot,activeIdx,dirty,guides,drawing:!!drawingMode?.on()};
+    const frame=state.history[state.histIdx],saved=new Map((frame?.layers||[]).map(l=>[l.id,l]));
     const smart=new Map((frame?.smartSources||[]).map(s=>[s.id,s.canvas]));
-    const list=layers.map(l=>{
+    const list=state.layers.map(l=>{
       const item=saved.get(l.id);
       if(!item||frame.floating?.layerId===l.id)return {...layerPixels.copyProps(l),...historySource(l),canvas:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),mask:cloneCanvas(l.mask)};
       return {...item,folded:l.folded,canvas:(item.inkTiles?historyBitmap(item):item.canvas)||l.canvas,
@@ -959,14 +976,10 @@
         smart:item.smart?{...item.smart,source:smart.get(item.smart.sourceId)||l.smart?.source}:null};
     });
     let thumb="";
-    try{
-      const c=document.createElement("canvas");c.width=240;c.height=180;const x=c.getContext("2d");
-      const aw=display.width||W,ah=display.height||H,s=Math.min(240/aw,180/ah);
-      if(aw>0&&ah>0){x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(display,(240-aw*s)/2,(180-ah*s)/2,aw*s,ah*s);thumb=c.toDataURL("image/png")}
-    }catch{}
-    const doc=docs.find(d=>d.id===activeDocId);
-    return {W,H,layers:list,thumb,docMode,panelData,channels:copyChannels(channelState),pathState:pathTools.snapshot(),
-      revision:frame?.revision,recentId:doc?.recentId,activeIdx,dirty,guides:guides.map(g=>({...g})),drawing:!!drawingMode?.on()};
+    try{thumb=recentThumbnail(state.W,state.H,list,!target)}catch{}
+    return {W:state.W,H:state.H,layers:list,thumb,docMode:state.docMode,panelData:state.panelData,
+      channels:copyChannels(state.channels),pathState:state.pathState,revision:frame?.revision,slot:state.recentSlot,
+      activeIdx:state.activeIdx,dirty:state.dirty,guides:state.guides.map(g=>({...g})),drawing:!!state.drawing};
   }
   function snapshotCurrentDoc(leaving=false){
     const d=docs.find(x=>x.id===activeDocId);if(!d)return;
@@ -976,7 +989,7 @@
       W,H,docName,docMode,dirty,layers,activeIdx,multi:new Set(multi),editingMask,fontRevision,
       history,histIdx,histSourceIdx,selection,lastSelection,selFloatBuf,savedSelections:new Map(savedSelections),
       guides:[...guides],zoom,panX,panY,viewAngle,viewManual,layerSeq,snapshots,pathState:pathTools.snapshot(),psdResRaw:psdImageResourcesRaw||null,
-      channels:channelState,panelData
+      channels:channelState,panelData,drawing:!!drawingMode?.on()
     });
   }
   function applyDocState(d){
@@ -1024,8 +1037,7 @@
     snapshots=[];pathTools.restore(initPaths);histSourceIdx=0;
     panelData=initPanels;
     channelState=initChannels||freshChannelState();if(!channelState.visible)channelState.visible={r:true,g:true,b:true};
-    const recentId=window.crypto?.randomUUID?.()||"r"+Date.now().toString(36)+Math.random().toString(36).slice(2);
-    const doc={id,recentId,W,H,docName,docMode,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,pathState:pathTools.snapshot(),psdResRaw:null,channels:channelState,panelData};
+    const doc={id,recentSlot:recentLibrary.slot(),W,H,docName,docMode,dirty,layers,activeIdx,multi,editingMask,history,histIdx,selection,lastSelection,savedSelections:new Map(),guides:[],zoom:1,panX:40,panY:30,layerSeq,snapshots,pathState:pathTools.snapshot(),psdResRaw:null,channels:channelState,panelData};
     psdImageResourcesRaw=null;
     docs.push(doc);activeDocId=id;viewAngle=0;cloneSrc=null;
     syncEmptyState();docViews?.opened(id,true);
@@ -1054,8 +1066,10 @@
     const idx=docs.findIndex(d=>d.id===id);if(idx<0)return;
     const d=docs[idx];
     if(d.id===activeDocId){commitTransform();commitTextEdit();snapshotCurrentDoc()}
-    if(d.dirty&&!confirm(`文档「${d.docName}」有未保存的更改，确定要关闭吗？`))return;
+    const discard=d.dirty||recentLibrary.failed(d.recentSlot);
+    if(discard&&!confirm(`文档「${d.docName}」有未保存的更改，确定要关闭吗？`))return;
     if(d.id===activeDocId)recentLibrary.flush(true);
+    if(discard)recentLibrary.discard(d.recentSlot);
     docs.splice(idx,1);
     if(!docs.length){
       activeDocId=0;panelData=null;layers=[];activeIdx=0;multi.clear();editingMask=false;
@@ -8562,6 +8576,7 @@
     colors:()=>({fg:fgColor,bg:bgColor}),setForeground:hex=>{fgColor=hex;pickBG=false;syncSwatches()},
     refresh:()=>{if(["brush","eraser"].includes(tool))renderToolOpts()},
     drawingPenOnly:()=>drawingMode?.on()?drawingMode.prefs.stylusOnly!==false:null,
+    tabletMouse:()=>inDrawing()&&drawingMode.prefs.tabletMouse,
     ensureTool:()=>{if(!["brush","eraser"].includes(tool))setTool("brush");else if(tool==="eraser"&&toolOpts.eraserType==="pencil"){toolOpts.eraserType="brush";renderToolOpts()}},
     selectionSource:()=>{
       const layer=activeLayer();
@@ -9697,7 +9712,7 @@
       noteEarlyInk(act,x,y,pen,straight);
     };
     for(const sample of events)add(sample);
-    if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure)add(e);
+    if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure&&e.pressure!==.5)add(e);
     brushes.meter(e);
     updateBrushCursor(e);
     // Preserve every hardware sample. Flush overlapping tile updates together
@@ -15607,7 +15622,7 @@
     recordRecentFile(fileName);
     const doc=openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,initChannels,initPanels:extraPanels.read(proj.panelData,ids),initPaths:pathTools.read(proj.pathState),useOpenZoom:true,initMode:await colorModes.unpack(proj.colorMode,proj.W,proj.H)});
     if(recent){
-      doc.recentId=recent.id;
+      doc.recentSlot=recentLibrary.slot(recent.id,recent.version);
       if(Number.isInteger(recent.activeIdx)&&layers[recent.activeIdx])activeIdx=doc.activeIdx=recent.activeIdx;
       if(Array.isArray(recent.guides))guides=doc.guides=recent.guides.filter(g=>["v","h"].includes(g?.axis)&&Number.isFinite(g.pos));
       dirty=doc.dirty=history[histIdx].dirty=!!recent.draft;
@@ -17940,6 +17955,7 @@
     }else{
       const target=docs.find(d=>d.id===targetId);if(!target)return;
       duplicateLayerToDoc(src,target,name);
+      if(recentLibrary.enabled)recentLibrary.save(target.docName,null,"auto",target);
       renderDocTabs();toast("已复制图层");
     }
   };

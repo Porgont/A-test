@@ -1,6 +1,6 @@
 /* Quick picker and Brush Settings share a live copy per tool. Presets are
    immutable snapshots until explicitly saved; no document data in preferences. */
-function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh,ensureTool,selectionSource,toast,drawingPenOnly}){
+function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh,ensureTool,selectionSource,toast,drawingPenOnly,tabletMouse}){
   const $=id=>document.getElementById(id),pop=$("ps-brush-pop"),panel=$("ps-ink-settings"),library=$("ps-ink-library"),fields=$("ps-ink-fields");
   const menu=$("ps-ink-menu"),prompt=$("ps-ink-prompt"),rangePop=$("ps-ink-range"),pad=$("ps-brush-preview");
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -584,9 +584,13 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
   let scratch=null,inked=false,reading=null;
   let meterAt=0;
   function meter(e){
-    const pen=psPenInput.is(e),raw=clamp(e.pressure??0,0,1);
+    const pen=psPenInput.is(e),raw=clamp(psPenInput.force(e),0,1);
     if(!reading||reading.id!==e.pointerId||e.type==="pointerdown")reading={id:e.pointerId,min:raw,max:raw};
     reading.min=Math.min(reading.min,raw);reading.max=Math.max(reading.max,raw);
+    if(pen)for(const pt of psPenInput.packets(e)){
+      if(!Number.isFinite(pt.pressure)||!pt.pressure)continue;
+      reading.min=Math.min(reading.min,pt.pressure);reading.max=Math.max(reading.max,pt.pressure);
+    }
     // 笔压读数不需要每个硬件采样都改一次 DOM；高频改字会触发布局重算并拖慢笔触。
     const now=performance.now();
     if(e.type!=="pointerdown"&&e.type!=="pointerup"&&now-meterAt<80)return;
@@ -630,7 +634,12 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
         ctx.save();ctx.globalAlpha=p.opacity/100;ctx.drawImage(c,t.x,t.y);ctx.restore();
       });
     }
+    let candidate=null;
     function move(e){
+      if(!scratch&&candidate?.pointerId===e.pointerId&&psPenInput.is(e)&&e.buttons&1){
+        const first=candidate;candidate=null;
+        psPenInput.recognize(first);begin(first);
+      }
       if(!scratch||e.pointerId!==scratch.id)return;
       const r=pad.getBoundingClientRect(),events=psPenInput.packets(e);
       for(const pt of events.length?events:[e]){
@@ -640,19 +649,25 @@ function createPsBrushLibrary({kit,ink,toolOpts,key,colors,setForeground,refresh
     }
     pad.onpointerdown=e=>{
       if(e.button||scratch)return;
-      if(!psPenInput.is(e)&&activePenOnly()){
+      candidate=null;
+      const mouse=e.pointerType!=="touch"&&!e.sourceCapabilities?.firesTouchEvents;
+      if(!psPenInput.is(e)&&activePenOnly()&&!(mouse&&tabletMouse?.())){
+        if(mouse){candidate=e;pad.setPointerCapture(e.pointerId)}
         $("ps-ink-meter-text").textContent="请使用数位笔试画";return;
       }
-      pad.setPointerCapture(e.pointerId);
+      pad.setPointerCapture(e.pointerId);begin(e);
+    };
+    function begin(e){
       if(!inked)padReset(false);inked=true;
       const p=current(),base=document.createElement("canvas");base.width=pad.width;base.height=pad.height;
       base.getContext("2d").drawImage(pad,0,0);
       const stroke=ink.begin(p,{width:pad.width,height:pad.height,...colors()});
       scratch={id:e.pointerId,p,base,stroke};move(e);
       if(p.build)scratch.timer=setInterval(()=>{if(scratch?.stroke===stroke){stroke.buildup();paint()}},1000/p.buildRate);
-    };
+    }
     pad.onpointermove=move;
     pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+      if(candidate?.pointerId===e.pointerId)candidate=null;
       if(!scratch||scratch.id!==e.pointerId)return;
       clearInterval(scratch.timer);scratch.stroke.finish();paint();scratch=null;
       if(psPenInput.is(e)&&reading){

@@ -2997,3 +2997,6 @@ dialog.ps-modal.ps-guide-modal[open]{display:flex;flex-direction:column}
   #ps-mode-tour aside p{font-size:12px;line-height:1.4}
   #ps-mode-tour aside h2{font-size:14px;margin-bottom:3px}
 }
+
+#ps-recent-state{position:absolute;z-index:80;right:12px;bottom:36px;padding:5px 10px;border-radius:6px;background:var(--ps-panel);border:1px solid var(--ps-border);color:var(--ps-dim);font-size:11px;pointer-events:none}
+#ps-app.is-empty #ps-recent-state,#ps-recent-state[hidden]{display:none}

@@ -234,7 +234,7 @@ function createPsDrawingMode(api){
     }
     return false;
   }
-  let inputAt=0;
+  let inputAt=0,lastReading=null;
   function resetInput(){
     const read=$("ps-draw-input");if(!read)return;
     const label=stylusOnly()?(prefs.tabletMouse?"数位板兼容模式":"仅限笔输入"):"手指 / 鼠标可绘制";
@@ -244,7 +244,8 @@ function createPsDrawingMode(api){
   function announceInput(e,force){
     if(!on())return;
     const read=$("ps-draw-input"),pen=psPenInput.is(e);
-    const n=pen?Math.round(100*(e.pressure??0)):0;
+    const n=pen?Math.round(100*psPenInput.force(e)):0;
+    if(pen&&strokeDown&&e.pointerId===penId&&n>0)lastReading=e;
     const painting=strokeDown&&e.pointerId===penId;
     const label=pen?"笔压 "+n+"%":e.pointerType==="touch"?(painting?"手指绘制":"手指平移"):(painting?"鼠标绘制":"鼠标平移");
     // 底栏笔压只做低速刷新，避免高频改文字/样式导致整页重排。
@@ -712,7 +713,7 @@ function createPsDrawingMode(api){
     if(penId!==null&&penId!==e.pointerId){e.stopImmediatePropagation();return false}
     if(e.button!==0&&e.button!==5&&!(e.buttons&32))return false;
     if(editPointer){api.cancel();editPointer=null}
-    stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;
+    stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;lastReading=null;
     contactRoll=psPenInput.is(e)&&rollTime&&performance.now()-rollTime<500?nativeRoll:null;
     finger=e.pointerType==="touch"?{id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}:null;
     api.hideCursor();
@@ -836,7 +837,8 @@ function createPsDrawingMode(api){
     if(e.pointerId===editPointer?.id){editPointer=null;setTimeout(sync,0);return}
     if(e.pointerId===penId){
       if(psPenInput.is(e))lastPenAt=performance.now();
-      strokeDown=false;penId=null;finger=null;contactRoll=null;rollTime=0;
+      if(lastReading&&e.type==="pointerup")announceInput(lastReading,true);
+      lastReading=null;strokeDown=false;penId=null;finger=null;contactRoll=null;rollTime=0;
       if(app.classList.contains("draw-auto-full"))autoTimer=setTimeout(hideAuto,prefs.delays.fullscreen*1000);
       if(restoreTool||temporaryAssist||sampling)finishedTools.add(e);
       if(context.geometry())setTimeout(sync,0);
