@@ -664,7 +664,7 @@ function createPsDrawingMode(api){
     if(held||sampling||restoreTool||context.geometry()||!psPenInput.is(e)&&!["touch","mouse"].includes(e.pointerType))return;
     const pen=psPenInput.is(e),key=pen?prefs.penHold:e.pointerType==="touch"?prefs.touchHold:"none";
     const h=contact={id:e.pointerId,x:e.clientX,y:e.clientY,drawing,moved:false,timer:0};
-    if(key==="none"||pen&&(e.button===5||e.buttons&32))return;
+    if(key==="none"||pen&&psPenInput.eraser(e))return;
     h.timer=setTimeout(()=>{
       if(h!==contact||!on()||h.moved||nav.size>1||!surface.hasPointerCapture(h.id))return;
       abandonContact();nav.clear();gesture=null;hideAuto();
@@ -715,10 +715,16 @@ function createPsDrawingMode(api){
     if(editPointer){api.cancel();editPointer=null}
     stopRapid();gesture=null;nav.clear();penId=e.pointerId;strokeDown=true;lastReading=null;
     contactRoll=psPenInput.is(e)&&rollTime&&performance.now()-rollTime<500?nativeRoll:null;
-    finger=e.pointerType==="touch"?{id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}:null;
+    finger=psPenInput.touch(e)?{id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}:null;
     api.hideCursor();
     if(["brush","pencil","mixer"].includes(api.get().tool))recordColor();
     armContact(e,true);announceInput(e,true);return true;
+  }
+  function startPen(e){
+    hover=null;lastPenAt=performance.now();
+    if(finger){abandonContact();restoreModified()}
+    if(!held&&!sampling&&!context.geometry()&&!e.button&&!psPenInput.eraser(e)&&prefs.pen!=="none")shortcut(prefs.pen,true);
+    return startDraw(e);
   }
   function down(e){
     if(!on()||!e.target.closest("#ps-canvas-area")||e.target.closest("button,textarea,a,input,select,[contenteditable=true]"))return;
@@ -726,12 +732,9 @@ function createPsDrawingMode(api){
     const eat=()=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()};
     if(captured||extra.beforeDown()||modifyCanvasDown(e)){eat();return}
     if(psPenInput.is(e)){
-      if(e.button===2){eat();shortcut(prefs.squeeze,false,{x:e.clientX,y:e.clientY});return}
+      if(e.button===2&&!psPenInput.eraser(e)){eat();shortcut(prefs.squeeze,false,{x:e.clientX,y:e.clientY});return}
       if(e.button!==0&&e.button!==5&&!(e.buttons&32))return;
-      hover=null;lastPenAt=performance.now();
-      if(finger){abandonContact();restoreModified()}
-      if(!held&&!sampling&&!context.geometry()&&!e.button&&prefs.pen!=="none")shortcut(prefs.pen,true);
-      startDraw(e);return;
+      startPen(e);return;
     }
     if(e.isPrimary&&nav.size){
       for(const id of [...nav.keys()])if(!surface.hasPointerCapture(id))nav.delete(id);
@@ -743,11 +746,11 @@ function createPsDrawingMode(api){
     let firstGeo=null;
     if(editPointer&&e.button===0){firstGeo=editPointer;editPointer=null;api.cancel()}
     // A second touch promotes the first unfinished finger stroke to navigation.
-    if(finger&&e.pointerType==="touch"&&e.pointerId!==finger.id){
+    if(finger&&psPenInput.touch(e)&&e.pointerId!==finger.id){
       firstGeo=finger;abandonContact();restoreModified();
     }
-    const first=!firstGeo&&!nav.size&&!strokeDown,touch=e.pointerType==="touch";
-    const mouseTip=!touch&&prefs.tabletMouse&&e.button===0&&!e.sourceCapabilities?.firesTouchEvents;
+    const first=!firstGeo&&!nav.size&&!strokeDown,touch=psPenInput.touch(e);
+    const mouseTip=!touch&&prefs.tabletMouse&&e.button===0;
     const adjust=first&&touch&&prefs.hoverAdjust&&hover&&performance.now()-hover.at<1250;
     const assignment=first&&!adjust&&touch&&!held&&!sampling?prefs.touch:"none";
     const immediate=assignment!=="none"&&["eraser","mixer","assist","eyedropper"].includes(assignment);
@@ -781,11 +784,13 @@ function createPsDrawingMode(api){
     followContact(e);
     if(psPenInput.is(e)){
       // 有些板子按下先给出普通鼠标的 0.5，移动才给真实压力。还原平移并从原落点起笔。
-      if(!strokeDown&&e.buttons&1&&nav.size===1&&nav.has(e.pointerId)&&gesture?.max===1&&gesture.possiblePen){
+      if(!strokeDown&&psPenInput.pressed(e)&&nav.size===1&&nav.has(e.pointerId)&&gesture?.max===1&&gesture.possiblePen){
         const {possiblePen:first,anchor,panned}=gesture;
         if(panned)api.pan(anchor,anchor.x,anchor.y,anchor.d);
-        psPenInput.recognize(first);
-        if(startDraw(first))api.beginPen(first);
+        psPenInput.recognize(first,e);
+        // This move already left the original contact. Do not arm a long
+        // press at the old pan origin after promoting the stroke.
+        if(startPen(first)){api.beginPen(first);followContact(e)}
       }
       if(strokeDown&&penId===e.pointerId){lastPenAt=performance.now();announceInput(e)}
       else if(!e.buttons&&!e.pressure){hover={x:e.clientX,y:e.clientY,at:performance.now()};if(!quick.hidden)e.stopImmediatePropagation()}
@@ -886,7 +891,7 @@ function createPsDrawingMode(api){
       if(!on())return;
       clearStaleContact();
       if(!quick.hidden&&!e.target.closest('#ps-draw-quick,[data-paint="modify"],#ps-canvas-area')){quick.hidden=true;syncModifier()}
-      if(e.pointerType==="touch"){
+      if(psPenInput.touch(e)){
         palms.delete(e.pointerId);
         const second=finger&&e.target.closest("#ps-canvas-area");
         if(strokeDown&&!second||e.width>56&&e.height>56){

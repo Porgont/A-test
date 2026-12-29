@@ -1051,28 +1051,33 @@
       if(!l.visible||l.opacity<=0)continue;
       x.globalAlpha=l.opacity*(l.fx?.fillOpacity??100)/10000;
       x.globalCompositeOperation=l.blend==="normal"?"source-over":l.blend||"source-over";
-      if(l.region)layerPixels.draw(x,l.region);else x.drawImage(l.canvas,0,0);
+      if(l.region)layerPixels.draw(x,l.region);
+      else if(l.inkTiles){
+        const image=historyBitmap(l);
+        try{x.drawImage(image,0,0)}finally{image.width=image.height=1}
+      }else x.drawImage(l.canvas,0,0);
     }
     return c.toDataURL("image/png");
   }
   function captureRecentSnapshot(target){
     // 编码可以延后，缩略图和图层必须先取自同一文档。复用历史中的不可变像素。
     const state=target||{W,H,layers,history,histIdx,docMode,ppi:docPpi,panelData,channels:channelState,savedSelections,pathState:pathTools.snapshot(),
-      recentSlot:docs.find(d=>d.id===activeDocId)?.recentSlot,activeIdx,dirty,guides,drawing:!!drawingMode?.on()};
+      recentSlot:docs.find(d=>d.id===activeDocId)?.recentSlot,psdCopy:docs.find(d=>d.id===activeDocId)?.psdCopy,
+      activeIdx,dirty,guides,drawing:!!drawingMode?.on()};
     const frame=state.history[state.histIdx],saved=new Map((frame?.layers||[]).map(l=>[l.id,l]));
     const smart=new Map((frame?.smartSources||[]).map(s=>[s.id,s.canvas]));
     const list=state.layers.map(l=>{
       const item=saved.get(l.id);
       if(!item||frame.floating?.layerId===l.id)return {...layerPixels.copyProps(l),...historySource(l),canvas:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),mask:cloneCanvas(l.mask)};
-      return {...item,folded:l.folded,canvas:(item.inkTiles?historyBitmap(item):item.canvas)||l.canvas,
-        mask:item.maskTiles?historyBitmap({canvas:item.mask,inkTiles:item.maskTiles}):item.mask,
+      // Defer flattening immutable tile maps until their PNG is being encoded.
+      return {...item,folded:l.folded,canvas:item.canvas||l.canvas,
         smart:item.smart?{...item.smart,source:smart.get(item.smart.sourceId)||l.smart?.source}:null};
     });
     let thumb="";
     try{thumb=recentThumbnail(state.W,state.H,list,!target)}catch{}
     return {W:state.W,H:state.H,layers:list,thumb,docMode:state.docMode,ppi:state.ppi,panelData:state.panelData,
       channels:copyChannels(state.channels),savedSelections:new Map(state.savedSelections),pathState:state.pathState,revision:frame?.revision,slot:state.recentSlot,
-      activeIdx:state.activeIdx,dirty:state.dirty,guides:state.guides.map(g=>({...g})),drawing:!!state.drawing};
+      activeIdx:state.activeIdx,dirty:state.dirty,psdCopy:!!state.psdCopy,guides:state.guides.map(g=>({...g})),drawing:!!state.drawing};
   }
   function snapshotCurrentDoc(leaving=false){
     const d=docs.find(x=>x.id===activeDocId);if(!d)return;
@@ -1170,8 +1175,16 @@
     if(!docs.length){
       activeDocId=0;panelData=null;layers=[];activeIdx=0;multi.clear();editingMask=false;
       channelState=freshChannelState();releaseChannelPreview();releaseGpuInk();
-      history=[];histIdx=-1;selection=null;lastSelection=null;cropRect=null;xform=null;soloBackup=null;
-      dctx.clearRect(0,0,W,H);octx.clearRect(0,0,W,H);
+      history=[];histIdx=-1;histSourceIdx=0;histChangedIds=null;
+      selection=null;lastSelection=null;cropRect=null;xform=null;soloBackup=null;
+      commitSelFloat();snapshots=[];savedSelections.clear();guides=[];pathTools.restore();
+      docMode=colorModes.normalize();docPpi=72;psdImageResourcesRaw=null;
+      lastStroke=null;cloneSrc=null;quickAcc=quickLast=lastSeed=null;
+      // clearRect keeps the entire backing store alive on the empty home screen.
+      cachedWindow=null;sizePreviewKey="";
+      for(const c of [display,overlay,viewCanvas,cropScreen,scratchA,scratchB,scratchC,clipScratch,inkPreviewCanvas]){
+        if(c)c.width=c.height=1;
+      }
       syncEmptyState();renderDocTabs();renderLayerList();updateHistoryUI();updateSelFloat();
       return;
     }
@@ -1275,7 +1288,7 @@
     const region=layerPixels.read(l);
     if(region)return {canvas:region.canvas};
     if(base)return {canvas:base};
-    if(prior?.canvas&&!prior.region){
+    if(prior?.canvas&&!prior.region&&!needsTypeRefresh(prior)){
       if(reuse||step?.layer===l&&step.editMask)return {canvas:prior.canvas,inkTiles:prior.inkTiles};
       if(step?.layer===l){
         const tiles=historyTilesFor(l.canvas,prior.canvas,prior.inkTiles,step);
@@ -1335,17 +1348,50 @@
     for(const f of frames)f.dirty=f!==frame&&(!frame.revision||f.revision!==frame.revision);
   }
   function keepHistory(start,count){
-    history=history.slice(start,start+count);
+    // The open tab also references this array. Drop pruned states there too.
+    history.splice(start+count);
+    if(start)history.splice(0,start);
     histIdx=Math.max(0,histIdx-start);
     histSourceIdx=histSourceIdx>=start&&histSourceIdx<start+count?histSourceIdx-start:0;
   }
-  function pushHistory(label,f=null,selectionOnly=false,inkStep=null){
+  // Count each retained surface and backing buffer just once, even when
+  // document color data, layer descriptors and multiple frames refer to it.
+  function historyDropCount(frames){
+    const seen=new Set();let bytes=0;
+    function count(c){if(c&&!seen.has(c)){seen.add(c);bytes+=c.width*c.height*4}}
+    function samples(source){
+      if(!source||seen.has(source))return;
+      seen.add(source);
+      for(const view of [source.data,source.preview,source.bytes]){
+        const buffer=view?.buffer;
+        if(buffer&&!seen.has(buffer)){seen.add(buffer);bytes+=buffer.byteLength}
+      }
+    }
+    for(let i=frames.length-1;i>=0;i--){
+      const h=frames[i];
+      samples(h.docMode?.source);
+      count(h.selMask);count(h.lastSelection);count(h.floating?.origMask);count(h.floating?.floatCanvas);
+      for(const l of h.layers){
+        count(l.canvas);count(l.mask);count(l.backing?.canvas);count(l.backing?.mask);
+        samples(l._psdRaw?.high);samples(l._psdRaw?.mask16);samples(l._psdRaw?.rgb8);
+        if(l.smart)for(const f of l.smart.filters||[])count(f.scope?.mask);
+        for(const map of [l.inkTiles,l.maskTiles])if(map&&!seen.has(map)){seen.add(map);for(const t of map.values())count(t.canvas)}
+      }
+      for(const ch of h.channels?.list||[])count(ch.canvas);
+      if(h.refs)for(const mask of h.refs.saved.values())count(mask);
+      for(const s of h.smartSources||[])count(s.canvas);
+      if(frames.length-i>MAX_HIST+1||(frames.length-i>3&&bytes>768*1024*1024))return i+1;
+    }
+    return 0;
+  }
+  function pushHistory(label,f=null,selectionOnly=false,inkStep=null,restored=null){
     if(!f)commitSelFloat();
     if(adjBackup){adjBackup=null;resetAdjSliders()}
     if(!selectionOnly)dirty=true;
     const previous=history[histIdx];
-    const reuse=selectionOnly||!!f||!!inkStep?.pathOnly;
-    const prior=new Map(reuse&&previous?previous.layers.map(l=>[l.id,l]):[]);
+    const reuse=selectionOnly||!!f||!!inkStep?.pathOnly||!!restored;
+    const source=restored||previous;
+    const prior=new Map(reuse&&source?source.layers.map(l=>[l.id,l]):[]);
     const changedIds=histChangedIds;histChangedIds=null;
     const shared=new Map(!reuse&&changedIds&&previous?previous.layers.map(l=>[l.id,l]):[]);
     // 不保存活动图层引用或可写预览缓冲。浮动步骤仅记录偏移与不可变素材。
@@ -1363,32 +1409,19 @@
         fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
         textData:l.textData?cloneTextData(l.textData):null,
         ...historySource(l),
-        ...historyPixels(l,previous?.floating?.layerId===l.id?null:prior.get(l.id)||shared.get(l.id),inkStep,
+        ...historyPixels(l,source?.floating?.layerId===l.id?null:prior.get(l.id)||shared.get(l.id),inkStep,
           reuse||!!changedIds&&!changedIds.has(l.id),f?.layer===l&&!f.editingMask?f.baseCanvas:null),
-        ...historyMask(l,previous?.floating?.layerId===l.id?null:prior.get(l.id)||shared.get(l.id),inkStep,
+        ...historyMask(l,source?.floating?.layerId===l.id?null:prior.get(l.id)||shared.get(l.id),inkStep,
           reuse||!!changedIds&&!changedIds.has(l.id),f?.layer===l&&f.editingMask?f.baseCanvas:null),
         backing:l.backing?(prior.get(l.id)?.backing||(shared.has(l.id)&&!changedIds.has(l.id)&&!previous.floating&&shared.get(l.id).backing)||{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}):null
       })),
-      smartSources:collectSmartSources(layers,previous)
+      smartSources:collectSmartSources(layers,source)
     };
     if(histSourceIdx>histIdx)histSourceIdx=0;
-    history=history.slice(0,histIdx+1);
+    history.length=histIdx+1;
     history.push(snap);
-    // 按共享画布去重计费，包含选区和裁剪保留的画布外内容。
-    const seen=new Set();let bytes=0;
-    function count(c){if(c&&!seen.has(c)){seen.add(c);bytes+=c.width*c.height*4}}
-    for(let i=history.length-1;i>=0;i--){
-      const h=history[i];
-      count(h.selMask);count(h.lastSelection);count(h.floating?.origMask);count(h.floating?.floatCanvas);
-      for(const l of h.layers){
-        count(l.canvas);count(l.mask);count(l.backing?.canvas);count(l.backing?.mask);
-        for(const map of [l.inkTiles,l.maskTiles])if(map&&!seen.has(map)){seen.add(map);for(const t of map.values())count(t.canvas)}
-      }
-      for(const ch of h.channels?.list||[])count(ch.canvas);
-      if(h.refs)for(const mask of h.refs.saved.values())count(mask);
-      for(const s of h.smartSources||[])count(s.canvas);
-      if(history.length-i>MAX_HIST+1||(history.length-i>3&&bytes>768*1024*1024)){keepHistory(i+1,history.length-i-1);break}
-    }
+    const drop=historyDropCount(history);
+    if(drop)keepHistory(drop,history.length-drop);
     histIdx=history.length-1;
     if(previous&&!selectionOnly)scheduleAutosave();
     // Selection, note and final ink commits can skip a full render.
@@ -1434,6 +1467,10 @@
   }
   function restoreHistory(idx){
     if(idx<0||idx>=history.length)return;
+    // Never keep provisional pixels when a cancellation or preview is active.
+    const here=history[histIdx],snap=history[idx];
+    const reuse=idx!==histIdx&&here&&!action&&!adjBackup&&!textEdit&&!xform&&!gpuInkActive&&
+      !selFloatBuf&&!here.floating&&!snap.floating&&W===snap.W&&H===snap.H;
     // A second pointer can select a history state before the pen lifts.
     // Discard any provisional stroke before swapping its target bitmap.
     if(action?.pointerId!=null)cancelCanvasPointer(action);
@@ -1441,7 +1478,6 @@
     selFloatBuf=null;
     cancelTransform();cancelTextEdit();
     adjBackup=null;resetAdjSliders();
-    const snap=history[idx];
     const geometryChanged=W!==snap.W||H!==snap.H;
     restoreFrameRefs(snap.refs);
     panelData=snap.panelData||null;pathTools.restore(snap.pathState);
@@ -1465,9 +1501,15 @@
     dirty=snap.dirty;lastSelection=snap.lastSelection;
     selection=snap.selMask?maskSelection(cloneCanvas(snap.selMask)):null;
     const smartSourceMap=new Map((snap.smartSources||[]).map(s=>[s.id,cloneCanvas(s.canvas)]));
-    layers=snap.layers.map(l=>{
-      const canvas=restoredLayerCanvas(l),
-        mask=l.maskTiles?historyBitmap({canvas:l.mask,inkTiles:l.maskTiles}):cloneCanvas(l.mask);
+    layers=snap.layers.map((l,i)=>{
+      // The live surface is already private. Keep it for unchanged pixel layers
+      // only when the two frames also share the exact same replacement tiles.
+      const old=here?.layers[i],live=layers[i];
+      const same=reuse&&live?.id===l.id&&old?.id===l.id&&!l.region&&!old.region&&!layerPixels.read(live)&&
+        !l.isFolder&&!l.adjustment&&!l.smart&&!l.textData&&!l.shapeData&&!l.backing&&!old.backing;
+      const canvas=same&&l.canvas&&old.canvas===l.canvas&&old.inkTiles===l.inkTiles?live.canvas:restoredLayerCanvas(l);
+      const mask=same&&l.mask&&old.mask===l.mask&&old.maskTiles===l.maskTiles?live.mask:
+        l.maskTiles?historyBitmap({canvas:l.mask,inkTiles:l.maskTiles}):cloneCanvas(l.mask);
       const restored={
         id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
         _solid:!!l.solid,_solidBox:l.solidBox?{...l.solidBox}:null,_shapeClipped:!!l.shapeClipped,
@@ -1495,20 +1537,26 @@
     scheduleAutosave();
   }
   function snapCapture(label){
+    // Only committed pixels are represented in history. A floating cutout,
+    // live text or an adjustment preview still needs its own bitmap.
+    const frame=action||adjBackup||textEdit||xform||gpuInkActive?null:history[histIdx];
+    const saved=new Map((frame?.layers||[]).map(l=>[l.id,l]));
     return {
       refs:frameRefs(),
       label:label||"快照",lastSelection,dirty,docMode,panelData,pathState:pathTools.snapshot(),channels:copyChannels(channelState),W,H,activeIdx,editingMask,multi:[...multi],
-      selMask:selection?cloneCanvas(maskOf(selection)):null,
-      layers:layers.map(l=>({
-        id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
-        solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
-        fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
-        textData:l.textData?cloneTextData(l.textData):null,
-        ...historySource(l),canvas:(l.isFolder||l.adjustment)?null:layerPixels.read(l)?.canvas||cloneCanvas(l.canvas),
-        mask:cloneCanvas(l.mask),
-        backing:l.backing?{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}:null
-      })),
-      smartSources:collectSmartSources(layers)
+      selMask:selection?(frame?.selMask&&frame.selMask===selection.mask?frame.selMask:cloneCanvas(maskOf(selection))):null,
+      layers:layers.map(l=>{
+        const prior=frame?.floating?.layerId===l.id?null:saved.get(l.id);
+        return {
+          id:l.id,name:l.name,visible:l.visible,opacity:l.opacity,blend:l.blend,...extraState(l),
+          solid:!!l._solid,solidBox:l._solidBox?{...l._solidBox}:null,shapeClipped:!!l._shapeClipped,
+          fx:cloneFX(l.fx),isFolder:l.isFolder,folded:l.folded,folderId:l.folderId,
+          textData:l.textData?cloneTextData(l.textData):null,
+          ...historySource(l),...historyPixels(l,prior,null,true),...historyMask(l,prior,null,true),
+          backing:l.backing?(prior?.backing||{x:l.backing.x,y:l.backing.y,canvas:cloneCanvas(l.backing.canvas),mask:cloneCanvas(l.backing.mask)}):null
+        };
+      }),
+      smartSources:collectSmartSources(layers,frame)
     };
   }
   function snapApply(snap){
@@ -1555,6 +1603,10 @@
     if(drawingMode?.on())drawingMode.sync();
   }
   function updateHistoryUI(){
+    // A tab must not pin the old writable layers after an undo, or snapshots
+    // removed by Clear History. Ordinary strokes keep both arrays in place.
+    const doc=docs.find(d=>d.id===activeDocId);
+    if(doc&&(doc.layers!==layers||doc.snapshots!==snapshots))snapshotCurrentDoc();
     syncHistoryButtons();
     histListEl.innerHTML="";
     for(let i=history.length-1;i>=0;i--){
@@ -1578,7 +1630,7 @@
         const b=document.createElement("button");b.type="button";b.className="ps-hist-item ps-path-item";
         b.innerHTML=`<span>◈ ${s.label}</span><small>${s.W}×${s.H}</small>`;
         b.title="点击恢复该快照（可撤销）";
-        b.onclick=()=>{snapApply(s);pushHistory("恢复快照 · "+s.label);toast("已恢复快照："+s.label)};
+        b.onclick=()=>{snapApply(s);pushHistory("恢复快照 · "+s.label,null,false,null,s);toast("已恢复快照："+s.label)};
         snapList.append(b);
       });
     }
@@ -2441,7 +2493,7 @@
     if(dr)dctx.clearRect(dr.x,dr.y,dr.w,dr.h);
     else dctx.clearRect(0,0,W,H);
     paintLayerStack(dctx,layers.length,dr);
-    if(docMode.source&&(docMode.source.w!==W||docMode.source.h!==H))docMode={...docMode,source:undefined};
+    if(docMode.source&&!docMode.source.axis&&(docMode.source.w!==W||docMode.source.h!==H))docMode={...docMode,source:undefined};
     colorModes.apply(dctx,docMode,dr);
     // A pen sample changes pixels, not guides, selections or the layer
     // hierarchy. Refresh ancillary UI once at stroke end, even on large art.
@@ -3472,14 +3524,25 @@
       if(!full)c.fillRect(0,0,out.width,out.height);
       c.clearRect(-b.x,-b.y,W,H);c.drawImage(visible,-b.x,-b.y);return out;
     }
-    return {l,b,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
+    return {l,b,raw:l._psdRaw,canvas:l.canvas,mask:l.mask,td:l.textData,src:combine(l.canvas,b?.canvas),ms:combine(l.mask,b?.mask),
       solidBox:l._solid&&l._solidBox?{...l._solidBox}:null,
       sd:l.shapeData?{...l.shapeData,radii:l.shapeData.radii?[...l.shapeData.radii]:undefined,p0:l.shapeData.p0?{...l.shapeData.p0}:undefined,p1:l.shapeData.p1?{...l.shapeData.p1}:undefined}:null,
       shapeClipped:l._shapeClipped,shapeDrawnBounds:l._shapeDrawnBounds,smartWarp:l.smart?.warp||null,smartBounds:l.smart?smartBounds(l):null,
       smartSource:l.smart?.source||null,smartMatrix:l.smart?.matrix?[...l.smart.matrix]:null,smartVersion:l.smart?.version||1};
   }
+  function mapSamples({l,raw},m){
+    if(m.isIdentity)return;
+    if(raw?.high||raw?.mask16||raw?.rgb8){
+      l._psdRaw={...raw,high:photoshop.place(raw.high,m),mask16:photoshop.place(raw.mask16,m),rgb8:photoshop.place(raw.rgb8,m)};
+    }
+    if(layers.length===1&&layers[0]===l&&docMode.source){
+      const source=docMode.source===raw?.high?l._psdRaw.high:photoshop.place(docMode.source,m);
+      docMode={...docMode,source};
+    }
+  }
   function mapLayer(item,m,keep=false,interp=null){
     const {l,b,src,ms,td}=item,sx=b?.x||0,sy=b?.y||0;
+    if(keep)mapSamples(item,m);
     if(l.smart&&item.smartSource){
       const initial=matrixFromArray(item.smartMatrix);
       const next=m.multiply(initial);
@@ -3723,12 +3786,13 @@
   function moveSnapshot(l){
     const region=layerPixels.read(l);
     if(!region||l.mask||l.smart||l.shapeData||l.backing||!localStyle(l))return snapshot(l);
-    return {l,region,td:l.textData};
+    return {l,region,raw:l._psdRaw,td:l.textData};
   }
   function moveItems(items,dx,dy,commit){
     for(const item of items){
       const {l,region,td}=item;
       if(!region){mapLayer(item,new DOMMatrix().translate(dx,dy),!!commit);continue}
+      if(commit)mapSamples(item,new DOMMatrix().translate(dx,dy));
       // Position is relative to the pointer-down snapshot, never to a previous
       // preview. Keep the PSD raster and original font when translating text.
       layerPixels.attach(l,dx||dy?{...region,x:region.x+dx,y:region.y+dy}:region);
@@ -9895,8 +9959,17 @@
     if(act.shaped)return;
     if(psPenInput.is(e))act.pointerType="pen";
     const events=psPenInput.packets(e);
-    const last=events.at(-1),c=Math.cos(viewAngle),s=Math.sin(viewAngle),straight=e.shiftKey||act.assisted;
+    const c=Math.cos(viewAngle),s=Math.sin(viewAngle),straight=e.shiftKey||act.assisted;
     const add=sample=>{
+      const pen=penSample(sample,act.pointerType==="pen")||penSample(e);
+      if(pen){
+        // A pressure curve can map a real contact to zero. Filter hover
+        // packets using the raw sensor value, before locking an axis.
+        const raw=Number.isFinite(sample.pressure)?sample.pressure:e.pressure;
+        if((raw===0&&(act.hasPressure||!e.buttons))||(pen.t&&pen.t<act.lastSampleTime))return;
+        if(raw>0)act.hasPressure=true;
+        if(pen.t)act.lastSampleTime=pen.t;
+      }
       const dx=(sample.clientX-e.clientX)/zoom,dy=(sample.clientY-e.clientY)/zoom;
       let x=pt.x+c*dx+s*dy,y=pt.y+c*dy-s*dx;
       if(straight){
@@ -9904,13 +9977,6 @@
         act.axis??=Math.abs(x-act.sx)>Math.abs(y-act.sy)?"x":"y";
         if(act.axis==="x")y=act.sy;else x=act.sx;
       }else act.axis=null;
-      const pen=penSample(sample,act.pointerType==="pen")||penSample(e);
-      if(pen){
-        // Some digitizers send a hovering packet with the lift-off coordinates.
-        if((act.hasPressure&&pen.pressure===0)||(pen.t&&pen.t<act.lastSampleTime))return;
-        if(pen.pressure>0)act.hasPressure=true;
-        if(pen.t)act.lastSampleTime=pen.t;
-      }
       if(act.contact){
         if(Math.hypot(x-act.sx,y-act.sy)*zoom<.45){
           if(pen?.pressure>0)act.contact.pen=pen;
@@ -9922,8 +9988,9 @@
       act.stroke.point(x,y,pen,straight);
       noteEarlyInk(act,x,y,pen,straight);
     };
-    for(const sample of events)add(sample);
-    if(!last||last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure&&e.pressure!==.5)add(e);
+    // The parent may be aligned to the display refresh. It is a summary,
+    // not another physical sample to append after the coalesced list.
+    if(events.length){for(const sample of events)add(sample)}else add(e);
     brushes.meter(e);
     updateBrushCursor(e);
     // Preserve every hardware sample. Flush overlapping tile updates together
@@ -11885,15 +11952,7 @@
     if(f.kind==="camera")return openPhotoFilter(l,f);
     openFilterDialog(f.kind,{layer:l,kind:f.kind,params:{...f.params},seed:f.seed||1,f});
   }
-  /* ---------- PSD 导入（8-bit RGB，raw / RLE 图层、图层组、蒙版、文字字体与多字体分段）与分层导出 ---------- */
-  function unpackBitsPSD(src,start,end,out){
-    let i=start,o=0;const len=out.length;
-    while(i<end&&o<len){
-      const n=(src[i++]<<24)>>24;
-      if(n>=0){for(let k=0;k<n+1&&i<end&&o<len;k++)out[o++]=src[i++]}
-      else if(n!==-128){const c=src[i++];for(let k=0;k<1-n&&o<len;k++)out[o++]=c}
-    }
-  }
+  /* ---------- PSD / PSB 导入及分层导出 ---------- */
   function psdReadEngineStr(u8,i){
     const len=u8.length;
     const escByte=nb=>nb===0x72?0x0d:nb===0x6e?0x0a:nb===0x74?0x09:nb;
@@ -12387,181 +12446,140 @@
     }
     return result;
   }
-  async function parsePSD(ab){
-    // A merged image uses one zlib stream for all planes. Individual layer
-    // channels (including masks) each have a separate stream and dimensions.
-    // Cap cumulative inflation at one maximum-size RGBA document (1 GiB).
-    let zipRemaining=4*16384*16384;
-    async function unzipPlanes(bytes,width,height,count,predict){
-      const size=width*height,expected=size*count;
-      if(expected>zipRemaining)throw Error("PSD 解压数据量过大");
-      zipRemaining-=expected;
-      let inflate;
-      try{inflate=new DecompressionStream("deflate")}
-      catch{throw Error("当前浏览器不支持 PSD ZIP 解压，请升级浏览器")}
-      // Limit compressed input per pull as well as output. One inflate call
-      // can otherwise queue a very large expansion before the first read.
-      let pos=0,written=0;
-      const input=new ReadableStream({pull(controller){
-        if(pos===bytes.length){controller.close();return}
-        const next=Math.min(pos+8192,bytes.length);
-        controller.enqueue(bytes.subarray(pos,next));pos=next;
-      }});
-      const reader=input.pipeThrough(inflate).getReader(),planes=[];
+  const photoshop=createPsPsdCodec();
+  async function readPhotoshopFile(file,retain){
+    const info=photoshop.header(await file.slice(0,26).arrayBuffer());
+    if(photoshop.fits(info.w,info.h)&&file.size<=photoshop.limit){
+      try{return await parsePSD(await file.arrayBuffer(),retain)}
+      catch(error){
+        if(!retain||!(error instanceof photoshop.CapacityError))throw error;
+      }
+    }
+    // Batch and Place have no interactive document target for this decision.
+    if(!retain)throw Error("PSD 解压数据量过大，请先从「打开」选择合成副本");
+    return openLargePhotoshop(file,info);
+  }
+  function openLargePhotoshop(file,info){
+    const field=k=>$("ps-big-"+k),dlg=field("dialog"),map=field("map"),ctx=map.getContext("2d");
+    if(dlg.open)throw Error("请先处理正在打开的大型文档");
+    const {w,h,format,depth}=info,mode=field("mode"),max=field("max"),result=field("result"),button=field("open");
+    const fields=["x","y","w","h"].map(field),load=field("preview");
+    const controller=new AbortController(),{signal}=controller;
+    const listen=(el,type,fn)=>el.addEventListener(type,fn,{signal});
+    const region=(width,height)=>({x:0,y:0,width:w,height:h,outW:width,outH:height});
+    function scaleTo(width,height,area){
+      const s=Math.min(1,width/w,height/h,Math.sqrt(area/(w*h)));
+      return region(Math.max(1,Math.floor(w*s)),Math.max(1,Math.floor(h*s)));
+    }
+    const box=scaleTo(map.width,map.height,map.width*map.height),mx=(map.width-box.outW)/2,my=(map.height-box.outH)/2;
+    let thumb=null,busy=false,request=null,drag=null,rect=null,opened=null;
+    const write=(msg,warning=false)=>{result.textContent=msg;result.toggleAttribute("data-warning",warning)};
+    function refresh(){
+      const crop=mode.value==="crop";
+      field("region").hidden=!crop;field("limit").hidden=crop;
+      map.toggleAttribute("data-pick",crop&&!busy);
+      const [x,y,width,height]=fields.map(e=>e.valueAsNumber);
+      rect=crop?{x,y,width,height,outW:width,outH:height}:scaleTo(+max.value,+max.value,16000000);
+      const valid=!crop||fields.every(el=>Number.isInteger(el.valueAsNumber)&&el.validity.valid)&&
+        x+width<=w&&y+height<=h&&width*height<=16000000;
+      button.disabled=busy||!valid;
+      if(!busy)write(valid?`副本尺寸 ${rect.outW} × ${rect.outH} 像素 · RGB/${depth}`:
+        "区域须在原图内，单边不超过 16384 像素，总计不超过 1600 万像素",!valid);
+      ctx.clearRect(0,0,map.width,map.height);
+      ctx.fillStyle="#3a3d43";ctx.fillRect(mx,my,box.outW,box.outH);
+      if(thumb)ctx.drawImage(thumb,mx,my);
+      if(crop&&valid){
+        const sx=box.outW/w,sy=box.outH/h;
+        const left=mx+x*sx,top=my+y*sy,rw=Math.max(1,width*sx),rh=Math.max(1,height*sy);
+        ctx.beginPath();ctx.rect(mx,my,box.outW,box.outH);ctx.rect(left,top,rw,rh);
+        ctx.fillStyle="rgba(0,0,0,.56)";ctx.fill("evenodd");
+        ctx.lineWidth=5;ctx.strokeStyle="rgba(0,0,0,.65)";ctx.strokeRect(left,top,rw,rh);
+        ctx.lineWidth=3;ctx.strokeStyle="#71b6ff";ctx.strokeRect(left,top,rw,rh);
+      }
+    }
+    function center(e){
+      if(mode.value!=="crop"||busy||!thumb)return;
+      const b=map.getBoundingClientRect(),width=+fields[2].value,height=+fields[3].value;
+      const px=((e.clientX-b.left)*map.width/b.width-mx)/box.outW,py=((e.clientY-b.top)*map.height/b.height-my)/box.outH;
+      fields[0].value=clamp(Math.round(px*w-width/2),0,Math.max(0,w-width));
+      fields[1].value=clamp(Math.round(py*h-height/2),0,Math.max(0,h-height));
+      refresh();
+    }
+    async function thumbnail(){
+      request?.abort();const job=request=new AbortController();
+      load.disabled=true;load.textContent="正在读取预览…";
       try{
-        while(true){
-          const {done,value}=await reader.read();
-          if(done)break;
-          if(value.length>expected-written)throw Error();
-          // Validate all channels but retain only the RGBA planes in use.
-          for(let at=0;at<value.length;){
-            const c=Math.floor(written/size),offset=written%size,n=Math.min(size-offset,value.length-at);
-            if(c<4){
-              planes[c]??=new Uint8Array(size);
-              planes[c].set(value.subarray(at,at+n),offset);
-            }
-            at+=n;written+=n;
-          }
-        }
-        if(written!==expected)throw Error();
-      }catch{
-        await reader.cancel().catch(()=>{});
-        throw Error("PSD ZIP 数据损坏或长度不符");
-      }finally{reader.releaseLock()}
-      // For 8-bit ZIP prediction each scanline starts with an absolute byte.
-      if(predict)for(const plane of planes)for(let row=0;row<size;row+=width){
-        for(let i=row+1;i<row+width;i++)plane[i]+=plane[i-1];
+        const planes=await photoshop.readCopy(file,info,box,job.signal);
+        if(job.signal.aborted)return;
+        thumb=makeCanvas(box.outW,box.outH);
+        photoshop.unpackPixels(thumb,planes,box.outW,box.outH,0,0,depth,false);
+        load.hidden=true;refresh();
+      }catch(err){
+        if(!job.signal.aborted){write(err.message,true);load.disabled=false;load.textContent="重试预览"}
       }
-      return planes;
     }
-    if(ab.byteLength<26)throw Error("PSD 文件不完整");
-    const dv=new DataView(ab),u8b=new Uint8Array(ab);let p=0;
-    const U8=()=>dv.getUint8(p++),U16=()=>{const v=dv.getUint16(p);p+=2;return v},
-      I16=()=>{const v=dv.getInt16(p);p+=2;return v},U32=()=>{const v=dv.getUint32(p);p+=4;return v},
-      I32=()=>{const v=dv.getInt32(p);p+=4;return v},
-      readSig=()=>{const s=String.fromCharCode(u8b[p],u8b[p+1],u8b[p+2],u8b[p+3]);p+=4;return s};
-    if(readSig()!=="8BPS")throw Error("不是有效的 PSD 文件");
-    if(U16()!==1)throw Error("仅支持 PSD v1（PSB 暂不支持）");
-    p+=6;const channels=U16(),h=U32(),w=U32(),depth=U16(),mode=U16();
-    if(depth!==8)throw Error(depth===16?"暂不支持 16-bit PSD，请在 Photoshop 中另存为「8 位/通道」后重试":"仅支持 8-bit 色深");
-    if(mode!==3)throw Error("仅支持 RGB 彩色模式（灰度 / CMYK 请在 Photoshop 中转换后打开）");
-    if(channels<3||channels>56)throw Error("PSD 通道数超出范围");
-    if(w<1||h<1||w>16384||h>16384)throw Error("PSD 尺寸超出范围（最大 16384）");
-    const cmLen=U32();p+=cmLen;
-    if(p+4>ab.byteLength)throw Error("PSD 文件不完整");
-    const irLen=U32();
-    if(p+irLen>ab.byteLength)throw Error("PSD 文件不完整");
-    const imageResourcesRaw=u8b.slice(p,p+irLen);
-    const {angle:psdGlobalLightAngle,ppi}=psdResourceInfo(imageResourcesRaw);
-    p+=irLen;
-    if(p+4>ab.byteLength)throw Error("PSD 文件不完整");
-    const lmLen=U32(),lmEnd=p+lmLen;
-    if(lmEnd>ab.byteLength)throw Error("PSD 文件不完整");
-    let liPos=-1,liEnd=0;
-    if(lmLen>=4){
-      const liLen=U32();liEnd=p+liLen;
-      if(liEnd>lmEnd||liLen===1)throw Error("PSD 图层数据不完整");
-      if(liLen)liPos=p;
+    async function accept(){
+      if(busy||button.disabled)return;
+      busy=true;request?.abort();const job=request=new AbortController();
+      const choice=rect;
+      for(const el of [...fields,load,button,mode,max])el.disabled=true;
+      write("正在读取合成图…");
+      try{
+        const planes=await photoshop.readCopy(file,info,choice,job.signal);
+        if(job.signal.aborted)return;
+        const {outW:w,outH:h}=choice,canvas=makeCanvas(w,h);
+        const source=photoshop.unpackPixels(canvas,planes,w,h,0,0,depth,true);
+        const rgb8=depth===8?photoshop.rememberRGB(canvas.getContext("2d"),planes,w,h,0,0):null;
+        opened={...info,w,h,source,reduced:true,layers:[{name:"合成图",canvas,opacity:100,visible:true,blend:"source-over",high:source,rgb8}]};
+        dlg.close();
+      }catch(err){
+        if(job.signal.aborted)return;
+        busy=false;
+        for(const el of [...fields,load,button,mode,max])el.disabled=false;
+        load.textContent="重试预览";refresh();write(err.message,true);
+      }
     }
-    const records=[];
-    if(liPos>=0){
-      p=liPos;const count=Math.abs(I16());
-      for(let i=0;i<count;i++){
-        if(p+18>liEnd)throw Error("PSD 图层数据不完整");
-        const top=I32(),left=I32(),bottom=I32(),right=I32(),nch=U16(),chs=[];
-        if(nch>56)throw Error("PSD 通道数超出范围");
-        if(p+6*nch+16>liEnd)throw Error("PSD 图层数据不完整");
-        for(let c=0;c<nch;c++)chs.push({id:I16(),len:U32()});
-        readSig();const blend=readSig();const opacity=U8(),clipping=U8(),flags=U8();U8();
-        const extraLen=U32(),extraEnd=p+extraLen;
-        if(extraEnd>liEnd)throw Error("PSD 图层数据不完整");
-        const blank=()=>({top,left,bottom,right,chs,blend,opacity,clipping,flags,name:"",section:0,tysh:null,mask:null,locks:0,fillOp:255,label:0,lfxRaw:null,lrFxRaw:null});
-        if(p+4>extraEnd){p=extraEnd;records.push(blank());continue}
-        const maskLen=U32(),maskStart=p;let mask=null;
-        if(maskLen>=18&&maskStart+18<=extraEnd){
-          const mTop=I32(),mLeft=I32(),mBottom=I32(),mRight=I32(),mDefault=U8(),mFlags=U8();
-          mask={top:mTop,left:mLeft,bottom:mBottom,right:mRight,defaultColor:mDefault,flags:mFlags,w:Math.max(0,mRight-mLeft),h:Math.max(0,mBottom-mTop)};
-        }
-        p=maskStart+maskLen;
-        if(p+4>extraEnd){p=extraEnd;records.push({...blank(),mask});continue}
-        const brLen=U32();p+=brLen;
-        if(p>=extraEnd){p=extraEnd;records.push({...blank(),mask});continue}
-        const nmLen=U8();let name="";for(let k=0;k<nmLen&&p<extraEnd;k++)name+=String.fromCharCode(U8());
-        p+=(4-((1+nmLen)%4))%4;
-        let section=0,sectionBlend="",tysh=null,locks=0,fillOp=255,label=0,lfxRaw=null,lrFxRaw=null;const rawBlocks=[];
-        while(p+12<=extraEnd){
-          const bStart=p;
-          const sg=readSig(),key=readSig(),len=U32(),start=p;
-          if(sg!=="8BIM"&&sg!=="8B64")break;
-          const bEnd=Math.min(extraEnd,start+len+(len%2));
-          rawBlocks.push({key,sig:sg,bytes:u8b.slice(bStart,bEnd)});
-          if(key==="luni"){const nc=Math.min(U32(),Math.max(0,(len-4)>>1));let s="";for(let k=0;k<nc&&p+2<=start+len;k++)s+=String.fromCharCode(U16());if(s)name=s}
-          else if((key==="lsct"||key==="lsdk")&&len>=4&&start+len<=extraEnd){
-            section=U32();
-            // 旧文件只有分隔符类型。带 8BIM 的扩展块单独指定组的混合模式。
-            if(len>=12&&readSig()==="8BIM")sectionBlend=readSig();
-          }
-          else if(key==="TySh"){tysh=u8b.slice(start,Math.min(ab.byteLength,start+len))}
-          else if(key==="lfx2"||key==="lmfx"||key==="lfxs"){const b=u8b.slice(start,Math.min(ab.byteLength,start+len));if(!lfxRaw||key==="lfx2")lfxRaw=b}
-          else if(key==="lrFX"){lrFxRaw=u8b.slice(start,Math.min(ab.byteLength,start+len))}
-          else if(key==="lspf"&&len>=4){locks=new DataView(ab,start,4).getUint32(0)}
-          else if(key==="iOpa"&&len>=1){fillOp=u8b[start]}
-          else if(key==="lclr"&&len>=2){label=(u8b[start]<<8)|u8b[start+1]}
-          p=start+len+(len%2);
-        }
-        p=extraEnd;
-        records.push({top,left,bottom,right,chs,blend,opacity,clipping,flags,name,section,sectionBlend,tysh,mask,locks,fillOp,label,lfxRaw,lrFxRaw,rawBlocks});
-      }
-      for(const r of records){
-        const lw=Math.max(1,r.right-r.left),lh=Math.max(1,r.bottom-r.top),planes={};
-        if(lw>16384||lh>16384)throw Error("PSD 尺寸超出范围（最大 16384）");
-        let maskPlane=null;r.rawChs=[];
-        for(const ch of r.chs){
-          const startP=p,endP=startP+ch.len;
-          if(endP>liEnd)throw Error("PSD 图层通道数据破损");
-          const wantPixel=r.right>r.left&&r.bottom>r.top&&(ch.id===-1||ch.id===0||ch.id===1||ch.id===2);
-          const wantMask=ch.id===-2&&r.mask&&r.mask.w>0&&r.mask.h>0;
-          if(ch.len<2&&(wantPixel||wantMask))throw Error("PSD 图层通道数据破损");
-          if(p<endP)r.rawChs.push({id:ch.id,data:u8b.slice(startP,endP)});
-          if(p+2>endP){p=endP;continue}
-          const comp=U16();
-          if(wantPixel||wantMask){
-            const mw=wantMask?r.mask.w:lw,mh=wantMask?r.mask.h:lh;
-            if(mw>16384||mh>16384)throw Error("PSD 尺寸超出范围（最大 16384）");
-            let plane;
-            if(comp===0){
-              if(p+mw*mh>endP)throw Error("PSD 图层通道数据破损");
-              plane=u8b.subarray(p,p+mw*mh);
-            }else if(comp===1){
-              if(p+2*mh>endP)throw Error("PSD 图层通道数据破损");
-              const rowCounts=[];for(let y=0;y<mh;y++)rowCounts.push(U16());
-              if(p+rowCounts.reduce((a,b)=>a+b,0)>endP)throw Error("PSD 图层通道数据破损");
-              plane=new Uint8Array(mw*mh);
-              const rowBuf=new Uint8Array(mw);
-              for(let y=0;y<mh;y++){
-                const rs=Math.min(p,endP),re=Math.min(endP,rs+rowCounts[y]);rowBuf.fill(0);
-                unpackBitsPSD(u8b,rs,re,rowBuf);p=Math.min(endP,rs+rowCounts[y]);
-                plane.set(rowBuf,y*mw);
-              }
-            }else if(comp===2||comp===3){
-              [plane]=await unzipPlanes(u8b.subarray(p,endP),mw,mh,1,comp===3);
-            }else throw Error("暂不支持该 PSD 图像压缩方式");
-            if(wantMask)maskPlane=plane;else planes[ch.id]=plane;
-          }
-          p=endP;
-        }
-        r.planes=planes;r.lw=lw;r.lh=lh;r.maskPlane=maskPlane;
-      }
-      for(const r of records){
-        if(r.tysh){try{r.textData=psdParseTySh(r.tysh,r)}catch{r.textData=null}}
-        if(r.lfxRaw){try{r.fx=psdParseLfx2(r.lfxRaw,psdGlobalLightAngle)}catch{r.fx=null}}
-        if(!r.fx&&r.lrFxRaw){try{r.fx=psdParseLrFx(r.lrFxRaw)}catch{r.fx=null}}
-      }
+    field("name").textContent=file.name;
+    field("size").textContent=`${w} × ${h} · ${format} · RGB/${depth}`;
+    const cw=Math.min(w,2048),ch=Math.min(h,2048);
+    const values=[Math.floor((w-cw)/2),Math.floor((h-ch)/2),cw,ch];
+    mode.value="fit";max.value="4096";
+    for(const [i,el] of fields.entries()){
+      el.max=[w-1,h-1,Math.min(16384,w),Math.min(16384,h)][i];el.value=values[i];
+    }
+    for(const el of [...fields,mode,max]){el.disabled=false;listen(el,"input",refresh)}
+    listen(map,"pointerdown",e=>{
+      if(e.button!==0||busy||mode.value!=="crop")return;
+      drag=e.pointerId;map.setPointerCapture(drag);center(e);
+    });
+    listen(map,"pointermove",e=>{if(e.pointerId===drag)center(e)});
+    listen(map,"lostpointercapture",()=>{drag=null});
+    load.hidden=false;load.disabled=false;load.textContent="加载合成图预览";
+    listen(load,"click",thumbnail);listen(button,"click",accept);
+    refresh();dlg.showModal();
+    if(file.size<=64*1024*1024)thumbnail();
+    return new Promise(resolve=>dlg.addEventListener("close",()=>{
+      request?.abort();controller.abort();
+      if(thumb)thumb.width=thumb.height=1;
+      ctx.clearRect(0,0,map.width,map.height);resolve(opened);
+    },{once:true}));
+  }
+  async function parsePSD(ab,retain=true){
+    const file=photoshop.open(ab),{w,h,records,depth,large,format}=file;
+    const imageResourcesRaw=retain?file.resources.slice():null;
+    const {angle:psdGlobalLightAngle,ppi}=psdResourceInfo(file.resources);
+    const detailed=retain&&depth===16;
+    // Bound expanded layer surfaces independently of the compressed file
+    // size. In particular many tiny masks can each expand to the full canvas.
+    let allocated=0;
+    function reserve(size){
+      allocated+=size;
+      if(allocated>photoshop.limit)throw new photoshop.CapacityError("PSD 解压数据量过大");
     }
     const blendMap={norm:"source-over",mul:"multiply",scrn:"screen",over:"overlay",dark:"darken",lite:"lighten",diff:"difference",sLit:"soft-light",hLit:"hard-light",lLit:"linear-light",vLit:"vivid-light",pLit:"pin-light",div:"color-dodge",idiv:"color-burn",lDd:"lighter",lddg:"lighter",smud:"color",fsub:"color",fdiv:"color",hue:"hue",sat:"saturation",colr:"color",lum:"luminosity"};
     const LABEL_COLORS={1:"#e5484d",2:"#f76b15",3:"#f5c518",4:"#30a46c",5:"#3e8bed",6:"#8e4ec6",7:"#8b8d98"};
     const outLayers=[];let folderSeq=100000,groupSeq=0;const stack=[];
-    const usable=records.filter(r=>r.section||(r.planes&&r.right>r.left&&r.bottom>r.top));
+    const usable=records.filter(r=>r.section||r.lw&&r.lh);
     // PSD 图层记录按「自底向上」存储，直接正序遍历即可还原 Photoshop 图层顺序
     for(const r of usable){
       if(r.section===3){stack.push({id:++folderSeq});continue}
@@ -12575,23 +12593,39 @@
           visible:!(r.flags&2),opacity:Math.round(r.opacity/255*100),rawOpacity:r.opacity,blend,colorLabel:LABEL_COLORS[r.label]||"",canvas:null});
         continue;
       }
-      // Preserve the layer's local coordinates. A 27 × 30 label should not cost
-      // a full poster's worth of pixel storage just because it lives near the bottom.
-      const tight=layerPixels.worthwhile(w,h,usable.length)&&!r.maskPlane;
-      const x=tight?Math.max(0,r.left):0,y=tight?Math.max(0,r.top):0;
-      const cw=tight?Math.max(1,Math.min(w,r.right)-x):w,ch=tight?Math.max(1,Math.min(h,r.bottom)-y):h;
-      const canvas=makeCanvas(cw,ch),c=canvas.getContext("2d"),img=c.createImageData(r.lw,r.lh),dd=img.data;
-      const R=r.planes[0]||new Uint8Array(r.lw*r.lh),G=r.planes[1]||R,B=r.planes[2]||R,A=r.planes[-1]||new Uint8Array(r.lw*r.lh).fill(255);
-      for(let k=0;k<r.lw*r.lh;k++){dd[k*4]=R[k];dd[k*4+1]=G[k];dd[k*4+2]=B[k];dd[k*4+3]=A[k]}
-      c.putImageData(img,r.left-x,r.top-y);
+      const {planes,rawChs}=await file.layer(r,retain);
+      const maskPlane=planes[-2],maskEnabled=maskPlane&&!(r.mask.flags&2);
+      if(r.tysh){try{r.textData=psdParseTySh(r.tysh,r)}catch{r.textData=null}}
+      if(r.lfxRaw){try{r.fx=psdParseLfx2(r.lfxRaw,psdGlobalLightAngle)}catch{r.fx=null}}
+      if(!r.fx&&r.lrFxRaw){try{r.fx=psdParseLrFx(r.lrFxRaw)}catch{r.fx=null}}
+      // Compact layers are kept at their own location. Retain all original
+      // 16-bit samples separately from the Canvas 2D compositing surface.
+      const outside=r.left<0||r.top<0||r.right>w||r.bottom>h;
+      const tight=!maskEnabled&&(outside||layerPixels.worthwhile(w,h,usable.length));
+      const x=tight?r.left:0,y=tight?r.top:0;
+      const cw=tight?r.lw:w,ch=tight?r.lh:h;
+      reserve(cw*ch*4+(detailed?r.lw*r.lh*8:0)+(maskEnabled?w*h*4:0));
+      const canvas=makeCanvas(cw,ch);
+      const high=photoshop.unpackPixels(canvas,planes,r.lw,r.lh,r.left-x,r.top-y,depth,detailed,false,reserve);
+      if(high)Object.assign(high,{x:r.left,y:r.top});
+      const rgb8=retain&&depth===8?photoshop.rememberRGB(canvas.getContext("2d"),planes,r.lw,r.lh,r.left-x,r.top-y,reserve):null;
+      if(rgb8)Object.assign(rgb8,{x:r.left,y:r.top});
       const patch=tight?layerPixels.patch(canvas,x,y,w,h):null;
-      if(patch&&cw===r.lw&&ch===r.lh)layerPixels.measureAlpha(canvas,A);
-      r.planes=null;
-      let maskCanvas=null;
-      if(r.maskPlane&&r.mask){
-        maskCanvas=makeCanvas(w,h);const mc=maskCanvas.getContext("2d"),mi=mc.createImageData(r.mask.w,r.mask.h),md=mi.data;
-        for(let k=0;k<r.mask.w*r.mask.h;k++){md[k*4]=255;md[k*4+1]=255;md[k*4+2]=255;md[k*4+3]=r.maskPlane[k]}
-        try{mc.putImageData(mi,r.mask.left,r.mask.top)}catch{maskCanvas=null}
+      if(patch&&cw===r.lw&&ch===r.lh&&depth===8&&planes[-1])layerPixels.measureAlpha(canvas,planes[-1]);
+      let maskCanvas=null,mask16=null;
+      if(maskPlane){
+        const m=r.mask;
+        if(maskEnabled){
+          maskCanvas=makeCanvas(w,h);
+          if(m.defaultColor){
+            const c=maskCanvas.getContext("2d");
+            c.fillStyle="#fff";c.globalAlpha=m.defaultColor/255;c.fillRect(0,0,w,h);c.globalAlpha=1;
+          }
+        }
+        if(detailed||retain&&!maskEnabled)reserve(m.w*m.h*2);
+        mask16=photoshop.unpackPixels(maskCanvas,{"-1":maskPlane},m.w,m.h,m.left,m.top,depth,detailed,true);
+        if(retain&&!maskEnabled&&depth===8)mask16={w:m.w,h:m.h,data:Uint16Array.from(maskPlane,b=>b*257)};
+        if(mask16)Object.assign(mask16,{x:m.left,y:m.top,disabled:!maskEnabled,defaultColor:m.defaultColor});
       }
       outLayers.push({
         name:r.name||("图层 "+(outLayers.length+1)),canvas,patch,
@@ -12603,40 +12637,45 @@
         textData:r.textData||null,fx:r.fx||null,
         rawTysh:r.tysh||null,rawLfx2:r.lfxRaw||null,rawLrFx:r.lrFxRaw||null,
         rawRect:{left:r.left,top:r.top,w:r.lw,h:r.lh},
-        rawBlocks:r.rawBlocks||[],rawChs:r.rawChs||[],rawFlags:r.flags,rawLocks:r.locks||0,rawFillOp:r.fillOp,rawLabel:r.label
+        high,mask16,rgb8,rawBlocks:r.rawBlocks,rawChs,rawFlags:r.flags,rawLocks:r.locks||0,rawFillOp:r.fillOp,rawLabel:r.label
       });
     }
-    if(!outLayers.length){
-      p=lmEnd;if(p+2>ab.byteLength)throw Error("PSD 缺少合成图数据");
-      const comp=U16(),total=w*h;
-      let planes=[];
-      if(comp===0){
-        if(p+channels*total>ab.byteLength)throw Error("PSD 合成图数据不完整");
-        for(let c=0;c<Math.min(4,channels);c++)planes.push(u8b.subarray(p+c*total,p+(c+1)*total));
-      }else if(comp===1){
-        if(p+2*channels*h>ab.byteLength)throw Error("PSD 合成图数据不完整");
-        const counts=[];for(let c=0;c<channels;c++)for(let y=0;y<h;y++)counts.push(U16());
-        if(p+counts.reduce((a,b)=>a+b,0)>ab.byteLength)throw Error("PSD 合成图数据不完整");
-        planes=Array.from({length:Math.min(4,channels)},()=>new Uint8Array(total));
-        let ci=0;
-        for(let c=0;c<channels;c++){
-          const rowBuf=new Uint8Array(w);
-          for(let y=0;y<h;y++){
-            const cnt=counts[ci++]||0,rs=p;unpackBitsPSD(u8b,rs,rs+cnt,rowBuf);p=rs+cnt;
-            if(c<planes.length)planes[c].set(rowBuf,y*w);
-          }
-        }
-      }else if(comp===2||comp===3){
-        planes=await unzipPlanes(u8b.subarray(p),w,h,channels,comp===3);
-      }else throw Error("暂不支持该 PSD 图像压缩方式");
-      const canvas=makeCanvas(w,h),c=canvas.getContext("2d"),img=c.createImageData(w,h),dd=img.data;
-      const alpha=channels>=4?planes[3]:null;
-      for(let k=0;k<total;k++){dd[k*4]=planes[0][k];dd[k*4+1]=planes[1][k];dd[k*4+2]=planes[2][k];dd[k*4+3]=alpha?alpha[k]:255}
-      c.putImageData(img,0,0);outLayers.push({name:"背景",canvas,opacity:100,blend:"source-over",visible:true});
+    let source=null;
+    function mergedChannels(planes){
+      if(planes[3])planes[-1]=planes[3];
+      return planes;
     }
-    return {w,h,layers:outLayers,imageResourcesRaw,ppi};
+    if(!outLayers.length||outLayers.every(l=>l.isFolder)){
+      reserve(w*h*(detailed?12:4));
+      const planes=mergedChannels(await file.composite());
+      const canvas=makeCanvas(w,h);
+      source=photoshop.unpackPixels(canvas,planes,w,h,0,0,depth,detailed,false,reserve);
+      const rgb8=retain&&depth===8?photoshop.rememberRGB(canvas.getContext("2d"),planes,w,h,0,0,reserve):null;
+      outLayers.unshift({name:"背景",canvas,opacity:100,blend:"source-over",visible:true,high:source,rgb8});
+    }else if(detailed){
+      // The editable layer data is authoritative. A merged image is optional
+      // when Photoshop's "Maximize compatibility" was disabled.
+      const only=outLayers.length===1&&outLayers[0];
+      if(only?.high&&!only.high.x&&!only.high.y&&only.high.w===w&&only.high.h===h&&
+          !only.mask&&only.visible&&only.opacity===100&&only.fillOpacity===100&&!only.fx&&only.blend==="source-over"){
+        source=only.high;
+      }else if(file.hasComposite&&allocated+w*h*8<=photoshop.limit){
+        try{
+          const planes=mergedChannels(await file.composite());
+          source=photoshop.unpackPixels(null,planes,w,h,0,0,depth,true);
+        }catch{/* Missing or unusable compatibility composite: retain all editable layers. */}
+      }
+    }
+    return {w,h,layers:outLayers,imageResourcesRaw,ppi,source,depth,large,format};
   }
   /* ---------- PSD 分层导出（自底向上顺序、图层组、蒙版、锁定、剪贴、填充不透明度与透明合成图） ---------- */
+  // Share the exact same editable-type decision between preflight and export.
+  function originalTypeRect(l){
+    const r=l._psdRaw?.rect;
+    if(!l._psdRaw?.tysh||!l.textData||!l._psdSig?.text||l.mask||!r||r.w<=0||r.h<=0||
+       r.left<0||r.top<0||r.left+r.w>W||r.top+r.h>H)return null;
+    try{return JSON.stringify(l.textData)===l._psdSig.text?r:null}catch{return null}
+  }
   function exportPSD(opts={}){
     if(!docs.length)return;
     commitTransform();commitTextEdit();render();
@@ -12645,7 +12684,8 @@
     let autoConverted=0;
     for(const g of liveGlass){if(materializeGlassLayer(g,{silent:true}))autoConverted++}
     if(autoConverted){commitTransform();commitTextEdit();render()}
-    const w=W,h=H,total=w*h;
+    const w=W,h=H,large=opts.format==="psb",ext=large?"psb":"psd";
+    const depth=docMode.depth===16?16:8;
     const pixLayers=layers.filter(l=>!l.isFolder&&!l.adjustment);
     if(!pixLayers.length){toast("没有可导出的像素图层");return}
     const U16=v=>{const b=new Uint8Array(2);new DataView(b.buffer).setUint16(0,v);return b};
@@ -12653,6 +12693,13 @@
     const U32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,v);return b};
     const I32=v=>{const b=new Uint8Array(4);new DataView(b.buffer).setInt32(0,v);return b};
     const ASC=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b};
+    function sectionSize(n){
+      if(!large&&n>0xffffffff)throw Error("文件过大，请存储为 PSB");
+      if(!large)return U32(n);
+      const b=new Uint8Array(8),v=new DataView(b.buffer);
+      v.setUint32(0,Math.floor(n/4294967296));v.setUint32(4,n);
+      return b;
+    }
     const blendKey={"source-over":"norm","pass-through":"pass",multiply:"mul ",screen:"scrn",overlay:"over",darken:"dark",lighten:"lite",difference:"diff","soft-light":"sLit","hard-light":"hLit","linear-light":"lLit","vivid-light":"vLit","pin-light":"pLit","color-dodge":"div ","color-burn":"idiv",lighter:"lddg",hue:"hue ",saturation:"sat ",color:"colr",luminosity:"lum "};
     const labelIdx={"#e5484d":1,"#f76b15":2,"#f5c518":3,"#30a46c":4,"#3e8bed":5,"#8e4ec6":6,"#8b8d98":7};
     // 与 Photoshop/ag-psd 一致：Pascal 名称只用可打印 ASCII（非 ASCII 用 ? 占位），完整名称交给 luni（UTF-16BE 且块长按 4 字节补齐并计入长度）
@@ -12700,40 +12747,42 @@
     function pushPixelLayer(l,srcCanvas){
       const region=!srcCanvas&&!l.mask?layerPixels.read(l):null;
       const cv=srcCanvas||region?.canvas||l.ctx.canvas;
-      // 仅当文字内容/位置/变换与样式均未改动且无蒙版时，才原样写回原始 TySh 及原图层矩形
-      let rawTysh=null,tr=null;
-      if(l._psdRaw?.tysh&&l.textData&&l._psdSig?.text&&!l.mask){
-        try{
-          const rr=l._psdRaw.rect;
-          // 移动、缩放、旋转会改 textData 里的 x/y/w/h/matrix，改字改样式也会改签名；缺字回退重绘像素不影响该签名
-          if(JSON.stringify(l.textData)===l._psdSig.text&&rr&&rr.w>0&&rr.h>0&&rr.left>=0&&rr.top>=0&&rr.left+rr.w<=w&&rr.top+rr.h<=h){rawTysh=l._psdRaw.tysh;tr=rr;}
-        }catch{}
-      }
+      const tr=originalTypeRect(l),rawTysh=tr?l._psdRaw.tysh:null;
       const rawObj=l._psdRaw||null;
-      const useRawChs=!!(rawTysh&&rawObj?.chs?.length);
+      const useRawChs=!!(rawTysh&&rawObj?.chs?.length&&(rawObj.depth||8)===depth&&!!rawObj.large===large);
       const rw=tr?.w??region?.canvas.width??w,rh=tr?.h??region?.canvas.height??h;
-      const rl=tr?.left??region?.x??0,rt=tr?.top??region?.y??0,rtotal=rw*rh;
+      const rl=tr?.left??region?.x??0,rt=tr?.top??region?.y??0;
+      const inactive=!l.mask&&rawObj?.mask16?.disabled?rawObj.mask16:null;
       let chans=[];
       if(useRawChs){
-        // 未修改的导入文字层：连原始通道数据（含 RLE 压缩）一起原样写回，
-        // 避免 Photoshop 因图层像素缓存与文字引擎不一致而提示「文本图层需要更新」
-        chans=rawObj.chs.map(c=>({id:c.id,wire:c.data}));
+        chans=rawObj.chs.filter(ch=>ch.id!==-2).map(ch=>({id:ch.id,wire:ch.data}));
       }else{
-        const A=new Uint8Array(rtotal),R=new Uint8Array(rtotal),G=new Uint8Array(rtotal),B=new Uint8Array(rtotal);
-        const img=cv.getContext("2d").getImageData(rl-(region?.x??0),rt-(region?.y??0),rw,rh).data;
-        for(let i=0;i<rtotal;i++){const q=4*i;R[i]=img[q];G[i]=img[q+1];B[i]=img[q+2];A[i]=img[q+3]}
-        if(l.mask)chans.push({id:-2,data:l.mask.getContext("2d").getImageData(0,0,w,h).data.filter((_,i)=>i%4===3)});
+        const src=depth===16?rawObj?.high:rawObj?.rgb8;
+        const [R,G,B,A]=photoshop.planar(cv,{w:rw,h:rh,x:rl,y:rt,ox:region?.x,oy:region?.y},depth,src);
         chans.push({id:-1,data:A},{id:0,data:R},{id:1,data:G},{id:2,data:B});
       }
+      if(l.mask){
+        const [mask]=photoshop.planar(l.mask,{w,h},depth,rawObj?.mask16,true);
+        chans.push({id:-2,data:mask});
+      }else if(inactive){
+        const mask=new Uint8Array(inactive.data.length*depth/8);
+        for(let i=0;i<inactive.data.length;i++){
+          const value=inactive.data[i];
+          if(depth===8)mask[i]=Math.round(value/257);
+          else{mask[2*i]=value>>>8;mask[2*i+1]=value}
+        }
+        chans.push({id:-2,data:mask});
+      }
       const rec=[I32(rt),I32(rl),I32(rt+rh),I32(rl+rw),U16(chans.length)];
-      for(const ch of chans)rec.push(I16(ch.id),U32(ch.wire?ch.wire.length:2+rtotal));
+      for(const ch of chans)rec.push(I16(ch.id),sectionSize(ch.wire?ch.wire.length:2+ch.data.length));
       // 保留源图层标志字节里的 Photoshop 内部位（文字层常带 0x20），仅按当前可见性/透明锁定更新对应位
       let layerFlags=l.visible?8:10;
       if(rawObj?.flags!=null)layerFlags=(rawObj.flags&~0x0b)|(l.visible?0x08:0x0a)|(l.alphaLock?1:0);
       rec.push(ASC("8BIM"),ASC(blendKey[l.blend]||"norm"),new Uint8Array([Math.round((l.opacity??100)/100*255),l.clipped?1:0,layerFlags,0]));
       const ex=[];
-      if(l.mask){
-        const md=U32(20);ex.push(md,I32(0),I32(0),I32(h),I32(w),new Uint8Array([0,0,0,0]));
+      if(l.mask||inactive){
+        const m=inactive||{x:0,y:0,w,h};
+        ex.push(U32(20),I32(m.y),I32(m.x),I32(m.y+m.h),I32(m.x+m.w),new Uint8Array([m.defaultColor||0,inactive?2:0,0,0]));
       }else ex.push(U32(0));
       ex.push(U32(0));
       ex.push(...pascalBlock(l.name));
@@ -12755,7 +12804,7 @@
         if(key==="iOpa"){if(fill===Number(rawObj.fillOp??255)){ex.push(blk.bytes);emittedFill=true}continue}
         if(key==="lclr"){if(lab===Number(rawObj.label??0)){ex.push(blk.bytes);emittedLclr=true}continue}
         if(key==="lsct"||key==="lsdk"||key==="PlLd"||key==="SoLd")continue;
-        ex.push(blk.bytes);
+        ex.push(photoshop.wireBlock(blk,large));
       }
       if(!emittedLuni)ex.push(...luniBlock(l.name));
       if(locks&&!emittedLspf){const b=new Uint8Array(16);b.set(ASC("8BIM"),0);b.set(ASC("lspf"),4);const v=new DataView(b.buffer);v.setUint32(8,4);v.setUint32(12,locks);ex.push(b)}
@@ -12785,10 +12834,15 @@
       }
       const exLen=ex.reduce((s,a)=>s+a.length,0);
       rec.push(U32(exLen),...ex);recChunks.push(...rec);layerRecCount++;
+      const parts=[];
       for(const ch of chans){
-        if(ch.wire){chanChunks.push(ch.wire);continue}
-        const cd=new Uint8Array(2+rtotal);cd.set(ch.data,2);chanChunks.push(cd);
+        if(ch.wire){parts.push(ch.wire);continue}
+        parts.push(U16(0),ch.data);
       }
+      // Finish each large layer before visiting the next one. A final Blob
+      // may reference these immutable parts without retaining every JS plane.
+      if(parts.reduce((n,part)=>n+part.length,0)>=4*1024*1024)chanChunks.push(new Blob(parts));
+      else chanChunks.push(...parts);
     }
     function glassBelowCanvas(idx){
       const c=makeCanvas(w,h),xc=c.getContext("2d");
@@ -12819,15 +12873,20 @@
     }
     for(const l of roots)pushUnit(l);
     if(written.size!==layers.length)for(const l of layers)pushUnit(l);
+    if(layerRecCount>32767)throw Error("PSD / PSB 图层数量超过限制");
     const header=new Uint8Array(26),hv=new DataView(header.buffer);
-    header.set([56,66,80,83]);hv.setUint16(4,1);hv.setUint16(12,4);hv.setUint32(14,h);hv.setUint32(18,w);hv.setUint16(22,8);hv.setUint16(24,3);
+    header.set([56,66,80,83]);hv.setUint16(4,large?2:1);hv.setUint16(12,4);hv.setUint32(14,h);hv.setUint32(18,w);hv.setUint16(22,depth);hv.setUint16(24,3);
     const body=[I16(-layerRecCount),...recChunks,...chanChunks];
-    // Photoshop 写出的 layer info 段长度必须是 4 的倍数；不足补 0（与真实 PSD / ag-psd 一致）
-    const bodyLen=body.reduce((s,a)=>s+a.length,0),padLen=(4-(bodyLen%4))%4,pad=new Uint8Array(padLen),declLen=bodyLen+padLen;
-    const lmChunks=[U32(declLen),...body,pad,U32(0)];
-    const lmLen=lmChunks.reduce((s,a)=>s+a.length,0);
-    const cr=new Uint8Array(total),cg=new Uint8Array(total),cb=new Uint8Array(total),ca=new Uint8Array(total),dim=dctx.getImageData(0,0,w,h).data;
-    for(let i=0;i<total;i++){const q=i*4;cr[i]=dim[q];cg[i]=dim[q+1];cb[i]=dim[q+2];ca[i]=dim[q+3]}
+    const bytes=items=>items.reduce((s,a)=>s+(a.size??a.length),0);
+    const bodyLen=bytes(body),padLen=(4-bodyLen%4)%4,pad=new Uint8Array(padLen),declLen=bodyLen+padLen;
+    // In 16-bit documents the main layer info is empty. Lr16 contains a
+    // signed layer count followed by the records and their channel data.
+    const lmChunks=depth===16?
+      [sectionSize(0),U32(0),ASC("8BIMLr16"),sectionSize(declLen),...body,pad,ASC("8BIMMt16"),sectionSize(0)]:
+      [sectionSize(declLen),...body,pad,U32(0)];
+    const lmLen=bytes(lmChunks);
+    const original=docMode.space==="rgb"&&!docMode.exposure?docMode.source:null;
+    const [cr,cg,cb,ca]=photoshop.planar(display,{w,h},depth,original);
     // 图像资源段：优先原样写回源 PSD 的全部资源（全局光 1037、高度 1049、分辨率 1005、VersionInfo 1057 等），
     // 避免 Photoshop 打开导出文件时把全局光角度重置为默认 30°，或提示「某些文本图层需要更新」。
     let resBytes=psdImageResourcesRaw;
@@ -12846,9 +12905,9 @@
       const view=new DataView(resBytes.buffer);
       view.setUint32(info.offset,fixedPpi);view.setUint32(info.offset+8,fixedPpi);
     }
-    const blob=new Blob([header,new Uint8Array(4),U32(resBytes.length),resBytes,U32(lmLen),...lmChunks,new Uint8Array([0,0]),cr,cg,cb,ca],{type:"image/vnd.adobe.photoshop"});
+    const blob=new Blob([header,new Uint8Array(4),U32(resBytes.length),resBytes,sectionSize(lmLen),...lmChunks,new Uint8Array([0,0]),cr,cg,cb,ca],{type:"image/vnd.adobe.photoshop"});
     const base=String(opts.name||docName.replace(/\.[^.]+$/,"")||"未命名").replace(/\.(psd|psb)$/i,"")||"未命名";
-    const fileName=base+".psd";
+    const fileName=base+"."+ext;
     if(opts.download!==false){
       const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fileName;a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),5000);
@@ -12856,7 +12915,7 @@
     if(opts.trackName){
       docName=fileName;dirty=false;markSaved(history[histIdx],history);renderDocTabs();
     }
-    if(!opts.silent)toast(`已保存分层 PSD：${fileName}（${layerRecCount} 条记录）`);
+    if(!opts.silent)toast(`已保存分层 ${ext.toUpperCase()}：${fileName}（${layerRecCount} 条记录）`);
     return blob;
   }
   const CUSTOM_SHAPE_DEFS={
@@ -13785,7 +13844,7 @@
     const isCircle=["brush","pencil","eraser","clone","heal","histbrush","quick","replaceColor","mixer"].includes(tool)&&!e.altKey&&!spaceDown&&!xform;
     const drawing=inDrawing(),pen=psPenInput.is(e),pressed=!!(e.buttons||action?.pointerType==="pen"||drawingMode?.contact());
     const cursor=drawing?drawingMode.prefs.cursor:"both";
-    if(!isCircle||e.pointerType==="touch"||drawing&&((!psPenInput.is(e)&&brushes.penOnly())||!["brush","eraser","pencil","mixer"].includes(tool)||
+    if(!isCircle||psPenInput.touch(e)||drawing&&((!pen&&brushes.penOnly())||!["brush","eraser","pencil","mixer"].includes(tool)||
       cursor==="off"||cursor==="hover"&&pressed||cursor==="paint"&&!pressed)){
       showBrushCursor(false);return;
     }
@@ -13884,7 +13943,7 @@
     openCanvasContextMenu(e.clientX,e.clientY);
   },true);
   canvasArea.addEventListener("pointerdown",e=>{
-    if(!drawingSurface(e)||e.pointerType!=="touch")return;
+    if(!drawingSurface(e)||e.pointerType!=="touch"||psPenInput.is(e))return;
     recentCanvasTouch=performance.now();
     touchTap=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY,at:recentCanvasTouch,tool}:null;
     if(!touchTap)previousTap=null;
@@ -13894,7 +13953,7 @@
     if(longPressOrigin&&Math.hypot(e.clientX-longPressOrigin.x,e.clientY-longPressOrigin.y)>8)cancelLongPress();
   },true);
   function finishCanvasTouch(e){
-    if(e.pointerType!=="touch")return;
+    if(e.pointerType!=="touch"||psPenInput.is(e))return;
     const now=performance.now(),tap=touchTap;
     touchTap=null;
     if(!tap||tap.id!==e.pointerId||now-tap.at>325||pointers.size||tool!==tap.tool||!docs.length){previousTap=null;return}
@@ -13909,11 +13968,11 @@
     if(e.target.closest(".ps-text-editor")&&e.pointerType==="touch"&&
         !textHandleAt(clientToCanvas(e.clientX,e.clientY),12))return;
     if(inDrawing())brushCursor.style.display="none";
-    const penRubber=psPenInput.is(e)&&(e.button===5||!!(e.buttons&32))&&["brush","pencil","eraser","mixer"].includes(tool);
+    const penRubber=psPenInput.is(e)&&psPenInput.eraser(e)&&["brush","pencil","eraser","mixer"].includes(tool);
     if(e.button>1&&!penRubber)return;
     const drawing=["brush","eraser","pencil","mixer","replaceColor"].includes(tool);
     // Let an explicitly assigned temporary tool reach the stroke handler.
-    const mouseTip=inDrawing()&&drawingMode.prefs.tabletMouse&&e.pointerType!=="touch"&&e.button===0&&!e.sourceCapabilities?.firesTouchEvents;
+    const mouseTip=inDrawing()&&drawingMode.prefs.tabletMouse&&!psPenInput.touch(e)&&e.button===0;
     const penRestricted=drawing&&!psPenInput.is(e)&&!mouseTip&&brushes.penOnly()&&!(inDrawing()&&drawingMode.temporary());
     if(drawing&&action?.pointerType==="pen"&&action.pointerId!==e.pointerId)return;
     if(drawing&&psPenInput.is(e)&&pointers.size){
@@ -13983,7 +14042,7 @@
       action={type:"zoom",z:zoom,x:e.clientX,y:e.clientY,out:e.altKey};return;
     }
     if(spaceDown||tool==="hand"||e.button===1||penRestricted){
-      action={type:"pan",sx:e.clientX,sy:e.clientY,panX,panY,possiblePen:penRestricted&&!spaceDown&&e.button===0&&e.pointerType!=="touch"?e:null};
+      action={type:"pan",sx:e.clientX,sy:e.clientY,panX,panY,possiblePen:penRestricted&&!spaceDown&&e.button===0&&!psPenInput.touch(e)?e:null};
       canvasArea.style.cursor="grabbing";return;
     }
 
@@ -14138,7 +14197,7 @@
       const maskEdit=!!(editingMask&&layer.maskCtx);
       const sz=isMix?artSize(toolOpts.mixerSize,200):toolOpts.replaceSize;
       const fh2=hexToRgb(fgColor);
-      const act={type:tool,pointerId:e.pointerId,pointerType:e.pointerType,drawCtx,base,sz,
+      const act={type:tool,pointerId:e.pointerId,pointerType:psPenInput.is(e)?"pen":e.pointerType,drawCtx,base,sz,
         layer,maskEdit,channel:editChannel(drawCtx),maskValue:maskEdit?maskGray(fh2):0,locked:!!(layer.alphaLock&&!maskEdit),
         coverage:selection?maskOf(selection).getContext("2d"):null,wasSolid:layer._solid,solidBox:layer._solidBox,
         pressure:psPenInput.is(e)?clamp(penForce(e),.04,1):1,hd:isMix?toolOpts.mixerHard:toolOpts.replaceHard,
@@ -14185,7 +14244,7 @@
       const base=cloneCanvas(drawCtx.canvas);
       if(erase&&editChannel(drawCtx)>=0){erase=false;col=bgColor}
       const tip=pencilTip(erase?"#ffffff":col,shape,sz);
-      const act={type:"pencil",pointerId:e.pointerId,pointerType:e.pointerType,toolKey,layer,wasSolid:layer._solid,solidBox:layer._solidBox,sx:pt.x,sy:pt.y,lx:pt.x,ly:pt.y,lastPx:px,lastPy:py,sz,op,col,erase,maskValue,shape,mode,drawCtx,cov,covCtx,base,tip};
+      const act={type:"pencil",pointerId:e.pointerId,pointerType:psPenInput.is(e)?"pen":e.pointerType,toolKey,layer,wasSolid:layer._solid,solidBox:layer._solidBox,sx:pt.x,sy:pt.y,lx:pt.x,ly:pt.y,lastPx:px,lastPy:py,sz,op,col,erase,maskValue,shape,mode,drawCtx,cov,covCtx,base,tip};
       if(e.shiftKey&&lastStroke?.ctx===drawCtx&&lastStroke.tool===toolKey)
         pencilLineCoverage(covCtx,lastStroke.x,lastStroke.y,pt.x,pt.y,sz,col,erase,shape,tip,false);
       else stampPencilCoverage(covCtx,px+0.5,py+0.5,sz,col,erase,shape,tip);
@@ -14275,10 +14334,15 @@
 
   canvasArea.addEventListener("pointermove",e=>{
     if(action?.pointerId!=null&&action.pointerId!==e.pointerId)return;
-    if(action?.possiblePen?.pointerId===e.pointerId&&pointers.size===1&&psPenInput.is(e)&&e.buttons&1){
+    if(action?.possiblePen?.pointerId===e.pointerId&&pointers.size===1&&psPenInput.is(e)&&psPenInput.pressed(e)){
       const first=action.possiblePen;
       panX=action.panX;panY=action.panY;action=null;pointers.clear();scheduleView();
-      psPenInput.recognize(first);beginCanvasPointer(first);
+      psPenInput.recognize(first,e);beginCanvasPointer(first);
+    }
+    if(action?.type==="pencil"||action?.type==="mixer"||action?.type==="replaceColor"){
+      if(psPenInput.is(e))action.pointerType="pen";
+      // A pen can resume hovering before the final up event arrives.
+      if(action.pointerType==="pen"&&!e.buttons&&!psPenInput.force(e))return;
     }
     // 手形/空格平移：跳过笔刷光标、坐标换算与状态栏文本更新，避免每帧触发多次布局读取
     if(action?.type==="pan"&&pointers.size<2){
@@ -14935,6 +14999,15 @@
   canvasArea.addEventListener("lostpointercapture",e=>{
     if(e.target===canvasArea&&!canvasArea.hasPointerCapture(e.pointerId))cancelCanvasPointer(e);
   });
+  // Mobile browsers may suspend a page without blur or lostpointercapture.
+  // Roll back unfinished pen input before a restored tab accepts new input.
+  function cancelSuspendedPen(){
+    if(action?.pointerType!=="pen")return;
+    const pointerId=action.pointerId,pos=pointers.get(pointerId);
+    if(pos)cancelCanvasPointer({pointerId,clientX:pos.x,clientY:pos.y});
+  }
+  window.addEventListener("pagehide",cancelSuspendedPen);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelSuspendedPen()});
   window.addEventListener("blur",()=>{
     for(const [pointerId,pos] of pointers)cancelCanvasPointer({pointerId,clientX:pos.x,clientY:pos.y});
     pinchState=null;touchTap=previousTap=null;
@@ -15013,7 +15086,11 @@
     commitTextEdit();commitSelFloat();
     const items=layers.filter(l=>!l.isFolder).map(snapshot);
     W=w;H=h;
-    for(const item of items)mapLayer(item,m,keep,interp);
+    for(const item of items){
+      if(!keep)mapSamples(item,m);
+      mapLayer(item,m,keep,interp);
+    }
+    if(layers.length!==1&&docMode.source)docMode={...docMode,source:photoshop.place(docMode.source,m)};
     if(fill&&items.length){
       const c=items[0].l.ctx;c.save();c.globalCompositeOperation="destination-over";c.fillStyle=bgColor;c.fillRect(0,0,W,H);c.restore();
     }
@@ -15840,9 +15917,9 @@
       rawQueue=rawQueue.then(()=>openRawPhoto(file,asNewDoc,embeddedDoc)).catch(error=>toast("打开失败："+error.message));
       return rawQueue;
     }
-    if(/\.psd$/i.test(file.name||"")){
-      file.arrayBuffer().then(async ab=>{
-        const psd=await parsePSD(ab);
+    if(/\.ps[db]$/i.test(file.name||"")){
+      return readPhotoshopFile(file,!embeddedDoc).then(psd=>{
+        if(!psd)return;
         if(embeddedDoc){
           importBitmap(file,composePSD(psd),false,null,false,null,embeddedDoc);
           return;
@@ -15869,7 +15946,7 @@
           l.clipped=!!L.clipped;l.alphaLock=!!L.alphaLock;l.pixelLock=!!L.pixelLock;l.lockPos=!!L.lockPos;
           if(L.colorLabel)l.colorLabel=L.colorLabel;
           if(L.folderId&&folderMap.has(L.folderId))l.folderId=folderMap.get(L.folderId);
-          if(L.mask){l.mask=cloneCanvas(L.mask);l.maskCtx=l.mask.getContext("2d")}
+          if(L.mask){l.mask=L.mask;l.maskCtx=l.mask.getContext("2d")}
           if(L.textData){
             try{
               const td=migrateTextData(L.textData);
@@ -15890,7 +15967,12 @@
           if(L.rawFillOp!=null)raw.fillOp=L.rawFillOp;
           if(L.rawLabel!=null)raw.label=L.rawLabel;
           raw.name=L.name;
-          if(L.rawTysh&&l.textData&&L.rawChs?.length)raw.chs=L.rawChs;
+          if(L.high)raw.high=L.high;
+          if(L.rgb8)raw.rgb8=L.rgb8;
+          if(L.mask16)raw.mask16=L.mask16;
+          if(L.rawTysh&&l.textData&&L.rawChs?.length){
+            raw.chs=L.rawChs;raw.depth=psd.depth;raw.large=psd.large;
+          }
           if(Object.keys(raw).length){
             l._psdRaw=raw;
             l._psdSig={text:l.textData?JSON.stringify(l.textData):null,fx:l.fx?JSON.stringify(normalizeFX(cloneFX(l.fx))):null};
@@ -15898,18 +15980,26 @@
           }
           ls[idx]=l;
         }
-        const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true,initRefs:{ppi:psd.ppi}});
-        if(doc){doc.psdResRaw=docResRaw||null;psdImageResourcesRaw=doc.psdResRaw;doc.fileHandle=sourceHandle||null;doc.sourceName=file.name||""}
+        const initMode={space:"rgb",depth:psd.depth,source:psd.source};
+        const doc=openNewDocTab({name:file.name,w:psd.w,h:psd.h,initLayers:ls,useOpenZoom:true,initRefs:{ppi:psd.ppi},initMode});
+        if(doc){
+          doc.psdResRaw=docResRaw||null;psdImageResourcesRaw=doc.psdResRaw;
+          // Never overwrite a large-document or high-depth original with
+          // a browser-rendered copy. Keep direct writeback for normal PSD.
+          doc.psdCopy=psd.large||psd.depth===16||!!psd.reduced;
+          doc.fileHandle=doc.psdCopy||!(/\.psd$/i.test(file.name))?null:sourceHandle||null;
+          doc.sourceName=file.name||"";
+        }
         updateChannelsPanel();
         recordRecentFile(file.name);
         saveRecentSnapshot(file.name);
         renderDocTabs();
         setTool("move");
         const groupCount=ls.filter(l=>l?.isFolder).length;
-        toast(`已导入 PSD：${psd.w}×${psd.h}，${ls.filter(Boolean).length-groupCount} 个图层${groupCount?" · "+groupCount+" 个组":""}${missingFontsInDoc().length?" · 有缺失字体":""}`);
+        if(psd.reduced)toast("已打开单图层合成副本，原文件保持不变");
+        else toast(`已导入 ${psd.format} · ${psd.depth} 位：${psd.w}×${psd.h}，${ls.filter(Boolean).length-groupCount} 个图层${groupCount?" · "+groupCount+" 个组":""}${missingFontsInDoc().length?" · 有缺失字体":""}`);
         if(missingFontsInDoc().length)setTimeout(()=>openMissingFontDialog(),260);
-      }).catch(err=>toast("PSD 打开失败："+err.message));
-      return;
+      }).catch(err=>toast("Photoshop 文件打开失败："+err.message));
     }
     if(file.name?.endsWith(".json")){
       file.text().then(async txt=>{await loadProjectObject(JSON.parse(txt),file.name)}).catch(err=>toast("打开失败："+err.message));
@@ -15996,7 +16086,7 @@
       insertLayer(l);render();renderLayerList();syncFXQuickPane();pushHistory(smart?"置入嵌入对象":"置入图层");
       if(!prefs.skipTransform){if(inDrawing())drawingMode.startPlaced();else startTransform()}
     }
-    if(embeddedDoc&&/\.psd$/i.test(file.name))toast(prefs.smartObject?"已将 PSD 合成图置入为智能对象，编辑分层内容请用「打开」":"已置入 PSD 合成图，编辑分层内容请用「打开」");
+    if(embeddedDoc&&/\.ps[db]$/i.test(file.name))toast(prefs.smartObject?"已将 PSD 合成图置入为智能对象，编辑分层内容请用「打开」":"已置入 PSD 合成图，编辑分层内容请用「打开」");
     else toast(resized?"图片已等比缩小至 "+W+" × "+H:"已载入 "+nm);
   }
 
@@ -16048,15 +16138,29 @@
       list.push({item,canvas,mask,backing,region});
     }
     const loadedLayers=[];
+    const initMode=await colorModes.unpack(proj.colorMode,proj.W,proj.H);
+    const readOriginal=photoshop.projectReader(proj.samples16);
+    if(proj.composite16!=null){
+      const source=await readOriginal(proj.composite16,4);
+      if(initMode.depth<16||!source.axis&&(source.w!==proj.W||source.h!==proj.H||source.x||source.y))
+        throw Error("工程的高位深图像无效");
+      initMode.source=source;
+    }
     const ids=new Map(list.map(({item})=>[item.id,layerSeq++]));
     for(const {item,canvas,mask,backing,region} of list){
       const l=createLayer(item.name,"transparent",{...extraState(item),canvas:canvas||makeCanvas(proj.W,proj.H),backing,isFolder:!!item.isFolder,
         folderId:item.folderId?ids.get(item.folderId)||0:0,folded:!!item.folded,
         visible:item.visible!==false,opacity:item.opacity??100,blend:item.blend||(item.isFolder?"pass-through":"source-over"),fx:cloneFX(item.fx),textData:item.textData?migrateTextData(item.textData):null});
       if(l.isFolder&&Number.isInteger(item.psdGroupLocks))l._psdRaw={locks:item.psdGroupLocks>>>0};
+      if(!l.isFolder&&(item.source16!=null||item.mask16!=null||item.rgb8!=null)){
+        const high=await readOriginal(item.source16,4),mask16=await readOriginal(item.mask16,1);
+        l._psdRaw={high,mask16,rgb8:await readOriginal(item.rgb8,0)};
+      }
       if(region){
         layerPixels.attach(l,region);
-        if(item.data instanceof Blob)patchPNGs.set(canvas,Promise.resolve(item.data));
+        // A freshly trimmed patch has a different origin from its source PNG.
+        // Only reuse a blob that was already stored in patch coordinates.
+        if(item.pixelRect&&item.data instanceof Blob)patchPNGs.set(canvas,Promise.resolve(item.data));
       }
       if(l.textData)l.textPreviewRaster=item.textPreviewRaster??!!l.textData.psdText;
       if(item.id)l.id=ids.get(item.id);
@@ -16097,9 +16201,10 @@
       initRefs.saved.set(item.name,mask);
     }
     recordRecentFile(fileName);
-    const doc=openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,initChannels,initRefs,initPanels:extraPanels.read(proj.panelData,ids),initPaths:pathTools.read(proj.pathState),useOpenZoom:true,initMode:await colorModes.unpack(proj.colorMode,proj.W,proj.H)});
+    const doc=openNewDocTab({name:fileName,w:proj.W,h:proj.H,initLayers:loadedLayers,initChannels,initRefs,initPanels:extraPanels.read(proj.panelData,ids),initPaths:pathTools.read(proj.pathState),useOpenZoom:true,initMode});
     if(recent){
       doc.recentSlot=recentLibrary.slot(recent.id,recent.version);
+      doc.psdCopy=proj.psdCopy??(/\.psb$/i.test(fileName)||/\.psd$/i.test(fileName)&&initMode.depth===16);
       if(Number.isInteger(recent.activeIdx)&&layers[recent.activeIdx])activeIdx=doc.activeIdx=recent.activeIdx;
       dirty=doc.dirty=history[histIdx].dirty=!!recent.draft;
       renderLayerList();renderDocTabs();render();
@@ -16237,7 +16342,7 @@
     if(fontFiles.length)importFontFiles(fontFiles);
     const drops=Array.from(e.dataTransfer.files),packs=drops.filter(f=>/\.(abr|pugua-brushes\.json)$/i.test(f.name||""));
     if(packs.length)brushes.importFiles(packs);
-    for(const f of drops)if(!packs.includes(f)&&(f.type.startsWith("image/")||/\.(json|psd)$/i.test(f.name)||PS_RAW_FILES.test(f.name)))loadImageFile(f,docs.length===0);
+    for(const f of drops)if(!packs.includes(f)&&(f.type.startsWith("image/")||/\.(json|ps[db])$/i.test(f.name)||PS_RAW_FILES.test(f.name)))loadImageFile(f,docs.length===0);
   });
 
   $("ps-copy-btn").onclick=()=>{
@@ -16544,7 +16649,8 @@
     if(!docs.length){toast("请先新建或打开文档");return}
     commitTransform();commitTextEdit();render();
     const fmt=prefs.quickFmt||"image/png",base=String(docName||"未命名").replace(/\.[^.]+$/,"")||"未命名";
-    if(fmt==="psd"){const b=exportPSD({name:base,trackName:false,silent:true});if(b)toast("已按首选项快速导出 PSD");return}
+    if(fmt==="psd"||fmt==="psb")return downloadLayers(fmt,base);
+    if(fmt==="image/png"&&colorModes.nativePng(docMode))return downloadNativePNG(base,prefs.quickTrans);
     const out=makeCanvas(W,H),o=out.getContext("2d");
     if(fmt==="image/jpeg"||!prefs.quickTrans){o.fillStyle="#ffffff";o.fillRect(0,0,W,H)}
     o.drawImage(display,0,0);
@@ -17042,9 +17148,33 @@
     out.getContext("2d").drawImage(full,x,y,out.width,out.height,0,0,out.width,out.height);
     return out;
   }
+  function downloadLayers(format,name){
+    try{return exportPSD({name,format,trackName:false})}
+    catch(err){toast("导出失败："+(err?.message||err))}
+  }
+  async function downloadNativePNG(name,alpha=true,dialog=null){
+    const mode=docMode;
+    let canvas;
+    try{
+      if(!globalThis.CompressionStream)throw Error("此浏览器无法压缩高位深 PNG，请使用 TIFF");
+      // The encoder yields between strips. Freeze one view so edits in
+      // another tab or a later stroke cannot enter a pending download.
+      canvas=colorModes.needsPreview(mode)&&!colorModes.limited(mode)?rawComposite():cloneCanvas(display);
+      const blob=await colorModes.png(canvas,mode,alpha);
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);a.download=name+".png";a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      dialog?.close();toast(`已导出 ${name}.png`);
+    }catch(err){toast("导出失败："+(err?.message||err))}
+    finally{if(canvas)canvas.width=canvas.height=1}
+  }
   function quickExportPNG(scope="doc"){
     if(!docs.length){toast("请先新建或打开文档");return}
     commitSelFloat();commitTransform();commitTextEdit();
+    if(scope==="doc"&&colorModes.nativePng(docMode)){
+      render();
+      return downloadNativePNG(docName.replace(/\.[^.]+$/,""));
+    }
     const list=scope==="layers"?targets().map(l=>({name:l.name,canvas:renderLayerOnlyCanvas(l)})):[{name:docName.replace(/\.[^.]+$/,""),canvas:cloneCanvas(display)}];
     if(!list.length){toast("没有可导出的图层");return}
     for(const it of list){
@@ -17328,7 +17458,7 @@
     const detail={
       mode,activeId:activeDocId,toast,fgColor,...actionPanel.batch(seed),
       docs:docs.map(d=>({id:d.id,name:d.docName,canvas:()=>composeBatch(d.W,d.H,d.layers)})),
-      decodePSD:async file=>composePSD(await parsePSD(await file.arrayBuffer()))
+      decodePSD:async file=>composePSD(await readPhotoshopFile(file,false))
     };
     document.dispatchEvent(new CustomEvent("ps:batch",{detail}));
   }
@@ -17365,7 +17495,8 @@
         {label:"导出为…",kbd:"Alt+Ctrl+E",run:()=>openExportAsDialog("doc")},
         "---",
         {label:"保存可编辑工程 (.json)",run:()=>{$("ps-export-fmt").value="project";$("ps-export-qual-wrap").hidden=true;expDlg.showModal()}},
-        {label:"导出分层 PSD (.psd)",run:()=>{const blob=exportPSD({trackName:false});if(blob)toast("已导出分层 PSD")}}
+        {label:"导出分层 PSD (.psd)",run:()=>downloadLayers("psd")},
+        {label:"导出分层 PSB (.psb)",run:()=>downloadLayers("psb")}
       ]},
       "---",
       {label:"搜索 Adobe Stock…",disabled:true},
@@ -17817,8 +17948,11 @@
     },true);
   }
 
-  function serializeProject(source={W,H,layers,docMode,ppi:docPpi,panelData,channels:channelState,savedSelections,guides,pathState:pathTools.snapshot()},encode=c=>c.toDataURL("image/png")){
+  function serializeProject(source={W,H,layers,docMode,ppi:docPpi,panelData,channels:channelState,savedSelections,guides,pathState:pathTools.snapshot()},encode=c=>c.toDataURL("image/png"),binary=false){
     const {W,H,layers}=source;
+    const samples=photoshop.projectWriter(binary);
+    const origin=source.docMode?.source;
+    const composite16=origin&&!origin.bytes?samples.add(origin):undefined;
     const smartSourceMap=new Map();
     for(const l of layers){
       if(l.smart?.source&&!smartSourceMap.has(l.smart.sourceId)){
@@ -17834,15 +17968,17 @@
       }
       return {...state,id:l.id,folded:l.folded,folderId:l.folderId,
         ...(l.isFolder&&l._psdRaw?.locks?{psdGroupLocks:l._psdRaw.locks}:{}),
+        source16:samples.add(l._psdRaw?.high),mask16:samples.add(l._psdRaw?.mask16),rgb8:samples.add(l._psdRaw?.rgb8),
         backing:b?{x:b.x,y:b.y,canvas:encode(b.canvas),mask:b.mask?encode(b.mask):null}:null,
         name:l.name,isFolder:l.isFolder,visible:l.visible,opacity:l.opacity,blend:l.blend,
         fx:l.fx,textData:l.textData,textPreviewRaster:l.textPreviewRaster,
         ...(r?{pixelRect:{x:r.x,y:r.y}}:{}),
-        data:l.isFolder?"":encode(r?.canvas||l.canvas,!!r),mask:l.mask?encode(l.mask):""};
+        data:l.isFolder?"":encode(r?.canvas||l.canvas,!!r,l.inkTiles),mask:l.mask?encode(l.mask,false,l.maskTiles):""};
     });
     const channels=(source.channels?.list||[]).map(ch=>({name:ch.name,visible:ch.visible!==false,data:encode(ch.canvas)}));
     const named=Array.from(source.savedSelections||[],([name,mask])=>({name,data:encode(mask,true)}));
-    return {format:"pugua-ps-project",ppi:documentPpi(source.ppi),panelData:source.panelData||undefined,pathState:source.pathState,
+    return {format:"pugua-ps-project",psdCopy:binary?!!source.psdCopy:undefined,
+      samples16:samples.sources.length?samples.sources:undefined,composite16,ppi:documentPpi(source.ppi),panelData:source.panelData||undefined,pathState:source.pathState,
       savedSelections:named.length?named:undefined,guides:source.guides?.length?source.guides:undefined,
       colorMode:colorModes.pack(source.docMode||colorModes.normalize()),version:entries.some(l=>l.pixelRect)?3:2,W,H,smartSources:[...smartSourceMap.values()],channels,layers:entries};
   }
@@ -17851,26 +17987,30 @@
   const patchPNGs=new WeakMap();
   async function serializeLocal(source,frozen=false){
     const work=[];
-    const project=structuredClone(serializeProject(source,(c,immutable)=>{
+    const project=structuredClone(serializeProject(source,(c,immutable,tiles)=>{
       const slot=work.length;
-      work.push({c:immutable||frozen?c:cloneCanvas(c),immutable});
+      work.push({c:immutable||frozen?c:cloneCanvas(c),immutable,tiles});
       return {slot};
-    }));
+    },true));
     const encode=async owner=>{
       if(!owner)return;
       for(const key of ["data","canvas","mask"]){
         if(owner[key]?.slot==null)continue;
         const w=work[owner[key].slot];
-        let job=w.immutable&&patchPNGs.get(w.c);
+        // Keep at most one full-size reconstruction alive for this save.
+        // Never cache it under the immutable base shared by different strokes.
+        const image=w.tiles?historyBitmap({canvas:w.c,inkTiles:w.tiles}):w.c;
+        const cache=w.immutable&&!w.tiles;
+        let job=cache&&patchPNGs.get(image);
         if(!job){
-          job=new Promise((resolve,reject)=>w.c.toBlob(b=>b?resolve(b):reject(new Error("PNG 编码失败")),"image/png"));
-          if(w.immutable){
-            patchPNGs.set(w.c,job);
-            job.catch(()=>patchPNGs.delete(w.c));
+          job=new Promise((resolve,reject)=>image.toBlob(b=>b?resolve(b):reject(new Error("PNG 编码失败")),"image/png"));
+          if(cache){
+            patchPNGs.set(image,job);
+            job.catch(()=>patchPNGs.delete(image));
           }
         }
-        owner[key]=await job;
-        w.c=null;
+        try{owner[key]=await job}
+        finally{if(w.tiles)image.width=image.height=1;w.c=null;w.tiles=null}
       }
     };
     for(const s of project.smartSources)await encode(s);
@@ -17928,22 +18068,25 @@
   }
   /* ---------- 导出前兼容性预检 ---------- */
   function collectPreflight(fmt){
+    const layered=fmt==="psd"||fmt==="psb";
     const issues=[];const pix=layers.filter(l=>!l.isFolder&&!l.adjustment);
     if(!pix.length)issues.push({level:"error",text:"没有可导出的像素图层"});
     if(W*H>16000000)issues.push({level:"warn",text:"画布像素超过 1600 万，导出与浏览器渲染可能较慢或内存不足"});
     const glass=layers.filter(l=>l?.fx?.backdropBlur?.on&&!l.isFolder);
     if(glass.length){
-      if(fmt==="psd")issues.push({level:"warn",text:"检测到 "+glass.length+" 个背景模糊（毛玻璃）图层：导出 PSD 前会自动转为普通样式（底图 + 矩形 + 剪贴的高斯模糊副本），与手动点「转为普通样式」结果相同"});
+      if(layered)issues.push({level:"warn",text:"导出时会将背景模糊转为普通图层和剪贴的模糊副本。"});
       else issues.push({level:"info",text:"背景模糊效果已实时渲染并会烘焙进导出图像"});
     }
     const miss=missingFontsInDoc?missingFontsInDoc():[];
     if(miss.length)issues.push({level:"warn",text:"文档有缺少字体的文字图层："+miss.join("、")+"；文字将按替代字体或原 PSD 像素导出"});
-    if(fmt==="psd"){
+    if(layered){
+      if(docMode.depth===16)issues.push({level:"info",text:"分层文件以 RGB 16 位保存。画笔和滤镜改动的部分使用 8 位精度。"});
+      if(docMode.depth===32||docMode.space!=="rgb")issues.push({level:"warn",text:"分层文件会转为 RGB，最高 16 位。保留原颜色模式和浮点数据请选 TIFF。"});
       const smart=layers.filter(l=>l.smart).length;
-      if(smart)issues.push({level:"info",text:smart+" 个智能对象的当前画面会以像素写入 PSD（PSD 内不保留可编辑智能对象与智能滤镜）"});
-      const tx=layers.filter(l=>l.textData).length;
-      if(tx)issues.push({level:"info",text:tx+" 个文字图层在 PSD 中以像素外观保存，不保留文字可编辑性"});
-      if(layers.some(l=>l.adjustment))issues.push({level:"info",text:"调整图层会按当前合成结果影响像素，PSD 中不单独保留调整参数"});
+      if(smart)issues.push({level:"info",text:`${smart} 个智能对象将转为像素图层。要继续编辑智能对象和滤镜，请同时保存 Studio 工程。`});
+      const tx=layers.filter(l=>l.textData&&!originalTypeRect(l)).length;
+      if(tx)issues.push({level:"info",text:`${tx} 个文字图层将以像素保存。要继续编辑文字，请同时保存 Studio 工程。`});
+      if(layers.some(l=>l.adjustment))issues.push({level:"info",text:"合成图包含当前调整效果，分层文件不会单独保存调整参数。"});
     }
     if(fmt==="image/jpeg")issues.push({level:"info",text:"JPEG 不支持透明，透明区域会填充为白色"});
     if(!issues.length)issues.push({level:"ok",text:"未发现兼容性问题"});
@@ -18031,7 +18174,10 @@
     const curDoc=docs.find(d=>d.id===activeDocId);
     // 直接覆盖原 PSD：通过文件选择器打开且保留文件句柄时，「存储 / Ctrl+S」写回原文件（与 Photoshop 一致）；
     // 「存储为」「存储副本」始终另存/下载，不覆盖原文件。
-    if(!askName&&!copy&&curDoc?.fileHandle){
+    let format=/\.psb$/i.test(docName)?"psb":"psd";
+    const protect=curDoc?.psdCopy||!!curDoc?.fileHandle&&(format==="psb"||docMode.depth!==8);
+    if(protect&&!askName)base+="-副本";
+    if(!askName&&!copy&&!protect&&curDoc?.fileHandle){
       try{
         const fh=curDoc.fileHandle,initial=history[histIdx];
         const changed=()=>activeDocId!==curDoc.id||curDoc.fileHandle!==fh||history[histIdx]!==initial;
@@ -18065,25 +18211,28 @@
         return;
       }
     }
-    if(askName||!/\.psd$/i.test(String(docName||""))){
-      const v=prompt(copy?"存储副本文件名（.psd）":"存储为 PSD 文件名（.psd）",base+".psd");
+    if(askName||!/\.ps[db]$/i.test(String(docName||""))){
+      const v=prompt(copy?"存储副本文件名（.psd 或 .psb）":"存储为（.psd 或 .psb）",base+"."+format);
       if(v===null)return;
-      if(!v.trim()){toast("文件名不能为空");return}
-      base=v.trim().replace(/\.(psd|psb)$/i,"");
+      if(/\.ps[db]$/i.test(v.trim()))format=v.trim().slice(-3).toLowerCase();
+      base=v.trim().replace(/\.(psd|psb)$/i,"").trim();
+      if(!base){toast("文件名不能为空");return}
     }
     try{
-      const blob=exportPSD({name:base,trackName:!copy,silent:true});
+      const blob=exportPSD({name:base,format,trackName:!copy,silent:true});
       if(blob){
-        if(!askName&&!copy&&curDoc&&!curDoc.fileHandle&&/\.psd$/i.test(String(docName||""))){
-          toast(`已下载 ${base}.psd`);
-        }else{
-          toast(copy?`已存储副本：${base}.psd`:`已存储分层 PSD：${base}.psd`);
-        }
-        saveRecentSnapshot(base+".psd");
+        // The old native handle still targets the original. Once a different
+        // file has become the active document, Ctrl+S must not write there.
+        if(!copy&&curDoc){curDoc.fileHandle=null;curDoc.psdCopy=false}
+        const savedName=base+"."+format;
+        if(protect)toast("已另存为 "+savedName+"，原文件保持不变");
+        else if(!askName&&!copy)toast("已下载 "+savedName);
+        else toast(copy?"已存储副本："+savedName:"已存储分层 "+format.toUpperCase()+"："+savedName);
+        saveRecentSnapshot(savedName);
       }
     }catch(err){
       console.error(err);
-      toast("PSD 导出失败："+(err?.message||err));
+      toast("导出失败："+(err?.message||err));
     }
   }
   async function openFileDialog(){
@@ -18103,21 +18252,22 @@
     $("ps-file-open").click();
   }
   $("ps-export-btn").onclick=()=>openExportAsDialog("doc");
-  $("ps-export-fmt").onchange=e=>{$("ps-export-qual-wrap").hidden=["image/png","project","psd"].includes(e.target.value)};
+  $("ps-export-fmt").onchange=e=>{$("ps-export-qual-wrap").hidden=["image/png","project","psd","psb"].includes(e.target.value)};
   $("ps-export-qual").oninput=e=>{$("ps-export-qual-val").textContent=e.target.value+"%"};
   $("ps-export-confirm").onclick=()=>{
     const name=($("ps-export-name").value||"pugua-ps-artwork").trim(),fmt=$("ps-export-fmt").value;
     showPreflight(fmt,()=>doExportConfirmed(name,fmt));
   };
   function doExportConfirmed(name,fmt){
-    if(fmt==="psd"){
-      const base=name.replace(/\.psd$/i,"")||"pugua-ps-artwork";
+    if(fmt==="image/png"&&colorModes.nativePng(docMode))return downloadNativePNG(name,true,expDlg);
+    if(fmt==="psd"||fmt==="psb"){
+      const base=name.replace(/\.ps[db]$/i,"")||"pugua-ps-artwork";
       try{
-        const blob=exportPSD({name:base,trackName:false,silent:true});
-        if(blob){expDlg.close();toast(`已导出分层 PSD：${base}.psd`)}
+        const blob=exportPSD({name:base,format:fmt,trackName:false,silent:true});
+        if(blob){expDlg.close();toast(`已导出分层 ${fmt.toUpperCase()}：${base}.${fmt}`)}
       }catch(err){
         console.error(err);
-        toast("PSD 导出失败："+(err?.message||err));
+        toast("导出失败："+(err?.message||err));
       }
       return;
     }
@@ -18468,8 +18618,8 @@
       target.history.push({...prev,label:"复制图层",revision:{},dirty:true,activeIdx:target.activeIdx,multi:[],editingMask:false,
         floating:null,selMask:cloneCanvas(target.selection?.mask),layers:states,smartSources:collectSmartSources(dest,prev)});
       if(target.histSourceIdx>target.histIdx)target.histSourceIdx=0;
-      if(target.history.length>MAX_HIST+1){
-        const drop=target.history.length-MAX_HIST-1;
+      const drop=historyDropCount(target.history);
+      if(drop){
         target.history.splice(0,drop);target.histSourceIdx=Math.max(0,(target.histSourceIdx||0)-drop);
       }
       target.histIdx=target.history.length-1;

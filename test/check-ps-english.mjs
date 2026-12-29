@@ -170,7 +170,7 @@ function looksLikeCode(s) {
 
 const html = read('src/utility/ps.html');
 const modules = ['tool','panels','type-panels','extra-panels','preset-panels','document-views','shortcuts',
-  'detail','optics','spatial','spatial-editor','filter-gallery','path-tools','draw-gestures','color-modes','export-view','heal'];
+  'detail','optics','spatial','spatial-editor','filter-gallery','path-tools','draw-gestures','psd','color-modes','export-view','heal'];
 
 const candidates = [];
 for (const atom of htmlAtoms(html)) candidates.push({ atom, from: 'ps.html' });

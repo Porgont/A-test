@@ -320,6 +320,25 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 /* ---------- 首选项弹窗（常规页） & 图像/画布大小 ---------- */
 .ps-modal.ps-pref-modal{width:min(820px,96vw)}
 .ps-modal.ps-size-modal{width:min(380px,94vw)}
+#ps-big-dialog{width:min(458px,94vw);max-height:94dvh;overflow-y:auto}
+#ps-big-dialog [hidden]{display:none}
+#ps-big-dialog .ps-modal-body{gap:10px}
+#ps-big-dialog .ps-field{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;margin:0}
+#ps-big-dialog .ps-field span{min-width:58px;color:var(--ps-dim)}
+#ps-big-dialog .ps-field select,#ps-big-dialog .ps-field input{flex:1 1 0;min-width:0;width:100%}
+.ps-big-source{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+#ps-big-name{white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+#ps-big-size,#ps-big-help,#ps-big-region>span{color:var(--ps-dim);font-size:12px;line-height:1.6;margin:0}
+.ps-big-preview{display:grid;place-items:center;border:1px solid var(--ps-border);border-radius:6px;overflow:hidden;background:#16171a}
+.ps-big-preview>*{grid-area:1/1}
+#ps-big-map{display:block;width:100%;height:auto;touch-action:none}
+#ps-big-map[data-pick]{cursor:crosshair}
+#ps-big-preview{z-index:1;padding:5px 12px}
+#ps-big-region{display:grid;gap:8px 14px;grid-template-columns:repeat(auto-fit,minmax(151px,1fr))}
+#ps-big-region>span{grid-column:1/-1}
+#ps-big-result{font-variant-numeric:tabular-nums}
+#ps-big-result[data-warning]{color:#e38947}
+#ps-big-dialog .ps-modal-foot{position:sticky;bottom:0}
 .ps-modal > .ps-modal-body.ps-pref-body{display:flex;flex-direction:row;align-items:stretch;gap:0;padding:0!important;min-height:360px;max-height:74vh;overflow:hidden}
 .ps-modal > .ps-modal-body.ps-pref-body .ps-pref-side{width:190px;flex:none;border-right:1px solid var(--ps-border);background:var(--ps-head);display:flex;flex-direction:column;padding:8px 6px;gap:1px;overflow-y:auto;min-height:0}
 .ps-modal > .ps-modal-body.ps-pref-body .ps-pref-main{flex:1;min-width:0;padding:14px 18px;overflow-y:auto;min-height:0}

@@ -1,5 +1,5 @@
 // Native output channels are generated in strips. The editor's compositing
-// surface remains sRGB Canvas 2D. Intact 16-bit PNG samples bypass that proxy.
+// surface remains sRGB Canvas 2D. Intact 16-bit PNG, PSD and PSB samples bypass that proxy.
 function createPsColorModes(){
   const spaces={rgb:"RGB 颜色",gray:"灰度",bitmap:"位图",cmyk:"CMYK 颜色",indexed:"索引颜色",lab:"Lab 颜色"};
   const labels={rgb:"RGB",gray:"灰度",bitmap:"位图",cmyk:"CMYK",indexed:"索引",lab:"Lab"};
@@ -174,7 +174,8 @@ function createPsColorModes(){
     const {bits,n,extra,count,row}=spec(m,alpha),stride=row(w),bytes=new Uint8Array(h*stride);
     const u16=bits===16?new DataView(bytes.buffer):null,f32=bits===32?new DataView(bytes.buffer):null;
     const values=[0,0,0,0,0],gain=2**(m.exposure||0);
-    const origin=m.source?.w===w?m.source:null;
+    const origin=m.source?.axis||m.source?.w===w?m.source:null;
+    const axis=origin?.axis;
     for(let j=0,i=0;j<h;j++)for(let x=0;x<w;x++,i+=4){
       const pos=j*stride;
       if(m.space==="bitmap"){
@@ -184,11 +185,22 @@ function createPsColorModes(){
       if(m.space==="indexed"){
         bytes[pos+x]=m.transparent&&p[i+3]<128?m.palette.length:closest(m.palette,p[i],p[i+1],p[i+2]);continue;
       }
-      const off=(top+j)*w*4+x*4;
-      const raw=origin?.preview;
-      const exact=raw&&p[i]===raw[off]&&p[i+1]===raw[off+1]&&p[i+2]===raw[off+2]&&p[i+3]===raw[off+3];
-      const src=exact?origin.data:p,k=exact?off:i,scale=exact?65535:255;
-      let r=src[k]/scale,g=src[k+1]/scale,b=src[k+2]/scale,a=src[k+3]/scale;
+      let off=((top+j)*w+x)*4;
+      if(axis){
+        const tx=x-origin.x,ty=top+j-origin.y;
+        const u=axis[0]*tx+axis[1]*ty,v=axis[2]*tx+axis[3]*ty;
+        off=u>=0&&v>=0&&u<origin.w&&v<origin.h?(v*origin.w+u)*4:-1;
+      }
+      // PSD sources with fully opaque pixels don't need another full-sized
+      // preview buffer. Preserve unchanged channels, including when a single
+      // channel has been painted or adjusted.
+      const raw=origin?.preview,words=origin?.data;
+      const matched=words&&off>=0&&off+3<words.length&&Math.round(words[off+3]/257)===p[i+3];
+      const hidden=matched&&origin.hiddenRGB&&p[i+3]===0;
+      let r=hidden||matched&&(raw?.[off]??Math.round(words[off]/257))===p[i]?words[off]/65535:p[i]/255;
+      let g=hidden||matched&&(raw?.[off+1]??Math.round(words[off+1]/257))===p[i+1]?words[off+1]/65535:p[i+1]/255;
+      let b=hidden||matched&&(raw?.[off+2]??Math.round(words[off+2]/257))===p[i+2]?words[off+2]/65535:p[i+2]/255;
+      const a=matched?words[off+3]/65535:p[i+3]/255;
       if(!extra&&a<1){r=r*a+1-a;g=g*a+1-a;b=b*a+1-a}
       if(gain!==1||bits===32||m.space==="gray"||m.space==="lab"){
         r=linear(r)*gain;g=linear(g)*gain;b=linear(b)*gain;
@@ -338,7 +350,7 @@ function createPsColorModes(){
   }
   function pack(m){
     const {source,...meta}=m;
-    if(source){
+    if(source?.bytes){
       if(!source.encoded){
         const pieces=[];
         for(let i=0;i<source.bytes.length;i+=24576)pieces.push(btoa(String.fromCharCode(...source.bytes.subarray(i,i+24576))));

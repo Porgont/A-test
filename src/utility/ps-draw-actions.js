@@ -185,7 +185,7 @@ function createPsDrawActions(ui,api,prefs,context){
   }
   function choose(k){
     const el=document.createElement("input"),doc=api.state().id;
-    el.type="file";el.accept=k==="file"?"image/*,.psd,.avif,.webp,.svg,.arw,.dng,.nef,.cr2,.cr3,.raf,.rw2,.orf":"image/*";
+    el.type="file";el.accept=k==="file"?"image/*,.psd,.psb,.avif,.webp,.svg,.arw,.dng,.nef,.cr2,.cr3,.raf,.rw2,.orf":"image/*";
     if(k==="camera")el.setAttribute("capture","environment");
     el.onchange=async()=>{
       if(!el.files.length||api.state().id!==doc||!ui.on())return;

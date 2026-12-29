@@ -1,5 +1,25 @@
 [
   {
+    "version": "4.19",
+    "date": "2026-12-29",
+    "title": "V4.19 · Studio 分层 PSB、16 位图像与数位笔",
+    "notes": [
+      "可打开、另存和导出分层的 8 位、16 位 RGB PSD 与 PSB。打开 16 位 PSD 或 PSB 后，按 Ctrl+S 默认下载副本，保留原件。",
+      "打开超大文件时，可从合成图缩小整张图像，或按原尺寸截取一块区域。副本为单图层，需要原文件带有合成图。",
+      "平移、翻转和 90° 旋转可保留原始 16 位样本。快速导出整张 PNG 也支持 16 位。画笔和滤镜改动的部分仍按 8 位精度处理。",
+      "历史快照共用未改动的像素，减少大图复制。修复多次恢复草稿后部分图层错位、关闭文档仍占用历史缓存的问题。",
+      "普通和绘画模式改进压感、擦除端和笔触识别，减少笔尖悬停拖尾、重复落墨和手指误拖画布。"
+    ],
+    "en": [
+      "V4.19 · Studio layered PSBs, 16-bit images and pen input",
+      "Open and export layered 8-bit and 16-bit RGB PSDs and PSBs. Ctrl+S downloads a copy by default for 16-bit PSDs and all PSBs.",
+      "For large files, open a smaller image or crop a region at original size. These single-layer copies require a composite in the source file.",
+      "Keep original 16-bit samples through pixel moves, flips and quarter turns. Quick Export supports 16-bit document PNGs. Brush and filter edits still use 8-bit precision.",
+      "History snapshots share unchanged pixels. Fixed shifted layers after repeated draft restores and released history buffers when closing documents.",
+      "Improved pressure, eraser tips and pen recognition in Standard and Drawing modes. Reduced stray tails, duplicate strokes and accidental touch panning."
+    ]
+  },
+  {
     "version": "4.18",
     "date": "2026-12-29",
     "title": "V4.18 · Studio 像素画、工程兼容与摄影调色",
@@ -569,22 +589,6 @@
       "Fixed layered PSDs that Photoshop rejected as incompatible: layer info alignment, layer flags, Unicode layer names and layer effect descriptors now follow the Photoshop format, and clipped masks and blurred copies are written with the correct structure.",
       "Improved the glass preset workflow: a new Convert to normal layers button freezes live backdrop blur into base image + rectangle + clipped Gaussian-blurred copy; clipped layers show a chain icon; a first-time notice explains how presets relate to normal layers; PSD export and Save As automatically convert glass layers so Photoshop shows the same result.",
       "Large-canvas experience and interaction fixes: moving clipped blur layers is faster, history snapshots only copy changed layers so undo steps are no longer dropped after converting or moving; free-transform aspect lock, crop ratio and width×height×resolution fields starting blank, shape size fields refreshing on layer switch, vertical text rotation defaults and crop undo were also fixed."
-    ]
-  },
-  {
-    "version": "4.6",
-    "date": "2026-12-24",
-    "title": "V4.6：网页版 PS 英文界面与基础智能对象",
-    "notes": [
-      "网页版 PS 英文版上线：顶栏新增 EN/中 切换，菜单、工具提示、面板、对话框、字体列表与提示消息同步翻译；语言选择会被记住，刷新后保持，而用户输入的文字与图层名称始终保留原文。",
-      "网页版 PS 基础智能对象：图层可转换为智能对象，移动、缩放与旋转均为无损变换；双击即可编辑源内容，按住 Alt 拖动可创建链接副本，编辑源内容后所有链接实例同步更新，并可随时栅格化。工程 JSON 的保存与打开会保留智能对象；暂不支持外部链接智能对象与完整智能滤镜。",
-      "直播工具公告拆分：网页版直播工具冻结在 V4.3，本地版拆为独立版本线并改为从 GitHub 仓库 Porgont/PuguaLive 的 Releases 直接下载；工具箱继续保留网页版直播入口。"
-    ],
-    "en": [
-      "V4.6: English Interface for Web PS and Basic Smart Objects",
-      "The web version of PS now ships an English interface: an EN/中 switch in the top bar translates menus, tooltips, panels, dialogs, the font list and hint messages. The choice is remembered and persists after refresh, while text the user types and layer names keep their original language.",
-      "Basic Smart Objects arrive in web PS: a layer can be converted to a Smart Object for non-destructive move, scale and rotate; double-click to edit its source content, Alt-drag to create linked duplicates, and rasterize at any time. Smart Objects are preserved when saving and opening project JSON. External linked Smart Objects and full Smart Filters are not supported yet.",
-      "Live-tool release notes are split: the web live tool is frozen at V4.3, while the desktop edition gets its own version line and is downloaded directly from the Releases page of the GitHub repository Porgont/PuguaLive. The Toolbox keeps its entry point to the web live edition."
     ]
   }
 ]

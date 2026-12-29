@@ -103,7 +103,7 @@ let createPsStudioArchive,createPsActionPanel;
   function release(canvas){if(canvas)canvas.width=canvas.height=1}
   async function decode(item,api){
     if(item.doc)return await item.doc.canvas();
-    if(/\.psd$/i.test(item.name)){
+    if(/\.ps[db]$/i.test(item.name)){
       if(!api.decodePSD)throw Error("请先打开 PSD，再添加已打开的文档");
       return await api.decodePSD(item.file);
     }
@@ -733,7 +733,7 @@ let createPsStudioArchive,createPsActionPanel;
           <div class="ps-batch-row ps-batch-wrap ps-batch-source-actions">
             ${button("choose","添加文件…")}${button("folder","文件夹…")}${button("docs","已打开的文档")}
           </div>
-          <input hidden type="file" multiple accept="image/*,.psd" id="ps-batch-input">
+          <input hidden type="file" multiple accept="image/*,.psd,.psb" id="ps-batch-input">
           <input hidden type="file" multiple webkitdirectory id="ps-batch-directory">
           <div class="ps-batch-row ps-batch-space ps-batch-wrap">
             ${check("recursive","包含所有子文件夹",true)}
@@ -930,7 +930,7 @@ let createPsStudioArchive,createPsActionPanel;
     function addFiles(files){
       const added=[];
       for(const {file,path} of files){
-        if(!file||!(/^image\//.test(file.type)||/\.(png|jpe?g|jfif|bmp|gif|webp|avif|ico|svg|tiff?|heic|psd)$/i.test(file.name)))continue;
+        if(!file||!(/^image\//.test(file.type)||/\.(png|jpe?g|jfif|bmp|gif|webp|avif|ico|svg|tiff?|heic|ps[db])$/i.test(file.name)))continue;
         added.push({file,name:file.name,path:path||file.webkitRelativePath.split("/").slice(0,-1)});
       }
       if(busy||!dlg.open)return;

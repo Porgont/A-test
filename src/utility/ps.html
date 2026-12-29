@@ -760,8 +760,8 @@
 <div class="ps-brush-cursor" id="ps-brush-cursor"></div>
 
 <!-- 隐藏文件输入 -->
-<input type="file" id="ps-file-open" accept="image/*,.json,.pugua-ps.json,.psd,.abr,.arw,.sr2,.srf,.dng,.cr2,.cr3,.crw,.nef,.nrw,.raf,.rw2,.orf,.pef,.srw,.iiq,.3fr,.fff,.rwl,.dcr,.erf,.mos,.mrw,.kdc,.x3f" hidden>
-<input type="file" id="ps-file-place" accept="image/*,.psd,.arw,.sr2,.srf,.dng,.cr2,.cr3,.crw,.nef,.nrw,.raf,.rw2,.orf,.pef,.srw,.iiq,.3fr,.fff,.rwl,.dcr,.erf,.mos,.mrw,.kdc,.x3f" multiple hidden>
+<input type="file" id="ps-file-open" accept="image/*,.json,.pugua-ps.json,.psd,.psb,.abr,.arw,.sr2,.srf,.dng,.cr2,.cr3,.crw,.nef,.nrw,.raf,.rw2,.orf,.pef,.srw,.iiq,.3fr,.fff,.rwl,.dcr,.erf,.mos,.mrw,.kdc,.x3f" hidden>
+<input type="file" id="ps-file-place" accept="image/*,.psd,.psb,.arw,.sr2,.srf,.dng,.cr2,.cr3,.crw,.nef,.nrw,.raf,.rw2,.orf,.pef,.srw,.iiq,.3fr,.fff,.rwl,.dcr,.erf,.mos,.mrw,.kdc,.x3f" multiple hidden>
 
 <!-- 专业分类新建文档弹窗（仿 PS a354cb82） -->
 <dialog class="ps-modal ps-photo" id="ps-camera-dialog" aria-labelledby="ps-photo-title">
@@ -1101,7 +1101,7 @@
         <div class="ps-grad-hint">「使用 Shift 键切换工具组」启用后，按 B / U 在画笔组、形状组内轮换；关闭后 Shift+B / Shift+U 才轮换。</div>
       </div>
       <div class="ps-pref-page" data-pref-page="export" hidden>
-        <div class="ps-pref-row"><label for="ps-pref-quick-fmt">快速导出格式：</label><select id="ps-pref-quick-fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option><option value="psd">PSD</option></select></div>
+        <div class="ps-pref-row"><label for="ps-pref-quick-fmt">快速导出格式：</label><select id="ps-pref-quick-fmt"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option><option value="psd">PSD</option><option value="psb">PSB</option></select></div>
         <div class="ps-pref-checks">
           <label><input type="checkbox" id="ps-pref-quick-trans"> 保留透明背景</label>
           <label><input type="checkbox" id="ps-pref-quick-small"> 导出 8 位小文件</label>
@@ -1182,6 +1182,30 @@
   <div class="ps-modal-foot"><button type="button" class="ps-btn" data-close-modal>取消</button><button type="button" id="ps-shape-paint-ok" class="ps-btn primary">确定</button></div>
 </dialog>
 
+<dialog class="ps-modal" id="ps-big-dialog" aria-labelledby="ps-big-title" aria-describedby="ps-big-help">
+  <div class="ps-modal-head"><h3 id="ps-big-title">打开大型文档</h3><button type="button" class="ps-btn icon-only" data-close-modal aria-label="关闭">✕</button></div>
+  <div class="ps-modal-body">
+    <div class="ps-big-source"><strong id="ps-big-name"></strong><span id="ps-big-size"></span></div>
+    <p id="ps-big-help">这份文件超过分层编辑上限。可以从合成图打开单图层副本，原文件保持不变。</p>
+    <div class="ps-big-preview">
+      <canvas id="ps-big-map" width="800" height="336" aria-label="合成图预览"></canvas>
+      <button type="button" class="ps-btn" id="ps-big-preview">加载合成图预览</button>
+    </div>
+    <label class="ps-field"><span>打开方式</span><select id="ps-big-mode">
+      <option value="fit">等比缩小整张图像</option><option value="crop">按原尺寸截取区域</option>
+    </select></label>
+    <label class="ps-field" id="ps-big-limit"><span>最长边</span><select id="ps-big-max"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
+    <div id="ps-big-region" hidden>
+      <label class="ps-field"><span>左边距</span><input id="ps-big-x" type="number" inputmode="numeric" min="0"></label>
+      <label class="ps-field"><span>上边距</span><input id="ps-big-y" type="number" inputmode="numeric" min="0"></label>
+      <label class="ps-field"><span>宽度</span><input id="ps-big-w" type="number" inputmode="numeric" min="1"></label>
+      <label class="ps-field"><span>高度</span><input id="ps-big-h" type="number" inputmode="numeric" min="1"></label>
+      <span>在预览中点按或拖动，也可以输入像素位置</span>
+    </div>
+    <output id="ps-big-result" role="status"></output>
+  </div>
+  <div class="ps-modal-foot"><button type="button" class="ps-btn" data-close-modal>取消</button><button type="button" class="ps-btn primary" id="ps-big-open">打开副本</button></div>
+</dialog>
 <dialog class="ps-modal ps-size-modal" id="ps-size-dialog">
   <div class="ps-modal-head"><h3 id="ps-size-title">图像大小</h3><button type="button" class="ps-btn icon-only" data-close-modal>✕</button></div>
   <div class="ps-modal-body">
@@ -1519,6 +1543,7 @@
       <div class="ps-field-head"><span>格式</span></div>
       <select id="ps-export-fmt">
         <option value="psd">Photoshop（PSD，保留图层/组/蒙版）</option>
+        <option value="psb">Photoshop 大型文档（PSB）</option>
         <option value="image/png">PNG（无损，保留透明背景）</option>
         <option value="image/jpeg">JPG（体积小，白底填充）</option>
         <option value="image/webp">WebP（高压缩，保留透明）</option>
