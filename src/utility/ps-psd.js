@@ -320,6 +320,8 @@ function createPsPsdCodec(){
       let bytes;
       if(wordsLE instanceof Blob){
         check(wordsLE.size===len,why);bytes=new Uint8Array(await wordsLE.arrayBuffer());
+      }else if(wordsLE instanceof ArrayBuffer){
+        check(wordsLE.byteLength===len,why);bytes=new Uint8Array(wordsLE);
       }else{
         check(typeof wordsLE==="string"&&wordsLE.length===Math.ceil(len/3)*4,why);
         bytes=new Uint8Array(len);

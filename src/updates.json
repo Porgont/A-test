@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.19.1",
+    "date": "2026-12-29",
+    "title": "V4.19.1 · Studio 工程与浏览器草稿",
+    "notes": [
+      "修复部分浏览器反复打开工程后，半透明图层逐渐变暗的问题。",
+      "修复部分浏览器无法保存图层图片的问题。写入失败时保留上次成功保存的草稿和缩略图。",
+      "最近工程已满时，两个页面同时编辑同一份工程也能保留冲突前后的两个版本。"
+    ],
+    "en": [
+      "V4.19.1 · Studio projects and browser drafts",
+      "Fixed translucent pixels getting darker after repeatedly reopening projects in some browsers.",
+      "Added a fallback for browsers that cannot store image blobs. A failed save keeps the previous draft and thumbnail together.",
+      "Kept both versions when two tabs save the same project and the recent list is full."
+    ]
+  },
+  {
     "version": "4.19",
     "date": "2026-12-29",
     "title": "V4.19 · Studio 分层 PSB、16 位图像与数位笔",

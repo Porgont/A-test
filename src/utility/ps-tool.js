@@ -1020,7 +1020,7 @@
   }
   /* ---------- 主页「最近编辑」 ---------- */
   const recentLibrary=createPSRecentLibrary({
-    toast,capture:captureRecentSnapshot,serialize:source=>serializeLocal(source,true),
+    toast,capture:captureRecentSnapshot,serialize:source=>serializeLocal(source,true),asBuffers:projectToBuffers,
     current(){
       const d=docs.find(d=>d.id===activeDocId);
       return d?{slot:d.recentSlot,name:docName,dirty,busy:!!(action||adjBackup||textEdit||xform)}:null;
@@ -16090,18 +16090,47 @@
     else toast(resized?"图片已等比缩小至 "+W+" × "+H:"已载入 "+nm);
   }
 
+  let projectAlphaCheck;
+  function needsProjectPNGDecoder(){
+    if(!globalThis.DecompressionStream)return false;
+    return projectAlphaCheck??=(async()=>{
+      const c=makeCanvas(4,1),ctx=c.getContext("2d",{willReadFrequently:true}),strip=ctx.createImageData(4,1);
+      strip.data.set([133,183,213,128,149,205,167,128,91,111,177,64,143,107,67,192]);
+      ctx.putImageData(strip,0,0);
+      const ref=ctx.getImageData(0,0,4,1).data,img=new Image();
+      img.src=c.toDataURL("image/png");await img.decode();
+      ctx.clearRect(0,0,4,1);ctx.drawImage(img,0,0);
+      return ctx.getImageData(0,0,4,1).data.some((v,i)=>v!==ref[i]);
+    })().catch(()=>false);
+  }
   async function loadProjectObject(proj,fileName="自动保存工程",recent=null){
     if(!proj?.W||!proj?.H||!Array.isArray(proj.layers))throw Error("无效工程");
     if(![proj.W,proj.H].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!proj.layers.length)throw Error("无效工程尺寸或图层");
     const large=layerPixels.worthwhile(proj.W,proj.H,proj.layers.length);
+    const straight=proj.format==="pugua-ps-project"&&await needsProjectPNGDecoder();
     async function decode(url,compact=false){
       if(!url)return null;
+      if(recent&&url instanceof ArrayBuffer)url=new Blob([url],{type:"image/png"});
       const blob=url instanceof Blob;
       if(blob?url.type!=="image/png":typeof url!=="string"||!/^data:image\/png;base64,/.test(url))throw Error("仅支持内嵌 PNG 图层");
-      let img;
+      let img,png=blob?url:null;
       try{
+        if(straight&&(blob||url.length<360*1024*1024)){
+          let canvas;
+          try{
+            png??=await (await fetch(url)).blob();
+            canvas=await colorModes.readProjectPNG(png,makeCanvas);
+          }catch{/* Fall back to the native decoder for unsupported snapshots. */}
+          if(canvas){
+            if(!compact)return canvas;
+            try{
+              if(canvas.width!==proj.W||canvas.height!==proj.H)throw Error("图层尺寸无效");
+              return layerPixels.trim(canvas);
+            }finally{canvas.width=1}
+          }
+        }
         if((blob||compact)&&typeof createImageBitmap==="function"){
-          img=await createImageBitmap(blob?url:await (await fetch(url)).blob());
+          img=await createImageBitmap(png||await (await fetch(url)).blob());
         }else{
           img=new Image();img.src=blob?URL.createObjectURL(url):url;await img.decode();
         }
@@ -17985,6 +18014,26 @@
   // IndexedDB accepts binary PNGs. Avoid blocking the editor with synchronous
   // base64 conversions. Reuse an encoded patch when only its position changes.
   const patchPNGs=new WeakMap();
+  // One inventory for image encoding and for stores which cannot persist Blobs.
+  function* projectBinaryFields(project){
+    for(const s of project.samples16||[])yield [s,"wordsLE"];
+    for(const s of project.smartSources)yield [s,"data"];
+    for(const ch of project.channels||[])yield [ch,"data"];
+    for(const item of project.savedSelections||[])yield [item,"data"];
+    for(const l of project.layers){
+      yield [l,"data"];yield [l,"mask"];
+      if(l.backing){yield [l.backing,"canvas"];yield [l.backing,"mask"]}
+      for(const f of l.smart?.filters||[])if(f.scope?.mask)yield [f.scope,"mask"];
+    }
+  }
+  async function projectToBuffers(project){
+    let converted=false;
+    for(const [owner,key] of projectBinaryFields(project)){
+      if(!(owner[key] instanceof Blob))continue;
+      owner[key]=await owner[key].arrayBuffer();converted=true;
+    }
+    return converted;
+  }
   async function serializeLocal(source,frozen=false){
     const work=[];
     const project=structuredClone(serializeProject(source,(c,immutable,tiles)=>{
@@ -17992,33 +18041,23 @@
       work.push({c:immutable||frozen?c:cloneCanvas(c),immutable,tiles});
       return {slot};
     },true));
-    const encode=async owner=>{
-      if(!owner)return;
-      for(const key of ["data","canvas","mask"]){
-        if(owner[key]?.slot==null)continue;
-        const w=work[owner[key].slot];
-        // Keep at most one full-size reconstruction alive for this save.
-        // Never cache it under the immutable base shared by different strokes.
-        const image=w.tiles?historyBitmap({canvas:w.c,inkTiles:w.tiles}):w.c;
-        const cache=w.immutable&&!w.tiles;
-        let job=cache&&patchPNGs.get(image);
-        if(!job){
-          job=new Promise((resolve,reject)=>image.toBlob(b=>b?resolve(b):reject(new Error("PNG 编码失败")),"image/png"));
-          if(cache){
-            patchPNGs.set(image,job);
-            job.catch(()=>patchPNGs.delete(image));
-          }
+    for(const [owner,key] of projectBinaryFields(project)){
+      if(owner[key]?.slot==null)continue;
+      const w=work[owner[key].slot];
+      // Keep at most one full-size reconstruction alive for this save.
+      // Never cache it under the immutable base shared by different strokes.
+      const image=w.tiles?historyBitmap({canvas:w.c,inkTiles:w.tiles}):w.c;
+      const cache=w.immutable&&!w.tiles;
+      let job=cache&&patchPNGs.get(image);
+      if(!job){
+        job=new Promise((resolve,reject)=>image.toBlob(b=>b?resolve(b):reject(new Error("PNG 编码失败")),"image/png"));
+        if(cache){
+          patchPNGs.set(image,job);
+          job.catch(()=>patchPNGs.delete(image));
         }
-        try{owner[key]=await job}
-        finally{if(w.tiles)image.width=image.height=1;w.c=null;w.tiles=null}
       }
-    };
-    for(const s of project.smartSources)await encode(s);
-    for(const ch of project.channels||[])await encode(ch);
-    for(const item of project.savedSelections||[])await encode(item);
-    for(const l of project.layers){
-      await encode(l);await encode(l.backing);
-      for(const f of l.smart?.filters||[])if(f.scope?.mask)await encode(f.scope);
+      try{owner[key]=await job}
+      finally{if(w.tiles)image.width=image.height=1;w.c=null;w.tiles=null}
     }
     return project;
   }

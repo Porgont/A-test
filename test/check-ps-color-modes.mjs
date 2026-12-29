@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
+import {deflateSync} from "node:zlib";
 const cm=Function(readFileSync(new URL("../src/utility/ps-color-modes.js",import.meta.url),"utf8")+"\nreturn createPsColorModes();")();
 const mode=(space,depth,options)=>cm.normalize({space,depth,...options});
 const bytes=[255,0,0,255,0,255,0,255,0,0,255,255,255,255,255,255,0,0,0,255,128,128,128,128];
@@ -65,3 +66,60 @@ for(const space of Object.keys(cm.depths)){
   }
 }
 console.log("PASS native channel layouts, TIFF strip lengths and PNG headers");
+// Studio snapshots are straight-alpha RGBA PNGs. Cover filters 0..4,
+// split IDATs, partial final bands and malformed or incomplete streams.
+{
+  const {pngSignature,chunk,paeth}=Function(readFileSync(new URL("../src/utility/ps-color-modes.js",import.meta.url),"utf8")+";return psPngParts()")();
+  const w=1024,h=259,row=w*4,raw=new Uint8Array((row+1)*h),expected=new Uint8ClampedArray(row*h);
+  const header=new Uint8Array(13),headerView=new DataView(header.buffer);
+  headerView.setUint32(0,w);headerView.setUint32(4,h);header.set([8,6],8);
+  for(let y=0;y<h;y++){
+    const filter=y%5;raw[y*(row+1)]=filter;
+    for(let x=0;x<row;x++){
+      const j=y*row+x,v=(x*17+y*23+(x>>2))&255;
+      const a=x>=4?expected[j-4]:0,b=y?expected[j-row]:0,c=y&&x>=4?expected[j-row-4]:0;
+      expected[j]=v;
+      raw[y*(row+1)+1+x]=v-[0,a,b,(a+b)>>1,paeth(a,b,c)][filter];
+    }
+  }
+  const encoded=(samples,extra=[])=>{
+    const data=deflateSync(samples);
+    return new Blob([pngSignature,chunk("IHDR",header),...extra,chunk("IDAT",data.subarray(0,13)),
+      chunk("IDAT",data.subarray(13)),chunk("IEND",new Uint8Array())]);
+  };
+  const canvas=(width,height)=>{
+    const out={width,height,pixels:new Uint8ClampedArray(width*height*4),writes:0};
+    out.getContext=()=>({
+      createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+      putImageData:(band,x,y,sx,sy,width,rows)=>{
+        out.writes++;out.pixels.set(band.data.subarray(0,width*4*rows),y*width*4);
+      }
+    });
+    return out;
+  };
+  const result=await cm.readProjectPNG(encoded(raw),canvas);
+  assert.equal(result.writes,2);
+  assert.deepEqual(result.pixels,expected);
+  assert.equal(await cm.readProjectPNG(png,canvas),null);
+  assert.equal(await cm.readProjectPNG(encoded(raw,[chunk("iCCP",Uint8Array.of(0))]),canvas),null);
+  assert.equal(await cm.readProjectPNG(encoded(raw,[chunk("gAMA",Uint8Array.of(0,1,134,160))]),canvas),null);
+  assert.equal(await cm.readProjectPNG(encoded(raw,[chunk("cICP",Uint8Array.of(9,16,0,1))]),canvas),null);
+  const damaged=new Uint8Array(await encoded(raw).arrayBuffer());
+  damaged[32]^=1;
+  assert.equal(await cm.readProjectPNG(new Blob([damaged]),canvas),null);
+  // Older projects can embed valid 16-bit PNGs with over 65,536 IDATs.
+  const wideHeader=header.slice(),wideView=new DataView(wideHeader.buffer);
+  wideView.setUint32(0,128);wideView.setUint32(4,128);wideHeader[8]=16;
+  const many=new Uint8Array(128*(128*8+1));many.set([47,94],1);
+  const z=deflateSync(many,{level:0}),seq=new Uint8Array(z.length+Math.ceil(z.length/2)*12);
+  for(let i=0;i<z.length;i+=2)seq.set(chunk("IDAT",z.subarray(i,i+2)),i*7);
+  const joined=await cm.read16(new Blob([pngSignature,chunk("IHDR",wideHeader),seq,chunk("IEND",new Uint8Array())]),128,128);
+  assert.equal(joined.data[0],12126);
+  assert.equal(await cm.readProjectPNG(encoded(raw.subarray(0,-1)),canvas),null);
+  assert.equal(await cm.readProjectPNG(encoded(Uint8Array.of(5)),canvas),null);
+  headerView.setUint32(4,h-1);
+  assert.equal(await cm.readProjectPNG(encoded(raw),canvas),null);
+  headerView.setUint32(0,16385);
+  assert.equal(await cm.readProjectPNG(encoded(raw),()=>assert.fail("oversize canvas")),null);
+}
+console.log("PASS straight-alpha project PNGs, five row filters, bounded writes and invalid inputs");

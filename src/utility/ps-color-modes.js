@@ -267,7 +267,7 @@ function createPsColorModes(){
     }
     return new Blob(parts,{type:"image/tiff"});
   }
-  const {pngSignature,chunk,paeth}=psPngParts();
+  const {pngSignature,chunk,paeth,checksum}=psPngParts();
   async function png(canvas,m,alpha=true){
     if(m.depth===32||!["rgb","gray","bitmap","indexed"].includes(m.space))throw Error("此模式请使用 TIFF 输出");
     const {width:w,height:h}=canvas,ctx=canvas.getContext("2d"),specs=spec(m,alpha);
@@ -296,49 +296,108 @@ function createPsColorModes(){
       return new Blob(chunks,{type:"image/png"});
     }catch(error){output.catch(()=>{});await writer.abort().catch(()=>{});throw error}
   }
-  // Decode only noninterlaced truecolor or gray PNGs at 16 bits per channel.
-  // Other sources keep the browser's color-managed import path.
-  async function read16(blob,w,h){
-    if(!blob||!globalThis.DecompressionStream||w*h>24000000||blob.size>192*1024*1024)return null;
+  // Share a bounded scanline decoder. Profiled, animated and interlaced images
+  // stay on the browser's color-managed import path.
+  async function pngInput(blob,depth,w,h){
+    if(!blob||!globalThis.DecompressionStream||blob.size>(depth===16?192:260)*1024*1024)return null;
     const head=new Uint8Array(await blob.slice(0,33).arrayBuffer());
-    if(head.length!==33||head[24]!==16||head[28]||!pngSignature.every((v,i)=>head[i]===v))return null;
+    if(head.length!==33||head[24]!==depth||head[26]||head[27]||head[28]||!pngSignature.every((v,i)=>head[i]===v))return null;
     const view=new DataView(head.buffer);
-    if(view.getUint32(16)!==w||view.getUint32(20)!==h)return null;
-    const type=head[25],n={0:1,2:3,4:2,6:4}[type];if(!n)return null;
-    const chunks=[];let at=33;
+    if(view.getUint32(8)!==13||view.getUint32(12)!==0x49484452)return null;
+    const width=view.getUint32(16),height=view.getUint32(20),type=head[25],n={0:1,2:3,4:2,6:4}[type];
+    if(!width||!height||!n)return null;
+    if(depth===16){
+      if(width!==w||height!==h||w*h>24000000)return null;
+    }else if(type!==6||width>16384||height>16384||width*height>64000000)return null;
     const bytes=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(bytes.buffer);
-    while(at+12<=bytes.length){
-      const len=dv.getUint32(at),name=dv.getUint32(at+4);
-      if(at+len+12>bytes.length)return null;
-      if(name===0x49444154)chunks.push(bytes.subarray(at+8,at+8+len));
-      if(name===0x74524e53||name===0x69434350||name===0x6163544c)return null;
-      if(name===0x49454e44)break;
-      at+=len+12;
+    const chunks=[];
+    let at=8,ended=false,batch=[],size=0;
+    // Coalesce small adjacent IDATs, so a valid PNG split into many pieces
+    // neither hits an arbitrary chunk limit nor queues one stream call per byte.
+    function flush(){
+      if(!size)return;
+      if(batch.length===1)chunks.push(batch[0]);
+      else{
+        const flat=new Uint8Array(size);let offset=0;
+        for(const part of batch){flat.set(part,offset);offset+=part.length}
+        chunks.push(flat);
+      }
+      batch=[];size=0;
     }
-    if(!chunks.length)return null;
-    const data=new Uint16Array(w*h*4),row=w*n*2,step=n*2,gray=type===0||type===4;
-    const reader=new Blob(chunks).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
-    let prior=new Uint8Array(row),line=new Uint8Array(row),x=-1,y=0,filter=0,p=0;
+    while(at+12<=bytes.length){
+      const len=dv.getUint32(at),name=dv.getUint32(at+4),end=at+len+8;
+      if(end+4>bytes.length)return null;
+      if(depth===8){
+        if(checksum(bytes,at+4,end)!==dv.getUint32(end))return null;
+        // Only bypass native color management for Studio's sRGB images.
+        if(name===0x63494350||name===0x6348524d||name===0x67414d41&&(len!==4||dv.getUint32(at+8)!==45455))return null;
+      }
+      if(name===0x49444154&&len){
+        const part=bytes.subarray(at+8,end);
+        if(len>=32768){flush();chunks.push(part)}
+        else{batch.push(part);size+=len;if(size>=65536||batch.length===1024)flush()}
+      }
+      if(name===0x74524e53||name===0x69434350||name===0x6163544c)return null;
+      if(name===0x49454e44){ended=len===0;break}
+      at=end+4;
+    }
+    flush();
+    return ended&&chunks.length?{w:width,h:height,step:n*(depth/8),type,bytes,chunks}:null;
+  }
+  async function pngRows({w,h,step,chunks},write){
+    const row=w*step;
+    let part=0;
+    const stream=new ReadableStream({pull(out){
+      if(part===chunks.length)out.close();else out.enqueue(chunks[part++]);
+    }});
+    const reader=stream.pipeThrough(new DecompressionStream("deflate")).getReader();
+    let prior=new Uint8Array(row),line=new Uint8Array(row),x=-1,y=0,filter=0;
     try{
       for(;;){
         const {done,value}=await reader.read();if(done)break;
         for(let i=0;i<value.length;i++){
-          if(y>=h)return null;
-          if(x<0){filter=value[i];if(filter>4)return null;x=0;continue}
+          if(y>=h)return false;
+          if(x<0){filter=value[i];if(filter>4)return false;x=0;continue}
           const a=x>=step?line[x-step]:0,b=prior[x],c=x>=step?prior[x-step]:0;
           line[x]=value[i]+(filter===0?0:filter===1?a:filter===2?b:filter===3?(a+b)>>1:paeth(a,b,c));
           if(++x===row){
-            for(let q=0;q<row;q+=step){
-              const r=(line[q]<<8)|line[q+1];
-              data[p++]=r;data[p++]=gray?r:(line[q+2]<<8)|line[q+3];data[p++]=gray?r:(line[q+4]<<8)|line[q+5];
-              data[p++]=type===4||type===6?(line[q+step-2]<<8)|line[q+step-1]:65535;
-            }
+            write(line,y);
             [line,prior]=[prior,line];y++;x=-1;
           }
         }
       }
     }finally{await reader.cancel().catch(()=>{})}
-    return y===h&&x===-1?{w,h,data,gray,bytes}:null;
+    return y===h&&x===-1;
+  }
+  async function read16(blob,w,h){
+    const input=await pngInput(blob,16,w,h);if(!input)return null;
+    const {type,bytes,step}=input,gray=type===0||type===4,data=new Uint16Array(w*h*4);
+    let p=0;
+    const ok=await pngRows(input,line=>{
+      for(let q=0;q<line.length;q+=step){
+        const r=(line[q]<<8)|line[q+1];
+        data[p++]=r;data[p++]=gray?r:(line[q+2]<<8)|line[q+3];data[p++]=gray?r:(line[q+4]<<8)|line[q+5];
+        data[p++]=type===4||type===6?(line[q+step-2]<<8)|line[q+step-1]:65535;
+      }
+    });
+    return ok?{w,h,data,gray,bytes}:null;
+  }
+  // Some decoders round down when premultiplying alpha. For Studio's own
+  // RGBA snapshots write straight samples to the canvas in <= 1 MiB bands.
+  async function readProjectPNG(blob,makeCanvas){
+    const input=await pngInput(blob,8);if(!input)return null;
+    const {w,h}=input,canvas=makeCanvas(w,h);
+    let ok=false;
+    try{
+      const ctx=canvas.getContext("2d"),rows=Math.min(h,Math.floor(262144/w));
+      const band=ctx.createImageData(w,rows);
+      ok=await pngRows(input,(line,y)=>{
+        const i=y%rows;
+        band.data.set(line,i*line.length);
+        if(i+1===rows||y+1===h)ctx.putImageData(band,0,y-i,0,0,w,i+1);
+      });
+      return ok?canvas:null;
+    }finally{if(!ok)canvas.width=1}
   }
   function attachPreview(src,ctx,write){
     if(write){
@@ -375,7 +434,7 @@ function createPsColorModes(){
     return m;
   }
   return {spaces,labels,names,depths,normalize,label,limited,nativePng,apply,needsPreview,makePalette,
-    components,encodeRows,spec,tiff,png,read16,attachPreview,pack,unpack,paletteFor,reduce};
+    components,encodeRows,spec,tiff,png,read16,readProjectPNG,attachPreview,pack,unpack,paletteFor,reduce};
 }
 
 // Shared by channel export and the lossless photo export worker.
@@ -384,16 +443,19 @@ function psPngParts(){
   const crc=Uint32Array.from({length:256},(_,i)=>{
     let n=i;for(let b=0;b<8;b++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;
   });
+  function checksum(bytes,start,end){
+    let c=0xffffffff;
+    for(let i=start;i<end;i++)c=crc[(c^bytes[i])&255]^(c>>>8);
+    return (c^0xffffffff)>>>0;
+  }
   function chunk(type,data){
     const out=new Uint8Array(12+data.length),dv=new DataView(out.buffer);
     dv.setUint32(0,data.length);out.set(new TextEncoder().encode(type),4);out.set(data,8);
-    let c=0xffffffff;
-    for(let i=4;i<out.length-4;i++)c=crc[(c^out[i])&255]^(c>>>8);
-    dv.setUint32(out.length-4,(c^0xffffffff)>>>0);return out;
+    dv.setUint32(out.length-4,checksum(out,4,out.length-4));return out;
   }
   function paeth(a,b,c){
     const p=a+b-c,da=Math.abs(p-a),db=Math.abs(p-b),dc=Math.abs(p-c);
     return da<=db&&da<=dc?a:db<=dc?b:c;
   }
-  return {pngSignature,chunk,paeth};
+  return {pngSignature,chunk,paeth,checksum};
 }

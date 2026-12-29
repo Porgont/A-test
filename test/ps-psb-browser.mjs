@@ -64,7 +64,7 @@ await workspace(async({go,page,$,click,wait})=>{
     const src=codec.open(buf(input)),original=(await src.layer(src.records[0])).planes;
     await open("alpha-"+depth+".psd",input);
     await check(await layered(true),true,depth,original);
-    await open("alpha-"+depth+".json",await project());
+    for(let round=1;round<=2;round++)await open("alpha-"+depth+"-"+round+".json",await project());
     await check(await layered(false),false,depth,original);
   }
   console.log("PASS 8-bit and 16-bit hidden and partially transparent RGB across PSD/PSB and project reload");
@@ -136,4 +136,14 @@ await workspace(async({go,page,$,click,wait})=>{
   await page.keyboard.press("Escape");await $("#ps-big-dialog").waitFor({state:"hidden"});
   assert.equal(await $(".ps-doc-tab").count(),tabs);
   console.log("PASS 34,003 px PSB, original-size crop beyond x=33,000, exact 16-bit composite, scale and cancel");
+  const semi=fixture({alpha:true,large:true,depth:16,comp:1});
+  const ref=codec.open(buf(semi)),channels=(await ref.layer(ref.records[0])).planes;
+  await open("alpha-draft.psb",semi);
+  await click('[data-menu="file"]');await $(".ps-menu-drop").getByText("保存到最近工程",{exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("ps-recent-items-v1")||"[]").some(r=>r.name==="alpha-draft.psb"&&r.draft));
+  await page.reload({waitUntil:"load"});
+  await $(".ps-recent-card").filter({hasText:"alpha-draft.psb"}).first().click();
+  await $(".ps-doc-tab").first().waitFor();await wait(120);
+  await check(await layered(true),true,16,channels);
+  console.log("PASS semi-transparent channels after IndexedDB draft restore");
 });

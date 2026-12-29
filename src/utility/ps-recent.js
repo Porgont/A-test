@@ -6,7 +6,12 @@ function createPSRecentLibrary(api){
   const DB="pugua-ps-autosave-v1",INDEX="recent:index",CACHE="ps-recent-items-v1";
   const OPT_IN="pugua.ps.autosave.enabled",LEGACY="pugua.ps.autosave.dirty",LIMIT=8;
   // 失败只保留槽位和提示，不持有画布。冲突分流时槽位对象不变。
-  const jobs=new Map(),failures=new Map();
+  // A conflict can give a document a new ID while the next snapshot encodes.
+  // Track jobs by the stable slot object and serialize only the commit phase.
+  const jobs=new Map(),committing=new WeakMap(),failures=new Map();
+  function pendingJob(id){
+    for(const [link,job] of jobs)if(link.id===id)return job;
+  }
   let items=[],enabled=false,message="",pending=0,start=0,opening=false;
   const validate=list=>Array.isArray(list)?list.filter(r=>typeof r?.id==="string"&&typeof r.name==="string"&&r.id!=="index").slice(0,LIMIT):[];
   try{
@@ -69,8 +74,9 @@ function createPSRecentLibrary(api){
     try{
       return await new Promise((resolve,reject)=>{
         const tx=db.transaction("kv",mode);
-        tx.onabort=()=>reject(tx.error);
-        const req=fn(tx.objectStore("kv"));
+        let reason;
+        tx.onabort=()=>reject(reason||tx.error);
+        const req=fn(tx.objectStore("kv"),error=>{reason=error;tx.abort()});
         tx.oncomplete=()=>resolve(req?.result);
       });
     }finally{db.close()}
@@ -78,14 +84,16 @@ function createPSRecentLibrary(api){
   const read=key=>transaction("readonly",st=>st.get(key));
   async function mutate(change){
     let updated;
-    await transaction("readwrite",st=>{
+    await transaction("readwrite",(st,abort)=>{
       const request=st.get(INDEX);
       request.onsuccess=()=>{
-        const rows=request.result===undefined?items:validate(request.result);
-        const next=change(st,rows);if(!next)return;
-        updated=next.slice(0,LIMIT);
-        for(const row of rows)if(!updated.some(r=>r.id===row.id))st.delete("recent:"+row.id);
-        st.put(updated,INDEX);
+        try{
+          const rows=request.result===undefined?items:validate(request.result);
+          const next=change(st,rows);if(!next)return;
+          updated=next.slice(0,LIMIT);
+          for(const row of rows)if(!updated.some(r=>r.id===row.id))st.delete("recent:"+row.id);
+          st.put(updated,INDEX);
+        }catch(e){abort(e)}
       };
     });
     if(updated)publish(updated);
@@ -95,7 +103,7 @@ function createPSRecentLibrary(api){
     if(opening)return;
     opening=true;
     try{
-      while(jobs.has(id))await jobs.get(id).ready;
+      for(let job;job=pendingJob(id);)await job.ready;
       const rec=await read("recent:"+id);
       if(!rec?.proj)throw Error("此浏览器中找不到该版本，请重新打开原文件");
       await restore(id,rec);
@@ -105,7 +113,7 @@ function createPSRecentLibrary(api){
   async function remove(id){
     if(!confirm((id?"移除这个工程的浏览器副本？":"清除所有最近工程和浏览器草稿？")+"\n未另存的编辑进度将丢失，磁盘上的原文件不受影响。"))return;
     if(!id||current()?.slot.id===id)cancelTimer();
-    if(id)jobs.delete(id);else jobs.clear();
+    for(const link of jobs.keys())if(!id||link.id===id)jobs.delete(link);
     for(const link of failures.keys())if(!id||link.id===id)failures.delete(link);
     syncGuard();
     try{
@@ -156,52 +164,77 @@ function createPSRecentLibrary(api){
   function slot(id=newID(),version){return {id,version,owner:newID()}}
   function discard(link){
     // 确认关闭后仍让已启动的保存完成，失败时不再保护已放弃的文档。
-    const job=jobs.get(link.id);if(job)job.discarded=true;
+    const job=jobs.get(link);if(job)job.discarded=true;
     if(failures.delete(link)){render();syncGuard()}
   }
+  // Private storage on some engines accepts ArrayBuffers but rejects Blob
+  // values. Retry the entire aborted transaction once, including the index.
+  let preferBuffers=false;
+  async function storeProject(proj,write){
+    if(preferBuffers){await api.asBuffers(proj);return write()}
+    try{return await write()}
+    catch(error){
+      if(!["UnknownError","DataCloneError","NotSupportedError"].includes(error?.name)||!await api.asBuffers(proj))throw error;
+      const saved=await write();
+      if(saved)preferBuffers=true;
+      return saved;
+    }
+  }
   async function save(name,source,kind="file",target){
-    const link=source?.slot||target?.recentSlot||current()?.slot,id=link?.id;
-    if(!id||!name)return false;
+    const link=source?.slot||target?.recentSlot||current()?.slot;
+    if(!link?.id||!name)return false;
     const job={auto:kind==="auto",protect:kind!=="file"};
-    job.ready=new Promise(done=>{job.finish=done});jobs.set(id,job);syncGuard();
+    job.ready=new Promise(done=>{job.finish=done});jobs.set(link,job);syncGuard();
     let committed=false;
     try{
       source=source||capture(target);
       const draft=kind==="manual"||job.auto&&source.dirty;
-      const time=Date.now(),meta={id,name,w:source.W,h:source.H,time,thumb:source.thumb,draft,kind:(String(name).match(/\.([a-z\d]{1,8})$/i)?.[1]||"工程").toUpperCase()};
+      const time=Date.now(),meta={name,w:source.W,h:source.H,time,thumb:source.thumb,draft,kind:(String(name).match(/\.([a-z\d]{1,8})$/i)?.[1]||"工程").toUpperCase()};
       const proj=await serialize(source);
-      if(jobs.get(id)!==job)return false;
+      const prior=committing.get(link);
+      if(prior)await prior.ready;
+      if(jobs.get(link)!==job)return false;
+      committing.set(link,job);
+      const id=link.id;
       meta.version=newID();meta.owner=link.owner;
       const rec={proj,docName:name,savedAt:time,draft,version:meta.version,activeIdx:source.activeIdx,guides:source.guides,drawing:source.drawing};
-      const done=await mutate((st,rows)=>{
-        if(jobs.get(id)!==job)return;
+      const done=await storeProject(proj,()=>mutate((st,rows)=>{
+        if(jobs.get(link)!==job)return;
+        meta.id=id;delete meta.conflict;
         const stored=rows.find(r=>r.id===id);
         // 两个标签页打开同一个版本。读取和比较必须与保存处在同一读写事务内。
         if(stored&&stored.version!==link.version&&stored.owner!==link.owner){
           meta.id=newID();meta.conflict=true;
         }else if(stored?.conflict)meta.conflict=true;
         const next=[meta,...rows.filter(r=>r.id!==meta.id)].sort((a,b)=>b.time-a.time);
+        // Keep both versions together even when the other tab owns the
+        // oldest slot. Discard the least recent unrelated item instead.
+        if(meta.id!==id&&next.length>LIMIT)next.splice(next.findLastIndex(r=>r!==meta&&r!==stored),1);
         if(next.indexOf(meta)>=LIMIT)return;
         st.put(rec,"recent:"+meta.id);
         return next;
-      });
+      }));
       if(done){
         committed=job.protect;link.id=meta.id;link.version=meta.version;
-        if(jobs.get(id)===job&&failures.delete(link))render();
+        if(jobs.get(link)===job&&failures.delete(link))render();
         if(meta.id!==id)toast("另一页更新了同一工程，已分别保留两个版本");
         else if(kind==="manual")toast("已存到此浏览器的最近工程");
-      }else if(jobs.get(id)===job&&job.protect)throw Error("未写入最近工程");
+      }else if(jobs.get(link)===job&&job.protect)throw Error("未写入最近工程");
       return done;
     }catch(e){
-      if(jobs.get(id)===job)report(e,job.protect&&!job.discarded?link:null,name);
+      if(jobs.get(link)===job)report(e,job.protect&&!job.discarded?link:null,name);
       return false;
-    }finally{if(jobs.get(id)===job)jobs.delete(id);job.finish();syncGuard(committed)}
+    }finally{
+      if(committing.get(link)===job)committing.delete(link);
+      if(jobs.get(link)===job)jobs.delete(link);
+      job.finish();syncGuard(committed);
+    }
   }
   function cancelTimer(){clearTimeout(pending);pending=0;start=0}
   function flush(force=false){
     const doc=current();
     if(!enabled||!pending||!doc)return;
-    if(!force&&(doc.busy||jobs.has(doc.slot.id))){
+    if(!force&&(doc.busy||jobs.has(doc.slot))){
       pending=setTimeout(()=>flush(),650);return;
     }
     cancelTimer();save(doc.name,null,"auto");
@@ -218,7 +251,7 @@ function createPSRecentLibrary(api){
     if(local)try{localStorage.setItem(OPT_IN,enabled?"1":"0")}catch{}
     if(!enabled){
       cancelTimer();failures.clear();
-      for(const [id,job] of jobs)if(job.auto)jobs.delete(id);
+      for(const [link,job] of jobs)if(job.auto)jobs.delete(link);
     }else if(current()?.dirty)schedule(500);
     render();syncGuard();
     if(local)toast(enabled?"已开启浏览器自动保存，不会写回原文件":"已关闭自动保存，已有草稿仍可打开");
