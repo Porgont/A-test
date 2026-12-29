@@ -317,16 +317,17 @@ function createPsStudio(bridge){
       }
     }
   }
+  function photoBounds(item){
+    return psStudioCropBounds(item.width,item.height,item.p);
+  }
   function bar(){
     const index=visible.indexOf(active),valid=!!active,n=selected.size,live=valid&&!!loaded;
-    const f=$("[data-file-name]"),label=$("[data-type]"),p=active?.p;
+    const f=$("[data-file-name]"),label=$("[data-type]");
     f.textContent=f.title=active?.name||t("照片库","Photo library");
     label.textContent=valid?(active.raw?"RAW":active.name.split(".").pop().toUpperCase().slice(0,6)):"";
     label.hidden=!valid;
-    const meta=active?.meta||{},wh=valid?[active.width,active.height]:[];
-    if(p?.rotate%2)wh.reverse();
-    if(p?.crop){wh[0]=Math.round(wh[0]*p.crop[2]);wh[1]=Math.round(wh[1]*p.crop[3])}
-    const info=valid?[wh.join(" × "),meta.focal&&meta.focal+" mm",meta.aperture&&"ƒ/"+meta.aperture,meta.iso&&"ISO "+meta.iso].filter(Boolean).join("   ·   "):"";
+    const meta=active?.meta||{},bounds=valid&&photoBounds(active);
+    const info=valid?[bounds.ow+" × "+bounds.oh,meta.focal&&meta.focal+" mm",meta.aperture&&"ƒ/"+meta.aperture,meta.iso&&"ISO "+meta.iso].filter(Boolean).join("   ·   "):"";
     const exif=$("[data-meta]");exif.textContent=info;exif.title=[meta.model,meta.lens,info].filter(Boolean).join("\n");
     $("[data-position]").textContent=valid?(index+1)+" / "+visible.length:"0 / 0";
     $("[data-count]").textContent=t(visible.length+" 张 · 已选 "+n,visible.length+" photos · "+n+" selected");
@@ -488,7 +489,7 @@ function createPsStudio(bridge){
     if(!loaded||!active)return;
     if(viewer.cropping()){doneCrop(true);return}
     finish();setView(false);dismissPanels();
-    viewer.beginCrop(active.p);controls.refresh();
+    viewer.beginCrop(photoBounds(active));controls.refresh();
   }
   function doneCrop(ok){
     const crop=viewer.endCrop();
@@ -499,12 +500,13 @@ function createPsStudio(bridge){
   function orient(rotate){
     if(viewer.cropping())doneCrop(true);
     viewer.fit();
-    applyTo([active],({p})=>{
-      if(rotate)p.rotate=(p.rotate+(p.mirror?3:1))%4;else p.mirror=!p.mirror;
+    applyTo([active],item=>{
+      const {p}=item;
       if(p.crop){
-        const [x,y,w,h]=p.crop;
-        p.crop=rotate?[Math.max(0,1-y-h),x,h,w]:[Math.max(0,1-x-w),y,w,h];
+        const {w,h,ox,oy,ow,oh}=photoBounds(item);
+        p.crop=rotate?[(h-oy-oh)/h,ox/w,oh/h,ow/w]:[(w-ox-ow)/w,oy/h,ow/w,oh/h];
       }
+      if(rotate)p.rotate=(p.rotate+(p.mirror?3:1))%4;else p.mirror=!p.mirror;
     });
     present();
   }

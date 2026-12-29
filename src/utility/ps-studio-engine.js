@@ -38,7 +38,7 @@ function psStudioRecipe(raw={},meta={},stored=false){
   p.crop=null;
   if(Array.isArray(raw.crop)&&raw.crop.length===4&&raw.crop.every(Number.isFinite)){
     const [x,y,w,h]=raw.crop;
-    if(x>=0&&y>=0&&w>=.005&&h>=.005&&x+w<=1.000001&&y+h<=1.000001&&(w<1||h<1))p.crop=[x,y,w,h];
+    if(x>=0&&y>=0&&x<1&&y<1&&w>0&&h>0&&x+w<=1.000001&&y+h<=1.000001&&(w<1||h<1))p.crop=[x,y,w,h];
   }
   // Older library records applied the effect around the uncropped center.
   p.postCropVignette=!p.crop||!p.vignette||(stored?raw.postCropVignette===true:raw.postCropVignette!==false);
@@ -115,8 +115,17 @@ function psStudioColor(p){
 function psStudioCropBounds(sw,sh,p,full=false){
   const q=p.rotate|0,w=q%2?sh:sw,h=q%2?sw:sh;
   const [x,y,cw,ch]=(!full&&p.crop)||[0,0,1,1];
-  const ox=Math.round(x*w),oy=Math.round(y*h);
-  return {q,w,h,ox,oy,ow:Math.max(1,Math.round((x+cw)*w)-ox),oh:Math.max(1,Math.round((y+ch)*h)-oy)};
+  // Round each preview axis from the same original edge, including after a
+  // mirror or turn. Clamp even a one-pixel crop inside the source.
+  function axis(side,start,span,reversed){
+    const size=Math.min(side,Math.max(1,Math.round(span*side+1e-8)));
+    const offset=Math.round((reversed?1-start-span:start)*side+1e-8);
+    const origin=Math.min(side-size,Math.max(0,offset));
+    return [reversed?side-size-origin:origin,size];
+  }
+  const [ox,ow]=axis(w,x,cw,(q===1||q===2)!==!!p.mirror);
+  const [oy,oh]=axis(h,y,ch,q>=2);
+  return {q,w,h,ox,oy,ow,oh};
 }
 function psStudioProcess(src,w,h,p,rect,table=psStudioColor(p),pixels=1){
   const {x=0,y=0,w:cw=w,h:ch=h}=rect||{};

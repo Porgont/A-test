@@ -136,7 +136,9 @@ function psStudioViewer(root,api){
   const samples=sample.getContext("2d",{willReadFrequently:true});
   let z=1,dx=0,dy=0,fit=1,fraction=.5,drag=null,mode="",crop=null,pinch=null,locked=0;
   const pts=new Map(),clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-  const full=[0,0,1,1];
+  // The preview may be a rounded, downscaled copy. Keep the editable box
+  // in integer pixels of the oriented original until it is saved.
+  let cropW=0,cropH=0;
   function histogram(canvas){
     const w0=canvas.width,bands=psPhotoHistogramBands(w0,canvas.height);
     const rows=bands[0][1],h0=rows*bands.length;
@@ -185,7 +187,7 @@ function psStudioViewer(root,api){
     pic.classList.toggle("is-cropping",!!crop);
     if(crop){
       const [x,y,w,h]=crop;
-      Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:w*100+"%",height:h*100+"%"});
+      Object.assign(box.style,{left:x/cropW*100+"%",top:y/cropH*100+"%",width:w/cropW*100+"%",height:h/cropH*100+"%"});
     }
   }
   function layout(){
@@ -220,43 +222,46 @@ function psStudioViewer(root,api){
     const r=pic.getBoundingClientRect();
     fraction=clamp((x-r.left)/r.width,.01,.99);controls();
   }
-  function beginCrop(p){
+  function beginCrop({w,h,ox,oy,ow,oh}){
     if(crop||pic.hidden)return;
     mode="";z=1;dx=dy=0;locked=0;ratio.value="";
-    crop=(p.crop||full).slice();api.refresh();
+    cropW=w;cropH=h;crop=[ox,oy,ow,oh];api.refresh();
   }
   function endCrop(){
-    const result=crop;
-    crop=null;drag=null;locked=0;controls();return result;
+    if(!crop)return null;
+    const [x,y,w,h]=crop;
+    crop=null;drag=null;locked=0;controls();
+    return [x/cropW,y/cropH,w/cropW,h/cropH];
   }
   function constrain(index){
     if(!crop)return;
     ratio.value=index;
-    const a=image.width/image.height;
+    const a=cropW/cropH;
     if(index===""){locked=0;return}
     const r=[a,1,1.5,4/3,16/9][+index]||a;
-    locked=(a<1&&r>1?1/r:r)/a;
-    const w=Math.min(1,locked),h=Math.min(1,1/locked);
-    crop=[(1-w)/2,(1-h)/2,w,h];controls();
+    locked=a<1&&r>1?1/r:r;
+    const w=clamp(Math.round(cropH*locked),1,cropW),h=clamp(Math.round(cropW/locked),1,cropH);
+    crop=[Math.round((cropW-w)/2),Math.round((cropH-h)/2),w,h];controls();
   }
   ratio.onchange=()=>constrain(ratio.value);
   function adjust(e){
     const {rect,start,edge,initial}=drag;
-    const u=(e.clientX-start.x)/rect.width,v=(e.clientY-start.y)/rect.height;
+    const u=(e.clientX-start.x)*cropW/rect.width,v=(e.clientY-start.y)*cropH/rect.height;
     const [x,y,w,h]=initial;
-    if(!edge)crop=[clamp(x+u,0,1-w),clamp(y+v,0,1-h),w,h];
+    if(!edge)crop=[clamp(Math.round(x+u),0,cropW-w),clamp(Math.round(y+v),0,cropH-h),w,h];
     else{
       const sx=edge.includes("e")?1:edge.includes("w")?-1:0,sy=edge.includes("s")?1:edge.includes("n")?-1:0;
       const ox=x+w*(1-sx)/2,oy=y+h*(1-sy)/2;
-      const mw=sx===1?1-ox:sx===-1?ox:2*Math.min(ox,1-ox);
-      const mh=sy===1?1-oy:sy===-1?oy:2*Math.min(oy,1-oy);
+      const mw=sx===1?cropW-ox:sx===-1?ox:2*Math.min(ox,cropW-ox);
+      const mh=sy===1?cropH-oy:sy===-1?oy:2*Math.min(oy,cropH-oy);
       let cw=w+sx*u,ch=h+sy*v;
       const aspect=locked||(e.shiftKey?w/h:0);
       if(aspect){
         if(!sx||sy&&Math.abs(u)<Math.abs(v*aspect))cw=ch*aspect;
-        cw=Math.min(mw,mh*aspect,Math.max(.015,.015*aspect,cw));ch=cw/aspect;
-      }else{cw=Math.min(mw,Math.max(.015,cw));ch=Math.min(mh,Math.max(.015,ch))}
-      crop=[Math.max(0,ox-cw*(1-sx)/2),Math.max(0,oy-ch*(1-sy)/2),cw,ch];
+        cw=Math.min(mw,mh*aspect,Math.max(1,aspect,cw));ch=cw/aspect;
+      }
+      cw=clamp(Math.round(cw),1,mw);ch=clamp(Math.round(ch),1,mh);
+      crop=[clamp(Math.round(ox-cw*(1-sx)/2),0,cropW-cw),clamp(Math.round(oy-ch*(1-sy)/2),0,cropH-ch),cw,ch];
     }
     controls();
   }

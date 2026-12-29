@@ -1,5 +1,21 @@
 [
   {
+    "version": "4.19.2",
+    "date": "2026-12-29",
+    "title": "V4.19.2 · Studio 裁剪修复",
+    "notes": [
+      "修复普通和绘画模式移动裁剪框后，右侧或下方的画面丢失、变透明的问题。保留框外像素时也会保留极淡的边缘。",
+      "手填 1:1 和选择方形预设得到相同范围。移动选框会停在图像边缘，拖动手柄仍可扩展画布。修复拉直、平移和修改尺寸后预览与成品不一致的问题。",
+      "摄影模式按原图像素确定裁剪范围，修复方形差一像素、翻转后偏移及小图裁出空白的问题。批处理先翻转再裁剪时，预览保留细小区域的原色。"
+    ],
+    "en": [
+      "V4.19.2 · Studio cropping fixes",
+      "Fixed missing or transparent strips on the right or bottom of offset crops in editing and drawing modes. Retaining pixels outside the crop now preserves faint edges.",
+      "Typing 1:1 now matches the square preset. Moving a crop stops at the image edge. Drag a handle past it to expand the canvas. Fixed previews after straightening, panning and resizing.",
+      "Photo mode uses original pixels to avoid off-by-one squares, shifted flips and blank crops on small images. Batch previews preserve fine detail when cropping after a flip."
+    ]
+  },
+  {
     "version": "4.19.1",
     "date": "2026-12-29",
     "title": "V4.19.1 · Studio 工程与浏览器草稿",
@@ -589,22 +605,6 @@
       "V4.6.2: Compact Property Panel and Text Options Bar Controls",
       "Fixed the Transform fields (W / X / H / Y) in the web PS Properties panel being stretched into oversized full-width rows: they are now a compact 2×2 equal-width grid with 24px-tall inputs and no excess padding.",
       "Fixed dropdowns and inputs in the text options bar and elsewhere being forced to 44px height by the shared form styles; controls in the PS editor are compact again and align with adjacent buttons."
-    ]
-  },
-  {
-    "version": "4.6.1",
-    "date": "2026-12-25",
-    "title": "V4.6.1：PSD 导出兼容修复与毛玻璃转为普通样式",
-    "notes": [
-      "修复导出的分层 PSD 在 Photoshop 中提示「与这个版本的 Photoshop 不兼容」而打不开的问题：按 Photoshop 规范修正图层段对齐、图层标记、Unicode 图层名与图层效果描述符，补齐剪贴蒙版与模糊副本的导出结构。",
-      "毛玻璃预设工作流完善：新增「转为普通样式」按钮，把实时毛玻璃固化为「底图 + 矩形 + 剪贴的高斯模糊副本」；剪贴蒙版图层显示链条标记；首次使用毛玻璃预设会弹出说明，讲清预设与普通样式的关系；导出或存储为 PSD 时会自动转为普通样式，保证 Photoshop 中打开效果一致。",
-      "大画布体验与交互修复：移动剪贴模糊图层更快，历史快照只复制变化的图层，转换与移动后不再丢撤销步骤；同时修复自由变换等比例链锁、裁剪比例与宽×高×分辨率输入框默认留空、切换形状时尺寸栏刷新、直排文字默认旋转和裁剪撤销等问题。"
-    ],
-    "en": [
-      "V4.6.1: PSD Export Compatibility Fixes and Glass-to-Normal Workflow",
-      "Fixed layered PSDs that Photoshop rejected as incompatible: layer info alignment, layer flags, Unicode layer names and layer effect descriptors now follow the Photoshop format, and clipped masks and blurred copies are written with the correct structure.",
-      "Improved the glass preset workflow: a new Convert to normal layers button freezes live backdrop blur into base image + rectangle + clipped Gaussian-blurred copy; clipped layers show a chain icon; a first-time notice explains how presets relate to normal layers; PSD export and Save As automatically convert glass layers so Photoshop shows the same result.",
-      "Large-canvas experience and interaction fixes: moving clipped blur layers is faster, history snapshots only copy changed layers so undo steps are no longer dropped after converting or moving; free-transform aspect lock, crop ratio and width×height×resolution fields starting blank, shape size fields refreshing on layer switch, vertical text rotation defaults and crop undo were also fixed."
     ]
   }
 ]

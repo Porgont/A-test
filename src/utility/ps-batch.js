@@ -175,6 +175,7 @@ let createPsStudioArchive,createPsActionPanel;
       source=null;
     }
     function redraw(nw,nh,paint){
+      checkSize(nw,nh);
       const k=preview?Math.min(1,768/Math.max(nw,nh),Math.sqrt(260000/(nw*nh))):1;
       const dest=surface(Math.max(1,Math.round(nw*k)),Math.max(1,Math.round(nh*k)));
       const ctx=dest.getContext("2d"),src=working||source;
@@ -188,12 +189,42 @@ let createPsStudioArchive,createPsActionPanel;
       release(working);disposeSource();
       working=dest;w=nw;h=nh;
     }
+    // A thumbnail made before a tight crop can blend away the desired pixels.
+    // Compose lossless geometry first, then sample only the final viewport.
+    let pending=null;
+    function geometry(nw,nh,matrix){
+      checkSize(nw,nh);
+      if(!pending)pending={w,h,matrix:new DOMMatrix()};
+      pending.matrix=matrix.multiply(pending.matrix);
+      w=nw;h=nh;
+    }
+    function flushGeometry(){
+      if(!pending)return;
+      const {w:sw,h:sh,matrix:m}=pending;
+      redraw(w,h,(ctx,src)=>{
+        ctx.transform(m.a,m.b,m.c,m.d,m.e,m.f);
+        ctx.drawImage(src,0,0,sw,sh);
+      });
+      pending=null;
+    }
     try{
       guard();
       if(!w||!h)throw Error("图像尺寸无效");
       for(const {kind,p,enabled,seed} of job.steps){
         if(!enabled)continue;
         await tick();guard();
+        if(preview&&kind==="crop"){
+          const [x,y,cw,ch]=cropBox(w,h,p);
+          geometry(cw,ch,new DOMMatrix().translate(-x,-y));continue;
+        }
+        if(preview&&kind==="flip"){
+          geometry(w,h,new DOMMatrix().translate(p.axis?0:w,p.axis?h:0).scale(p.axis?1:-1,p.axis?-1:1));continue;
+        }
+        if(preview&&kind==="rotate"&&p.angle%90===0){
+          const [nw,nh]=p.angle%180?[h,w]:[w,h];
+          geometry(nw,nh,new DOMMatrix().translate(nw/2,nh/2).rotate(p.angle).translate(-w/2,-h/2));continue;
+        }
+        flushGeometry();
         if(kind==="resize"){
           const [nw,nh]=targetSize(w,h,p);
           if(nw!==w||nh!==h)redraw(nw,nh);
@@ -238,6 +269,7 @@ let createPsStudioArchive,createPsActionPanel;
         }
       }
       guard();
+      flushGeometry();
       if(!working)redraw(w,h);
       checkSize(w,h);
       if(working.getContext("2d").isContextLost?.())throw Error("画布内存不足");

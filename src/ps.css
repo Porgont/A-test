@@ -305,6 +305,9 @@ body:has(> .ps-page){margin:0;padding:0;overflow:hidden}
 .ps-checker canvas{display:block;max-width:none!important;max-height:none!important;object-fit:fill!important;image-rendering:auto}
 #ps-display{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 #ps-view{position:absolute;left:0;top:0;z-index:1;display:block;pointer-events:none}
+/* Straighten the entire composite, even when the cached view contains only a zoomed-in tile. */
+.ps-checker.is-straightening #ps-display{opacity:1;transform-origin:center}
+.ps-checker.is-straightening #ps-view{visibility:hidden}
 #ps-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .ps-crop-screen{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none!important;object-fit:fill!important;pointer-events:none;z-index:6;display:none}
 .ps-canvas-area.is-cropping .ps-crop-screen{display:block}

@@ -62,7 +62,7 @@ async function pixels(bytes){
     const c=document.createElement("canvas");c.width=image.width;c.height=image.height;
     const ctx=c.getContext("2d");ctx.drawImage(image,0,0);image.close();
     const read=(x,y)=>[...ctx.getImageData(x,y,1,1).data];
-    return [c.width,c.height,read(2,2),read(c.width-3,c.height-3)];
+    return [c.width,c.height,read(Math.min(c.width-1,2),Math.min(c.height-1,2)),read(Math.max(0,c.width-3),Math.max(0,c.height-3))];
   },bytes.toString("base64"));
 }
 async function layout(){
@@ -196,6 +196,24 @@ try{
   await b("run").click();await b("status").getByText(/已取消/).waitFor();
   assert.equal(unzip(await download(b("download"))).size,1);
   console.log("PASS pause, error report, resume, cancel and recover the completed file");
+  await close();
+  const strip=Buffer.from(await page.evaluate(()=>{
+    const c=document.createElement("canvas");c.width=4096;c.height=128;
+    const g=c.getContext("2d");g.fillStyle="red";g.fillRect(0,0,c.width,c.height);
+    g.fillStyle="blue";g.fillRect(c.width-1,0,1,c.height);
+    return c.toDataURL().split(",")[1];
+  }),"base64");
+  await menu();await b("action").selectOption("0");
+  await b("input").setInputFiles({...image,buffer:strip});
+  await add("flip");await field("axis").selectOption("1");
+  await add("crop");await field("mode").selectOption("1");
+  await field("width").fill("1");await field("height").fill("1");await field("anchor").selectOption("8");
+  await b("dimensions").getByText(/→ 1 × 1 px/).waitFor();
+  const blue=[0,0,255,255];
+  assert.deepEqual(await b("canvas").evaluate(c=>[...c.getContext("2d").getImageData(0,0,1,1).data]),blue);
+  const cropped=unzip(await download(b("run")));
+  assert.deepEqual(await pixels([...cropped.values()][0]),[1,1,blue,blue]);
+  console.log("PASS one-pixel batch crop after flip matches original and exported color");
   await close();
   await page.locator("#ps-new-btn").click();
   await page.locator("#ps-new-w").fill("160");await page.locator("#ps-new-h").fill("90");

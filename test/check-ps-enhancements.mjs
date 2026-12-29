@@ -212,8 +212,8 @@ test("图层吸附特征按有效透明度计算外框，并把内部透明孔�
 
 test("裁剪、选框、形状、参考线、选区与选区像素移动均接入吸附并支持 Ctrl/Cmd 临时关闭", () => {
   assert.match(psJs, /collectSnapTargets\(null,\{allLayers:true\}\)/);
-  assert.match(psJs, /cropSnapEdge\(sx0\+dx,"v",thr,tg\)/);
-  assert.match(psJs, /cropSnapEdge\(x2,"v",thr,tg\)/);
+  assert.match(psJs, /resizeCropFrame\(action,mode,pt,e\.altKey,canSnap\?tg:null,thr\)/);
+  assert.match(psJs, /function resizeCropFrame[\s\S]*?cropSnapEdge\(x,"v",threshold,targets\)[\s\S]*?cropSnapEdge\(y,"h",threshold,targets\)/);
   assert.match(psJs, /for\(const off of \[0,st\.w\/2,st\.w\]\)/);
   assert.match(psJs, /function snapPoint\(x,y,targets,disableSnap\)/);
   assert.match(psJs, /type:"select",sx:sp\.x,sy:sp\.y[\s\S]*?snapTargets:snapT/);
@@ -221,7 +221,7 @@ test("裁剪、选框、形状、参考线、选区与选区像素移动均接�
   assert.match(psJs, /if\(action\.snapBounds\)\{[\s\S]*?snapBox\(action\.snapBounds\.x\+dx/);
   assert.match(psJs, /action\.type==="guide"\)\{[\s\S]*?cropSnapEdge\(pos/);
   assert.ok(builtHtml.includes("layerSnapProfile"), "构建产物缺少 layerSnapProfile");
-  assert.ok(builtHtml.includes("cropSnapEdge(sx0+dx"), "构建产物缺少裁剪吸附逻辑");
+  assert.ok(builtHtml.includes("cropSnapEdge(x,\"v\",threshold,targets)")&&builtHtml.includes("cropSnapEdge(y,\"h\",threshold,targets)"), "构建产物缺少裁剪吸附逻辑");
 });
 
 test("PS 脚本源码可被 JS 解析（不执行浏览器 API）", () => {
