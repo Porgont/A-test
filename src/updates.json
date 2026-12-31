@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.20",
+    "date": "2026-12-31",
+    "title": "V4.20 · 新增 VeilLink",
+    "notes": [
+      "用安卓手机做电脑的摄像头和麦克风。从首页或「全部工具」进入 VeilLink，直链或 GitHub 下载两端，电脑上可扫码打开手机下载页。"
+    ],
+    "en": [
+      "V4.20 · VeilLink",
+      "Use your Android phone as a webcam and mic for your PC. Open VeilLink from Home or All tools for direct and GitHub downloads, plus a QR code for your phone."
+    ]
+  },
+  {
     "version": "4.19.2",
     "date": "2026-12-29",
     "title": "V4.19.2 · Studio 裁剪修复",

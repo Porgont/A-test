@@ -1,0 +1,78 @@
+.veil{display:grid;gap:var(--gutter);min-width:0}
+.veil :is(h2,h3,p,ol,figure){margin:0}
+.veil h3{font-size:clamp(18px,1.65vw,22px);line-height:1.35}
+.veil a{text-underline-offset:4px;text-decoration:none;font-weight:600}
+.veil a:hover{text-decoration:underline}
+.veil a:focus-visible{outline:3px solid var(--accent-line);outline-offset:4px}
+.veil-intro{
+  display:grid;grid-template-columns:minmax(0,1fr) 37%;align-items:center;gap:20px;
+  border-radius:var(--radius);color:white;padding:clamp(24px,2.6vw,40px) clamp(24px,3.1vw,48px);
+  background:radial-gradient(ellipse 50% 160% at 98% 25%,#32b9a785,transparent),linear-gradient(115deg,#0a2157,#154ab3 65%,#096693);
+  box-shadow:var(--panel-shadow);overflow:hidden
+}
+.veil-name,.veil-links,.veil-platform,.veil-actions,.veil-guide-head,.veil-safety{display:flex;align-items:center;gap:12px}
+.veil-name,.veil-links,.veil-actions,.veil-guide-head,.veil-safety{flex-wrap:wrap}
+.veil-name h2{font-size:24px;letter-spacing:-.025em;line-height:1.3}
+.veil-intro a{color:white}
+.veil-intro a:focus-visible{outline-color:#fff}
+.veil-intro .veil-release{font-size:13px;color:#a8ffda;letter-spacing:.015em}
+.veil .veil-headline{font-size:clamp(25px,2.45vw,36px);line-height:1.35;font-weight:700;letter-spacing:-.025em;margin:14px 0 8px;text-wrap:balance}
+.veil-desc{color:#e0ecff;line-height:1.75}
+.veil-links{gap:6px 24px;font-size:14px;margin-top:20px}
+.veil-art{width:100%;display:block;overflow:visible}
+.veil-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gutter)}
+.veil .veil-package{display:grid;grid-template-rows:auto 1fr auto;gap:15px;scroll-margin-top:12px}
+.veil-package:target{outline:2px solid var(--accent-line);outline-offset:1px}
+.veil-platform{gap:16px}
+.veil-platform svg{flex:none;width:36px;height:36px;color:var(--accent-line)}
+#android .veil-platform svg{width:41px;color:#0a8a5b}
+:root[data-skin=dark] #android .veil-platform svg{color:#66e6af}
+.veil-package p,.veil-guide p,.veil-safety{color:var(--muted);font-size:14px;line-height:1.7}
+.veil-platform p{font-size:13px;margin-top:3px}
+.veil-actions{gap:10px}
+.veil-actions a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;font-size:14px;padding:8px 18px;border-radius:10px;background:var(--chip);border:1px solid var(--chip-border);color:var(--fg)}
+.veil-actions .veil-direct{color:var(--btn-fg);background:var(--btn-bg);border-color:transparent;box-shadow:var(--btn-shadow)}
+.veil-actions a:hover{filter:brightness(1.08);text-decoration:none;border-color:var(--accent-line)}
+.veil-actions a:active{filter:brightness(.94)}
+.veil-qr{display:none}
+@media(min-width:941px),(min-width:581px) and (max-width:810px){
+  .veil #android{grid-template-columns:minmax(0,1fr) auto}
+  #android .veil-qr{display:grid;gap:6px;grid-column:2;grid-row:1/4;align-self:center;text-align:center;font-size:12px;justify-items:center;color:var(--muted)}
+  .veil-qr svg{display:block;border-radius:9px;box-shadow:0 0 0 1px var(--line)}
+}
+@media(min-width:941px) and (max-width:1100px){
+  #android .veil-qr{grid-row:1/3}
+  #android .veil-actions{grid-column:1/-1}
+}
+.veil-guide-head,.veil-safety{justify-content:space-between;gap:8px 18px}
+.veil-guide-head a{font-size:13px;color:var(--accent-line)}
+.veil-guide ol{padding:0;display:grid;grid-template-columns:1fr 1fr 1.18fr;gap:calc(var(--gutter) * 1.5);list-style:none;counter-reset:step;margin:20px 0}
+.veil-guide li{counter-increment:step;position:relative;padding-left:36px}
+.veil-guide li::before{content:counter(step);position:absolute;top:0;left:0;font-size:14px;line-height:25px;width:25px;text-align:center;border-radius:50%;background:var(--track);color:var(--accent-line);font-weight:700}
+.veil-guide strong{font-size:16px}
+.veil-guide li p{margin-top:5px}
+.veil-safety{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.veil-safety kbd{font:600 12px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--fg);white-space:nowrap;background:var(--chip);border:1px solid var(--chip-border);padding:3px 7px;border-radius:5px;margin-right:4px}
+@media(max-width:940px){
+  .veil-guide ol{gap:16px;grid-template-columns:1fr}
+  .veil-actions a{padding:8px 13px}
+}
+@media(max-width:810px){
+  .veil-downloads{grid-template-columns:1fr}
+  .veil-intro{grid-template-columns:minmax(0,1fr) 31%}
+}
+@media(max-width:580px){
+  .veil-intro{display:block;position:relative;padding:20px}
+  .veil-name{gap:9px;min-height:40px}
+  .veil-name h2{font-size:20px}
+  .veil .veil-headline{font-size:23px;margin-top:12px}
+  .veil-art{position:absolute;right:15px;top:16px;width:25%;max-width:110px;overflow:hidden}
+  .veil-desc,.veil-links{font-size:14px}
+  .veil-links{margin-top:14px;column-gap:16px}
+  .veil .veil-package{gap:12px}
+  .veil-platform{gap:10px}
+  .veil-actions a{flex:1 1 auto;padding:9px;font-size:13px}
+  .veil-guide ol{margin:16px 0}
+  .veil-guide li p{margin-top:2px}
+}
+@media(max-width:379px){.veil-art{display:none}}

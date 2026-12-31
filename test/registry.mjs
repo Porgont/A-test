@@ -17,6 +17,7 @@ export const registry = {
   plane:["平面","平面几何","△","平面几何计算器"],
   calculus:["微积分","微积分","∫","微积分计算器"],
   live:["直播","蒲瓜牌直播工具","live","蒲瓜牌直播工具"],
+  veillink:["VeilLink","VeilLink","veillink","VeilLink"],
   image:["图片","图片处理","image","图片处理"],
   ps:["Studio","Conium Acid Studio","ps","Conium Acid Studio"],
   video:["视频","视频处理","video","视频处理"],
@@ -29,7 +30,7 @@ export const registry = {
 // Full-screen editors keep their own controls instead of wrapping the output in the page header.
 export const standalone = ["live"];
 export const sharedPages = Object.keys(registry).filter(k=>!standalone.includes(k));
-export const utilities = ["image","ps","video","convert","qrcode","uuid","pack","manifest"];
+export const utilities = ["image","ps","video","veillink","convert","qrcode","uuid","pack","manifest"];
 // 顶栏仅保留这些常用入口。注册新页面时，分类目录会自动收录它。
 export const top = ["index","calculator","image","video","convert","qrcode","uuid","pack","manifest"];
 export const math = ["index","calculator","space","algebra","transform","limits","deriv","integral","graph","stats","equation","sequence","plane"];
@@ -40,7 +41,7 @@ export const subTitles={
 };
 const categories={
   "数学计算":math.slice(2),
-  "媒体与文件":["image","ps","video","live","convert"],
+  "媒体与文件":["image","ps","video","live","veillink","convert"],
   "日常生成":["qrcode","uuid"],
   "资源包":["pack","manifest","ysm"]
 };
@@ -49,6 +50,7 @@ export const catalog=uncategorized.length?{...categories,"其他工具":uncatego
 export const keywords={
   ysm:"YSM 模型 Minecraft Yes Steve Model Asu",
   live:"直播 直播间 直播边框 OBS B站直播姬 文字图层 倒计时 毛玻璃 弹幕姬 B站 哔哩哔哩 bilibili 音乐 同步歌词 LRC 滚动图集 立绘 Pugua Live",
+  veillink:"VeilLink 手机摄像头 安卓手机 手机麦克风 手机相机 虚拟摄像头 面捕 直播 局域网 电脑 VRChat OBS Windows Android USB webcam camera microphone",
   image:"缩放 压缩 分辨率 白底 透明 批量 图片处理 png jpg webp",
   ps:"Conium Acid Studio Photoshop Procreate Lightroom PS 修图 绘画 图层 抠图 魔棒 裁剪 滤镜 调色 RAW 摄影 橡皮擦 混合模式 绘图 透明",
   video:"视频 剪裁 裁切 尺寸 转码 码率 h264 hdr ffmpeg mp4 编码",convert:"转换 换算 文件",
@@ -96,6 +98,7 @@ export const direct={
 export const route = key=>externalTools[key]?.url ?? (key==="live"?"live/index.html":(utilities.includes(key) ? "tools-" : "")+key+".html");
 export const chinese = key=>registry[key][3]+".html";
 export const icons = {
+  veillink:'<g stroke="none" transform="scale(.375)"><rect x="2" y="2" width="60" height="60" rx="15" fill="#14282A"/><path fill="#6CE5BC" d="M12 18h10l10 21 10-21h10L37 48q-5 8-10 0Z"/><circle cx="32" cy="16" r="4" fill="#EEF8F7"/></g>',
   ysm:'<g stroke="none"><path fill="#65b3ff" d="M12 .9 21.8 6.3 12 11.7 2.2 6.3Z"/><path fill="#2886ea" d="M2.2 6.3 12 11.7V23L2.2 17.6Z"/><path fill="#1260c8" d="M21.8 6.3 12 11.7V23l9.8-5.4Z"/></g><path stroke="#fff" stroke-width="1.2" stroke-linecap="butt" d="M2.2 6.3 12 11.7l9.8-5.4M12 11.7V23"/>',
   index:'<path d="m19 5-7-3-9 5v10l9 5 7-4M4 8l8 4 8-4m-8 4v9M8 5l8 4 5-3v7l-5 3v-6"/>',
   calculator:'<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M7 6h10M7 12h3m-1.5-1.5v3M14 12h3M7 17h3m4 0h3"/>',

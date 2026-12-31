@@ -22,6 +22,11 @@ const outputName=key=>ios?(key==="live"?"live.html":route(key)):chinese(key);
 function offline(id){
   if(id==="live")return browserPage({offline:true,home:outputName("index")});
   let html=readFileSync(join(root,route(id)),"utf8");
+  // 单页副本不附带安装包，下载链接仍指向官网的同版文件。
+  if(id==="veillink"){
+    const host=readFileSync(join(root,"CNAME"),"utf8").trim();
+    html=html.replaceAll('href="veillink/downloads/','href="https://'+host+'/veillink/downloads/');
+  }
   for(const key of pages){
     if(ios&&key!=='live')continue;
     html=html.replaceAll('href="'+route(key)+'"','href="'+outputName(key)+'"')
@@ -45,6 +50,7 @@ function offline(id){
 // A Studio-only build keeps other desktop copies untouched. The iOS shell
 // opens index.html, so include the portal that links to the editor as well.
 const selected=process.argv.includes("--live")?["index","live"]:
+  process.argv.includes("--veillink")?["index","veillink"]:
   process.argv.includes("--ps")?(ios?["index","ps"]:["ps"]):pages;
 for(const page of selected){
   const text=offline(page),filename=outputName(page);

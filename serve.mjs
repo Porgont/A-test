@@ -20,6 +20,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".zip": "application/zip",
+  ".apk": "application/vnd.android.package-archive",
   ".json": "application/json; charset=utf-8"
 };
 

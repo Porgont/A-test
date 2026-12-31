@@ -1,5 +1,6 @@
 // 工具箱路由、本地依赖、功能入口和文本转换回归。
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 let passed=0,failed=0;
@@ -21,12 +22,29 @@ import {libraries,lazyAssets} from "./build-tools.mjs";
 import {statSync} from "node:fs";
 const html=Object.fromEntries(Object.keys(registry).map(key=>[key,read(route(key))]));
 const tiles={
-  index:[...top.slice(1),"ps",...standalone,"ysm"],calculator:math.slice(2)
+  index:[...top.slice(1),"ps","veillink",...standalone,"ysm"],calculator:math.slice(2)
 };
 test("首页主卡和底排默认顺序",()=>{
   const ids=[...html.index.matchAll(/class="pick portal-item tile-([a-z]+)"/g)].map(m=>m[1]);
-  assert.deepEqual(ids,["calculator","live","ysm","ps","image","video","qrcode","convert","uuid","pack","manifest"]);
-  assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,5);
+  assert.deepEqual(ids,["calculator","live","veillink","ysm","ps","image","video","qrcode","convert","uuid","pack","manifest"]);
+  assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,7);
+});
+test("VeilLink 两端直链、校验文件与 GitHub 发布包一致",()=>{
+  const dir="veillink/downloads/v0.1.6/", releases="https://github.com/Porgont/VeilLink/releases/";
+  const body=html.veillink.split("<main")[1].split("</main>")[0];
+  assert(body.includes('href="'+releases+'tag/v0.1.6"'));
+  assert(body.includes('href="'+dir+'SHA256SUMS.txt"'));
+  assert(body.includes('class="veil-qr"><svg'));
+  const list=read(dir+"SHA256SUMS.txt");
+  for(const [file,sha] of [
+    ["VeilLink-0.1.6-Windows-x64.zip","6379d98c4caafe06b26d9e21948154757db9ca20f93d2496df40eb431c2d971b"],
+    ["VeilLink-0.1.0-Android.apk","bce176277fc0a207bfd5286613713d39c37290114e0e21f320e98c233d37a549"]
+  ]){
+    assert(body.includes('href="'+dir+file+'" download="'+file+'"'));
+    assert(body.includes('href="'+releases+'download/v0.1.6/'+file+'"'));
+    assert(list.includes(sha+"  "+file));
+    assert.equal(createHash("sha256").update(readFileSync(new URL("../"+dir+file,import.meta.url))).digest("hex"),sha);
+  }
 });
 test("YSM 首页与全部工具共用三色立方体",()=>{
   const links=[...html.index.matchAll(/<a\b[^>]*href="https:\/\/asu\.pugua\.net\/Asu\/YSM-Tools\/"[^>]*>([\s\S]*?)<\/a>/g)];
@@ -108,6 +126,7 @@ for(const id of utilities){
   }
 }
 const controls={
+  veillink:"downloads windows android quickstart",
   image:"file-input run-btn max-w max-h whitebg-input whitebg-run download-all",
   ps:"ps-app ps-display ps-tools ps-layer-list ps-blend-mode ps-export-btn ps-new-btn",
   video:"v-file-input v-mode-quick v-run-btn v-mode-pro p-file-input p-run p-cancel p-save p-log",

@@ -1,0 +1,76 @@
+    <section class="veil-intro" aria-labelledby="veil-title">
+      <div>
+        <div class="veil-name"><h2 id="veil-title">VeilLink</h2>
+          <a class="veil-release" href="__REPO__/releases/tag/__TAG__" target="_blank" rel="noopener noreferrer"><span>__TAG__</span> <span>预览版</span> ↗</a>
+        </div>
+        <p class="veil-headline">把手机变成电脑的摄像头和麦克风</p>
+        <p class="veil-desc">用局域网或 USB 网络共享连接。可以只传画面、只传声音，或同时传输。</p>
+        <nav class="veil-links" aria-label="VeilLink 项目链接">
+          <a href="__REPO__/blob/__TAG__/docs/Quickstart.md" target="_blank" rel="noopener noreferrer"><span>中文上手指南</span> ↗</a>
+          <a href="__REPO__" target="_blank" rel="noopener noreferrer"><span>GitHub 仓库</span> ↗</a>
+        </nav>
+      </div>
+      <svg class="veil-art" viewBox="0 0 456 204" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="vl-frame" x2=".85" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#94c9ff"/></linearGradient>
+          <linearGradient id="vl-glass" x2="1" y2="1"><stop stop-color="#1249a9"/><stop offset="1" stop-color="#081e52"/></linearGradient>
+        </defs>
+        <g stroke="#a7e7ff" stroke-opacity=".22"><circle cx="254" cy="104" r="96"/><circle cx="254" cy="104" r="130"/><circle cx="254" cy="104" r="166"/></g>
+        <g fill="url(#vl-frame)">
+          <rect x="175" y="24" width="256" height="158" rx="13"/>
+          <path d="M156 176h294q-2 12-21 12H177q-19 0-21-12Z"/>
+          <rect x="181" y="30" width="244" height="141" rx="8" fill="url(#vl-glass)"/>
+          <rect x="280" y="176" width="46" height="4" rx="2" fill="#739ddf"/>
+        </g>
+        <g stroke-linecap="round" stroke-width="3">
+          <path stroke="#70e6c2" d="M243 77V59h18m84 0h18v18m0 47v18h-18m-84 0h-18v-18"/>
+          <path stroke="#fff" stroke-width="4" stroke-linejoin="round" d="M316 94l16-10v32l-16-10M282 81h28q6 0 6 6v26q0 6-6 6h-28q-6 0-6-6V87q0-6 6-6Z"/>
+          <circle cx="287" cy="92" r="3" fill="#6ce5bc"/>
+          <path stroke="#86fad5" stroke-width="4" d="M114 102h8m9-8v16m9-27v38m9-48v58m9-40v22m9-29v36m9-41v46m9-27v8m9-17v26m9-13h8"/>
+        </g>
+        <g transform="rotate(-8 58 104)">
+          <rect x="14" y="17" width="86" height="171" rx="17" fill="url(#vl-frame)"/>
+          <rect x="19" y="22" width="76" height="160" rx="13" fill="url(#vl-glass)"/>
+          <rect x="44" y="28" width="26" height="5" rx="2.5" fill="#061a49"/>
+          <rect x="43" y="172" width="28" height="3" rx="1.5" fill="#b3dfff"/>
+          <path fill="#6ce5bc" d="M31 84h13l13 27 13-27h13l-20 39q-6 10-12 0Z"/>
+          <circle cx="57" cy="82" r="5" fill="#fff"/>
+        </g>
+      </svg>
+    </section>
+
+    <div class="veil-downloads" id="downloads">
+      <section class="card veil-package" id="windows" aria-labelledby="windows-title">
+        <div class="veil-platform">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h10.3v10.3H1zm11.7 0H23v10.3H12.7zM1 12.7h10.3V23H1zm11.7 0H23V23H12.7z"/></svg>
+          <div><h3 id="windows-title">Windows 接收端</h3><p>Windows 11 x64 · __WIN_VERSION__ · __WIN_SIZE__</p></div>
+        </div>
+        <p>完整解压后运行 VeilLink.exe。本次更新只需更换电脑端，预览包未签名。</p>
+        <div class="veil-actions">
+          <a class="veil-direct" href="__BASE__/__WIN_FILE__" download="__WIN_FILE__">直链下载 ZIP</a>
+          <a href="__REPO__/releases/download/__TAG__/__WIN_FILE__" aria-label="从 GitHub 下载 Windows 接收端"><span>GitHub 下载</span> ↗</a>
+        </div>
+      </section>
+      <section class="card veil-package" id="android" aria-labelledby="android-title">
+        <div class="veil-platform">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.1 4.1a.72.72 0 0 1 1.25-.72l2.12 3.71a11.6 11.6 0 0 1 7.06 0l2.12-3.71a.72.72 0 0 1 1.25.72l-2.06 3.61A11.23 11.23 0 0 1 23.5 18h-23A11.23 11.23 0 0 1 7.16 7.71zM6.83 12a1.13 1.13 0 1 0 0 2.26 1.13 1.13 0 1 0 0-2.26Zm10.34 0a1.13 1.13 0 1 0 0 2.26 1.13 1.13 0 1 0 0-2.26Z" fill-rule="evenodd"/></svg>
+          <div><h3 id="android-title">Android 发送端</h3><p>Android 10+ · __APK_VERSION__ · __APK_SIZE__</p></div>
+        </div>
+        <p>在安卓手机上安装 APK。已安装这个版本的用户无需重装或重新配对。</p>
+        <div class="veil-actions">
+          <a class="veil-direct" href="__BASE__/__APK_FILE__" download="__APK_FILE__">直链下载 APK</a>
+          <a href="__REPO__/releases/download/__TAG__/__APK_FILE__" aria-label="从 GitHub 下载 Android 发送端"><span>GitHub 下载</span> ↗</a>
+        </div>
+        <figure class="veil-qr">__QR__<figcaption>手机扫码打开下载页</figcaption></figure>
+      </section>
+    </div>
+
+    <section class="card veil-guide" aria-labelledby="quickstart">
+      <div class="veil-guide-head"><h3 id="quickstart">第一次使用</h3><a href="__BASE__/SHA256SUMS.txt" download="SHA256SUMS.txt">下载 SHA-256 校验文件</a></div>
+      <ol>
+        <li><strong>安装两端</strong><p>电脑和手机连到同一个局域网，或用数据线连接并开启手机的 USB 网络共享。</p></li>
+        <li><strong>配对设备</strong><p>电脑点「配对手机」，手机点「配对电脑」，用手机端扫描电脑端显示的配对码。</p></li>
+        <li><strong>开始传输</strong><p>手机选择画面或声音并开始传输。VRChat 面捕请在电脑开启「系统相机」。用作系统麦克风需另装 VB-CABLE。</p></li>
+      </ol>
+      <div class="veil-safety"><span>直播时请勿将真人摄像头加入场景。开启系统相机后，同一用户下的其他应用也可读取画面。</span> <span><kbd>Ctrl + Shift + F10</kbd> <span>紧急切断</span></span></div>
+    </section>
