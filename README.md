@@ -14,9 +14,11 @@
 
 ## VeilLink
 
-在首页或「全部工具 → 媒体与文件」打开 [VeilLink](tools-veillink.html)，可以直接用[网页发送](https://cal.pugua.net/veillink/web/#send)或[网页接收](https://cal.pugua.net/veillink/web/#receive)。安卓、iPhone 和 Windows 浏览器都能发送。若要在游戏、会议中选用系统摄像头或麦克风，使用 Windows 0.2.0 客户端的「网页接收」。安卓原生应用沿用 0.1.0。安装包可直链下载，也可以从 [GitHub 预览版](https://github.com/Porgont/VeilLink/releases/tag/v0.2.0) 下载。
+在首页或「全部工具 → 媒体与文件」打开 [VeilLink](tools-veillink.html)。安卓、iPhone 或另一台 Windows 电脑使用[网页发送端](https://cal.pugua.net/veillink/web/)，电脑使用 [VeilLink Windows 客户端](https://github.com/Porgont/VeilLink/releases/tag/v0.2.1) 接收。0.2.0 也可以继续用。
 
-网页源文件来自 [VeilLink 的 web 目录](https://github.com/Porgont/VeilLink/tree/v0.2.0/web)，含本地二维码组件及许可，部署到 `veillink/web/`。更新镜像时将原始 ZIP、APK 和 `SHA256SUMS.txt` 一起放入 `veillink/downloads/<tag>/`，更新 `test/veillink.mjs` 的版本、页面说明和测试。构建时会校验文件并生成指向本站的二维码。
+电脑点「网页接收」→「生成配对邀请」。手机扫码生成回执，在电脑扫描或粘贴回执。核对码一致后，在手机网页打开摄像头和麦克风，点「开始发送」。回到客户端首页，分别选「系统相机」→「开启系统相机」和「系统麦克风」→「开启输出」，两者可以同时使用。首次使用按提示安装对应组件。
+
+网页源文件来自 [VeilLink 的 web 目录](https://github.com/Porgont/VeilLink/tree/v0.2.1/web)，含本地二维码组件及许可，部署到 `veillink/web/`。更新镜像时将原始 ZIP、APK 和 `SHA256SUMS.txt` 一起放入 `veillink/downloads/<tag>/`，更新 `test/veillink.mjs` 的版本、页面说明和测试。构建时会校验文件并生成指向本站的二维码。
 
 ## 蒲瓜牌直播工具
 

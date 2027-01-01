@@ -14,7 +14,9 @@ export function config(busy=false,active=false) {
   for (const id of ["cameraSelect","res","rate"]) el(id).disabled=busy;
   el("sound").disabled=el("micSelect").disabled=busy || active;
   el("configHint").textContent=active?"实际规格取决于设备和网络。改变采集类型或麦克风前，请先断开。":
-    !audio&&!video?"请选择摄像头或麦克风。":"配对后点「开始发送」才会采集。画质、帧率和声道以浏览器实际提供为准。";
+    !audio&&!video?"请选择摄像头或麦克风。":
+    !audio?"需要声音时请打开「麦克风」。配对后点「开始发送」才会采集。":
+    "点「开始发送」才会采集。画质、帧率和声道以浏览器实际提供为准。";
 }
 export function syncSettings(s) {
   el("cameraSelect").value=s.camera;el("res").value=s.width;el("rate").value=s.rate;
@@ -64,17 +66,11 @@ export function zoom(track,warn) {
   };
 }
 
-// Preview and local monitoring are independent of what is being transmitted.
-// No stream is attached to a visible video element before explicit consent.
-const audio=new Audio();
-audio.autoplay=false;
+// A live preview requires explicit confirmation on the sending device.
 export function hideVideo() {
   const v=el("preview");
   v.hidden=true;v.pause();v.srcObject=null;
   el("cover").hidden=false;el("previewBtn").textContent="显示预览";
-}
-export function quiet(){
-  audio.pause();audio.srcObject=null;el("listenBtn").textContent="开启监听";
 }
 export async function showVideo(stream) {
   const v=el("preview");
@@ -85,12 +81,4 @@ export async function showVideo(stream) {
       v.hidden=false;el("cover").hidden=true;el("previewBtn").textContent="隐藏预览";
     }else hideVideo();
   }catch{hideVideo();throw Error("本机无法显示预览，传输不受影响。");}
-}
-export async function listen(stream) {
-  if(audio.srcObject){quiet();return;}
-  audio.srcObject=new MediaStream(stream.getAudioTracks());
-  try{
-    await audio.play();
-    if(audio.srcObject)el("listenBtn").textContent="停止监听";
-  }catch{quiet();throw Error("播放失败，请检查浏览器的声音权限。");}
 }

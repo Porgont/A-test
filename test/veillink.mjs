@@ -6,7 +6,7 @@ import {route} from "./registry.mjs";
 
 const root=new URL("../",import.meta.url);
 const repo="https://github.com/Porgont/VeilLink";
-const tag="v0.2.0";
+const tag="v0.2.1";
 const base="veillink/downloads/"+tag;
 
 function downloadCode(){

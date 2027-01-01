@@ -1,5 +1,5 @@
 // 工具箱路由、本地依赖、功能入口和文本转换回归。
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -30,24 +30,30 @@ test("首页主卡和底排默认顺序",()=>{
   assert.equal(html.index.split('<div class="more-tools">')[0].split('class="pick portal-item').length-1,7);
 });
 test("VeilLink 两端直链、校验文件与 GitHub 发布包一致",()=>{
-  const dir="veillink/downloads/v0.2.0/", releases="https://github.com/Porgont/VeilLink/releases/";
+  const dir="veillink/downloads/v0.2.1/", releases="https://github.com/Porgont/VeilLink/releases/";
   const body=html.veillink.split("<main")[1].split("</main>")[0];
-  assert(body.includes('href="'+releases+'tag/v0.2.0"'));
+  assert(body.includes('href="'+releases+'tag/v0.2.1"'));
   assert(body.includes('href="'+dir+'SHA256SUMS.txt"'));
   assert(body.includes('class="veil-qr"><svg'));
-  for(const mode of ["send","receive"])assert(body.includes('href="veillink/web/#'+mode+'"'));
-  assert(!body.includes("VB-CABLE"));
+  assert.equal(body.split('href="veillink/web/"').length-1,1);
+  assert(!body.includes("#receive") && !body.includes("VB-CABLE"));
+  for(const text of ["手机网页发送，Windows 客户端接收","系统相机和系统麦克风可以同时使用","网页接收","生成配对邀请","开始发送","开启系统相机","开启输出"])
+    assert(body.includes(text));
   const web=read("veillink/web/index.html");
-  assert(web.includes('id="sender"') && web.includes('id="receiver"'));
-  for(const file of ["app.css","app.js","desktop.js","capture.js","session.js","pair.js","pcm.js","qr.js","vendor/jsQR.js","vendor/qrcode.js"])
+  assert(web.includes('id="incoming"') && web.includes('id="useAudio"') && web.includes('id="outputs"'));
+  assert(!/id="(receiver|create|listenBtn|role)"/.test(web));
+  assert(web.includes("系统相机和系统麦克风可以同时使用"));
+  for(const file of ["app.css","sender.css","sender.js","capture.js","session.js","pair.js","peer.js","pairing-ui.js","qr.js","vendor/jsQR.js","vendor/qrcode.js"])
     assert(read("veillink/web/"+file).length>100);
+  for(const file of ["app.js","desktop.js","pcm.js","receiver.js","receiver.css","input.js"])
+    assert(!existsSync(new URL("../veillink/web/"+file,import.meta.url)));
   const list=read(dir+"SHA256SUMS.txt");
   for(const [file,sha] of [
-    ["VeilLink-0.2.0-Windows-x64.zip","c1c739636f6fb7cd7bd2d4e6209dccf7f2225e53497554829b2d65345d32d1f1"],
+    ["VeilLink-0.2.1-Windows-x64.zip","313272069ba14f06abb2addb9263282558c8cdb2fbe99c3830c60cd710cc50ae"],
     ["VeilLink-0.1.0-Android.apk","bce176277fc0a207bfd5286613713d39c37290114e0e21f320e98c233d37a549"]
   ]){
     assert(body.includes('href="'+dir+file+'" download="'+file+'"'));
-    assert(body.includes('href="'+releases+'download/v0.2.0/'+file+'"'));
+    assert(body.includes('href="'+releases+'download/v0.2.1/'+file+'"'));
     assert(list.includes(sha+"  "+file));
     assert.equal(createHash("sha256").update(readFileSync(new URL("../"+dir+file,import.meta.url))).digest("hex"),sha);
   }

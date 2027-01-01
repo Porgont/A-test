@@ -39,16 +39,20 @@
       </svg>
     </section>
 
-    <section class="card veil-browser" id="web" aria-labelledby="web-title">
+    <section class="card veil-browser veil-guide" id="web" aria-labelledby="web-title">
       <div>
-        <h3 id="web-title">浏览器直接用</h3>
-        <p>安卓、iPhone 和 Windows 都能发送。两台设备连上同一局域网，接收端先生成邀请，再扫码或复制回执完成配对。</p>
+        <h3 id="web-title">手机网页发送，Windows 客户端接收</h3>
+        <p>系统相机和系统麦克风可以同时使用。安卓和 iPhone 无需安装应用，另一台 Windows 电脑也能用网页发送。</p>
       </div>
       <div class="veil-actions">
-        <a class="veil-direct" href="veillink/web/#receive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>网页接收</span></a>
-        <a href="veillink/web/#send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg><span>网页发送</span></a>
+        <a class="veil-direct" href="veillink/web/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg><span>打开网页发送端</span></a>
       </div>
-      <p class="veil-bridge">要在 Windows 应用里选 VeilLink 设备，请用下方电脑端的「网页接收」发起配对。</p>
+      <ol>
+        <li><strong>电脑生成邀请</strong><p>两台设备连上同一局域网。打开 VeilLink，点「网页接收」→「生成配对邀请」。</p></li>
+        <li><strong>手机扫码发送</strong><p>扫码生成回执，交给电脑扫描或粘贴。核对码一致后，打开「摄像头」和「麦克风」，点「开始发送」。</p></li>
+        <li><strong>电脑开启输出</strong><p>回到客户端首页，选「系统相机」→「开启系统相机」，再选「系统麦克风」→「开启输出」。首次使用按提示安装对应组件。</p></li>
+      </ol>
+      <p class="veil-bridge">玩 VRChat 建议用系统相机，在游戏里选 VeilLink (Windows 虚拟摄像头)。语音输入选麦克风 (VeilLink)。</p>
     </section>
 
     <div class="veil-downloads" id="downloads">
@@ -57,7 +61,7 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h10.3v10.3H1zm11.7 0H23v10.3H12.7zM1 12.7h10.3V23H1zm11.7 0H23V23H12.7z"/></svg>
           <div><h3 id="windows-title">Windows 接收端</h3><p>Windows 11 x64 · __WIN_VERSION__ · __WIN_SIZE__</p></div>
         </div>
-        <p>完整解压后运行 VeilLink.exe。本次更新只需更换电脑端，预览包未签名。</p>
+        <p>完整解压后运行 VeilLink.exe。0.2.0 也能接收网页发送的音视频。预览包未签名。</p>
         <div class="veil-actions">
           <a class="veil-direct" href="__BASE__/__WIN_FILE__" download="__WIN_FILE__">直链下载 ZIP</a>
           <a href="__REPO__/releases/download/__TAG__/__WIN_FILE__" aria-label="从 GitHub 下载 Windows 接收端"><span>GitHub 下载</span> ↗</a>
@@ -78,7 +82,7 @@
     </div>
 
     <section class="card veil-guide" aria-labelledby="quickstart">
-      <div class="veil-guide-head"><h3 id="quickstart">使用客户端</h3><a href="__BASE__/SHA256SUMS.txt" download="SHA256SUMS.txt">下载 SHA-256 校验文件</a></div>
+      <div class="veil-guide-head"><h3 id="quickstart">使用安卓应用配对</h3><a href="__BASE__/SHA256SUMS.txt" download="SHA256SUMS.txt">下载 SHA-256 校验文件</a></div>
       <ol>
         <li><strong>安装两端</strong><p>电脑和手机连到同一个局域网，或用数据线连接并开启手机的 USB 网络共享。</p></li>
         <li><strong>配对设备</strong><p>电脑点「配对手机」，手机点「配对电脑」，用手机端扫描电脑端显示的配对码。</p></li>
