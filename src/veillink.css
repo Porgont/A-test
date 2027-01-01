@@ -28,8 +28,13 @@
 .veil-browser svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none}
 @media(max-width:880px){.veil .veil-browser{grid-template-columns:minmax(0,1fr);gap:14px}}
 @media(prefers-reduced-motion:no-preference){.veil-actions a{transition:transform .15s ease,filter .15s ease}.veil-actions a:active{transform:scale(.98)}}
-.veil-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gutter)}
-.veil .veil-package{display:grid;grid-template-rows:auto 1fr auto;gap:15px;scroll-margin-top:12px}
+.veil-downloads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gutter)}
+.veil .veil-package{display:grid;grid-template-rows:auto 1fr auto;gap:14px;min-width:0;scroll-margin-top:12px}
+.veil-package .veil-actions{grid-column:1/-1}
+.veil-package .veil-actions a{flex:1 1 auto;padding-inline:12px}
+.veil-package .veil-platform{gap:11px}
+#ios .veil-platform svg{color:var(--fg);width:34px}
+.veil-package h3{font-size:clamp(18px,1.42vw,21px)}
 .veil-package:target{outline:2px solid var(--accent-line);outline-offset:1px}
 .veil-platform{gap:16px}
 .veil-platform svg{flex:none;width:36px;height:36px;color:var(--accent-line)}
@@ -37,20 +42,32 @@
 :root[data-skin=dark] #android .veil-platform svg{color:#66e6af}
 .veil-package p,.veil-guide p,.veil-safety{color:var(--muted);font-size:14px;line-height:1.7}
 .veil-platform p{font-size:13px;margin-top:3px}
+.veil-platform p span{white-space:nowrap}
+@media(min-width:1261px) and (max-width:1550px){
+  .veil-platform p{font-size:12px;letter-spacing:-.02em}
+  #android .veil-platform svg{width:34px}
+  .veil-package .veil-platform{gap:9px}
+  .veil-package h3:lang(en){font-size:17px;letter-spacing:-.025em}
+}
 .veil-actions{gap:10px}
 .veil-actions a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;font-size:14px;padding:8px 18px;border-radius:10px;background:var(--chip);border:1px solid var(--chip-border);color:var(--fg)}
 .veil-actions .veil-direct{color:var(--btn-fg);background:var(--btn-bg);border-color:transparent;box-shadow:var(--btn-shadow)}
 .veil-actions a:hover{filter:brightness(1.08);text-decoration:none;border-color:var(--accent-line)}
 .veil-actions a:active{filter:brightness(.94)}
 .veil-qr{display:none}
-@media(min-width:941px),(min-width:581px) and (max-width:810px){
-  .veil #android{grid-template-columns:minmax(0,1fr) auto}
-  #android .veil-qr{display:grid;gap:6px;grid-column:2;grid-row:1/4;align-self:center;text-align:center;font-size:12px;justify-items:center;color:var(--muted)}
-  .veil-qr svg{display:block;border-radius:9px;box-shadow:0 0 0 1px var(--line)}
+@media(min-width:581px){
+  .veil :is(#android,#ios){grid-template-columns:minmax(0,1fr) auto}
+  .veil-qr{display:grid;gap:6px;grid-column:2;grid-row:1/3;align-self:center;text-align:center;font-size:12px;justify-items:center;color:var(--muted);max-width:123px}
+  .veil-qr svg{display:block;max-width:100%;height:auto;border-radius:9px;box-shadow:0 0 0 1px var(--line)}
 }
-@media(min-width:941px) and (max-width:1100px){
-  #android .veil-qr{grid-row:1/3}
-  #android .veil-actions{grid-column:1/-1}
+@media(min-width:941px) and (max-width:1260px){
+  .veil-package .veil-platform{grid-column:1/-1}
+  .veil-qr{grid-row:2}
+  .veil-package>p{align-self:center}
+}
+@media(min-width:581px) and (max-width:940px){
+  .veil-qr{grid-row:1/4}
+  .veil :is(#android,#ios) .veil-actions{grid-column:1}
 }
 .veil-guide-head,.veil-safety{justify-content:space-between;gap:8px 18px}
 .veil-guide-head a{font-size:13px;color:var(--accent-line)}
@@ -62,11 +79,12 @@
 .veil-safety{border-top:1px solid var(--line);padding-top:15px;font-size:13px}
 .veil-safety kbd{font:600 12px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--fg);white-space:nowrap;background:var(--chip);border:1px solid var(--chip-border);padding:3px 7px;border-radius:5px;margin-right:4px}
 @media(max-width:940px){
+  .veil-downloads{grid-template-columns:minmax(0,1fr)}
+  .veil-package .veil-actions a{flex:0 1 auto}
   .veil-guide ol{gap:16px;grid-template-columns:1fr}
   .veil-actions a{padding:8px 13px}
 }
 @media(max-width:810px){
-  .veil-downloads{grid-template-columns:1fr}
   .veil-intro{grid-template-columns:minmax(0,1fr) 31%}
 }
 @media(max-width:580px){
@@ -78,6 +96,7 @@
   .veil-desc,.veil-links{font-size:14px}
   .veil-links{margin-top:14px;column-gap:16px}
   .veil .veil-package{gap:12px}
+  .veil .veil-package .veil-actions a{flex:1 1 auto}
   .veil-platform{gap:10px}
   .veil-actions a{flex:1 1 auto;padding:9px;font-size:13px}
   .veil-guide ol{margin:16px 0}

@@ -14,7 +14,7 @@
 
 ## VeilLink
 
-在首页或「全部工具 → 媒体与文件」打开 [VeilLink](tools-veillink.html)。安卓、iPhone 或另一台 Windows 电脑使用[网页发送端](https://cal.pugua.net/veillink/web/)，电脑使用 [VeilLink Windows 客户端](https://github.com/Porgont/VeilLink/releases/tag/v0.2.1) 接收。0.2.0 也可以继续用。
+在首页或「全部工具 → 媒体与文件」打开 [VeilLink](tools-veillink.html)。iPhone 和 iPad 用户可在 [iOS / iPadOS 发送端](tools-veillink.html#ios)卡片点按钮或扫码，用 Safari 直接发送。安卓和另一台 Windows 电脑也能使用[网页发送端](https://cal.pugua.net/veillink/web/)，电脑使用 [VeilLink Windows 客户端](https://github.com/Porgont/VeilLink/releases/tag/v0.2.1) 接收。0.2.0 也可以继续用。
 
 电脑点「网页接收」→「生成配对邀请」。手机扫码生成回执，在电脑扫描或粘贴回执。核对码一致后，在手机网页打开摄像头和麦克风，点「开始发送」。回到客户端首页，分别选「系统相机」→「开启系统相机」和「系统麦克风」→「开启输出」，两者可以同时使用。首次使用按提示安装对应组件。
 

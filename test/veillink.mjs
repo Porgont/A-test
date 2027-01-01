@@ -9,11 +9,11 @@ const repo="https://github.com/Porgont/VeilLink";
 const tag="v0.2.1";
 const base="veillink/downloads/"+tag;
 
-function downloadCode(){
+function linkCode(path){
   const makeQR=createRequire(import.meta.url)("../assets/vendor/qrcode.js");
   const qr=makeQR(0,"M");
   const host=readFileSync(new URL("CNAME",root),"utf8").trim();
-  qr.addData("https://"+host+"/"+route("veillink")+"#android","Byte");
+  qr.addData("https://"+host+"/"+path,"Byte");
   qr.make();
   const n=qr.getModuleCount(),size=n+8;
   // Keep a four-module white margin, including in dark mode.
@@ -31,7 +31,7 @@ function downloadCode(){
 
 export function veilPage(form){
   const sums=readFileSync(new URL(base+"/SHA256SUMS.txt",root),"utf8").trim().split(/\r?\n/);
-  const values={REPO:repo,TAG:tag,BASE:base,QR:downloadCode()};
+  const values={REPO:repo,TAG:tag,BASE:base,QR:linkCode(route("veillink")+"#android"),IOS_QR:linkCode("veillink/web/")};
   for(const line of sums){
     const match=/^([a-f\d]{64})\s+(VeilLink-([\d.]+)-(Windows-x64\.zip|Android\.apk))$/.exec(line);
     if(!match)throw Error("Invalid VeilLink checksum entry");

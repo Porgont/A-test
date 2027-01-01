@@ -42,7 +42,7 @@
     <section class="card veil-browser veil-guide" id="web" aria-labelledby="web-title">
       <div>
         <h3 id="web-title">手机网页发送，Windows 客户端接收</h3>
-        <p>系统相机和系统麦克风可以同时使用。安卓和 iPhone 无需安装应用，另一台 Windows 电脑也能用网页发送。</p>
+        <p>系统相机和系统麦克风可以同时使用。安卓、iPhone 和 iPad 无需安装应用，另一台 Windows 电脑也能用网页发送。</p>
       </div>
       <div class="veil-actions">
         <a class="veil-direct" href="veillink/web/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg><span>打开网页发送端</span></a>
@@ -59,7 +59,7 @@
       <section class="card veil-package" id="windows" aria-labelledby="windows-title">
         <div class="veil-platform">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h10.3v10.3H1zm11.7 0H23v10.3H12.7zM1 12.7h10.3V23H1zm11.7 0H23V23H12.7z"/></svg>
-          <div><h3 id="windows-title">Windows 接收端</h3><p>Windows 11 x64 · __WIN_VERSION__ · __WIN_SIZE__</p></div>
+          <div><h3 id="windows-title">Windows 接收端</h3><p>Windows 11 x64 · __WIN_VERSION__ · <span>__WIN_SIZE__</span></p></div>
         </div>
         <p>完整解压后运行 VeilLink.exe。0.2.0 也能接收网页发送的音视频。预览包未签名。</p>
         <div class="veil-actions">
@@ -70,7 +70,7 @@
       <section class="card veil-package" id="android" aria-labelledby="android-title">
         <div class="veil-platform">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.1 4.1a.72.72 0 0 1 1.25-.72l2.12 3.71a11.6 11.6 0 0 1 7.06 0l2.12-3.71a.72.72 0 0 1 1.25.72l-2.06 3.61A11.23 11.23 0 0 1 23.5 18h-23A11.23 11.23 0 0 1 7.16 7.71zM6.83 12a1.13 1.13 0 1 0 0 2.26 1.13 1.13 0 1 0 0-2.26Zm10.34 0a1.13 1.13 0 1 0 0 2.26 1.13 1.13 0 1 0 0-2.26Z" fill-rule="evenodd"/></svg>
-          <div><h3 id="android-title">Android 发送端</h3><p>Android 10+ · __APK_VERSION__ · __APK_SIZE__</p></div>
+          <div><h3 id="android-title">Android 发送端</h3><p>Android 10+ · __APK_VERSION__ · <span>__APK_SIZE__</span></p></div>
         </div>
         <p>在安卓手机上安装 APK。已安装这个版本的用户无需重装或重新配对。</p>
         <div class="veil-actions">
@@ -78,6 +78,17 @@
           <a href="__REPO__/releases/download/__TAG__/__APK_FILE__" aria-label="从 GitHub 下载 Android 发送端"><span>GitHub 下载</span> ↗</a>
         </div>
         <figure class="veil-qr">__QR__<figcaption>手机扫码打开下载页</figcaption></figure>
+      </section>
+      <section class="card veil-package" id="ios" aria-labelledby="ios-title">
+        <div class="veil-platform">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M21.8 1.5c.2 2-.7 4.1-1.9 5.4-1.3 1.4-3.3 2.4-5.2 2.2-.2-1.9.7-3.9 2-5.2 1.2-1.3 3.3-2.3 5.1-2.4ZM26.9 12.2c-1.8 1.1-3.4 3.1-3.4 5.7 0 3.3 2.1 5.3 4.2 6.2-.6 1.7-1.5 3.4-2.8 5.1-1 1.3-2.1 2.2-3.8 2.2-1.8 0-2.7-1.1-5.1-1.1-2.3 0-3.5 1.1-5.1 1.1-1.7 0-3-1.2-4.2-2.8C4 25.1 2.3 20.4 3 16c.6-4.2 3.7-7.1 7.7-7.1 2 0 3.9 1.2 5.2 1.2 1.2 0 3.4-1.3 5.6-1.3 2.3 0 4.2 1 5.4 3.4Z"/></svg>
+          <div><h3 id="ios-title">iOS / iPadOS 发送端</h3><p>iPhone · iPad · Safari</p></div>
+        </div>
+        <p>用 Safari 打开网页，无需安装 App。发送时请保持网页在前台。</p>
+        <div class="veil-actions">
+          <a class="veil-direct" href="veillink/web/"><span>打开网页发送端</span> <span aria-hidden="true">↗</span></a>
+        </div>
+        <figure class="veil-qr">__IOS_QR__<figcaption>扫码打开网页发送端</figcaption></figure>
       </section>
     </div>
 

@@ -35,7 +35,12 @@ test("VeilLink 两端直链、校验文件与 GitHub 发布包一致",()=>{
   assert(body.includes('href="'+releases+'tag/v0.2.1"'));
   assert(body.includes('href="'+dir+'SHA256SUMS.txt"'));
   assert(body.includes('class="veil-qr"><svg'));
-  assert.equal(body.split('href="veillink/web/"').length-1,1);
+  assert.equal(body.split('href="veillink/web/"').length-1,2);
+  const ios=body.split('id="ios"')[1].split("</section>")[0];
+  assert(ios.includes("iOS / iPadOS 发送端") && ios.includes("Safari"));
+  assert(ios.includes('href="veillink/web/"') && ios.includes("打开网页发送端"));
+  assert(ios.includes('class="veil-qr"><svg') && !ios.includes("download="));
+  assert(!body.includes("__IOS_QR__"));
   assert(!body.includes("#receive") && !body.includes("VB-CABLE"));
   for(const text of ["手机网页发送，Windows 客户端接收","系统相机和系统麦克风可以同时使用","网页接收","生成配对邀请","开始发送","开启系统相机","开启输出"])
     assert(body.includes(text));

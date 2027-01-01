@@ -478,7 +478,7 @@
   },
   "veillink": {
     "手机网页发送，Windows 客户端接收": "Send from your phone to the Windows app",
-    "系统相机和系统麦克风可以同时使用。安卓和 iPhone 无需安装应用，另一台 Windows 电脑也能用网页发送。": "Use the system camera and microphone at the same time. Send from a browser on Android, iPhone or another Windows PC. No phone app required.",
+    "系统相机和系统麦克风可以同时使用。安卓、iPhone 和 iPad 无需安装应用，另一台 Windows 电脑也能用网页发送。": "Use the system camera and microphone at the same time. Send from a browser on Android, iPhone, iPad or another Windows PC. No mobile app required.",
     "打开网页发送端": "Open web sender",
     "电脑生成邀请": "Create an invitation on your PC",
     "两台设备连上同一局域网。打开 VeilLink，点「网页接收」→「生成配对邀请」。": "Join the same local network. In the Windows app, choose Web receive (网页接收) → Create invitation (生成配对邀请).",
@@ -499,6 +499,9 @@
     "直链下载 ZIP": "Download ZIP",
     "GitHub 下载": "Via GitHub",
     "从 GitHub 下载 Windows 接收端": "Download the Windows receiver from GitHub",
+    "iOS / iPadOS 发送端": "iOS / iPadOS sender",
+    "用 Safari 打开网页，无需安装 App。发送时请保持网页在前台。": "Open the sender in Safari. No app required. Keep the page in the foreground while sending.",
+    "扫码打开网页发送端": "Scan to open the sender",
     "Android 发送端": "Android sender",
     "在安卓手机上安装 APK。已安装这个版本的用户无需重装或重新配对。": "Install the APK on your Android phone. If you already have this version, you can keep your app and pairing.",
     "直链下载 APK": "Download APK",
