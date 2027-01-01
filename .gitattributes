@@ -13,5 +13,7 @@ assets/vendor/** -text whitespace=cr-at-eol,-blank-at-eol
 *.zip -text
 # Mirror the upstream release assets byte for byte, including the Windows checksum file.
 veillink/downloads/** -text whitespace=cr-at-eol
+veillink/web/** -text whitespace=cr-at-eol
+veillink/web/vendor/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 *.cs text eol=lf
 *.manifest text eol=lf

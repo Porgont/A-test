@@ -6,7 +6,7 @@ import {route} from "./registry.mjs";
 
 const root=new URL("../",import.meta.url);
 const repo="https://github.com/Porgont/VeilLink";
-const tag="v0.1.6";
+const tag="v0.2.0";
 const base="veillink/downloads/"+tag;
 
 function downloadCode(){
@@ -41,7 +41,7 @@ export function veilPage(form){
     if(createHash("sha256").update(bytes).digest("hex")!==sha)throw Error("VeilLink checksum mismatch: "+file);
     values[key+"_FILE"]=file;
     values[key+"_VERSION"]="v"+version;
-    values[key+"_SIZE"]=Math.round(bytes.length/1024)+" KiB";
+    values[key+"_SIZE"]=bytes.length<1048576?Math.round(bytes.length/1024)+" KiB":(bytes.length/1048576).toFixed(1)+" MiB";
   }
   return form.replace(/__([A-Z_]+)__/g,(placeholder,key)=>values[key]??placeholder);
 }

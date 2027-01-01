@@ -477,6 +477,12 @@
     "退出全屏": "Exit full screen"
   },
   "veillink": {
+    "浏览器直接用": "Use VeilLink in your browser",
+    "安卓、iPhone 和 Windows 都能发送。两台设备连上同一局域网，接收端先生成邀请，再扫码或复制回执完成配对。": "Send from Android, iPhone or Windows on the same local network. Create an invitation on the receiver, then scan or copy the reply back.",
+    "网页接收": "Receive in browser",
+    "网页发送": "Send in browser",
+    "要在 Windows 应用里选 VeilLink 设备，请用下方电脑端的「网页接收」发起配对。": "To use VeilLink as a Windows camera or microphone, start pairing from Web receive in the desktop app below.",
+    "使用客户端": "Using the native apps",
     "预览版": "Preview",
     "把手机变成电脑的摄像头和麦克风": "Use your phone as a webcam and mic for your PC",
     "用局域网或 USB 网络共享连接。可以只传画面、只传声音，或同时传输。": "Connect over your local network or USB tethering. Send video, audio, or both.",
@@ -500,7 +506,7 @@
     "配对设备": "Pair your devices",
     "电脑点「配对手机」，手机点「配对电脑」，用手机端扫描电脑端显示的配对码。": "Choose Pair phone on the PC and Pair PC on the phone. Use the phone app to scan the code on the PC.",
     "开始传输": "Start streaming",
-    "手机选择画面或声音并开始传输。VRChat 面捕请在电脑开启「系统相机」。用作系统麦克风需另装 VB-CABLE。": "Start video or audio from your phone. For VRChat face tracking, enable System Camera on the PC. The system mic requires a separate VB-CABLE installation.",
+    "手机选好画面或声音后开始传输。玩 VRChat 建议用系统相机。语音通话可选系统麦克风，首次按提示安装随包驱动。": "Start streaming on your phone. Choose System Camera for VRChat and System Microphone for voice chat. The PC app can install the included driver on first use.",
     "直播时请勿将真人摄像头加入场景。开启系统相机后，同一用户下的其他应用也可读取画面。": "Keep the real camera out of your live scene. Other apps running as the same user can access the system camera when enabled.",
     "紧急切断": "Emergency stop"
   },

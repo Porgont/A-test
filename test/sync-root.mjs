@@ -25,7 +25,7 @@ function offline(id){
   // 单页副本不附带安装包，下载链接仍指向官网的同版文件。
   if(id==="veillink"){
     const host=readFileSync(join(root,"CNAME"),"utf8").trim();
-    html=html.replaceAll('href="veillink/downloads/','href="https://'+host+'/veillink/downloads/');
+    html=html.replaceAll('href="veillink/','href="https://'+host+'/veillink/');
   }
   for(const key of pages){
     if(ios&&key!=='live')continue;
